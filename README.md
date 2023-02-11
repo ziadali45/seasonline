@@ -1,0 +1,53 @@
+# Seasonline
+
+Sports league and tournament operations from the command line: leagues and
+divisions, teams and player registrations with eligibility rules, fixtures
+with venue/team/official conflict checks, results and standings with a full
+tiebreak chain, discipline and suspensions, playoffs, and fees with payment
+allocation. Data lives in a local SQLite database; every mutation is audited
+with a required actor and a hash-chained audit log.
+
+## Quick start
+
+```sh
+pip install -e '.[dev]'
+uv run seasonline --db league.db init
+uv run seasonline --db league.db seed-demo --actor secretary
+uv run seasonline --db league.db standings --division 1 --as-of 2026-09-30
+uv run seasonline --db league.db health
+```
+
+## Catalogue
+
+0 entities, 0 reports, 0 integrity checks, 0 commands.
+
+The counts above are the canonical catalogue line; a drift-guard test compares
+them with the live registries.
+
+## Concepts
+
+- Money is USD integer cents everywhere. Amounts typed at the CLI are parsed
+  as exact decimals; fractional cents are refused, never rounded.
+- Dates are explicit. Domain and report code never reads the wall clock;
+  anything time-relative takes an `--as-of` date.
+- Roles (`operator`, `supervisor`, `admin`) are asserted with `--role` for a
+  single-tenant local tool. That is attribution, not authentication; see
+  [SECURITY.md](SECURITY.md).
+- Exit codes: `0` answered, `1` negative or partial outcome, `2` unusable
+  input. Partial results are never reported as success.
+
+## Documentation
+
+- [docs/commands.md](docs/commands.md) — generated command index
+- [docs/operations.md](docs/operations.md) — running a season end to end
+- [docs/architecture.md](docs/architecture.md) — layering and invariants
+- [SECURITY.md](SECURITY.md) — trust model and secret handling
+
+## Development
+
+```sh
+pytest
+ruff check src tests
+ruff format --check src tests
+mypy
+```
