@@ -1,0 +1,82 @@
+"""Typed errors with stable codes.
+
+Every refusal an operator can trigger is a :class:`SeasonlineError` carrying a
+stable machine-readable ``code`` and the process exit code the CLI should use:
+``1`` for a negative or partial outcome, ``2`` for unusable input.  Nothing in
+the domain raises bare ``ValueError``/``KeyError`` for operator input, and
+nothing silently clamps, zeroes or corrects a bad value.
+"""
+
+from __future__ import annotations
+
+
+class SeasonlineError(Exception):
+    """Base class for all operator-visible refusals."""
+
+    exit_code = 1
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+    def __str__(self) -> str:
+        return f"{self.code}: {self.message}"
+
+
+class InputError(SeasonlineError):
+    """The input itself is unusable (bad shape, unknown field, bad date)."""
+
+    exit_code = 2
+
+
+class RefusalError(SeasonlineError):
+    """Well-formed input refused by a domain rule (conflict, state, quota)."""
+
+    exit_code = 1
+
+
+class StorageError(SeasonlineError):
+    """The database or filesystem could not honour a well-formed request."""
+
+    exit_code = 1
+
+
+def input_error(code: str, message: str) -> InputError:
+    return InputError(code, message)
+
+
+def refusal(code: str, message: str) -> RefusalError:
+    return RefusalError(code, message)
+
+
+def require(condition: bool, code: str, message: str) -> None:
+    """Raise a typed refusal unless ``condition`` holds."""
+    if not condition:
+        raise RefusalError(code, message)
+
+
+def require_input(condition: bool, code: str, message: str) -> None:
+    """Raise a typed input error unless ``condition`` holds."""
+    if not condition:
+        raise InputError(code, message)
+
+
+def require_reason(reason: str | None, code: str = "reason_required") -> str:
+    """Return a stripped non-blank reason or refuse.
+
+    Destructive and disciplinary verbs all demand a recorded reason; one home
+    for the rule keeps the wording and code identical everywhere.
+    """
+    text = (reason or "").strip()
+    if not text:
+        raise InputError(code, "a non-blank --reason is required")
+    return text
+
+
+def require_actor(actor: str | None) -> str:
+    """Return a stripped non-blank actor or refuse (audit attribution)."""
+    text = (actor or "").strip()
+    if not text:
+        raise InputError("actor_required", "a non-blank --actor is required")
+    return text
