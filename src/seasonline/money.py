@@ -1,0 +1,105 @@
+"""Exact money handling: USD integer cents, Decimal parsing at the edge.
+
+Amounts inside the system are always integer cents.  Text typed by an
+operator is parsed with :class:`decimal.Decimal` and refused when it carries
+a fractional cent -- rounding somebody's money silently is how ledgers drift.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal, InvalidOperation
+
+from seasonline.errors import InputError
+
+CENTS_PER_DOLLAR = 100
+
+
+def parse_cents(text: str, *, field: str = "amount") -> int:
+    """Parse a decimal dollar amount into exact integer cents.
+
+    Accepts ``12``, ``12.3``, ``12.34``, ``-5.00``.  Refuses fractional cents
+    (``12.345``), thousands separators, currency symbols and empty text.
+    """
+    raw = text.strip()
+    if not raw:
+        raise InputError("amount_blank", f"{field} must not be blank")
+    if any(ch in raw for ch in (",", "$", " ", "_")):
+        raise InputError("amount_format", f"{field} {text!r} is not a plain decimal amount")
+    try:
+        value = Decimal(raw)
+    except InvalidOperation:
+        raise InputError("amount_format", f"{field} {text!r} is not a decimal amount") from None
+    if not value.is_finite():
+        raise InputError("amount_format", f"{field} {text!r} is not a finite amount")
+    cents = value * CENTS_PER_DOLLAR
+    if cents != cents.to_integral_value():
+        raise InputError(
+            "amount_fractional_cents",
+            f"{field} {text!r} has a fractional cent; amounts are exact cents",
+        )
+    return int(cents)
+
+
+def format_cents(cents: int) -> str:
+    """Render integer cents as a signed decimal string, e.g. ``-12.34``."""
+    sign = "-" if cents < 0 else ""
+    whole, part = divmod(abs(cents), CENTS_PER_DOLLAR)
+    return f"{sign}{whole}.{part:02d}"
+
+
+def split_cents(total_cents: int, parts: int) -> list[int]:
+    """Split ``total_cents`` into ``parts`` shares summing exactly to the total.
+
+    The remainder is distributed one cent at a time to the earliest shares,
+    so no cent is created or destroyed (instalment plans rely on this).
+    """
+    if parts <= 0:
+        raise InputError("split_parts", "parts must be a positive integer")
+    base, remainder = divmod(total_cents, parts)
+    shares = [base] * parts
+    step = 1 if remainder > 0 else -1
+    for index in range(abs(remainder)):
+        shares[index] += step
+    return shares
+
+
+def percent_cents(amount_cents: int, basis_points: int) -> int:
+    """Return ``basis_points`` of ``amount_cents``, floored toward zero.
+
+    Basis points keep percentages exact integers (250 = 2.50%); the caller
+    decides where the floored remainder belongs and must account for it.
+    """
+    if basis_points < 0:
+        raise InputError("percent_negative", "basis points must not be negative")
+    product = amount_cents * basis_points
+    quotient = abs(product) // 10_000
+    return quotient if product >= 0 else -quotient
+
+
+def allocate_cents(total_cents: int, weights: list[int]) -> list[int]:
+    """Allocate ``total_cents`` proportionally to ``weights``, exactly.
+
+    Largest-remainder method: every share is floored, then leftover cents go
+    to the largest fractional remainders (earliest index wins ties), so the
+    shares always sum to the total.
+    """
+    if not weights:
+        raise InputError("allocate_weights", "at least one weight is required")
+    if any(weight < 0 for weight in weights):
+        raise InputError("allocate_weights", "weights must not be negative")
+    weight_sum = sum(weights)
+    if weight_sum == 0:
+        raise InputError("allocate_weights", "weights must not all be zero")
+    if total_cents < 0:
+        return [-share for share in allocate_cents(-total_cents, weights)]
+    floors: list[int] = []
+    remainders: list[int] = []
+    for weight in weights:
+        numerator = total_cents * weight
+        floors.append(numerator // weight_sum)
+        remainders.append(numerator % weight_sum)
+    leftover = total_cents - sum(floors)
+    order = sorted(range(len(weights)), key=lambda i: (-remainders[i], i))
+    for index in order[:leftover]:
+        floors[index] += 1
+    return floors
