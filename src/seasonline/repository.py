@@ -1,0 +1,244 @@
+"""Generic repository over spec entities.
+
+Create/read/update/transition/list for every declared entity, with payload
+validation, reference existence checks, lifecycle enforcement and an audit
+row per mutation -- all inside one transaction boundary.  Domain modules use
+these primitives plus their own rules; they never write raw INSERT/UPDATE
+against spec tables, which is how audit bypasses start.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Sequence
+from typing import Any
+
+from seasonline.errors import InputError, RefusalError, StorageError
+from seasonline.specs import Entity, entity as lookup
+from seasonline.store import Row, Store
+from seasonline.validation import validate_payload, validate_status
+
+_FILTER_OPS = {"eq": "=", "ne": "!=", "lt": "<", "le": "<=", "gt": ">", "ge": ">="}
+
+
+class Repository:
+    def __init__(self, store: Store) -> None:
+        self.store = store
+
+    # -- reads ----------------------------------------------------------
+    def get(self, entity_name: str, row_id: int) -> Row:
+        spec = lookup(entity_name)
+        row = self.store.query_one(f'SELECT * FROM "{spec.table}" WHERE id = ?', (row_id,))
+        if row is None:
+            raise RefusalError("not_found", f"{entity_name} {row_id} does not exist")
+        return row
+
+    def find(self, entity_name: str, row_id: int) -> Row | None:
+        spec = lookup(entity_name)
+        return self.store.query_one(f'SELECT * FROM "{spec.table}" WHERE id = ?', (row_id,))
+
+    def get_many(self, entity_name: str, row_ids: Sequence[int]) -> dict[int, Row]:
+        """Batch fetch by id in one query (json_each IN-list, no N+1)."""
+        spec = lookup(entity_name)
+        if not row_ids:
+            return {}
+        rows = self.store.query(
+            f'SELECT * FROM "{spec.table}" WHERE id IN (SELECT value FROM json_each(?))',
+            (_json_ids(row_ids),),
+        )
+        return {int(row["id"]): row for row in rows}
+
+    def list_rows(
+        self,
+        entity_name: str,
+        *,
+        status: str | None = None,
+        filters: dict[str, Any] | None = None,
+        order_by: str = "id",
+        limit: int | None = None,
+    ) -> list[Row]:
+        spec = lookup(entity_name)
+        clauses: list[str] = []
+        params: list[object] = []
+        if status is not None:
+            validate_status(spec, status)
+            clauses.append("status = ?")
+            params.append(status)
+        for name, value in (filters or {}).items():
+            column, op = _filter_column(spec, name)
+            clauses.append(f'"{column}" {_FILTER_OPS[op]} ?')
+            params.append(value)
+        order = _order_column(spec, order_by)
+        sql = f'SELECT * FROM "{spec.table}"'
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+        sql += f' ORDER BY "{order}"'
+        if limit is not None:
+            if limit <= 0:
+                raise InputError("limit_positive", "limit must be positive")
+            sql += " LIMIT ?"
+            params.append(limit)
+        return self.store.query(sql, params)
+
+    def count(self, entity_name: str, *, status: str | None = None) -> int:
+        spec = lookup(entity_name)
+        if status is None:
+            value = self.store.scalar(f'SELECT COUNT(*) FROM "{spec.table}"')
+        else:
+            validate_status(spec, status)
+            value = self.store.scalar(
+                f'SELECT COUNT(*) FROM "{spec.table}" WHERE status = ?', (status,)
+            )
+        return int(value or 0)
+
+    # -- writes ---------------------------------------------------------
+    def create(
+        self, entity_name: str, payload: dict[str, Any], *, actor: str, at: str,
+        status: str | None = None,
+    ) -> Row:
+        spec = lookup(entity_name)
+        cleaned = validate_payload(spec, payload)
+        chosen = validate_status(spec, status or spec.initial_status)
+        with self.store.transaction():
+            self._check_refs(spec, cleaned)
+            columns = ["status", "created_at", "updated_at", *cleaned]
+            marks = ", ".join("?" for _ in columns)
+            names = ", ".join(f'"{name}"' for name in columns)
+            try:
+                row_id = self.store.execute(
+                    f'INSERT INTO "{spec.table}" ({names}) VALUES ({marks})',
+                    (chosen, at, at, *cleaned.values()),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise _integrity_refusal(spec, exc) from None
+            self.store.audit(actor=actor, action="create", entity=entity_name,
+                             entity_id=row_id, detail={"status": chosen}, at=at)
+            return self.get(entity_name, row_id)
+
+    def update(
+        self, entity_name: str, row_id: int, payload: dict[str, Any],
+        *, actor: str, at: str,
+    ) -> Row:
+        spec = lookup(entity_name)
+        cleaned = validate_payload(spec, payload, partial=True)
+        if not cleaned:
+            raise InputError("update_empty", f"no fields to update on {entity_name}")
+        with self.store.transaction():
+            self.get(entity_name, row_id)  # re-read inside the write lock
+            self._check_refs(spec, cleaned)
+            assignments = ", ".join(f'"{name}" = ?' for name in cleaned)
+            try:
+                self.store.execute(
+                    f'UPDATE "{spec.table}" SET {assignments}, updated_at = ? WHERE id = ?',
+                    (*cleaned.values(), at, row_id),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise _integrity_refusal(spec, exc) from None
+            self.store.audit(actor=actor, action="update", entity=entity_name,
+                             entity_id=row_id, detail={"fields": sorted(cleaned)}, at=at)
+            return self.get(entity_name, row_id)
+
+    def transition(
+        self, entity_name: str, row_id: int, to_status: str, *, actor: str, at: str,
+        reason: str = "", domain: bool = False,
+    ) -> Row:
+        """Move a row through its lifecycle; domain verbs pass ``domain=True``."""
+        spec = lookup(entity_name)
+        validate_status(spec, to_status)
+        if spec.domain_managed and not domain:
+            raise RefusalError(
+                "domain_managed_transition",
+                f"{entity_name} state is domain-managed; use its domain verbs",
+            )
+        with self.store.transaction():
+            row = self.get(entity_name, row_id)
+            current = str(row["status"])
+            if to_status == current:
+                raise RefusalError("transition_same", f"{entity_name} is already {to_status}")
+            if to_status not in spec.allowed_transitions(current):
+                raise RefusalError(
+                    "transition_invalid",
+                    f"{entity_name} cannot move {current} -> {to_status}",
+                )
+            self.store.execute(
+                f'UPDATE "{spec.table}" SET status = ?, updated_at = ? WHERE id = ?',
+                (to_status, at, row_id),
+            )
+            self.store.audit(actor=actor, action="transition", entity=entity_name,
+                             entity_id=row_id,
+                             detail={"from": current, "to": to_status, "reason": reason}, at=at)
+            return self.get(entity_name, row_id)
+
+    def set_derived(
+        self, entity_name: str, row_id: int, values: dict[str, Any], *, at: str
+    ) -> None:
+        """Domain-only write of derived columns (no audit: derived, not a decision)."""
+        spec = lookup(entity_name)
+        derived = {item.name for item in spec.derived_fields()}
+        bad = sorted(set(values) - derived)
+        if bad:
+            raise InputError("not_derived", f"{entity_name} non-derived field(s): {bad}")
+        if not values:
+            return
+        assignments = ", ".join(f'"{name}" = ?' for name in values)
+        self.store.execute(
+            f'UPDATE "{spec.table}" SET {assignments}, updated_at = ? WHERE id = ?',
+            (*values.values(), at, row_id),
+        )
+
+    # -- internals ------------------------------------------------------
+    def _check_refs(self, spec: Entity, cleaned: dict[str, Any]) -> None:
+        for item in spec.fields:
+            if item.kind != "ref":
+                continue
+            value = cleaned.get(item.name)
+            if value is None:
+                continue
+            target = lookup(item.ref)
+            found = self.store.scalar(
+                f'SELECT COUNT(*) FROM "{target.table}" WHERE id = ?', (value,)
+            )
+            if not found:
+                raise RefusalError(
+                    "reference_missing",
+                    f"{spec.name}.{item.name} references missing {item.ref} {value}",
+                )
+
+
+def _json_ids(row_ids: Sequence[int]) -> str:
+    import json
+
+    return json.dumps([int(value) for value in row_ids])
+
+
+def _filter_column(spec: Entity, name: str) -> tuple[str, str]:
+    base, _, op = name.rpartition("__")
+    if not base or op not in _FILTER_OPS:
+        base, op = name, "eq"
+    allowed = {"id", "status", *(item.name for item in spec.fields)}
+    if base not in allowed:
+        raise InputError("filter_unknown", f"{spec.name} cannot filter by {name!r}")
+    return base, op
+
+
+def _order_column(spec: Entity, order_by: str) -> str:
+    allowed = {"id", "status", "created_at", "updated_at",
+               *(item.name for item in spec.fields)}
+    if order_by not in allowed:
+        raise InputError("order_unknown", f"{spec.name} cannot order by {order_by!r}")
+    return order_by
+
+
+def _integrity_refusal(spec: Entity, exc: sqlite3.IntegrityError) -> RefusalError:
+    message = str(exc)
+    if "UNIQUE" in message:
+        return RefusalError("unique_violation", f"{spec.name} already exists: {message}")
+    if "FOREIGN KEY" in message:
+        return RefusalError("reference_missing", f"{spec.name} reference missing: {message}")
+    if "CHECK" in message:
+        return RefusalError("check_violation", f"{spec.name} value refused: {message}")
+    return RefusalError("integrity_violation", f"{spec.name}: {message}")
+
+
+def storage_guard(action: str) -> StorageError:
+    return StorageError("storage_error", f"storage failure during {action}")
