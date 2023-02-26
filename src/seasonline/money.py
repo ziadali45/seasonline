@@ -55,11 +55,12 @@ def split_cents(total_cents: int, parts: int) -> list[int]:
     """
     if parts <= 0:
         raise InputError("split_parts", "parts must be a positive integer")
+    if total_cents < 0:
+        return [-share for share in split_cents(-total_cents, parts)]
     base, remainder = divmod(total_cents, parts)
     shares = [base] * parts
-    step = 1 if remainder > 0 else -1
-    for index in range(abs(remainder)):
-        shares[index] += step
+    for index in range(remainder):
+        shares[index] += 1
     return shares
 
 
