@@ -1,0 +1,246 @@
+"""Standings computation with a full tiebreak chain.
+
+The table is a pure function of played results, points deductions and the
+season scoring rules -- nothing is stored, so a corrected or voided result
+recomputes the table exactly.  Tiebreak order: points, head-to-head points
+among tied teams, head-to-head score difference, overall score difference,
+scores for, disciplinary points (fewer is better), then team name for a
+stable deterministic order.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from seasonline.repository import Repository
+from seasonline.store import Row
+from seasonline.timeutil import parse_date
+
+
+@dataclass
+class TeamLine:
+    team_id: int
+    name: str
+    played: int = 0
+    won: int = 0
+    drawn: int = 0
+    lost: int = 0
+    score_for: int = 0
+    score_against: int = 0
+    points: int = 0
+    deducted: int = 0
+    disciplinary: int = 0
+    form: list[str] = field(default_factory=list)
+
+    @property
+    def difference(self) -> int:
+        return self.score_for - self.score_against
+
+    def as_row(self, position: int, zone: str) -> dict[str, object]:
+        return {
+            "position": position,
+            "team_id": self.team_id,
+            "team": self.name,
+            "played": self.played,
+            "won": self.won,
+            "drawn": self.drawn,
+            "lost": self.lost,
+            "score_for": self.score_for,
+            "score_against": self.score_against,
+            "difference": self.difference,
+            "points": self.points,
+            "deducted": self.deducted,
+            "disciplinary": self.disciplinary,
+            "form": "".join(self.form[-5:]),
+            "zone": zone,
+        }
+
+
+@dataclass(frozen=True)
+class Scoring:
+    win: int = 3
+    draw: int = 1
+    loss: int = 0
+
+
+def compute_table(
+    teams: list[tuple[int, str]],
+    results: list[tuple[int, int, int, int]],
+    *,
+    scoring: Scoring = Scoring(),
+    deductions: dict[int, int] | None = None,
+    disciplinary: dict[int, int] | None = None,
+) -> list[TeamLine]:
+    """Build the ordered table.
+
+    ``results`` are (home_id, away_id, home_score, away_score) in played
+    order (form depends on it).  Results naming unknown teams are ignored
+    only if both teams are unknown to the division; a half-known result is
+    a data error the caller must surface, so it raises.
+    """
+    lines = {team_id: TeamLine(team_id=team_id, name=name) for team_id, name in teams}
+    for home_id, away_id, home_score, away_score in results:
+        if home_id not in lines or away_id not in lines:
+            raise ValueError(f"result names team outside division: {home_id} v {away_id}")
+        home, away = lines[home_id], lines[away_id]
+        home.played += 1
+        away.played += 1
+        home.score_for += home_score
+        home.score_against += away_score
+        away.score_for += away_score
+        away.score_against += home_score
+        if home_score > away_score:
+            home.won += 1
+            away.lost += 1
+            home.points += scoring.win
+            away.points += scoring.loss
+            home.form.append("W")
+            away.form.append("L")
+        elif home_score < away_score:
+            away.won += 1
+            home.lost += 1
+            away.points += scoring.win
+            home.points += scoring.loss
+            home.form.append("L")
+            away.form.append("W")
+        else:
+            home.drawn += 1
+            away.drawn += 1
+            home.points += scoring.draw
+            away.points += scoring.draw
+            home.form.append("D")
+            away.form.append("D")
+    for team_id, amount in (deductions or {}).items():
+        if team_id in lines:
+            lines[team_id].points -= amount
+            lines[team_id].deducted += amount
+    for team_id, amount in (disciplinary or {}).items():
+        if team_id in lines:
+            lines[team_id].disciplinary += amount
+    ordered = sorted(lines.values(), key=lambda line: -line.points)
+    # Resolve each points-tied group with the head-to-head mini-league.
+    resolved: list[TeamLine] = []
+    index = 0
+    while index < len(ordered):
+        end = index
+        while end < len(ordered) and ordered[end].points == ordered[index].points:
+            end += 1
+        group = ordered[index:end]
+        if len(group) > 1:
+            group = _break_tie(group, results, scoring)
+        resolved.extend(group)
+        index = end
+    return resolved
+
+
+def _break_tie(
+    group: list[TeamLine],
+    results: list[tuple[int, int, int, int]],
+    scoring: Scoring,
+) -> list[TeamLine]:
+    ids = {line.team_id for line in group}
+    mini_points = dict.fromkeys(ids, 0)
+    mini_diff = dict.fromkeys(ids, 0)
+    for home_id, away_id, home_score, away_score in results:
+        if home_id not in ids or away_id not in ids:
+            continue
+        mini_diff[home_id] += home_score - away_score
+        mini_diff[away_id] += away_score - home_score
+        if home_score > away_score:
+            mini_points[home_id] += scoring.win
+            mini_points[away_id] += scoring.loss
+        elif home_score < away_score:
+            mini_points[away_id] += scoring.win
+            mini_points[home_id] += scoring.loss
+        else:
+            mini_points[home_id] += scoring.draw
+            mini_points[away_id] += scoring.draw
+    return sorted(
+        group,
+        key=lambda line: (
+            -mini_points[line.team_id],
+            -mini_diff[line.team_id],
+            -line.difference,
+            -line.score_for,
+            line.disciplinary,
+            line.name,
+        ),
+    )
+
+
+def standings(repo: Repository, division_id: int, *, as_of: str) -> list[dict[str, object]]:
+    """Live table for a division counting verified/recorded results to as_of."""
+    parse_date(as_of, field="as_of")
+    division = repo.get("division", division_id)
+    season = repo.get("season", int(division["season_id"]))
+    teams = repo.store.query(
+        "SELECT id, name FROM teams WHERE division_id = ? AND status != 'archived'"
+        " ORDER BY name",
+        (division_id,),
+    )
+    result_rows = repo.store.query(
+        "SELECT f.home_team_id, f.away_team_id, r.home_score, r.away_score"
+        " FROM results r JOIN fixtures f ON f.id = r.fixture_id"
+        " WHERE f.division_id = ? AND r.status IN ('recorded','verified')"
+        " AND f.scheduled_on <= ? ORDER BY f.scheduled_on, f.kickoff_at, f.id",
+        (division_id, as_of),
+    )
+    deductions = {
+        int(row["team_id"]): int(row["total"])
+        for row in repo.store.query(
+            "SELECT c.team_id, SUM(c.points_deducted) AS total FROM discipline_cases c"
+            " JOIN teams t ON t.id = c.team_id"
+            " WHERE t.division_id = ? AND c.status = 'decided' AND c.team_id IS NOT NULL"
+            " GROUP BY c.team_id",
+            (division_id,),
+        )
+    }
+    disciplinary = {
+        int(row["team_id"]): int(row["total"])
+        for row in repo.store.query(
+            "SELECT team_id, SUM(CASE event_type WHEN 'yellow-card' THEN 1"
+            " WHEN 'red-card' THEN 3 ELSE 0 END) AS total FROM match_events"
+            " WHERE event_type IN ('yellow-card','red-card') AND status != 'void'"
+            " GROUP BY team_id",
+        )
+    }
+    table = compute_table(
+        [(int(team["id"]), str(team["name"])) for team in teams],
+        [
+            (int(row["home_team_id"]), int(row["away_team_id"]),
+             int(row["home_score"]), int(row["away_score"]))
+            for row in result_rows
+        ],
+        scoring=Scoring(
+            win=int(season["points_win"]), draw=int(season["points_draw"]),
+            loss=int(season["points_loss"]),
+        ),
+        deductions=deductions,
+        disciplinary=disciplinary,
+    )
+    promotion = int(division["promotion_places"])
+    relegation = int(division["relegation_places"])
+    rows: list[dict[str, object]] = []
+    for position, line in enumerate(table, start=1):
+        zone = ""
+        if promotion and position <= promotion:
+            zone = "promotion"
+        elif relegation and position > len(table) - relegation:
+            zone = "relegation"
+        rows.append(line.as_row(position, zone))
+    return rows
+
+
+def team_form(repo: Repository, team_id: int, *, as_of: str, limit: int = 5) -> list[Row]:
+    parse_date(as_of, field="as_of")
+    return repo.store.query(
+        "SELECT f.id AS fixture_id, f.scheduled_on,"
+        " CASE WHEN f.home_team_id = ? THEN 'home' ELSE 'away' END AS venue,"
+        " CASE WHEN f.home_team_id = ? THEN r.home_score ELSE r.away_score END AS scored,"
+        " CASE WHEN f.home_team_id = ? THEN r.away_score ELSE r.home_score END AS conceded"
+        " FROM fixtures f JOIN results r ON r.fixture_id = f.id"
+        " WHERE (f.home_team_id = ? OR f.away_team_id = ?)"
+        " AND r.status IN ('recorded','verified') AND f.scheduled_on <= ?"
+        " ORDER BY f.scheduled_on DESC, f.id DESC LIMIT ?",
+        (team_id, team_id, team_id, team_id, team_id, as_of, limit),
+    )
