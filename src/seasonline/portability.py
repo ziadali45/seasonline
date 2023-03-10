@@ -1,0 +1,168 @@
+"""Export, import, backup and restore.
+
+Export is a JSON bundle of spec tables (audit log excluded; it is evidence,
+not portable state).  Import runs one savepoint per row inside a single
+transaction: a bad row is reported and skipped, good rows land, and the
+result is partial -- exit 1 territory, never dressed as full success.
+Backups are SQLite file copies made through the backup API, chmod 0600,
+verified by opening the copy and checking schema + audit chain before the
+restore is allowed to replace anything.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+from seasonline.errors import InputError, SeasonlineError, StorageError
+from seasonline.repository import Repository
+from seasonline.specs import all_entities, entity as lookup
+from seasonline.store import Store
+
+BUNDLE_FORMAT = "seasonline-bundle/1"
+
+
+def export_bundle(repo: Repository, *, exported_at: str) -> dict[str, Any]:
+    tables: dict[str, list[dict[str, Any]]] = {}
+    for spec in all_entities():
+        tables[spec.name] = repo.store.query(
+            f'SELECT * FROM "{spec.table}" ORDER BY id'
+        )
+    return {
+        "format": BUNDLE_FORMAT,
+        "exported_at": exported_at,
+        "schema_version": repo.store.schema_version(),
+        "tables": tables,
+    }
+
+
+def write_bundle(repo: Repository, path: Path, *, exported_at: str) -> dict[str, Any]:
+    bundle = export_bundle(repo, exported_at=exported_at)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(bundle, indent=2, sort_keys=True), encoding="utf-8")
+    os.chmod(path, 0o600)
+    return {
+        "path": str(path),
+        "entities": {name: len(rows) for name, rows in bundle["tables"].items()},
+        "rows": sum(len(rows) for rows in bundle["tables"].values()),
+    }
+
+
+def import_bundle(
+    repo: Repository, bundle: dict[str, Any], *, actor: str, at: str
+) -> dict[str, Any]:
+    if bundle.get("format") != BUNDLE_FORMAT:
+        raise InputError("bundle_format", f"expected format {BUNDLE_FORMAT}")
+    tables = bundle.get("tables")
+    if not isinstance(tables, dict):
+        raise InputError("bundle_tables", "bundle has no tables object")
+    unknown = sorted(set(tables) - {spec.name for spec in all_entities()})
+    if unknown:
+        raise InputError("bundle_unknown_entity", f"unknown entities: {unknown}")
+    imported: dict[str, int] = {}
+    failures: list[dict[str, Any]] = []
+    id_map: dict[str, dict[int, int]] = {}
+    # Dependency order: parents before children, by declaration order.
+    order = [spec.name for spec in all_entities()]
+    with repo.store.transaction():
+        for name in order:
+            rows = tables.get(name) or []
+            spec = lookup(name)
+            writable = {item.name for item in spec.writable_fields()}
+            count = 0
+            for index, row in enumerate(rows):
+                if not isinstance(row, dict):
+                    failures.append({"entity": name, "index": index,
+                                     "error": "row is not an object"})
+                    continue
+                payload = {key: value for key, value in row.items() if key in writable}
+                for item in spec.fields:
+                    if item.kind == "ref" and payload.get(item.name) is not None:
+                        old = int(payload[item.name])  # type: ignore[arg-type]
+                        payload[item.name] = id_map.get(item.ref, {}).get(old, old)
+                status = row.get("status")
+                try:
+                    with repo.store.savepoint(f"import_{name.replace('-', '_')}_{index}"):
+                        created = repo.create(
+                            name, payload, actor=actor, at=at,
+                            status=str(status) if status else None,
+                        )
+                        derived = {
+                            item.name: row[item.name]
+                            for item in spec.derived_fields() if item.name in row
+                        }
+                        if derived:
+                            repo.set_derived(name, int(created["id"]), derived, at=at)
+                        if isinstance(row.get("id"), int):
+                            id_map.setdefault(name, {})[int(row["id"])] = int(created["id"])
+                    count += 1
+                except SeasonlineError as exc:
+                    failures.append({"entity": name, "index": index,
+                                     "error": exc.code, "message": exc.message})
+            imported[name] = count
+    return {"imported": imported, "failures": failures,
+            "partial": bool(failures)}
+
+
+def read_bundle(path: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise InputError("bundle_missing", f"no bundle at {path}") from None
+    except json.JSONDecodeError as exc:
+        raise InputError("bundle_json", f"bundle is not valid JSON: {exc}") from None
+    if not isinstance(data, dict):
+        raise InputError("bundle_format", "bundle root must be an object")
+    return data
+
+
+def backup_database(store: Store, destination: Path) -> dict[str, Any]:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    target = sqlite3.connect(str(destination))
+    try:
+        store._conn.backup(target)  # noqa: SLF001 - same-package store access
+    finally:
+        target.close()
+    os.chmod(destination, 0o600)
+    verified = verify_backup(destination)
+    return {"path": str(destination), "bytes": destination.stat().st_size, **verified}
+
+
+def verify_backup(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        raise InputError("backup_missing", f"no backup at {path}")
+    try:
+        store = Store.open(path)
+    except sqlite3.Error as exc:
+        raise StorageError("backup_unreadable", f"backup cannot be opened: {exc}") from None
+    try:
+        ok, rows, head = store.verify_audit_chain()
+        return {
+            "schema_version": store.schema_version(),
+            "audit_ok": ok,
+            "audit_rows": rows,
+            "audit_head": head,
+        }
+    finally:
+        store.close()
+
+
+def restore_database(source: Path, destination: Path) -> dict[str, Any]:
+    """Verify first, then replace; a broken backup never overwrites live data."""
+    verified = verify_backup(source)
+    if not verified["audit_ok"]:
+        raise StorageError("backup_audit_broken",
+                           "backup audit chain does not verify; refusing restore")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    source_conn = sqlite3.connect(str(source))
+    dest_conn = sqlite3.connect(str(destination))
+    try:
+        source_conn.backup(dest_conn)
+    finally:
+        source_conn.close()
+        dest_conn.close()
+    os.chmod(destination, 0o600)
+    return {"restored_to": str(destination), **verified}
