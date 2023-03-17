@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
@@ -44,6 +45,7 @@ def configure_logging() -> structlog.stdlib.BoundLogger:
                 structlog.processors.TimeStamper(fmt="iso", utc=True),
                 structlog.processors.JSONRenderer(),
             ],
+            logger_factory=structlog.PrintLoggerFactory(file=sys.stderr),
             wrapper_class=structlog.make_filtering_bound_logger(
                 {"debug": 10, "info": 20, "warning": 30, "error": 40}.get(level, 20)
             ),
