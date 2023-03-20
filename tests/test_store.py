@@ -1,0 +1,103 @@
+import os
+import stat
+from pathlib import Path
+
+import pytest
+
+from seasonline.errors import InputError
+from seasonline.specs import all_entities
+from seasonline.store import MIGRATIONS, Store
+
+
+def test_migrations_contiguous_and_applied(store: Store) -> None:
+    assert [v for v, _, _ in MIGRATIONS] == list(range(1, len(MIGRATIONS) + 1))
+    assert store.schema_version() == MIGRATIONS[-1][0]
+
+
+def test_all_spec_tables_exist(store: Store) -> None:
+    tables = {
+        row["name"]
+        for row in store.query(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+        )
+    }
+    for spec in all_entities():
+        assert spec.table in tables
+    assert "audit_log" in tables
+
+
+def test_database_file_is_0600(db_path: Path) -> None:
+    store = Store.open(db_path)
+    try:
+        mode = stat.S_IMODE(os.stat(db_path).st_mode)
+        assert mode == 0o600
+    finally:
+        store.close()
+
+
+def test_transaction_rolls_back_on_error(store: Store) -> None:
+    with pytest.raises(RuntimeError):
+        with store.transaction():
+            store.execute(
+                "INSERT INTO leagues (status, created_at, updated_at, name, code)"
+                " VALUES ('active', 't', 't', 'X', 'X')"
+            )
+            raise RuntimeError("boom")
+    assert store.scalar("SELECT COUNT(*) FROM leagues") == 0
+
+
+def test_nested_transaction_joins_outer(store: Store) -> None:
+    with store.transaction():
+        store.execute(
+            "INSERT INTO leagues (status, created_at, updated_at, name, code)"
+            " VALUES ('active', 't', 't', 'X', 'X')"
+        )
+        with store.transaction():
+            store.execute(
+                "INSERT INTO leagues (status, created_at, updated_at, name, code)"
+                " VALUES ('active', 't', 't', 'Y', 'Y')"
+            )
+    assert store.scalar("SELECT COUNT(*) FROM leagues") == 2
+
+
+def test_audit_chain_verifies_and_detects_tamper(store: Store) -> None:
+    with store.transaction():
+        store.audit(actor="sec", action="create", entity="league", entity_id=1,
+                    detail={"a": 1}, at="2026-08-01T09:00:00Z")
+        store.audit(actor="sec", action="update", entity="league", entity_id=1,
+                    detail={"b": 2}, at="2026-08-01T09:01:00Z")
+    ok, rows, head = store.verify_audit_chain()
+    assert ok and rows == 2 and len(head) == 64
+    store.execute("UPDATE audit_log SET detail = '{\"a\": 999}' WHERE id = 1")
+    ok, broken_at, _ = store.verify_audit_chain()
+    assert not ok and broken_at == 1
+
+
+def test_audit_requires_actor(store: Store) -> None:
+    with pytest.raises(InputError):
+        with store.transaction():
+            store.audit(actor="  ", action="create", entity="league",
+                        entity_id=1, detail={}, at="2026-08-01T09:00:00Z")
+
+
+def test_savepoint_rolls_back_one_row(store: Store) -> None:
+    with store.transaction():
+        store.execute(
+            "INSERT INTO leagues (status, created_at, updated_at, name, code)"
+            " VALUES ('active', 't', 't', 'Keep', 'K')"
+        )
+        with pytest.raises(RuntimeError):
+            with store.savepoint("row_1"):
+                store.execute(
+                    "INSERT INTO leagues (status, created_at, updated_at, name, code)"
+                    " VALUES ('active', 't', 't', 'Drop', 'D')"
+                )
+                raise RuntimeError("bad row")
+    names = [row["name"] for row in store.query("SELECT name FROM leagues ORDER BY id")]
+    assert names == ["Keep"]
+
+
+def test_savepoint_rejects_bad_identifier(store: Store) -> None:
+    with pytest.raises(Exception):
+        with store.savepoint("x; DROP TABLE leagues"):
+            pass
