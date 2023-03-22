@@ -42,9 +42,9 @@ def test_required_choice_range_and_ref_validation(repo: Repository) -> None:
 
 
 def test_unique_violation_is_typed(repo: Repository) -> None:
-    make_league(repo)
+    first = make_league(repo)
     with pytest.raises(RefusalError) as caught:
-        make_league(repo, name="Other")
+        make_league(repo, name="Other", code=first["code"])
     assert caught.value.code == "unique_violation"
 
 
