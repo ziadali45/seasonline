@@ -95,3 +95,83 @@ def test_rest_days_rule(repo: Repository) -> None:
         round_number=2, scheduled_on="2026-09-08",
     )
     assert ok["scheduled_on"] == "2026-09-08"
+
+
+def test_generate_round_robin_creates_calendar(repo: Repository) -> None:
+    setup = league_setup(repo, ("Alpha", "Beta", "Gamma", "Delta"))
+    fixtures = domain_scheduling.generate_round_robin(
+        repo, division_id=int(setup["division"]["id"]),
+        first_round_on="2026-09-05", kickoff_at="15:00", actor=ACTOR, at=AT,
+        venue_id=int(setup["venue"]["id"]),
+    )
+    assert len(fixtures) == 6
+    assert {f["round_number"] for f in fixtures} == {1, 2, 3}
+    assert {f["scheduled_on"] for f in fixtures} == {
+        "2026-09-05", "2026-09-12", "2026-09-19",
+    }
+    assert {f["pitch"] for f in fixtures} == {1, 2}
+
+
+def test_generate_round_robin_rolls_back_on_conflict(repo: Repository) -> None:
+    setup = league_setup(repo, ("Alpha", "Beta", "Gamma", "Delta"))
+    # Block pitch 1 at the first round kickoff with an unrelated booking
+    # fixture in another division sharing the venue.
+    other = league_setup(repo, ("Echo", "Foxtrot"))
+    domain_scheduling.schedule_fixture(
+        repo, division_id=int(other["division"]["id"]),
+        home_team_id=int(other["teams"][0]["id"]),
+        away_team_id=int(other["teams"][1]["id"]),
+        round_number=1, scheduled_on="2026-09-05", kickoff_at="15:00",
+        actor=ACTOR, at=AT, venue_id=int(setup["venue"]["id"]), pitch=1,
+    )
+    with pytest.raises(RefusalError):
+        domain_scheduling.generate_round_robin(
+            repo, division_id=int(setup["division"]["id"]),
+            first_round_on="2026-09-05", kickoff_at="15:00", actor=ACTOR, at=AT,
+            venue_id=int(setup["venue"]["id"]),
+        )
+    remaining = repo.list_rows(
+        "fixture", filters={"division_id": int(setup["division"]["id"])}
+    )
+    assert remaining == []
+
+
+def test_postpone_and_reschedule(repo: Repository) -> None:
+    setup = league_setup(repo)
+    fixture = _schedule(repo, setup)
+    postponed = domain_scheduling.postpone_fixture(
+        repo, int(fixture["id"]), actor=ACTOR, at=AT, reason="waterlogged pitch"
+    )
+    assert postponed["status"] == "postponed"
+    assert postponed["originally_on"] == "2026-09-05"
+    moved = domain_scheduling.reschedule_fixture(
+        repo, int(fixture["id"]), scheduled_on="2026-09-19",
+        kickoff_at="17:30", actor=ACTOR, at=AT,
+    )
+    assert moved["status"] == "scheduled"
+    assert moved["scheduled_on"] == "2026-09-19"
+    assert moved["kickoff_at"] == "17:30"
+
+
+def test_cancel_fixture_requires_reason_and_state(repo: Repository) -> None:
+    setup = league_setup(repo)
+    fixture = _schedule(repo, setup)
+    cancelled = domain_scheduling.cancel_fixture(
+        repo, int(fixture["id"]), actor=ACTOR, at=AT, reason="team withdrew"
+    )
+    assert cancelled["status"] == "cancelled"
+    with pytest.raises(RefusalError):
+        domain_scheduling.cancel_fixture(
+            repo, int(fixture["id"]), actor=ACTOR, at=AT, reason="again"
+        )
+
+
+def test_self_play_and_cross_division_conflicts(repo: Repository) -> None:
+    setup = league_setup(repo)
+    alpha = setup["teams"][0]
+    conflicts = domain_scheduling.fixture_conflicts(
+        repo, division_id=int(setup["division"]["id"]),
+        home_team_id=int(alpha["id"]), away_team_id=int(alpha["id"]),
+        venue_id=None, pitch=1, scheduled_on="2026-09-05", kickoff_at="15:00",
+    )
+    assert "a team cannot play itself" in conflicts
