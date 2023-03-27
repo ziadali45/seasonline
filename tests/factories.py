@@ -11,13 +11,17 @@ ACTOR = "secretary"
 AT = "2026-08-01T09:00:00Z"
 
 
-_league_counter = 0
+_counter = 0
+
+
+def _unique(prefix: str) -> str:
+    global _counter
+    _counter += 1
+    return f"{prefix}{_counter}"
 
 
 def make_league(repo: Repository, **overrides: Any) -> dict[str, Any]:
-    global _league_counter
-    _league_counter += 1
-    payload = {"name": "Test League", "code": f"TL{_league_counter}", "sport": "football"}
+    payload = {"name": "Test League", "code": _unique("TL"), "sport": "football"}
     payload.update(overrides)
     return repo.create("league", payload, actor=ACTOR, at=AT)
 
@@ -67,7 +71,7 @@ def make_player(repo: Repository, name: str, **overrides: Any) -> dict[str, Any]
 
 
 def make_venue(repo: Repository, name: str = "Arena", **overrides: Any) -> dict[str, Any]:
-    payload: dict[str, Any] = {"name": name, "city": "Example City", "pitches": 2}
+    payload: dict[str, Any] = {"name": _unique(name + " "), "city": "Example City", "pitches": 2}
     payload.update(overrides)
     return repo.create("venue", payload, actor=ACTOR, at=AT)
 
