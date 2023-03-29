@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from seasonline import domain_eligibility
+from seasonline import domain_eligibility, domain_scheduling
 from seasonline.repository import Repository
 
 ACTOR = "secretary"
@@ -100,3 +100,17 @@ def league_setup(repo: Repository, team_names: tuple[str, ...] = ("Alpha", "Beta
         "league": league, "season": season, "division": division,
         "venue": venue, "teams": teams,
     }
+
+
+def make_fixture(repo: Repository, setup: dict[str, Any], **overrides: Any) -> dict[str, Any]:
+    """Alpha v Beta at the setup venue, 2026-09-05 15:00 unless overridden."""
+    args: dict[str, Any] = {
+        "division_id": int(setup["division"]["id"]),
+        "home_team_id": int(setup["teams"][0]["id"]),
+        "away_team_id": int(setup["teams"][1]["id"]),
+        "round_number": 1, "scheduled_on": "2026-09-05", "kickoff_at": "15:00",
+        "actor": ACTOR, "at": AT,
+        "venue_id": int(setup["venue"]["id"]), "pitch": 1,
+    }
+    args.update(overrides)
+    return domain_scheduling.schedule_fixture(repo, **args)
