@@ -3,7 +3,7 @@ import pytest
 from seasonline import domain_scheduling
 from seasonline.errors import InputError, RefusalError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, league_setup
+from tests.factories import ACTOR, AT, league_setup, make_fixture
 
 
 def test_round_robin_four_teams() -> None:
@@ -33,28 +33,16 @@ def test_round_robin_refuses_bad_input() -> None:
         domain_scheduling.round_robin_rounds([1, 1, 2])
 
 
-def _schedule(repo: Repository, setup: dict, **overrides: object) -> dict:
-    alpha, beta = setup["teams"][0], setup["teams"][1]
-    args: dict = {
-        "division_id": int(setup["division"]["id"]),
-        "home_team_id": int(alpha["id"]), "away_team_id": int(beta["id"]),
-        "round_number": 1, "scheduled_on": "2026-09-05", "kickoff_at": "15:00",
-        "actor": ACTOR, "at": AT, "venue_id": int(setup["venue"]["id"]), "pitch": 1,
-    }
-    args.update(overrides)
-    return domain_scheduling.schedule_fixture(repo, **args)
-
-
 def test_schedule_fixture_happy_path(repo: Repository) -> None:
     setup = league_setup(repo)
-    fixture = _schedule(repo, setup)
+    fixture = make_fixture(repo, setup)
     assert fixture["status"] == "scheduled"
     assert fixture["pitch"] == 1
 
 
 def test_venue_and_team_overlap_conflicts(repo: Repository) -> None:
     setup = league_setup(repo, ("Alpha", "Beta", "Gamma", "Delta"))
-    _schedule(repo, setup)
+    make_fixture(repo, setup)
     gamma, delta = setup["teams"][2], setup["teams"][3]
     conflicts = domain_scheduling.fixture_conflicts(
         repo, division_id=int(setup["division"]["id"]),
@@ -82,9 +70,9 @@ def test_venue_and_team_overlap_conflicts(repo: Repository) -> None:
 
 def test_rest_days_rule(repo: Repository) -> None:
     setup = league_setup(repo, ("Alpha", "Beta", "Gamma"))
-    _schedule(repo, setup)  # 2026-09-05, rest_days=2
+    make_fixture(repo, setup)  # 2026-09-05, rest_days=2
     with pytest.raises(RefusalError) as caught:
-        _schedule(
+        make_fixture(
             repo, setup, away_team_id=int(setup["teams"][2]["id"]),
             round_number=2, scheduled_on="2026-09-07",
         )
@@ -138,7 +126,7 @@ def test_generate_round_robin_rolls_back_on_conflict(repo: Repository) -> None:
 
 def test_postpone_and_reschedule(repo: Repository) -> None:
     setup = league_setup(repo)
-    fixture = _schedule(repo, setup)
+    fixture = make_fixture(repo, setup)
     postponed = domain_scheduling.postpone_fixture(
         repo, int(fixture["id"]), actor=ACTOR, at=AT, reason="waterlogged pitch"
     )
@@ -155,7 +143,7 @@ def test_postpone_and_reschedule(repo: Repository) -> None:
 
 def test_cancel_fixture_requires_reason_and_state(repo: Repository) -> None:
     setup = league_setup(repo)
-    fixture = _schedule(repo, setup)
+    fixture = make_fixture(repo, setup)
     cancelled = domain_scheduling.cancel_fixture(
         repo, int(fixture["id"]), actor=ACTOR, at=AT, reason="team withdrew"
     )
