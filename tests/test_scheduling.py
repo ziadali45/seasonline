@@ -78,7 +78,7 @@ def test_rest_days_rule(repo: Repository) -> None:
         )
     assert caught.value.code == "fixture_conflict"
     assert "rest day" in caught.value.message
-    ok = _schedule(
+    ok = make_fixture(
         repo, setup, away_team_id=int(setup["teams"][2]["id"]),
         round_number=2, scheduled_on="2026-09-08",
     )
