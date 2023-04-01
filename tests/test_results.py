@@ -84,3 +84,76 @@ def test_verify_dispute_void_replay(repo: Repository) -> None:
         repo, int(setup["division"]["id"]), as_of="2026-09-06"
     )
     assert all(row["played"] == 0 for row in table)
+
+
+def test_forfeit_uses_season_scores(repo: Repository) -> None:
+    setup = league_setup(repo)
+    fixture = make_fixture(repo, setup)
+    result = domain_results.forfeit_fixture(
+        repo, int(fixture["id"]),
+        forfeiting_team_id=int(setup["teams"][1]["id"]),
+        recorded_on="2026-09-05", actor=ACTOR, at=AT,
+        reason="Beta failed to field a team",
+    )
+    # Season defaults: forfeit win 3-0 to the non-forfeiting team.
+    assert (result["home_score"], result["away_score"]) == (3, 0)
+    assert result["status"] == "verified"
+    assert repo.get("fixture", int(fixture["id"]))["status"] == "forfeited"
+    table = domain_standings.standings(
+        repo, int(setup["division"]["id"]), as_of="2026-09-06"
+    )
+    assert table[0]["team"] == "Alpha" and table[0]["points"] == 3
+
+
+def test_forfeit_refuses_outside_team(repo: Repository) -> None:
+    setup = league_setup(repo, ("Alpha", "Beta", "Gamma"))
+    fixture = make_fixture(repo, setup)
+    with pytest.raises(RefusalError) as caught:
+        domain_results.forfeit_fixture(
+            repo, int(fixture["id"]),
+            forfeiting_team_id=int(setup["teams"][2]["id"]),
+            recorded_on="2026-09-05", actor=ACTOR, at=AT, reason="no show",
+        )
+    assert caught.value.code == "forfeit_team"
+
+
+def test_abandon_fixture(repo: Repository) -> None:
+    setup = league_setup(repo)
+    fixture = make_fixture(repo, setup)
+    abandoned = domain_results.abandon_fixture(
+        repo, int(fixture["id"]), actor=ACTOR, at=AT, reason="floodlight failure"
+    )
+    assert abandoned["status"] == "abandoned"
+    with pytest.raises(RefusalError):
+        domain_results.abandon_fixture(
+            repo, int(fixture["id"]), actor=ACTOR, at=AT, reason="again"
+        )
+
+
+def test_match_event_requires_registered_player(repo: Repository) -> None:
+    setup = league_setup(repo)
+    alpha = setup["teams"][0]
+    scorer = make_player(repo, "Alex Star")
+    register_approved(repo, int(scorer["id"]), int(alpha["id"]))
+    fixture = make_fixture(repo, setup)
+    event = domain_results.record_event(
+        repo, int(fixture["id"]), team_id=int(alpha["id"]),
+        event_type="goal", minute=23, actor=ACTOR, at=AT,
+        player_id=int(scorer["id"]),
+    )
+    assert event["minute"] == 23
+    stranger = make_player(repo, "Unregistered Player")
+    with pytest.raises(RefusalError) as caught:
+        domain_results.record_event(
+            repo, int(fixture["id"]), team_id=int(alpha["id"]),
+            event_type="goal", minute=40, actor=ACTOR, at=AT,
+            player_id=int(stranger["id"]),
+        )
+    assert caught.value.code == "event_player_unregistered"
+    with pytest.raises(RefusalError) as caught:
+        domain_results.record_event(
+            repo, int(fixture["id"]),
+            team_id=int(setup["teams"][1]["id"]) + 999,
+            event_type="goal", minute=40, actor=ACTOR, at=AT,
+        )
+    assert caught.value.code == "event_team"
