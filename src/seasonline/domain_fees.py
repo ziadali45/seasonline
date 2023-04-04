@@ -150,14 +150,18 @@ def generate_team_fees(
             " WHERE d.season_id = ? AND t.status = 'active' ORDER BY t.name",
             (season_id,),
         )
+        invoiced = {
+            int(row["team_id"])
+            for row in repo.store.query(
+                "SELECT DISTINCT team_id FROM invoices"
+                " WHERE fee_schedule_id = ? AND status != 'void'"
+                " AND team_id IS NOT NULL",
+                (fee_schedule_id,),
+            )
+        }
         created: list[Row] = []
         for team in teams:
-            existing = repo.store.query_one(
-                "SELECT id FROM invoices WHERE fee_schedule_id = ? AND team_id = ?"
-                " AND status != 'void'",
-                (fee_schedule_id, int(team["id"])),
-            )
-            if existing is not None:
+            if int(team["id"]) in invoiced:
                 continue
             invoice = create_invoice(
                 repo, season_id=season_id, team_id=int(team["id"]),
