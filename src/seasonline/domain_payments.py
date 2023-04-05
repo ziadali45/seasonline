@@ -199,24 +199,22 @@ def apply_late_fees(
             " AND i.balance_cents > 0 AND s.late_fee_basis_points > 0 ORDER BY i.id",
             (as_of,),
         )
-        for invoice in overdue:
-            marker = f"Late fee {month}"
-            existing = repo.store.query_one(
-                "SELECT id FROM invoice_lines WHERE invoice_id = ? AND description = ?"
-                " AND status = 'active'",
-                (int(invoice["id"]), marker),
+        marker = f"Late fee {month}"
+        already = {
+            int(row["invoice_id"])
+            for row in repo.store.query(
+                "SELECT DISTINCT invoice_id FROM invoice_lines"
+                " WHERE description = ? AND status = 'active'",
+                (marker,),
             )
-            if existing is not None:
+        }
+        for invoice in overdue:
+            if int(invoice["id"]) in already:
                 continue
             fee = percent_cents(int(invoice["balance_cents"]),
                                 int(invoice["late_fee_basis_points"]))
             if fee <= 0:
                 continue
-            # Issued invoices accept lines through the domain path only.
-            repo.store.execute(
-                "UPDATE invoices SET status = 'issued' WHERE id = ? AND status = 'overdue'",
-                (int(invoice["id"]),),
-            )
             line = add_invoice_line(repo, int(invoice["id"]), description=marker,
                                     quantity=1, unit_cents=fee, actor=actor, at=at)
             sync_invoice_status(repo, int(invoice["id"]),
