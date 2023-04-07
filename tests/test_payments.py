@@ -84,3 +84,62 @@ def test_void_invoice_with_payments_refused(repo: Repository) -> None:
             repo, int(invoice["id"]), actor=ACTOR, at=AT, reason="duplicate"
         )
     assert caught.value.code == "invoice_has_payments"
+
+
+def test_credit_note_capped_at_balance(repo: Repository) -> None:
+    setup = league_setup(repo)
+    invoice = _issued(repo, setup, 10000, "2026-08-15")
+    with pytest.raises(RefusalError) as caught:
+        domain_payments.issue_credit_note(
+            repo, int(invoice["id"]), amount_cents=10001,
+            issued_on="2026-08-05", reason="goodwill", actor=ACTOR, at=AT,
+        )
+    assert caught.value.code == "credit_exceeds_balance"
+    note = domain_payments.issue_credit_note(
+        repo, int(invoice["id"]), amount_cents=2500,
+        issued_on="2026-08-05", reason="early-bird discount",
+        actor=ACTOR, at=AT,
+    )
+    assert note["status"] == "applied"
+    updated = repo.get("invoice", int(invoice["id"]))
+    assert updated["balance_cents"] == 7500
+    assert updated["status"] == "part-paid"
+
+
+def test_late_fees_idempotent_per_month(repo: Repository) -> None:
+    setup = league_setup(repo)
+    schedule = repo.create("fee-schedule", {
+        "season_id": setup["season"]["id"], "name": "Team entry",
+        "amount_cents": 20000, "due_days": 14, "instalments": 1,
+        "late_fee_basis_points": 500,
+    }, actor=ACTOR, at=AT, status="active")
+    invoices = domain_fees.generate_team_fees(
+        repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-01",
+        actor=ACTOR, at=AT,
+    )
+    assert len(invoices) == 2
+    created = domain_payments.apply_late_fees(
+        repo, as_of="2026-09-01", actor=ACTOR, at=AT
+    )
+    assert len(created) == 2
+    assert all(line["amount_cents"] == 1000 for line in created)  # 5% of 200.00
+    again = domain_payments.apply_late_fees(
+        repo, as_of="2026-09-20", actor=ACTOR, at=AT
+    )
+    assert again == []
+    october = domain_payments.apply_late_fees(
+        repo, as_of="2026-10-01", actor=ACTOR, at=AT
+    )
+    assert len(october) == 2
+    assert all(line["amount_cents"] == 1050 for line in october)  # 5% of 210.00
+
+
+def test_arrears_exact_days(repo: Repository) -> None:
+    setup = league_setup(repo)
+    _issued(repo, setup, 10000, "2026-08-15")
+    _issued(repo, setup, 5000, "2026-09-15")
+    rows = domain_payments.arrears(repo, as_of="2026-09-01")
+    assert len(rows) == 1
+    assert rows[0]["days_overdue"] == 17
+    assert rows[0]["balance_cents"] == 10000
+    assert rows[0]["team_name"] == "Alpha"
