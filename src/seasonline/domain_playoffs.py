@@ -17,6 +17,13 @@ ROUND_NAMES = {2: "final", 4: "semi-final", 8: "quarter-final", 16: "round-of-16
                32: "round-of-32", 64: "round-of-64"}
 
 
+def _team_id(row: dict[str, object]) -> int:
+    value = row["team_id"]
+    if not isinstance(value, int):
+        raise RefusalError("standings_row", "standings row has no team id")
+    return value
+
+
 def seed_order(size: int) -> list[int]:
     """Standard bracket seed order for ``size`` (power of two)."""
     if size < 2 or size & (size - 1):
@@ -52,10 +59,8 @@ def create_bracket(
                     actor=actor, at=at, status="empty",
                 )
             size //= 2
-        total = repo.count("bracket-slot", status="empty")
         repo.set_derived("playoff-bracket", int(bracket["id"]),
                          {"slots_total": seeds - 1, "slots_filled": 0}, at=at)
-        _ = total
         return repo.get("playoff-bracket", int(bracket["id"]))
 
 
@@ -85,8 +90,8 @@ def seed_bracket(
         for slot, home_seed, away_seed in zip(
             slots, order[0::2], order[1::2], strict=True
         ):
-            home_team = int(table[home_seed - 1]["team_id"])  # type: ignore[arg-type]
-            away_team = int(table[away_seed - 1]["team_id"])  # type: ignore[arg-type]
+            home_team = _team_id(table[home_seed - 1])
+            away_team = _team_id(table[away_seed - 1])
             repo.update(
                 "bracket-slot", int(slot["id"]),
                 {"home_seed": home_seed, "away_seed": away_seed,
