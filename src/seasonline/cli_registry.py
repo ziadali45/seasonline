@@ -34,12 +34,15 @@ class Verb:
     handler: str = ""  # key into cli_handlers.HANDLERS; empty for generic
 
 
-def A(name: str, kind: str = "text", **kwargs: object) -> Arg:
-    return Arg(name=name, kind=kind, **kwargs)  # type: ignore[arg-type]
+def A(name: str, kind: str = "text", *, required: bool = False,
+      default: object = None, help: str = "") -> Arg:
+    return Arg(name=name, kind=kind, required=required, default=default,
+               help=help)
 
 
-def req(name: str, kind: str = "text", **kwargs: object) -> Arg:
-    return Arg(name=name, kind=kind, required=True, **kwargs)  # type: ignore[arg-type]
+def req(name: str, kind: str = "text", *, default: object = None,
+        help: str = "") -> Arg:
+    return Arg(name=name, kind=kind, required=True, default=default, help=help)
 
 
 DOMAIN_VERBS: tuple[Verb, ...] = (
