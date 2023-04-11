@@ -74,25 +74,34 @@ class Entity:
         return tuple(item for item in self.statuses if item != status)
 
 
-def F(name: str, kind: str = "text", **kwargs: object) -> Field:
+def F(name: str, kind: str = "text", *, required: bool = False,
+      default: object = None, minimum: int | None = None,
+      maximum: int | None = None) -> Field:
     """Terse field constructor keeping declaration tables readable."""
-    return Field(name=name, kind=kind, **kwargs)  # type: ignore[arg-type]
+    return Field(name=name, kind=kind, required=required, default=default,
+                 minimum=minimum, maximum=maximum)
 
 
-def req(name: str, kind: str = "text", **kwargs: object) -> Field:
-    return Field(name=name, kind=kind, required=True, **kwargs)  # type: ignore[arg-type]
+def req(name: str, kind: str = "text", *, default: object = None,
+        minimum: int | None = None, maximum: int | None = None) -> Field:
+    return Field(name=name, kind=kind, required=True, default=default,
+                 minimum=minimum, maximum=maximum)
 
 
-def ref(name: str, target: str, **kwargs: object) -> Field:
-    return Field(name=name, kind="ref", ref=target, **kwargs)  # type: ignore[arg-type]
+def ref(name: str, target: str, *, required: bool = False,
+        default: object = None) -> Field:
+    return Field(name=name, kind="ref", ref=target, required=required,
+                 default=default)
 
 
-def choice(name: str, choices: tuple[str, ...], **kwargs: object) -> Field:
-    return Field(name=name, kind="choice", choices=choices, **kwargs)  # type: ignore[arg-type]
+def choice(name: str, choices: tuple[str, ...], *, required: bool = False,
+           default: object = None) -> Field:
+    return Field(name=name, kind="choice", choices=choices,
+                 required=required, default=default)
 
 
-def derived(name: str, kind: str = "int", **kwargs: object) -> Field:
-    return Field(name=name, kind=kind, derived=True, **kwargs)  # type: ignore[arg-type]
+def derived(name: str, kind: str = "int", *, default: object = None) -> Field:
+    return Field(name=name, kind=kind, derived=True, default=default)
 
 
 _REGISTRY: dict[str, Entity] = {}
