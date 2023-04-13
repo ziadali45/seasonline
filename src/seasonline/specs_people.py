@@ -91,7 +91,6 @@ register(
         ),
         statuses=("offered", "confirmed", "declined", "completed", "no-show"),
         domain_managed=True,
-        unique=(("fixture_id", "assignment_role"),),
         label_field="assignment_role",
     )
 )
