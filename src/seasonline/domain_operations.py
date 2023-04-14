@@ -18,35 +18,32 @@ from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
 
+# One row per audience: (SQL, parameter field or None).  Adding an audience
+# is a data row here, not another branch in the counting code.
+_AUDIENCE_QUERIES = {
+    "all-teams": (
+        "SELECT COUNT(*) FROM teams WHERE status = 'active'"
+        " AND contact_email IS NOT NULL", None),
+    "division": (
+        "SELECT COUNT(*) FROM teams WHERE division_id = ?"
+        " AND status = 'active' AND contact_email IS NOT NULL", "division_id"),
+    "team": (
+        "SELECT COUNT(*) FROM teams WHERE id = ?"
+        " AND contact_email IS NOT NULL", "team_id"),
+    "officials": (
+        "SELECT COUNT(*) FROM officials WHERE status = 'active'"
+        " AND email IS NOT NULL", None),
+    "players": (
+        "SELECT COUNT(DISTINCT p.id) FROM players p"
+        " JOIN registrations r ON r.player_id = p.id AND r.status = 'approved'"
+        " WHERE p.email IS NOT NULL", None),
+}
+
+
 def audience_count(repo: Repository, communication: Row) -> int:
-    audience = str(communication["audience"])
-    if audience == "all-teams":
-        value = repo.store.scalar(
-            "SELECT COUNT(*) FROM teams WHERE status = 'active'"
-            " AND contact_email IS NOT NULL"
-        )
-    elif audience == "division":
-        value = repo.store.scalar(
-            "SELECT COUNT(*) FROM teams WHERE division_id = ? AND status = 'active'"
-            " AND contact_email IS NOT NULL",
-            (communication["division_id"],),
-        )
-    elif audience == "team":
-        value = repo.store.scalar(
-            "SELECT COUNT(*) FROM teams WHERE id = ? AND contact_email IS NOT NULL",
-            (communication["team_id"],),
-        )
-    elif audience == "officials":
-        value = repo.store.scalar(
-            "SELECT COUNT(*) FROM officials WHERE status = 'active' AND email IS NOT NULL"
-        )
-    else:  # players
-        value = repo.store.scalar(
-            "SELECT COUNT(DISTINCT p.id) FROM players p"
-            " JOIN registrations r ON r.player_id = p.id AND r.status = 'approved'"
-            " WHERE p.email IS NOT NULL"
-        )
-    return int(value or 0)
+    sql, param_field = _AUDIENCE_QUERIES[str(communication["audience"])]
+    params = () if param_field is None else (communication[param_field],)
+    return int(repo.store.scalar(sql, params) or 0)
 
 
 def send_communication(
@@ -184,14 +181,21 @@ def respond_waitlist_offer(
     short_name: str = "",
 ) -> dict[str, object]:
     parse_date(on, field="on")
+    expired = False
     with repo.store.transaction():
         entry = repo.get("waitlist-entry", entry_id)
         if entry["status"] != "offered":
             raise RefusalError("waitlist_not_offered", f"entry is {entry['status']}")
         if entry["offer_expires_on"] and on > str(entry["offer_expires_on"]):
+            # Mark expired and commit that fact; raising inside the
+            # transaction would roll the expiry back with the refusal.
             repo.transition("waitlist-entry", entry_id, "expired",
                             actor=actor, at=at, domain=True)
-            raise RefusalError("offer_expired", "the waitlist offer has expired")
+            expired = True
+    if expired:
+        raise RefusalError("offer_expired", "the waitlist offer has expired")
+    with repo.store.transaction():
+        entry = repo.get("waitlist-entry", entry_id)
         if not accept:
             updated = repo.transition("waitlist-entry", entry_id, "declined",
                                       actor=actor, at=at, domain=True)
