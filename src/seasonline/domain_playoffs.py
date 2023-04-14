@@ -122,8 +122,7 @@ def record_slot_winner(
         decided = repo.transition("bracket-slot", slot_id, "decided",
                                   actor=actor, at=at, domain=True)
         bracket_id = int(slot["bracket_id"])
-        rounds = list(ROUND_NAMES.values())
-        # Order rounds largest-first as stored; find the next smaller round.
+        # Find the next smaller round from the slot's round size.
         sizes = sorted(ROUND_NAMES, reverse=True)
         current_size = next(s for s in sizes if ROUND_NAMES[s] == slot["round_name"])
         advanced: Row | None = None
@@ -155,7 +154,6 @@ def record_slot_winner(
             if bracket["status"] == "seeded":
                 repo.transition("playoff-bracket", bracket_id, "active",
                                 actor=actor, at=at, domain=True)
-        _ = rounds
         return {"slot": decided, "advanced_to": advanced, "champion_team_id": champion}
 
 
