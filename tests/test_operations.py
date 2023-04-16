@@ -84,3 +84,56 @@ def test_transfer_rejected_keeps_registration(repo: Repository) -> None:
     assert outcome["transfer"]["status"] == "rejected"
     assert outcome["registration"] is None
     assert repo.get("registration", int(original["id"]))["status"] == "approved"
+
+
+def _waitlist(repo: Repository, setup: dict, name: str = "Newtown") -> dict:
+    return repo.create("waitlist-entry", {
+        "division_id": setup["division"]["id"], "team_name": name,
+        "contact_name": "Pat Organiser", "contact_email": "pat@example.org",
+        "joined_on": "2026-08-01",
+    }, actor=ACTOR, at=AT, status="waiting")
+
+
+def test_waitlist_offer_accept_creates_forming_team(repo: Repository) -> None:
+    setup = league_setup(repo)
+    entry = _waitlist(repo, setup)
+    offered = domain_operations.offer_waitlist_place(
+        repo, int(entry["id"]), offered_on="2026-08-10", actor=ACTOR, at=AT,
+        offer_days=7, division_capacity=4,
+    )
+    assert offered["status"] == "offered"
+    assert offered["offer_expires_on"] == "2026-08-17"
+    outcome = domain_operations.respond_waitlist_offer(
+        repo, int(entry["id"]), accept=True, on="2026-08-15",
+        actor=ACTOR, at=AT,
+    )
+    assert outcome["entry"]["status"] == "accepted"
+    assert outcome["team"]["name"] == "Newtown"
+    assert outcome["team"]["status"] == "forming"
+
+
+def test_waitlist_offer_expiry_is_recorded(repo: Repository) -> None:
+    setup = league_setup(repo)
+    entry = _waitlist(repo, setup)
+    domain_operations.offer_waitlist_place(
+        repo, int(entry["id"]), offered_on="2026-08-10", actor=ACTOR, at=AT,
+        offer_days=7,
+    )
+    with pytest.raises(RefusalError) as caught:
+        domain_operations.respond_waitlist_offer(
+            repo, int(entry["id"]), accept=True, on="2026-08-20",
+            actor=ACTOR, at=AT,
+        )
+    assert caught.value.code == "offer_expired"
+    assert repo.get("waitlist-entry", int(entry["id"]))["status"] == "expired"
+
+
+def test_waitlist_division_full_refused(repo: Repository) -> None:
+    setup = league_setup(repo)  # two active teams
+    entry = _waitlist(repo, setup)
+    with pytest.raises(RefusalError) as caught:
+        domain_operations.offer_waitlist_place(
+            repo, int(entry["id"]), offered_on="2026-08-10", actor=ACTOR,
+            at=AT, division_capacity=2,
+        )
+    assert caught.value.code == "division_full"
