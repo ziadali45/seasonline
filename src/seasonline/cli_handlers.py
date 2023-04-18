@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from seasonline import (
+    domain_bookings,
     domain_discipline,
     domain_eligibility,
     domain_fees,
@@ -247,6 +248,15 @@ HANDLERS: dict[str, Handler] = {
     "waitlist_respond": lambda repo, a, actor, at: domain_operations.respond_waitlist_offer(
         repo, a["entry_id"], accept=bool(a.get("accept", True)), on=a["on"],
         actor=actor, at=at, short_name=a.get("short_name") or ""),
+    "booking_request": lambda repo, a, actor, at: domain_bookings.request_booking(
+        repo, venue_id=a["venue_id"], booked_on=a["booked_on"],
+        starts_at=a["starts_at"], ends_at=a["ends_at"], actor=actor, at=at,
+        pitch=a.get("pitch") or 1, purpose=a.get("purpose") or "",
+        cost_cents=a.get("cost") or 0),
+    "booking_confirm": lambda repo, a, actor, at: domain_bookings.confirm_booking(
+        repo, a["booking_id"], actor=actor, at=at),
+    "booking_cancel": lambda repo, a, actor, at: domain_bookings.cancel_booking(
+        repo, a["booking_id"], actor=actor, at=at, reason=a["reason"]),
     "integrity_check": _integrity,
     "report_run": _report_run,
     "report_list": lambda repo, a, actor, at: [

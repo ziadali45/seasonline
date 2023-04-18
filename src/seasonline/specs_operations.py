@@ -18,6 +18,7 @@ register(
             F("cost_cents", "cents", default=0, minimum=0),
         ),
         statuses=("requested", "confirmed", "cancelled", "completed"),
+        domain_managed=True,
         label_field="booked_on",
     )
 )
