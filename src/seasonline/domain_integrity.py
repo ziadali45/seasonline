@@ -118,12 +118,17 @@ def run_checks(repo: Repository) -> list[dict[str, object]]:
     ]
 
 
+def _violations(row: dict[str, object]) -> int:
+    value = row["violations"]
+    return value if isinstance(value, int) else 0
+
+
 def check_summary(repo: Repository) -> dict[str, object]:
     rows = run_checks(repo)
-    failing = [row for row in rows if int(row["violations"]) > 0]  # type: ignore[arg-type]
+    failing = [row for row in rows if _violations(row) > 0]
     return {
         "checks": len(rows),
         "failing": len(failing),
-        "violations": sum(int(row["violations"]) for row in rows),  # type: ignore[arg-type]
+        "violations": sum(_violations(row) for row in rows),
         "failing_checks": [row["check"] for row in failing],
     }
