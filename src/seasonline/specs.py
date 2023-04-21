@@ -53,7 +53,10 @@ class Entity:
 
     @property
     def table(self) -> str:
-        return self.name.replace("-", "_") + "s"
+        base = self.name.replace("-", "_")
+        if base.endswith("y") and base[-2:-1] not in "aeiou":
+            return base[:-1] + "ies"
+        return base + "s"
 
     @property
     def initial_status(self) -> str:
