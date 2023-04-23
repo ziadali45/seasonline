@@ -139,6 +139,15 @@ class Store:
             self._conn.close()
             self._closed = True
 
+    def backup_to(self, destination: Path) -> None:
+        """Copy the live database through SQLite's online backup API."""
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        target = sqlite3.connect(str(destination))
+        try:
+            self._conn.backup(target)
+        finally:
+            target.close()
+
     # -- migrations -----------------------------------------------------
     def _migrate(self) -> None:
         versions = [version for version, _, _ in MIGRATIONS]

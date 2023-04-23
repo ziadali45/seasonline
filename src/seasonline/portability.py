@@ -80,8 +80,8 @@ def import_bundle(
                     continue
                 payload = {key: value for key, value in row.items() if key in writable}
                 for item in spec.fields:
-                    if item.kind == "ref" and payload.get(item.name) is not None:
-                        old = int(payload[item.name])  # type: ignore[arg-type]
+                    if item.kind == "ref" and isinstance(payload.get(item.name), int):
+                        old = payload[item.name]
                         payload[item.name] = id_map.get(item.ref, {}).get(old, old)
                 status = row.get("status")
                 try:
@@ -120,12 +120,7 @@ def read_bundle(path: Path) -> dict[str, Any]:
 
 
 def backup_database(store: Store, destination: Path) -> dict[str, Any]:
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    target = sqlite3.connect(str(destination))
-    try:
-        store._conn.backup(target)  # noqa: SLF001 - same-package store access
-    finally:
-        target.close()
+    store.backup_to(destination)
     os.chmod(destination, 0o600)
     verified = verify_backup(destination)
     return {"path": str(destination), "bytes": destination.stat().st_size, **verified}
