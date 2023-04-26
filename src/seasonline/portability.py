@@ -19,7 +19,7 @@ from typing import Any
 
 from seasonline.errors import InputError, SeasonlineError, StorageError
 from seasonline.repository import Repository
-from seasonline.specs import all_entities, entity as lookup
+from seasonline.specs import all_entities, dependency_order
 from seasonline.store import Store
 
 BUNDLE_FORMAT = "seasonline-bundle/1"
@@ -65,8 +65,8 @@ def import_bundle(
     imported: dict[str, int] = {}
     failures: list[dict[str, Any]] = []
     id_map: dict[str, dict[int, int]] = {}
-    # Dependency order: parents before children, by declaration order.
-    order = [spec.name for spec in all_entities()]
+    # Parents before children by ref topology, never alphabetical.
+    order = [spec.name for spec in dependency_order()]
     with repo.store.transaction():
         for name in order:
             rows = tables.get(name) or []
