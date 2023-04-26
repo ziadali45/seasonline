@@ -142,3 +142,34 @@ def all_entities() -> tuple[Entity, ...]:
 
 def entity_names() -> tuple[str, ...]:
     return tuple(item.name for item in all_entities())
+
+
+def dependency_order() -> tuple[Entity, ...]:
+    """Entities parents-first by ref fields, for import and DDL creation.
+
+    Alphabetical order (``all_entities``) is for display; inserting rows in
+    that order would reference parents that do not exist yet.  Ties break
+    alphabetically so the order is deterministic; a ref cycle is a
+    declaration error and raises rather than importing in a wrong order.
+    """
+    entities = {item.name: item for item in all_entities()}
+    remaining = {
+        name: {field.ref for field in item.fields
+               if field.kind == "ref" and field.ref != name}
+        for name, item in entities.items()
+    }
+    ordered: list[Entity] = []
+    placed: set[str] = set()
+    while remaining:
+        ready = sorted(
+            name for name, deps in remaining.items() if deps <= placed
+        )
+        if not ready:
+            raise ValueError(
+                f"entity ref cycle among: {', '.join(sorted(remaining))}"
+            )
+        for name in ready:
+            ordered.append(entities[name])
+            placed.add(name)
+            del remaining[name]
+    return tuple(ordered)
