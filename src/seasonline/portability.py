@@ -20,6 +20,7 @@ from typing import Any
 from seasonline.errors import InputError, SeasonlineError, StorageError
 from seasonline.repository import Repository
 from seasonline.specs import all_entities, dependency_order
+from seasonline.specs import entity as lookup
 from seasonline.store import Store
 
 BUNDLE_FORMAT = "seasonline-bundle/1"
