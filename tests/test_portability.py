@@ -69,3 +69,42 @@ def test_import_refuses_bad_bundle(repo: Repository, tmp_path: Path) -> None:
     with pytest.raises(InputError) as caught:
         portability.read_bundle(bad)
     assert caught.value.code == "bundle_json"
+
+
+def test_backup_verify_restore(
+    repo: Repository, store: Store, tmp_path: Path
+) -> None:
+    seed.seed_demo(repo, actor=ACTOR, at=AT)
+    backup = tmp_path / "backup.db"
+    outcome = portability.backup_database(store, backup)
+    assert outcome["audit_ok"] is True
+    assert outcome["audit_rows"] > 0
+    assert stat.S_IMODE(os.stat(backup).st_mode) == 0o600
+    restored = tmp_path / "restored.db"
+    result = portability.restore_database(backup, restored)
+    assert result["audit_ok"] is True
+    assert stat.S_IMODE(os.stat(restored).st_mode) == 0o600
+    check = Store.open(restored)
+    try:
+        assert Repository(check).count("team") == 4
+    finally:
+        check.close()
+
+
+def test_restore_refuses_broken_audit(
+    repo: Repository, store: Store, tmp_path: Path
+) -> None:
+    seed.seed_demo(repo, actor=ACTOR, at=AT)
+    backup = tmp_path / "tampered.db"
+    portability.backup_database(store, backup)
+    tamper = Store.open(backup)
+    try:
+        tamper.execute("UPDATE audit_log SET actor = 'mallory' WHERE id = 1")
+    finally:
+        tamper.close()
+    verified = portability.verify_backup(backup)
+    assert verified["audit_ok"] is False
+    with pytest.raises(StorageError) as caught:
+        portability.restore_database(backup, tmp_path / "live.db")
+    assert caught.value.code == "backup_audit_broken"
+    assert not (tmp_path / "live.db").exists()
