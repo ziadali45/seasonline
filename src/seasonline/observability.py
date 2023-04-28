@@ -37,19 +37,21 @@ _configured = False
 
 def configure_logging() -> structlog.stdlib.BoundLogger:
     global _configured
+    # Rebind every call: the factory must write to the *current* sys.stderr,
+    # not the stream captured at first configure (test capture, redirects).
+    level = os.environ.get("SEASONLINE_LOG_LEVEL", "info").lower()
+    structlog.configure(
+        processors=[
+            structlog.processors.add_log_level,
+            structlog.processors.TimeStamper(fmt="iso", utc=True),
+            structlog.processors.JSONRenderer(),
+        ],
+        logger_factory=structlog.PrintLoggerFactory(file=sys.stderr),
+        wrapper_class=structlog.make_filtering_bound_logger(
+            {"debug": 10, "info": 20, "warning": 30, "error": 40}.get(level, 20)
+        ),
+    )
     if not _configured:
-        level = os.environ.get("SEASONLINE_LOG_LEVEL", "info").lower()
-        structlog.configure(
-            processors=[
-                structlog.processors.add_log_level,
-                structlog.processors.TimeStamper(fmt="iso", utc=True),
-                structlog.processors.JSONRenderer(),
-            ],
-            logger_factory=structlog.PrintLoggerFactory(file=sys.stderr),
-            wrapper_class=structlog.make_filtering_bound_logger(
-                {"debug": 10, "info": 20, "warning": 30, "error": 40}.get(level, 20)
-            ),
-        )
         dsn = os.environ.get("SEASONLINE_SENTRY_DSN", "").strip()
         if dsn:
             import sentry_sdk
