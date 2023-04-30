@@ -79,7 +79,8 @@ def test_commands_health_audit_report(
     assert health["status"] == "ok"
     assert health["entities"]["team"] == 4
     assert _run(db, "audit", "verify") == 0
-    assert "True" in capsys.readouterr().out or "ok" in capsys.readouterr().out
+    audit_out = capsys.readouterr().out
+    assert "ok" in audit_out and "yes" in audit_out
     assert _run(db, "integrity", "check") == 0
     capsys.readouterr()
     assert _run(db, "report", "list") == 0
