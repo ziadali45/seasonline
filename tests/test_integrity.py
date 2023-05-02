@@ -35,8 +35,7 @@ def test_seed_standings_exact(repo: Repository) -> None:
     assert table[-1]["zone"] == "relegation"
 
 
-def test_planted_self_play_detected(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_planted_self_play_detected(repo: Repository, setup: dict) -> None:
     fixture = make_fixture(repo, setup)
     # Drift the domain layer would refuse, planted directly in storage.
     repo.store.execute(

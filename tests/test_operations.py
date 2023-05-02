@@ -41,8 +41,7 @@ def test_send_to_empty_audience_refused(repo: Repository) -> None:
     assert caught.value.code == "audience_empty"
 
 
-def test_transfer_moves_registration_atomically(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_transfer_moves_registration_atomically(repo: Repository, setup: dict) -> None:
     alpha, beta = setup["teams"]
     player = make_player(repo, "Alex Star")
     original = register_approved(repo, int(player["id"]), int(alpha["id"]))
@@ -68,8 +67,7 @@ def test_transfer_moves_registration_atomically(repo: Repository) -> None:
     assert repo.get("registration", int(original["id"]))["status"] == "transferred"
 
 
-def test_transfer_rejected_keeps_registration(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_transfer_rejected_keeps_registration(repo: Repository, setup: dict) -> None:
     alpha, beta = setup["teams"]
     player = make_player(repo, "Alex Star")
     original = register_approved(repo, int(player["id"]), int(alpha["id"]))
@@ -94,8 +92,7 @@ def _waitlist(repo: Repository, setup: dict, name: str = "Newtown") -> dict:
     }, actor=ACTOR, at=AT, status="waiting")
 
 
-def test_waitlist_offer_accept_creates_forming_team(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_waitlist_offer_accept_creates_forming_team(repo: Repository, setup: dict) -> None:
     entry = _waitlist(repo, setup)
     offered = domain_operations.offer_waitlist_place(
         repo, int(entry["id"]), offered_on="2026-08-10", actor=ACTOR, at=AT,
@@ -112,8 +109,7 @@ def test_waitlist_offer_accept_creates_forming_team(repo: Repository) -> None:
     assert outcome["team"]["status"] == "forming"
 
 
-def test_waitlist_offer_expiry_is_recorded(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_waitlist_offer_expiry_is_recorded(repo: Repository, setup: dict) -> None:
     entry = _waitlist(repo, setup)
     domain_operations.offer_waitlist_place(
         repo, int(entry["id"]), offered_on="2026-08-10", actor=ACTOR, at=AT,

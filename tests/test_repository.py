@@ -13,12 +13,11 @@ def test_create_get_list_round_trip(repo: Repository) -> None:
     assert [row["code"] for row in repo.list_rows("league")] == [league["code"]]
 
 
-def test_unknown_and_derived_fields_refused(repo: Repository) -> None:
+def test_unknown_and_derived_fields_refused(repo: Repository, setup: dict) -> None:
     with pytest.raises(InputError) as unknown:
         repo.create("league", {"name": "X", "code": "X", "nope": 1},
                     actor=ACTOR, at=AT)
     assert unknown.value.code == "unknown_field"
-    setup = league_setup(repo)
     team = setup["teams"][0]
     with pytest.raises(InputError) as derived:
         repo.update("team", int(team["id"]), {"points": 99}, actor=ACTOR, at=AT)
@@ -105,8 +104,7 @@ def test_update_missing_row_refused(repo: Repository) -> None:
     assert caught.value.code == "not_found"
 
 
-def test_team_defaults_applied(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_team_defaults_applied(repo: Repository, setup: dict) -> None:
     division = setup["division"]
     assert division["match_minutes"] == 90
     team = make_team(repo, int(division["id"]), "Echo")

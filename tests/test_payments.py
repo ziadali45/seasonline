@@ -21,8 +21,7 @@ def _issued(repo: Repository, setup: dict, amount: int, due: str) -> dict:
     )
 
 
-def test_fifo_allocation_across_invoices(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_fifo_allocation_across_invoices(repo: Repository, setup: dict) -> None:
     early = _issued(repo, setup, 10000, "2026-08-15")
     late = _issued(repo, setup, 5000, "2026-09-15")
     outcome = domain_payments.record_payment(
@@ -41,8 +40,7 @@ def test_fifo_allocation_across_invoices(repo: Repository) -> None:
     assert payment["unallocated_cents"] == 0
 
 
-def test_overpayment_leaves_unallocated_balance(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_overpayment_leaves_unallocated_balance(repo: Repository, setup: dict) -> None:
     _issued(repo, setup, 4000, "2026-08-15")
     outcome = domain_payments.record_payment(
         repo, received_on="2026-08-10", amount_cents=6000,
@@ -54,8 +52,7 @@ def test_overpayment_leaves_unallocated_balance(repo: Repository) -> None:
     assert payment["status"] == "part-allocated"
 
 
-def test_reverse_payment_restores_balances(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_reverse_payment_restores_balances(repo: Repository, setup: dict) -> None:
     invoice = _issued(repo, setup, 10000, "2026-08-15")
     outcome = domain_payments.record_payment(
         repo, received_on="2026-08-10", amount_cents=10000,
@@ -72,8 +69,7 @@ def test_reverse_payment_restores_balances(repo: Repository) -> None:
     assert restored["status"] == "overdue"  # due 2026-08-15, as_of later
 
 
-def test_void_invoice_with_payments_refused(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_void_invoice_with_payments_refused(repo: Repository, setup: dict) -> None:
     invoice = _issued(repo, setup, 10000, "2026-08-15")
     domain_payments.record_payment(
         repo, received_on="2026-08-10", amount_cents=5000,
@@ -86,8 +82,7 @@ def test_void_invoice_with_payments_refused(repo: Repository) -> None:
     assert caught.value.code == "invoice_has_payments"
 
 
-def test_credit_note_capped_at_balance(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_credit_note_capped_at_balance(repo: Repository, setup: dict) -> None:
     invoice = _issued(repo, setup, 10000, "2026-08-15")
     with pytest.raises(RefusalError) as caught:
         domain_payments.issue_credit_note(
@@ -106,8 +101,7 @@ def test_credit_note_capped_at_balance(repo: Repository) -> None:
     assert updated["status"] == "part-paid"
 
 
-def test_late_fees_idempotent_per_month(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_late_fees_idempotent_per_month(repo: Repository, setup: dict) -> None:
     schedule = repo.create("fee-schedule", {
         "season_id": setup["season"]["id"], "name": "Team entry",
         "amount_cents": 20000, "due_days": 14, "instalments": 1,
@@ -134,8 +128,7 @@ def test_late_fees_idempotent_per_month(repo: Repository) -> None:
     assert all(line["amount_cents"] == 1050 for line in october)  # 5% of 210.00
 
 
-def test_arrears_exact_days(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_arrears_exact_days(repo: Repository, setup: dict) -> None:
     _issued(repo, setup, 10000, "2026-08-15")
     _issued(repo, setup, 5000, "2026-09-15")
     rows = domain_payments.arrears(repo, as_of="2026-09-01")

@@ -12,6 +12,7 @@ import pytest
 # by the runner, and this keeps any stray temp use inside the repo sandbox.
 os.environ.setdefault("SEASONLINE_LOG_LEVEL", "warning")
 
+from seasonline.repository import Repository  # noqa: E402
 from seasonline.store import Store  # noqa: E402
 
 
@@ -30,7 +31,14 @@ def store(db_path: Path) -> Iterator[Store]:
 
 
 @pytest.fixture()
-def repo(store: Store):  # type: ignore[no-untyped-def]
-    from seasonline.repository import Repository
-
+def repo(store: Store) -> Repository:
     return Repository(store)
+
+
+@pytest.fixture()
+def setup(repo: Repository) -> dict:
+    """Default Alpha/Beta league setup; tests needing other teams build
+    their own via factories.league_setup with explicit names."""
+    from tests.factories import league_setup
+
+    return league_setup(repo)

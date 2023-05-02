@@ -124,11 +124,10 @@ def test_appeal_rejected_keeps_sanctions(repo: Repository) -> None:
     ) is not None
 
 
-def test_card_totals_weighted(repo: Repository) -> None:
+def test_card_totals_weighted(repo: Repository, setup: dict) -> None:
     from seasonline import domain_results
     from tests.factories import make_fixture, register_approved
 
-    setup = league_setup(repo)
     alpha = setup["teams"][0]
     player = make_player(repo, "Hot Head")
     register_approved(repo, int(player["id"]), int(alpha["id"]))
