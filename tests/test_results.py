@@ -8,8 +8,7 @@ from tests.factories import (
 )
 
 
-def test_record_result_updates_fixture_and_table(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_record_result_updates_fixture_and_table(repo: Repository, setup: dict) -> None:
     fixture = make_fixture(repo, setup)
     result = domain_results.record_result(
         repo, int(fixture["id"]), home_score=3, away_score=1,
@@ -27,8 +26,7 @@ def test_record_result_updates_fixture_and_table(repo: Repository) -> None:
     assert table[0]["form"] == "W" and table[1]["form"] == "L"
 
 
-def test_result_refusals(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_result_refusals(repo: Repository, setup: dict) -> None:
     fixture = make_fixture(repo, setup)
     with pytest.raises(InputError) as caught:
         domain_results.record_result(
@@ -60,8 +58,7 @@ def test_result_refusals(repo: Repository) -> None:
     assert caught.value.code == "fixture_not_playable"
 
 
-def test_verify_dispute_void_replay(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_verify_dispute_void_replay(repo: Repository, setup: dict) -> None:
     fixture = make_fixture(repo, setup)
     result = domain_results.record_result(
         repo, int(fixture["id"]), home_score=2, away_score=2,
@@ -86,8 +83,7 @@ def test_verify_dispute_void_replay(repo: Repository) -> None:
     assert all(row["played"] == 0 for row in table)
 
 
-def test_forfeit_uses_season_scores(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_forfeit_uses_season_scores(repo: Repository, setup: dict) -> None:
     fixture = make_fixture(repo, setup)
     result = domain_results.forfeit_fixture(
         repo, int(fixture["id"]),
@@ -117,8 +113,7 @@ def test_forfeit_refuses_outside_team(repo: Repository) -> None:
     assert caught.value.code == "forfeit_team"
 
 
-def test_abandon_fixture(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_abandon_fixture(repo: Repository, setup: dict) -> None:
     fixture = make_fixture(repo, setup)
     abandoned = domain_results.abandon_fixture(
         repo, int(fixture["id"]), actor=ACTOR, at=AT, reason="floodlight failure"
@@ -130,8 +125,7 @@ def test_abandon_fixture(repo: Repository) -> None:
         )
 
 
-def test_match_event_requires_registered_player(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_match_event_requires_registered_player(repo: Repository, setup: dict) -> None:
     alpha = setup["teams"][0]
     scorer = make_player(repo, "Alex Star")
     register_approved(repo, int(scorer["id"]), int(alpha["id"]))

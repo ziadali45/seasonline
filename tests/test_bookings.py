@@ -16,8 +16,7 @@ def _request(repo: Repository, setup: dict, **overrides: object) -> dict:
     return domain_bookings.request_booking(repo, **args)
 
 
-def test_request_confirm_cancel(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_request_confirm_cancel(repo: Repository, setup: dict) -> None:
     booking = _request(repo, setup, cost_cents=15000)
     assert booking["status"] == "requested"
     confirmed = domain_bookings.confirm_booking(
@@ -33,8 +32,7 @@ def test_request_confirm_cancel(repo: Repository) -> None:
     assert again["status"] == "requested"
 
 
-def test_confirmed_booking_blocks_overlap_only(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_confirmed_booking_blocks_overlap_only(repo: Repository, setup: dict) -> None:
     first = _request(repo, setup)
     # A merely requested booking does not block a second request.
     second = _request(repo, setup, starts_at="11:00", ends_at="13:00")
@@ -50,8 +48,7 @@ def test_confirmed_booking_blocks_overlap_only(repo: Repository) -> None:
     assert _request(repo, setup, pitch=2)
 
 
-def test_fixture_blocks_booking_window(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_fixture_blocks_booking_window(repo: Repository, setup: dict) -> None:
     make_fixture(repo, setup)  # 2026-09-05 15:00, 90 min + 30 turnaround
     conflicts = domain_bookings.booking_conflicts(
         repo, venue_id=int(setup["venue"]["id"]), pitch=1,
@@ -68,8 +65,7 @@ def test_fixture_blocks_booking_window(repo: Repository) -> None:
     ) == []
 
 
-def test_booking_input_refusals(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_booking_input_refusals(repo: Repository, setup: dict) -> None:
     with pytest.raises(InputError) as caught:
         _request(repo, setup, starts_at="12:00", ends_at="12:00")
     assert caught.value.code == "booking_window"

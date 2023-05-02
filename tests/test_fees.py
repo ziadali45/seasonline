@@ -36,8 +36,7 @@ def test_generate_team_fees_exact_instalments(repo: Repository) -> None:
         assert [line["amount_cents"] for line in lines] == [3334, 3334, 3333]
 
 
-def test_generate_team_fees_idempotent(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_generate_team_fees_idempotent(repo: Repository, setup: dict) -> None:
     schedule = _schedule(repo, setup)
     first = domain_fees.generate_team_fees(
         repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-01",
@@ -52,8 +51,7 @@ def test_generate_team_fees_idempotent(repo: Repository) -> None:
     assert repo.count("invoice") == 2
 
 
-def test_invoice_lifecycle_refusals(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_invoice_lifecycle_refusals(repo: Repository, setup: dict) -> None:
     with pytest.raises(InputError) as caught:
         domain_fees.create_invoice(
             repo, season_id=int(setup["season"]["id"]), issued_on="2026-08-01",

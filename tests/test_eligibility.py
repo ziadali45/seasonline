@@ -6,8 +6,7 @@ from seasonline.repository import Repository
 from tests.factories import ACTOR, AT, league_setup, make_player, register_approved
 
 
-def test_register_and_approve_updates_squad(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_register_and_approve_updates_squad(repo: Repository, setup: dict) -> None:
     team = setup["teams"][0]
     player = make_player(repo, "Alex Star")
     registration = domain_eligibility.register_player(
@@ -26,8 +25,7 @@ def test_register_and_approve_updates_squad(repo: Repository) -> None:
     assert repo.get("team", int(team["id"]))["registered_players"] == 1
 
 
-def test_registration_outside_window_refused_with_reasons(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_registration_outside_window_refused_with_reasons(repo: Repository, setup: dict) -> None:
     player = make_player(repo, "Early Bird")
     reasons = domain_eligibility.eligibility_reasons(
         repo, player_id=int(player["id"]), team_id=int(setup["teams"][0]["id"]),
@@ -44,8 +42,7 @@ def test_registration_outside_window_refused_with_reasons(repo: Repository) -> N
     assert "closed 2026-09-30" in caught.value.message
 
 
-def test_age_band_uses_season_start(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_age_band_uses_season_start(repo: Repository, setup: dict) -> None:
     division = setup["division"]
     repo.update("division", int(division["id"]), {"max_age": 18}, actor=ACTOR, at=AT)
     old = make_player(repo, "Old Pro", date_of_birth="2000-01-01")
@@ -56,8 +53,7 @@ def test_age_band_uses_season_start(repo: Repository) -> None:
     assert reasons == ["age 26 above division maximum 18"]
 
 
-def test_double_registration_and_shirt_clash(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_double_registration_and_shirt_clash(repo: Repository, setup: dict) -> None:
     alpha, beta = setup["teams"]
     player = make_player(repo, "Alex Star")
     register_approved(repo, int(player["id"]), int(alpha["id"]), shirt_number=9)
@@ -75,8 +71,7 @@ def test_double_registration_and_shirt_clash(repo: Repository) -> None:
     assert caught.value.code == "shirt_taken"
 
 
-def test_roster_maximum_enforced(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_roster_maximum_enforced(repo: Repository, setup: dict) -> None:
     team = setup["teams"][0]  # roster_max 4 in factories
     for index in range(4):
         player = make_player(repo, f"Player {index}")
@@ -94,8 +89,7 @@ def test_roster_maximum_enforced(repo: Repository) -> None:
     assert status["meets_minimum"] is True
 
 
-def test_youth_consent_required_to_approve(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_youth_consent_required_to_approve(repo: Repository, setup: dict) -> None:
     repo.update("division", int(setup["division"]["id"]), {"min_age": 10, "max_age": 16},
                 actor=ACTOR, at=AT)
     young = make_player(repo, "Young One", date_of_birth="2012-05-01")
@@ -110,8 +104,7 @@ def test_youth_consent_required_to_approve(repo: Repository) -> None:
     assert caught.value.code == "consent_missing"
 
 
-def test_reject_and_release_paths(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_reject_and_release_paths(repo: Repository, setup: dict) -> None:
     team = setup["teams"][0]
     first = make_player(repo, "First Choice")
     registration = domain_eligibility.register_player(
@@ -132,8 +125,7 @@ def test_reject_and_release_paths(repo: Repository) -> None:
     assert repo.get("team", int(team["id"]))["registered_players"] == 0
 
 
-def test_suspended_player_cannot_register(repo: Repository) -> None:
-    setup = league_setup(repo)
+def test_suspended_player_cannot_register(repo: Repository, setup: dict) -> None:
     player = make_player(repo, "Banned Player")
     repo.create("suspension", {
         "player_id": player["id"], "starts_on": "2026-08-01",
