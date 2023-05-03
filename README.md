@@ -11,15 +11,15 @@ with a required actor and a hash-chained audit log.
 
 ```sh
 uv sync --extra dev
-uv run seasonline --db league.db init
-uv run seasonline --db league.db seed-demo --actor secretary
-uv run seasonline --db league.db standings --division 1 --as-of 2026-09-30
-uv run seasonline --db league.db health
+uv run seasonline --db league.db --actor secretary init
+uv run seasonline --db league.db --actor secretary --role admin seed-demo
+uv run seasonline --db league.db --actor secretary standings --division-id 1 --as-of 2026-09-30
+uv run seasonline --db league.db --actor secretary health
 ```
 
 ## Catalogue
 
-0 entities, 0 reports, 0 integrity checks, 0 commands.
+35 entities, 23 reports, 20 integrity checks, 245 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
