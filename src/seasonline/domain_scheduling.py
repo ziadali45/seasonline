@@ -50,6 +50,10 @@ def round_robin_rounds(team_ids: list[int], *, double: bool = False) -> list[lis
     return rounds
 
 
+def _team_ids_json(home_team_id: int, away_team_id: int) -> str:
+    return f"[{home_team_id}, {away_team_id}]"
+
+
 def _window(division: Row, kickoff: str) -> tuple[int, int]:
     start = minutes_of(parse_time(kickoff, field="kickoff_at"))
     length = int(division["match_minutes"]) + int(division["turnaround_minutes"])
@@ -68,8 +72,12 @@ def fixture_conflicts(
     conflicts: list[str] = []
     if home_team_id == away_team_id:
         conflicts.append("a team cannot play itself")
-    for team_id in (home_team_id, away_team_id):
-        team = repo.get("team", team_id)
+    teams = repo.get_many("team", [home_team_id, away_team_id])
+    for team_id in dict.fromkeys((home_team_id, away_team_id)):
+        team = teams.get(team_id)
+        if team is None:
+            conflicts.append(f"team {team_id} does not exist")
+            continue
         if int(team["division_id"]) != division_id:
             conflicts.append(f"{team['name']} is not in this division")
         if team["status"] in ("withdrawn", "archived"):
@@ -91,28 +99,33 @@ def fixture_conflicts(
             conflicts.append(f"venue pitch {pitch} already booked by fixture {other['id']}")
         shared = {home_team_id, away_team_id} & {other["home_team_id"], other["away_team_id"]}
         for team_id in sorted(shared):
-            name = repo.get("team", int(team_id))["name"]
+            name = teams[int(team_id)]["name"] if int(team_id) in teams else team_id
             conflicts.append(f"{name} already plays fixture {other['id']} at that time")
     rest = int(division["rest_days"])
     if rest:
-        for team_id in (home_team_id, away_team_id):
-            nearby = repo.store.query(
-                "SELECT id, scheduled_on FROM fixtures"
-                " WHERE (home_team_id = ? OR away_team_id = ?)"
-                " AND status IN ('scheduled','confirmed','played','forfeited')"
-                " AND scheduled_on != ? AND (? IS NULL OR id != ?)"
-                " AND scheduled_on BETWEEN ? AND ?",
-                (team_id, team_id, scheduled_on, exclude_fixture_id, exclude_fixture_id,
-                 (day - timedelta(days=rest)).isoformat(),
-                 (day + timedelta(days=rest)).isoformat()),
-            )
-            for other in nearby:
-                gap = abs((parse_date(str(other["scheduled_on"])) - day).days)
-                if gap <= rest:
-                    name = repo.get("team", team_id)["name"]
+        nearby = repo.store.query(
+            "SELECT id, scheduled_on, home_team_id, away_team_id FROM fixtures"
+            " WHERE (home_team_id IN (SELECT value FROM json_each(?))"
+            "        OR away_team_id IN (SELECT value FROM json_each(?)))"
+            " AND status IN ('scheduled','confirmed','played','forfeited')"
+            " AND scheduled_on != ? AND (? IS NULL OR id != ?)"
+            " AND scheduled_on BETWEEN ? AND ? ORDER BY scheduled_on, id",
+            (_team_ids_json(home_team_id, away_team_id),
+             _team_ids_json(home_team_id, away_team_id),
+             scheduled_on, exclude_fixture_id, exclude_fixture_id,
+             (day - timedelta(days=rest)).isoformat(),
+             (day + timedelta(days=rest)).isoformat()),
+        )
+        for other in nearby:
+            gap = abs((parse_date(str(other["scheduled_on"])) - day).days)
+            if gap > rest:
+                continue
+            playing = {int(other["home_team_id"]), int(other["away_team_id"])}
+            for team_id in dict.fromkeys((home_team_id, away_team_id)):
+                if team_id in playing and team_id in teams:
                     conflicts.append(
-                        f"{name} plays fixture {other['id']} {gap} day(s) away;"
-                        f" division needs {rest} rest day(s)"
+                        f"{teams[team_id]['name']} plays fixture {other['id']}"
+                        f" {gap} day(s) away; division needs {rest} rest day(s)"
                     )
     return conflicts
 
