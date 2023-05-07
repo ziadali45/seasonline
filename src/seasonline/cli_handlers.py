@@ -13,6 +13,7 @@ from typing import Any
 
 from seasonline import (
     domain_bookings,
+    domain_compliance,
     domain_discipline,
     domain_eligibility,
     domain_fees,
@@ -257,6 +258,18 @@ HANDLERS: dict[str, Handler] = {
         repo, a["booking_id"], actor=actor, at=at),
     "booking_cancel": lambda repo, a, actor, at: domain_bookings.cancel_booking(
         repo, a["booking_id"], actor=actor, at=at, reason=a["reason"]),
+    "document_refresh": lambda repo, a, actor, at: domain_compliance.refresh_documents(
+        repo, as_of=a["as_of"], actor=actor, at=at,
+        warn_days=a.get("warn_days") if a.get("warn_days") is not None else 30),
+    "clearance_record": lambda repo, a, actor, at: domain_compliance.record_clearance(
+        repo, player_id=a["player_id"], cleared_on=a["cleared_on"],
+        expires_on=a["expires_on"], actor=actor, at=at,
+        provider=a.get("provider") or "",
+        clearance_type=a.get("clearance_type") or "full",
+        restrictions=a.get("restrictions") or ""),
+    "clearance_missing": lambda repo, a, actor, at: (
+        domain_compliance.players_without_clearance(
+            repo, season_id=a["season_id"], as_of=a["as_of"])),
     "integrity_check": _integrity,
     "report_run": _report_run,
     "report_list": lambda repo, a, actor, at: [
