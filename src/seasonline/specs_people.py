@@ -167,6 +167,7 @@ register(
             F("restrictions"),
         ),
         statuses=("valid", "expired", "revoked"),
+        domain_managed=True,
         label_field="cleared_on",
     )
 )

@@ -58,6 +58,7 @@ register(
             F("reference"),
         ),
         statuses=("valid", "expiring", "expired", "superseded"),
+        domain_managed=True,
         label_field="title",
     )
 )
