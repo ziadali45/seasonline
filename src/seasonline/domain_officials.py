@@ -102,13 +102,11 @@ def respond_assignment(
         if accept:
             repo.update("official-assignment", assignment_id, {"confirmed_on": on},
                         actor=actor, at=at)
-            return repo.transition("official-assignment", assignment_id, "confirmed",
-                                   actor=actor, at=at, domain=True)
+            return repo.domain_transition("official-assignment", assignment_id, "confirmed", actor, at)
         require_reason(reason)
         repo.update("official-assignment", assignment_id, {"decline_reason": reason},
                     actor=actor, at=at)
-        return repo.transition("official-assignment", assignment_id, "declined",
-                               actor=actor, at=at, reason=reason, domain=True)
+        return repo.domain_transition("official-assignment", assignment_id, "declined", actor, at, reason=reason)
 
 
 def complete_assignment(
@@ -120,8 +118,7 @@ def complete_assignment(
             raise RefusalError("assignment_not_completable",
                                f"assignment is {assignment['status']}")
         target = "no-show" if no_show else "completed"
-        updated = repo.transition("official-assignment", assignment_id, target,
-                                  actor=actor, at=at, domain=True)
+        updated = repo.domain_transition("official-assignment", assignment_id, target, actor, at)
         fee = 0
         travel = 0
         if not no_show:

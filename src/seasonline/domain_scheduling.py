@@ -202,8 +202,7 @@ def postpone_fixture(
                     {"postponed_reason": reason,
                      "originally_on": fixture["originally_on"] or fixture["scheduled_on"]},
                     actor=actor, at=at)
-        return repo.transition("fixture", fixture_id, "postponed",
-                               actor=actor, at=at, reason=reason, domain=True)
+        return repo.domain_transition("fixture", fixture_id, "postponed", actor, at, reason=reason)
 
 
 def reschedule_fixture(
@@ -233,8 +232,7 @@ def reschedule_fixture(
                      "venue_id": new_venue, "pitch": new_pitch},
                     actor=actor, at=at)
         if fixture["status"] == "postponed":
-            return repo.transition("fixture", fixture_id, "scheduled",
-                                   actor=actor, at=at, domain=True)
+            return repo.domain_transition("fixture", fixture_id, "scheduled", actor, at)
         return repo.get("fixture", fixture_id)
 
 
@@ -246,5 +244,4 @@ def cancel_fixture(
         fixture = repo.get("fixture", fixture_id)
         if fixture["status"] in ("played", "forfeited", "cancelled"):
             raise RefusalError("fixture_not_cancellable", f"fixture is {fixture['status']}")
-        return repo.transition("fixture", fixture_id, "cancelled",
-                               actor=actor, at=at, reason=reason, domain=True)
+        return repo.domain_transition("fixture", fixture_id, "cancelled", actor, at, reason=reason)

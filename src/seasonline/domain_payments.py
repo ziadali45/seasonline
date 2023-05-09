@@ -107,8 +107,7 @@ def allocate_payment(
                           "unallocated_cents": remaining}, at=at)
         target_status = "allocated" if remaining == 0 else "part-allocated"
         if created and payment["status"] != target_status:
-            repo.transition("payment", payment_id, target_status,
-                            actor=actor, at=at, domain=True)
+            repo.domain_transition("payment", payment_id, target_status, actor, at)
         return created
 
 
@@ -125,15 +124,13 @@ def reverse_payment(
         for allocation in repo.list_rows(
             "allocation", status="active", filters={"payment_id": payment_id}
         ):
-            repo.transition("allocation", int(allocation["id"]), "reversed",
-                            actor=actor, at=at, reason=reason, domain=True)
+            repo.domain_transition("allocation", int(allocation["id"]), "reversed", actor, at, reason=reason)
             sync_invoice_status(repo, int(allocation["invoice_id"]),
                                  actor=actor, at=at, as_of=as_of)
         repo.set_derived("payment", payment_id,
                          {"allocated_cents": 0,
                           "unallocated_cents": int(payment["amount_cents"])}, at=at)
-        return repo.transition("payment", payment_id, "reversed",
-                               actor=actor, at=at, reason=reason, domain=True)
+        return repo.domain_transition("payment", payment_id, "reversed", actor, at, reason=reason)
 
 
 def issue_credit_note(
@@ -159,8 +156,7 @@ def issue_credit_note(
         )
         repo.set_derived("credit-note", int(note["id"]),
                          {"applied_cents": amount_cents}, at=at)
-        repo.transition("credit-note", int(note["id"]), "applied",
-                        actor=actor, at=at, domain=True)
+        repo.domain_transition("credit-note", int(note["id"]), "applied", actor, at)
         sync_invoice_status(repo, invoice_id, actor=actor, at=at, as_of=issued_on)
         return repo.get("credit-note", int(note["id"]))
 
@@ -176,8 +172,7 @@ def void_invoice(
         if int(invoice["paid_cents"] or 0) > 0:
             raise RefusalError("invoice_has_payments",
                                "reverse payments before voiding this invoice")
-        return repo.transition("invoice", invoice_id, "void",
-                               actor=actor, at=at, reason=reason, domain=True)
+        return repo.domain_transition("invoice", invoice_id, "void", actor, at, reason=reason)
 
 
 def apply_late_fees(

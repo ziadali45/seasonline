@@ -120,8 +120,7 @@ def confirm_booking(
         )
         if conflicts:
             raise RefusalError("booking_conflict", "; ".join(conflicts))
-        return repo.transition("venue-booking", booking_id, "confirmed",
-                               actor=actor, at=at, domain=True)
+        return repo.domain_transition("venue-booking", booking_id, "confirmed", actor, at)
 
 
 def cancel_booking(
@@ -134,5 +133,4 @@ def cancel_booking(
             raise RefusalError(
                 "booking_not_cancellable", f"booking is {booking['status']}"
             )
-        return repo.transition("venue-booking", booking_id, "cancelled",
-                               actor=actor, at=at, reason=reason, domain=True)
+        return repo.domain_transition("venue-booking", booking_id, "cancelled", actor, at, reason=reason)

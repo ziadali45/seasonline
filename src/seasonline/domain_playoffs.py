@@ -98,12 +98,10 @@ def seed_bracket(
                  "home_team_id": home_team, "away_team_id": away_team},
                 actor=actor, at=at,
             )
-            filled.append(repo.transition("bracket-slot", int(slot["id"]), "seeded",
-                                          actor=actor, at=at, domain=True))
+            filled.append(repo.domain_transition("bracket-slot", int(slot["id"]), "seeded", actor, at))
         repo.set_derived("playoff-bracket", bracket_id,
                          {"slots_filled": len(filled)}, at=at)
-        repo.transition("playoff-bracket", bracket_id, "seeded",
-                        actor=actor, at=at, domain=True)
+        repo.domain_transition("playoff-bracket", bracket_id, "seeded", actor, at)
         return filled
 
 
@@ -119,8 +117,7 @@ def record_slot_winner(
             raise RefusalError("slot_winner", "winner is not playing this slot")
         repo.update("bracket-slot", slot_id, {"winner_team_id": winner_team_id},
                     actor=actor, at=at)
-        decided = repo.transition("bracket-slot", slot_id, "decided",
-                                  actor=actor, at=at, domain=True)
+        decided = repo.domain_transition("bracket-slot", slot_id, "decided", actor, at)
         bracket_id = int(slot["bracket_id"])
         # Find the next smaller round from the slot's round size.
         sizes = sorted(ROUND_NAMES, reverse=True)
@@ -129,8 +126,7 @@ def record_slot_winner(
         champion: int | None = None
         if current_size == 2:
             champion = winner_team_id
-            repo.transition("playoff-bracket", bracket_id, "complete",
-                            actor=actor, at=at, domain=True)
+            repo.domain_transition("playoff-bracket", bracket_id, "complete", actor, at)
         else:
             next_round = ROUND_NAMES[current_size // 2]
             next_slot_number = (int(slot["slot_number"]) + 1) // 2
@@ -147,13 +143,11 @@ def record_slot_winner(
             fresh = repo.get("bracket-slot", int(next_slot["id"]))
             if fresh["home_team_id"] and fresh["away_team_id"] \
                     and fresh["status"] == "empty":
-                fresh = repo.transition("bracket-slot", int(next_slot["id"]), "seeded",
-                                        actor=actor, at=at, domain=True)
+                fresh = repo.domain_transition("bracket-slot", int(next_slot["id"]), "seeded", actor, at)
             advanced = fresh
             bracket = repo.get("playoff-bracket", bracket_id)
             if bracket["status"] == "seeded":
-                repo.transition("playoff-bracket", bracket_id, "active",
-                                actor=actor, at=at, domain=True)
+                repo.domain_transition("playoff-bracket", bracket_id, "active", actor, at)
         return {"slot": decided, "advanced_to": advanced, "champion_team_id": champion}
 
 
