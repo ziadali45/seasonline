@@ -133,12 +133,10 @@ def decide_registration(
                         "consent_missing",
                         "youth division registration needs recorded guardian consent",
                     )
-            updated = repo.transition("registration", registration_id, "approved",
-                                      actor=actor, at=at, domain=True)
+            updated = repo.domain_transition("registration", registration_id, "approved", actor, at)
         else:
             require_reason(reason)
-            updated = repo.transition("registration", registration_id, "rejected",
-                                      actor=actor, at=at, reason=reason, domain=True)
+            updated = repo.domain_transition("registration", registration_id, "rejected", actor, at, reason=reason)
         _refresh_team_counts(repo, int(row["team_id"]), at=at)
         return updated
 
@@ -149,8 +147,7 @@ def release_player(
     require_reason(reason)
     with repo.store.transaction():
         row = repo.get("registration", registration_id)
-        updated = repo.transition("registration", registration_id, "released",
-                                  actor=actor, at=at, reason=reason, domain=True)
+        updated = repo.domain_transition("registration", registration_id, "released", actor, at, reason=reason)
         _refresh_team_counts(repo, int(row["team_id"]), at=at)
         return updated
 

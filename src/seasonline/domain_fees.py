@@ -60,8 +60,7 @@ def sync_invoice_status(repo: Repository, invoice_id: int, *, actor: str, at: st
     else:
         target = "issued"
     if target != invoice["status"]:
-        return repo.transition("invoice", invoice_id, target,
-                               actor=actor, at=at, domain=True)
+        return repo.domain_transition("invoice", invoice_id, target, actor, at)
     return invoice
 
 
@@ -125,7 +124,7 @@ def issue_invoice(repo: Repository, invoice_id: int, *, actor: str, at: str,
             raise RefusalError("invoice_not_draft", f"invoice is {invoice['status']}")
         if int(invoice["total_cents"] or 0) <= 0:
             raise RefusalError("invoice_empty", "cannot issue an invoice with no value")
-        repo.transition("invoice", invoice_id, "issued", actor=actor, at=at, domain=True)
+        repo.domain_transition("invoice", invoice_id, "issued", actor, at)
         return sync_invoice_status(repo, invoice_id, actor=actor, at=at, as_of=as_of)
 
 

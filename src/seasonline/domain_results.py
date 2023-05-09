@@ -53,7 +53,7 @@ def record_result(
         )
         repo.set_derived("fixture", fixture_id,
                          {"home_score": home_score, "away_score": away_score}, at=at)
-        repo.transition("fixture", fixture_id, "played", actor=actor, at=at, domain=True)
+        repo.domain_transition("fixture", fixture_id, "played", actor, at)
         return result
 
 
@@ -93,8 +93,7 @@ def verify_result(repo: Repository, result_id: int, *, actor: str, at: str) -> R
         result = repo.get("result", result_id)
         if result["status"] not in ("recorded", "disputed"):
             raise RefusalError("result_not_verifiable", f"result is {result['status']}")
-        return repo.transition("result", result_id, "verified",
-                               actor=actor, at=at, domain=True)
+        return repo.domain_transition("result", result_id, "verified", actor, at)
 
 
 def dispute_result(
@@ -105,8 +104,7 @@ def dispute_result(
         result = repo.get("result", result_id)
         if result["status"] not in ("recorded", "verified"):
             raise RefusalError("result_not_disputable", f"result is {result['status']}")
-        return repo.transition("result", result_id, "disputed",
-                               actor=actor, at=at, reason=reason, domain=True)
+        return repo.domain_transition("result", result_id, "disputed", actor, at, reason=reason)
 
 
 def void_result(
@@ -119,8 +117,7 @@ def void_result(
         if result["status"] == "void":
             raise RefusalError("result_already_void", "result is already void")
         fixture_id = int(result["fixture_id"])
-        updated = repo.transition("result", result_id, "void",
-                                  actor=actor, at=at, reason=reason, domain=True)
+        updated = repo.domain_transition("result", result_id, "void", actor, at, reason=reason)
         # The fixture lifecycle has no played -> scheduled edge in the generic
         # table; replay is a domain decision, recorded in the audit detail.
         repo.store.execute(
@@ -162,8 +159,7 @@ def forfeit_fixture(
         )
         repo.set_derived("fixture", fixture_id,
                          {"home_score": home_score, "away_score": away_score}, at=at)
-        repo.transition("fixture", fixture_id, "forfeited",
-                        actor=actor, at=at, reason=reason, domain=True)
+        repo.domain_transition("fixture", fixture_id, "forfeited", actor, at, reason=reason)
         return result
 
 
@@ -175,5 +171,4 @@ def abandon_fixture(
         fixture = repo.get("fixture", fixture_id)
         if fixture["status"] not in ("scheduled", "confirmed"):
             raise RefusalError("fixture_not_abandonable", f"fixture is {fixture['status']}")
-        return repo.transition("fixture", fixture_id, "abandoned",
-                               actor=actor, at=at, reason=reason, domain=True)
+        return repo.domain_transition("fixture", fixture_id, "abandoned", actor, at, reason=reason)

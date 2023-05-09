@@ -138,6 +138,16 @@ class Repository:
                              entity_id=row_id, detail={"fields": sorted(cleaned)}, at=at)
             return self.get(entity_name, row_id)
 
+    def domain_transition(
+        self, entity_name: str, row_id: int, to_status: str,
+        actor: str, at: str, reason: str = "",
+    ) -> Row:
+        """Domain-verb transition: the one spelling domain modules use."""
+        return self.transition(
+            entity_name, row_id, to_status,
+            actor=actor, at=at, reason=reason, domain=True,
+        )
+
     def transition(
         self, entity_name: str, row_id: int, to_status: str, *, actor: str, at: str,
         reason: str = "", domain: bool = False,

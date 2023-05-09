@@ -65,8 +65,7 @@ def send_communication(
                     actor=actor, at=at)
         repo.set_derived("communication", communication_id,
                          {"recipients": recipients}, at=at)
-        return repo.transition("communication", communication_id, "sent",
-                               actor=actor, at=at, domain=True)
+        return repo.domain_transition("communication", communication_id, "sent", actor, at)
 
 
 def request_transfer(
@@ -114,8 +113,7 @@ def decide_transfer(
             raise RefusalError("transfer_not_open", f"transfer is {transfer['status']}")
         if not approve:
             require_reason(reason)
-            updated = repo.transition("transfer", transfer_id, "rejected",
-                                      actor=actor, at=at, reason=reason, domain=True)
+            updated = repo.domain_transition("transfer", transfer_id, "rejected", actor, at, reason=reason)
             return {"transfer": updated, "registration": None}
         effective = effective_on or str(transfer["requested_on"])
         parse_date(effective, field="effective_on")
@@ -128,8 +126,7 @@ def decide_transfer(
         if current is None:
             raise RefusalError("transfer_source_gone",
                                "source registration is no longer approved")
-        repo.transition("registration", int(current["id"]), "transferred",
-                        actor=actor, at=at, reason=f"transfer {transfer_id}", domain=True)
+        repo.domain_transition("registration", int(current["id"]), "transferred", actor, at, reason=f"transfer {transfer_id}")
         registration = repo.create(
             "registration",
             {
@@ -143,8 +140,7 @@ def decide_transfer(
         )
         repo.update("transfer", transfer_id, {"effective_on": effective},
                     actor=actor, at=at)
-        updated = repo.transition("transfer", transfer_id, "completed",
-                                  actor=actor, at=at, domain=True)
+        updated = repo.domain_transition("transfer", transfer_id, "completed", actor, at)
         return {"transfer": updated, "registration": registration}
 
 
@@ -172,8 +168,7 @@ def offer_waitlist_place(
              "offer_expires_on": (offered + timedelta(days=offer_days)).isoformat()},
             actor=actor, at=at,
         )
-        return repo.transition("waitlist-entry", entry_id, "offered",
-                               actor=actor, at=at, domain=True)
+        return repo.domain_transition("waitlist-entry", entry_id, "offered", actor, at)
 
 
 def respond_waitlist_offer(
@@ -189,16 +184,14 @@ def respond_waitlist_offer(
         if entry["offer_expires_on"] and on > str(entry["offer_expires_on"]):
             # Mark expired and commit that fact; raising inside the
             # transaction would roll the expiry back with the refusal.
-            repo.transition("waitlist-entry", entry_id, "expired",
-                            actor=actor, at=at, domain=True)
+            repo.domain_transition("waitlist-entry", entry_id, "expired", actor, at)
             expired = True
     if expired:
         raise RefusalError("offer_expired", "the waitlist offer has expired")
     with repo.store.transaction():
         entry = repo.get("waitlist-entry", entry_id)
         if not accept:
-            updated = repo.transition("waitlist-entry", entry_id, "declined",
-                                      actor=actor, at=at, domain=True)
+            updated = repo.domain_transition("waitlist-entry", entry_id, "declined", actor, at)
             return {"entry": updated, "team": None}
         team = repo.create(
             "team",
@@ -211,6 +204,5 @@ def respond_waitlist_offer(
             },
             actor=actor, at=at, status="forming",
         )
-        updated = repo.transition("waitlist-entry", entry_id, "accepted",
-                                  actor=actor, at=at, domain=True)
+        updated = repo.domain_transition("waitlist-entry", entry_id, "accepted", actor, at)
         return {"entry": updated, "team": team}
