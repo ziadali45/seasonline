@@ -125,6 +125,22 @@ def register(entity: Entity) -> Entity:
     return entity
 
 
+def declare(
+    name: str, fields: tuple[Field, ...], *,
+    statuses: tuple[str, ...] = ("active", "archived"),
+    transitions: dict[str, tuple[str, ...]] | None = None,
+    domain_managed: bool = False,
+    unique: tuple[tuple[str, ...], ...] = (),
+    label_field: str = "name",
+) -> Entity:
+    """Declare and register one entity; the specs_* tables use only this."""
+    return register(Entity(
+        name=name, fields=fields, statuses=statuses,
+        transitions=transitions or {}, domain_managed=domain_managed,
+        unique=unique, label_field=label_field,
+    ))
+
+
 def entity(name: str) -> Entity:
     try:
         return _REGISTRY[name]
