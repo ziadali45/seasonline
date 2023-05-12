@@ -69,6 +69,7 @@ declare(
         F("citation"),
     ),
     statuses=("nominated", "shortlisted", "awarded", "withdrawn"),
+    domain_managed=True,
     unique=(("season_id", "name"),),
 )
 
@@ -84,6 +85,7 @@ declare(
         F("replacement_cost_cents", "cents", default=0, minimum=0),
     ),
     statuses=("in-stock", "issued", "damaged", "retired"),
+    domain_managed=True,
     label_field="description",
 )
 
@@ -99,6 +101,7 @@ declare(
         F("resolution"),
     ),
     statuses=("reported", "investigating", "resolved", "closed"),
+    domain_managed=True,
     label_field="description",
 )
 
@@ -114,6 +117,7 @@ declare(
         ref("team_id", "team"),
     ),
     statuses=("open", "in-progress", "done", "cancelled"),
+    domain_managed=True,
     label_field="title",
 )
 

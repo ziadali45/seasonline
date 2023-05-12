@@ -25,6 +25,7 @@ from seasonline import (
     domain_results,
     domain_scheduling,
     domain_standings,
+    domain_workflows,
     portability,
     reports,
 )
@@ -270,6 +271,23 @@ HANDLERS: dict[str, Handler] = {
     "clearance_missing": lambda repo, a, actor, at: (
         domain_compliance.players_without_clearance(
             repo, season_id=a["season_id"], as_of=a["as_of"])),
+    "award_decide": lambda repo, a, actor, at: domain_workflows.decide_award(
+        repo, a["award_id"], awarded_on=a["awarded_on"], actor=actor, at=at,
+        player_id=a.get("player_id"), team_id=a.get("team_id"),
+        citation=a.get("citation") or ""),
+    "kit_issue": lambda repo, a, actor, at: domain_workflows.issue_kit(
+        repo, a["kit_item_id"], quantity=a["quantity"], actor=actor, at=at),
+    "kit_return": lambda repo, a, actor, at: domain_workflows.return_kit(
+        repo, a["kit_item_id"], quantity=a["quantity"], actor=actor, at=at,
+        damaged=a.get("damaged") or 0),
+    "incident_resolve": lambda repo, a, actor, at: (
+        domain_workflows.resolve_incident(
+            repo, a["incident_id"], resolution=a["resolution"],
+            actor=actor, at=at)),
+    "task_complete": lambda repo, a, actor, at: domain_workflows.complete_task(
+        repo, a["task_id"], actor=actor, at=at),
+    "task_overdue": lambda repo, a, actor, at: domain_workflows.overdue_tasks(
+        repo, as_of=a["as_of"]),
     "integrity_check": _integrity,
     "report_run": _report_run,
     "report_list": lambda repo, a, actor, at: [
