@@ -9,7 +9,7 @@ An upheld appeal lifts the suspension and waives the fine.
 
 from __future__ import annotations
 
-from seasonline.errors import InputError, RefusalError, require_reason
+from seasonline.errors import InputError, RefusalError, require_reason, require_status
 from seasonline.repository import Repository
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
@@ -53,8 +53,7 @@ def charge_case(repo: Repository, case_id: int, *, actor: str, at: str,
         parse_date(hearing_on, field="hearing_on")
     with repo.store.transaction():
         case = repo.get("discipline-case", case_id)
-        if case["status"] != "reported":
-            raise RefusalError("case_not_reported", f"case is {case['status']}")
+        require_status(case, ("reported",), "case_not_reported", "case")
         if hearing_on:
             repo.update("discipline-case", case_id, {"hearing_on": hearing_on},
                         actor=actor, at=at)
@@ -72,8 +71,7 @@ def decide_case(
         raise InputError("sanction_negative", "fine and deduction must not be negative")
     with repo.store.transaction():
         case = repo.get("discipline-case", case_id)
-        if case["status"] not in ("charged", "hearing", "reported"):
-            raise RefusalError("case_not_decidable", f"case is {case['status']}")
+        require_status(case, ("charged", "hearing", "reported"), "case_not_decidable", "case")
         ban = BAN_BY_OFFENCE.get(str(case["offence"]), 1) if matches_banned is None \
             else matches_banned
         if ban < 0:
@@ -132,8 +130,7 @@ def lodge_appeal(
     require_reason(grounds, code="grounds_required")
     with repo.store.transaction():
         case = repo.get("discipline-case", case_id)
-        if case["status"] != "decided":
-            raise RefusalError("appeal_needs_decision", f"case is {case['status']}")
+        require_status(case, ("decided",), "appeal_needs_decision", "case")
         open_appeal = repo.store.query_one(
             "SELECT id FROM appeals WHERE case_id = ? AND status IN ('lodged','hearing')",
             (case_id,),
@@ -157,8 +154,7 @@ def decide_appeal(
     """Upholding lifts suspensions and waives fines from the case."""
     with repo.store.transaction():
         appeal = repo.get("appeal", appeal_id)
-        if appeal["status"] not in ("lodged", "hearing"):
-            raise RefusalError("appeal_not_open", f"appeal is {appeal['status']}")
+        require_status(appeal, ("lodged", "hearing"), "appeal_not_open", "appeal")
         case_id = int(appeal["case_id"])
         repo.update("appeal", appeal_id, {"outcome_notes": notes or None},
                     actor=actor, at=at)
