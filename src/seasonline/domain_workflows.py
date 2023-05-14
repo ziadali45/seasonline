@@ -8,7 +8,7 @@ resolution, and overdue tasks are computed at an explicit date.
 
 from __future__ import annotations
 
-from seasonline.errors import InputError, RefusalError, require_reason
+from seasonline.errors import InputError, RefusalError, require_reason, require_status
 from seasonline.repository import Repository
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
@@ -22,8 +22,7 @@ def decide_award(
     parse_date(awarded_on, field="awarded_on")
     with repo.store.transaction():
         award = repo.get("award", award_id)
-        if award["status"] not in ("nominated", "shortlisted"):
-            raise RefusalError("award_not_open", f"award is {award['status']}")
+        require_status(award, ("nominated", "shortlisted"), "award_not_open", "award")
         category = str(award["category"])
         if category == "player" and player_id is None:
             raise InputError("award_winner", "a player award needs a player")
@@ -132,8 +131,7 @@ def complete_task(
 ) -> Row:
     with repo.store.transaction():
         task = repo.get("task", task_id)
-        if task["status"] not in ("open", "in-progress"):
-            raise RefusalError("task_not_open", f"task is {task['status']}")
+        require_status(task, ("open", "in-progress"), "task_not_open", "task")
         return repo.domain_transition("task", task_id, "done", actor, at)
 
 

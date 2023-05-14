@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from seasonline.errors import InputError, RefusalError, require_reason
+from seasonline.errors import InputError, RefusalError, require_reason, require_status
 from seasonline.money import percent_cents, split_cents
 from seasonline.repository import Repository
 from seasonline.store import Row
@@ -101,8 +101,7 @@ def add_invoice_line(
         raise InputError("line_quantity", "quantity must be positive")
     with repo.store.transaction():
         invoice = repo.get("invoice", invoice_id)
-        if invoice["status"] not in ("draft", "issued", "overdue"):
-            raise RefusalError("invoice_not_editable", f"invoice is {invoice['status']}")
+        require_status(invoice, ("draft", "issued", "overdue"), "invoice_not_editable", "invoice")
         line = repo.create(
             "invoice-line",
             {"invoice_id": invoice_id, "description": description,
@@ -120,8 +119,7 @@ def issue_invoice(repo: Repository, invoice_id: int, *, actor: str, at: str,
     parse_date(as_of, field="as_of")
     with repo.store.transaction():
         invoice = refresh_invoice(repo, invoice_id, at=at)
-        if invoice["status"] != "draft":
-            raise RefusalError("invoice_not_draft", f"invoice is {invoice['status']}")
+        require_status(invoice, ("draft",), "invoice_not_draft", "invoice")
         if int(invoice["total_cents"] or 0) <= 0:
             raise RefusalError("invoice_empty", "cannot issue an invoice with no value")
         repo.domain_transition("invoice", invoice_id, "issued", actor, at)
@@ -139,8 +137,7 @@ def generate_team_fees(
     parse_date(issued_on, field="issued_on")
     with repo.store.transaction():
         schedule = repo.get("fee-schedule", fee_schedule_id)
-        if schedule["status"] != "active":
-            raise RefusalError("schedule_not_active", f"fee schedule is {schedule['status']}")
+        require_status(schedule, ("active",), "schedule_not_active", "fee schedule")
         if schedule["applies_to"] != "team":
             raise RefusalError("schedule_not_team", "schedule does not apply to teams")
         season_id = int(schedule["season_id"])

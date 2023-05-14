@@ -9,7 +9,7 @@ fill, or seed fewer teams into a smaller bracket.
 from __future__ import annotations
 
 from seasonline.domain_standings import standings
-from seasonline.errors import InputError, RefusalError
+from seasonline.errors import InputError, RefusalError, require_status
 from seasonline.repository import Repository
 from seasonline.store import Row
 
@@ -70,8 +70,7 @@ def seed_bracket(
     """Fill first-round slots from the live standings top ``seeds``."""
     with repo.store.transaction():
         bracket = repo.get("playoff-bracket", bracket_id)
-        if bracket["status"] != "draft":
-            raise RefusalError("bracket_not_draft", f"bracket is {bracket['status']}")
+        require_status(bracket, ("draft",), "bracket_not_draft", "bracket")
         table = standings(repo, int(bracket["division_id"]), as_of=as_of)
         seeds = int(bracket["seeds"])
         if len(table) < seeds:
@@ -111,8 +110,7 @@ def record_slot_winner(
     """Decide a slot and advance the winner into the next round slot."""
     with repo.store.transaction():
         slot = repo.get("bracket-slot", slot_id)
-        if slot["status"] not in ("seeded", "scheduled"):
-            raise RefusalError("slot_not_decidable", f"slot is {slot['status']}")
+        require_status(slot, ("seeded", "scheduled"), "slot_not_decidable", "slot")
         if winner_team_id not in (slot["home_team_id"], slot["away_team_id"]):
             raise RefusalError("slot_winner", "winner is not playing this slot")
         repo.update("bracket-slot", slot_id, {"winner_team_id": winner_team_id},

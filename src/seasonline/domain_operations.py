@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from seasonline.errors import InputError, RefusalError, require_reason
+from seasonline.errors import InputError, RefusalError, require_reason, require_status
 from seasonline.repository import Repository
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
@@ -52,8 +52,7 @@ def send_communication(
     parse_date(sent_on, field="sent_on")
     with repo.store.transaction():
         comm = repo.get("communication", communication_id)
-        if comm["status"] not in ("draft", "scheduled"):
-            raise RefusalError("communication_not_sendable", f"communication is {comm['status']}")
+        require_status(comm, ("draft", "scheduled"), "communication_not_sendable", "communication")
         if comm["audience"] == "division" and comm["division_id"] is None:
             raise InputError("audience_division", "division audience needs a division")
         if comm["audience"] == "team" and comm["team_id"] is None:
@@ -109,8 +108,7 @@ def decide_transfer(
 ) -> dict[str, object]:
     with repo.store.transaction():
         transfer = repo.get("transfer", transfer_id)
-        if transfer["status"] not in ("requested", "approved"):
-            raise RefusalError("transfer_not_open", f"transfer is {transfer['status']}")
+        require_status(transfer, ("requested", "approved"), "transfer_not_open", "transfer")
         if not approve:
             require_reason(reason)
             updated = repo.domain_transition("transfer", transfer_id, "rejected", actor, at, reason=reason)
@@ -153,8 +151,7 @@ def offer_waitlist_place(
         raise InputError("offer_days", "offer window must be positive")
     with repo.store.transaction():
         entry = repo.get("waitlist-entry", entry_id)
-        if entry["status"] != "waiting":
-            raise RefusalError("waitlist_not_waiting", f"entry is {entry['status']}")
+        require_status(entry, ("waiting",), "waitlist_not_waiting", "entry")
         if division_capacity is not None:
             active = repo.store.scalar(
                 "SELECT COUNT(*) FROM teams WHERE division_id = ? AND status = 'active'",
@@ -179,8 +176,7 @@ def respond_waitlist_offer(
     expired = False
     with repo.store.transaction():
         entry = repo.get("waitlist-entry", entry_id)
-        if entry["status"] != "offered":
-            raise RefusalError("waitlist_not_offered", f"entry is {entry['status']}")
+        require_status(entry, ("offered",), "waitlist_not_offered", "entry")
         if entry["offer_expires_on"] and on > str(entry["offer_expires_on"]):
             # Mark expired and commit that fact; raising inside the
             # transaction would roll the expiry back with the refusal.

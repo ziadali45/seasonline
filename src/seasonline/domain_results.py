@@ -9,7 +9,7 @@ use the season's configured forfeit score, never an operator-typed one.
 
 from __future__ import annotations
 
-from seasonline.errors import InputError, RefusalError, require_reason
+from seasonline.errors import InputError, RefusalError, require_reason, require_status
 from seasonline.repository import Repository
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
@@ -63,8 +63,7 @@ def record_event(
 ) -> Row:
     with repo.store.transaction():
         fixture = repo.get("fixture", fixture_id)
-        if fixture["status"] not in ("scheduled", "confirmed", "played"):
-            raise RefusalError("fixture_no_events", f"fixture is {fixture['status']}")
+        require_status(fixture, ("scheduled", "confirmed", "played"), "fixture_no_events", "fixture")
         if team_id not in (fixture["home_team_id"], fixture["away_team_id"]):
             raise RefusalError("event_team", "event team is not playing this fixture")
         if player_id is not None:
@@ -91,8 +90,7 @@ def record_event(
 def verify_result(repo: Repository, result_id: int, *, actor: str, at: str) -> Row:
     with repo.store.transaction():
         result = repo.get("result", result_id)
-        if result["status"] not in ("recorded", "disputed"):
-            raise RefusalError("result_not_verifiable", f"result is {result['status']}")
+        require_status(result, ("recorded", "disputed"), "result_not_verifiable", "result")
         return repo.domain_transition("result", result_id, "verified", actor, at)
 
 
@@ -102,8 +100,7 @@ def dispute_result(
     require_reason(reason)
     with repo.store.transaction():
         result = repo.get("result", result_id)
-        if result["status"] not in ("recorded", "verified"):
-            raise RefusalError("result_not_disputable", f"result is {result['status']}")
+        require_status(result, ("recorded", "verified"), "result_not_disputable", "result")
         return repo.domain_transition("result", result_id, "disputed", actor, at, reason=reason)
 
 
@@ -138,8 +135,7 @@ def forfeit_fixture(
     parse_date(recorded_on, field="recorded_on")
     with repo.store.transaction():
         fixture = repo.get("fixture", fixture_id)
-        if fixture["status"] not in ("scheduled", "confirmed"):
-            raise RefusalError("fixture_not_forfeitable", f"fixture is {fixture['status']}")
+        require_status(fixture, ("scheduled", "confirmed"), "fixture_not_forfeitable", "fixture")
         if forfeiting_team_id not in (fixture["home_team_id"], fixture["away_team_id"]):
             raise RefusalError("forfeit_team", "forfeiting team is not in this fixture")
         season = _season_for_fixture(repo, fixture)
@@ -169,6 +165,5 @@ def abandon_fixture(
     require_reason(reason)
     with repo.store.transaction():
         fixture = repo.get("fixture", fixture_id)
-        if fixture["status"] not in ("scheduled", "confirmed"):
-            raise RefusalError("fixture_not_abandonable", f"fixture is {fixture['status']}")
+        require_status(fixture, ("scheduled", "confirmed"), "fixture_not_abandonable", "fixture")
         return repo.domain_transition("fixture", fixture_id, "abandoned", actor, at, reason=reason)

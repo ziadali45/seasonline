@@ -56,6 +56,18 @@ def require(condition: bool, code: str, message: str) -> None:
         raise RefusalError(code, message)
 
 
+def require_status(
+    row: dict, allowed: tuple[str, ...], code: str, label: str
+) -> None:
+    """Refuse unless ``row`` is in one of ``allowed`` statuses.
+
+    The one spelling for the domain state guards; the message always names
+    the actual status so operators see why the verb refused.
+    """
+    if row["status"] not in allowed:
+        raise RefusalError(code, f"{label} is {row['status']}")
+
+
 def require_input(condition: bool, code: str, message: str) -> None:
     """Raise a typed input error unless ``condition`` holds."""
     if not condition:
