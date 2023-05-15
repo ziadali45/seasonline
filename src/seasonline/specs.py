@@ -142,6 +142,8 @@ def declare(
 
 
 def entity(name: str) -> Entity:
+    if name not in _REGISTRY:
+        all_entities()  # populate the registry from declaration modules
     try:
         return _REGISTRY[name]
     except KeyError:
