@@ -43,7 +43,7 @@ def render_result(result: object, *, as_json: bool) -> str:
         return "\n".join(render_value(item) for item in result) or "(empty)"
     if isinstance(result, dict):
         rows = [
-            {"field": key, "value": _scalar(value)}
+            {"field": key, "value": value}
             for key, value in result.items()
             if not isinstance(value, (dict, list))
         ]
@@ -56,11 +56,6 @@ def render_result(result: object, *, as_json: bool) -> str:
         return "\n".join(parts) or "(empty)"
     return render_value(result)
 
-
-def _scalar(value: object) -> object:
-    if isinstance(value, int) and not isinstance(value, bool):
-        return value
-    return value
 
 
 def money_cell(cents: int) -> str:
