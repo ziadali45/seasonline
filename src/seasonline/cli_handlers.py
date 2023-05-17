@@ -17,6 +17,7 @@ from seasonline import (
     domain_discipline,
     domain_eligibility,
     domain_fees,
+    domain_matchday,
     domain_integrity,
     domain_officials,
     domain_operations,
@@ -288,6 +289,11 @@ HANDLERS: dict[str, Handler] = {
         repo, a["task_id"], actor=actor, at=at),
     "task_overdue": lambda repo, a, actor, at: domain_workflows.overdue_tasks(
         repo, as_of=a["as_of"]),
+    "fixture_readiness": lambda repo, a, actor, at: (
+        domain_matchday.fixture_readiness(
+            repo, a["fixture_id"], as_of=a["as_of"])),
+    "fixture_confirm": lambda repo, a, actor, at: domain_matchday.confirm_fixture(
+        repo, a["fixture_id"], as_of=a["as_of"], actor=actor, at=at),
     "integrity_check": _integrity,
     "report_run": _report_run,
     "report_list": lambda repo, a, actor, at: [
