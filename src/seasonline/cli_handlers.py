@@ -294,6 +294,10 @@ HANDLERS: dict[str, Handler] = {
             repo, a["fixture_id"], as_of=a["as_of"])),
     "fixture_confirm": lambda repo, a, actor, at: domain_matchday.confirm_fixture(
         repo, a["fixture_id"], as_of=a["as_of"], actor=actor, at=at),
+    "fees_generate_players": lambda repo, a, actor, at: (
+        domain_fees.generate_player_fees(
+            repo, fee_schedule_id=a["fee_schedule_id"],
+            issued_on=a["issued_on"], actor=actor, at=at)),
     "integrity_check": _integrity,
     "report_run": _report_run,
     "report_list": lambda repo, a, actor, at: [

@@ -126,55 +126,100 @@ def issue_invoice(repo: Repository, invoice_id: int, *, actor: str, at: str,
         return sync_invoice_status(repo, invoice_id, actor=actor, at=at, as_of=as_of)
 
 
-def generate_team_fees(
-    repo: Repository, *, fee_schedule_id: int, issued_on: str, actor: str, at: str,
-) -> list[Row]:
-    """Invoice every active team in the schedule's season, once.
+# Party kind -> (invoice column, party query).  Team and player fee runs
+# share one generation path; adding a party kind is a row here.
+_PARTIES = {
+    "team": (
+        "team_id",
+        "SELECT t.id, t.name FROM teams t JOIN divisions d"
+        " ON d.id = t.division_id"
+        " WHERE d.season_id = ? AND t.status = 'active' ORDER BY t.name",
+    ),
+    "player": (
+        "player_id",
+        "SELECT DISTINCT p.id, p.full_name AS name FROM players p"
+        " JOIN registrations r ON r.player_id = p.id"
+        " WHERE r.season_id = ? AND r.status = 'approved'"
+        " ORDER BY p.full_name",
+    ),
+}
 
-    Regenerating refuses teams already invoiced under this schedule rather
+
+def _generate_fees(
+    repo: Repository, *, fee_schedule_id: int, issued_on: str,
+    actor: str, at: str, applies_to: str,
+) -> list[Row]:
+    """Invoice every party of one kind under a schedule, once each.
+
+    Regenerating skips parties already invoiced under this schedule rather
     than double-charging them; the whole run is one transaction.
     """
     parse_date(issued_on, field="issued_on")
+    column, party_sql = _PARTIES[applies_to]
     with repo.store.transaction():
         schedule = repo.get("fee-schedule", fee_schedule_id)
-        require_status(schedule, ("active",), "schedule_not_active", "fee schedule")
-        if schedule["applies_to"] != "team":
-            raise RefusalError("schedule_not_team", "schedule does not apply to teams")
+        require_status(schedule, ("active",), "schedule_not_active",
+                       "fee schedule")
+        if schedule["applies_to"] != applies_to:
+            raise RefusalError(
+                f"schedule_not_{applies_to}",
+                f"schedule does not apply to {applies_to}s",
+            )
         season_id = int(schedule["season_id"])
-        teams = repo.store.query(
-            "SELECT t.id, t.name FROM teams t JOIN divisions d ON d.id = t.division_id"
-            " WHERE d.season_id = ? AND t.status = 'active' ORDER BY t.name",
-            (season_id,),
-        )
+        parties = repo.store.query(party_sql, (season_id,))
         invoiced = {
-            int(row["team_id"])
+            int(row[column])
             for row in repo.store.query(
-                "SELECT DISTINCT team_id FROM invoices"
+                f"SELECT DISTINCT {column} FROM invoices"
                 " WHERE fee_schedule_id = ? AND status != 'void'"
-                " AND team_id IS NOT NULL",
+                f" AND {column} IS NOT NULL",
                 (fee_schedule_id,),
             )
         }
+        shares = split_cents(int(schedule["amount_cents"]),
+                             int(schedule["instalments"]))
         created: list[Row] = []
-        for team in teams:
-            if int(team["id"]) in invoiced:
+        for party in parties:
+            if int(party["id"]) in invoiced:
                 continue
             invoice = create_invoice(
-                repo, season_id=season_id, team_id=int(team["id"]),
+                repo, season_id=season_id,
                 fee_schedule_id=fee_schedule_id, issued_on=issued_on,
-                description=f"{schedule['name']} - {team['name']}",
+                description=f"{schedule['name']} - {party['name']}",
                 actor=actor, at=at,
+                **{column: int(party["id"])},
             )
-            shares = split_cents(int(schedule["amount_cents"]),
-                                 int(schedule["instalments"]))
             for index, share in enumerate(shares, start=1):
                 add_invoice_line(
                     repo, int(invoice["id"]),
-                    description=f"{schedule['name']} instalment {index}/{len(shares)}",
+                    description=(
+                        f"{schedule['name']} instalment {index}/{len(shares)}"
+                    ),
                     quantity=1, unit_cents=share, actor=actor, at=at,
                 )
             created.append(issue_invoice(repo, int(invoice["id"]),
-                                         actor=actor, at=at, as_of=issued_on))
+                                         actor=actor, at=at,
+                                         as_of=issued_on))
         return created
 
 
+def generate_team_fees(
+    repo: Repository, *, fee_schedule_id: int, issued_on: str,
+    actor: str, at: str,
+) -> list[Row]:
+    """Invoice every active team in the schedule's season, once."""
+    return _generate_fees(
+        repo, fee_schedule_id=fee_schedule_id, issued_on=issued_on,
+        actor=actor, at=at, applies_to="team",
+    )
+
+
+def generate_player_fees(
+    repo: Repository, *, fee_schedule_id: int, issued_on: str,
+    actor: str, at: str,
+) -> list[Row]:
+    """Invoice every approved player in the schedule's season, once."""
+    return _generate_fees(
+        repo, fee_schedule_id=fee_schedule_id, issued_on=issued_on,
+        actor=actor, at=at, applies_to="player",
+    )
