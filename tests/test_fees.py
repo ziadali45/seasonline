@@ -79,3 +79,38 @@ def test_invoice_lifecycle_refusals(repo: Repository, setup: dict) -> None:
     )
     assert issued["status"] == "issued"
     assert issued["total_cents"] == 30000
+
+
+def test_generate_player_fees(repo: Repository, setup: dict) -> None:
+    from tests.factories import make_player, register_approved
+
+    alpha, beta = setup["teams"]
+    for team, names in ((alpha, ("Alex Star", "Ben Other")),
+                        (beta, ("Carl Third",))):
+        for name in names:
+            player = make_player(repo, name)
+            register_approved(repo, int(player["id"]), int(team["id"]))
+    schedule = _schedule(
+        repo, setup, applies_to="player", amount_cents=5000, instalments=1,
+    )
+    invoices = domain_fees.generate_player_fees(
+        repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-01",
+        actor=ACTOR, at=AT,
+    )
+    assert len(invoices) == 3
+    assert all(invoice["total_cents"] == 5000 for invoice in invoices)
+    assert {invoice["description"] for invoice in invoices} == {
+        "Team entry - Alex Star", "Team entry - Ben Other",
+        "Team entry - Carl Third",
+    }
+    again = domain_fees.generate_player_fees(
+        repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-02",
+        actor=ACTOR, at=AT,
+    )
+    assert again == []
+    with pytest.raises(RefusalError) as caught:
+        domain_fees.generate_team_fees(
+            repo, fee_schedule_id=int(schedule["id"]),
+            issued_on="2026-08-01", actor=ACTOR, at=AT,
+        )
+    assert caught.value.code == "schedule_not_team"
