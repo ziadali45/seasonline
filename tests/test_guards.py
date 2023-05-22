@@ -182,3 +182,16 @@ def test_spec_registry_sanity() -> None:
         for unique in entity.unique:
             declared = {item.name for item in entity.fields}
             assert set(unique) <= declared, (entity.name, unique)
+
+
+def test_commands_index_matches_registry() -> None:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "generate_commands", ROOT / "scripts" / "generate_commands.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    committed = (ROOT / "docs" / "commands.md").read_text(encoding="utf-8")
+    assert committed == module.render()
