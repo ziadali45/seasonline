@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from seasonline.cli_registry import all_verbs  # noqa: E402
+from seasonline.cli_registry import all_verbs
 
 
 def render() -> str:

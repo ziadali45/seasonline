@@ -3,7 +3,7 @@ import pytest
 from seasonline import domain_eligibility
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, league_setup, make_player, register_approved
+from tests.factories import ACTOR, AT, make_player, register_approved
 
 
 def test_register_and_approve_updates_squad(repo: Repository, setup: dict) -> None:

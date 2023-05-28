@@ -4,7 +4,12 @@ from seasonline import domain_results, domain_standings
 from seasonline.errors import InputError, RefusalError
 from seasonline.repository import Repository
 from tests.factories import (
-    ACTOR, AT, league_setup, make_fixture, make_player, register_approved,
+    ACTOR,
+    AT,
+    league_setup,
+    make_fixture,
+    make_player,
+    register_approved,
 )
 
 

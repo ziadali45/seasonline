@@ -9,8 +9,8 @@ rather than clamping it.
 from __future__ import annotations
 
 from seasonline.domain_fees import add_invoice_line, refresh_invoice, sync_invoice_status
-from seasonline.money import percent_cents
 from seasonline.errors import InputError, RefusalError, require_reason
+from seasonline.money import percent_cents
 from seasonline.repository import Repository
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
@@ -124,7 +124,8 @@ def reverse_payment(
         for allocation in repo.list_rows(
             "allocation", status="active", filters={"payment_id": payment_id}
         ):
-            repo.domain_transition("allocation", int(allocation["id"]), "reversed", actor, at, reason=reason)
+            repo.domain_transition("allocation", int(allocation["id"]), "reversed",
+                actor, at, reason=reason)
             sync_invoice_status(repo, int(allocation["invoice_id"]),
                                  actor=actor, at=at, as_of=as_of)
         repo.set_derived("payment", payment_id,

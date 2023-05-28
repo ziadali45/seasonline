@@ -97,7 +97,8 @@ def seed_bracket(
                  "home_team_id": home_team, "away_team_id": away_team},
                 actor=actor, at=at,
             )
-            filled.append(repo.domain_transition("bracket-slot", int(slot["id"]), "seeded", actor, at))
+            filled.append(repo.domain_transition("bracket-slot", int(slot["id"]), "seeded",
+                actor, at))
         repo.set_derived("playoff-bracket", bracket_id,
                          {"slots_filled": len(filled)}, at=at)
         repo.domain_transition("playoff-bracket", bracket_id, "seeded", actor, at)
@@ -141,7 +142,8 @@ def record_slot_winner(
             fresh = repo.get("bracket-slot", int(next_slot["id"]))
             if fresh["home_team_id"] and fresh["away_team_id"] \
                     and fresh["status"] == "empty":
-                fresh = repo.domain_transition("bracket-slot", int(next_slot["id"]), "seeded", actor, at)
+                fresh = repo.domain_transition("bracket-slot", int(next_slot["id"]), "seeded",
+                    actor, at)
             advanced = fresh
             bracket = repo.get("playoff-bracket", bracket_id)
             if bracket["status"] == "seeded":

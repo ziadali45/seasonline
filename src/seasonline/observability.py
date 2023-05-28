@@ -79,7 +79,7 @@ def health_payload(store_ok: bool, schema_version: int, counts: dict[str, int]) 
 
 def make_handler(payload_fn: Any) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
-        def do_GET(self) -> None:  # noqa: N802 - http.server API
+        def do_GET(self) -> None:
             if self.path == "/healthz":
                 body = json.dumps(payload_fn()).encode("utf-8")
                 self.send_response(200)

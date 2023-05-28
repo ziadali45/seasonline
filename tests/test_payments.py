@@ -3,7 +3,7 @@ import pytest
 from seasonline import domain_fees, domain_payments
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, league_setup
+from tests.factories import ACTOR, AT
 
 
 def _issued(repo: Repository, setup: dict, amount: int, due: str) -> dict:
