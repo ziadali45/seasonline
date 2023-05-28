@@ -102,11 +102,13 @@ def respond_assignment(
         if accept:
             repo.update("official-assignment", assignment_id, {"confirmed_on": on},
                         actor=actor, at=at)
-            return repo.domain_transition("official-assignment", assignment_id, "confirmed", actor, at)
+            return repo.domain_transition("official-assignment", assignment_id, "confirmed",
+                actor, at)
         require_reason(reason)
         repo.update("official-assignment", assignment_id, {"decline_reason": reason},
                     actor=actor, at=at)
-        return repo.domain_transition("official-assignment", assignment_id, "declined", actor, at, reason=reason)
+        return repo.domain_transition("official-assignment", assignment_id, "declined",
+            actor, at, reason=reason)
 
 
 def complete_assignment(

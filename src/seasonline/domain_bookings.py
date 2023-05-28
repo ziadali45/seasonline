@@ -133,4 +133,5 @@ def cancel_booking(
             raise RefusalError(
                 "booking_not_cancellable", f"booking is {booking['status']}"
             )
-        return repo.domain_transition("venue-booking", booking_id, "cancelled", actor, at, reason=reason)
+        return repo.domain_transition("venue-booking", booking_id, "cancelled",
+            actor, at, reason=reason)

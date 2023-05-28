@@ -119,7 +119,8 @@ def dismiss_case(repo: Repository, case_id: int, *, actor: str, at: str,
         case = repo.get("discipline-case", case_id)
         if case["status"] in ("decided", "dismissed"):
             raise RefusalError("case_closed", f"case is {case['status']}")
-        return repo.domain_transition("discipline-case", case_id, "dismissed", actor, at, reason=reason)
+        return repo.domain_transition("discipline-case", case_id, "dismissed",
+            actor, at, reason=reason)
 
 
 def lodge_appeal(
@@ -168,11 +169,13 @@ def decide_appeal(
             for suspension in repo.list_rows(
                 "suspension", status="active", filters={"case_id": case_id}
             ):
-                repo.domain_transition("suspension", int(suspension["id"]), "lifted", actor, at, reason="appeal upheld")
+                repo.domain_transition("suspension", int(suspension["id"]), "lifted",
+                    actor, at, reason="appeal upheld")
                 lifted += 1
             for fine in repo.list_rows("fine", filters={"case_id": case_id}):
                 if fine["status"] in ("imposed", "invoiced"):
-                    repo.domain_transition("fine", int(fine["id"]), "waived", actor, at, reason="appeal upheld")
+                    repo.domain_transition("fine", int(fine["id"]), "waived",
+                        actor, at, reason="appeal upheld")
                     waived += 1
             repo.update("discipline-case", case_id, {"points_deducted": 0},
                         actor=actor, at=at)

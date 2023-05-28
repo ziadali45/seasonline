@@ -17,7 +17,6 @@ from seasonline.repository import Repository
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
-
 # One row per audience: (SQL, parameter field or None).  Adding an audience
 # is a data row here, not another branch in the counting code.
 _AUDIENCE_QUERIES = {
@@ -111,7 +110,8 @@ def decide_transfer(
         require_status(transfer, ("requested", "approved"), "transfer_not_open", "transfer")
         if not approve:
             require_reason(reason)
-            updated = repo.domain_transition("transfer", transfer_id, "rejected", actor, at, reason=reason)
+            updated = repo.domain_transition("transfer", transfer_id, "rejected",
+                actor, at, reason=reason)
             return {"transfer": updated, "registration": None}
         effective = effective_on or str(transfer["requested_on"])
         parse_date(effective, field="effective_on")
@@ -124,7 +124,8 @@ def decide_transfer(
         if current is None:
             raise RefusalError("transfer_source_gone",
                                "source registration is no longer approved")
-        repo.domain_transition("registration", int(current["id"]), "transferred", actor, at, reason=f"transfer {transfer_id}")
+        repo.domain_transition("registration", int(current["id"]), "transferred",
+            actor, at, reason=f"transfer {transfer_id}")
         registration = repo.create(
             "registration",
             {

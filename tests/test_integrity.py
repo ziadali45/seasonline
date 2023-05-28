@@ -3,7 +3,7 @@ import pytest
 from seasonline import domain_integrity, domain_standings, seed
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, league_setup, make_fixture
+from tests.factories import ACTOR, AT, make_fixture
 
 
 def test_seeded_demo_is_clean(repo: Repository) -> None:

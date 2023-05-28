@@ -3,7 +3,7 @@ import pytest
 from seasonline import domain_bookings
 from seasonline.errors import InputError, RefusalError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, league_setup, make_fixture
+from tests.factories import ACTOR, AT, make_fixture
 
 
 def _request(repo: Repository, setup: dict, **overrides: object) -> dict:

@@ -12,8 +12,8 @@ import pytest
 # by the runner, and this keeps any stray temp use inside the repo sandbox.
 os.environ.setdefault("SEASONLINE_LOG_LEVEL", "warning")
 
-from seasonline.repository import Repository  # noqa: E402
-from seasonline.store import Store  # noqa: E402
+from seasonline.repository import Repository
+from seasonline.store import Store
 
 
 @pytest.fixture()

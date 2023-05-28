@@ -63,7 +63,8 @@ def record_event(
 ) -> Row:
     with repo.store.transaction():
         fixture = repo.get("fixture", fixture_id)
-        require_status(fixture, ("scheduled", "confirmed", "played"), "fixture_no_events", "fixture")
+        require_status(fixture, ("scheduled", "confirmed", "played"), "fixture_no_events",
+            "fixture")
         if team_id not in (fixture["home_team_id"], fixture["away_team_id"]):
             raise RefusalError("event_team", "event team is not playing this fixture")
         if player_id is not None:

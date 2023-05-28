@@ -9,7 +9,7 @@ function of the team list, so the pairing plan is testable without a database.
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 from seasonline.errors import InputError, RefusalError, require_reason
 from seasonline.repository import Repository

@@ -14,7 +14,8 @@ from collections.abc import Sequence
 from typing import Any
 
 from seasonline.errors import InputError, RefusalError, StorageError
-from seasonline.specs import Entity, entity as lookup
+from seasonline.specs import Entity
+from seasonline.specs import entity as lookup
 from seasonline.store import Row, Store
 from seasonline.validation import validate_payload, validate_status
 

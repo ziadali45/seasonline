@@ -118,9 +118,8 @@ def test_no_queries_in_loops() -> None:
     offenders = []
     # Portability export iterates the fixed entity catalogue (one query per
     # table by construction), not data rows, so it is out of scope here.
-    modules = sorted(SRC.glob("domain_*.py")) + [
-        SRC / "reports.py", SRC / "seed.py",
-    ]
+    modules = [*sorted(SRC.glob("domain_*.py")),
+               SRC / "reports.py", SRC / "seed.py"]
     for path in modules:
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):

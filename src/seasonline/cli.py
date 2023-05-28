@@ -19,12 +19,13 @@ from typing import Any
 
 from seasonline import __version__, observability, portability, seed
 from seasonline.cli_handlers import HANDLERS
-from seasonline.cli_registry import DOMAIN_VERBS, ROLE_RANK, Arg, Verb, all_verbs
+from seasonline.cli_registry import ROLE_RANK, Arg, Verb, all_verbs
 from seasonline.errors import InputError, RefusalError, SeasonlineError
 from seasonline.money import parse_cents
 from seasonline.render import render_result
 from seasonline.repository import Repository
-from seasonline.specs import all_entities, entity as lookup
+from seasonline.specs import all_entities
+from seasonline.specs import entity as lookup
 from seasonline.store import Store
 
 

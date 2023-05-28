@@ -89,7 +89,9 @@ def register_approved(
     )
 
 
-def league_setup(repo: Repository, team_names: tuple[str, ...] = ("Alpha", "Beta")) -> dict[str, Any]:
+def league_setup(
+    repo: Repository, team_names: tuple[str, ...] = ("Alpha", "Beta")
+) -> dict[str, Any]:
     """League + season + division + named active teams + one venue."""
     league = make_league(repo)
     season = make_season(repo, int(league["id"]))
