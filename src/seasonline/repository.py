@@ -84,13 +84,13 @@ class Repository:
     def count(self, entity_name: str, *, status: str | None = None) -> int:
         spec = lookup(entity_name)
         if status is None:
-            value = self.store.scalar(f'SELECT COUNT(*) FROM "{spec.table}"')
+            value = self.store.scalar_int(f'SELECT COUNT(*) FROM "{spec.table}"')
         else:
             validate_status(spec, status)
-            value = self.store.scalar(
+            value = self.store.scalar_int(
                 f'SELECT COUNT(*) FROM "{spec.table}" WHERE status = ?', (status,)
             )
-        return int(value or 0)
+        return value
 
     # -- writes ---------------------------------------------------------
     def create(

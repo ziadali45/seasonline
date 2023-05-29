@@ -61,12 +61,12 @@ def eligibility_reasons(
     )
     if clash is not None:
         reasons.append(f"already registered with {clash['team_name']} this season")
-    roster = repo.store.scalar(
+    roster = repo.store.scalar_int(
         "SELECT COUNT(*) FROM registrations WHERE team_id = ? AND season_id = ?"
         " AND status IN ('pending','approved')",
         (team_id, int(season["id"])),
     )
-    if int(roster or 0) >= int(division["roster_max"]):
+    if roster >= int(division["roster_max"]):
         reasons.append(f"roster full at {division['roster_max']}")
     banned = repo.store.query_one(
         "SELECT id FROM suspensions WHERE player_id = ? AND status = 'active'"
@@ -193,8 +193,8 @@ def roster_status(repo: Repository, team_id: int, *, season_id: int) -> dict[str
 
 
 def _refresh_team_counts(repo: Repository, team_id: int, *, at: str) -> None:
-    count = repo.store.scalar(
+    count = repo.store.scalar_int(
         "SELECT COUNT(*) FROM registrations WHERE team_id = ? AND status = 'approved'",
         (team_id,),
     )
-    repo.set_derived("team", team_id, {"registered_players": int(count or 0)}, at=at)
+    repo.set_derived("team", team_id, {"registered_players": count}, at=at)

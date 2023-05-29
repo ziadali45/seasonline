@@ -59,9 +59,9 @@ def allocate_payment(
         payment = repo.get("payment", payment_id)
         if payment["status"] in ("reversed", "refunded"):
             raise RefusalError("payment_closed", f"payment is {payment['status']}")
-        allocated = int(repo.store.scalar(
+        allocated = repo.store.scalar_int(
             "SELECT COALESCE(SUM(amount_cents),0) FROM allocations"
-            " WHERE payment_id = ? AND status = 'active'", (payment_id,)) or 0)
+            " WHERE payment_id = ? AND status = 'active'", (payment_id,))
         remaining = int(payment["amount_cents"]) - allocated
         if remaining <= 0:
             raise RefusalError("payment_fully_allocated", "payment has nothing left")

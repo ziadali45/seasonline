@@ -9,6 +9,8 @@ nothing silently clamps, zeroes or corrects a bad value.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 
 class SeasonlineError(Exception):
     """Base class for all operator-visible refusals."""
@@ -57,7 +59,7 @@ def require(condition: bool, code: str, message: str) -> None:
 
 
 def require_status(
-    row: dict, allowed: tuple[str, ...], code: str, label: str
+    row: Mapping[str, object], allowed: tuple[str, ...], code: str, label: str
 ) -> None:
     """Refuse unless ``row`` is in one of ``allowed`` statuses.
 

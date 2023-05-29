@@ -58,7 +58,8 @@ def configure_logging() -> structlog.stdlib.BoundLogger:
 
             sentry_sdk.init(dsn=dsn, traces_sample_rate=0.0)
         _configured = True
-    return structlog.get_logger("seasonline")
+    logger: structlog.stdlib.BoundLogger = structlog.get_logger("seasonline")
+    return logger
 
 
 def record_command(verb: str, outcome: str, seconds: float) -> None:
