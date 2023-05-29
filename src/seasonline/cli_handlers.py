@@ -262,7 +262,7 @@ HANDLERS: dict[str, Handler] = {
         repo, a["booking_id"], actor=actor, at=at, reason=a["reason"]),
     "document_refresh": lambda repo, a, actor, at: domain_compliance.refresh_documents(
         repo, as_of=a["as_of"], actor=actor, at=at,
-        warn_days=a.get("warn_days") if a.get("warn_days") is not None else 30),
+        warn_days=int(a["warn_days"]) if a.get("warn_days") is not None else 30),
     "clearance_record": lambda repo, a, actor, at: domain_compliance.record_clearance(
         repo, player_id=a["player_id"], cleared_on=a["cleared_on"],
         expires_on=a["expires_on"], actor=actor, at=at,

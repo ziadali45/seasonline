@@ -187,7 +187,8 @@ def _generate_fees(
                 fee_schedule_id=fee_schedule_id, issued_on=issued_on,
                 description=f"{schedule['name']} - {party['name']}",
                 actor=actor, at=at,
-                **{column: int(party["id"])},
+                team_id=int(party["id"]) if column == "team_id" else None,
+                player_id=int(party["id"]) if column == "player_id" else None,
             )
             for index, share in enumerate(shares, start=1):
                 add_invoice_line(

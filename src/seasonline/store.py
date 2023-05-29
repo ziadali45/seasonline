@@ -231,6 +231,11 @@ class Store:
         row = self._conn.execute(sql, tuple(params)).fetchone()
         return row[0] if row else None
 
+    def scalar_int(self, sql: str, params: Sequence[object] = ()) -> int:
+        """Count/sum scalar as int; NULL and missing rows read as zero."""
+        value = self.scalar(sql, params)
+        return value if isinstance(value, int) else 0
+
     def execute(self, sql: str, params: Sequence[object] = ()) -> int:
         cursor = self._conn.execute(sql, tuple(params))
         return cursor.lastrowid or 0

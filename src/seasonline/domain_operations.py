@@ -42,7 +42,7 @@ _AUDIENCE_QUERIES = {
 def audience_count(repo: Repository, communication: Row) -> int:
     sql, param_field = _AUDIENCE_QUERIES[str(communication["audience"])]
     params = () if param_field is None else (communication[param_field],)
-    return int(repo.store.scalar(sql, params) or 0)
+    return repo.store.scalar_int(sql, params)
 
 
 def send_communication(
@@ -154,11 +154,11 @@ def offer_waitlist_place(
         entry = repo.get("waitlist-entry", entry_id)
         require_status(entry, ("waiting",), "waitlist_not_waiting", "entry")
         if division_capacity is not None:
-            active = repo.store.scalar(
+            active = repo.store.scalar_int(
                 "SELECT COUNT(*) FROM teams WHERE division_id = ? AND status = 'active'",
                 (int(entry["division_id"]),),
             )
-            if int(active or 0) >= division_capacity:
+            if active >= division_capacity:
                 raise RefusalError("division_full", "division has no free place")
         repo.update(
             "waitlist-entry", entry_id,

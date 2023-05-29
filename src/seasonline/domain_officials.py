@@ -126,13 +126,13 @@ def complete_assignment(
         if not no_show:
             fee = int(assignment["fee_cents"] or 0)
             travel = int(assignment["travel_km"] or 0) * TRAVEL_CENTS_PER_KM
-            count = repo.store.scalar(
+            count = repo.store.scalar_int(
                 "SELECT COUNT(*) FROM official_assignments"
                 " WHERE official_id = ? AND status = 'completed'",
                 (int(assignment["official_id"]),),
             )
             repo.set_derived("official", int(assignment["official_id"]),
-                             {"fixtures_officiated": int(count or 0)}, at=at)
+                             {"fixtures_officiated": count}, at=at)
         return {"assignment": updated, "fee_cents": fee, "travel_cents": travel,
                 "total_cents": fee + travel}
 
