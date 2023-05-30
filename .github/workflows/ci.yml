@@ -33,9 +33,9 @@ jobs:
       - name: Duplication ceilings
         run: uv run python scripts/check_duplication.py --check
       - name: Tests with coverage floor
-        run: >-
-          pytest
-          --cov=seasonline --cov-report=term-missing
+        run: |
+          coverage run -m pytest -q
+          coverage report
       - name: Dependency audit
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
         run: uvx pip-audit --strict
