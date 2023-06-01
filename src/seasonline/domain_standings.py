@@ -198,10 +198,13 @@ def standings(repo: Repository, division_id: int, *, as_of: str) -> list[dict[st
     disciplinary = {
         int(row["team_id"]): int(row["total"])
         for row in repo.store.query(
-            "SELECT team_id, SUM(CASE event_type WHEN 'yellow-card' THEN 1"
-            " WHEN 'red-card' THEN 3 ELSE 0 END) AS total FROM match_events"
-            " WHERE event_type IN ('yellow-card','red-card') AND status != 'void'"
-            " GROUP BY team_id",
+            "SELECT e.team_id, SUM(CASE e.event_type WHEN 'yellow-card' THEN 1"
+            " WHEN 'red-card' THEN 3 ELSE 0 END) AS total FROM match_events e"
+            " JOIN fixtures f ON f.id = e.fixture_id"
+            " WHERE f.division_id = ?"
+            " AND e.event_type IN ('yellow-card','red-card')"
+            " AND e.status != 'void' GROUP BY e.team_id",
+            (division_id,),
         )
     }
     table = compute_table(
@@ -244,3 +247,38 @@ def team_form(repo: Repository, team_id: int, *, as_of: str, limit: int = 5) -> 
         " ORDER BY f.scheduled_on DESC, f.id DESC LIMIT ?",
         (team_id, team_id, team_id, team_id, team_id, as_of, limit),
     )
+
+
+def season_outcomes(
+    repo: Repository, division_id: int, *, as_of: str
+) -> dict[str, object]:
+    """Champion/promotion/relegation picture at ``as_of``.
+
+    ``complete`` is true only when no scheduled/confirmed/postponed fixture
+    remains in the division; until then the leader is provisional and the
+    zones are current positions, not final outcomes.
+    """
+    table = standings(repo, division_id, as_of=as_of)
+    remaining = repo.store.scalar_int(
+        "SELECT COUNT(*) FROM fixtures WHERE division_id = ?"
+        " AND status IN ('scheduled','confirmed','postponed')",
+        (division_id,),
+    )
+    played = repo.store.scalar_int(
+        "SELECT COUNT(*) FROM fixtures WHERE division_id = ?"
+        " AND status IN ('played','forfeited')",
+        (division_id,),
+    )
+    return {
+        "division_id": division_id,
+        "as_of": as_of,
+        "complete": remaining == 0 and played > 0,
+        "fixtures_played": played,
+        "fixtures_remaining": remaining,
+        "champion": table[0]["team"] if table and remaining == 0 else None,
+        "leader": table[0]["team"] if table else None,
+        "promoted": [row["team"] for row in table
+                     if row["zone"] == "promotion"],
+        "relegated": [row["team"] for row in table
+                      if row["zone"] == "relegation"],
+    }
