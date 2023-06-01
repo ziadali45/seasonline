@@ -9,7 +9,7 @@ semantic versioning; the version in `pyproject.toml` and
 First foundation release.
 
 - Spec-driven entities (35) deriving DDL, validation, generic CLI verbs and
-  the generated command index (257 commands).
+  the generated command index (258 commands).
 - Eligibility rules: registration windows, age bands, roster limits,
   double registration, suspension blocks, youth consent.
 - Fixture scheduling with venue/team/rest-day conflicts, round-robin

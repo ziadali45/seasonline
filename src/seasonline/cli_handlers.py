@@ -298,6 +298,9 @@ HANDLERS: dict[str, Handler] = {
         domain_fees.generate_player_fees(
             repo, fee_schedule_id=a["fee_schedule_id"],
             issued_on=a["issued_on"], actor=actor, at=at)),
+    "division_outcomes": lambda repo, a, actor, at: (
+        domain_standings.season_outcomes(
+            repo, a["division_id"], as_of=a["as_of"])),
     "integrity_check": _integrity,
     "report_run": _report_run,
     "report_list": lambda repo, a, actor, at: [
