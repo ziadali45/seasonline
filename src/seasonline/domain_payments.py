@@ -233,3 +233,46 @@ def arrears(repo: Repository, *, as_of: str) -> list[Row]:
         " ORDER BY i.due_on, i.id",
         (as_of, as_of),
     )
+
+
+def team_statement(
+    repo: Repository, team_id: int, *, season_id: int, as_of: str
+) -> dict[str, object]:
+    """One team's season ledger: billed, paid, credited, still owed.
+
+    Totals come from invoice derived columns in one aggregate query, so the
+    statement reconciles with the invoices it summarises by construction.
+    """
+    parse_date(as_of, field="as_of")
+    team = repo.get("team", team_id)
+    totals = repo.store.query_one(
+        "SELECT COUNT(*) AS invoices,"
+        " COALESCE(SUM(total_cents), 0) AS billed_cents,"
+        " COALESCE(SUM(paid_cents), 0) AS paid_cents,"
+        " COALESCE(SUM(balance_cents), 0) AS balance_cents,"
+        " COALESCE(SUM(CASE WHEN due_on < ? AND balance_cents > 0"
+        "              THEN balance_cents ELSE 0 END), 0) AS overdue_cents,"
+        " COALESCE(SUM(CASE WHEN due_on < ? AND balance_cents > 0"
+        "              THEN 1 ELSE 0 END), 0) AS overdue_invoices"
+        " FROM invoices WHERE team_id = ? AND season_id = ?"
+        " AND status != 'void'",
+        (as_of, as_of, team_id, season_id),
+    ) or {}
+    unallocated = repo.store.scalar_int(
+        "SELECT COALESCE(SUM(unallocated_cents), 0) FROM payments"
+        " WHERE team_id = ? AND status IN ('received','part-allocated')",
+        (team_id,),
+    )
+    return {
+        "team_id": team_id,
+        "team": team["name"],
+        "season_id": season_id,
+        "as_of": as_of,
+        "invoices": totals.get("invoices", 0),
+        "billed_cents": totals.get("billed_cents", 0),
+        "paid_cents": totals.get("paid_cents", 0),
+        "balance_cents": totals.get("balance_cents", 0),
+        "overdue_cents": totals.get("overdue_cents", 0),
+        "overdue_invoices": totals.get("overdue_invoices", 0),
+        "unallocated_cents": unallocated,
+    }

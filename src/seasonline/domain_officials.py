@@ -151,3 +151,48 @@ def unassigned_fixtures(repo: Repository, *, division_id: int, as_of: str) -> li
         " ORDER BY f.scheduled_on, f.kickoff_at, f.id",
         (division_id, as_of),
     )
+
+
+def official_statement(
+    repo: Repository, official_id: int, *, season_id: int
+) -> dict[str, object]:
+    """Completed-assignment fees and travel owed for one season.
+
+    Travel is derived from kilometres at the standing rate, never typed;
+    no-show and declined assignments earn nothing and are counted apart.
+    """
+    official = repo.get("official", official_id)
+    rows = repo.store.query(
+        "SELECT a.assignment_role, a.status, COUNT(*) AS assignments,"
+        " COALESCE(SUM(a.fee_cents), 0) AS fees_cents,"
+        " COALESCE(SUM(a.travel_km), 0) AS travel_km"
+        " FROM official_assignments a"
+        " JOIN fixtures f ON f.id = a.fixture_id"
+        " JOIN divisions d ON d.id = f.division_id"
+        " WHERE a.official_id = ? AND d.season_id = ?"
+        " GROUP BY a.assignment_role, a.status"
+        " ORDER BY a.assignment_role, a.status",
+        (official_id, season_id),
+    )
+    completed = [row for row in rows if row["status"] == "completed"]
+    fees = sum(int(row["fees_cents"]) for row in completed)
+    travel_km = sum(int(row["travel_km"]) for row in completed)
+    return {
+        "official_id": official_id,
+        "official": official["full_name"],
+        "season_id": season_id,
+        "completed": sum(int(row["assignments"]) for row in completed),
+        "fees_cents": fees,
+        "travel_km": travel_km,
+        "travel_cents": travel_km * TRAVEL_CENTS_PER_KM,
+        "total_cents": fees + travel_km * TRAVEL_CENTS_PER_KM,
+        "by_role": [
+            {
+                "role": row["assignment_role"],
+                "status": row["status"],
+                "assignments": row["assignments"],
+                "fees_cents": row["fees_cents"] if row["status"] == "completed" else 0,
+            }
+            for row in rows
+        ],
+    }

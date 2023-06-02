@@ -301,6 +301,11 @@ HANDLERS: dict[str, Handler] = {
     "division_outcomes": lambda repo, a, actor, at: (
         domain_standings.season_outcomes(
             repo, a["division_id"], as_of=a["as_of"])),
+    "official_statement": lambda repo, a, actor, at: (
+        domain_officials.official_statement(
+            repo, a["official_id"], season_id=a["season_id"])),
+    "team_statement": lambda repo, a, actor, at: domain_payments.team_statement(
+        repo, a["team_id"], season_id=a["season_id"], as_of=a["as_of"]),
     "integrity_check": _integrity,
     "report_run": _report_run,
     "report_list": lambda repo, a, actor, at: [
