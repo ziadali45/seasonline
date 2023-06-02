@@ -65,3 +65,51 @@ def test_empty_results_name_order_stable() -> None:
     table = compute_table(TEAMS, [])
     assert [line.name for line in table] == ["Alpha", "Beta", "Delta", "Gamma"]
     assert all(line.played == 0 and line.points == 0 for line in table)
+
+
+def test_season_outcomes_provisional_then_complete() -> None:
+    from seasonline import domain_results, domain_scheduling, domain_standings
+    from seasonline.repository import Repository
+    from seasonline.store import Store
+    from tests.factories import ACTOR, AT, league_setup
+
+    store = Store.open(":memory:")
+    try:
+        repo = Repository(store)
+        setup = league_setup(repo, ("Alpha", "Beta", "Gamma", "Delta"))
+        repo.update(
+            "division", int(setup["division"]["id"]),
+            {"promotion_places": 1, "relegation_places": 1},
+            actor=ACTOR, at=AT,
+        )
+        fixtures = domain_scheduling.generate_round_robin(
+            repo, division_id=int(setup["division"]["id"]),
+            first_round_on="2026-09-05", kickoff_at="15:00",
+            actor=ACTOR, at=AT, venue_id=int(setup["venue"]["id"]),
+        )
+        outcomes = domain_standings.season_outcomes(
+            repo, int(setup["division"]["id"]), as_of="2026-09-01"
+        )
+        assert outcomes["complete"] is False
+        assert outcomes["champion"] is None
+        assert outcomes["fixtures_remaining"] == 6
+        strength = {int(team["id"]): 4 - index
+                    for index, team in enumerate(setup["teams"])}
+        for fixture in fixtures:
+            domain_results.record_result(
+                repo, int(fixture["id"]),
+                home_score=strength[int(fixture["home_team_id"])],
+                away_score=strength[int(fixture["away_team_id"])],
+                recorded_on=str(fixture["scheduled_on"]),
+                actor=ACTOR, at=AT,
+            )
+        outcomes = domain_standings.season_outcomes(
+            repo, int(setup["division"]["id"]), as_of="2026-10-01"
+        )
+        assert outcomes["complete"] is True
+        assert outcomes["champion"] == "Alpha"
+        assert outcomes["promoted"] == ["Alpha"]
+        assert outcomes["relegated"] == ["Delta"]
+        assert outcomes["fixtures_played"] == 6
+    finally:
+        store.close()
