@@ -118,3 +118,30 @@ def test_decline_no_show_and_unassigned(repo: Repository, setup: dict) -> None:
     )
     assert outcome["total_cents"] == 0
     assert outcome["assignment"]["status"] == "no-show"
+
+
+def test_official_statement_exact_totals(
+    repo: Repository, setup: dict
+) -> None:
+    first = make_fixture(repo, setup)
+    second = make_fixture(
+        repo, setup, round_number=2, scheduled_on="2026-09-12", pitch=2,
+    )
+    official = _official(repo)
+    for fixture, fee, km in ((first, 6000, 20), (second, 6000, 10)):
+        assignment = domain_officials.assign_official(
+            repo, fixture_id=int(fixture["id"]),
+            official_id=int(official["id"]), assignment_role="referee",
+            actor=ACTOR, at=AT, fee_cents=fee, travel_km=km,
+        )
+        domain_officials.complete_assignment(
+            repo, int(assignment["id"]), actor=ACTOR, at=AT
+        )
+    statement = domain_officials.official_statement(
+        repo, int(official["id"]), season_id=int(setup["season"]["id"])
+    )
+    assert statement["completed"] == 2
+    assert statement["fees_cents"] == 12000
+    assert statement["travel_km"] == 30
+    assert statement["travel_cents"] == 1350
+    assert statement["total_cents"] == 13350
