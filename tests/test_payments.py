@@ -136,3 +136,24 @@ def test_arrears_exact_days(repo: Repository, setup: dict) -> None:
     assert rows[0]["days_overdue"] == 17
     assert rows[0]["balance_cents"] == 10000
     assert rows[0]["team_name"] == "Alpha"
+
+
+def test_team_statement_reconciles(repo: Repository, setup: dict) -> None:
+    _issued(repo, setup, 10000, "2026-08-15")
+    _issued(repo, setup, 5000, "2026-09-15")
+    domain_payments.record_payment(
+        repo, received_on="2026-08-10", amount_cents=12000,
+        team_id=int(setup["teams"][0]["id"]), actor=ACTOR, at=AT,
+    )
+    statement = domain_payments.team_statement(
+        repo, int(setup["teams"][0]["id"]),
+        season_id=int(setup["season"]["id"]), as_of="2026-09-20",
+    )
+    assert statement["team"] == "Alpha"
+    assert statement["invoices"] == 2
+    assert statement["billed_cents"] == 15000
+    assert statement["paid_cents"] == 12000
+    assert statement["balance_cents"] == 3000
+    assert statement["overdue_cents"] == 3000
+    assert statement["overdue_invoices"] == 1
+    assert statement["unallocated_cents"] == 0
