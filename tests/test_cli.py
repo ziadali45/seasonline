@@ -109,3 +109,57 @@ def test_domain_refusal_exit_one_and_booking_verb(
         "--ends-at", "12:00", "--pitch", "1", "--purpose", "training",
     ) == 0
     assert "requested" in capsys.readouterr().out
+
+
+@pytest.fixture()
+def seeded(db: str) -> str:
+    assert _run(db, "init") == 0
+    assert _run(db, "seed-demo") == 0
+    return db
+
+
+def test_cli_read_verbs_on_demo(
+    seeded: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    capsys.readouterr()
+    cases = [
+        (("division", "outcomes", "--division-id", "1",
+          "--as-of", "2026-09-30"), "Eastvale Rovers"),
+        (("team", "statement", "--team-id", "1", "--season-id", "1",
+          "--as-of", "2026-09-30"), "Northgate United"),
+        (("official", "statement", "--official-id", "1",
+          "--season-id", "1"), "total_cents"),
+        (("fixture", "readiness", "--fixture-id", "3",
+          "--as-of", "2026-09-01"), "blockers"),
+        (("clearance", "missing", "--season-id", "1",
+          "--as-of", "2026-09-05"), "full_name"),
+        (("team", "squad", "--team-id", "1", "--season-id", "1"),
+         "shirt_number"),
+        (("team", "roster-status", "--team-id", "1", "--season-id", "1"),
+         "approved"),
+        (("arrears", "--as-of", "2026-12-31"), "balance_cents"),
+        (("task", "overdue", "--as-of", "2026-12-31"), "(empty)"),
+    ]
+    for args, expected in cases:
+        assert _run(seeded, *args) == 0, args
+        assert expected in capsys.readouterr().out, args
+
+
+def test_cli_money_flow(seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
+    capsys.readouterr()
+    assert _run(
+        seeded, "payment", "record", "--received-on", "2026-08-10",
+        "--amount", "25.00", "--team-id", "1",
+    ) == 0
+    assert "allocated" in capsys.readouterr().out
+    assert _run(seeded, "fees", "late", "--as-of", "2026-12-01") == 0
+    capsys.readouterr()
+    assert _run(
+        seeded, "--json", "team", "statement", "--team-id", "1",
+        "--season-id", "1", "--as-of", "2026-12-31",
+    ) == 0
+    statement = json.loads(capsys.readouterr().out)
+    assert statement["paid_cents"] == 2500
+    assert statement["balance_cents"] == (
+        statement["billed_cents"] - 2500
+    )
