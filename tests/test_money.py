@@ -65,3 +65,41 @@ def test_allocate_cents_largest_remainder() -> None:
 def test_allocate_cents_refuses(weights: list[int]) -> None:
     with pytest.raises(InputError):
         allocate_cents(100, weights)
+
+
+@pytest.mark.parametrize("text,cents", [
+    ("0", 0), ("0.00", 0), ("7", 700), ("7.5", 750), ("7.05", 705),
+    ("-12.34", -1234), ("+3.00", 300), (" 9.99 ", 999),
+    ("1000000.00", 100000000),
+])
+def test_parse_cents_exact_values(text: str, cents: int) -> None:
+    assert parse_cents(text) == cents
+    assert parse_cents(format_cents(cents)) == cents
+
+
+@pytest.mark.parametrize("text", [
+    "", " ", "abc", "1,000.00", "$5.00", "5.005", "5.", ".5", "1e3",
+    "NaN", "inf", "-inf", "5.00.1", "--5", "5 dollars",
+])
+def test_parse_cents_refuses_inexact_or_decorated(text: str) -> None:
+    with pytest.raises(InputError):
+        parse_cents(text)
+
+
+def test_format_cents_signs_and_padding() -> None:
+    assert format_cents(0) == "0.00"
+    assert format_cents(5) == "0.05"
+    assert format_cents(-5) == "-0.05"
+    assert format_cents(123456) == "1234.56"
+    assert format_cents(-123456) == "-1234.56"
+
+
+def test_split_cents_always_sums_to_total() -> None:
+    for total in (0, 1, 2, 100, 101, 10001, -10001):
+        for parts in (1, 2, 3, 7, 12):
+            shares = split_cents(total, parts)
+            assert len(shares) == parts
+            assert sum(shares) == total
+            assert max(shares) - min(shares) <= 1
+    with pytest.raises(InputError):
+        split_cents(100, 0)

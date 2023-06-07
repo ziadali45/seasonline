@@ -7,6 +7,7 @@ a fractional cent -- rounding somebody's money silently is how ledgers drift.
 
 from __future__ import annotations
 
+import re
 from decimal import Decimal, InvalidOperation
 
 from seasonline.errors import InputError
@@ -23,7 +24,7 @@ def parse_cents(text: str, *, field: str = "amount") -> int:
     raw = text.strip()
     if not raw:
         raise InputError("amount_blank", f"{field} must not be blank")
-    if any(ch in raw for ch in (",", "$", " ", "_")):
+    if not re.fullmatch(r"[+-]?\d+(\.\d+)?", raw):
         raise InputError("amount_format", f"{field} {text!r} is not a plain decimal amount")
     try:
         value = Decimal(raw)
