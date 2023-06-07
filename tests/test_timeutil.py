@@ -65,3 +65,31 @@ def test_add_and_between() -> None:
     assert add_days(date(2026, 12, 31), 1) == date(2027, 1, 1)
     assert days_between(date(2026, 9, 1), date(2026, 9, 30)) == 29
     assert days_between(date(2026, 9, 30), date(2026, 9, 1)) == -29
+
+
+def test_parse_date_strictness() -> None:
+    assert parse_date("2026-09-05") == date(2026, 9, 5)
+    for bad in ("2026-9-5", "05-09-2026", "2026/09/05", "2026-13-01",
+                "2026-02-30", "", "tomorrow"):
+        with pytest.raises(InputError):
+            parse_date(bad)
+
+
+def test_parse_time_and_minutes_round_trip() -> None:
+    assert minutes_of(parse_time("15:30")) == 930
+    assert time_of(930) == "15:30"
+    assert time_of(0) == "00:00"
+    assert time_of(1562) == "26:02"  # past-midnight durations render plainly
+    for bad in ("24:00", "15:60", "3pm", "15", ""):
+        with pytest.raises(InputError):
+            parse_time(bad)
+
+
+def test_age_on_birthday_boundaries() -> None:
+    born = date(2008, 9, 5)
+    assert age_on(born, date(2026, 9, 4)) == 17
+    assert age_on(born, date(2026, 9, 5)) == 18
+    assert age_on(born, date(2026, 9, 6)) == 18
+    leap = date(2008, 2, 29)
+    assert age_on(leap, date(2026, 2, 28)) == 17
+    assert age_on(leap, date(2026, 3, 1)) == 18
