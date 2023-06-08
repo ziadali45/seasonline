@@ -145,3 +145,53 @@ def test_card_totals_weighted(repo: Repository, setup: dict) -> None:
     assert len(totals) == 1
     assert totals[0]["yellows"] == 2 and totals[0]["reds"] == 1
     assert totals[0]["points"] == 5
+
+
+def test_refresh_suspensions_marks_served(
+    repo: Repository, setup: dict
+) -> None:
+    from seasonline import domain_results, domain_scheduling
+    from tests.factories import make_player, register_approved
+
+    alpha = setup["teams"][0]
+    player = make_player(repo, "Hot Head")
+    register_approved(repo, int(player["id"]), int(alpha["id"]))
+    suspension = repo.create("suspension", {
+        "player_id": player["id"], "starts_on": "2026-09-01",
+        "matches_banned": 2, "reason": "violent conduct",
+    }, actor=ACTOR, at=AT, status="active")
+    fixtures = domain_scheduling.generate_round_robin(
+        repo, division_id=int(setup["division"]["id"]),
+        first_round_on="2026-09-05", kickoff_at="15:00",
+        actor=ACTOR, at=AT, venue_id=int(setup["venue"]["id"]),
+    )
+    # Alpha plays in both fixtures (two-team division, one round only is
+    # one fixture; generate a second meeting manually a week later).
+    first = fixtures[0]
+    domain_results.record_result(
+        repo, int(first["id"]), home_score=1, away_score=0,
+        recorded_on="2026-09-05", actor=ACTOR, at=AT,
+    )
+    completed = domain_discipline.refresh_suspensions(
+        repo, as_of="2026-09-06", actor=ACTOR, at=AT
+    )
+    assert completed == 0
+    row = repo.get("suspension", int(suspension["id"]))
+    assert row["matches_served"] == 1 and row["status"] == "active"
+    second = domain_scheduling.schedule_fixture(
+        repo, division_id=int(setup["division"]["id"]),
+        home_team_id=int(setup["teams"][1]["id"]),
+        away_team_id=int(alpha["id"]), round_number=2,
+        scheduled_on="2026-09-12", kickoff_at="15:00",
+        actor=ACTOR, at=AT, venue_id=int(setup["venue"]["id"]),
+    )
+    domain_results.record_result(
+        repo, int(second["id"]), home_score=0, away_score=2,
+        recorded_on="2026-09-12", actor=ACTOR, at=AT,
+    )
+    completed = domain_discipline.refresh_suspensions(
+        repo, as_of="2026-09-13", actor=ACTOR, at=AT
+    )
+    assert completed == 1
+    row = repo.get("suspension", int(suspension["id"]))
+    assert row["matches_served"] == 2 and row["status"] == "served"

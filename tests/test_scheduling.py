@@ -159,3 +159,43 @@ def test_self_play_and_cross_division_conflicts(repo: Repository, setup: dict) -
         venue_id=None, pitch=1, scheduled_on="2026-09-05", kickoff_at="15:00",
     )
     assert "a team cannot play itself" in conflicts
+
+
+def test_generate_double_round_robin(repo: Repository) -> None:
+    setup = league_setup(repo, ("Alpha", "Beta", "Gamma", "Delta"))
+    fixtures = domain_scheduling.generate_round_robin(
+        repo, division_id=int(setup["division"]["id"]),
+        first_round_on="2026-09-05", kickoff_at="15:00", actor=ACTOR,
+        at=AT, venue_id=int(setup["venue"]["id"]), double=True,
+    )
+    assert len(fixtures) == 12
+    assert {f["round_number"] for f in fixtures} == {1, 2, 3, 4, 5, 6}
+    meetings: dict[frozenset, int] = {}
+    for fixture in fixtures:
+        pair = frozenset((fixture["home_team_id"], fixture["away_team_id"]))
+        meetings[pair] = meetings.get(pair, 0) + 1
+    assert set(meetings.values()) == {2}
+    homes = {(f["home_team_id"], f["away_team_id"]) for f in fixtures}
+    assert all((away, home) in homes for home, away in homes)
+
+
+def test_reschedule_into_conflict_refused(
+    repo: Repository, setup: dict
+) -> None:
+    first = make_fixture(repo, setup)
+    second = make_fixture(
+        repo, setup, round_number=2, scheduled_on="2026-09-12",
+        home_team_id=int(setup["teams"][1]["id"]),
+        away_team_id=int(setup["teams"][0]["id"]),
+    )
+    domain_scheduling.postpone_fixture(
+        repo, int(second["id"]), actor=ACTOR, at=AT, reason="cup tie"
+    )
+    with pytest.raises(RefusalError) as caught:
+        domain_scheduling.reschedule_fixture(
+            repo, int(second["id"]), scheduled_on="2026-09-05",
+            kickoff_at="15:00", actor=ACTOR, at=AT,
+        )
+    assert caught.value.code == "fixture_conflict"
+    assert repo.get("fixture", int(second["id"]))["status"] == "postponed"
+    assert repo.get("fixture", int(first["id"]))["status"] == "scheduled"
