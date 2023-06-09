@@ -110,3 +110,61 @@ def test_team_defaults_applied(repo: Repository, setup: dict) -> None:
     team = make_team(repo, int(division["id"]), "Echo")
     assert team["status"] == "active"
     assert team["registered_players"] is None
+
+
+def test_transition_same_and_invalid_refused(
+    repo: Repository, setup: dict
+) -> None:
+    team = setup["teams"][0]
+    with pytest.raises(RefusalError) as caught:
+        repo.transition("team", int(team["id"]), "active",
+                        actor=ACTOR, at=AT)
+    assert caught.value.code == "transition_same"
+    with pytest.raises(InputError) as caught:
+        repo.transition("team", int(team["id"]), "banana",
+                        actor=ACTOR, at=AT)
+    assert caught.value.code == "status_unknown"
+
+
+def test_domain_managed_transition_refused_generically(
+    repo: Repository, setup: dict
+) -> None:
+    from tests.factories import make_fixture
+
+    fixture = make_fixture(repo, setup)
+    with pytest.raises(RefusalError) as caught:
+        repo.transition("fixture", int(fixture["id"]), "played",
+                        actor=ACTOR, at=AT)
+    assert caught.value.code == "domain_managed_transition"
+    moved = repo.domain_transition(
+        "fixture", int(fixture["id"]), "confirmed", ACTOR, AT
+    )
+    assert moved["status"] == "confirmed"
+
+
+def test_list_filters_order_and_limit(repo: Repository) -> None:
+    setup = league_setup(repo, ("Charlie", "Alpha", "Bravo"))
+    rows = repo.list_rows(
+        "team", filters={"division_id": int(setup["division"]["id"])},
+        order_by="name",
+    )
+    assert [row["name"] for row in rows] == ["Alpha", "Bravo", "Charlie"]
+    limited = repo.list_rows("team", order_by="name", limit=2)
+    assert [row["name"] for row in limited] == ["Alpha", "Bravo"]
+    with pytest.raises(InputError):
+        repo.list_rows("team", filters={"bogus": 1})
+    with pytest.raises(InputError):
+        repo.list_rows("team", order_by="name; DROP TABLE teams")
+    assert repo.count("team") == 3
+    assert repo.count("team", status="active") == 3
+    assert repo.count("team", status="archived") == 0
+
+
+def test_find_by_id_and_missing(repo: Repository, setup: dict) -> None:
+    alpha = setup["teams"][0]
+    found = repo.find("team", int(alpha["id"]))
+    assert found is not None and found["name"] == "Alpha"
+    assert repo.find("team", 4242) is None
+    with pytest.raises(RefusalError) as caught:
+        repo.get("team", 4242)
+    assert caught.value.code == "not_found"
