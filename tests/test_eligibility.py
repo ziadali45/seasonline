@@ -136,3 +136,50 @@ def test_suspended_player_cannot_register(repo: Repository, setup: dict) -> None
         on=domain_eligibility.parse_date("2026-08-15"),
     )
     assert reasons == ["player is suspended on that date"]
+
+
+def test_squad_ages_and_shirt_order(repo: Repository, setup: dict) -> None:
+    alpha = setup["teams"][0]
+    older = make_player(repo, "Older Player", date_of_birth="2000-09-05")
+    younger = make_player(repo, "Younger Player", date_of_birth="2008-09-06")
+    register_approved(repo, int(older["id"]), int(alpha["id"]), shirt_number=10)
+    register_approved(repo, int(younger["id"]), int(alpha["id"]), shirt_number=7)
+    pending = make_player(repo, "Pending Player")
+    domain_eligibility.register_player(
+        repo, player_id=int(pending["id"]), team_id=int(alpha["id"]),
+        registered_on="2026-08-15", actor=ACTOR, at=AT,
+    )
+    squad = domain_eligibility.squad(
+        repo, int(alpha["id"]), season_id=int(setup["season"]["id"])
+    )
+    # Season starts 2026-09-05: older turns 26 that day, younger still 17.
+    assert [(row["full_name"], row["shirt_number"],
+             row["age_at_season_start"]) for row in squad] == [
+        ("Younger Player", 7, 17), ("Older Player", 10, 26),
+    ]
+    status = domain_eligibility.roster_status(
+        repo, int(alpha["id"]), season_id=int(setup["season"]["id"])
+    )
+    assert status["approved"] == 2 and status["pending"] == 1
+    assert status["meets_minimum"] is True
+    assert status["places_left"] == 2  # roster_max 4 in factories
+
+
+def test_retired_player_and_withdrawn_team_blockers(
+    repo: Repository, setup: dict
+) -> None:
+    alpha = setup["teams"][0]
+    retired = make_player(repo, "Retired Player", status="retired")
+    reasons = domain_eligibility.eligibility_reasons(
+        repo, player_id=int(retired["id"]), team_id=int(alpha["id"]),
+        on=domain_eligibility.parse_date("2026-08-15"),
+    )
+    assert "player is retired" in reasons
+    repo.transition("team", int(alpha["id"]), "withdrawn",
+                    actor=ACTOR, at=AT)
+    active = make_player(repo, "Active Player")
+    reasons = domain_eligibility.eligibility_reasons(
+        repo, player_id=int(active["id"]), team_id=int(alpha["id"]),
+        on=domain_eligibility.parse_date("2026-08-15"),
+    )
+    assert "team is withdrawn" in reasons
