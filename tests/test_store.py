@@ -97,3 +97,55 @@ def test_savepoint_rolls_back_one_row(store: Store) -> None:
 def test_savepoint_rejects_bad_identifier(store: Store) -> None:
     with pytest.raises(StorageError), store.savepoint("x; DROP TABLE leagues"):
         pass
+
+
+def test_scalar_int_counts_and_nulls(store: Store) -> None:
+    assert store.scalar_int("SELECT COUNT(*) FROM leagues") == 0
+    assert store.scalar_int("SELECT NULL") == 0
+    assert store.scalar_int("SELECT 42") == 42
+    assert store.scalar("SELECT 'text'") == "text"
+    assert store.scalar("SELECT NULL") is None
+
+
+def test_union_rows_combines_checks(store: Store) -> None:
+    rows = store.union_rows([
+        ("SELECT 'leagues' AS name, (SELECT COUNT(*) FROM leagues) AS n", ()),
+        ("SELECT 'teams' AS name, (SELECT COUNT(*) FROM teams) AS n", ()),
+    ])
+    assert {row["name"]: row["n"] for row in rows} == {"leagues": 0, "teams": 0}
+    assert store.union_rows([]) == []
+
+
+def test_audit_chain_links_genesis(store: Store) -> None:
+    with store.transaction():
+        store.audit(actor="sec", action="create", entity="league",
+                    entity_id=1, detail={"code": "CL"}, at="2026-08-01T09:00:00Z")
+        store.audit(actor="sec", action="update", entity="league",
+                    entity_id=1, detail={}, at="2026-08-01T10:00:00Z")
+    rows = store.query("SELECT * FROM audit_log ORDER BY id")
+    assert rows[0]["prev_hash"] == "0" * 64
+    assert rows[1]["prev_hash"] == rows[0]["hash"]
+    ok, count, head = store.verify_audit_chain()
+    assert ok and count == 2 and head == rows[1]["hash"]
+
+
+def test_transaction_rollback_discards_audit(store: Store) -> None:
+    with pytest.raises(RuntimeError), store.transaction():
+        store.audit(actor="sec", action="create", entity="league",
+                    entity_id=1, detail={}, at="2026-08-01T09:00:00Z")
+        raise RuntimeError("abort")
+    assert store.scalar_int("SELECT COUNT(*) FROM audit_log") == 0
+    ok, count, _ = store.verify_audit_chain()
+    assert ok and count == 0
+
+
+def test_query_one_and_execute_rowid(store: Store) -> None:
+    with store.transaction():
+        rowid = store.execute(
+            "INSERT INTO leagues (status, created_at, updated_at, name, code)"
+            " VALUES ('active', 't', 't', 'City', 'CL')"
+        )
+    assert rowid == 1
+    row = store.query_one("SELECT * FROM leagues WHERE id = ?", (rowid,))
+    assert row is not None and row["name"] == "City"
+    assert store.query_one("SELECT * FROM leagues WHERE id = 99") is None
