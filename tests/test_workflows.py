@@ -90,3 +90,68 @@ def test_task_overdue_and_complete(repo: Repository) -> None:
     )
     assert done["status"] == "done"
     assert domain_workflows.overdue_tasks(repo, as_of="2026-09-11") == []
+
+
+def test_team_award_and_withdrawn_paths(
+    repo: Repository, setup: dict
+) -> None:
+    award = repo.create("award", {
+        "season_id": setup["season"]["id"], "name": "Fair Play Award",
+        "category": "team",
+    }, actor=ACTOR, at=AT, status="nominated")
+    with pytest.raises(InputError):
+        domain_workflows.decide_award(
+            repo, int(award["id"]), awarded_on="2027-05-30",
+            actor=ACTOR, at=AT,
+        )
+    decided = domain_workflows.decide_award(
+        repo, int(award["id"]), awarded_on="2027-05-30", actor=ACTOR,
+        at=AT, team_id=int(setup["teams"][1]["id"]),
+        citation="fewest disciplinary points",
+    )
+    assert decided["team_id"] == setup["teams"][1]["id"]
+    with pytest.raises(RefusalError):
+        domain_workflows.shortlist_award(
+            repo, int(award["id"]), actor=ACTOR, at=AT
+        )
+
+
+def test_kit_damaged_and_retired_refusals(
+    repo: Repository, setup: dict
+) -> None:
+    item = repo.create("kit-item", {
+        "team_id": setup["teams"][0]["id"], "description": "Balls",
+        "item_type": "balls", "quantity": 5,
+    }, actor=ACTOR, at=AT, status="in-stock")
+    with pytest.raises(InputError):
+        domain_workflows.return_kit(
+            repo, int(item["id"]), quantity=3, actor=ACTOR, at=AT, damaged=4
+        )
+    with pytest.raises(InputError):
+        domain_workflows.issue_kit(
+            repo, int(item["id"]), quantity=0, actor=ACTOR, at=AT
+        )
+    repo.domain_transition("kit-item", int(item["id"]), "retired", ACTOR, AT)
+    with pytest.raises(RefusalError) as caught:
+        domain_workflows.issue_kit(
+            repo, int(item["id"]), quantity=1, actor=ACTOR, at=AT
+        )
+    assert caught.value.code == "kit_not_issuable"
+    with pytest.raises(RefusalError) as caught:
+        domain_workflows.return_kit(
+            repo, int(item["id"]), quantity=1, actor=ACTOR, at=AT
+        )
+    assert caught.value.code == "kit_retired"
+
+
+def test_task_complete_twice_refused(repo: Repository) -> None:
+    task = repo.create("task", {"title": "Print programmes"},
+                       actor=ACTOR, at=AT, status="in-progress")
+    assert domain_workflows.complete_task(
+        repo, int(task["id"]), actor=ACTOR, at=AT
+    )["status"] == "done"
+    with pytest.raises(RefusalError) as caught:
+        domain_workflows.complete_task(
+            repo, int(task["id"]), actor=ACTOR, at=AT
+        )
+    assert caught.value.code == "task_not_open"
