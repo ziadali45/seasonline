@@ -35,3 +35,15 @@ def test_reason_and_actor_must_be_non_blank() -> None:
             require_reason(bad)
         with pytest.raises(InputError):
             require_actor(bad)
+
+
+def test_require_status_names_actual_status() -> None:
+    from seasonline.errors import require_status
+
+    require_status({"status": "open"}, ("open", "in-progress"),
+                   "task_not_open", "task")
+    with pytest.raises(RefusalError) as caught:
+        require_status({"status": "done"}, ("open",), "task_not_open", "task")
+    assert caught.value.code == "task_not_open"
+    assert caught.value.message == "task is done"
+    assert caught.value.exit_code == 1
