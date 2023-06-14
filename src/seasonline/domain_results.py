@@ -115,16 +115,18 @@ def void_result(
         if result["status"] == "void":
             raise RefusalError("result_already_void", "result is already void")
         fixture_id = int(result["fixture_id"])
-        updated = repo.domain_transition("result", result_id, "void", actor, at, reason=reason)
-        # The fixture lifecycle has no played -> scheduled edge in the generic
-        # table; replay is a domain decision, recorded in the audit detail.
-        repo.store.execute(
-            "UPDATE fixtures SET status = 'scheduled', home_score = NULL,"
-            " away_score = NULL, updated_at = ? WHERE id = ?",
-            (at, fixture_id),
+        updated = repo.domain_transition(
+            "result", result_id, "void", actor, at, reason=reason
         )
-        repo.store.audit(actor=actor, action="fixture-replay", entity="fixture",
-                         entity_id=fixture_id, detail={"reason": reason}, at=at)
+        # Replay is a domain transition like any other: audited, with the
+        # derived score cleared in the same transaction.
+        repo.set_derived(
+            "fixture", fixture_id,
+            {"home_score": None, "away_score": None}, at=at,
+        )
+        repo.domain_transition(
+            "fixture", fixture_id, "scheduled", actor, at, reason=reason
+        )
         return updated
 
 
