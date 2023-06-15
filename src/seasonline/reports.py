@@ -22,10 +22,27 @@ class Report:
     description: str
     params: tuple[str, ...]  # subset of as_of, division_id, season_id, team_id
     sql: str
+    # One entry per SQL placeholder, in order.  A parameter reused in the
+    # SQL is named again here explicitly -- placeholders are never filled
+    # by guessing which parameter repeats.
+    bind: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        bind = self.bind or self.params
+        object.__setattr__(self, "bind", bind)
+        if len(bind) != self.sql.count("?"):
+            raise ValueError(
+                f"report {self.name}: {len(bind)} binds for "
+                f"{self.sql.count('?')} placeholders"
+            )
+        if not set(bind) <= set(self.params):
+            raise ValueError(f"report {self.name}: bind names undeclared param")
 
 
-def _r(name: str, description: str, params: tuple[str, ...], sql: str) -> Report:
-    return Report(name=name, description=description, params=params, sql=sql)
+def _r(name: str, description: str, params: tuple[str, ...], sql: str,
+       bind: tuple[str, ...] = ()) -> Report:
+    return Report(name=name, description=description, params=params,
+                  sql=sql, bind=bind)
 
 
 REPORTS: tuple[Report, ...] = (
@@ -144,7 +161,8 @@ REPORTS: tuple[Report, ...] = (
        " ELSE '90+' END AS band, COUNT(*) AS invoices,"
        " SUM(balance_cents) AS balance_cents FROM invoices"
        " WHERE status IN ('issued','part-paid','overdue') AND balance_cents > 0"
-       " GROUP BY band ORDER BY MIN(due_on)"),
+       " GROUP BY band ORDER BY MIN(due_on)",
+       bind=("as_of", "as_of", "as_of", "as_of")),
     _r("payments-by-method", "Payments received by method in a season",
        ("season_id",),
        "SELECT p.method, COUNT(*) AS payments, SUM(p.amount_cents) AS amount_cents,"
@@ -213,7 +231,8 @@ REPORTS: tuple[Report, ...] = (
        "   WHERE d.season_id = ? AND f.status = 'played') AS fixtures_played,"
        " (SELECT COALESCE(SUM(balance_cents),0) FROM invoices"
        "   WHERE season_id = ? AND status IN ('issued','part-paid','overdue'))"
-       "   AS open_balance_cents"),
+       "   AS open_balance_cents",
+       bind=("season_id",) * 5),
 )
 
 _BY_NAME = {report.name: report for report in REPORTS}
@@ -234,11 +253,8 @@ def get_report(name: str) -> Report:
 def run_report(repo: Repository, name: str, params: dict[str, object]) -> list[Row]:
     """Run one report; params must match the declaration exactly.
 
-    ``as_of`` may be repeated in SQL (aging bands, season summary); the
-    declaration lists each logical parameter once and placeholders are
-    filled by repeating values in declaration order per occurrence count
-    recorded in the SQL -- so definitions keep ``?`` count equal to the
-    number of times each parameter is used, in order.
+    Placeholder values come from the definition's explicit ``bind`` tuple,
+    validated against the SQL at declaration time.
     """
     report = get_report(name)
     unknown = sorted(set(params) - set(_PARAM_NAMES))
@@ -250,16 +266,4 @@ def run_report(repo: Repository, name: str, params: dict[str, object]) -> list[R
                          f"report {name} needs: {', '.join(missing)}")
     if "as_of" in report.params:
         parse_date(str(params["as_of"]), field="as_of")
-    placeholders = report.sql.count("?")
-    values: list[object] = []
-    # Definitions write placeholders in declaration order, repeating a
-    # parameter consecutively when the SQL reuses it.
-    for param in report.params:
-        values.append(params[param])
-    while len(values) < placeholders:
-        # Reuse pattern: trailing repeats of the last declared parameter,
-        # or season-summary style repeats of the single parameter.
-        values.append(params[report.params[-1]])
-    if len(values) != placeholders:
-        raise InputError("report_definition", f"report {name} placeholder mismatch")
-    return repo.store.query(report.sql, values)
+    return repo.store.query(report.sql, [params[param] for param in report.bind])
