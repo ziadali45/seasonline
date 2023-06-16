@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from seasonline.errors import RefusalError
 from seasonline.repository import Repository
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
@@ -81,7 +82,10 @@ def compute_table(
     lines = {team_id: TeamLine(team_id=team_id, name=name) for team_id, name in teams}
     for home_id, away_id, home_score, away_score in results:
         if home_id not in lines or away_id not in lines:
-            raise ValueError(f"result names team outside division: {home_id} v {away_id}")
+            raise RefusalError(
+                "standings_team_outside_division",
+                f"result names team outside division: {home_id} v {away_id}",
+            )
         home, away = lines[home_id], lines[away_id]
         home.played += 1
         away.played += 1

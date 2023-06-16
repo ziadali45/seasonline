@@ -162,6 +162,11 @@ def _generic(repo: Repository, verb_name: str, namespace: argparse.Namespace,
     raise InputError("verb_unknown", f"unknown command {verb_name!r}")
 
 
+def _health_payload(repo: Repository) -> dict[str, Any]:
+    counts = {spec.name: repo.count(spec.name) for spec in all_entities()}
+    return observability.health_payload(True, repo.store.schema_version(), counts)
+
+
 def _admin(repo: Repository, verb: Verb, args: dict[str, Any],
            actor: str, at: str, db_path: str) -> Any:
     name = verb.handler
@@ -169,12 +174,19 @@ def _admin(repo: Repository, verb: Verb, args: dict[str, Any],
         return {"database": db_path, "schema_version": repo.store.schema_version(),
                 "entities": len(all_entities())}
     if name == "health":
-        counts = {spec.name: repo.count(spec.name) for spec in all_entities()}
-        return observability.health_payload(True, repo.store.schema_version(), counts)
+        return _health_payload(repo)
     if name == "metrics_serve":
-        counts = {spec.name: repo.count(spec.name) for spec in all_entities()}
-        payload = observability.health_payload(True, repo.store.schema_version(), counts)
-        server = observability.serve_metrics(lambda: payload, port=args.get("port"))
+        # The payload is computed per request from a fresh store: counts
+        # stay live, and the handler thread never touches the CLI thread's
+        # sqlite connection.
+        def live_payload() -> dict[str, Any]:
+            fresh = Repository(Store(db_path))
+            try:
+                return _health_payload(fresh)
+            finally:
+                fresh.store.close()
+
+        server = observability.serve_metrics(live_payload, port=args.get("port"))
         print(f"serving /healthz and /metrics on {server.server_address}", flush=True)
         try:
             server.serve_forever()

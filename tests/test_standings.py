@@ -1,6 +1,7 @@
 import pytest
 
 from seasonline.domain_standings import Scoring, compute_table
+from seasonline.errors import RefusalError
 
 TEAMS = [(1, "Alpha"), (2, "Beta"), (3, "Gamma"), (4, "Delta")]
 
@@ -57,7 +58,7 @@ def test_custom_scoring_and_unknown_team() -> None:
         TEAMS, [(1, 2, 1, 0), (3, 4, 2, 2)], scoring=Scoring(win=2, draw=1)
     )
     assert table[0].points == 2
-    with pytest.raises(ValueError, match="outside division"):
+    with pytest.raises(RefusalError, match="outside division"):
         compute_table(TEAMS, [(1, 99, 1, 0)])
 
 
