@@ -180,7 +180,7 @@ def _admin(repo: Repository, verb: Verb, args: dict[str, Any],
         # stay live, and the handler thread never touches the CLI thread's
         # sqlite connection.
         def live_payload() -> dict[str, Any]:
-            fresh = Repository(Store(db_path))
+            fresh = Repository(Store.open(db_path))
             try:
                 return _health_payload(fresh)
             finally:
