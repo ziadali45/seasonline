@@ -11,7 +11,7 @@ RUN useradd --create-home --uid 10001 seasonline \
     && mkdir -p /data && chown seasonline:seasonline /data
 COPY --from=build /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH" \
-    SEASONLINE_METRICS_HOST=0.0.0.0 \
+    SEASONLINE_METRICS_HOST=127.0.0.1 \
     SEASONLINE_METRICS_PORT=9464
 USER seasonline
 WORKDIR /data
