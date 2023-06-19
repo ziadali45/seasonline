@@ -5,8 +5,6 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from seasonline.money import format_cents
-
 
 def render_value(value: object) -> str:
     if value is None:
@@ -55,8 +53,3 @@ def render_result(result: object, *, as_json: bool) -> str:
             parts.append(render_result(value, as_json=False))
         return "\n".join(parts) or "(empty)"
     return render_value(result)
-
-
-
-def money_cell(cents: int) -> str:
-    return format_cents(cents)

@@ -168,6 +168,8 @@ HANDLERS: dict[str, Handler] = {
         points_deducted=a.get("points_deducted") or 0, notes=a.get("notes") or ""),
     "case_dismiss": lambda repo, a, actor, at: domain_discipline.dismiss_case(
         repo, a["case_id"], actor=actor, at=at, reason=a["reason"]),
+    "case_card_totals": lambda repo, a, actor, at: domain_discipline.card_totals(
+        repo, season_id=a["season_id"]),
     "appeal_lodge": lambda repo, a, actor, at: domain_discipline.lodge_appeal(
         repo, a["case_id"], lodged_on=a["lodged_on"], grounds=a["grounds"],
         actor=actor, at=at, fee_cents=a.get("fee") or 0),
@@ -272,6 +274,10 @@ HANDLERS: dict[str, Handler] = {
     "clearance_missing": lambda repo, a, actor, at: (
         domain_compliance.players_without_clearance(
             repo, season_id=a["season_id"], as_of=a["as_of"])),
+    "clearance_revoke": lambda repo, a, actor, at: domain_compliance.revoke_clearance(
+        repo, a["clearance_id"], actor=actor, at=at, reason=a["reason"]),
+    "award_shortlist": lambda repo, a, actor, at: domain_workflows.shortlist_award(
+        repo, a["award_id"], actor=actor, at=at),
     "award_decide": lambda repo, a, actor, at: domain_workflows.decide_award(
         repo, a["award_id"], awarded_on=a["awarded_on"], actor=actor, at=at,
         player_id=a.get("player_id"), team_id=a.get("team_id"),

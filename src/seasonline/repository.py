@@ -13,7 +13,7 @@ import sqlite3
 from collections.abc import Sequence
 from typing import Any
 
-from seasonline.errors import InputError, RefusalError, StorageError
+from seasonline.errors import InputError, RefusalError
 from seasonline.specs import Entity
 from seasonline.specs import entity as lookup
 from seasonline.store import Row, Store
@@ -250,6 +250,3 @@ def _integrity_refusal(spec: Entity, exc: sqlite3.IntegrityError) -> RefusalErro
         return RefusalError("check_violation", f"{spec.name} value refused: {message}")
     return RefusalError("integrity_violation", f"{spec.name}: {message}")
 
-
-def storage_guard(action: str) -> StorageError:
-    return StorageError("storage_error", f"storage failure during {action}")
