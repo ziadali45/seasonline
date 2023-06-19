@@ -4,7 +4,7 @@ All notable changes to Seasonline are recorded here. Versions follow
 semantic versioning; the version in `pyproject.toml` and
 `seasonline.__version__` move together with release tags.
 
-## 0.1.0 — unreleased
+## 0.1.0 — 2026-12-25
 
 First foundation release.
 

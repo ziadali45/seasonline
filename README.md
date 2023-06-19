@@ -43,11 +43,22 @@ them with the live registries.
 - [docs/architecture.md](docs/architecture.md) — layering and invariants
 - [SECURITY.md](SECURITY.md) — trust model and secret handling
 
+## Container
+
+```sh
+docker compose up --build        # metrics + /healthz on 127.0.0.1:9464
+docker compose run --rm seasonline --actor ops health
+```
+
+The image runs as a non-root user with the database on the `/data` volume.
+Metrics bind localhost by default; compose widens the bind inside the
+container only so the localhost-published port can reach it. See
+[SECURITY.md](SECURITY.md) before exposing the port further.
+
 ## Development
 
 ```sh
 uv run pytest
 uv run ruff check src tests
-uv run ruff format --check src tests
 uv run mypy
 ```

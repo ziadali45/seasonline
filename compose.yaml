@@ -3,6 +3,10 @@ services:
     build: .
     image: seasonline:local
     command: ["--actor", "container", "metrics", "serve"]
+    environment:
+      # Bind wide inside the container so the published port works; the
+      # port itself is published on host loopback only (see ports below).
+      SEASONLINE_METRICS_HOST: "0.0.0.0"
     ports:
       - "127.0.0.1:9464:9464"
     volumes:
