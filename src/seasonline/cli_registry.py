@@ -135,6 +135,8 @@ DOMAIN_VERBS: tuple[Verb, ...] = (
     Verb("case dismiss", "Dismiss a discipline case",
          role="supervisor",
          args=(req("case_id", "int"), req("reason")), handler="case_dismiss"),
+    Verb("case card-totals", "Yellow/red totals per player in a season",
+         args=(req("season_id", "int"),), handler="case_card_totals"),
     Verb("appeal lodge", "Lodge an appeal against a decided case",
          args=(req("case_id", "int"), req("lodged_on", "date"), req("grounds"),
                A("fee", "cents", default=0)), handler="appeal_lodge"),
@@ -255,6 +257,13 @@ DOMAIN_VERBS: tuple[Verb, ...] = (
     Verb("clearance missing", "Approved players without covering clearance",
          args=(req("season_id", "int"), req("as_of", "date")),
          handler="clearance_missing"),
+    Verb("clearance revoke", "Revoke a valid medical clearance",
+         role="supervisor",
+         args=(req("clearance_id", "int"), req("reason")),
+         handler="clearance_revoke"),
+    Verb("award shortlist", "Shortlist a nominated award",
+         role="supervisor",
+         args=(req("award_id", "int"),), handler="award_shortlist"),
     Verb("award decide", "Award a nominated/shortlisted award to its winner",
          role="supervisor",
          args=(req("award_id", "int"), req("awarded_on", "date"),
@@ -340,6 +349,3 @@ def generic_verbs() -> tuple[Verb, ...]:
 def all_verbs() -> tuple[Verb, ...]:
     return (*ADMIN_VERBS, *generic_verbs(), *DOMAIN_VERBS)
 
-
-def leaf_count() -> int:
-    return len(all_verbs())

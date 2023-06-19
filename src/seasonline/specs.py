@@ -158,10 +158,6 @@ def all_entities() -> tuple[Entity, ...]:
     return tuple(_REGISTRY[key] for key in sorted(_REGISTRY))
 
 
-def entity_names() -> tuple[str, ...]:
-    return tuple(item.name for item in all_entities())
-
-
 def dependency_order() -> tuple[Entity, ...]:
     """Entities parents-first by ref fields, for import and DDL creation.
 

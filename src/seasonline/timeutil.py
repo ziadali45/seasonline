@@ -9,7 +9,7 @@ parsing and arithmetic on ISO dates/times.
 from __future__ import annotations
 
 import re
-from datetime import date, time, timedelta
+from datetime import date, time
 
 from seasonline.errors import InputError
 
@@ -44,21 +44,6 @@ def minutes_of(value: time) -> int:
     return value.hour * 60 + value.minute
 
 
-def time_of(minutes: int) -> str:
-    """Render minutes since midnight as ``HH:MM``; may exceed 24h as ``26:02``.
-
-    Fixture boards report arrival/clearance times past midnight honestly
-    instead of wrapping the clock, so hours above 23 are preserved.
-    """
-    if minutes < 0:
-        raise InputError("time_negative", "minutes must not be negative")
-    return f"{minutes // 60:02d}:{minutes % 60:02d}"
-
-
-def add_days(day: date, days: int) -> date:
-    return day + timedelta(days=days)
-
-
 def days_between(start: date, end: date) -> int:
     """Signed whole days from ``start`` to ``end``."""
     return (end - start).days
@@ -72,13 +57,6 @@ def age_on(born: date, on: date) -> int:
     if (on.month, on.day) < (born.month, born.day):
         years -= 1
     return years
-
-
-def season_year(day: date, *, start_month: int = 8) -> int:
-    """League season year containing ``day`` for an August-start season."""
-    if not 1 <= start_month <= 12:
-        raise InputError("season_start_month", "start month must be 1..12")
-    return day.year if day.month >= start_month else day.year - 1
 
 
 def overlaps(start_a: int, end_a: int, start_b: int, end_b: int) -> bool:

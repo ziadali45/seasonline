@@ -101,7 +101,10 @@ def add_invoice_line(
         raise InputError("line_quantity", "quantity must be positive")
     with repo.store.transaction():
         invoice = repo.get("invoice", invoice_id)
-        require_status(invoice, ("draft", "issued", "part-paid", "overdue"), "invoice_not_editable", "invoice")
+        require_status(
+            invoice, ("draft", "issued", "part-paid", "overdue"),
+            "invoice_not_editable", "invoice",
+        )
         line = repo.create(
             "invoice-line",
             {"invoice_id": invoice_id, "description": description,

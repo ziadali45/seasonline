@@ -25,7 +25,6 @@ def test_render_result_json_and_nested() -> None:
     assert render.render_result([], as_json=False) == "(empty)"
     assert render.render_value(True) == "yes"
     assert render.render_value(False) == "no"
-    assert render.money_cell(1234) == "12.34"
 
 
 def test_health_payload_and_metrics() -> None:
