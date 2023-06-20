@@ -36,6 +36,72 @@ them with the live registries.
 - Exit codes: `0` answered, `1` negative or partial outcome, `2` unusable
   input. Partial results are never reported as success.
 
+## Running a season
+
+The verbs follow the season's own order. Each step refuses out-of-order or
+ineligible input with a typed error and a stable code, rather than repairing
+it silently.
+
+1. **Set up** — `league add`, `season add`, `division add`, `venue add`,
+   `team add`. A division carries its scoring rules (points for a win/draw,
+   forfeit score, promotion/relegation places) and roster limits.
+2. **Register players** — `player add`, then `registration submit` /
+   `approve`. Approval checks the registration window, age band on the
+   season start date, roster maximum, shirt-number uniqueness, youth
+   consent, and that the player is not already approved for another team in
+   the same season or serving a suspension.
+3. **Schedule fixtures** — `fixture generate` builds a single or double
+   round-robin (circle method, byes for odd team counts) all-or-nothing;
+   `fixture conflicts` reports venue, team and rest-day clashes before you
+   commit. Postponement, rescheduling and cancellation are explicit verbs
+   with reasons.
+4. **Assign officials** — `official assign` refuses affiliated officials,
+   under-qualified tiers for the division, a role already taken, and
+   double-booking on the day; fees plus travel at 45 cents/km land on the
+   official's statement.
+5. **Record results** — `result record` / `verify` / `dispute` / `void`
+   (void returns the fixture to scheduled for replay), `fixture forfeit`,
+   `fixture abandon`, and match events (goals, cards, substitutions) that
+   require an approved registration.
+6. **Read the table** — `standings` computes the table as a pure function of
+   played results: points, head-to-head points among tied teams, head-to-head
+   difference, overall difference, scores for, disciplinary points, then
+   name. Points deductions and card totals are division-scoped. Nothing is
+   stored, so a voided result recomputes exactly.
+7. **Discipline** — `case report` / `charge` / `decide` / `dismiss` with
+   default bans by offence, fines and points deductions; suspensions are
+   served by played fixtures (`suspension refresh`); an upheld appeal lifts
+   the ban, waives the fine and zeroes the deduction.
+8. **Playoffs** — `playoff seed` folds the final table into a bracket
+   (1v8, 4v5, ...), winners advance, and the champion is only named once
+   the final is played.
+9. **Money** — `fee generate` issues team or player invoices in exact
+   instalments (no cent created or destroyed), `payment record` allocates
+   FIFO or to a named invoice, reversals and credit notes are capped at the
+   balance, late fees accrue monthly and idempotently, and `team statement`
+   / arrears reports close the loop.
+10. **Operations** — venue bookings checked against confirmed bookings and
+    fixture turnaround windows, document expiry sweeps, medical-clearance
+    coverage, matchday readiness blockers, communications by audience,
+    transfers as one atomic move, waitlist offers with expiry, awards, kit
+    stock, incidents and tasks.
+
+`report run <name>` runs one of the declared reports through a single
+engine; `integrity run` checks cross-entity invariants (orphans, negative
+balances, unserved suspensions, stale offers) and exits `1` when any check
+finds rows. `export` / `import` move a whole database as a versioned JSON
+bundle with per-row savepoints and honest partial reporting; `backup`,
+`verify` and `restore` are audit-chain gated. Database, backup and export
+files are written `0600`.
+
+## Observability
+
+Structured JSON logs go to stderr. Sentry activates only when
+`SEASONLINE_SENTRY_DSN` is set in the environment. `metrics serve` exposes
+Prometheus metrics and a live `/healthz` (entity counts computed per
+request) on localhost by default; see [SECURITY.md](SECURITY.md) for the
+trust model before binding wider.
+
 ## Documentation
 
 - [docs/commands.md](docs/commands.md) — generated command index
@@ -58,7 +124,18 @@ container only so the localhost-published port can reach it. See
 ## Development
 
 ```sh
+uv sync --extra dev
 uv run pytest
-uv run ruff check src tests
+uv run ruff check src tests scripts
 uv run mypy
+uv run python scripts/check_duplication.py
+uv run python scripts/generate_commands.py   # after registry changes
 ```
+
+Python 3.10-3.12. CI runs the suite with branch coverage (floor at the
+measured level), lint, strict mypy, the duplication ceilings and
+`pip-audit` across Linux, macOS and Windows. Guard tests enforce the
+standing invariants: module size, no wall clock in domain code, no
+query-in-loop, no asserts or type-ignores in `src`, README catalogue drift,
+and a tracked tree free of notes, secrets and artifacts. Dependencies are
+locked in `uv.lock`; Dependabot watches uv, GitHub Actions and Docker.
