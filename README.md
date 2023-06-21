@@ -102,6 +102,35 @@ Prometheus metrics and a live `/healthz` (entity counts computed per
 request) on localhost by default; see [SECURITY.md](SECURITY.md) for the
 trust model before binding wider.
 
+## Configuration
+
+Global flags come before the verb: `--db PATH` (or `SEASONLINE_DB`),
+`--actor NAME` (required, non-blank; recorded in the audit log), `--role`,
+and `--json` for machine-readable output. Environment variables:
+
+| Variable | Purpose |
+| --- | --- |
+| `SEASONLINE_DB` | Default database path |
+| `SEASONLINE_ACTOR` / `SEASONLINE_ROLE` | Default actor and asserted role |
+| `SEASONLINE_SENTRY_DSN` | Enables Sentry error tracking when set |
+| `SEASONLINE_METRICS_HOST` / `SEASONLINE_METRICS_PORT` | Metrics bind (localhost, 9464) |
+| `SEASONLINE_LOG_LEVEL` | Structured-log level |
+
+Secrets belong in the environment only, never in the repository or the
+database. See `.env.example` for the annotated list.
+
+## Data and migrations
+
+The schema is declared once per entity in the spec modules; DDL, validation,
+the generic CLI verbs and the command index all derive from that
+declaration. Migrations are append-only and contiguity-checked: opening an
+older database applies each missing step in order inside a transaction, and
+a database from a newer schema is refused rather than guessed at. Every
+multi-row write is one `BEGIN IMMEDIATE` transaction with rows re-read
+inside the lock, so check-then-write cannot race. The audit log is
+hash-chained from a fixed genesis value; `verify` recomputes the chain and
+`restore` refuses a backup whose chain does not check out.
+
 ## Documentation
 
 - [docs/commands.md](docs/commands.md) — generated command index
