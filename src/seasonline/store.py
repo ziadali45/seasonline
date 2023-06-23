@@ -158,6 +158,11 @@ class Store:
             "SELECT value FROM schema_meta WHERE key = 'schema_version'"
         ).fetchone()
         current = int(row[0]) if row else 0
+        if current > versions[-1]:
+            raise StorageError(
+                "schema_too_new",
+                f"database schema {current} is newer than supported {versions[-1]}",
+            )
         for version, _description, sql in MIGRATIONS:
             if version <= current:
                 continue

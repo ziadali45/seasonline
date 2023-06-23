@@ -149,3 +149,19 @@ def test_query_one_and_execute_rowid(store: Store) -> None:
     row = store.query_one("SELECT * FROM leagues WHERE id = ?", (rowid,))
     assert row is not None and row["name"] == "City"
     assert store.query_one("SELECT * FROM leagues WHERE id = 99") is None
+
+
+def test_newer_schema_refused(tmp_path) -> None:
+    import sqlite3
+
+    path = tmp_path / "future.db"
+    store = Store.open(path)
+    store.close()
+    conn = sqlite3.connect(str(path))
+    conn.execute(
+        "UPDATE schema_meta SET value = '999' WHERE key = 'schema_version'"
+    )
+    conn.commit()
+    conn.close()
+    with pytest.raises(StorageError, match="newer"):
+        Store.open(path)
