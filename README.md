@@ -1,0 +1,170 @@
+# Seasonline
+
+Sports league and tournament operations from the command line: leagues and
+divisions, teams and player registrations with eligibility rules, fixtures
+with venue/team/official conflict checks, results and standings with a full
+tiebreak chain, discipline and suspensions, playoffs, and fees with payment
+allocation. Data lives in a local SQLite database; every mutation is audited
+with a required actor and a hash-chained audit log.
+
+## Quick start
+
+```sh
+uv sync --extra dev
+uv run seasonline --db league.db --actor secretary init
+uv run seasonline --db league.db --actor secretary --role admin seed-demo
+uv run seasonline --db league.db --actor secretary standings --division-id 1 --as-of 2026-09-30
+uv run seasonline --db league.db --actor secretary health
+```
+
+## Catalogue
+
+35 entities, 23 reports, 20 integrity checks, 263 commands.
+
+The counts above are the canonical catalogue line; a drift-guard test compares
+them with the live registries.
+
+## Concepts
+
+- Money is USD integer cents everywhere. Amounts typed at the CLI are parsed
+  as exact decimals; fractional cents are refused, never rounded.
+- Dates are explicit. Domain and report code never reads the wall clock;
+  anything time-relative takes an `--as-of` date.
+- Roles (`operator`, `supervisor`, `admin`) are asserted with `--role` for a
+  single-tenant local tool. That is attribution, not authentication; see
+  [SECURITY.md](SECURITY.md).
+- Exit codes: `0` answered, `1` negative or partial outcome, `2` unusable
+  input. Partial results are never reported as success.
+
+## Running a season
+
+The verbs follow the season's own order. Each step refuses out-of-order or
+ineligible input with a typed error and a stable code, rather than repairing
+it silently.
+
+1. **Set up** — `league add`, `season add`, `division add`, `venue add`,
+   `team add`. A division carries its scoring rules (points for a win/draw,
+   forfeit score, promotion/relegation places) and roster limits.
+2. **Register players** — `player add`, then `registration submit` /
+   `approve`. Approval checks the registration window, age band on the
+   season start date, roster maximum, shirt-number uniqueness, youth
+   consent, and that the player is not already approved for another team in
+   the same season or serving a suspension.
+3. **Schedule fixtures** — `fixture generate` builds a single or double
+   round-robin (circle method, byes for odd team counts) all-or-nothing;
+   `fixture conflicts` reports venue, team and rest-day clashes before you
+   commit. Postponement, rescheduling and cancellation are explicit verbs
+   with reasons.
+4. **Assign officials** — `official assign` refuses affiliated officials,
+   under-qualified tiers for the division, a role already taken, and
+   double-booking on the day; fees plus travel at 45 cents/km land on the
+   official's statement.
+5. **Record results** — `result record` / `verify` / `dispute` / `void`
+   (void returns the fixture to scheduled for replay), `fixture forfeit`,
+   `fixture abandon`, and match events (goals, cards, substitutions) that
+   require an approved registration.
+6. **Read the table** — `standings` computes the table as a pure function of
+   played results: points, head-to-head points among tied teams, head-to-head
+   difference, overall difference, scores for, disciplinary points, then
+   name. Points deductions and card totals are division-scoped. Nothing is
+   stored, so a voided result recomputes exactly.
+7. **Discipline** — `case report` / `charge` / `decide` / `dismiss` with
+   default bans by offence, fines and points deductions; suspensions are
+   served by played fixtures (`suspension refresh`); an upheld appeal lifts
+   the ban, waives the fine and zeroes the deduction.
+8. **Playoffs** — `playoff seed` folds the final table into a bracket
+   (1v8, 4v5, ...), winners advance, and the champion is only named once
+   the final is played.
+9. **Money** — `fee generate` issues team or player invoices in exact
+   instalments (no cent created or destroyed), `payment record` allocates
+   FIFO or to a named invoice, reversals and credit notes are capped at the
+   balance, late fees accrue monthly and idempotently, and `team statement`
+   / arrears reports close the loop.
+10. **Operations** — venue bookings checked against confirmed bookings and
+    fixture turnaround windows, document expiry sweeps, medical-clearance
+    coverage, matchday readiness blockers, communications by audience,
+    transfers as one atomic move, waitlist offers with expiry, awards, kit
+    stock, incidents and tasks.
+
+`report run <name>` runs one of the declared reports through a single
+engine; `integrity run` checks cross-entity invariants (orphans, negative
+balances, unserved suspensions, stale offers) and exits `1` when any check
+finds rows. `export` / `import` move a whole database as a versioned JSON
+bundle with per-row savepoints and honest partial reporting; `backup`,
+`verify` and `restore` are audit-chain gated. Database, backup and export
+files are written `0600`.
+
+## Observability
+
+Structured JSON logs go to stderr. Sentry activates only when
+`SEASONLINE_SENTRY_DSN` is set in the environment. `metrics serve` exposes
+Prometheus metrics and a live `/healthz` (entity counts computed per
+request) on localhost by default; see [SECURITY.md](SECURITY.md) for the
+trust model before binding wider.
+
+## Configuration
+
+Global flags come before the verb: `--db PATH` (or `SEASONLINE_DB`),
+`--actor NAME` (required, non-blank; recorded in the audit log), `--role`,
+and `--json` for machine-readable output. Environment variables:
+
+| Variable | Purpose |
+| --- | --- |
+| `SEASONLINE_DB` | Default database path |
+| `SEASONLINE_ACTOR` / `SEASONLINE_ROLE` | Default actor and asserted role |
+| `SEASONLINE_SENTRY_DSN` | Enables Sentry error tracking when set |
+| `SEASONLINE_METRICS_HOST` / `SEASONLINE_METRICS_PORT` | Metrics bind (localhost, 9464) |
+| `SEASONLINE_LOG_LEVEL` | Structured-log level |
+
+Secrets belong in the environment only, never in the repository or the
+database. See `.env.example` for the annotated list.
+
+## Data and migrations
+
+The schema is declared once per entity in the spec modules; DDL, validation,
+the generic CLI verbs and the command index all derive from that
+declaration. Migrations are append-only and contiguity-checked: opening an
+older database applies each missing step in order inside a transaction, and
+a database from a newer schema is refused rather than guessed at. Every
+multi-row write is one `BEGIN IMMEDIATE` transaction with rows re-read
+inside the lock, so check-then-write cannot race. The audit log is
+hash-chained from a fixed genesis value; `verify` recomputes the chain and
+`restore` refuses a backup whose chain does not check out.
+
+## Documentation
+
+- [docs/commands.md](docs/commands.md) — generated command index
+- [docs/operations.md](docs/operations.md) — running a season end to end
+- [docs/architecture.md](docs/architecture.md) — layering and invariants
+- [SECURITY.md](SECURITY.md) — trust model and secret handling
+
+## Container
+
+```sh
+docker compose up --build        # metrics + /healthz on 127.0.0.1:9464
+docker compose run --rm seasonline --actor ops health
+```
+
+The image runs as a non-root user with the database on the `/data` volume.
+Metrics bind localhost by default; compose widens the bind inside the
+container only so the localhost-published port can reach it. See
+[SECURITY.md](SECURITY.md) before exposing the port further.
+
+## Development
+
+```sh
+uv sync --extra dev
+uv run pytest
+uv run ruff check src tests scripts
+uv run mypy
+uv run python scripts/check_duplication.py
+uv run python scripts/generate_commands.py   # after registry changes
+```
+
+Python 3.10-3.12. CI runs the suite with branch coverage (floor at the
+measured level), lint, strict mypy, the duplication ceilings and
+`pip-audit` across Linux, macOS and Windows. Guard tests enforce the
+standing invariants: module size, no wall clock in domain code, no
+query-in-loop, no asserts or type-ignores in `src`, README catalogue drift,
+and a tracked tree free of notes, secrets and artifacts. Dependencies are
+locked in `uv.lock`; Dependabot watches uv, GitHub Actions and Docker.
