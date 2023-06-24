@@ -1,0 +1,118 @@
+"""Seeded builders shared by domain tests: one home for test setup shapes."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from seasonline import domain_eligibility, domain_scheduling
+from seasonline.repository import Repository
+
+ACTOR = "secretary"
+AT = "2026-08-01T09:00:00Z"
+
+
+_counter = 0
+
+
+def _unique(prefix: str) -> str:
+    global _counter
+    _counter += 1
+    return f"{prefix}{_counter}"
+
+
+def make_league(repo: Repository, **overrides: Any) -> dict[str, Any]:
+    payload = {"name": "Test League", "code": _unique("TL"), "sport": "football"}
+    payload.update(overrides)
+    return repo.create("league", payload, actor=ACTOR, at=AT)
+
+
+def make_season(repo: Repository, league_id: int, **overrides: Any) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "league_id": league_id, "name": "2026-27",
+        "starts_on": "2026-09-05", "ends_on": "2027-05-29",
+        "registration_opens_on": "2026-07-01",
+        "registration_closes_on": "2026-09-30",
+    }
+    payload.update(overrides)
+    status = payload.pop("status", "active")
+    return repo.create("season", payload, actor=ACTOR, at=AT, status=status)
+
+
+def make_division(repo: Repository, season_id: int, **overrides: Any) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "season_id": season_id, "name": "Premier", "tier": 1,
+        "roster_min": 2, "roster_max": 4, "match_minutes": 90,
+        "turnaround_minutes": 30, "rest_days": 2,
+    }
+    payload.update(overrides)
+    status = payload.pop("status", "active")
+    return repo.create("division", payload, actor=ACTOR, at=AT, status=status)
+
+
+def make_team(repo: Repository, division_id: int, name: str, **overrides: Any) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "division_id": division_id, "name": name,
+        "short_name": name[:3].upper(),
+        "contact_email": f"{name.split()[0].lower()}@example.org",
+    }
+    payload.update(overrides)
+    status = payload.pop("status", "active")
+    return repo.create("team", payload, actor=ACTOR, at=AT, status=status)
+
+
+def make_player(repo: Repository, name: str, **overrides: Any) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "full_name": name, "date_of_birth": "2004-03-10",
+        "email": f"{name.split()[0].lower()}@example.org",
+    }
+    payload.update(overrides)
+    status = payload.pop("status", "active")
+    return repo.create("player", payload, actor=ACTOR, at=AT, status=status)
+
+
+def make_venue(repo: Repository, name: str = "Arena", **overrides: Any) -> dict[str, Any]:
+    payload: dict[str, Any] = {"name": _unique(name + " "), "city": "Example City", "pitches": 2}
+    payload.update(overrides)
+    return repo.create("venue", payload, actor=ACTOR, at=AT)
+
+
+def register_approved(
+    repo: Repository, player_id: int, team_id: int, **kwargs: Any
+) -> dict[str, Any]:
+    registration = domain_eligibility.register_player(
+        repo, player_id=player_id, team_id=team_id,
+        registered_on=kwargs.pop("registered_on", "2026-08-15"),
+        actor=ACTOR, at=AT, consent_recorded=True, **kwargs,
+    )
+    return domain_eligibility.decide_registration(
+        repo, int(registration["id"]), approve=True, actor=ACTOR, at=AT
+    )
+
+
+def league_setup(
+    repo: Repository, team_names: tuple[str, ...] = ("Alpha", "Beta")
+) -> dict[str, Any]:
+    """League + season + division + named active teams + one venue."""
+    league = make_league(repo)
+    season = make_season(repo, int(league["id"]))
+    division = make_division(repo, int(season["id"]))
+    venue = make_venue(repo)
+    teams = [make_team(repo, int(division["id"]), name) for name in team_names]
+    return {
+        "league": league, "season": season, "division": division,
+        "venue": venue, "teams": teams,
+    }
+
+
+def make_fixture(repo: Repository, setup: dict[str, Any], **overrides: Any) -> dict[str, Any]:
+    """Alpha v Beta at the setup venue, 2026-09-05 15:00 unless overridden."""
+    args: dict[str, Any] = {
+        "division_id": int(setup["division"]["id"]),
+        "home_team_id": int(setup["teams"][0]["id"]),
+        "away_team_id": int(setup["teams"][1]["id"]),
+        "round_number": 1, "scheduled_on": "2026-09-05", "kickoff_at": "15:00",
+        "actor": ACTOR, "at": AT,
+        "venue_id": int(setup["venue"]["id"]), "pitch": 1,
+    }
+    args.update(overrides)
+    return domain_scheduling.schedule_fixture(repo, **args)

@@ -1,0 +1,56 @@
+name: Release
+
+# Builds and smoke-tests release artifacts on version tags.  Publishing is
+# deliberately not wired: artifacts are uploaded to the workflow run only,
+# and a human decides if/when they go anywhere else.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          enable-cache: true
+      - name: Tag must match package version
+        run: |
+          version=$(uv run --no-sync python -c \
+            "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          test "v$version" = "${GITHUB_REF_NAME}"
+      - name: Install locked dependencies
+        run: pip install -e '.[dev]' --python 3.12
+      - name: Tests
+        run: pytest -q
+      - name: Build sdist and wheel
+        run: uv build
+      - name: Container smoke test (non-root, health endpoint)
+        run: |
+          docker build -t seasonline:smoke .
+          docker run -d --name seasonline-smoke seasonline:smoke \
+            --actor smoke metrics serve
+          for i in $(seq 1 30); do
+            if docker exec seasonline-smoke python -c \
+              "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9464/healthz', timeout=2)"; then
+              break
+            fi
+            sleep 1
+          done
+          docker exec seasonline-smoke python -c \
+            "import urllib.request, json; print(json.load(urllib.request.urlopen('http://127.0.0.1:9464/healthz', timeout=2)))"
+          test "$(docker exec seasonline-smoke id -u)" != "0"
+          docker rm -f seasonline-smoke
+      - name: Upload artifacts to the workflow run
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: seasonline-${{ github.ref_name }}
+          path: dist/
+          if-no-files-found: error

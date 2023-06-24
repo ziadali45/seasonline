@@ -1,0 +1,196 @@
+"""Repository guards: hygiene, size, wall-clock and catalogue drift.
+
+These tests encode standing invariants so a future slice cannot quietly
+break them: no internal notes or secrets in the tracked tree, modules stay
+small, domain code never reads the wall clock, and the README catalogue
+line matches the live registries.
+"""
+
+import ast
+import re
+import subprocess
+from pathlib import Path
+
+from seasonline.cli_registry import all_verbs
+from seasonline.domain_integrity import CHECKS
+from seasonline.reports import REPORTS
+from seasonline.specs import all_entities
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / "src" / "seasonline"
+
+FORBIDDEN_TRACKED = (
+    re.compile(r"(^|/)(STATE|TODO|PLAN|NOTES|SCRATCH)\.md$"),
+    re.compile(r"\.env($|\.)"),
+    re.compile(r"\.(log|db|sqlite3?|pyc)$"),
+    re.compile(r"(^|/)(\.venv|__pycache__|htmlcov|dist|build)/"),
+    re.compile(r"\.egg-info/"),
+)
+
+
+def test_tracked_tree_hygiene() -> None:
+    tracked = subprocess.run(
+        ["git", "ls-files"], cwd=ROOT, capture_output=True, text=True,
+        check=True,
+    ).stdout.splitlines()
+    assert tracked, "git ls-files returned nothing"
+    offenders = [
+        path for path in tracked
+        if path != ".env.example"
+        and any(pattern.search(path) for pattern in FORBIDDEN_TRACKED)
+    ]
+    assert offenders == []
+
+
+def test_module_sizes() -> None:
+    sizes = {}
+    for path in sorted(SRC.glob("*.py")):
+        nonblank = sum(
+            1 for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        )
+        sizes[path.name] = nonblank
+    assert max(sizes.values()) <= 500, sizes
+    ordered = sorted(sizes.values())
+    p90 = ordered[int(0.9 * (len(ordered) - 1))]
+    assert p90 <= 260, f"module p90 {p90} over 260: {sizes}"
+
+
+def test_no_assert_or_type_ignore_in_src() -> None:
+    offenders = []
+    for path in sorted(SRC.glob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assert):
+                offenders.append(f"{path.name}:{node.lineno} assert")
+        if "type: ignore" in path.read_text(encoding="utf-8"):
+            offenders.append(f"{path.name} type: ignore")
+    assert offenders == []
+
+
+WALL_CLOCK = ("datetime.now", "date.today", "time.time", "utcnow")
+
+
+def test_domain_never_reads_wall_clock() -> None:
+    offenders = []
+    for path in sorted(SRC.glob("*.py")):
+        if path.name in ("cli.py", "observability.py"):
+            continue  # CLI timestamps audit rows; logs timestamp themselves
+        text = path.read_text(encoding="utf-8")
+        for needle in WALL_CLOCK:
+            if needle in text:
+                offenders.append(f"{path.name}: {needle}")
+    assert offenders == []
+
+
+def test_readme_catalogue_counts_match_registries() -> None:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    match = re.search(
+        r"(\d+) entities, (\d+) reports, (\d+) integrity checks, "
+        r"(\d+) commands\.",
+        readme,
+    )
+    assert match is not None, "canonical catalogue line missing"
+    assert tuple(int(group) for group in match.groups()) == (
+        len(all_entities()), len(REPORTS), len(CHECKS), len(all_verbs()),
+    )
+
+
+READ_CALLS = {"query", "query_one", "scalar", "get", "get_many", "list_rows",
+              "count", "find"}
+
+
+def _is_store_receiver(node: ast.expr) -> bool:
+    """True for repo/store receivers; dict.get in a loop is not a query."""
+    if isinstance(node, ast.Name):
+        return node.id in ("repo", "store")
+    if isinstance(node, ast.Attribute):
+        return node.attr in ("store", "repo")
+    return False
+
+
+def test_no_queries_in_loops() -> None:
+    """N+1 guard: read calls inside a loop body over domain modules.
+
+    The iterable expression itself may query once; reads per iteration may
+    not.  Writes in loops (transitions with per-row audit) are allowed.
+    """
+    offenders = []
+    # Portability export iterates the fixed entity catalogue (one query per
+    # table by construction), not data rows, so it is out of scope here.
+    modules = [*sorted(SRC.glob("domain_*.py")),
+               SRC / "reports.py", SRC / "seed.py"]
+    for path in modules:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not isinstance(node, (ast.For, ast.While)):
+                continue
+            header = node.iter if isinstance(node, ast.For) else node.test
+            header_calls = {
+                id(sub) for sub in ast.walk(header)
+                if isinstance(sub, ast.Call)
+            }
+            for statement in node.body:
+                for sub in ast.walk(statement):
+                    if (
+                        isinstance(sub, ast.Call)
+                        and isinstance(sub.func, ast.Attribute)
+                        and sub.func.attr in READ_CALLS
+                        and _is_store_receiver(sub.func.value)
+                        and id(sub) not in header_calls
+                    ):
+                        offenders.append(
+                            f"{path.name}:{sub.lineno} {sub.func.attr} in loop"
+                        )
+    assert offenders == []
+
+
+def test_verb_registry_roles_and_handlers() -> None:
+    from seasonline.cli_handlers import HANDLERS
+    from seasonline.cli_registry import ROLES
+
+    verbs = all_verbs()
+    names = [verb.name for verb in verbs]
+    assert len(names) == len(set(names)), "duplicate verb names"
+    for verb in verbs:
+        assert verb.role in ROLES, verb
+        assert verb.summary.strip(), verb
+        if verb.handler:
+            assert verb.handler in HANDLERS or verb.handler in {
+                "init", "health", "metrics_serve", "seed_demo", "export",
+                "import", "backup", "restore", "audit_verify",
+                "audit_list", "commands",
+            }, f"{verb.name} handler {verb.handler} unbound"
+
+
+def test_spec_registry_sanity() -> None:
+    entities = all_entities()
+    names = {entity.name for entity in entities}
+    assert len(names) == len(entities) == 35
+    for entity in entities:
+        assert entity.statuses, entity.name
+        assert len(set(entity.statuses)) == len(entity.statuses)
+        for source, targets in entity.transitions.items():
+            assert source in entity.statuses, (entity.name, source)
+            assert set(targets) <= set(entity.statuses), (entity.name, targets)
+        for item in entity.fields:
+            if item.kind == "ref":
+                assert item.ref in names, (entity.name, item.name, item.ref)
+            if item.derived:
+                assert not item.required, (entity.name, item.name)
+        for unique in entity.unique:
+            declared = {item.name for item in entity.fields}
+            assert set(unique) <= declared, (entity.name, unique)
+
+
+def test_commands_index_matches_registry() -> None:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "generate_commands", ROOT / "scripts" / "generate_commands.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    committed = (ROOT / "docs" / "commands.md").read_text(encoding="utf-8")
+    assert committed == module.render()
