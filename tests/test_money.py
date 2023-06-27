@@ -2,6 +2,7 @@ import pytest
 
 from seasonline.errors import InputError
 from seasonline.money import allocate_cents, format_cents, parse_cents, percent_cents, split_cents
+from tests.factories import refused
 
 
 @pytest.mark.parametrize(
@@ -12,17 +13,19 @@ def test_parse_cents_exact(text: str, cents: int) -> None:
     assert parse_cents(text) == cents
 
 
-@pytest.mark.parametrize("text", ["12.345", "1,000.00", "$12.00", "", "abc", "1_000", "NaN", "inf"])
-def test_parse_cents_refuses(text: str) -> None:
-    with pytest.raises(InputError) as caught:
+@pytest.mark.parametrize(("text", "code"), [
+    ("12.345", "amount_fractional_cents"), ("1,000.00", "amount_format"),
+    ("$12.00", "amount_format"), ("", "amount_blank"), ("abc", "amount_format"),
+    ("1_000", "amount_format"), ("NaN", "amount_format"), ("inf", "amount_format"),
+])
+def test_parse_cents_refuses(text: str, code: str) -> None:
+    with refused(code, InputError):
         parse_cents(text)
-    assert caught.value.exit_code == 2
 
 
 def test_fractional_cent_code() -> None:
-    with pytest.raises(InputError) as caught:
+    with refused("amount_fractional_cents", InputError):
         parse_cents("0.001")
-    assert caught.value.code == "amount_fractional_cents"
 
 
 @pytest.mark.parametrize(

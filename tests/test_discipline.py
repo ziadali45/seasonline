@@ -3,7 +3,7 @@ import pytest
 from seasonline import domain_discipline
 from seasonline.errors import InputError, RefusalError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, league_setup, make_player
+from tests.factories import ACTOR, AT, league_setup, make_player, refused
 
 
 def _case(repo: Repository, offence: str = "violent-conduct") -> tuple[dict, dict]:
@@ -17,12 +17,11 @@ def _case(repo: Repository, offence: str = "violent-conduct") -> tuple[dict, dic
 
 
 def test_report_needs_subject(repo: Repository) -> None:
-    with pytest.raises(InputError) as caught:
+    with refused("case_subject", InputError):
         domain_discipline.report_case(
             repo, offence="dissent", reported_on="2026-09-06",
             actor=ACTOR, at=AT,
         )
-    assert caught.value.code == "case_subject"
 
 
 def test_decide_applies_default_ban_and_fine(repo: Repository) -> None:
@@ -68,11 +67,10 @@ def test_dismiss_and_closed_case_refusals(repo: Repository) -> None:
         repo, int(case["id"]), actor=ACTOR, at=AT, reason="mistaken identity"
     )
     assert dismissed["status"] == "dismissed"
-    with pytest.raises(RefusalError) as caught:
+    with refused("case_not_decidable"):
         domain_discipline.decide_case(
             repo, int(case["id"]), actor=ACTOR, at=AT, decided_on="2026-09-10"
         )
-    assert caught.value.code == "case_not_decidable"
 
 
 def _decided_with_sanctions(repo: Repository) -> dict:

@@ -2,7 +2,7 @@ import pytest
 
 from seasonline.errors import InputError, RefusalError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, league_setup, make_league, make_team
+from tests.factories import ACTOR, AT, league_setup, make_league, make_team, refused
 
 
 def test_create_get_list_round_trip(repo: Repository) -> None:
@@ -42,9 +42,8 @@ def test_required_choice_range_and_ref_validation(repo: Repository) -> None:
 
 def test_unique_violation_is_typed(repo: Repository) -> None:
     first = make_league(repo)
-    with pytest.raises(RefusalError) as caught:
+    with refused("unique_violation"):
         make_league(repo, name="Other", code=first["code"])
-    assert caught.value.code == "unique_violation"
 
 
 def test_transition_lifecycle_and_domain_managed(repo: Repository) -> None:
@@ -99,9 +98,8 @@ def test_mutations_are_audited(repo: Repository) -> None:
 
 
 def test_update_missing_row_refused(repo: Repository) -> None:
-    with pytest.raises(RefusalError) as caught:
+    with refused("not_found"):
         repo.update("league", 4242, {"country": "X"}, actor=ACTOR, at=AT)
-    assert caught.value.code == "not_found"
 
 
 def test_team_defaults_applied(repo: Repository, setup: dict) -> None:
@@ -116,14 +114,12 @@ def test_transition_same_and_invalid_refused(
     repo: Repository, setup: dict
 ) -> None:
     team = setup["teams"][0]
-    with pytest.raises(RefusalError) as caught:
+    with refused("transition_same"):
         repo.transition("team", int(team["id"]), "active",
                         actor=ACTOR, at=AT)
-    assert caught.value.code == "transition_same"
-    with pytest.raises(InputError) as caught:
+    with refused("status_unknown", InputError):
         repo.transition("team", int(team["id"]), "banana",
                         actor=ACTOR, at=AT)
-    assert caught.value.code == "status_unknown"
 
 
 def test_domain_managed_transition_refused_generically(
@@ -132,10 +128,9 @@ def test_domain_managed_transition_refused_generically(
     from tests.factories import make_fixture
 
     fixture = make_fixture(repo, setup)
-    with pytest.raises(RefusalError) as caught:
+    with refused("domain_managed_transition"):
         repo.transition("fixture", int(fixture["id"]), "played",
                         actor=ACTOR, at=AT)
-    assert caught.value.code == "domain_managed_transition"
     moved = repo.domain_transition(
         "fixture", int(fixture["id"]), "confirmed", ACTOR, AT
     )
@@ -165,6 +160,5 @@ def test_find_by_id_and_missing(repo: Repository, setup: dict) -> None:
     found = repo.find("team", int(alpha["id"]))
     assert found is not None and found["name"] == "Alpha"
     assert repo.find("team", 4242) is None
-    with pytest.raises(RefusalError) as caught:
+    with refused("not_found"):
         repo.get("team", 4242)
-    assert caught.value.code == "not_found"

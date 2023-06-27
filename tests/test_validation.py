@@ -3,20 +3,18 @@ import pytest
 from seasonline.errors import InputError
 from seasonline.specs import F, choice, entity, req
 from seasonline.validation import coerce_value, validate_payload, validate_status
+from tests.factories import refused
 
 
 def test_text_choice_and_blank_rules() -> None:
     name = req("name")
     assert coerce_value(name, "  Alpha  ") == "Alpha"
-    with pytest.raises(InputError) as caught:
+    with refused("field_required", InputError):
         coerce_value(name, "   ")
-    assert caught.value.code == "field_required"
     sport = choice("sport", ("football", "hockey"), default="football")
     assert coerce_value(sport, "hockey") == "hockey"
-    with pytest.raises(InputError) as caught:
+    with refused("field_choice", InputError, message="football, hockey"):
         coerce_value(sport, "curling")
-    assert caught.value.code == "field_choice"
-    assert "football, hockey" in caught.value.message
 
 
 def test_bool_spellings() -> None:
@@ -25,24 +23,20 @@ def test_bool_spellings() -> None:
         assert coerce_value(flag, value) == 1
     for value in (False, "false", "No", "0", "off"):
         assert coerce_value(flag, value) == 0
-    with pytest.raises(InputError) as caught:
+    with refused("field_bool", InputError):
         coerce_value(flag, "maybe")
-    assert caught.value.code == "field_bool"
 
 
 def test_int_and_range_rules() -> None:
     tier = F("tier", "int", default=1, minimum=1, maximum=10)
     assert coerce_value(tier, "3") == 3
     assert coerce_value(tier, 3) == 3
-    with pytest.raises(InputError) as caught:
+    with refused("field_int", InputError):
         coerce_value(tier, True)
-    assert caught.value.code == "field_int"
-    with pytest.raises(InputError) as caught:
+    with refused("field_int", InputError):
         coerce_value(tier, "three")
-    assert caught.value.code == "field_int"
-    with pytest.raises(InputError) as caught:
+    with refused("field_range", InputError):
         coerce_value(tier, 11)
-    assert caught.value.code == "field_range"
     with pytest.raises(InputError):
         coerce_value(tier, 0)
 
@@ -53,9 +47,8 @@ def test_cents_exactness() -> None:
     assert coerce_value(amount, 1234) == 1234
     with pytest.raises(InputError):
         coerce_value(amount, "12.345")  # fractional cent refused
-    with pytest.raises(InputError) as caught:
+    with refused("field_cents", InputError):
         coerce_value(amount, 12.34)
-    assert caught.value.code == "field_cents"
     with pytest.raises(InputError):
         coerce_value(amount, -1)
 
@@ -75,16 +68,13 @@ def test_date_and_time_normalised() -> None:
 
 def test_payload_unknown_derived_required() -> None:
     league = entity("league")
-    with pytest.raises(InputError) as caught:
+    with refused("unknown_field", InputError):
         validate_payload(league, {"name": "X", "code": "X", "bogus": 1})
-    assert caught.value.code == "unknown_field"
     team = entity("team")
-    with pytest.raises(InputError) as caught:
+    with refused("derived_field", InputError):
         validate_payload(team, {"registered_players": 5}, partial=True)
-    assert caught.value.code == "derived_field"
-    with pytest.raises(InputError) as caught:
+    with refused("field_required", InputError):
         validate_payload(league, {"name": "Only Name"})
-    assert caught.value.code == "field_required"
     cleaned = validate_payload(
         league, {"name": "City League", "code": "CL"}
     )
@@ -96,6 +86,5 @@ def test_payload_unknown_derived_required() -> None:
 def test_validate_status() -> None:
     league = entity("league")
     assert validate_status(league, "active") == "active"
-    with pytest.raises(InputError) as caught:
+    with refused("status_unknown", InputError):
         validate_status(league, "banana")
-    assert caught.value.code == "status_unknown"

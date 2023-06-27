@@ -3,7 +3,7 @@ import pytest
 from seasonline import reports, seed
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT
+from tests.factories import ACTOR, AT, refused
 
 PARAMS = {"as_of": "2026-09-30", "division_id": 1, "season_id": 1, "team_id": 1}
 
@@ -50,17 +50,14 @@ def test_fee_collection_exact_totals(repo: Repository) -> None:
 
 def test_report_param_refusals(repo: Repository) -> None:
     _seeded(repo)
-    with pytest.raises(InputError) as caught:
+    with refused("report_unknown", InputError):
         reports.run_report(repo, "no-such-report", {})
-    assert caught.value.code == "report_unknown"
-    with pytest.raises(InputError) as caught:
+    with refused("report_param_missing", InputError):
         reports.run_report(repo, "fixtures-by-round", {})
-    assert caught.value.code == "report_param_missing"
-    with pytest.raises(InputError) as caught:
+    with refused("report_param_unknown", InputError):
         reports.run_report(
             repo, "fixtures-by-round", {"division_id": 1, "bogus": 2}
         )
-    assert caught.value.code == "report_param_unknown"
     with pytest.raises(InputError):
         reports.run_report(
             repo, "upcoming-fixtures",

@@ -1,13 +1,12 @@
-import pytest
 
 from seasonline import domain_matchday, domain_officials
-from seasonline.errors import RefusalError
 from seasonline.repository import Repository
 from tests.factories import (
     ACTOR,
     AT,
     make_fixture,
     make_player,
+    refused,
     register_approved,
 )
 
@@ -57,13 +56,11 @@ def test_confirm_refuses_until_ready_then_confirms(
     repo: Repository, setup: dict
 ) -> None:
     fixture = make_fixture(repo, setup)
-    with pytest.raises(RefusalError) as caught:
+    with refused("fixture_not_ready", message="no confirmed referee"):
         domain_matchday.confirm_fixture(
             repo, int(fixture["id"]), as_of="2026-09-01",
             actor=ACTOR, at=AT,
         )
-    assert caught.value.code == "fixture_not_ready"
-    assert "no confirmed referee" in caught.value.message
     _squads(repo, setup)
     _referee(repo, fixture)
     readiness = domain_matchday.fixture_readiness(
