@@ -2,13 +2,29 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from seasonline import domain_eligibility, domain_scheduling
+from seasonline.errors import RefusalError, SeasonlineError
 from seasonline.repository import Repository
 
 ACTOR = "secretary"
 AT = "2026-08-01T09:00:00Z"
+
+
+@contextmanager
+def refused(code: str, exc: type[SeasonlineError] = RefusalError,
+            message: str = "") -> Iterator[None]:
+    """Assert a call refuses with exactly this stable error code."""
+    try:
+        yield
+    except exc as caught:
+        assert caught.code == code, f"expected refusal {code}, got {caught.code}"
+        assert message in caught.message, f"{message!r} not in {caught.message!r}"
+    else:
+        raise AssertionError(f"expected refusal {code}, call succeeded")
 
 
 _counter = 0

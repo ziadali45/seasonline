@@ -9,6 +9,7 @@ from seasonline.errors import (
     require_input,
     require_reason,
 )
+from tests.factories import refused
 
 
 def test_exit_codes() -> None:
@@ -42,8 +43,5 @@ def test_require_status_names_actual_status() -> None:
 
     require_status({"status": "open"}, ("open", "in-progress"),
                    "task_not_open", "task")
-    with pytest.raises(RefusalError) as caught:
+    with refused("task_not_open", message="task is done"):
         require_status({"status": "done"}, ("open",), "task_not_open", "task")
-    assert caught.value.code == "task_not_open"
-    assert caught.value.message == "task is done"
-    assert caught.value.exit_code == 1

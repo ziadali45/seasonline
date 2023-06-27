@@ -3,7 +3,7 @@ import pytest
 from seasonline import domain_fees, domain_payments
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT
+from tests.factories import ACTOR, AT, refused
 
 
 def _issued(repo: Repository, setup: dict, amount: int, due: str) -> dict:
@@ -75,21 +75,19 @@ def test_void_invoice_with_payments_refused(repo: Repository, setup: dict) -> No
         repo, received_on="2026-08-10", amount_cents=5000,
         invoice_id=int(invoice["id"]), actor=ACTOR, at=AT,
     )
-    with pytest.raises(RefusalError) as caught:
+    with refused("invoice_has_payments"):
         domain_payments.void_invoice(
             repo, int(invoice["id"]), actor=ACTOR, at=AT, reason="duplicate"
         )
-    assert caught.value.code == "invoice_has_payments"
 
 
 def test_credit_note_capped_at_balance(repo: Repository, setup: dict) -> None:
     invoice = _issued(repo, setup, 10000, "2026-08-15")
-    with pytest.raises(RefusalError) as caught:
+    with refused("credit_exceeds_balance"):
         domain_payments.issue_credit_note(
             repo, int(invoice["id"]), amount_cents=10001,
             issued_on="2026-08-05", reason="goodwill", actor=ACTOR, at=AT,
         )
-    assert caught.value.code == "credit_exceeds_balance"
     note = domain_payments.issue_credit_note(
         repo, int(invoice["id"]), amount_cents=2500,
         issued_on="2026-08-05", reason="early-bird discount",
@@ -195,11 +193,10 @@ def test_allocate_remaining_after_new_invoice(
     refreshed = repo.get("payment", int(payment["id"]))
     assert refreshed["status"] == "allocated"
     assert refreshed["unallocated_cents"] == 0
-    with pytest.raises(RefusalError) as caught:
+    with refused("payment_fully_allocated"):
         domain_payments.allocate_payment(
             repo, int(payment["id"]), actor=ACTOR, at=AT, as_of="2026-08-21"
         )
-    assert caught.value.code == "payment_fully_allocated"
 
 
 def test_void_unpaid_invoice_and_payment_input_refusals(
@@ -216,15 +213,13 @@ def test_void_unpaid_invoice_and_payment_input_refusals(
         )
     from seasonline.errors import InputError
 
-    with pytest.raises(InputError) as caught:
+    with refused("payment_amount", InputError):
         domain_payments.record_payment(
             repo, received_on="2026-08-10", amount_cents=0,
             team_id=int(setup["teams"][0]["id"]), actor=ACTOR, at=AT,
         )
-    assert caught.value.code == "payment_amount"
-    with pytest.raises(InputError) as caught:
+    with refused("payment_party", InputError):
         domain_payments.record_payment(
             repo, received_on="2026-08-10", amount_cents=100,
             actor=ACTOR, at=AT,
         )
-    assert caught.value.code == "payment_party"

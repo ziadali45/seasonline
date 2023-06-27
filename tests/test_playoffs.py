@@ -1,9 +1,9 @@
 import pytest
 
 from seasonline import domain_playoffs, domain_results, domain_scheduling
-from seasonline.errors import InputError, RefusalError
+from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, league_setup
+from tests.factories import ACTOR, AT, league_setup, refused
 
 
 def test_seed_order_fold() -> None:
@@ -95,12 +95,11 @@ def test_slot_winner_refusals(repo: Repository) -> None:
         repo, int(bracket["id"]), as_of="2026-10-01", actor=ACTOR, at=AT
     )
     gamma = setup["teams"][2]
-    with pytest.raises(RefusalError) as caught:
+    with refused("slot_winner"):
         domain_playoffs.record_slot_winner(
             repo, int(filled[0]["id"]), winner_team_id=int(gamma["id"]),
             actor=ACTOR, at=AT,
         )
-    assert caught.value.code == "slot_winner"
     with pytest.raises(InputError):
         domain_playoffs.create_bracket(
             repo, division_id=int(setup["division"]["id"]), name="Bad",

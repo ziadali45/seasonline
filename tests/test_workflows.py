@@ -3,7 +3,7 @@ import pytest
 from seasonline import domain_workflows
 from seasonline.errors import InputError, RefusalError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, make_player
+from tests.factories import ACTOR, AT, make_player, refused
 
 
 def test_award_category_winner_validation(
@@ -13,12 +13,11 @@ def test_award_category_winner_validation(
         "season_id": setup["season"]["id"], "name": "Player of the Season",
         "category": "player",
     }, actor=ACTOR, at=AT, status="nominated")
-    with pytest.raises(InputError) as caught:
+    with refused("award_winner", InputError):
         domain_workflows.decide_award(
             repo, int(award["id"]), awarded_on="2027-05-30",
             actor=ACTOR, at=AT, team_id=int(setup["teams"][0]["id"]),
         )
-    assert caught.value.code == "award_winner"
     player = make_player(repo, "Alex Star")
     domain_workflows.shortlist_award(
         repo, int(award["id"]), actor=ACTOR, at=AT
@@ -41,11 +40,10 @@ def test_kit_issue_return_stock(repo: Repository, setup: dict) -> None:
         "team_id": setup["teams"][0]["id"], "description": "Home shirts",
         "item_type": "shirts", "quantity": 15,
     }, actor=ACTOR, at=AT, status="in-stock")
-    with pytest.raises(RefusalError) as caught:
+    with refused("kit_insufficient"):
         domain_workflows.issue_kit(
             repo, int(item["id"]), quantity=16, actor=ACTOR, at=AT
         )
-    assert caught.value.code == "kit_insufficient"
     issued = domain_workflows.issue_kit(
         repo, int(item["id"]), quantity=15, actor=ACTOR, at=AT
     )
@@ -132,16 +130,14 @@ def test_kit_damaged_and_retired_refusals(
             repo, int(item["id"]), quantity=0, actor=ACTOR, at=AT
         )
     repo.domain_transition("kit-item", int(item["id"]), "retired", ACTOR, AT)
-    with pytest.raises(RefusalError) as caught:
+    with refused("kit_not_issuable"):
         domain_workflows.issue_kit(
             repo, int(item["id"]), quantity=1, actor=ACTOR, at=AT
         )
-    assert caught.value.code == "kit_not_issuable"
-    with pytest.raises(RefusalError) as caught:
+    with refused("kit_retired"):
         domain_workflows.return_kit(
             repo, int(item["id"]), quantity=1, actor=ACTOR, at=AT
         )
-    assert caught.value.code == "kit_retired"
 
 
 def test_task_complete_twice_refused(repo: Repository) -> None:
@@ -150,8 +146,7 @@ def test_task_complete_twice_refused(repo: Repository) -> None:
     assert domain_workflows.complete_task(
         repo, int(task["id"]), actor=ACTOR, at=AT
     )["status"] == "done"
-    with pytest.raises(RefusalError) as caught:
+    with refused("task_not_open"):
         domain_workflows.complete_task(
             repo, int(task["id"]), actor=ACTOR, at=AT
         )
-    assert caught.value.code == "task_not_open"

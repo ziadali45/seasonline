@@ -1,9 +1,7 @@
-import pytest
 
 from seasonline import domain_officials
-from seasonline.errors import RefusalError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, league_setup, make_fixture
+from tests.factories import ACTOR, AT, league_setup, make_fixture, refused
 
 
 def _official(repo: Repository, name: str = "Ref One", **overrides: object) -> dict:
@@ -59,12 +57,11 @@ def test_qualification_and_affiliation_conflicts(repo: Repository, setup: dict) 
         assignment_role="assistant-1",
     )
     assert conflicts == ["official is affiliated with a playing team"]
-    with pytest.raises(RefusalError) as caught:
+    with refused("assignment_conflict"):
         domain_officials.assign_official(
             repo, fixture_id=int(fixture["id"]), official_id=int(junior["id"]),
             assignment_role="referee", actor=ACTOR, at=AT,
         )
-    assert caught.value.code == "assignment_conflict"
 
 
 def test_double_booking_and_role_taken(repo: Repository) -> None:

@@ -1,9 +1,7 @@
-import pytest
 
 from seasonline import domain_integrity, domain_standings, seed
-from seasonline.errors import RefusalError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, make_fixture
+from tests.factories import ACTOR, AT, make_fixture, refused
 
 
 def test_seeded_demo_is_clean(repo: Repository) -> None:
@@ -20,9 +18,8 @@ def test_seed_refuses_second_run(repo: Repository) -> None:
     assert outcome["team_ids"] == [1, 2, 3, 4]
     assert outcome["fixtures"] == 6
     assert outcome["invoices"] == 4
-    with pytest.raises(RefusalError) as caught:
+    with refused("seed_not_empty"):
         seed.seed_demo(repo, actor=ACTOR, at=AT)
-    assert caught.value.code == "seed_not_empty"
 
 
 def test_seed_standings_exact(repo: Repository) -> None:

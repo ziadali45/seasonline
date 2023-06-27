@@ -9,6 +9,7 @@ from tests.factories import (
     league_setup,
     make_fixture,
     make_player,
+    refused,
     register_approved,
 )
 
@@ -33,34 +34,30 @@ def test_record_result_updates_fixture_and_table(repo: Repository, setup: dict) 
 
 def test_result_refusals(repo: Repository, setup: dict) -> None:
     fixture = make_fixture(repo, setup)
-    with pytest.raises(InputError) as caught:
+    with refused("score_negative", InputError):
         domain_results.record_result(
             repo, int(fixture["id"]), home_score=-1, away_score=0,
             recorded_on="2026-09-05", actor=ACTOR, at=AT,
         )
-    assert caught.value.code == "score_negative"
-    with pytest.raises(InputError) as caught:
+    with refused("half_score", InputError):
         domain_results.record_result(
             repo, int(fixture["id"]), home_score=1, away_score=0,
             recorded_on="2026-09-05", actor=ACTOR, at=AT, home_half_score=2,
         )
-    assert caught.value.code == "half_score"
-    with pytest.raises(RefusalError) as caught:
+    with refused("result_before_fixture"):
         domain_results.record_result(
             repo, int(fixture["id"]), home_score=1, away_score=0,
             recorded_on="2026-09-04", actor=ACTOR, at=AT,
         )
-    assert caught.value.code == "result_before_fixture"
     domain_results.record_result(
         repo, int(fixture["id"]), home_score=1, away_score=0,
         recorded_on="2026-09-05", actor=ACTOR, at=AT,
     )
-    with pytest.raises(RefusalError) as caught:
+    with refused("fixture_not_playable"):
         domain_results.record_result(
             repo, int(fixture["id"]), home_score=2, away_score=0,
             recorded_on="2026-09-05", actor=ACTOR, at=AT,
         )
-    assert caught.value.code == "fixture_not_playable"
 
 
 def test_verify_dispute_void_replay(repo: Repository, setup: dict) -> None:
@@ -109,13 +106,12 @@ def test_forfeit_uses_season_scores(repo: Repository, setup: dict) -> None:
 def test_forfeit_refuses_outside_team(repo: Repository) -> None:
     setup = league_setup(repo, ("Alpha", "Beta", "Gamma"))
     fixture = make_fixture(repo, setup)
-    with pytest.raises(RefusalError) as caught:
+    with refused("forfeit_team"):
         domain_results.forfeit_fixture(
             repo, int(fixture["id"]),
             forfeiting_team_id=int(setup["teams"][2]["id"]),
             recorded_on="2026-09-05", actor=ACTOR, at=AT, reason="no show",
         )
-    assert caught.value.code == "forfeit_team"
 
 
 def test_abandon_fixture(repo: Repository, setup: dict) -> None:
@@ -142,17 +138,15 @@ def test_match_event_requires_registered_player(repo: Repository, setup: dict) -
     )
     assert event["minute"] == 23
     stranger = make_player(repo, "Unregistered Player")
-    with pytest.raises(RefusalError) as caught:
+    with refused("event_player_unregistered"):
         domain_results.record_event(
             repo, int(fixture["id"]), team_id=int(alpha["id"]),
             event_type="goal", minute=40, actor=ACTOR, at=AT,
             player_id=int(stranger["id"]),
         )
-    assert caught.value.code == "event_player_unregistered"
-    with pytest.raises(RefusalError) as caught:
+    with refused("event_team"):
         domain_results.record_event(
             repo, int(fixture["id"]),
             team_id=int(setup["teams"][1]["id"]) + 999,
             event_type="goal", minute=40, actor=ACTOR, at=AT,
         )
-    assert caught.value.code == "event_team"
