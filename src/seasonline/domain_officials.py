@@ -9,7 +9,7 @@ Assignment fees accrue on completion, with travel paid per kilometre.
 from __future__ import annotations
 
 from seasonline.errors import InputError, RefusalError, require_reason
-from seasonline.repository import Repository
+from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 from seasonline.timeutil import minutes_of, overlaps, parse_date, parse_time
 
@@ -65,76 +65,76 @@ def assignment_conflicts(
     return conflicts
 
 
+@atomic("assign_official")
 def assign_official(
     repo: Repository, *, fixture_id: int, official_id: int, assignment_role: str,
     actor: str, at: str, fee_cents: int = 0, travel_km: int = 0,
 ) -> Row:
     if fee_cents < 0 or travel_km < 0:
         raise InputError("assignment_negative", "fee and travel must not be negative")
-    with repo.store.transaction():
-        conflicts = assignment_conflicts(
-            repo, fixture_id=fixture_id, official_id=official_id,
-            assignment_role=assignment_role,
-        )
-        if conflicts:
-            raise RefusalError("assignment_conflict", "; ".join(conflicts))
-        return repo.create(
-            "official-assignment",
-            {
-                "fixture_id": fixture_id, "official_id": official_id,
-                "assignment_role": assignment_role, "fee_cents": fee_cents,
-                "travel_km": travel_km,
-            },
-            actor=actor, at=at, status="offered",
-        )
+    conflicts = assignment_conflicts(
+        repo, fixture_id=fixture_id, official_id=official_id,
+        assignment_role=assignment_role,
+    )
+    if conflicts:
+        raise RefusalError("assignment_conflict", "; ".join(conflicts))
+    return repo.create(
+        "official-assignment",
+        {
+            "fixture_id": fixture_id, "official_id": official_id,
+            "assignment_role": assignment_role, "fee_cents": fee_cents,
+            "travel_km": travel_km,
+        },
+        actor=actor, at=at, status="offered",
+    )
 
 
+@atomic("respond_assignment")
 def respond_assignment(
     repo: Repository, assignment_id: int, *, accept: bool, actor: str, at: str,
     on: str, reason: str = "",
 ) -> Row:
     parse_date(on, field="on")
-    with repo.store.transaction():
-        assignment = repo.get("official-assignment", assignment_id)
-        if assignment["status"] != "offered":
-            raise RefusalError("assignment_not_offered",
-                               f"assignment is {assignment['status']}")
-        if accept:
-            repo.update("official-assignment", assignment_id, {"confirmed_on": on},
-                        actor=actor, at=at)
-            return repo.domain_transition("official-assignment", assignment_id, "confirmed",
-                actor, at)
-        require_reason(reason)
-        repo.update("official-assignment", assignment_id, {"decline_reason": reason},
+    assignment = repo.get("official-assignment", assignment_id)
+    if assignment["status"] != "offered":
+        raise RefusalError("assignment_not_offered",
+                           f"assignment is {assignment['status']}")
+    if accept:
+        repo.update("official-assignment", assignment_id, {"confirmed_on": on},
                     actor=actor, at=at)
-        return repo.domain_transition("official-assignment", assignment_id, "declined",
-            actor, at, reason=reason)
+        return repo.domain_transition("official-assignment", assignment_id, "confirmed",
+            actor, at)
+    require_reason(reason)
+    repo.update("official-assignment", assignment_id, {"decline_reason": reason},
+                actor=actor, at=at)
+    return repo.domain_transition("official-assignment", assignment_id, "declined",
+        actor, at, reason=reason)
 
 
+@atomic("complete_assignment")
 def complete_assignment(
     repo: Repository, assignment_id: int, *, actor: str, at: str, no_show: bool = False
 ) -> dict[str, object]:
-    with repo.store.transaction():
-        assignment = repo.get("official-assignment", assignment_id)
-        if assignment["status"] not in ("offered", "confirmed"):
-            raise RefusalError("assignment_not_completable",
-                               f"assignment is {assignment['status']}")
-        target = "no-show" if no_show else "completed"
-        updated = repo.domain_transition("official-assignment", assignment_id, target, actor, at)
-        fee = 0
-        travel = 0
-        if not no_show:
-            fee = int(assignment["fee_cents"] or 0)
-            travel = int(assignment["travel_km"] or 0) * TRAVEL_CENTS_PER_KM
-            count = repo.store.scalar_int(
-                "SELECT COUNT(*) FROM official_assignments"
-                " WHERE official_id = ? AND status = 'completed'",
-                (int(assignment["official_id"]),),
-            )
-            repo.set_derived("official", int(assignment["official_id"]),
-                             {"fixtures_officiated": count}, at=at)
-        return {"assignment": updated, "fee_cents": fee, "travel_cents": travel,
-                "total_cents": fee + travel}
+    assignment = repo.get("official-assignment", assignment_id)
+    if assignment["status"] not in ("offered", "confirmed"):
+        raise RefusalError("assignment_not_completable",
+                           f"assignment is {assignment['status']}")
+    target = "no-show" if no_show else "completed"
+    updated = repo.domain_transition("official-assignment", assignment_id, target, actor, at)
+    fee = 0
+    travel = 0
+    if not no_show:
+        fee = int(assignment["fee_cents"] or 0)
+        travel = int(assignment["travel_km"] or 0) * TRAVEL_CENTS_PER_KM
+        count = repo.store.scalar_int(
+            "SELECT COUNT(*) FROM official_assignments"
+            " WHERE official_id = ? AND status = 'completed'",
+            (int(assignment["official_id"]),),
+        )
+        repo.set_derived("official", int(assignment["official_id"]),
+                         {"fixtures_officiated": count}, at=at)
+    return {"assignment": updated, "fee_cents": fee, "travel_cents": travel,
+            "total_cents": fee + travel}
 
 
 def unassigned_fixtures(repo: Repository, *, division_id: int, as_of: str) -> list[Row]:

@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from seasonline.errors import InputError, RefusalError
-from seasonline.repository import Repository
+from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -64,6 +64,7 @@ def refresh_documents(
     return counts
 
 
+@atomic("record_clearance")
 def record_clearance(
     repo: Repository, *, player_id: int, cleared_on: str, expires_on: str,
     actor: str, at: str, provider: str = "", clearance_type: str = "full",
@@ -80,27 +81,26 @@ def record_clearance(
             "clearance_restrictions",
             "a restricted clearance must state its restrictions",
         )
-    with repo.store.transaction():
-        repo.get("player", player_id)
-        previous = repo.list_rows(
-            "medical-clearance", status="valid",
-            filters={"player_id": player_id},
+    repo.get("player", player_id)
+    previous = repo.list_rows(
+        "medical-clearance", status="valid",
+        filters={"player_id": player_id},
+    )
+    for old in previous:
+        repo.domain_transition(
+            "medical-clearance", int(old["id"]), "expired", actor, at,
+            reason="superseded by new clearance",
         )
-        for old in previous:
-            repo.domain_transition(
-                "medical-clearance", int(old["id"]), "expired", actor, at,
-                reason="superseded by new clearance",
-            )
-        return repo.create(
-            "medical-clearance",
-            {
-                "player_id": player_id, "cleared_on": cleared_on,
-                "expires_on": expires_on, "provider": provider or None,
-                "clearance_type": clearance_type,
-                "restrictions": restrictions or None,
-            },
-            actor=actor, at=at, status="valid",
-        )
+    return repo.create(
+        "medical-clearance",
+        {
+            "player_id": player_id, "cleared_on": cleared_on,
+            "expires_on": expires_on, "provider": provider or None,
+            "clearance_type": clearance_type,
+            "restrictions": restrictions or None,
+        },
+        actor=actor, at=at, status="valid",
+    )
 
 
 def clearance_on(repo: Repository, player_id: int, *, on: str) -> Row | None:
@@ -134,18 +134,18 @@ def players_without_clearance(
     )
 
 
+@atomic("revoke_clearance")
 def revoke_clearance(
     repo: Repository, clearance_id: int, *, actor: str, at: str, reason: str
 ) -> Row:
     if not reason.strip():
         raise InputError("reason_required", "revoking needs a reason")
-    with repo.store.transaction():
-        clearance = repo.get("medical-clearance", clearance_id)
-        if clearance["status"] != "valid":
-            raise RefusalError(
-                "clearance_not_valid", f"clearance is {clearance['status']}"
-            )
-        return repo.domain_transition(
-            "medical-clearance", clearance_id, "revoked", actor, at,
-            reason=reason,
+    clearance = repo.get("medical-clearance", clearance_id)
+    if clearance["status"] != "valid":
+        raise RefusalError(
+            "clearance_not_valid", f"clearance is {clearance['status']}"
         )
+    return repo.domain_transition(
+        "medical-clearance", clearance_id, "revoked", actor, at,
+        reason=reason,
+    )

@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import date
 
 from seasonline.errors import RefusalError, require_reason
-from seasonline.repository import Repository
+from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 from seasonline.timeutil import age_on, parse_date
 
@@ -78,6 +78,7 @@ def eligibility_reasons(
     return reasons
 
 
+@atomic("register_player")
 def register_player(
     repo: Repository, *, player_id: int, team_id: int, registered_on: str,
     actor: str, at: str, shirt_number: int | None = None,
@@ -98,60 +99,59 @@ def register_player(
         )
         if taken is not None:
             raise RefusalError("shirt_taken", f"shirt {shirt_number} already taken on this team")
-    with repo.store.transaction():
-        row = repo.create(
-            "registration",
-            {
-                "player_id": player_id, "team_id": team_id,
-                "season_id": int(season["id"]), "registered_on": registered_on,
-                "eligible_from": registered_on,
-                "shirt_number": shirt_number,
-                "consent_recorded": consent_recorded,
-            },
-            actor=actor, at=at, status="pending",
-        )
-        _refresh_team_counts(repo, team_id, at=at)
-        return row
+    row = repo.create(
+        "registration",
+        {
+            "player_id": player_id, "team_id": team_id,
+            "season_id": int(season["id"]), "registered_on": registered_on,
+            "eligible_from": registered_on,
+            "shirt_number": shirt_number,
+            "consent_recorded": consent_recorded,
+        },
+        actor=actor, at=at, status="pending",
+    )
+    _refresh_team_counts(repo, team_id, at=at)
+    return row
 
 
+@atomic("decide_registration")
 def decide_registration(
     repo: Repository, registration_id: int, *, approve: bool, actor: str, at: str,
     reason: str = "",
 ) -> Row:
-    with repo.store.transaction():
-        row = repo.get("registration", registration_id)
-        if row["status"] != "pending":
+    row = repo.get("registration", registration_id)
+    if row["status"] != "pending":
+        raise RefusalError(
+            "registration_not_pending",
+            f"registration is {row['status']}, only pending can be decided",
+        )
+    if approve:
+        division = _division_for_team(repo, repo.get("team", int(row["team_id"])))
+        youth = division["min_age"] is not None and int(division["min_age"]) < 18
+        if youth and not row["consent_recorded"]:
             raise RefusalError(
-                "registration_not_pending",
-                f"registration is {row['status']}, only pending can be decided",
+                "consent_missing",
+                "youth division registration needs recorded guardian consent",
             )
-        if approve:
-            division = _division_for_team(repo, repo.get("team", int(row["team_id"])))
-            youth = division["min_age"] is not None and int(division["min_age"]) < 18
-            if youth and not row["consent_recorded"]:
-                raise RefusalError(
-                    "consent_missing",
-                    "youth division registration needs recorded guardian consent",
-                )
-            updated = repo.domain_transition("registration", registration_id, "approved", actor, at)
-        else:
-            require_reason(reason)
-            updated = repo.domain_transition("registration", registration_id, "rejected",
-                actor, at, reason=reason)
-        _refresh_team_counts(repo, int(row["team_id"]), at=at)
-        return updated
+        updated = repo.domain_transition("registration", registration_id, "approved", actor, at)
+    else:
+        require_reason(reason)
+        updated = repo.domain_transition("registration", registration_id, "rejected",
+            actor, at, reason=reason)
+    _refresh_team_counts(repo, int(row["team_id"]), at=at)
+    return updated
 
 
+@atomic("release_player")
 def release_player(
     repo: Repository, registration_id: int, *, actor: str, at: str, reason: str
 ) -> Row:
     require_reason(reason)
-    with repo.store.transaction():
-        row = repo.get("registration", registration_id)
-        updated = repo.domain_transition("registration", registration_id, "released",
-            actor, at, reason=reason)
-        _refresh_team_counts(repo, int(row["team_id"]), at=at)
-        return updated
+    row = repo.get("registration", registration_id)
+    updated = repo.domain_transition("registration", registration_id, "released",
+        actor, at, reason=reason)
+    _refresh_team_counts(repo, int(row["team_id"]), at=at)
+    return updated
 
 
 def squad(repo: Repository, team_id: int, *, season_id: int) -> list[Row]:

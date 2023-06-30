@@ -10,7 +10,7 @@ Requested bookings hold nothing -- only confirmed ones block.
 from __future__ import annotations
 
 from seasonline.errors import InputError, RefusalError, require_reason
-from seasonline.repository import Repository
+from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 from seasonline.timeutil import minutes_of, overlaps, parse_date, parse_time
 
@@ -74,6 +74,7 @@ def booking_conflicts(
     return conflicts
 
 
+@atomic("request_booking")
 def request_booking(
     repo: Repository, *, venue_id: int, booked_on: str, starts_at: str,
     ends_at: str, actor: str, at: str, pitch: int = 1, purpose: str = "",
@@ -83,55 +84,54 @@ def request_booking(
     _window(starts_at, ends_at)
     if cost_cents < 0:
         raise InputError("booking_cost", "booking cost must not be negative")
-    with repo.store.transaction():
-        conflicts = booking_conflicts(
-            repo, venue_id=venue_id, pitch=pitch, booked_on=booked_on,
-            starts_at=starts_at, ends_at=ends_at,
-        )
-        if conflicts:
-            raise RefusalError("booking_conflict", "; ".join(conflicts))
-        return repo.create(
-            "venue-booking",
-            {
-                "venue_id": venue_id, "fixture_id": fixture_id,
-                "booked_on": booked_on, "starts_at": starts_at,
-                "ends_at": ends_at, "pitch": pitch,
-                "purpose": purpose or None, "cost_cents": cost_cents,
-            },
-            actor=actor, at=at, status="requested",
-        )
+    conflicts = booking_conflicts(
+        repo, venue_id=venue_id, pitch=pitch, booked_on=booked_on,
+        starts_at=starts_at, ends_at=ends_at,
+    )
+    if conflicts:
+        raise RefusalError("booking_conflict", "; ".join(conflicts))
+    return repo.create(
+        "venue-booking",
+        {
+            "venue_id": venue_id, "fixture_id": fixture_id,
+            "booked_on": booked_on, "starts_at": starts_at,
+            "ends_at": ends_at, "pitch": pitch,
+            "purpose": purpose or None, "cost_cents": cost_cents,
+        },
+        actor=actor, at=at, status="requested",
+    )
 
 
+@atomic("confirm_booking")
 def confirm_booking(
     repo: Repository, booking_id: int, *, actor: str, at: str
 ) -> Row:
     """Confirm after re-checking: a fixture may have landed since request."""
-    with repo.store.transaction():
-        booking = repo.get("venue-booking", booking_id)
-        if booking["status"] != "requested":
-            raise RefusalError(
-                "booking_not_requested", f"booking is {booking['status']}"
-            )
-        conflicts = booking_conflicts(
-            repo, venue_id=int(booking["venue_id"]),
-            pitch=int(booking["pitch"]), booked_on=str(booking["booked_on"]),
-            starts_at=str(booking["starts_at"]), ends_at=str(booking["ends_at"]),
-            exclude_booking_id=booking_id,
+    booking = repo.get("venue-booking", booking_id)
+    if booking["status"] != "requested":
+        raise RefusalError(
+            "booking_not_requested", f"booking is {booking['status']}"
         )
-        if conflicts:
-            raise RefusalError("booking_conflict", "; ".join(conflicts))
-        return repo.domain_transition("venue-booking", booking_id, "confirmed", actor, at)
+    conflicts = booking_conflicts(
+        repo, venue_id=int(booking["venue_id"]),
+        pitch=int(booking["pitch"]), booked_on=str(booking["booked_on"]),
+        starts_at=str(booking["starts_at"]), ends_at=str(booking["ends_at"]),
+        exclude_booking_id=booking_id,
+    )
+    if conflicts:
+        raise RefusalError("booking_conflict", "; ".join(conflicts))
+    return repo.domain_transition("venue-booking", booking_id, "confirmed", actor, at)
 
 
+@atomic("cancel_booking")
 def cancel_booking(
     repo: Repository, booking_id: int, *, actor: str, at: str, reason: str
 ) -> Row:
     require_reason(reason)
-    with repo.store.transaction():
-        booking = repo.get("venue-booking", booking_id)
-        if booking["status"] not in ("requested", "confirmed"):
-            raise RefusalError(
-                "booking_not_cancellable", f"booking is {booking['status']}"
-            )
-        return repo.domain_transition("venue-booking", booking_id, "cancelled",
-            actor, at, reason=reason)
+    booking = repo.get("venue-booking", booking_id)
+    if booking["status"] not in ("requested", "confirmed"):
+        raise RefusalError(
+            "booking_not_cancellable", f"booking is {booking['status']}"
+        )
+    return repo.domain_transition("venue-booking", booking_id, "cancelled",
+        actor, at, reason=reason)
