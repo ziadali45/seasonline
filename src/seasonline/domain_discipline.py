@@ -10,7 +10,7 @@ An upheld appeal lifts the suspension and waives the fine.
 from __future__ import annotations
 
 from seasonline.errors import InputError, RefusalError, require_reason, require_status
-from seasonline.repository import Repository
+from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -47,19 +47,20 @@ def report_case(
     )
 
 
+@atomic("charge_case")
 def charge_case(repo: Repository, case_id: int, *, actor: str, at: str,
                 hearing_on: str | None = None) -> Row:
     if hearing_on:
         parse_date(hearing_on, field="hearing_on")
-    with repo.store.transaction():
-        case = repo.get("discipline-case", case_id)
-        require_status(case, ("reported",), "case_not_reported", "case")
-        if hearing_on:
-            repo.update("discipline-case", case_id, {"hearing_on": hearing_on},
-                        actor=actor, at=at)
-        return repo.domain_transition("discipline-case", case_id, "charged", actor, at)
+    case = repo.get("discipline-case", case_id)
+    require_status(case, ("reported",), "case_not_reported", "case")
+    if hearing_on:
+        repo.update("discipline-case", case_id, {"hearing_on": hearing_on},
+                    actor=actor, at=at)
+    return repo.domain_transition("discipline-case", case_id, "charged", actor, at)
 
 
+@atomic("decide_case")
 def decide_case(
     repo: Repository, case_id: int, *, actor: str, at: str, decided_on: str,
     matches_banned: int | None = None, fine_cents: int = 0,
@@ -69,118 +70,117 @@ def decide_case(
     parse_date(decided_on, field="decided_on")
     if fine_cents < 0 or points_deducted < 0:
         raise InputError("sanction_negative", "fine and deduction must not be negative")
-    with repo.store.transaction():
-        case = repo.get("discipline-case", case_id)
-        require_status(case, ("charged", "hearing", "reported"), "case_not_decidable", "case")
-        ban = BAN_BY_OFFENCE.get(str(case["offence"]), 1) if matches_banned is None \
-            else matches_banned
-        if ban < 0:
-            raise InputError("ban_negative", "matches banned must not be negative")
-        if ban and case["player_id"] is None:
-            raise RefusalError("ban_needs_player", "a match ban needs a player subject")
-        repo.update(
-            "discipline-case", case_id,
-            {"fine_cents": fine_cents, "points_deducted": points_deducted,
-             "decision_notes": notes or None},
-            actor=actor, at=at,
+    case = repo.get("discipline-case", case_id)
+    require_status(case, ("charged", "hearing", "reported"), "case_not_decidable", "case")
+    ban = BAN_BY_OFFENCE.get(str(case["offence"]), 1) if matches_banned is None \
+        else matches_banned
+    if ban < 0:
+        raise InputError("ban_negative", "matches banned must not be negative")
+    if ban and case["player_id"] is None:
+        raise RefusalError("ban_needs_player", "a match ban needs a player subject")
+    repo.update(
+        "discipline-case", case_id,
+        {"fine_cents": fine_cents, "points_deducted": points_deducted,
+         "decision_notes": notes or None},
+        actor=actor, at=at,
+    )
+    decided = repo.domain_transition("discipline-case", case_id, "decided", actor, at)
+    suspension = None
+    if ban:
+        suspension = repo.create(
+            "suspension",
+            {
+                "player_id": int(case["player_id"]), "case_id": case_id,
+                "starts_on": decided_on, "matches_banned": ban,
+                "reason": f"{case['offence']} case {case_id}",
+            },
+            actor=actor, at=at, status="active",
         )
-        decided = repo.domain_transition("discipline-case", case_id, "decided", actor, at)
-        suspension = None
-        if ban:
-            suspension = repo.create(
-                "suspension",
-                {
-                    "player_id": int(case["player_id"]), "case_id": case_id,
-                    "starts_on": decided_on, "matches_banned": ban,
-                    "reason": f"{case['offence']} case {case_id}",
-                },
-                actor=actor, at=at, status="active",
-            )
-        fine = None
-        if fine_cents:
-            fine = repo.create(
-                "fine",
-                {
-                    "team_id": case["team_id"], "player_id": case["player_id"],
-                    "case_id": case_id, "imposed_on": decided_on,
-                    "amount_cents": fine_cents,
-                    "reason": f"{case['offence']} case {case_id}",
-                },
-                actor=actor, at=at, status="imposed",
-            )
-        return {"case": decided, "suspension": suspension, "fine": fine,
-                "matches_banned": ban}
+    fine = None
+    if fine_cents:
+        fine = repo.create(
+            "fine",
+            {
+                "team_id": case["team_id"], "player_id": case["player_id"],
+                "case_id": case_id, "imposed_on": decided_on,
+                "amount_cents": fine_cents,
+                "reason": f"{case['offence']} case {case_id}",
+            },
+            actor=actor, at=at, status="imposed",
+        )
+    return {"case": decided, "suspension": suspension, "fine": fine,
+            "matches_banned": ban}
 
 
+@atomic("dismiss_case")
 def dismiss_case(repo: Repository, case_id: int, *, actor: str, at: str,
                  reason: str) -> Row:
     require_reason(reason)
-    with repo.store.transaction():
-        case = repo.get("discipline-case", case_id)
-        if case["status"] in ("decided", "dismissed"):
-            raise RefusalError("case_closed", f"case is {case['status']}")
-        return repo.domain_transition("discipline-case", case_id, "dismissed",
-            actor, at, reason=reason)
+    case = repo.get("discipline-case", case_id)
+    if case["status"] in ("decided", "dismissed"):
+        raise RefusalError("case_closed", f"case is {case['status']}")
+    return repo.domain_transition("discipline-case", case_id, "dismissed",
+        actor, at, reason=reason)
 
 
+@atomic("lodge_appeal")
 def lodge_appeal(
     repo: Repository, case_id: int, *, lodged_on: str, grounds: str,
     actor: str, at: str, fee_cents: int = 0,
 ) -> Row:
     parse_date(lodged_on, field="lodged_on")
     require_reason(grounds, code="grounds_required")
-    with repo.store.transaction():
-        case = repo.get("discipline-case", case_id)
-        require_status(case, ("decided",), "appeal_needs_decision", "case")
-        open_appeal = repo.store.query_one(
-            "SELECT id FROM appeals WHERE case_id = ? AND status IN ('lodged','hearing')",
-            (case_id,),
-        )
-        if open_appeal is not None:
-            raise RefusalError("appeal_open", "an appeal is already open for this case")
-        appeal = repo.create(
-            "appeal",
-            {"case_id": case_id, "lodged_on": lodged_on, "grounds": grounds,
-             "fee_cents": fee_cents},
-            actor=actor, at=at, status="lodged",
-        )
-        repo.domain_transition("discipline-case", case_id, "appealed", actor, at)
-        return appeal
+    case = repo.get("discipline-case", case_id)
+    require_status(case, ("decided",), "appeal_needs_decision", "case")
+    open_appeal = repo.store.query_one(
+        "SELECT id FROM appeals WHERE case_id = ? AND status IN ('lodged','hearing')",
+        (case_id,),
+    )
+    if open_appeal is not None:
+        raise RefusalError("appeal_open", "an appeal is already open for this case")
+    appeal = repo.create(
+        "appeal",
+        {"case_id": case_id, "lodged_on": lodged_on, "grounds": grounds,
+         "fee_cents": fee_cents},
+        actor=actor, at=at, status="lodged",
+    )
+    repo.domain_transition("discipline-case", case_id, "appealed", actor, at)
+    return appeal
 
 
+@atomic("decide_appeal")
 def decide_appeal(
     repo: Repository, appeal_id: int, *, uphold: bool, actor: str, at: str,
     notes: str = "",
 ) -> dict[str, object]:
     """Upholding lifts suspensions and waives fines from the case."""
-    with repo.store.transaction():
-        appeal = repo.get("appeal", appeal_id)
-        require_status(appeal, ("lodged", "hearing"), "appeal_not_open", "appeal")
-        case_id = int(appeal["case_id"])
-        repo.update("appeal", appeal_id, {"outcome_notes": notes or None},
-                    actor=actor, at=at)
-        decided = repo.domain_transition(
-            "appeal", appeal_id, "upheld" if uphold else "rejected",
-            actor, at,
-        )
-        lifted = 0
-        waived = 0
-        if uphold:
-            for suspension in repo.list_rows(
-                "suspension", status="active", filters={"case_id": case_id}
-            ):
-                repo.domain_transition("suspension", int(suspension["id"]), "lifted",
+    appeal = repo.get("appeal", appeal_id)
+    require_status(appeal, ("lodged", "hearing"), "appeal_not_open", "appeal")
+    case_id = int(appeal["case_id"])
+    repo.update("appeal", appeal_id, {"outcome_notes": notes or None},
+                actor=actor, at=at)
+    decided = repo.domain_transition(
+        "appeal", appeal_id, "upheld" if uphold else "rejected",
+        actor, at,
+    )
+    lifted = 0
+    waived = 0
+    if uphold:
+        for suspension in repo.list_rows(
+            "suspension", status="active", filters={"case_id": case_id}
+        ):
+            repo.domain_transition("suspension", int(suspension["id"]), "lifted",
+                actor, at, reason="appeal upheld")
+            lifted += 1
+        for fine in repo.list_rows("fine", filters={"case_id": case_id}):
+            if fine["status"] in ("imposed", "invoiced"):
+                repo.domain_transition("fine", int(fine["id"]), "waived",
                     actor, at, reason="appeal upheld")
-                lifted += 1
-            for fine in repo.list_rows("fine", filters={"case_id": case_id}):
-                if fine["status"] in ("imposed", "invoiced"):
-                    repo.domain_transition("fine", int(fine["id"]), "waived",
-                        actor, at, reason="appeal upheld")
-                    waived += 1
-            repo.update("discipline-case", case_id, {"points_deducted": 0},
-                        actor=actor, at=at)
-        repo.domain_transition("discipline-case", case_id, "decided", actor, at)
-        return {"appeal": decided, "suspensions_lifted": lifted, "fines_waived": waived}
+                waived += 1
+        repo.update("discipline-case", case_id, {"points_deducted": 0},
+                    actor=actor, at=at)
+    repo.domain_transition("discipline-case", case_id, "decided", actor, at)
+    return {"appeal": decided, "suspensions_lifted": lifted, "fines_waived": waived}
 
 
 def player_banned_on(repo: Repository, player_id: int, *, on: str) -> Row | None:

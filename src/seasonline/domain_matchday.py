@@ -10,7 +10,7 @@ the full list rather than fixing one refusal at a time.
 from __future__ import annotations
 
 from seasonline.errors import RefusalError, require_status
-from seasonline.repository import Repository
+from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -81,21 +81,21 @@ def fixture_readiness(
     }
 
 
+@atomic("confirm_fixture")
 def confirm_fixture(
     repo: Repository, fixture_id: int, *, as_of: str, actor: str, at: str
 ) -> Row:
     """Confirm only when readiness is clear; blockers refuse together."""
-    with repo.store.transaction():
-        fixture = repo.get("fixture", fixture_id)
-        require_status(fixture, ("scheduled",), "fixture_not_scheduled",
-                       "fixture")
-        readiness = fixture_readiness(repo, fixture_id, as_of=as_of)
-        blockers = readiness["blockers"]
-        if isinstance(blockers, list) and blockers:
-            raise RefusalError(
-                "fixture_not_ready",
-                "; ".join(str(blocker) for blocker in blockers),
-            )
-        return repo.domain_transition(
-            "fixture", fixture_id, "confirmed", actor, at
+    fixture = repo.get("fixture", fixture_id)
+    require_status(fixture, ("scheduled",), "fixture_not_scheduled",
+                   "fixture")
+    readiness = fixture_readiness(repo, fixture_id, as_of=as_of)
+    blockers = readiness["blockers"]
+    if isinstance(blockers, list) and blockers:
+        raise RefusalError(
+            "fixture_not_ready",
+            "; ".join(str(blocker) for blocker in blockers),
         )
+    return repo.domain_transition(
+        "fixture", fixture_id, "confirmed", actor, at
+    )

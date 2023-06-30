@@ -9,9 +9,10 @@ against spec tables, which is how audit bypasses start.
 
 from __future__ import annotations
 
+import functools
 import sqlite3
-from collections.abc import Sequence
-from typing import Any
+from collections.abc import Callable, Sequence
+from typing import Any, ParamSpec, TypeVar
 
 from seasonline.errors import InputError, RefusalError
 from seasonline.specs import Entity
@@ -20,6 +21,31 @@ from seasonline.store import Row, Store
 from seasonline.validation import validate_payload, validate_status
 
 _FILTER_OPS = {"eq": "=", "ne": "!=", "lt": "<", "le": "<=", "gt": ">", "ge": ">="}
+
+ATOMIC_ACTIONS: dict[str, str] = {}
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
+
+
+def atomic(action: str) -> Callable[[Callable[_P, _R]], Callable[_P, _R]]:
+    """Run a domain write inside one BEGIN IMMEDIATE transaction.
+
+    The action name is the audit vocabulary for the verb; validation and
+    reads inside the decorated function therefore happen under the write
+    lock, so check-then-write cannot race another writer.  Nested atomic
+    calls join the outer transaction (Store.transaction semantics).
+    """
+    def decorate(func: Callable[_P, _R]) -> Callable[_P, _R]:
+        @functools.wraps(func)
+        def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _R:
+            repo = args[0]
+            if not isinstance(repo, Repository):
+                raise TypeError(f"atomic {action}: first argument must be Repository")
+            with repo.store.transaction():
+                return func(*args, **kwargs)
+        ATOMIC_ACTIONS[action] = func.__qualname__
+        return wrapper
+    return decorate
 
 
 class Repository:
