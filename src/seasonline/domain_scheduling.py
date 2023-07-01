@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from seasonline.errors import InputError, RefusalError, require_reason
-from seasonline.repository import Repository
+from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 from seasonline.timeutil import minutes_of, overlaps, parse_date, parse_time
 
@@ -130,6 +130,7 @@ def fixture_conflicts(
     return conflicts
 
 
+@atomic("schedule_fixture")
 def schedule_fixture(
     repo: Repository, *, division_id: int, home_team_id: int, away_team_id: int,
     round_number: int, scheduled_on: str, kickoff_at: str, actor: str, at: str,
@@ -137,24 +138,23 @@ def schedule_fixture(
 ) -> Row:
     parse_date(scheduled_on, field="scheduled_on")
     parse_time(kickoff_at, field="kickoff_at")
-    with repo.store.transaction():
-        conflicts = fixture_conflicts(
-            repo, division_id=division_id, home_team_id=home_team_id,
-            away_team_id=away_team_id, venue_id=venue_id, pitch=pitch,
-            scheduled_on=scheduled_on, kickoff_at=kickoff_at,
-        )
-        if conflicts:
-            raise RefusalError("fixture_conflict", "; ".join(conflicts))
-        return repo.create(
-            "fixture",
-            {
-                "division_id": division_id, "home_team_id": home_team_id,
-                "away_team_id": away_team_id, "venue_id": venue_id,
-                "round_number": round_number, "scheduled_on": scheduled_on,
-                "kickoff_at": kickoff_at, "pitch": pitch,
-            },
-            actor=actor, at=at, status="scheduled",
-        )
+    conflicts = fixture_conflicts(
+        repo, division_id=division_id, home_team_id=home_team_id,
+        away_team_id=away_team_id, venue_id=venue_id, pitch=pitch,
+        scheduled_on=scheduled_on, kickoff_at=kickoff_at,
+    )
+    if conflicts:
+        raise RefusalError("fixture_conflict", "; ".join(conflicts))
+    return repo.create(
+        "fixture",
+        {
+            "division_id": division_id, "home_team_id": home_team_id,
+            "away_team_id": away_team_id, "venue_id": venue_id,
+            "round_number": round_number, "scheduled_on": scheduled_on,
+            "kickoff_at": kickoff_at, "pitch": pitch,
+        },
+        actor=actor, at=at, status="scheduled",
+    )
 
 
 def generate_round_robin(
@@ -189,59 +189,59 @@ def generate_round_robin(
     return created
 
 
+@atomic("postpone_fixture")
 def postpone_fixture(
     repo: Repository, fixture_id: int, *, actor: str, at: str, reason: str
 ) -> Row:
     require_reason(reason)
-    with repo.store.transaction():
-        fixture = repo.get("fixture", fixture_id)
-        if fixture["status"] not in ("scheduled", "confirmed"):
-            raise RefusalError("fixture_not_postponable",
-                               f"fixture is {fixture['status']}")
-        repo.update("fixture", fixture_id,
-                    {"postponed_reason": reason,
-                     "originally_on": fixture["originally_on"] or fixture["scheduled_on"]},
-                    actor=actor, at=at)
-        return repo.domain_transition("fixture", fixture_id, "postponed", actor, at, reason=reason)
+    fixture = repo.get("fixture", fixture_id)
+    if fixture["status"] not in ("scheduled", "confirmed"):
+        raise RefusalError("fixture_not_postponable",
+                           f"fixture is {fixture['status']}")
+    repo.update("fixture", fixture_id,
+                {"postponed_reason": reason,
+                 "originally_on": fixture["originally_on"] or fixture["scheduled_on"]},
+                actor=actor, at=at)
+    return repo.domain_transition("fixture", fixture_id, "postponed", actor, at, reason=reason)
 
 
+@atomic("reschedule_fixture")
 def reschedule_fixture(
     repo: Repository, fixture_id: int, *, scheduled_on: str, kickoff_at: str,
     actor: str, at: str, venue_id: int | None = None, pitch: int | None = None,
 ) -> Row:
     parse_date(scheduled_on, field="scheduled_on")
     parse_time(kickoff_at, field="kickoff_at")
-    with repo.store.transaction():
-        fixture = repo.get("fixture", fixture_id)
-        if fixture["status"] not in ("scheduled", "confirmed", "postponed"):
-            raise RefusalError("fixture_not_reschedulable",
-                               f"fixture is {fixture['status']}")
-        new_venue = venue_id if venue_id is not None else fixture["venue_id"]
-        new_pitch = pitch if pitch is not None else int(fixture["pitch"])
-        conflicts = fixture_conflicts(
-            repo, division_id=int(fixture["division_id"]),
-            home_team_id=int(fixture["home_team_id"]),
-            away_team_id=int(fixture["away_team_id"]),
-            venue_id=new_venue, pitch=new_pitch, scheduled_on=scheduled_on,
-            kickoff_at=kickoff_at, exclude_fixture_id=fixture_id,
-        )
-        if conflicts:
-            raise RefusalError("fixture_conflict", "; ".join(conflicts))
-        repo.update("fixture", fixture_id,
-                    {"scheduled_on": scheduled_on, "kickoff_at": kickoff_at,
-                     "venue_id": new_venue, "pitch": new_pitch},
-                    actor=actor, at=at)
-        if fixture["status"] == "postponed":
-            return repo.domain_transition("fixture", fixture_id, "scheduled", actor, at)
-        return repo.get("fixture", fixture_id)
+    fixture = repo.get("fixture", fixture_id)
+    if fixture["status"] not in ("scheduled", "confirmed", "postponed"):
+        raise RefusalError("fixture_not_reschedulable",
+                           f"fixture is {fixture['status']}")
+    new_venue = venue_id if venue_id is not None else fixture["venue_id"]
+    new_pitch = pitch if pitch is not None else int(fixture["pitch"])
+    conflicts = fixture_conflicts(
+        repo, division_id=int(fixture["division_id"]),
+        home_team_id=int(fixture["home_team_id"]),
+        away_team_id=int(fixture["away_team_id"]),
+        venue_id=new_venue, pitch=new_pitch, scheduled_on=scheduled_on,
+        kickoff_at=kickoff_at, exclude_fixture_id=fixture_id,
+    )
+    if conflicts:
+        raise RefusalError("fixture_conflict", "; ".join(conflicts))
+    repo.update("fixture", fixture_id,
+                {"scheduled_on": scheduled_on, "kickoff_at": kickoff_at,
+                 "venue_id": new_venue, "pitch": new_pitch},
+                actor=actor, at=at)
+    if fixture["status"] == "postponed":
+        return repo.domain_transition("fixture", fixture_id, "scheduled", actor, at)
+    return repo.get("fixture", fixture_id)
 
 
+@atomic("cancel_fixture")
 def cancel_fixture(
     repo: Repository, fixture_id: int, *, actor: str, at: str, reason: str
 ) -> Row:
     require_reason(reason)
-    with repo.store.transaction():
-        fixture = repo.get("fixture", fixture_id)
-        if fixture["status"] in ("played", "forfeited", "cancelled"):
-            raise RefusalError("fixture_not_cancellable", f"fixture is {fixture['status']}")
-        return repo.domain_transition("fixture", fixture_id, "cancelled", actor, at, reason=reason)
+    fixture = repo.get("fixture", fixture_id)
+    if fixture["status"] in ("played", "forfeited", "cancelled"):
+        raise RefusalError("fixture_not_cancellable", f"fixture is {fixture['status']}")
+    return repo.domain_transition("fixture", fixture_id, "cancelled", actor, at, reason=reason)
