@@ -203,7 +203,7 @@ def test_atomic_actions_registered_and_unique() -> None:
     import re
     from pathlib import Path
 
-    from seasonline import cli_handlers  # noqa: F401  (imports every domain module)
+    from seasonline import cli_handlers, seed  # noqa: F401  (register atomic actions)
     from seasonline.repository import ATOMIC_ACTIONS
 
     declared: list[str] = []
