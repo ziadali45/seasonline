@@ -82,8 +82,7 @@ class Repository:
         status: str | None = None,
         filters: dict[str, Any] | None = None,
         order_by: str = "id",
-        limit: int | None = None,
-    ) -> list[Row]:
+        limit: int | None = None, ) -> list[Row]:
         spec = lookup(entity_name)
         clauses: list[str] = []
         params: list[object] = []
@@ -121,8 +120,7 @@ class Repository:
     # -- writes ---------------------------------------------------------
     def create(
         self, entity_name: str, payload: dict[str, Any], *, actor: str, at: str,
-        status: str | None = None,
-    ) -> Row:
+        status: str | None = None, ) -> Row:
         spec = lookup(entity_name)
         cleaned = validate_payload(spec, payload)
         chosen = validate_status(spec, status or spec.initial_status)
@@ -144,8 +142,7 @@ class Repository:
 
     def update(
         self, entity_name: str, row_id: int, payload: dict[str, Any],
-        *, actor: str, at: str,
-    ) -> Row:
+        *, actor: str, at: str, ) -> Row:
         spec = lookup(entity_name)
         cleaned = validate_payload(spec, payload, partial=True)
         if not cleaned:
@@ -167,8 +164,7 @@ class Repository:
 
     def domain_transition(
         self, entity_name: str, row_id: int, to_status: str,
-        actor: str, at: str, reason: str = "",
-    ) -> Row:
+        actor: str, at: str, reason: str = "", ) -> Row:
         """Domain-verb transition: the one spelling domain modules use."""
         return self.transition(
             entity_name, row_id, to_status,
@@ -177,8 +173,7 @@ class Repository:
 
     def transition(
         self, entity_name: str, row_id: int, to_status: str, *, actor: str, at: str,
-        reason: str = "", domain: bool = False,
-    ) -> Row:
+        reason: str = "", domain: bool = False, ) -> Row:
         """Move a row through its lifecycle; domain verbs pass ``domain=True``."""
         spec = lookup(entity_name)
         validate_status(spec, to_status)

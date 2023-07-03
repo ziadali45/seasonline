@@ -67,8 +67,7 @@ def sync_invoice_status(repo: Repository, invoice_id: int, *, actor: str, at: st
 def create_invoice(
     repo: Repository, *, season_id: int, issued_on: str, description: str,
     actor: str, at: str, team_id: int | None = None, player_id: int | None = None,
-    due_on: str | None = None, fee_schedule_id: int | None = None,
-) -> Row:
+    due_on: str | None = None, fee_schedule_id: int | None = None, ) -> Row:
     issued = parse_date(issued_on, field="issued_on")
     if team_id is None and player_id is None:
         raise InputError("invoice_party", "an invoice needs a team or a player")
@@ -96,8 +95,7 @@ def create_invoice(
 @atomic("add_invoice_line")
 def add_invoice_line(
     repo: Repository, invoice_id: int, *, description: str, quantity: int,
-    unit_cents: int, actor: str, at: str,
-) -> Row:
+    unit_cents: int, actor: str, at: str, ) -> Row:
     if quantity <= 0:
         raise InputError("line_quantity", "quantity must be positive")
     invoice = repo.get("invoice", invoice_id)
@@ -151,8 +149,7 @@ _PARTIES = {
 @atomic("_generate_fees")
 def _generate_fees(
     repo: Repository, *, fee_schedule_id: int, issued_on: str,
-    actor: str, at: str, applies_to: str,
-) -> list[Row]:
+    actor: str, at: str, applies_to: str, ) -> list[Row]:
     """Invoice every party of one kind under a schedule, once each.
 
     Regenerating skips parties already invoiced under this schedule rather
@@ -209,8 +206,7 @@ def _generate_fees(
 
 def generate_team_fees(
     repo: Repository, *, fee_schedule_id: int, issued_on: str,
-    actor: str, at: str,
-) -> list[Row]:
+    actor: str, at: str, ) -> list[Row]:
     """Invoice every active team in the schedule's season, once."""
     return _generate_fees(
         repo, fee_schedule_id=fee_schedule_id, issued_on=issued_on,
@@ -220,8 +216,7 @@ def generate_team_fees(
 
 def generate_player_fees(
     repo: Repository, *, fee_schedule_id: int, issued_on: str,
-    actor: str, at: str,
-) -> list[Row]:
+    actor: str, at: str, ) -> list[Row]:
     """Invoice every approved player in the schedule's season, once."""
     return _generate_fees(
         repo, fee_schedule_id=fee_schedule_id, issued_on=issued_on,

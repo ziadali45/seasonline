@@ -63,8 +63,7 @@ def _window(division: Row, kickoff: str) -> tuple[int, int]:
 def fixture_conflicts(
     repo: Repository, *, division_id: int, home_team_id: int, away_team_id: int,
     venue_id: int | None, pitch: int, scheduled_on: str, kickoff_at: str,
-    exclude_fixture_id: int | None = None,
-) -> list[str]:
+    exclude_fixture_id: int | None = None, ) -> list[str]:
     """All scheduling conflicts for a proposed fixture (empty = clear)."""
     division = repo.get("division", division_id)
     day = parse_date(scheduled_on, field="scheduled_on")
@@ -134,8 +133,7 @@ def fixture_conflicts(
 def schedule_fixture(
     repo: Repository, *, division_id: int, home_team_id: int, away_team_id: int,
     round_number: int, scheduled_on: str, kickoff_at: str, actor: str, at: str,
-    venue_id: int | None = None, pitch: int = 1,
-) -> Row:
+    venue_id: int | None = None, pitch: int = 1, ) -> Row:
     parse_date(scheduled_on, field="scheduled_on")
     parse_time(kickoff_at, field="kickoff_at")
     conflicts = fixture_conflicts(
@@ -160,8 +158,7 @@ def schedule_fixture(
 def generate_round_robin(
     repo: Repository, *, division_id: int, first_round_on: str, kickoff_at: str,
     actor: str, at: str, double: bool = False, venue_id: int | None = None,
-    round_gap_days: int = 7,
-) -> list[Row]:
+    round_gap_days: int = 7, ) -> list[Row]:
     """Create a full round-robin for active teams; all-or-nothing.
 
     Every fixture is conflict-checked inside one transaction, so a clash in
@@ -208,8 +205,7 @@ def postpone_fixture(
 @atomic("reschedule_fixture")
 def reschedule_fixture(
     repo: Repository, fixture_id: int, *, scheduled_on: str, kickoff_at: str,
-    actor: str, at: str, venue_id: int | None = None, pitch: int | None = None,
-) -> Row:
+    actor: str, at: str, venue_id: int | None = None, pitch: int | None = None, ) -> Row:
     parse_date(scheduled_on, field="scheduled_on")
     parse_time(kickoff_at, field="kickoff_at")
     fixture = repo.get("fixture", fixture_id)

@@ -36,8 +36,7 @@ def document_status_on(expires_on: str | None, *, as_of: str,
 
 def refresh_documents(
     repo: Repository, *, as_of: str, actor: str, at: str,
-    warn_days: int = DEFAULT_WARN_DAYS,
-) -> dict[str, int]:
+    warn_days: int = DEFAULT_WARN_DAYS, ) -> dict[str, int]:
     """Sweep document statuses to their derived value at ``as_of``."""
     parse_date(as_of, field="as_of")
     if warn_days < 0:
@@ -68,8 +67,7 @@ def refresh_documents(
 def record_clearance(
     repo: Repository, *, player_id: int, cleared_on: str, expires_on: str,
     actor: str, at: str, provider: str = "", clearance_type: str = "full",
-    restrictions: str = "",
-) -> Row:
+    restrictions: str = "", ) -> Row:
     cleared = parse_date(cleared_on, field="cleared_on")
     expires = parse_date(expires_on, field="expires_on")
     if expires <= cleared:

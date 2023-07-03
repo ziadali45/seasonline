@@ -25,8 +25,7 @@ def record_result(
     repo: Repository, fixture_id: int, *, home_score: int, away_score: int,
     recorded_on: str, actor: str, at: str, attendance: int | None = None,
     home_half_score: int | None = None, away_half_score: int | None = None,
-    notes: str = "",
-) -> Row:
+    notes: str = "", ) -> Row:
     parse_date(recorded_on, field="recorded_on")
     if home_score < 0 or away_score < 0:
         raise InputError("score_negative", "scores must not be negative")
@@ -60,8 +59,7 @@ def record_result(
 @atomic("record_event")
 def record_event(
     repo: Repository, fixture_id: int, *, team_id: int, event_type: str, minute: int,
-    actor: str, at: str, player_id: int | None = None, detail: str = "",
-) -> Row:
+    actor: str, at: str, player_id: int | None = None, detail: str = "", ) -> Row:
     fixture = repo.get("fixture", fixture_id)
     require_status(fixture, ("scheduled", "confirmed", "played"), "fixture_no_events",
         "fixture")
@@ -133,8 +131,7 @@ def void_result(
 @atomic("forfeit_fixture")
 def forfeit_fixture(
     repo: Repository, fixture_id: int, *, forfeiting_team_id: int,
-    recorded_on: str, actor: str, at: str, reason: str,
-) -> Row:
+    recorded_on: str, actor: str, at: str, reason: str, ) -> Row:
     require_reason(reason)
     parse_date(recorded_on, field="recorded_on")
     fixture = repo.get("fixture", fixture_id)

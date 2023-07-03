@@ -21,8 +21,7 @@ def record_payment(
     repo: Repository, *, received_on: str, amount_cents: int, actor: str, at: str,
     team_id: int | None = None, player_id: int | None = None,
     invoice_id: int | None = None, method: str = "bank-transfer",
-    reference: str = "",
-) -> dict[str, object]:
+    reference: str = "", ) -> dict[str, object]:
     """Record a payment and allocate FIFO (or to the named invoice)."""
     parse_date(received_on, field="received_on")
     if amount_cents <= 0:
@@ -53,8 +52,7 @@ def record_payment(
 @atomic("allocate_payment")
 def allocate_payment(
     repo: Repository, payment_id: int, *, actor: str, at: str, as_of: str,
-    invoice_id: int | None = None,
-) -> list[Row]:
+    invoice_id: int | None = None, ) -> list[Row]:
     parse_date(as_of, field="as_of")
     payment = repo.get("payment", payment_id)
     if payment["status"] in ("reversed", "refunded"):
@@ -114,8 +112,7 @@ def allocate_payment(
 @atomic("reverse_payment")
 def reverse_payment(
     repo: Repository, payment_id: int, *, actor: str, at: str, reason: str,
-    as_of: str,
-) -> Row:
+    as_of: str, ) -> Row:
     require_reason(reason)
     parse_date(as_of, field="as_of")
     payment = repo.get("payment", payment_id)
@@ -137,8 +134,7 @@ def reverse_payment(
 @atomic("issue_credit_note")
 def issue_credit_note(
     repo: Repository, invoice_id: int, *, amount_cents: int, issued_on: str,
-    reason: str, actor: str, at: str,
-) -> Row:
+    reason: str, actor: str, at: str, ) -> Row:
     require_reason(reason)
     parse_date(issued_on, field="issued_on")
     if amount_cents <= 0:

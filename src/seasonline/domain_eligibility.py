@@ -82,8 +82,7 @@ def eligibility_reasons(
 def register_player(
     repo: Repository, *, player_id: int, team_id: int, registered_on: str,
     actor: str, at: str, shirt_number: int | None = None,
-    consent_recorded: bool = False,
-) -> Row:
+    consent_recorded: bool = False, ) -> Row:
     on = parse_date(registered_on, field="registered_on")
     reasons = eligibility_reasons(repo, player_id=player_id, team_id=team_id, on=on)
     if reasons:
@@ -117,8 +116,7 @@ def register_player(
 @atomic("decide_registration")
 def decide_registration(
     repo: Repository, registration_id: int, *, approve: bool, actor: str, at: str,
-    reason: str = "",
-) -> Row:
+    reason: str = "", ) -> Row:
     row = repo.get("registration", registration_id)
     if row["status"] != "pending":
         raise RefusalError(

@@ -68,8 +68,7 @@ def assignment_conflicts(
 @atomic("assign_official")
 def assign_official(
     repo: Repository, *, fixture_id: int, official_id: int, assignment_role: str,
-    actor: str, at: str, fee_cents: int = 0, travel_km: int = 0,
-) -> Row:
+    actor: str, at: str, fee_cents: int = 0, travel_km: int = 0, ) -> Row:
     if fee_cents < 0 or travel_km < 0:
         raise InputError("assignment_negative", "fee and travel must not be negative")
     conflicts = assignment_conflicts(
@@ -92,8 +91,7 @@ def assign_official(
 @atomic("respond_assignment")
 def respond_assignment(
     repo: Repository, assignment_id: int, *, accept: bool, actor: str, at: str,
-    on: str, reason: str = "",
-) -> Row:
+    on: str, reason: str = "", ) -> Row:
     parse_date(on, field="on")
     assignment = repo.get("official-assignment", assignment_id)
     if assignment["status"] != "offered":
