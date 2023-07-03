@@ -25,8 +25,7 @@ def _window(starts_at: str, ends_at: str) -> tuple[int, int]:
 
 def booking_conflicts(
     repo: Repository, *, venue_id: int, pitch: int, booked_on: str,
-    starts_at: str, ends_at: str, exclude_booking_id: int | None = None,
-) -> list[str]:
+    starts_at: str, ends_at: str, exclude_booking_id: int | None = None, ) -> list[str]:
     """All reasons this pitch window is unavailable, empty when free."""
     parse_date(booked_on, field="booked_on")
     start, end = _window(starts_at, ends_at)
@@ -78,8 +77,7 @@ def booking_conflicts(
 def request_booking(
     repo: Repository, *, venue_id: int, booked_on: str, starts_at: str,
     ends_at: str, actor: str, at: str, pitch: int = 1, purpose: str = "",
-    cost_cents: int = 0, fixture_id: int | None = None,
-) -> Row:
+    cost_cents: int = 0, fixture_id: int | None = None, ) -> Row:
     parse_date(booked_on, field="booked_on")
     _window(starts_at, ends_at)
     if cost_cents < 0:

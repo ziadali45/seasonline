@@ -69,8 +69,7 @@ def send_communication(
 @atomic("request_transfer")
 def request_transfer(
     repo: Repository, *, player_id: int, to_team_id: int, requested_on: str,
-    actor: str, at: str, fee_cents: int = 0, reason: str = "",
-) -> Row:
+    actor: str, at: str, fee_cents: int = 0, reason: str = "", ) -> Row:
     parse_date(requested_on, field="requested_on")
     current = repo.store.query_one(
         "SELECT * FROM registrations WHERE player_id = ? AND status = 'approved'"
@@ -104,8 +103,7 @@ def request_transfer(
 @atomic("decide_transfer")
 def decide_transfer(
     repo: Repository, transfer_id: int, *, approve: bool, actor: str, at: str,
-    effective_on: str | None = None, reason: str = "",
-) -> dict[str, object]:
+    effective_on: str | None = None, reason: str = "", ) -> dict[str, object]:
     transfer = repo.get("transfer", transfer_id)
     require_status(transfer, ("requested", "approved"), "transfer_not_open", "transfer")
     if not approve:
@@ -146,8 +144,7 @@ def decide_transfer(
 @atomic("offer_waitlist_place")
 def offer_waitlist_place(
     repo: Repository, entry_id: int, *, offered_on: str, actor: str, at: str,
-    offer_days: int = 7, division_capacity: int | None = None,
-) -> Row:
+    offer_days: int = 7, division_capacity: int | None = None, ) -> Row:
     offered = parse_date(offered_on, field="offered_on")
     if offer_days <= 0:
         raise InputError("offer_days", "offer window must be positive")
@@ -171,8 +168,7 @@ def offer_waitlist_place(
 
 def respond_waitlist_offer(
     repo: Repository, entry_id: int, *, accept: bool, on: str, actor: str, at: str,
-    short_name: str = "",
-) -> dict[str, object]:
+    short_name: str = "", ) -> dict[str, object]:
     parse_date(on, field="on")
     expired = False
     with repo.store.transaction():

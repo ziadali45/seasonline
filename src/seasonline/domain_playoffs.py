@@ -38,8 +38,7 @@ def seed_order(size: int) -> list[int]:
 @atomic("create_bracket")
 def create_bracket(
     repo: Repository, *, division_id: int, name: str, seeds: int,
-    actor: str, at: str, legs: int = 1,
-) -> Row:
+    actor: str, at: str, legs: int = 1, ) -> Row:
     seed_order(seeds)  # validates power of two
     if legs not in (1, 2):
         raise InputError("bracket_legs", "legs must be 1 or 2")

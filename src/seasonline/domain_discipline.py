@@ -31,8 +31,7 @@ BAN_BY_OFFENCE = {
 def report_case(
     repo: Repository, *, offence: str, reported_on: str, actor: str, at: str,
     player_id: int | None = None, team_id: int | None = None,
-    fixture_id: int | None = None, description: str = "",
-) -> Row:
+    fixture_id: int | None = None, description: str = "", ) -> Row:
     parse_date(reported_on, field="reported_on")
     if player_id is None and team_id is None:
         raise InputError("case_subject", "a case needs a player or a team")
@@ -64,8 +63,7 @@ def charge_case(repo: Repository, case_id: int, *, actor: str, at: str,
 def decide_case(
     repo: Repository, case_id: int, *, actor: str, at: str, decided_on: str,
     matches_banned: int | None = None, fine_cents: int = 0,
-    points_deducted: int = 0, notes: str = "",
-) -> dict[str, object]:
+    points_deducted: int = 0, notes: str = "", ) -> dict[str, object]:
     """Decide a charged/hearing case; creates suspension and fine as needed."""
     parse_date(decided_on, field="decided_on")
     if fine_cents < 0 or points_deducted < 0:
@@ -126,8 +124,7 @@ def dismiss_case(repo: Repository, case_id: int, *, actor: str, at: str,
 @atomic("lodge_appeal")
 def lodge_appeal(
     repo: Repository, case_id: int, *, lodged_on: str, grounds: str,
-    actor: str, at: str, fee_cents: int = 0,
-) -> Row:
+    actor: str, at: str, fee_cents: int = 0, ) -> Row:
     parse_date(lodged_on, field="lodged_on")
     require_reason(grounds, code="grounds_required")
     case = repo.get("discipline-case", case_id)
@@ -151,8 +148,7 @@ def lodge_appeal(
 @atomic("decide_appeal")
 def decide_appeal(
     repo: Repository, appeal_id: int, *, uphold: bool, actor: str, at: str,
-    notes: str = "",
-) -> dict[str, object]:
+    notes: str = "", ) -> dict[str, object]:
     """Upholding lifts suspensions and waives fines from the case."""
     appeal = repo.get("appeal", appeal_id)
     require_status(appeal, ("lodged", "hearing"), "appeal_not_open", "appeal")
