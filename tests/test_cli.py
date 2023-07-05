@@ -242,3 +242,44 @@ def test_cli_operations_flow(
     assert _run(seeded, "transfer", "decide", "--transfer-id", "1",
                 "--effective-on", "2026-10-05") == 0
     assert "completed" in capsys.readouterr().out
+
+
+def test_metrics_serve_through_cli_run(
+    db: str, capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """metrics serve via cli.run: payload is computed per request from a
+    fresh store, and Ctrl-C stops cleanly with exit 0."""
+    from seasonline import cli as cli_module
+
+    captured: dict[str, object] = {}
+
+    class FakeServer:
+        server_address = ("127.0.0.1", 9464)
+
+        def serve_forever(self) -> None:
+            payload_fn = captured["payload_fn"]
+            captured["first"] = payload_fn()  # type: ignore[operator]
+            captured["second"] = payload_fn()  # type: ignore[operator]
+            raise KeyboardInterrupt
+
+        def shutdown(self) -> None:
+            captured["shutdown"] = True
+
+    def fake_serve(payload_fn: object, *, host: object = None,
+                   port: object = None) -> FakeServer:
+        captured.update(payload_fn=payload_fn, host=host, port=port)
+        return FakeServer()
+
+    assert _run(db, "init") == 0
+    assert _run(db, "seed-demo") == 0
+    capsys.readouterr()
+    monkeypatch.setattr(cli_module.observability, "serve_metrics", fake_serve)
+    assert _run(db, "metrics", "serve", "--port", "9464") == 0
+    out = capsys.readouterr().out
+    assert "serving /healthz and /metrics" in out and "stopped" in out
+    assert captured["port"] == 9464
+    first = captured["first"]
+    assert isinstance(first, dict) and first["status"] == "ok"
+    assert first["entities"]["team"] == 4 and first["entities"]["fixture"] >= 6
+    assert captured["second"] == first and captured["shutdown"] is True
