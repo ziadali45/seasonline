@@ -168,3 +168,5 @@ standing invariants: module size, no wall clock in domain code, no
 query-in-loop, no asserts or type-ignores in `src`, README catalogue drift,
 and a tracked tree free of notes, secrets and artifacts. Dependencies are
 locked in `uv.lock`; Dependabot watches uv, GitHub Actions and Docker.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for where code belongs, the
+invariants the suite enforces, and how tests and releases are written.
