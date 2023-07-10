@@ -86,3 +86,40 @@ def test_analytics_refuse_unknown_ids(repo: Repository) -> None:
         team_season_summary(repo, 1, season_id=999)
     with refused("not_found"):
         player_season_summary(repo, 999, season_id=1, as_of="2026-09-06")
+
+
+def test_division_summary_seeded(repo: Repository) -> None:
+    from seasonline.season_analytics import division_season_summary
+
+    _seeded(repo)
+    summary = division_season_summary(repo, 1, as_of="2026-09-06")
+    assert (summary["fixtures_total"], summary["fixtures_played"],
+            summary["fixtures_remaining"]) == (6, 2, 4)
+    assert summary["completion_basis_points"] == 3333
+    assert (summary["goals"], summary["draws"],
+            summary["attendance_total"]) == (5, 1, 500)
+    assert summary["goals_per_result_basis_points"] == 25000
+    assert (summary["active_teams"], summary["remaining_with_referee"],
+            summary["referee_coverage_basis_points"]) == (4, 0, 0)
+    later = division_season_summary(repo, 1, as_of="2026-10-01")
+    assert later["fixtures_overdue_unplayed"] == 4
+    assert later["fixtures_remaining"] == 0
+
+
+def test_venue_and_league_health_seeded(repo: Repository) -> None:
+    from seasonline.season_analytics import league_health, venue_season_summary
+
+    _seeded(repo)
+    venue = venue_season_summary(repo, 1, season_id=1)
+    assert (venue["fixtures"], venue["played"], venue["pitches_used"],
+            venue["match_days"]) == (6, 2, 2, 3)
+    assert venue["fixtures_per_match_day_basis_points"] == 20000
+    assert (venue["bookings"], venue["booking_income_cents"]) == (0, 0)
+    calm = league_health(repo, as_of="2026-09-06")
+    assert calm["backlog_items"] == 0 and calm["overdue_balance_cents"] == 0
+    stale = league_health(repo, as_of="2026-10-01")
+    assert (stale["overdue_invoices"], stale["overdue_balance_cents"]) == (4, 200000)
+    assert stale["overdue_unplayed_fixtures"] == 4
+    assert stale["backlog_items"] == 8
+    with refused("not_found"):
+        venue_season_summary(repo, 999, season_id=1)
