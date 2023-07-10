@@ -307,7 +307,7 @@ def league_health(repo: Repository, *, as_of: str) -> dict[str, object]:
           (SELECT COUNT(*) FROM fixtures
             WHERE status IN ('scheduled', 'confirmed')
               AND scheduled_on < ?) AS overdue_unplayed_fixtures""",
-        (as_of,) * 8)
+        (as_of,) * 7)
     tallies = {key: int(backlog.get(key) or 0) for key in (
         "overdue_invoices", "overdue_balance_cents", "expired_documents",
         "documents_expiring_30d", "overdue_tasks", "open_incidents",
