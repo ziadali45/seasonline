@@ -89,7 +89,7 @@ def test_analytics_refuse_unknown_ids(repo: Repository) -> None:
 
 
 def test_division_summary_seeded(repo: Repository) -> None:
-    from seasonline.season_analytics import division_season_summary
+    from seasonline.analytics_operations import division_season_summary
 
     _seeded(repo)
     summary = division_season_summary(repo, 1, as_of="2026-09-06")
@@ -107,7 +107,7 @@ def test_division_summary_seeded(repo: Repository) -> None:
 
 
 def test_venue_and_league_health_seeded(repo: Repository) -> None:
-    from seasonline.season_analytics import league_health, venue_season_summary
+    from seasonline.analytics_operations import league_health, venue_season_summary
 
     _seeded(repo)
     venue = venue_season_summary(repo, 1, season_id=1)
