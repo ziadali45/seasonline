@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from seasonline import (
+    analytics_operations,
     domain_bookings,
     domain_compliance,
     domain_discipline,
@@ -30,6 +31,7 @@ from seasonline import (
     domain_workflows,
     portability,
     reports,
+    season_analytics,
 )
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
@@ -225,6 +227,12 @@ HANDLERS: dict[str, Handler] = {
     "division_outcomes": bind("division_outcomes", domain_standings.season_outcomes),
     "official_statement": bind("official_statement", domain_officials.official_statement),
     "team_statement": bind("team_statement", domain_payments.team_statement),
+    "team_analytics": bind("team_analytics", season_analytics.team_season_summary),
+    "player_analytics": bind("player_analytics", season_analytics.player_season_summary),
+    "division_analytics": bind("division_analytics",
+                               analytics_operations.division_season_summary),
+    "venue_analytics": bind("venue_analytics", analytics_operations.venue_season_summary),
+    "league_health": bind("league_health", analytics_operations.league_health),
     "integrity_check": _integrity,
     "report_run": _report_run,
     "report_list": _report_list,
