@@ -88,3 +88,35 @@ bundle (per-row savepoints; partial import exits 1). `backup` writes a
 verified 0600 copy; `restore` refuses a backup whose audit chain does not
 verify. `audit verify` checks the chain in place. `health` reports store
 state; `metrics serve` exposes `/healthz` and `/metrics` on localhost.
+
+## Analytics and league health
+
+Five read verbs summarise a season without exporting raw tables:
+
+```sh
+seasonline team analytics --team-id 2 --season-id 1
+seasonline player analytics --player-id 7 --season-id 1 --as-of 2026-09-06
+seasonline division analytics --division-id 1 --as-of 2026-09-06
+seasonline venue analytics --venue-id 1 --season-id 1
+seasonline league health --as-of 2026-10-01
+```
+
+Team analytics combines playing record, clean sheets, home attendance,
+cards, discipline fines and points deducted, squad registration counts
+and the money picture (billed, paid, credited, balance, overdue invoices,
+collection rate in basis points). Player analytics covers goals, cards,
+active suspensions with ban matches remaining, medical-clearance expiry
+against the explicit `--as-of` date, and personal fee balance. Division
+analytics reports fixture completion, goals and attendance, disputed
+results, and what share of remaining fixtures already has a confirmed
+referee -- the number to watch the week before a round. Venue analytics
+shows hosting load per match day, pitches used and booking income inside
+the season window. League health is the Monday-morning backlog: overdue
+invoice count and balance, expired and soon-expiring documents, overdue
+tasks, open incidents and discipline cases, pending registrations and
+fixtures that should have been played by `--as-of`, with a single
+`backlog_items` total that excludes money and the 30-day document horizon
+so it counts work items, not cents. Every rate is basis points floored
+from exact counts that are returned alongside it; add `--json` for
+machine-readable output. Unknown team, player, division, venue or season
+ids refuse with exit code 1 instead of printing zeros.

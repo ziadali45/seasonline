@@ -74,3 +74,49 @@ notes, secrets or artifacts), module size (p90 ≤ 260 nonblank lines, max
 500), zero `assert`/`type: ignore` in src, wall-clock ban outside the CLI
 layer, N+1 query-in-loop AST, role/handler registry completeness, spec
 sanity, and README/commands catalogue drift against the live registries.
+
+## Declarative CLI binding
+
+Domain verbs are declared once in `cli_registry.py`; the handler key
+derives from the verb name (`fixture schedule` -> `fixture_schedule`), so
+the registry, command index and role gates cannot drift apart.
+`cli_handlers.bind` adapts a domain function to a handler by parameter
+name: `repo`, `actor` and `at` are injected, money flags map through one
+alias table (`--fine` -> `fine_cents`), a missing optional argument falls
+back to the parameter default, and a falsy argument falls back only when
+the default is a meaningful non-empty value (pitch, limit, legs) -- never
+for booleans or a zero warning horizon. A binding audit test checks every
+bound parameter against the declared flags of its verb, so renaming a flag
+or a parameter fails CI instead of silently mis-binding. The few handlers
+that wrap results (`player eligibility`, `fixture conflicts`,
+`suspension refresh`, `player banned`) stay hand-written and named.
+
+## Transaction boundaries
+
+A domain write is decorated with `@atomic("action_name")` from
+`repository.py`: validation reads and writes run inside one
+`BEGIN IMMEDIATE` transaction, so check-then-write cannot race another
+writer, and nested atomic calls join the outer transaction. The action
+name is registered in `ATOMIC_ACTIONS`; a guard test asserts every
+declared action is registered exactly once and that the only remaining
+explicit `with repo.store.transaction()` blocks are the per-row sweeps
+(document refresh, suspension refresh, late fees, round-robin generation,
+bundle import), the deliberate waitlist-expiry commit, and the repository
+primitives themselves. Sweeps give each row its own boundary so one bad
+row cannot roll back a whole batch; the waitlist expiry commits before
+raising because the expiry is a fact that must persist.
+
+## Planning engines and analytics
+
+Pure engines (`*_plan.py`, `*_planning.py`, `*_rules.py`, `*_tariff.py`,
+`*_aggregate.py`, `*_projection.py`) hold scheduling, eligibility,
+discipline, playoff, fee, officials and matchday arithmetic as functions
+of explicit inputs and dates: no database, no wall clock, exact integer
+cents and basis points, typed refusals instead of silent clamping. Domain
+modules and CLI verbs adapt live rows into engine inputs, which keeps the
+arithmetic property-testable in isolation. `season_analytics.py` and
+`analytics_operations.py` are the read side: set-based aggregate queries
+for team, player, division, venue and league-wide summaries, returning
+raw counts beside every basis-point rate so a rate is never read without
+its denominator. Unknown ids refuse with `not_found` rather than
+returning a plausible zero row.
