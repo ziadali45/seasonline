@@ -45,13 +45,14 @@ it silently.
 1. **Set up** — `league add`, `season add`, `division add`, `venue add`,
    `team add`. A division carries its scoring rules (points for a win/draw,
    forfeit score, promotion/relegation places) and roster limits.
-2. **Register players** — `player add`, then `registration submit` /
-   `approve`. Approval checks the registration window, age band on the
+2. **Register players** — `player add`, then `player register` and
+   `registration decide`. Approval checks the registration window, age band on the
    season start date, roster maximum, shirt-number uniqueness, youth
    consent, and that the player is not already approved for another team in
    the same season or serving a suspension.
-3. **Schedule fixtures** — `fixture generate` builds a single or double
-   round-robin (circle method, byes for odd team counts) all-or-nothing;
+3. **Schedule fixtures** — `division round-robin` builds a single or double
+   round-robin (circle method, byes for odd team counts) all-or-nothing,
+   and `fixture schedule` adds one fixture with the same checks;
    `fixture conflicts` reports venue, team and rest-day clashes before you
    commit. Postponement, rescheduling and cancellation are explicit verbs
    with reasons.
@@ -72,10 +73,10 @@ it silently.
    default bans by offence, fines and points deductions; suspensions are
    served by played fixtures (`suspension refresh`); an upheld appeal lifts
    the ban, waives the fine and zeroes the deduction.
-8. **Playoffs** — `playoff seed` folds the final table into a bracket
-   (1v8, 4v5, ...), winners advance, and the champion is only named once
-   the final is played.
-9. **Money** — `fee generate` issues team or player invoices in exact
+8. **Playoffs** — `bracket create` declares the bracket, `bracket seed`
+   folds the live table into it (1v8, 4v5, ...), `bracket winner` advances
+   winners slot by slot, and `bracket show` renders the rounds.
+9. **Money** — `fees generate` / `fees generate-players` issue invoices in exact
    instalments (no cent created or destroyed), `payment record` allocates
    FIFO or to a named invoice, reversals and credit notes are capped at the
    balance, late fees accrue monthly and idempotently, and `team statement`
@@ -86,13 +87,18 @@ it silently.
     transfers as one atomic move, waitlist offers with expiry, awards, kit
     stock, incidents and tasks.
 
-`report run <name>` runs one of the declared reports through a single
-engine; `integrity run` checks cross-entity invariants (orphans, negative
-balances, unserved suspensions, stale offers) and exits `1` when any check
-finds rows. `export` / `import` move a whole database as a versioned JSON
-bundle with per-row savepoints and honest partial reporting; `backup`,
-`verify` and `restore` are audit-chain gated. Database, backup and export
-files are written `0600`.
+11. **Analytics** — `team analytics`, `player analytics`,
+    `division analytics`, `venue analytics` and `league health` summarise
+    playing, discipline, money, coverage and operational backlog with exact
+    counts beside every basis-point rate.
+
+`report run --name <report>` runs one of the declared reports through a
+single engine; `integrity check` verifies cross-entity invariants
+(orphans, negative balances, unserved suspensions, stale offers) and exits
+`1` when any check finds rows. `export` / `import` move a whole database
+as a versioned JSON bundle with per-row savepoints and honest partial
+reporting; `backup`, `audit verify` and `restore` are audit-chain gated.
+Database, backup and export files are written `0600`.
 
 ## Observability
 
