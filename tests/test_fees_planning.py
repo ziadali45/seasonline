@@ -1,0 +1,144 @@
+"""Exact-cent tests for instalment plans, late fees, waivers, forecasts."""
+
+from collections.abc import Callable
+from datetime import date
+
+import pytest
+
+from seasonline.errors import InputError
+from seasonline.fees_planning import (
+    instalment_plan,
+    late_fee,
+    team_fee_forecast,
+    waiver_application,
+)
+from tests.factories import refused
+
+TIERS = [(1, 100), (31, 250), (61, 500)]
+
+
+def test_monthly_plan_anchors_month_end_and_splits_exactly() -> None:
+    plan = instalment_plan(10001, 3, date(2026, 1, 31))
+    assert [(p.instalment_number, p.due_date, p.amount_cents) for p in plan] == [
+        (1, date(2026, 1, 31), 3334), (2, date(2026, 2, 28), 3334),
+        (3, date(2026, 3, 31), 3333)]
+    assert sum(p.amount_cents for p in plan) == 10001
+
+
+def test_monthly_plan_leap_year_february() -> None:
+    leap = instalment_plan(300, 3, date(2024, 1, 31))
+    assert [p.due_date for p in leap] == [date(2024, 1, 31), date(2024, 2, 29),
+                                          date(2024, 3, 31)]
+
+
+def test_first_instalment_uplift_loads_deposit_up_front() -> None:
+    plan = instalment_plan(10000, 4, date(2026, 1, 31), first_uplift_cents=1000)
+    assert [p.amount_cents for p in plan] == [3500, 2167, 2167, 2166]
+    assert [p.due_date for p in plan] == [date(2026, 1, 31), date(2026, 2, 28),
+                                          date(2026, 3, 31), date(2026, 4, 30)]
+    assert sum(p.amount_cents for p in plan) == 10000
+
+
+def test_weekly_plan_and_single_instalment() -> None:
+    weekly = instalment_plan(999, 3, date(2026, 2, 27), cadence="weekly")
+    assert [(p.due_date, p.amount_cents) for p in weekly] == [
+        (date(2026, 2, 27), 333), (date(2026, 3, 6), 333), (date(2026, 3, 13), 333)]
+    single = instalment_plan(12345, 1, date(2026, 5, 1))
+    assert [(p.instalment_number, p.amount_cents) for p in single] == [(1, 12345)]
+
+
+def test_late_fee_tier_selection_and_boundaries() -> None:
+    assert late_fee(20000, 0, tiers=TIERS, flat_fee_cents=500).fee_cents == 0
+    day30 = late_fee(20000, 30, tiers=TIERS, flat_fee_cents=500)
+    assert (day30.fee_cents, day30.applied_basis_points) == (700, 100)
+    day31 = late_fee(20000, 31, tiers=TIERS, flat_fee_cents=500)
+    assert (day31.fee_cents, day31.applied_basis_points, day31.capped) == (1000, 250, False)
+    day61 = late_fee(20000, 61, tiers=TIERS, flat_fee_cents=500)
+    assert (day61.fee_cents, day61.applied_basis_points) == (1500, 500)
+
+
+def test_late_fee_flat_only_below_first_tier_and_cap() -> None:
+    flat_only = late_fee(20000, 5, tiers=[(10, 100)], flat_fee_cents=300)
+    assert (flat_only.fee_cents, flat_only.applied_basis_points) == (300, 0)
+    capped = late_fee(20000, 90, tiers=TIERS, flat_fee_cents=500, cap_cents=1200)
+    assert (capped.fee_cents, capped.capped, capped.flat_fee_cents) == (1200, True, 500)
+    at_cap = late_fee(20000, 90, tiers=TIERS, flat_fee_cents=500, cap_cents=1500)
+    assert (at_cap.fee_cents, at_cap.capped) == (1500, False)
+    floored = late_fee(9999, 40, tiers=[(1, 333)])
+    assert floored.fee_cents == 332
+
+
+def test_waiver_percentage_floors_exactly() -> None:
+    result = waiver_application(10001, 2500)
+    assert (result.waiver_cents, result.payable_cents) == (2500, 7501)
+    assert (result.scholarship_applied_cents, result.waiver_capped) == (0, False)
+    full = waiver_application(7777, 10000)
+    assert (full.waiver_cents, full.payable_cents) == (7777, 0)
+
+
+def test_waiver_cap_then_scholarship_order() -> None:
+    result = waiver_application(20000, 5000, cap_cents=6000, scholarship_cents=4000)
+    assert (result.waiver_cents, result.waiver_capped) == (6000, True)
+    assert (result.scholarship_applied_cents, result.payable_cents) == (4000, 10000)
+    loose_cap = waiver_application(20000, 1000, cap_cents=9000, scholarship_cents=18000)
+    assert (loose_cap.waiver_cents, loose_cap.waiver_capped, loose_cap.payable_cents) == (
+        2000, False, 0)
+
+
+def test_team_forecast_sibling_discounts_and_fixed_fee() -> None:
+    forecast = team_fee_forecast(18, 12000, sibling_groups=[2, 3],
+                                 sibling_discount_basis_points=2500,
+                                 fixed_fee_cents=5000, instalments=4)
+    assert forecast.gross_cents == 216000
+    assert forecast.sibling_discount_cents == 9000
+    assert (forecast.fixed_fee_cents, forecast.forecast_total_cents) == (5000, 212000)
+    assert forecast.per_instalment_cents == (53000, 53000, 53000, 53000)
+
+
+def test_team_forecast_discount_floors_per_player() -> None:
+    forecast = team_fee_forecast(11, 9999, sibling_groups=[2],
+                                 sibling_discount_basis_points=3333, instalments=3)
+    assert (forecast.gross_cents, forecast.sibling_discount_cents) == (109989, 3332)
+    assert forecast.forecast_total_cents == 106657
+    assert forecast.per_instalment_cents == (35553, 35552, 35552)
+    plain = team_fee_forecast(5, 1000)
+    assert (plain.forecast_total_cents, plain.per_instalment_cents) == (5000, (5000,))
+    free_siblings = team_fee_forecast(3, 4000, sibling_groups=[3],
+                                      sibling_discount_basis_points=10000)
+    assert (free_siblings.sibling_discount_cents, free_siblings.forecast_total_cents) == (
+        8000, 4000)
+
+
+@pytest.mark.parametrize(("error_code", "attempt"), [
+    ("plan_total", lambda: instalment_plan(0, 3, date(2026, 1, 1))),
+    ("plan_count", lambda: instalment_plan(1000, 0, date(2026, 1, 1))),
+    ("plan_cadence", lambda: instalment_plan(1000, 3, date(2026, 1, 1), cadence="daily")),
+    ("plan_uplift", lambda: instalment_plan(1000, 3, date(2026, 1, 1),
+                                            first_uplift_cents=-1)),
+    ("plan_uplift_too_large", lambda: instalment_plan(1000, 2, date(2026, 1, 1),
+                                                      first_uplift_cents=500)),
+    ("plan_uplift_single", lambda: instalment_plan(1000, 1, date(2026, 1, 1),
+                                                   first_uplift_cents=1)),
+    ("late_principal", lambda: late_fee(-1, 5, tiers=TIERS)),
+    ("late_days", lambda: late_fee(1000, -1, tiers=TIERS)),
+    ("late_flat", lambda: late_fee(1000, 5, tiers=TIERS, flat_fee_cents=-1)),
+    ("late_cap", lambda: late_fee(1000, 5, tiers=TIERS, cap_cents=-1)),
+    ("late_tiers", lambda: late_fee(1000, 5, tiers=[(31, 100), (1, 50)])),
+    ("late_tier_bp", lambda: late_fee(1000, 5, tiers=[(1, 10001)])),
+    ("waiver_fee", lambda: waiver_application(-100, 1000)),
+    ("waiver_bp", lambda: waiver_application(1000, 10001)),
+    ("waiver_cap", lambda: waiver_application(1000, 1000, cap_cents=-1)),
+    ("waiver_scholarship", lambda: waiver_application(1000, 0, scholarship_cents=-1)),
+    ("waiver_over_applied", lambda: waiver_application(1000, 5000, scholarship_cents=501)),
+    ("forecast_roster", lambda: team_fee_forecast(0, 1000)),
+    ("forecast_per_player", lambda: team_fee_forecast(5, -1)),
+    ("forecast_fixed", lambda: team_fee_forecast(5, 1000, fixed_fee_cents=-1)),
+    ("forecast_discount_bp", lambda: team_fee_forecast(
+        5, 1000, sibling_discount_basis_points=10001)),
+    ("forecast_sibling_group", lambda: team_fee_forecast(5, 1000, sibling_groups=[1])),
+    ("forecast_siblings_exceed_roster", lambda: team_fee_forecast(
+        3, 1000, sibling_groups=[2, 2])),
+    ("forecast_instalments", lambda: team_fee_forecast(5, 1000, instalments=0))])
+def test_planning_refusal_codes(error_code: str, attempt: Callable[[], object]) -> None:
+    with refused(error_code, InputError):
+        attempt()
