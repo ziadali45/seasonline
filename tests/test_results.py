@@ -150,3 +150,24 @@ def test_match_event_requires_registered_player(repo: Repository, setup: dict) -
             team_id=int(setup["teams"][1]["id"]) + 999,
             event_type="goal", minute=40, actor=ACTOR, at=AT,
         )
+
+
+def test_disputed_result_still_counts_in_table_and_form(
+        repo: Repository, setup: dict) -> None:
+    fixture = make_fixture(repo, setup)
+    result = domain_results.record_result(
+        repo, int(fixture["id"]), home_score=3, away_score=1,
+        recorded_on="2026-09-05", actor=ACTOR, at=AT,
+    )
+    domain_results.dispute_result(
+        repo, int(result["id"]), actor=ACTOR, at=AT, reason="away goal disputed"
+    )
+    table = domain_standings.standings(
+        repo, int(setup["division"]["id"]), as_of="2026-09-06"
+    )
+    assert table[0]["team"] == "Alpha" and table[0]["points"] == 3
+    assert table[0]["played"] == 1 and table[1]["played"] == 1
+    form = domain_standings.team_form(
+        repo, int(setup["teams"][0]["id"]), as_of="2026-09-06"
+    )
+    assert len(form) == 1 and form[0]["scored"] == 3
