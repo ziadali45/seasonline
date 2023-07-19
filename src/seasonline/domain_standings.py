@@ -183,7 +183,7 @@ def standings(repo: Repository, division_id: int, *, as_of: str) -> list[dict[st
     result_rows = repo.store.query(
         "SELECT f.home_team_id, f.away_team_id, r.home_score, r.away_score"
         " FROM results r JOIN fixtures f ON f.id = r.fixture_id"
-        " WHERE f.division_id = ? AND r.status IN ('recorded','verified')"
+        " WHERE f.division_id = ? AND r.status != 'void'"
         " AND f.scheduled_on <= ? ORDER BY f.scheduled_on, f.kickoff_at, f.id",
         (division_id, as_of),
     )
@@ -245,7 +245,7 @@ def team_form(repo: Repository, team_id: int, *, as_of: str, limit: int = 5) -> 
         " CASE WHEN f.home_team_id = ? THEN r.away_score ELSE r.home_score END AS conceded"
         " FROM fixtures f JOIN results r ON r.fixture_id = f.id"
         " WHERE (f.home_team_id = ? OR f.away_team_id = ?)"
-        " AND r.status IN ('recorded','verified') AND f.scheduled_on <= ?"
+        " AND r.status != 'void' AND f.scheduled_on <= ?"
         " ORDER BY f.scheduled_on DESC, f.id DESC LIMIT ?",
         (team_id, team_id, team_id, team_id, team_id, as_of, limit),
     )
