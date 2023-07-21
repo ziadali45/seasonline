@@ -283,3 +283,21 @@ def test_metrics_serve_through_cli_run(
     assert isinstance(first, dict) and first["status"] == "ok"
     assert first["entities"]["team"] == 4 and first["entities"]["fixture"] >= 6
     assert captured["second"] == first and captured["shutdown"] is True
+
+
+def test_integrity_reconcile_verb_reports_then_repairs(
+        db: str, capsys: pytest.CaptureFixture[str]) -> None:
+    assert _run(db, "init") == 0
+    assert _run(db, "seed-demo") == 0
+    capsys.readouterr()
+    assert _run(db, "integrity", "reconcile", role="operator") == 1
+    capsys.readouterr()
+    assert _run(db, "--json", "integrity", "reconcile") == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["drift_rows"] > 0 and report["by_entity"]["venue"] == 1
+    assert _run(db, "--json", "integrity", "reconcile", "--repair") == 0
+    repaired = json.loads(capsys.readouterr().out)
+    assert repaired["repaired"] == report["drift_rows"]
+    assert repaired["remaining_drift"] == 0
+    assert _run(db, "--json", "integrity", "reconcile") == 0
+    assert json.loads(capsys.readouterr().out)["drift_rows"] == 0
