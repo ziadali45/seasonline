@@ -30,6 +30,7 @@ from seasonline import (
     domain_standings,
     domain_workflows,
     portability,
+    reconciliation,
     reports,
     season_analytics,
 )
@@ -147,6 +148,13 @@ def _player_banned(repo: Repository, a: dict[str, Any], actor: str, at: str) -> 
     return {"banned": suspension is not None, "suspension": suspension}
 
 
+def _integrity_reconcile(repo: Repository, a: dict[str, Any], actor: str,
+                         at: str) -> Any:
+    if a.get("repair"):
+        return reconciliation.repair_derived(repo, actor=actor, at=at)
+    return reconciliation.drift_summary(repo)
+
+
 def _report_list(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
     return [{"report": report.name, "description": report.description,
              "params": ", ".join(report.params)} for report in reports.REPORTS]
@@ -233,6 +241,7 @@ HANDLERS: dict[str, Handler] = {
                                analytics_operations.division_season_summary),
     "venue_analytics": bind("venue_analytics", analytics_operations.venue_season_summary),
     "league_health": bind("league_health", analytics_operations.league_health),
+    "integrity_reconcile": _integrity_reconcile,
     "integrity_check": _integrity,
     "report_run": _report_run,
     "report_list": _report_list,

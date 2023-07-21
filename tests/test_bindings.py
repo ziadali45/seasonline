@@ -27,7 +27,8 @@ def test_every_bound_parameter_is_a_declared_flag() -> None:
 
 def test_bound_handlers_cover_domain_verbs() -> None:
     special = {"player_eligibility", "fixture_conflicts", "suspension_refresh",
-               "player_banned", "integrity_check", "report_run", "report_list"}
+               "player_banned", "integrity_check", "integrity_reconcile",
+               "report_run", "report_list"}
     declared = {verb.handler for verb in DOMAIN_VERBS if verb.handler}
     assert declared == set(BOUND) | special
     assert declared <= set(HANDLERS)
