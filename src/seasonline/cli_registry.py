@@ -260,6 +260,8 @@ DOMAIN_VERBS: tuple[Verb, ...] = (
          args=(req("venue_id", "int"), req("season_id", "int"))),
     D("league health", "Operational backlog across the league",
          args=(req("as_of", "date"),)),
+    D("integrity reconcile", "Derived-total drift report, optional repair",
+         role="supervisor", args=(A("repair", "bool"),)),
     D("integrity check", "Run all integrity checks",
          ),
     D("report run", "Run a declared report by name",
