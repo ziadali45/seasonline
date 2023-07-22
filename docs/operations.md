@@ -120,3 +120,32 @@ so it counts work items, not cents. Every rate is basis points floored
 from exact counts that are returned alongside it; add `--json` for
 machine-readable output. Unknown team, player, division, venue or season
 ids refuse with exit code 1 instead of printing zeros.
+
+## Reconciling derived totals
+
+Derived columns (team points and registered players, season fixture
+counts, venue fixtures hosted, player career goals and cards, invoice and
+payment totals, fixture scores) are recomputed from their source rows by
+`integrity reconcile`. The default run only reports: one row per drifted
+total with stored value, recomputed value and delta, grouped by entity.
+Totals with no definable source -- sponsor invoiced amounts (no
+invoice-to-sponsor link), official assessment counts and communication
+recipient counts (snapshots taken at decision/send time), suspension
+matches served (refreshed by `suspension refresh`), and credit-note
+applied amounts (capped by the balance at apply time) -- are listed as
+unreconciled in the report rather than silently skipped.
+
+```sh
+seasonline --role supervisor integrity reconcile
+seasonline --role supervisor integrity reconcile --repair
+```
+
+`--repair` writes exactly the reported rows in one transaction and records
+a single `reconcile` audit entry naming the entities touched; a second run
+then reports zero drift. Run the report after imports, restores or manual
+database work, and repair only when the recomputed values are the ones you
+trust -- repair never invents source rows, it only rewrites totals.
+Fixture scores reconcile to the live result, so a stale score left by a
+voided result is cleared back to null. Team points reconcile to the
+standings definition: season scoring over live results (disputed results
+count until voided) minus decided points deductions.
