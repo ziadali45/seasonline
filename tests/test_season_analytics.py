@@ -121,5 +121,7 @@ def test_venue_and_league_health_seeded(repo: Repository) -> None:
     assert (stale["overdue_invoices"], stale["overdue_balance_cents"]) == (4, 200000)
     assert stale["overdue_unplayed_fixtures"] == 4
     assert stale["backlog_items"] == 8
+    assert stale["audit_rows"] > 100 and stale["audit_actors"] == 1
+    assert stale["last_audit_at"] == AT
     with refused("not_found"):
         venue_season_summary(repo, 999, season_id=1)

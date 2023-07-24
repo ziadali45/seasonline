@@ -141,14 +141,19 @@ def league_health(repo: Repository, *, as_of: str) -> dict[str, object]:
             AS pending_registrations,
           (SELECT COUNT(*) FROM fixtures
             WHERE status IN ('scheduled', 'confirmed')
-              AND scheduled_on < ?) AS overdue_unplayed_fixtures""",
+              AND scheduled_on < ?) AS overdue_unplayed_fixtures,
+          (SELECT COUNT(*) FROM audit_log) AS audit_rows,
+          (SELECT COUNT(DISTINCT actor) FROM audit_log) AS audit_actors,
+          (SELECT MAX(at) FROM audit_log) AS last_audit_at""",
         (as_of,) * 7)
     tallies = {key: int(backlog.get(key) or 0) for key in (
         "overdue_invoices", "overdue_balance_cents", "expired_documents",
         "documents_expiring_30d", "overdue_tasks", "open_incidents",
         "open_discipline_cases", "pending_registrations",
-        "overdue_unplayed_fixtures")}
+        "overdue_unplayed_fixtures", "audit_rows", "audit_actors")}
     backlog_items = sum(
         value for key, value in tallies.items()
-        if key not in ("overdue_balance_cents", "documents_expiring_30d"))
-    return {**tallies, "as_of": as_of, "backlog_items": backlog_items}
+        if key not in ("overdue_balance_cents", "documents_expiring_30d",
+                       "audit_rows", "audit_actors"))
+    return {**tallies, "as_of": as_of, "backlog_items": backlog_items,
+            "last_audit_at": backlog.get("last_audit_at")}
