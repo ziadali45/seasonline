@@ -44,7 +44,7 @@ def test_split_cents_exact_remainder() -> None:
 
 
 def test_split_cents_refuses_zero_parts() -> None:
-    with pytest.raises(InputError):
+    with refused("split_parts", InputError):
         split_cents(100, 0)
 
 
@@ -52,7 +52,7 @@ def test_percent_cents_floors_toward_zero() -> None:
     assert percent_cents(10000, 250) == 250
     assert percent_cents(999, 333) == 33
     assert percent_cents(-999, 333) == -33
-    with pytest.raises(InputError):
+    with refused("percent_negative", InputError):
         percent_cents(100, -1)
 
 
@@ -66,7 +66,7 @@ def test_allocate_cents_largest_remainder() -> None:
 
 @pytest.mark.parametrize("weights", [[], [0, 0], [1, -1]])
 def test_allocate_cents_refuses(weights: list[int]) -> None:
-    with pytest.raises(InputError):
+    with refused("allocate_weights", InputError):
         allocate_cents(100, weights)
 
 
@@ -80,12 +80,18 @@ def test_parse_cents_exact_values(text: str, cents: int) -> None:
     assert parse_cents(format_cents(cents)) == cents
 
 
-@pytest.mark.parametrize("text", [
-    "", " ", "abc", "1,000.00", "$5.00", "5.005", "5.", ".5", "1e3",
-    "NaN", "inf", "-inf", "5.00.1", "--5", "5 dollars",
+@pytest.mark.parametrize(("text", "code"), [
+    ("", "amount_blank"), (" ", "amount_blank"),
+    ("abc", "amount_format"), ("1,000.00", "amount_format"),
+    ("$5.00", "amount_format"), ("5.005", "amount_fractional_cents"),
+    ("5.", "amount_format"), (".5", "amount_format"),
+    ("1e3", "amount_format"), ("NaN", "amount_format"),
+    ("inf", "amount_format"), ("-inf", "amount_format"),
+    ("5.00.1", "amount_format"), ("--5", "amount_format"),
+    ("5 dollars", "amount_format"),
 ])
-def test_parse_cents_refuses_inexact_or_decorated(text: str) -> None:
-    with pytest.raises(InputError):
+def test_parse_cents_refuses_inexact_or_decorated(text: str, code: str) -> None:
+    with refused(code, InputError):
         parse_cents(text)
 
 
@@ -104,5 +110,3 @@ def test_split_cents_always_sums_to_total() -> None:
             assert len(shares) == parts
             assert sum(shares) == total
             assert max(shares) - min(shares) <= 1
-    with pytest.raises(InputError):
-        split_cents(100, 0)

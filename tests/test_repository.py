@@ -1,6 +1,4 @@
-import pytest
-
-from seasonline.errors import InputError, RefusalError
+from seasonline.errors import InputError
 from seasonline.repository import Repository
 from tests.factories import ACTOR, AT, league_setup, make_league, make_team, refused
 
@@ -14,30 +12,26 @@ def test_create_get_list_round_trip(repo: Repository) -> None:
 
 
 def test_unknown_and_derived_fields_refused(repo: Repository, setup: dict) -> None:
-    with pytest.raises(InputError) as unknown:
+    with refused("unknown_field", InputError):
         repo.create("league", {"name": "X", "code": "X", "nope": 1},
                     actor=ACTOR, at=AT)
-    assert unknown.value.code == "unknown_field"
     team = setup["teams"][0]
-    with pytest.raises(InputError) as derived:
+    with refused("derived_field", InputError):
         repo.update("team", int(team["id"]), {"points": 99}, actor=ACTOR, at=AT)
-    assert derived.value.code == "derived_field"
 
 
 def test_required_choice_range_and_ref_validation(repo: Repository) -> None:
-    with pytest.raises(InputError):
+    with refused("field_required", InputError):
         repo.create("league", {"code": "X"}, actor=ACTOR, at=AT)
-    with pytest.raises(InputError) as choice:
+    with refused("field_choice", InputError):
         repo.create("league", {"name": "X", "code": "X", "sport": "curling"},
                     actor=ACTOR, at=AT)
-    assert choice.value.code == "field_choice"
-    with pytest.raises(RefusalError) as ref:
+    with refused("reference_missing"):
         repo.create("season", {
             "league_id": 999, "name": "S", "starts_on": "2026-09-01",
             "ends_on": "2027-05-01", "registration_opens_on": "2026-07-01",
             "registration_closes_on": "2026-08-01",
         }, actor=ACTOR, at=AT)
-    assert ref.value.code == "reference_missing"
 
 
 def test_unique_violation_is_typed(repo: Repository) -> None:
@@ -51,7 +45,7 @@ def test_transition_lifecycle_and_domain_managed(repo: Repository) -> None:
     updated = repo.transition("league", int(league["id"]), "suspended",
                               actor=ACTOR, at=AT)
     assert updated["status"] == "suspended"
-    with pytest.raises(RefusalError):
+    with refused("transition_same"):
         repo.transition("league", int(league["id"]), "suspended", actor=ACTOR, at=AT)
     setup = league_setup(repo, ("Gamma", "Delta"))
     division = setup["division"]
@@ -60,9 +54,8 @@ def test_transition_lifecycle_and_domain_managed(repo: Repository) -> None:
         "away_team_id": setup["teams"][1]["id"], "round_number": 1,
         "scheduled_on": "2026-09-05", "kickoff_at": "15:00",
     }, actor=ACTOR, at=AT, status="scheduled")
-    with pytest.raises(RefusalError) as managed:
+    with refused("domain_managed_transition"):
         repo.transition("fixture", int(fixture["id"]), "played", actor=ACTOR, at=AT)
-    assert managed.value.code == "domain_managed_transition"
 
 
 def test_list_filters_allowlisted(repo: Repository) -> None:
@@ -71,9 +64,9 @@ def test_list_filters_allowlisted(repo: Repository) -> None:
     rows = repo.list_rows("team", filters={"division_id": division_id,
                                            "name__gt": "Alpha"}, order_by="name")
     assert [row["name"] for row in rows] == ["Beta", "Gamma"]
-    with pytest.raises(InputError):
+    with refused("filter_unknown", InputError):
         repo.list_rows("team", filters={"name; DROP TABLE teams": "x"})
-    with pytest.raises(InputError):
+    with refused("order_unknown", InputError):
         repo.list_rows("team", order_by="name; DROP TABLE teams")
 
 
@@ -146,9 +139,9 @@ def test_list_filters_order_and_limit(repo: Repository) -> None:
     assert [row["name"] for row in rows] == ["Alpha", "Bravo", "Charlie"]
     limited = repo.list_rows("team", order_by="name", limit=2)
     assert [row["name"] for row in limited] == ["Alpha", "Bravo"]
-    with pytest.raises(InputError):
+    with refused("filter_unknown", InputError):
         repo.list_rows("team", filters={"bogus": 1})
-    with pytest.raises(InputError):
+    with refused("order_unknown", InputError):
         repo.list_rows("team", order_by="name; DROP TABLE teams")
     assert repo.count("team") == 3
     assert repo.count("team", status="active") == 3
