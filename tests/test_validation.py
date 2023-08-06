@@ -1,5 +1,3 @@
-import pytest
-
 from seasonline.errors import InputError
 from seasonline.specs import F, choice, entity, req
 from seasonline.validation import coerce_value, validate_payload, validate_status
@@ -37,7 +35,7 @@ def test_int_and_range_rules() -> None:
         coerce_value(tier, "three")
     with refused("field_range", InputError):
         coerce_value(tier, 11)
-    with pytest.raises(InputError):
+    with refused("field_range", InputError):
         coerce_value(tier, 0)
 
 
@@ -45,24 +43,24 @@ def test_cents_exactness() -> None:
     amount = req("amount_cents", "cents", minimum=0)
     assert coerce_value(amount, "12.34") == 1234
     assert coerce_value(amount, 1234) == 1234
-    with pytest.raises(InputError):
+    with refused("amount_fractional_cents", InputError):
         coerce_value(amount, "12.345")  # fractional cent refused
     with refused("field_cents", InputError):
         coerce_value(amount, 12.34)
-    with pytest.raises(InputError):
+    with refused("field_range", InputError):
         coerce_value(amount, -1)
 
 
 def test_date_and_time_normalised() -> None:
     day = req("starts_on", "date")
     assert coerce_value(day, "2026-09-05") == "2026-09-05"
-    with pytest.raises(InputError):
+    with refused("date_invalid", InputError):
         coerce_value(day, "2026-02-30")
-    with pytest.raises(InputError):
+    with refused("date_format", InputError):
         coerce_value(day, "05/09/2026")
     kickoff = req("kickoff_at", "time")
     assert coerce_value(kickoff, "15:00") == "15:00"
-    with pytest.raises(InputError):
+    with refused("time_invalid", InputError):
         coerce_value(kickoff, "25:00")
 
 

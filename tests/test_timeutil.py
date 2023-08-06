@@ -11,31 +11,52 @@ from seasonline.timeutil import (
     parse_date,
     parse_time,
 )
+from tests.factories import refused
 
 
-def test_parse_date_strict() -> None:
+@pytest.mark.parametrize(("bad", "code"), [
+    ("2026-9-5", "date_format"), ("05/09/2026", "date_format"),
+    ("05-09-2026", "date_format"), ("2026/09/05", "date_format"),
+    ("20260905", "date_format"), ("", "date_format"),
+    ("tomorrow", "date_format"), ("2026-02-30", "date_invalid"),
+    ("2026-13-01", "date_invalid"),
+])
+def test_parse_date_refuses_non_iso_and_impossible(bad: str, code: str) -> None:
     assert parse_date("2026-09-05") == date(2026, 9, 5)
-    for bad in ("2026-9-5", "05/09/2026", "2026-02-30", "", "20260905"):
-        with pytest.raises(InputError):
-            parse_date(bad)
+    with refused(code, InputError):
+        parse_date(bad)
 
 
-def test_parse_time_strict() -> None:
+@pytest.mark.parametrize(("bad", "code"), [
+    ("7:45", "time_format"), ("19-45", "time_format"),
+    ("3pm", "time_format"), ("15", "time_format"), ("", "time_format"),
+    ("24:00", "time_invalid"), ("19:60", "time_invalid"),
+    ("15:60", "time_invalid"),
+])
+def test_parse_time_refuses_non_hhmm_and_impossible(bad: str, code: str) -> None:
     assert parse_time("19:45") == time(19, 45)
-    for bad in ("7:45", "24:00", "19:60", "19-45"):
-        with pytest.raises(InputError):
-            parse_time(bad)
+    assert minutes_of(parse_time("15:30")) == 930
+    with refused(code, InputError):
+        parse_time(bad)
 
 
-def test_minutes_round_trip_and_past_midnight() -> None:
+def test_minutes_of_day_edges() -> None:
     assert minutes_of(time(19, 45)) == 1185
+    assert minutes_of(time(0, 0)) == 0
+    assert minutes_of(time(23, 59)) == 1439
 
 
-def test_age_on_birthday_boundary() -> None:
-    born = date(2012, 9, 1)
-    assert age_on(born, date(2026, 8, 31)) == 13
-    assert age_on(born, date(2026, 9, 1)) == 14
-    with pytest.raises(InputError):
+def test_age_on_birthday_boundaries() -> None:
+    assert age_on(date(2012, 9, 1), date(2026, 8, 31)) == 13
+    assert age_on(date(2012, 9, 1), date(2026, 9, 1)) == 14
+    born = date(2008, 9, 5)
+    assert age_on(born, date(2026, 9, 4)) == 17
+    assert age_on(born, date(2026, 9, 5)) == 18
+    assert age_on(born, date(2026, 9, 6)) == 18
+    leap = date(2008, 2, 29)
+    assert age_on(leap, date(2026, 2, 28)) == 17
+    assert age_on(leap, date(2026, 3, 1)) == 18
+    with refused("date_of_birth_future", InputError):
         age_on(date(2027, 1, 1), date(2026, 1, 1))
 
 
@@ -49,28 +70,4 @@ def test_overlaps_half_open() -> None:
 def test_days_between_signed() -> None:
     assert days_between(date(2026, 9, 1), date(2026, 9, 30)) == 29
     assert days_between(date(2026, 9, 30), date(2026, 9, 1)) == -29
-
-
-def test_parse_date_strictness() -> None:
-    assert parse_date("2026-09-05") == date(2026, 9, 5)
-    for bad in ("2026-9-5", "05-09-2026", "2026/09/05", "2026-13-01",
-                "2026-02-30", "", "tomorrow"):
-        with pytest.raises(InputError):
-            parse_date(bad)
-
-
-def test_parse_time_and_minutes_round_trip() -> None:
-    assert minutes_of(parse_time("15:30")) == 930
-    for bad in ("24:00", "15:60", "3pm", "15", ""):
-        with pytest.raises(InputError):
-            parse_time(bad)
-
-
-def test_age_on_birthday_boundaries() -> None:
-    born = date(2008, 9, 5)
-    assert age_on(born, date(2026, 9, 4)) == 17
-    assert age_on(born, date(2026, 9, 5)) == 18
-    assert age_on(born, date(2026, 9, 6)) == 18
-    leap = date(2008, 2, 29)
-    assert age_on(leap, date(2026, 2, 28)) == 17
-    assert age_on(leap, date(2026, 3, 1)) == 18
+    assert days_between(date(2026, 9, 1), date(2026, 9, 1)) == 0

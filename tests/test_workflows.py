@@ -1,7 +1,5 @@
-import pytest
-
 from seasonline import domain_workflows
-from seasonline.errors import InputError, RefusalError
+from seasonline.errors import InputError
 from seasonline.repository import Repository
 from tests.factories import ACTOR, AT, make_player, refused
 
@@ -28,7 +26,7 @@ def test_award_category_winner_validation(
     )
     assert decided["status"] == "awarded"
     assert decided["player_id"] == player["id"]
-    with pytest.raises(RefusalError):
+    with refused("award_not_open"):
         domain_workflows.decide_award(
             repo, int(award["id"]), awarded_on="2027-05-31",
             actor=ACTOR, at=AT, player_id=int(player["id"]),
@@ -59,7 +57,7 @@ def test_incident_resolution_required(repo: Repository) -> None:
         "occurred_on": "2026-09-05", "severity": "serious",
         "description": "Floodlight failure",
     }, actor=ACTOR, at=AT, status="reported")
-    with pytest.raises(InputError):
+    with refused("resolution_required", InputError):
         domain_workflows.resolve_incident(
             repo, int(incident["id"]), resolution="  ", actor=ACTOR, at=AT
         )
@@ -97,7 +95,7 @@ def test_team_award_and_withdrawn_paths(
         "season_id": setup["season"]["id"], "name": "Fair Play Award",
         "category": "team",
     }, actor=ACTOR, at=AT, status="nominated")
-    with pytest.raises(InputError):
+    with refused("award_winner", InputError):
         domain_workflows.decide_award(
             repo, int(award["id"]), awarded_on="2027-05-30",
             actor=ACTOR, at=AT,
@@ -108,7 +106,7 @@ def test_team_award_and_withdrawn_paths(
         citation="fewest disciplinary points",
     )
     assert decided["team_id"] == setup["teams"][1]["id"]
-    with pytest.raises(RefusalError):
+    with refused("award_not_nominated"):
         domain_workflows.shortlist_award(
             repo, int(award["id"]), actor=ACTOR, at=AT
         )
@@ -121,11 +119,11 @@ def test_kit_damaged_and_retired_refusals(
         "team_id": setup["teams"][0]["id"], "description": "Balls",
         "item_type": "balls", "quantity": 5,
     }, actor=ACTOR, at=AT, status="in-stock")
-    with pytest.raises(InputError):
+    with refused("kit_quantity", InputError):
         domain_workflows.return_kit(
             repo, int(item["id"]), quantity=3, actor=ACTOR, at=AT, damaged=4
         )
-    with pytest.raises(InputError):
+    with refused("kit_quantity", InputError):
         domain_workflows.issue_kit(
             repo, int(item["id"]), quantity=0, actor=ACTOR, at=AT
         )

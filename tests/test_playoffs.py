@@ -1,5 +1,3 @@
-import pytest
-
 from seasonline import domain_playoffs, domain_results, domain_scheduling
 from seasonline.errors import InputError
 from seasonline.repository import Repository
@@ -10,9 +8,9 @@ def test_seed_order_fold() -> None:
     assert domain_playoffs.seed_order(2) == [1, 2]
     assert domain_playoffs.seed_order(4) == [1, 4, 2, 3]
     assert domain_playoffs.seed_order(8) == [1, 8, 4, 5, 2, 7, 3, 6]
-    with pytest.raises(InputError):
+    with refused("bracket_size", InputError):
         domain_playoffs.seed_order(6)
-    with pytest.raises(InputError):
+    with refused("bracket_size", InputError):
         domain_playoffs.seed_order(1)
 
 
@@ -100,7 +98,7 @@ def test_slot_winner_refusals(repo: Repository) -> None:
             repo, int(filled[0]["id"]), winner_team_id=int(gamma["id"]),
             actor=ACTOR, at=AT,
         )
-    with pytest.raises(InputError):
+    with refused("bracket_size", InputError):
         domain_playoffs.create_bracket(
             repo, division_id=int(setup["division"]["id"]), name="Bad",
             seeds=6, actor=ACTOR, at=AT,

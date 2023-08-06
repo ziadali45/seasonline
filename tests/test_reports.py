@@ -1,5 +1,3 @@
-import pytest
-
 from seasonline import reports, seed
 from seasonline.errors import InputError
 from seasonline.repository import Repository
@@ -58,7 +56,7 @@ def test_report_param_refusals(repo: Repository) -> None:
         reports.run_report(
             repo, "fixtures-by-round", {"division_id": 1, "bogus": 2}
         )
-    with pytest.raises(InputError):
+    with refused("date_format", InputError):
         reports.run_report(
             repo, "upcoming-fixtures",
             {"division_id": 1, "as_of": "30/09/2026"},

@@ -1,7 +1,5 @@
-import pytest
-
 from seasonline import domain_scheduling
-from seasonline.errors import InputError, RefusalError
+from seasonline.errors import InputError
 from seasonline.repository import Repository
 from tests.factories import ACTOR, AT, league_setup, make_fixture, refused
 
@@ -27,9 +25,9 @@ def test_round_robin_odd_teams_bye_and_double() -> None:
 
 
 def test_round_robin_refuses_bad_input() -> None:
-    with pytest.raises(InputError):
+    with refused("round_robin_teams", InputError):
         domain_scheduling.round_robin_rounds([1])
-    with pytest.raises(InputError):
+    with refused("round_robin_teams", InputError):
         domain_scheduling.round_robin_rounds([1, 1, 2])
 
 
@@ -109,7 +107,7 @@ def test_generate_round_robin_rolls_back_on_conflict(repo: Repository) -> None:
         round_number=1, scheduled_on="2026-09-05", kickoff_at="15:00",
         actor=ACTOR, at=AT, venue_id=int(setup["venue"]["id"]), pitch=1,
     )
-    with pytest.raises(RefusalError):
+    with refused("fixture_conflict"):
         domain_scheduling.generate_round_robin(
             repo, division_id=int(setup["division"]["id"]),
             first_round_on="2026-09-05", kickoff_at="15:00", actor=ACTOR, at=AT,
@@ -143,7 +141,7 @@ def test_cancel_fixture_requires_reason_and_state(repo: Repository, setup: dict)
         repo, int(fixture["id"]), actor=ACTOR, at=AT, reason="team withdrew"
     )
     assert cancelled["status"] == "cancelled"
-    with pytest.raises(RefusalError):
+    with refused("fixture_not_cancellable"):
         domain_scheduling.cancel_fixture(
             repo, int(fixture["id"]), actor=ACTOR, at=AT, reason="again"
         )
