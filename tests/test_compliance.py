@@ -1,7 +1,6 @@
-import pytest
 
 from seasonline import domain_compliance
-from seasonline.errors import InputError, RefusalError
+from seasonline.errors import InputError
 from seasonline.repository import Repository
 from tests.factories import ACTOR, AT, make_player, refused, register_approved
 
@@ -114,7 +113,7 @@ def test_revoke_clearance(repo: Repository) -> None:
         reason="provider withdrew clearance",
     )
     assert revoked["status"] == "revoked"
-    with pytest.raises(RefusalError):
+    with refused("clearance_not_valid"):
         domain_compliance.revoke_clearance(
             repo, int(clearance["id"]), actor=ACTOR, at=AT, reason="again"
         )

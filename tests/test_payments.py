@@ -1,7 +1,6 @@
-import pytest
 
 from seasonline import domain_fees, domain_payments
-from seasonline.errors import RefusalError
+from seasonline.errors import InputError
 from seasonline.repository import Repository
 from tests.factories import ACTOR, AT, refused
 
@@ -207,11 +206,10 @@ def test_void_unpaid_invoice_and_payment_input_refusals(
         repo, int(invoice["id"]), actor=ACTOR, at=AT, reason="issued in error"
     )
     assert voided["status"] == "void"
-    with pytest.raises(RefusalError):
+    with refused("invoice_closed"):
         domain_payments.void_invoice(
             repo, int(invoice["id"]), actor=ACTOR, at=AT, reason="again"
         )
-    from seasonline.errors import InputError
 
     with refused("payment_amount", InputError):
         domain_payments.record_payment(
