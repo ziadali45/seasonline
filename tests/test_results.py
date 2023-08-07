@@ -1,7 +1,6 @@
-import pytest
 
 from seasonline import domain_results, domain_standings
-from seasonline.errors import InputError, RefusalError
+from seasonline.errors import InputError
 from seasonline.repository import Repository
 from tests.factories import (
     ACTOR,
@@ -120,7 +119,7 @@ def test_abandon_fixture(repo: Repository, setup: dict) -> None:
         repo, int(fixture["id"]), actor=ACTOR, at=AT, reason="floodlight failure"
     )
     assert abandoned["status"] == "abandoned"
-    with pytest.raises(RefusalError):
+    with refused("fixture_not_abandonable"):
         domain_results.abandon_fixture(
             repo, int(fixture["id"]), actor=ACTOR, at=AT, reason="again"
         )

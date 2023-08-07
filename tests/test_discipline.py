@@ -1,7 +1,6 @@
-import pytest
 
 from seasonline import domain_discipline
-from seasonline.errors import InputError, RefusalError
+from seasonline.errors import InputError
 from seasonline.repository import Repository
 from tests.factories import ACTOR, AT, league_setup, make_player, refused
 
@@ -88,12 +87,11 @@ def test_appeal_upheld_lifts_and_waives(repo: Repository) -> None:
         repo, int(case["id"]), lodged_on="2026-09-12",
         grounds="video shows no contact", actor=ACTOR, at=AT, fee_cents=1000,
     )
-    with pytest.raises(RefusalError) as caught:
+    with refused("appeal_needs_decision"):
         domain_discipline.lodge_appeal(
             repo, int(case["id"]), lodged_on="2026-09-13",
             grounds="second appeal", actor=ACTOR, at=AT,
         )
-    assert caught.value.code in ("appeal_open", "appeal_needs_decision")
     outcome = domain_discipline.decide_appeal(
         repo, int(appeal["id"]), uphold=True, actor=ACTOR, at=AT
     )
