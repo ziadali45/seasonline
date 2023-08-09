@@ -11,6 +11,7 @@ from seasonline.scheduling_audit import (
     travel_burden,
 )
 from seasonline.scheduling_plan import FixtureCandidate
+from tests.factories import refused
 
 DISTANCES = {(20, 30): 30, (10, 30): 80, (10, 20): 50}
 HOMES = {4: 40, 3: 30, 2: 20, 1: 10}
@@ -100,6 +101,5 @@ def test_travel_symmetric_distance_lookup() -> None:
     (lambda: travel_burden([fx(1, 1, 2)], HOMES, {(10, 20): -3}),
      "plan_distance_negative"),])
 def test_audit_refusal_codes(attempt, expected_code) -> None:
-    with pytest.raises(InputError) as refusal:
+    with refused(expected_code, InputError):
         attempt()
-    assert refusal.value.code == expected_code

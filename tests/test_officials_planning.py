@@ -4,6 +4,7 @@ import pytest
 
 from seasonline import officials_planning as _op
 from seasonline.errors import InputError as _InputError
+from tests.factories import refused
 
 KICKOFF = _dt.datetime(2027, 3, 6, 15, 0)
 
@@ -77,9 +78,8 @@ def test_ineligible_official_refusal_reasons(overrides, reason_code):
     recommendation = _op.recommend_appointments((_candidate(**overrides),), _fixture())
     assert recommendation.ranked == ()
     assert recommendation.refused == ((1, reason_code),)
-    with pytest.raises(_InputError) as caught:
+    with refused("official_ineligible", _InputError, reason_code):
         _op.score_assignment(_candidate(**overrides), _fixture())
-    assert (caught.value.code, caught.value.message) == ("official_ineligible", reason_code)
 
 
 @pytest.mark.parametrize("crew_tier,expected_crew", [
@@ -173,6 +173,5 @@ def test_replacement_urgency_floors_partial_minutes():
     (lambda: _op.replacement_urgency(KICKOFF, KICKOFF + _dt.timedelta(minutes=1)),
      "withdrawal_after_kickoff"),])
 def test_officials_planning_refusal_codes(call, expected_code):
-    with pytest.raises(_InputError) as refusal_caught:
+    with refused(expected_code, _InputError):
         call()
-    assert refusal_caught.value.code == expected_code

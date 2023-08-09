@@ -12,6 +12,7 @@ from seasonline.scheduling_plan import (
     rest_day_violations,
     venue_double_bookings,
 )
+from tests.factories import refused
 
 DISTANCES = {(10, 20): 50, (10, 30): 80, (20, 30): 30}
 HOMES = {1: 10, 2: 20, 3: 30, 4: 40}
@@ -148,6 +149,5 @@ def test_postponement_tie_breaks_by_kickoff_then_venue() -> None:
     (lambda: _rank([SlotCandidate(date(2026, 3, 4), 900, 10, 1)], min_rest_days=-2),
      "plan_rest_days"),])
 def test_planning_refusal_codes(call, code) -> None:
-    with pytest.raises(InputError) as caught:
+    with refused(code, InputError):
         call()
-    assert caught.value.code == code
