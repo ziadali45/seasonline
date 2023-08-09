@@ -14,6 +14,7 @@ from seasonline.standings_outlook import (
     zone_certainty,
 )
 from seasonline.standings_projection import ProjectionRow, ProjectionScoring, top_n_status
+from tests.factories import refused
 
 ROWS = [ProjectionRow(1, "Alpha", 30, played=18, difference=15, scored=38),
         ProjectionRow(2, "Beta", 27, played=17, difference=9, scored=31),
@@ -151,6 +152,5 @@ def test_strength_of_schedule_empty_and_tied_opponents() -> None:
     (lambda: strength_of_schedule(ROWS, [(1, 9)], 1), "proj_fixture_unknown"),
     (lambda: strength_of_schedule(ROWS, [(2, 2)], 1), "proj_self_fixture"),])
 def test_outlook_refusal_codes(action, error_code) -> None:
-    with pytest.raises(InputError) as error:
+    with refused(error_code, InputError):
         action()
-    assert error.value.code == error_code

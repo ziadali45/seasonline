@@ -18,6 +18,7 @@ from seasonline.eligibility_rules import (
     suspension_status,
 )
 from seasonline.errors import InputError
+from tests.factories import refused
 
 SEASON_START = _cal_date(2026, 9, 1)
 SEASON_END = _cal_date(2026, 9, 30)
@@ -35,7 +36,7 @@ def test_age_on_birthday_boundaries(born: _cal_date, on: _cal_date, expected: in
 
 
 def test_age_on_refuses_birth_after_reference() -> None:
-    with pytest.raises(InputError, match="born_after_reference"):
+    with refused("born_after_reference", InputError):
         age_on(_cal_date(2027, 1, 1), SEASON_START)
 
 
@@ -53,13 +54,13 @@ def test_check_age_band_categories(born: _cal_date, playing_up: int,
 
 
 def test_check_age_band_refuses_inverted_band() -> None:
-    with pytest.raises(InputError, match="invalid_age_band"):
+    with refused("invalid_age_band", InputError):
         check_age_band(_cal_date(2012, 1, 1), AgeBand(16, 14), SEASON_START)
 
 
 @pytest.mark.parametrize("playing_up", [4, -1])
 def test_check_age_band_refuses_playing_up_out_of_range(playing_up: int) -> None:
-    with pytest.raises(InputError, match="invalid_playing_up"):
+    with refused("invalid_playing_up", InputError):
         check_age_band(_cal_date(2013, 1, 1), AgeBand(14, 16), SEASON_START, playing_up)
 
 
@@ -116,7 +117,7 @@ def test_audit_roster_flags_quota_over() -> None:
     (RosterRules(1, 18, 1, 1, 99, (("u16", 6, 5),)), "invalid_age_quota"),
     (RosterRules(1, 18, 1, 1, 99, ((" ", 0, 5),)), "invalid_age_quota")])
 def test_audit_roster_refuses_malformed_rules(rules: RosterRules, code: str) -> None:
-    with pytest.raises(InputError, match=code):
+    with refused(code, InputError):
         audit_roster((), rules)
 
 
@@ -196,12 +197,12 @@ def test_clearance_expiry_bucket_boundaries(expiry: _cal_date, bucket: str) -> N
 
 
 def test_clearance_coverage_refuses_reversed_season() -> None:
-    with pytest.raises(InputError, match="invalid_season_window"):
+    with refused("invalid_season_window", InputError):
         clearance_coverage((), SEASON_END, SEASON_START, SEASON_START)
 
 
 def test_clearance_coverage_refuses_reversed_clearance() -> None:
-    with pytest.raises(InputError, match="invalid_clearance_interval"):
+    with refused("invalid_clearance_interval", InputError):
         clearance_coverage((Clearance(SEASON_END, SEASON_START),),
                            SEASON_START, SEASON_END, SEASON_START)
 
@@ -244,5 +245,5 @@ def test_suspension_status_without_bans() -> None:
 
 
 def test_suspension_status_refuses_reversed_ban() -> None:
-    with pytest.raises(InputError, match="invalid_ban_interval"):
+    with refused("invalid_ban_interval", InputError):
         suspension_status((BanInterval(SEASON_END, SEASON_START),), SEASON_START)

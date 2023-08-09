@@ -13,6 +13,7 @@ from seasonline.standings_projection import (
     projection_table,
     top_n_status,
 )
+from tests.factories import refused
 
 ROWS = [ProjectionRow(1, "Alpha", 30, played=20, difference=18, scored=40),
         ProjectionRow(2, "Beta", 27, played=19, difference=12, scored=35),
@@ -113,6 +114,5 @@ def test_top_n_sealed_champion_and_hopeless_tail() -> None:
     (lambda: top_n_status(ROWS, REMAINING, 1, 5), "proj_top_n_range"),
     (lambda: top_n_status(ROWS, REMAINING, 9, 2), "proj_unknown_team"),])
 def test_projection_refusal_codes(invoke, refusal_code) -> None:
-    with pytest.raises(InputError) as raised:
+    with refused(refusal_code, InputError):
         invoke()
-    assert raised.value.code == refusal_code
