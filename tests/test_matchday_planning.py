@@ -4,6 +4,7 @@ import pytest as _pytest
 
 from seasonline import matchday_planning as _mp
 from seasonline.errors import InputError as _MatchdayError
+from tests.factories import refused
 
 KICKOFF_AT = _dtm.datetime(2027, 3, 6, 15, 0)
 REPORTED_AT = _dtm.datetime(2027, 3, 6, 16, 20)
@@ -50,10 +51,9 @@ def test_readiness_checklist_scoring(flags, minutes_before, expected_report):
 
 
 def test_readiness_assessment_after_kickoff_refused():
-    with _pytest.raises(_MatchdayError) as readiness_caught:
+    with refused("assessment_after_kickoff", _MatchdayError):
         _mp.readiness_checklist(_mp.ReadinessFacts(True, True, True, True, True, True),
                             KICKOFF_AT, KICKOFF_AT + _dtm.timedelta(minutes=1))
-    assert readiness_caught.value.code == "assessment_after_kickoff"
 
 
 def test_expiry_forecast_buckets_and_boundaries():
@@ -169,6 +169,5 @@ def test_critical_path_shapes(task_rows, expected_minutes, expected_critical, ex
                                 _mp.PlanTask("B", 5, ("A",))), REPORTED_AT),
      "task_cycle"),])
 def test_matchday_planning_refusal_codes(matchday_call, matchday_code):
-    with _pytest.raises(_MatchdayError) as matchday_caught:
+    with refused(matchday_code, _MatchdayError):
         matchday_call()
-    assert matchday_caught.value.code == matchday_code
