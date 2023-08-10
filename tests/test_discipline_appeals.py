@@ -15,6 +15,7 @@ from seasonline.discipline_appeals import (
     plea_discount,
 )
 from seasonline.errors import InputError as AppealRefused
+from tests.factories import refused
 
 FRIDAY = calendar_date(2026, 9, 4)
 MONDAY = calendar_date(2026, 9, 7)
@@ -38,7 +39,7 @@ def test_appeal_deadline_skips_weekends_and_holidays(
 
 @_pytest.mark.parametrize("working_days", [0, 31, -2])
 def test_appeal_deadline_refuses_day_count_out_of_range(working_days: int) -> None:
-    with _pytest.raises(AppealRefused, match="invalid_appeal_days"):
+    with refused("invalid_appeal_days", AppealRefused):
         appeal_deadline(FRIDAY, working_days)
 
 
@@ -63,12 +64,12 @@ def test_appeal_refund_zero_fee() -> None:
 
 
 def test_appeal_refund_refuses_negative_fee() -> None:
-    with _pytest.raises(AppealRefused, match="invalid_appeal_fee"):
+    with refused("invalid_appeal_fee", AppealRefused):
         appeal_refund(-1, "upheld")
 
 
 def test_appeal_refund_refuses_unknown_outcome() -> None:
-    with _pytest.raises(AppealRefused, match="unknown_appeal_outcome"):
+    with refused("unknown_appeal_outcome", AppealRefused):
         appeal_refund(5_000, "won")
 
 
@@ -131,19 +132,19 @@ def test_assess_hearing_five_member_panel_with_longer_notice() -> None:
 
 
 def test_assess_hearing_refuses_hearing_before_charge() -> None:
-    with _pytest.raises(AppealRefused, match="invalid_hearing_date"):
+    with refused("invalid_hearing_date", AppealRefused):
         assess_hearing(CHARGE, calendar_date(2026, 8, 31), CLEAN_PANEL, PARTIES)
 
 
 @_pytest.mark.parametrize("required", [1, 2, 4, 11])
 def test_assess_hearing_refuses_even_or_tiny_panel_rule(required: int) -> None:
-    with _pytest.raises(AppealRefused, match="invalid_panel_size_rule"):
+    with refused("invalid_panel_size_rule", AppealRefused):
         assess_hearing(CHARGE, calendar_date(2026, 9, 20), CLEAN_PANEL, PARTIES,
                        required_panel_size=required)
 
 
 def test_assess_hearing_refuses_notice_rule_out_of_range() -> None:
-    with _pytest.raises(AppealRefused, match="invalid_notice_days"):
+    with refused("invalid_notice_days", AppealRefused):
         assess_hearing(CHARGE, calendar_date(2026, 9, 21), CLEAN_PANEL, PARTIES,
                        min_notice_days=61)
 
@@ -172,5 +173,5 @@ def test_plea_discount_tiers_and_match_credit(
     (10_000, 3, "on_the_bus", "unknown_plea_stage")])
 def test_plea_discount_refuses_bad_inputs(
         fine: int, matches: int, stage: str, code: str) -> None:
-    with _pytest.raises(AppealRefused, match=code):
+    with refused(code, AppealRefused):
         plea_discount(fine, matches, stage)
