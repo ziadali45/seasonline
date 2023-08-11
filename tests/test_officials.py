@@ -17,8 +17,8 @@ def test_required_level_by_tier() -> None:
     assert domain_officials.required_level(9) == 1
 
 
-def test_assign_respond_complete_fee_and_travel(repo: Repository, setup: dict) -> None:
-    fixture = make_fixture(repo, setup)
+def test_assign_respond_complete_fee_and_travel(repo: Repository, setup: dict,
+        fixture: dict) -> None:
     official = _official(repo)
     assignment = domain_officials.assign_official(
         repo, fixture_id=int(fixture["id"]), official_id=int(official["id"]),
@@ -41,8 +41,8 @@ def test_assign_respond_complete_fee_and_travel(repo: Repository, setup: dict) -
     assert repo.get("official", int(official["id"]))["fixtures_officiated"] == 1
 
 
-def test_qualification_and_affiliation_conflicts(repo: Repository, setup: dict) -> None:
-    fixture = make_fixture(repo, setup)
+def test_qualification_and_affiliation_conflicts(repo: Repository, setup: dict,
+        fixture: dict) -> None:
     junior = _official(repo, "Junior Ref", qualification_level=2)
     conflicts = domain_officials.assignment_conflicts(
         repo, fixture_id=int(fixture["id"]), official_id=int(junior["id"]),
@@ -89,8 +89,7 @@ def test_double_booking_and_role_taken(repo: Repository) -> None:
     assert conflicts == ["referee already assigned on this fixture"]
 
 
-def test_decline_no_show_and_unassigned(repo: Repository, setup: dict) -> None:
-    fixture = make_fixture(repo, setup)
+def test_decline_no_show_and_unassigned(repo: Repository, setup: dict, fixture: dict) -> None:
     rows = domain_officials.unassigned_fixtures(
         repo, division_id=int(setup["division"]["id"]), as_of="2026-09-01"
     )

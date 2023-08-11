@@ -116,11 +116,9 @@ def test_transition_same_and_invalid_refused(
 
 
 def test_domain_managed_transition_refused_generically(
-    repo: Repository, setup: dict
+    repo: Repository, setup: dict,
+    fixture: dict,
 ) -> None:
-    from tests.factories import make_fixture
-
-    fixture = make_fixture(repo, setup)
     with refused("domain_managed_transition"):
         repo.transition("fixture", int(fixture["id"]), "played",
                         actor=ACTOR, at=AT)

@@ -1,7 +1,7 @@
 
 from seasonline import domain_integrity, domain_standings, seed
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, make_fixture, refused
+from tests.factories import ACTOR, AT, refused
 
 
 def test_seeded_demo_is_clean(repo: Repository) -> None:
@@ -32,8 +32,7 @@ def test_seed_standings_exact(repo: Repository) -> None:
     assert table[-1]["zone"] == "relegation"
 
 
-def test_planted_self_play_detected(repo: Repository, setup: dict) -> None:
-    fixture = make_fixture(repo, setup)
+def test_planted_self_play_detected(repo: Repository, setup: dict, fixture: dict) -> None:
     # Drift the domain layer would refuse, planted directly in storage.
     repo.store.execute(
         "UPDATE fixtures SET away_team_id = home_team_id WHERE id = ?",
