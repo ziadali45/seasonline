@@ -31,8 +31,7 @@ def test_round_robin_refuses_bad_input() -> None:
         domain_scheduling.round_robin_rounds([1, 1, 2])
 
 
-def test_schedule_fixture_happy_path(repo: Repository, setup: dict) -> None:
-    fixture = make_fixture(repo, setup)
+def test_schedule_fixture_happy_path(repo: Repository, setup: dict, fixture: dict) -> None:
     assert fixture["status"] == "scheduled"
     assert fixture["pitch"] == 1
 
@@ -119,8 +118,7 @@ def test_generate_round_robin_rolls_back_on_conflict(repo: Repository) -> None:
     assert remaining == []
 
 
-def test_postpone_and_reschedule(repo: Repository, setup: dict) -> None:
-    fixture = make_fixture(repo, setup)
+def test_postpone_and_reschedule(repo: Repository, setup: dict, fixture: dict) -> None:
     postponed = domain_scheduling.postpone_fixture(
         repo, int(fixture["id"]), actor=ACTOR, at=AT, reason="waterlogged pitch"
     )
@@ -135,8 +133,8 @@ def test_postpone_and_reschedule(repo: Repository, setup: dict) -> None:
     assert moved["kickoff_at"] == "17:30"
 
 
-def test_cancel_fixture_requires_reason_and_state(repo: Repository, setup: dict) -> None:
-    fixture = make_fixture(repo, setup)
+def test_cancel_fixture_requires_reason_and_state(repo: Repository, setup: dict,
+        fixture: dict) -> None:
     cancelled = domain_scheduling.cancel_fixture(
         repo, int(fixture["id"]), actor=ACTOR, at=AT, reason="team withdrew"
     )

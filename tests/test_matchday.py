@@ -53,9 +53,9 @@ def test_readiness_lists_all_blockers(
 
 
 def test_confirm_refuses_until_ready_then_confirms(
-    repo: Repository, setup: dict
+    repo: Repository, setup: dict,
+    fixture: dict,
 ) -> None:
-    fixture = make_fixture(repo, setup)
     with refused("fixture_not_ready", message="no confirmed referee"):
         domain_matchday.confirm_fixture(
             repo, int(fixture["id"]), as_of="2026-09-01",
@@ -77,9 +77,9 @@ def test_confirm_refuses_until_ready_then_confirms(
 
 
 def test_suspended_player_blocks_readiness(
-    repo: Repository, setup: dict
+    repo: Repository, setup: dict,
+    fixture: dict,
 ) -> None:
-    fixture = make_fixture(repo, setup)
     _squads(repo, setup)
     _referee(repo, fixture)
     player = repo.list_rows("player", order_by="id")[0]

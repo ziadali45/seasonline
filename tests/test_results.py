@@ -13,8 +13,8 @@ from tests.factories import (
 )
 
 
-def test_record_result_updates_fixture_and_table(repo: Repository, setup: dict) -> None:
-    fixture = make_fixture(repo, setup)
+def test_record_result_updates_fixture_and_table(repo: Repository, setup: dict,
+        fixture: dict) -> None:
     result = domain_results.record_result(
         repo, int(fixture["id"]), home_score=3, away_score=1,
         recorded_on="2026-09-05", actor=ACTOR, at=AT, attendance=250,
@@ -31,8 +31,7 @@ def test_record_result_updates_fixture_and_table(repo: Repository, setup: dict) 
     assert table[0]["form"] == "W" and table[1]["form"] == "L"
 
 
-def test_result_refusals(repo: Repository, setup: dict) -> None:
-    fixture = make_fixture(repo, setup)
+def test_result_refusals(repo: Repository, setup: dict, fixture: dict) -> None:
     with refused("score_negative", InputError):
         domain_results.record_result(
             repo, int(fixture["id"]), home_score=-1, away_score=0,
@@ -59,8 +58,7 @@ def test_result_refusals(repo: Repository, setup: dict) -> None:
         )
 
 
-def test_verify_dispute_void_replay(repo: Repository, setup: dict) -> None:
-    fixture = make_fixture(repo, setup)
+def test_verify_dispute_void_replay(repo: Repository, setup: dict, fixture: dict) -> None:
     result = domain_results.record_result(
         repo, int(fixture["id"]), home_score=2, away_score=2,
         recorded_on="2026-09-05", actor=ACTOR, at=AT,
@@ -84,8 +82,7 @@ def test_verify_dispute_void_replay(repo: Repository, setup: dict) -> None:
     assert all(row["played"] == 0 for row in table)
 
 
-def test_forfeit_uses_season_scores(repo: Repository, setup: dict) -> None:
-    fixture = make_fixture(repo, setup)
+def test_forfeit_uses_season_scores(repo: Repository, setup: dict, fixture: dict) -> None:
     result = domain_results.forfeit_fixture(
         repo, int(fixture["id"]),
         forfeiting_team_id=int(setup["teams"][1]["id"]),
@@ -113,8 +110,7 @@ def test_forfeit_refuses_outside_team(repo: Repository) -> None:
         )
 
 
-def test_abandon_fixture(repo: Repository, setup: dict) -> None:
-    fixture = make_fixture(repo, setup)
+def test_abandon_fixture(repo: Repository, setup: dict, fixture: dict) -> None:
     abandoned = domain_results.abandon_fixture(
         repo, int(fixture["id"]), actor=ACTOR, at=AT, reason="floodlight failure"
     )
@@ -125,11 +121,11 @@ def test_abandon_fixture(repo: Repository, setup: dict) -> None:
         )
 
 
-def test_match_event_requires_registered_player(repo: Repository, setup: dict) -> None:
+def test_match_event_requires_registered_player(repo: Repository, setup: dict,
+        fixture: dict) -> None:
     alpha = setup["teams"][0]
     scorer = make_player(repo, "Alex Star")
     register_approved(repo, int(scorer["id"]), int(alpha["id"]))
-    fixture = make_fixture(repo, setup)
     event = domain_results.record_event(
         repo, int(fixture["id"]), team_id=int(alpha["id"]),
         event_type="goal", minute=23, actor=ACTOR, at=AT,
@@ -152,8 +148,7 @@ def test_match_event_requires_registered_player(repo: Repository, setup: dict) -
 
 
 def test_disputed_result_still_counts_in_table_and_form(
-        repo: Repository, setup: dict) -> None:
-    fixture = make_fixture(repo, setup)
+        repo: Repository, setup: dict, fixture: dict) -> None:
     result = domain_results.record_result(
         repo, int(fixture["id"]), home_score=3, away_score=1,
         recorded_on="2026-09-05", actor=ACTOR, at=AT,
