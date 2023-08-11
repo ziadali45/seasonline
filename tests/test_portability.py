@@ -2,15 +2,14 @@ import os
 import stat
 from pathlib import Path
 
-from seasonline import portability, seed
+from seasonline import portability
 from seasonline.errors import InputError, StorageError
 from seasonline.repository import Repository
 from seasonline.store import Store
 from tests.factories import ACTOR, AT, refused
 
 
-def test_export_import_round_trip(repo: Repository, tmp_path: Path) -> None:
-    seed.seed_demo(repo, actor=ACTOR, at=AT)
+def test_export_import_round_trip(repo: Repository, tmp_path: Path, demo: dict) -> None:
     bundle_path = tmp_path / "bundle.json"
     written = portability.write_bundle(
         repo, bundle_path, exported_at="2026-09-30T00:00:00Z"
@@ -36,8 +35,7 @@ def test_export_import_round_trip(repo: Repository, tmp_path: Path) -> None:
         target_store.close()
 
 
-def test_import_partial_failure_reported(repo: Repository, tmp_path: Path) -> None:
-    seed.seed_demo(repo, actor=ACTOR, at=AT)
+def test_import_partial_failure_reported(repo: Repository, tmp_path: Path, demo: dict) -> None:
     bundle = portability.export_bundle(repo, exported_at=AT)
     bundle["tables"]["team"].append({
         "id": 99, "division_id": 4242, "name": "Ghost Town",
@@ -67,9 +65,9 @@ def test_import_refuses_bad_bundle(repo: Repository, tmp_path: Path) -> None:
 
 
 def test_backup_verify_restore(
-    repo: Repository, store: Store, tmp_path: Path
+    repo: Repository, store: Store, tmp_path: Path,
+    demo: dict,
 ) -> None:
-    seed.seed_demo(repo, actor=ACTOR, at=AT)
     backup = tmp_path / "backup.db"
     outcome = portability.backup_database(store, backup)
     assert outcome["audit_ok"] is True
@@ -87,9 +85,9 @@ def test_backup_verify_restore(
 
 
 def test_restore_refuses_broken_audit(
-    repo: Repository, store: Store, tmp_path: Path
+    repo: Repository, store: Store, tmp_path: Path,
+    demo: dict,
 ) -> None:
-    seed.seed_demo(repo, actor=ACTOR, at=AT)
     backup = tmp_path / "tampered.db"
     portability.backup_database(store, backup)
     tamper = Store.open(backup)

@@ -2,18 +2,13 @@
 
 from __future__ import annotations
 
-from seasonline import domain_compliance, domain_payments, domain_results, seed
+from seasonline import domain_compliance, domain_payments, domain_results
 from seasonline.repository import Repository
 from seasonline.season_analytics import player_season_summary, team_season_summary
 from tests.factories import ACTOR, AT, refused
 
 
-def _seeded(repo: Repository) -> None:
-    seed.seed_demo(repo, actor=ACTOR, at=AT)
-
-
-def test_team_summary_seeded_leader(repo: Repository) -> None:
-    _seeded(repo)
+def test_team_summary_seeded_leader(repo: Repository, demo: dict) -> None:
     summary = team_season_summary(repo, 2, season_id=1)
     assert summary["team"] == "Eastvale Rovers"
     assert (summary["played"], summary["won"], summary["drawn"],
@@ -26,8 +21,7 @@ def test_team_summary_seeded_leader(repo: Repository) -> None:
             summary["collection_basis_points"]) == (50000, 50000, 0)
 
 
-def test_team_summary_seeded_away_loser(repo: Repository) -> None:
-    _seeded(repo)
+def test_team_summary_seeded_away_loser(repo: Repository, demo: dict) -> None:
     summary = team_season_summary(repo, 4, season_id=1)
     assert (summary["won"], summary["lost"], summary["scored"],
             summary["conceded"]) == (0, 1, 1, 2)
@@ -35,8 +29,7 @@ def test_team_summary_seeded_away_loser(repo: Repository) -> None:
             summary["clean_sheets"]) == (0, 0, 0)
 
 
-def test_team_summary_events_and_collection(repo: Repository) -> None:
-    _seeded(repo)
+def test_team_summary_events_and_collection(repo: Repository, demo: dict) -> None:
     fixture = repo.store.query_one(
         "SELECT id FROM fixtures WHERE home_team_id = 2 AND status = 'played'")
     assert fixture is not None
@@ -57,8 +50,7 @@ def test_team_summary_events_and_collection(repo: Repository) -> None:
 
 
 def test_player_summary_events_clearance_and_registration(
-        repo: Repository) -> None:
-    _seeded(repo)
+        repo: Repository, demo: dict) -> None:
     fixture = repo.store.query_one(
         "SELECT id FROM fixtures WHERE home_team_id = 2 AND status = 'played'")
     assert fixture is not None
@@ -78,8 +70,7 @@ def test_player_summary_events_clearance_and_registration(
     assert expired_view["clearance_current"] is False
 
 
-def test_analytics_refuse_unknown_ids(repo: Repository) -> None:
-    _seeded(repo)
+def test_analytics_refuse_unknown_ids(repo: Repository, demo: dict) -> None:
     with refused("not_found"):
         team_season_summary(repo, 999, season_id=1)
     with refused("not_found"):
@@ -88,10 +79,9 @@ def test_analytics_refuse_unknown_ids(repo: Repository) -> None:
         player_season_summary(repo, 999, season_id=1, as_of="2026-09-06")
 
 
-def test_division_summary_seeded(repo: Repository) -> None:
+def test_division_summary_seeded(repo: Repository, demo: dict) -> None:
     from seasonline.analytics_operations import division_season_summary
 
-    _seeded(repo)
     summary = division_season_summary(repo, 1, as_of="2026-09-06")
     assert (summary["fixtures_total"], summary["fixtures_played"],
             summary["fixtures_remaining"]) == (6, 2, 4)
@@ -106,10 +96,9 @@ def test_division_summary_seeded(repo: Repository) -> None:
     assert later["fixtures_remaining"] == 0
 
 
-def test_venue_and_league_health_seeded(repo: Repository) -> None:
+def test_venue_and_league_health_seeded(repo: Repository, demo: dict) -> None:
     from seasonline.analytics_operations import league_health, venue_season_summary
 
-    _seeded(repo)
     venue = venue_season_summary(repo, 1, season_id=1)
     assert (venue["fixtures"], venue["played"], venue["pitches_used"],
             venue["match_days"]) == (6, 2, 2, 3)

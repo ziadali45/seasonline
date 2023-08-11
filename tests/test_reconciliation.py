@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from seasonline import seed
 from seasonline.reconciliation import derived_drift, drift_summary, repair_derived
 from seasonline.repository import Repository
 from tests.factories import ACTOR, AT
@@ -13,8 +12,7 @@ def _drift_map(repo: Repository) -> dict[tuple[str, int, str], dict[str, object]
             for row in derived_drift(repo)}
 
 
-def test_seeded_drift_names_unmaintained_totals(repo: Repository) -> None:
-    seed.seed_demo(repo, actor=ACTOR, at=AT)
+def test_seeded_drift_names_unmaintained_totals(repo: Repository, demo: dict) -> None:
     drift = _drift_map(repo)
     assert drift[("venue", 1, "fixtures_hosted")]["computed"] == 2
     assert drift[("season", 1, "fixtures_total")]["computed"] == 6
@@ -31,8 +29,7 @@ def test_seeded_drift_names_unmaintained_totals(repo: Repository) -> None:
     assert "sponsor.invoiced_cents" in str(summary["unreconciled"])
 
 
-def test_repair_writes_computed_values_and_audits(repo: Repository) -> None:
-    seed.seed_demo(repo, actor=ACTOR, at=AT)
+def test_repair_writes_computed_values_and_audits(repo: Repository, demo: dict) -> None:
     before = len(derived_drift(repo))
     result = repair_derived(repo, actor=ACTOR, at=AT)
     assert result["repaired"] == before and result["remaining_drift"] == 0
@@ -47,8 +44,7 @@ def test_repair_writes_computed_values_and_audits(repo: Repository) -> None:
     assert again["repaired"] == 0 and again["remaining_drift"] == 0
 
 
-def test_corrupted_totals_are_detected_with_delta(repo: Repository) -> None:
-    seed.seed_demo(repo, actor=ACTOR, at=AT)
+def test_corrupted_totals_are_detected_with_delta(repo: Repository, demo: dict) -> None:
     repair_derived(repo, actor=ACTOR, at=AT)
     repo.set_derived("invoice", 1, {"balance_cents": 49999}, at=AT)
     repo.set_derived("team", 2, {"registered_players": 99}, at=AT)
