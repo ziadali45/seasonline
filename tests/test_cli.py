@@ -15,94 +15,20 @@ def _run(db: str, *args: str, role: str = "admin") -> int:
     return run(["--db", db, "--actor", "secretary", "--role", role, *args])
 
 
-def test_init_seed_standings_flow(db: str, capsys: pytest.CaptureFixture[str]) -> None:
-    assert _run(db, "init") == 0
-    assert _run(db, "seed-demo") == 0
+def _ok(capsys: pytest.CaptureFixture[str], db: str, *args: str,
+        role: str = "admin") -> str:
+    """Run a verb expecting exit 0; return only its stdout."""
     capsys.readouterr()
-    assert _run(db, "--json", "standings", "--division-id", "1",
-                "--as-of", "2026-09-30") == 0
-    payload = json.loads(capsys.readouterr().out)
-    rows = payload if isinstance(payload, list) else payload["rows"]
-    assert rows[0]["team"] == "Eastvale Rovers"
-    assert rows[0]["points"] == 3
+    assert _run(db, *args, role=role) == 0, args
+    return capsys.readouterr().out
 
 
-def test_role_gate_refuses_operator_admin_verb(db: str, capsys: pytest.CaptureFixture[str]) -> None:
-    assert _run(db, "init") == 0
-    assert _run(db, "seed-demo", role="operator") == 1
-    assert "role" in capsys.readouterr().err.lower()
-
-
-def test_blank_actor_is_input_error(db: str) -> None:
-    assert run(["--db", db, "--actor", "  ", "health"]) == 2
-
-
-def test_generic_entity_crud(db: str, capsys: pytest.CaptureFixture[str]) -> None:
-    assert _run(db, "init") == 0
-    assert _run(db, "league", "add", "--name", "City League",
-                "--code", "CL", "--sport", "football") == 0
+def _fails(capsys: pytest.CaptureFixture[str], db: str, code: int,
+           *args: str, role: str = "admin") -> str:
+    """Run a verb expecting a refusal exit; return only its stderr."""
     capsys.readouterr()
-    assert _run(db, "--json", "league", "list") == 0
-    payload = json.loads(capsys.readouterr().out)
-    rows = payload if isinstance(payload, list) else payload["rows"]
-    assert [row["code"] for row in rows] == ["CL"]
-    assert _run(db, "league", "show", "1") == 0
-    assert "City League" in capsys.readouterr().out
-
-
-def test_unknown_field_value_refused(db: str) -> None:
-    assert _run(db, "init") == 0
-    # Fractional cents are refused at parse time, never rounded.
-    assert _run(db, "seed-demo") == 0
-    assert _run(
-        db, "payment", "record", "--received-on", "2026-08-10",
-        "--amount", "10.005", "--team-id", "1",
-    ) == 2
-
-
-def test_commands_health_audit_report(db: str, capsys: pytest.CaptureFixture[str]) -> None:
-    assert _run(db, "init") == 0
-    assert _run(db, "seed-demo") == 0
-    capsys.readouterr()
-    assert _run(db, "commands") == 0
-    commands = capsys.readouterr().out
-    assert "booking request" in commands
-    assert "standings" in commands
-    assert _run(db, "--json", "health") == 0
-    health = json.loads(capsys.readouterr().out)
-    assert health["status"] == "ok"
-    assert health["entities"]["team"] == 4
-    assert _run(db, "audit", "verify") == 0
-    audit_out = capsys.readouterr().out
-    assert "ok" in audit_out and "yes" in audit_out
-    assert _run(db, "integrity", "check") == 0
-    capsys.readouterr()
-    assert _run(db, "report", "list") == 0
-    assert "fixtures-by-round" in capsys.readouterr().out
-    assert _run(db, "report", "run", "--name", "fixtures-by-round",
-                "--division-id", "1") == 0
-    assert "Eastvale Rovers" in capsys.readouterr().out
-
-
-def test_domain_refusal_exit_one_and_booking_verb(
-    db: str, capsys: pytest.CaptureFixture[str]
-) -> None:
-    assert _run(db, "init") == 0
-    assert _run(db, "seed-demo") == 0
-    capsys.readouterr()
-    # Pitch 1 hosts a fixture 2026-09-05 15:00; overlapping booking refuses.
-    assert _run(
-        db, "booking", "request", "--venue-id", "1",
-        "--booked-on", "2026-09-05", "--starts-at", "16:00",
-        "--ends-at", "18:00", "--pitch", "1",
-    ) == 1
-    assert "booking_conflict" in capsys.readouterr().err
-    assert _run(
-        db, "booking", "request", "--venue-id", "1",
-        "--booked-on", "2026-09-06", "--starts-at", "10:00",
-        "--ends-at", "12:00", "--pitch", "1", "--purpose", "training",
-    ) == 0
-    assert "requested" in capsys.readouterr().out
+    assert _run(db, *args, role=role) == code, args
+    return capsys.readouterr().err
 
 
 @pytest.fixture()
@@ -112,8 +38,74 @@ def seeded(db: str) -> str:
     return db
 
 
-def test_cli_read_verbs_on_demo(seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
-    capsys.readouterr()
+def test_standings_flow_on_seeded_demo(
+        seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
+    payload = json.loads(_ok(capsys, seeded, "--json", "standings",
+                             "--division-id", "1", "--as-of", "2026-09-30"))
+    rows = payload if isinstance(payload, list) else payload["rows"]
+    assert rows[0]["team"] == "Eastvale Rovers"
+    assert rows[0]["points"] == 3
+
+
+def test_role_gate_refuses_operator_admin_verb(
+        db: str, capsys: pytest.CaptureFixture[str]) -> None:
+    _ok(capsys, db, "init")
+    err = _fails(capsys, db, 1, "seed-demo", role="operator")
+    assert "role" in err.lower()
+
+
+def test_blank_actor_is_input_error(db: str) -> None:
+    assert run(["--db", db, "--actor", "  ", "health"]) == 2
+
+
+def test_generic_entity_crud(db: str, capsys: pytest.CaptureFixture[str]) -> None:
+    _ok(capsys, db, "init")
+    _ok(capsys, db, "league", "add", "--name", "City League",
+        "--code", "CL", "--sport", "football")
+    payload = json.loads(_ok(capsys, db, "--json", "league", "list"))
+    rows = payload if isinstance(payload, list) else payload["rows"]
+    assert [row["code"] for row in rows] == ["CL"]
+    assert "City League" in _ok(capsys, db, "league", "show", "1")
+
+
+def test_unknown_field_value_refused(seeded: str) -> None:
+    # Fractional cents are refused at parse time, never rounded.
+    assert _run(seeded, "payment", "record", "--received-on", "2026-08-10",
+                "--amount", "10.005", "--team-id", "1") == 2
+
+
+def test_commands_health_audit_report(
+        seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
+    commands = _ok(capsys, seeded, "commands")
+    assert "booking request" in commands
+    assert "standings" in commands
+    health = json.loads(_ok(capsys, seeded, "--json", "health"))
+    assert health["status"] == "ok"
+    assert health["entities"]["team"] == 4
+    audit_out = _ok(capsys, seeded, "audit", "verify")
+    assert "ok" in audit_out and "yes" in audit_out
+    _ok(capsys, seeded, "integrity", "check")
+    assert "fixtures-by-round" in _ok(capsys, seeded, "report", "list")
+    report = _ok(capsys, seeded, "report", "run", "--name",
+                 "fixtures-by-round", "--division-id", "1")
+    assert "Eastvale Rovers" in report
+
+
+def test_domain_refusal_exit_one_and_booking_verb(
+        seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
+    # Pitch 1 hosts a fixture 2026-09-05 15:00; overlapping booking refuses.
+    err = _fails(capsys, seeded, 1, "booking", "request", "--venue-id", "1",
+                 "--booked-on", "2026-09-05", "--starts-at", "16:00",
+                 "--ends-at", "18:00", "--pitch", "1")
+    assert "booking_conflict" in err
+    booked = _ok(capsys, seeded, "booking", "request", "--venue-id", "1",
+                 "--booked-on", "2026-09-06", "--starts-at", "10:00",
+                 "--ends-at", "12:00", "--pitch", "1", "--purpose", "training")
+    assert "requested" in booked
+
+
+def test_cli_read_verbs_on_demo(
+        seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
     cases = [
         (("division", "outcomes", "--division-id", "1",
           "--as-of", "2026-09-30"), "Eastvale Rovers"),
@@ -133,107 +125,75 @@ def test_cli_read_verbs_on_demo(seeded: str, capsys: pytest.CaptureFixture[str])
         (("task", "overdue", "--as-of", "2026-12-31"), "(empty)"),
     ]
     for args, expected in cases:
-        assert _run(seeded, *args) == 0, args
-        assert expected in capsys.readouterr().out, args
+        assert expected in _ok(capsys, seeded, *args), args
 
 
 def test_cli_money_flow(seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
-    capsys.readouterr()
-    assert _run(
-        seeded, "payment", "record", "--received-on", "2026-08-10",
-        "--amount", "25.00", "--team-id", "1",
-    ) == 0
-    assert "allocated" in capsys.readouterr().out
-    assert _run(seeded, "fees", "late", "--as-of", "2026-12-01") == 0
-    capsys.readouterr()
-    assert _run(
-        seeded, "--json", "team", "statement", "--team-id", "1",
-        "--season-id", "1", "--as-of", "2026-12-31",
-    ) == 0
-    statement = json.loads(capsys.readouterr().out)
+    paid = _ok(capsys, seeded, "payment", "record",
+               "--received-on", "2026-08-10", "--amount", "25.00",
+               "--team-id", "1")
+    assert "allocated" in paid
+    _ok(capsys, seeded, "fees", "late", "--as-of", "2026-12-01")
+    statement = json.loads(_ok(capsys, seeded, "--json", "team", "statement",
+                               "--team-id", "1", "--season-id", "1",
+                               "--as-of", "2026-12-31"))
     assert statement["paid_cents"] == 2500
-    assert statement["balance_cents"] == (
-        statement["billed_cents"] - 2500
-    )
+    assert statement["balance_cents"] == statement["billed_cents"] - 2500
 
 
-def test_cli_discipline_and_bracket_flow(seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
-    capsys.readouterr()
-    assert _run(
-        seeded, "case", "report", "--offence", "dissent",
-        "--reported-on", "2026-09-06", "--player-id", "1", "--team-id", "1",
-    ) == 0
-    assert "reported" in capsys.readouterr().out
-    assert _run(seeded, "case", "charge", "--case-id", "1",
-                "--hearing-on", "2026-09-10") == 0
-    capsys.readouterr()
-    assert _run(
-        seeded, "case", "decide", "--case-id", "1",
-        "--decided-on", "2026-09-10", "--fine", "50.00",
-    ) == 0
-    assert "matches_banned" in capsys.readouterr().out
-    assert _run(seeded, "player", "banned", "--player-id", "1",
-                "--on", "2026-09-12") == 0
-    assert "active" in capsys.readouterr().out
-    assert _run(
-        seeded, "appeal", "lodge", "--case-id", "1",
-        "--lodged-on", "2026-09-12", "--grounds", "mistaken identity",
-    ) == 0
-    capsys.readouterr()
-    assert _run(seeded, "appeal", "decide", "--appeal-id", "1") == 0
-    assert "suspensions_lifted" in capsys.readouterr().out
-    assert _run(seeded, "suspension", "refresh",
-                "--as-of", "2026-12-31") == 0
-    capsys.readouterr()
-    assert _run(
-        seeded, "bracket", "create", "--division-id", "1",
-        "--name", "Championship", "--seeds", "4",
-    ) == 0
-    capsys.readouterr()
-    assert _run(seeded, "bracket", "seed", "--bracket-id", "1",
-                "--as-of", "2026-09-30") == 0
-    assert "seeded" in capsys.readouterr().out
-    assert _run(seeded, "bracket", "show", "--bracket-id", "1") == 0
-    assert "semi-final" in capsys.readouterr().out
+def test_cli_discipline_and_bracket_flow(
+        seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
+    reported = _ok(capsys, seeded, "case", "report", "--offence", "dissent",
+                   "--reported-on", "2026-09-06", "--player-id", "1",
+                   "--team-id", "1")
+    assert "reported" in reported
+    _ok(capsys, seeded, "case", "charge", "--case-id", "1",
+        "--hearing-on", "2026-09-10")
+    decided = _ok(capsys, seeded, "case", "decide", "--case-id", "1",
+                  "--decided-on", "2026-09-10", "--fine", "50.00")
+    assert "matches_banned" in decided
+    banned = _ok(capsys, seeded, "player", "banned", "--player-id", "1",
+                 "--on", "2026-09-12")
+    assert "active" in banned
+    _ok(capsys, seeded, "appeal", "lodge", "--case-id", "1",
+        "--lodged-on", "2026-09-12", "--grounds", "mistaken identity")
+    appeal = _ok(capsys, seeded, "appeal", "decide", "--appeal-id", "1")
+    assert "suspensions_lifted" in appeal
+    _ok(capsys, seeded, "suspension", "refresh", "--as-of", "2026-12-31")
+    _ok(capsys, seeded, "bracket", "create", "--division-id", "1",
+        "--name", "Championship", "--seeds", "4")
+    seeded_bracket = _ok(capsys, seeded, "bracket", "seed",
+                         "--bracket-id", "1", "--as-of", "2026-09-30")
+    assert "seeded" in seeded_bracket
+    shown = _ok(capsys, seeded, "bracket", "show", "--bracket-id", "1")
+    assert "semi-final" in shown
 
 
-def test_cli_operations_flow(seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
-    capsys.readouterr()
-    assert _run(
-        seeded, "communication", "add", "--audience", "all-teams",
-        "--subject", "Season start", "--body", "Fixtures published",
-    ) == 0
-    capsys.readouterr()
-    assert _run(seeded, "communication", "send",
-                "--communication-id", "1", "--sent-on", "2026-08-25") == 0
-    sent = capsys.readouterr().out
+def test_cli_operations_flow(
+        seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
+    _ok(capsys, seeded, "communication", "add", "--audience", "all-teams",
+        "--subject", "Season start", "--body", "Fixtures published")
+    sent = _ok(capsys, seeded, "communication", "send",
+               "--communication-id", "1", "--sent-on", "2026-08-25")
     assert "sent" in sent and "4" in sent
-    assert _run(
-        seeded, "clearance", "record", "--player-id", "1",
-        "--cleared-on", "2026-08-01", "--expires-on", "2027-08-01",
-    ) == 0
-    assert "valid" in capsys.readouterr().out
-    assert _run(
-        seeded, "document", "add", "--owner-type", "league",
+    cleared = _ok(capsys, seeded, "clearance", "record", "--player-id", "1",
+                  "--cleared-on", "2026-08-01", "--expires-on", "2027-08-01")
+    assert "valid" in cleared
+    _ok(capsys, seeded, "document", "add", "--owner-type", "league",
         "--owner-id", "1", "--title", "Insurance",
-        "--expires-on", "2026-09-20",
-    ) == 0
-    capsys.readouterr()
-    assert _run(seeded, "document", "refresh",
-                "--as-of", "2026-09-01") == 0
-    assert "expiring" in capsys.readouterr().out
-    assert _run(
-        seeded, "transfer", "request", "--player-id", "1",
-        "--to-team-id", "2", "--requested-on", "2026-10-01",
-    ) == 0
-    capsys.readouterr()
-    assert _run(seeded, "transfer", "decide", "--transfer-id", "1",
-                "--effective-on", "2026-10-05") == 0
-    assert "completed" in capsys.readouterr().out
+        "--expires-on", "2026-09-20")
+    refreshed = _ok(capsys, seeded, "document", "refresh",
+                    "--as-of", "2026-09-01")
+    assert "expiring" in refreshed
+    _ok(capsys, seeded, "transfer", "request", "--player-id", "1",
+        "--to-team-id", "2", "--requested-on", "2026-10-01")
+    moved = _ok(capsys, seeded, "transfer", "decide", "--transfer-id", "1",
+                "--effective-on", "2026-10-05")
+    assert "completed" in moved
 
 
 def test_metrics_serve_through_cli_run(
-    db: str, capsys: pytest.CaptureFixture[str],
+    seeded: str, capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """metrics serve via cli.run: payload is computed per request from a
@@ -259,12 +219,8 @@ def test_metrics_serve_through_cli_run(
         captured.update(payload_fn=payload_fn, host=host, port=port)
         return FakeServer()
 
-    assert _run(db, "init") == 0
-    assert _run(db, "seed-demo") == 0
-    capsys.readouterr()
     monkeypatch.setattr(cli_module.observability, "serve_metrics", fake_serve)
-    assert _run(db, "metrics", "serve", "--port", "9464") == 0
-    out = capsys.readouterr().out
+    out = _ok(capsys, seeded, "metrics", "serve", "--port", "9464")
     assert "serving /healthz and /metrics" in out and "stopped" in out
     assert captured["port"] == 9464
     first = captured["first"]
@@ -274,18 +230,15 @@ def test_metrics_serve_through_cli_run(
 
 
 def test_integrity_reconcile_verb_reports_then_repairs(
-        db: str, capsys: pytest.CaptureFixture[str]) -> None:
-    assert _run(db, "init") == 0
-    assert _run(db, "seed-demo") == 0
-    capsys.readouterr()
-    assert _run(db, "integrity", "reconcile", role="operator") == 1
-    capsys.readouterr()
-    assert _run(db, "--json", "integrity", "reconcile") == 0
-    report = json.loads(capsys.readouterr().out)
+        seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
+    _fails(capsys, seeded, 1, "integrity", "reconcile", role="operator")
+    report = json.loads(_ok(capsys, seeded, "--json", "integrity",
+                            "reconcile"))
     assert report["drift_rows"] > 0 and report["by_entity"]["venue"] == 1
-    assert _run(db, "--json", "integrity", "reconcile", "--repair") == 0
-    repaired = json.loads(capsys.readouterr().out)
+    repaired = json.loads(_ok(capsys, seeded, "--json", "integrity",
+                              "reconcile", "--repair"))
     assert repaired["repaired"] == report["drift_rows"]
     assert repaired["remaining_drift"] == 0
-    assert _run(db, "--json", "integrity", "reconcile") == 0
-    assert json.loads(capsys.readouterr().out)["drift_rows"] == 0
+    final = json.loads(_ok(capsys, seeded, "--json", "integrity",
+                           "reconcile"))
+    assert final["drift_rows"] == 0
