@@ -94,9 +94,7 @@ def verify_result(repo: Repository, result_id: int, *, actor: str, at: str) -> R
 
 
 @atomic("dispute_result")
-def dispute_result(
-    repo: Repository, result_id: int, *, actor: str, at: str, reason: str
-) -> Row:
+def dispute_result(repo: Repository, result_id: int, *, actor: str, at: str, reason: str) -> Row:
     require_reason(reason)
     result = repo.get("result", result_id)
     require_status(result, ("recorded", "verified"), "result_not_disputable", "result")
@@ -104,9 +102,7 @@ def dispute_result(
 
 
 @atomic("void_result")
-def void_result(
-    repo: Repository, result_id: int, *, actor: str, at: str, reason: str
-) -> Row:
+def void_result(repo: Repository, result_id: int, *, actor: str, at: str, reason: str) -> Row:
     """Void a result and return the fixture to scheduled for replay."""
     require_reason(reason)
     result = repo.get("result", result_id)
@@ -160,9 +156,7 @@ def forfeit_fixture(
 
 
 @atomic("abandon_fixture")
-def abandon_fixture(
-    repo: Repository, fixture_id: int, *, actor: str, at: str, reason: str
-) -> Row:
+def abandon_fixture(repo: Repository, fixture_id: int, *, actor: str, at: str, reason: str) -> Row:
     require_reason(reason)
     fixture = repo.get("fixture", fixture_id)
     require_status(fixture, ("scheduled", "confirmed"), "fixture_not_abandonable", "fixture")

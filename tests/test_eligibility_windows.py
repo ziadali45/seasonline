@@ -75,8 +75,7 @@ CONTRACTED = TransferRequest("Rovers", "United", 0, 0, True)
      TransferVerdict(False, "open", False, ("transfer_limit_reached",))),
     (TransferRequest("Rovers", "United", 0, 0, False), day(2027, 1, 15),
      TransferVerdict(False, "open", False, ("clearance_certificate_missing",)))])
-def test_transfer_verdict_rules(move: TransferRequest, on: day,
-                                expected: TransferVerdict) -> None:
+def test_transfer_verdict_rules(move: TransferRequest, on: day, expected: TransferVerdict) -> None:
     assert transfer_verdict(move, JAN_OPEN, JAN_CLOSE, on) == expected
 
 
@@ -115,8 +114,7 @@ DEADLINE = day(2026, 8, 15)
     (day(2026, 8, 16), 7, DeadlineStatus("overdue", -1, DEADLINE, day(2026, 8, 16))),
     (day(2026, 8, 14), 0, DeadlineStatus("open", 1, DEADLINE, day(2026, 8, 14))),
     (day(2026, 6, 16), 60, DeadlineStatus("closing_soon", 60, DEADLINE, day(2026, 6, 16)))])
-def test_deadline_status_countdown(as_of: day, warn: int,
-                                   expected: DeadlineStatus) -> None:
+def test_deadline_status_countdown(as_of: day, warn: int, expected: DeadlineStatus) -> None:
     assert deadline_status(DEADLINE, as_of, warn) == expected
 
 

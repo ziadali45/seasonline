@@ -101,9 +101,7 @@ def request_booking(
 
 
 @atomic("confirm_booking")
-def confirm_booking(
-    repo: Repository, booking_id: int, *, actor: str, at: str
-) -> Row:
+def confirm_booking(repo: Repository, booking_id: int, *, actor: str, at: str) -> Row:
     """Confirm after re-checking: a fixture may have landed since request."""
     booking = repo.get("venue-booking", booking_id)
     if booking["status"] != "requested":
@@ -122,9 +120,7 @@ def confirm_booking(
 
 
 @atomic("cancel_booking")
-def cancel_booking(
-    repo: Repository, booking_id: int, *, actor: str, at: str, reason: str
-) -> Row:
+def cancel_booking(repo: Repository, booking_id: int, *, actor: str, at: str, reason: str) -> Row:
     require_reason(reason)
     booking = repo.get("venue-booking", booking_id)
     if booking["status"] not in ("requested", "confirmed"):

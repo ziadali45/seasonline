@@ -48,8 +48,7 @@ def test_age_on_refuses_birth_after_reference() -> None:
     (_cal_date(2013, 9, 1), 0, AgeVerdict(13, "too_young", False, 1, 0)),
     (_cal_date(2014, 9, 1), 1, AgeVerdict(12, "too_young", False, 2, 0)),
     (_cal_date(2014, 9, 1), 2, AgeVerdict(12, "playing_up", True, 2, 0))])
-def test_check_age_band_categories(born: _cal_date, playing_up: int,
-                                   expected: AgeVerdict) -> None:
+def test_check_age_band_categories(born: _cal_date, playing_up: int, expected: AgeVerdict) -> None:
     assert check_age_band(born, AgeBand(14, 16), SEASON_START, playing_up) == expected
 
 

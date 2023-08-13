@@ -47,8 +47,7 @@ def test_projection_table_order_and_names() -> None:
 @pytest.mark.parametrize(("chaser", "rival", "own", "theirs", "needed", "possible"), [
     (0, 1, 2, 3, 7, False), (1, 0, 3, 2, 10, False), (2, 3, 3, 2, 0, True),
     (3, 2, 2, 3, 24, False), (0, 3, 2, 2, 0, True),])
-def test_points_needed_against_rival_ceiling(chaser, rival, own, theirs,
-                                             needed, possible) -> None:
+def test_points_needed_against_rival_ceiling(chaser, rival, own, theirs, needed, possible) -> None:
     verdict = points_needed_to_guarantee_above(
         ROWS[chaser], ROWS[rival], own_remaining=own, rival_remaining=theirs)
     assert (verdict.points_needed, verdict.achievable, verdict.max_gain) == (

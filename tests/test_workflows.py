@@ -4,9 +4,7 @@ from seasonline.repository import Repository
 from tests.factories import ACTOR, AT, make_player, refused
 
 
-def test_award_category_winner_validation(
-    repo: Repository, setup: dict
-) -> None:
+def test_award_category_winner_validation(repo: Repository, setup: dict) -> None:
     award = repo.create("award", {
         "season_id": setup["season"]["id"], "name": "Player of the Season",
         "category": "player",
@@ -88,9 +86,7 @@ def test_task_overdue_and_complete(repo: Repository) -> None:
     assert domain_workflows.overdue_tasks(repo, as_of="2026-09-11") == []
 
 
-def test_team_award_and_withdrawn_paths(
-    repo: Repository, setup: dict
-) -> None:
+def test_team_award_and_withdrawn_paths(repo: Repository, setup: dict) -> None:
     award = repo.create("award", {
         "season_id": setup["season"]["id"], "name": "Fair Play Award",
         "category": "team",
@@ -112,9 +108,7 @@ def test_team_award_and_withdrawn_paths(
         )
 
 
-def test_kit_damaged_and_retired_refusals(
-    repo: Repository, setup: dict
-) -> None:
+def test_kit_damaged_and_retired_refusals(repo: Repository, setup: dict) -> None:
     item = repo.create("kit-item", {
         "team_id": setup["teams"][0]["id"], "description": "Balls",
         "item_type": "balls", "quantity": 5,

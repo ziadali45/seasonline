@@ -82,9 +82,7 @@ def fixture_readiness(
 
 
 @atomic("confirm_fixture")
-def confirm_fixture(
-    repo: Repository, fixture_id: int, *, as_of: str, actor: str, at: str
-) -> Row:
+def confirm_fixture(repo: Repository, fixture_id: int, *, as_of: str, actor: str, at: str) -> Row:
     """Confirm only when readiness is clear; blockers refuse together."""
     fixture = repo.get("fixture", fixture_id)
     require_status(fixture, ("scheduled",), "fixture_not_scheduled",

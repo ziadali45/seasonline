@@ -156,9 +156,7 @@ def test_team_statement_reconciles(repo: Repository, setup: dict) -> None:
     assert statement["unallocated_cents"] == 0
 
 
-def test_named_invoice_allocation_skips_earlier(
-    repo: Repository, setup: dict
-) -> None:
+def test_named_invoice_allocation_skips_earlier(repo: Repository, setup: dict) -> None:
     early = _issued(repo, setup, 10000, "2026-08-15")
     late = _issued(repo, setup, 5000, "2026-09-15")
     outcome = domain_payments.record_payment(
@@ -172,9 +170,7 @@ def test_named_invoice_allocation_skips_earlier(
     assert outcome["payment"]["team_id"] == setup["teams"][0]["id"]
 
 
-def test_allocate_remaining_after_new_invoice(
-    repo: Repository, setup: dict
-) -> None:
+def test_allocate_remaining_after_new_invoice(repo: Repository, setup: dict) -> None:
     _issued(repo, setup, 4000, "2026-08-15")
     outcome = domain_payments.record_payment(
         repo, received_on="2026-08-10", amount_cents=9000,
@@ -198,9 +194,7 @@ def test_allocate_remaining_after_new_invoice(
         )
 
 
-def test_void_unpaid_invoice_and_payment_input_refusals(
-    repo: Repository, setup: dict
-) -> None:
+def test_void_unpaid_invoice_and_payment_input_refusals(repo: Repository, setup: dict) -> None:
     invoice = _issued(repo, setup, 7000, "2026-08-15")
     voided = domain_payments.void_invoice(
         repo, int(invoice["id"]), actor=ACTOR, at=AT, reason="issued in error"

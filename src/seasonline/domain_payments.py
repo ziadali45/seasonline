@@ -159,9 +159,7 @@ def issue_credit_note(
 
 
 @atomic("void_invoice")
-def void_invoice(
-    repo: Repository, invoice_id: int, *, actor: str, at: str, reason: str
-) -> Row:
+def void_invoice(repo: Repository, invoice_id: int, *, actor: str, at: str, reason: str) -> Row:
     require_reason(reason)
     invoice = refresh_invoice(repo, invoice_id, at=at)
     if invoice["status"] in ("void", "written-off"):

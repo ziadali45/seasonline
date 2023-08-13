@@ -43,9 +43,7 @@ def test_refresh_documents_sweep(repo: Repository) -> None:
     assert again["unchanged"] == 3
 
 
-def test_clearance_supersedes_and_covers(
-    repo: Repository, setup: dict
-) -> None:
+def test_clearance_supersedes_and_covers(repo: Repository, setup: dict) -> None:
     player = make_player(repo, "Alex Star")
     first = domain_compliance.record_clearance(
         repo, player_id=int(player["id"]), cleared_on="2026-08-01",
