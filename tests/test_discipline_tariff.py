@@ -149,8 +149,7 @@ def test_assess_cards_refuses_counts_out_of_range(
     (4, "playoff_start", 5, 0),
     (9, "season_end", 5, 0),
     (0, "playoff_start", 5, 0)])
-def test_reset_yellow_cards_events(yellows: int, event: str, threshold: int,
-                                   expected: int) -> None:
+def test_reset_yellow_cards_events(yellows: int, event: str, threshold: int, expected: int) -> None:
     assert reset_yellow_cards(yellows, event, threshold) == expected
 
 
@@ -191,8 +190,7 @@ def test_summarise_sanctions_empty_is_zeroed() -> None:
     (SanctionRecord("Rovers", 0, 2, 3, 0), "invalid_matches_served"),
     (SanctionRecord("Rovers", 0, 2, -1, 0), "invalid_matches_served"),
     (SanctionRecord("Rovers", 0, 0, 0, -1), "invalid_points_deducted")])
-def test_summarise_sanctions_refuses_bad_records(
-        record: SanctionRecord, code: str) -> None:
+def test_summarise_sanctions_refuses_bad_records(record: SanctionRecord, code: str) -> None:
     with raises(TariffRefused) as refusal:
         summarise_sanctions((record,))
     assert refusal.value.code == code

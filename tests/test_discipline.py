@@ -142,9 +142,7 @@ def test_card_totals_weighted(repo: Repository, setup: dict, fixture: dict) -> N
     assert totals[0]["points"] == 5
 
 
-def test_refresh_suspensions_marks_served(
-    repo: Repository, setup: dict
-) -> None:
+def test_refresh_suspensions_marks_served(repo: Repository, setup: dict) -> None:
     from seasonline import domain_results, domain_scheduling
     from tests.factories import make_player, register_approved
 

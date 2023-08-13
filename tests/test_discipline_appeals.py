@@ -52,8 +52,7 @@ def test_appeal_deadline_refuses_day_count_out_of_range(working_days: int) -> No
     ("withdrawn_after_hearing",
      RefundDecision("withdrawn_after_hearing", 10_001, 2_500, 7_501, 2_500)),
     ("dismissed", RefundDecision("dismissed", 10_001, 0, 10_001, 0))])
-def test_appeal_refund_by_outcome_floors_odd_cent(
-        outcome: str, expected: RefundDecision) -> None:
+def test_appeal_refund_by_outcome_floors_odd_cent(outcome: str, expected: RefundDecision) -> None:
     decision = appeal_refund(10_001, outcome)
     assert decision == expected
     assert decision.refund_cents + decision.retained_cents == 10_001
@@ -108,8 +107,7 @@ def test_assess_hearing_flags_wrong_panel_size() -> None:
       PanelMember("Cid", "", False)), "blank_panel_member:1"),
     ((PanelMember("Ada", "League", True), PanelMember("Ben", "rovers", False),
       PanelMember("Cid", "", False)), "conflicted_panel_member:Ben:rovers")])
-def test_assess_hearing_panel_defects(panel: tuple[PanelMember, ...],
-                                      issue: str) -> None:
+def test_assess_hearing_panel_defects(panel: tuple[PanelMember, ...], issue: str) -> None:
     result = assess_hearing(CHARGE, calendar_date(2026, 9, 20), panel, PARTIES)
     assert result.issues == (issue,)
 
@@ -171,7 +169,6 @@ def test_plea_discount_tiers_and_match_credit(
     (10_000, 39, "at_charge", "invalid_match_ban"),
     (10_000, -1, "at_charge", "invalid_match_ban"),
     (10_000, 3, "on_the_bus", "unknown_plea_stage")])
-def test_plea_discount_refuses_bad_inputs(
-        fine: int, matches: int, stage: str, code: str) -> None:
+def test_plea_discount_refuses_bad_inputs(fine: int, matches: int, stage: str, code: str) -> None:
     with refused(code, AppealRefused):
         plea_discount(fine, matches, stage)

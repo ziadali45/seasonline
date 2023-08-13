@@ -64,10 +64,7 @@ def test_import_refuses_bad_bundle(repo: Repository, tmp_path: Path) -> None:
         portability.read_bundle(bad)
 
 
-def test_backup_verify_restore(
-    repo: Repository, store: Store, tmp_path: Path,
-    demo: dict,
-) -> None:
+def test_backup_verify_restore(repo: Repository, store: Store, tmp_path: Path, demo: dict,) -> None:
     backup = tmp_path / "backup.db"
     outcome = portability.backup_database(store, backup)
     assert outcome["audit_ok"] is True

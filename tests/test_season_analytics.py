@@ -49,8 +49,7 @@ def test_team_summary_events_and_collection(repo: Repository, demo: dict) -> Non
     assert summary["collection_basis_points"] == 2500
 
 
-def test_player_summary_events_clearance_and_registration(
-        repo: Repository, demo: dict) -> None:
+def test_player_summary_events_clearance_and_registration(repo: Repository, demo: dict) -> None:
     fixture = repo.store.query_one(
         "SELECT id FROM fixtures WHERE home_team_id = 2 AND status = 'played'")
     assert fixture is not None

@@ -43,9 +43,7 @@ def decide_award(
 
 
 @atomic("shortlist_award")
-def shortlist_award(
-    repo: Repository, award_id: int, *, actor: str, at: str
-) -> Row:
+def shortlist_award(repo: Repository, award_id: int, *, actor: str, at: str) -> Row:
     award = repo.get("award", award_id)
     if award["status"] != "nominated":
         raise RefusalError(
@@ -57,9 +55,7 @@ def shortlist_award(
 
 
 @atomic("issue_kit")
-def issue_kit(
-    repo: Repository, kit_item_id: int, *, quantity: int,
-    actor: str, at: str, ) -> Row:
+def issue_kit(repo: Repository, kit_item_id: int, *, quantity: int, actor: str, at: str,) -> Row:
     if quantity <= 0:
         raise InputError("kit_quantity", "issue quantity must be positive")
     item = repo.get("kit-item", kit_item_id)
@@ -123,9 +119,7 @@ def resolve_incident(
 
 
 @atomic("complete_task")
-def complete_task(
-    repo: Repository, task_id: int, *, actor: str, at: str
-) -> Row:
+def complete_task(repo: Repository, task_id: int, *, actor: str, at: str) -> Row:
     task = repo.get("task", task_id)
     require_status(task, ("open", "in-progress"), "task_not_open", "task")
     return repo.domain_transition("task", task_id, "done", actor, at)

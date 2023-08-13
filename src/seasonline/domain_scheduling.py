@@ -187,9 +187,7 @@ def generate_round_robin(
 
 
 @atomic("postpone_fixture")
-def postpone_fixture(
-    repo: Repository, fixture_id: int, *, actor: str, at: str, reason: str
-) -> Row:
+def postpone_fixture(repo: Repository, fixture_id: int, *, actor: str, at: str, reason: str) -> Row:
     require_reason(reason)
     fixture = repo.get("fixture", fixture_id)
     if fixture["status"] not in ("scheduled", "confirmed"):
@@ -233,9 +231,7 @@ def reschedule_fixture(
 
 
 @atomic("cancel_fixture")
-def cancel_fixture(
-    repo: Repository, fixture_id: int, *, actor: str, at: str, reason: str
-) -> Row:
+def cancel_fixture(repo: Repository, fixture_id: int, *, actor: str, at: str, reason: str) -> Row:
     require_reason(reason)
     fixture = repo.get("fixture", fixture_id)
     if fixture["status"] in ("played", "forfeited", "cancelled"):

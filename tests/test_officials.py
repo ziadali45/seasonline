@@ -116,9 +116,7 @@ def test_decline_no_show_and_unassigned(repo: Repository, setup: dict, fixture: 
     assert outcome["assignment"]["status"] == "no-show"
 
 
-def test_official_statement_exact_totals(
-    repo: Repository, setup: dict
-) -> None:
+def test_official_statement_exact_totals(repo: Repository, setup: dict) -> None:
     first = make_fixture(repo, setup)
     second = make_fixture(
         repo, setup, round_number=2, scheduled_on="2026-09-12", pitch=2,

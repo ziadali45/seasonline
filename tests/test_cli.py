@@ -15,9 +15,7 @@ def _run(db: str, *args: str, role: str = "admin") -> int:
     return run(["--db", db, "--actor", "secretary", "--role", role, *args])
 
 
-def test_init_seed_standings_flow(
-    db: str, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_init_seed_standings_flow(db: str, capsys: pytest.CaptureFixture[str]) -> None:
     assert _run(db, "init") == 0
     assert _run(db, "seed-demo") == 0
     capsys.readouterr()
@@ -29,9 +27,7 @@ def test_init_seed_standings_flow(
     assert rows[0]["points"] == 3
 
 
-def test_role_gate_refuses_operator_admin_verb(
-    db: str, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_role_gate_refuses_operator_admin_verb(db: str, capsys: pytest.CaptureFixture[str]) -> None:
     assert _run(db, "init") == 0
     assert _run(db, "seed-demo", role="operator") == 1
     assert "role" in capsys.readouterr().err.lower()
@@ -64,9 +60,7 @@ def test_unknown_field_value_refused(db: str) -> None:
     ) == 2
 
 
-def test_commands_health_audit_report(
-    db: str, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_commands_health_audit_report(db: str, capsys: pytest.CaptureFixture[str]) -> None:
     assert _run(db, "init") == 0
     assert _run(db, "seed-demo") == 0
     capsys.readouterr()
@@ -118,9 +112,7 @@ def seeded(db: str) -> str:
     return db
 
 
-def test_cli_read_verbs_on_demo(
-    seeded: str, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_cli_read_verbs_on_demo(seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
     capsys.readouterr()
     cases = [
         (("division", "outcomes", "--division-id", "1",
@@ -165,9 +157,7 @@ def test_cli_money_flow(seeded: str, capsys: pytest.CaptureFixture[str]) -> None
     )
 
 
-def test_cli_discipline_and_bracket_flow(
-    seeded: str, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_cli_discipline_and_bracket_flow(seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
     capsys.readouterr()
     assert _run(
         seeded, "case", "report", "--offence", "dissent",
@@ -207,9 +197,7 @@ def test_cli_discipline_and_bracket_flow(
     assert "semi-final" in capsys.readouterr().out
 
 
-def test_cli_operations_flow(
-    seeded: str, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_cli_operations_flow(seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
     capsys.readouterr()
     assert _run(
         seeded, "communication", "add", "--audience", "all-teams",

@@ -111,8 +111,7 @@ def decide_case(
 
 
 @atomic("dismiss_case")
-def dismiss_case(repo: Repository, case_id: int, *, actor: str, at: str,
-                 reason: str) -> Row:
+def dismiss_case(repo: Repository, case_id: int, *, actor: str, at: str, reason: str) -> Row:
     require_reason(reason)
     case = repo.get("discipline-case", case_id)
     if case["status"] in ("decided", "dismissed"):

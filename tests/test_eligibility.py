@@ -159,9 +159,7 @@ def test_squad_ages_and_shirt_order(repo: Repository, setup: dict) -> None:
     assert status["places_left"] == 2  # roster_max 4 in factories
 
 
-def test_retired_player_and_withdrawn_team_blockers(
-    repo: Repository, setup: dict
-) -> None:
+def test_retired_player_and_withdrawn_team_blockers(repo: Repository, setup: dict) -> None:
     alpha = setup["teams"][0]
     retired = make_player(repo, "Retired Player", status="retired")
     reasons = domain_eligibility.eligibility_reasons(

@@ -103,9 +103,7 @@ def test_team_defaults_applied(repo: Repository, setup: dict) -> None:
     assert team["registered_players"] is None
 
 
-def test_transition_same_and_invalid_refused(
-    repo: Repository, setup: dict
-) -> None:
+def test_transition_same_and_invalid_refused(repo: Repository, setup: dict) -> None:
     team = setup["teams"][0]
     with refused("transition_same"):
         repo.transition("team", int(team["id"]), "active",
