@@ -242,3 +242,33 @@ def test_integrity_reconcile_verb_reports_then_repairs(
     final = json.loads(_ok(capsys, seeded, "--json", "integrity",
                            "reconcile"))
     assert final["drift_rows"] == 0
+
+
+def test_engine_verbs_on_demo(seeded: str,
+                              capsys: pytest.CaptureFixture[str]) -> None:
+    projection = json.loads(_ok(capsys, seeded, "--json", "division",
+                                "projection", "--division-id", "1",
+                                "--as-of", "2026-09-30", "--top-n", "1"))
+    assert projection["fixtures_remaining"] == 4
+    assert projection["teams"][0]["team"] == "Eastvale Rovers"
+    assert projection["teams"][0]["magic_number"] == 5
+    tariff = json.loads(_ok(capsys, seeded, "--json", "case", "tariff",
+                            "--offence", "violent-conduct",
+                            "--prior-count", "1"))
+    assert tariff["adjusted"]["fine_cents"] == 22500
+    tie = json.loads(_ok(capsys, seeded, "--json", "bracket", "aggregate",
+                         "--team-a", "Alpha", "--team-b", "Beta",
+                         "--first-leg-a-goals", "1",
+                         "--first-leg-b-goals", "0",
+                         "--second-leg-a-goals", "1",
+                         "--second-leg-b-goals", "2"))
+    assert (tie["winner"], tie["decided_by"]) == ("Alpha", "away_goals")
+    plan = json.loads(_ok(capsys, seeded, "--json", "invoice",
+                          "instalment-plan", "--invoice-id", "1",
+                          "--count", "4", "--first-due", "2026-09-15",
+                          "--first-uplift", "50.00"))
+    assert plan["total_cents"] == 50000
+    assert plan["instalments"][0]["amount_cents"] == 17500
+    err = _fails(capsys, seeded, 2, "case", "tariff",
+                 "--offence", "time-wasting")
+    assert "unknown_offence" in err

@@ -149,3 +149,46 @@ Fixture scores reconcile to the live result, so a stale score left by a
 voided result is cleared back to null. Team points reconcile to the
 standings definition: season scoring over live results (disputed results
 count until voided) minus decided points deductions.
+
+## Planning previews
+
+Four read-only verbs expose the planning engines over live rows; none
+of them writes, and each refuses malformed input with the engine's
+typed code instead of guessing:
+
+```sh
+seasonline division projection --division-id 1 --as-of 2026-09-30 --top-n 1
+seasonline case tariff --offence violent-conduct --prior-count 1
+seasonline bracket aggregate --team-a Alpha --team-b Beta \
+  --first-leg-a-goals 1 --first-leg-b-goals 0 \
+  --second-leg-a-goals 1 --second-leg-b-goals 2
+seasonline invoice instalment-plan --invoice-id 1 --count 4 \
+  --first-due 2026-09-15 --first-uplift 50.00
+```
+
+`division projection` reports each side's reachable points range from
+the remaining scheduled fixtures, whether a top-N finish is clinched
+or eliminated under every completion, the magic number that seals it,
+zone certainty when the division defines both promotion and relegation
+places (null otherwise, never invented), and run-in strength as an
+exact fraction. Certainty is conservative: rivals are treated as
+independent and a points tie may fall either way, so "not clinched"
+means the bound cannot prove it yet.
+
+`case tariff` quotes the published sanction for an offence: repeat
+escalation (`--prior-count`, this season only) or aggravating/mitigating
+basis points, never both -- combining them refuses. It is a quote;
+`case decide` records the sanction actually imposed.
+
+`bracket aggregate` decides a one- or two-leg tie through aggregate,
+away goals, extra time and penalties, with scores named by team so the
+return leg cannot be transcribed backwards. A later step supplied when
+an earlier one decided the tie refuses. With one leg played it also
+prints the trailing side's comeback table: goals needed for extra
+time and to win outright, per opponent tally.
+
+`invoice instalment-plan` splits the invoice's live balance into exact
+dated instalments (monthly anchored on the first due day, or weekly),
+optionally loading a first-instalment uplift. It writes nothing:
+payments still allocate through `payment record`, and a closed or
+zero-balance invoice refuses rather than planning zeroes.
