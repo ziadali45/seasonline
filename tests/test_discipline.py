@@ -2,7 +2,7 @@
 from seasonline import domain_discipline
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, league_setup, make_player, refused
+from tests.factories import ACTOR, AT, league_setup, make_player, record_result, refused
 
 
 def _case(repo: Repository, offence: str = "violent-conduct") -> tuple[dict, dict]:
@@ -143,7 +143,7 @@ def test_card_totals_weighted(repo: Repository, setup: dict, fixture: dict) -> N
 
 
 def test_refresh_suspensions_marks_served(repo: Repository, setup: dict) -> None:
-    from seasonline import domain_results, domain_scheduling
+    from seasonline import domain_scheduling
     from tests.factories import make_player, register_approved
 
     alpha = setup["teams"][0]
@@ -161,10 +161,7 @@ def test_refresh_suspensions_marks_served(repo: Repository, setup: dict) -> None
     # Alpha plays in both fixtures (two-team division, one round only is
     # one fixture; generate a second meeting manually a week later).
     first = fixtures[0]
-    domain_results.record_result(
-        repo, int(first["id"]), home_score=1, away_score=0,
-        recorded_on="2026-09-05", actor=ACTOR, at=AT,
-    )
+    record_result(repo, first, 1, 0)
     completed = domain_discipline.refresh_suspensions(
         repo, as_of="2026-09-06", actor=ACTOR, at=AT
     )
@@ -178,10 +175,7 @@ def test_refresh_suspensions_marks_served(repo: Repository, setup: dict) -> None
         scheduled_on="2026-09-12", kickoff_at="15:00",
         actor=ACTOR, at=AT, venue_id=int(setup["venue"]["id"]),
     )
-    domain_results.record_result(
-        repo, int(second["id"]), home_score=0, away_score=2,
-        recorded_on="2026-09-12", actor=ACTOR, at=AT,
-    )
+    record_result(repo, second, 0, 2, recorded_on="2026-09-12")
     completed = domain_discipline.refresh_suspensions(
         repo, as_of="2026-09-13", actor=ACTOR, at=AT
     )
