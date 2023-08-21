@@ -8,6 +8,7 @@ from tests.factories import (
     league_setup,
     make_fixture,
     make_player,
+    record_result,
     refused,
     register_approved,
 )
@@ -15,11 +16,8 @@ from tests.factories import (
 
 def test_record_result_updates_fixture_and_table(repo: Repository, setup: dict,
         fixture: dict) -> None:
-    result = domain_results.record_result(
-        repo, int(fixture["id"]), home_score=3, away_score=1,
-        recorded_on="2026-09-05", actor=ACTOR, at=AT, attendance=250,
-        home_half_score=2, away_half_score=0,
-    )
+    result = record_result(
+        repo, fixture, 3, 1, attendance=250, home_half_score=2, away_half_score=0)
     assert result["status"] == "recorded"
     updated = repo.get("fixture", int(fixture["id"]))
     assert updated["status"] == "played"
@@ -33,36 +31,18 @@ def test_record_result_updates_fixture_and_table(repo: Repository, setup: dict,
 
 def test_result_refusals(repo: Repository, setup: dict, fixture: dict) -> None:
     with refused("score_negative", InputError):
-        domain_results.record_result(
-            repo, int(fixture["id"]), home_score=-1, away_score=0,
-            recorded_on="2026-09-05", actor=ACTOR, at=AT,
-        )
+        record_result(repo, fixture, -1, 0)
     with refused("half_score", InputError):
-        domain_results.record_result(
-            repo, int(fixture["id"]), home_score=1, away_score=0,
-            recorded_on="2026-09-05", actor=ACTOR, at=AT, home_half_score=2,
-        )
+        record_result(repo, fixture, 1, 0, home_half_score=2)
     with refused("result_before_fixture"):
-        domain_results.record_result(
-            repo, int(fixture["id"]), home_score=1, away_score=0,
-            recorded_on="2026-09-04", actor=ACTOR, at=AT,
-        )
-    domain_results.record_result(
-        repo, int(fixture["id"]), home_score=1, away_score=0,
-        recorded_on="2026-09-05", actor=ACTOR, at=AT,
-    )
+        record_result(repo, fixture, 1, 0, recorded_on="2026-09-04")
+    record_result(repo, fixture, 1, 0)
     with refused("fixture_not_playable"):
-        domain_results.record_result(
-            repo, int(fixture["id"]), home_score=2, away_score=0,
-            recorded_on="2026-09-05", actor=ACTOR, at=AT,
-        )
+        record_result(repo, fixture, 2, 0)
 
 
 def test_verify_dispute_void_replay(repo: Repository, setup: dict, fixture: dict) -> None:
-    result = domain_results.record_result(
-        repo, int(fixture["id"]), home_score=2, away_score=2,
-        recorded_on="2026-09-05", actor=ACTOR, at=AT,
-    )
+    result = record_result(repo, fixture, 2, 2)
     verified = domain_results.verify_result(repo, int(result["id"]), actor=ACTOR, at=AT)
     assert verified["status"] == "verified"
     disputed = domain_results.dispute_result(
@@ -149,10 +129,7 @@ def test_match_event_requires_registered_player(repo: Repository, setup: dict,
 
 def test_disputed_result_still_counts_in_table_and_form(
         repo: Repository, setup: dict, fixture: dict) -> None:
-    result = domain_results.record_result(
-        repo, int(fixture["id"]), home_score=3, away_score=1,
-        recorded_on="2026-09-05", actor=ACTOR, at=AT,
-    )
+    result = record_result(repo, fixture, 3, 1)
     domain_results.dispute_result(
         repo, int(result["id"]), actor=ACTOR, at=AT, reason="away goal disputed"
     )

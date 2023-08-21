@@ -1,7 +1,7 @@
-from seasonline import domain_playoffs, domain_results, domain_scheduling
+from seasonline import domain_playoffs, domain_scheduling
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, league_setup, refused
+from tests.factories import ACTOR, AT, league_setup, record_result, refused
 
 
 def test_seed_order_fold() -> None:
@@ -27,10 +27,7 @@ def _played_division(repo: Repository) -> dict:
     for fixture in fixtures:
         home = strength[int(fixture["home_team_id"])]
         away = strength[int(fixture["away_team_id"])]
-        domain_results.record_result(
-            repo, int(fixture["id"]), home_score=home, away_score=away,
-            recorded_on=str(fixture["scheduled_on"]), actor=ACTOR, at=AT,
-        )
+        record_result(repo, fixture, home, away, recorded_on=str(fixture["scheduled_on"]))
     return setup
 
 

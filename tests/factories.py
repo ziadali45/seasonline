@@ -6,9 +6,10 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
-from seasonline import domain_eligibility, domain_scheduling
+from seasonline import domain_eligibility, domain_results, domain_scheduling
 from seasonline.errors import RefusalError, SeasonlineError
 from seasonline.repository import Repository
+from seasonline.timeutil import parse_date
 
 ACTOR = "secretary"
 AT = "2026-08-01T09:00:00Z"
@@ -132,3 +133,21 @@ def make_fixture(repo: Repository, setup: dict[str, Any], **overrides: Any) -> d
     }
     args.update(overrides)
     return domain_scheduling.schedule_fixture(repo, **args)
+
+
+def record_result(repo: Repository, fixture: dict[str, Any], home_score: int,
+                  away_score: int, *, recorded_on: str = "2026-09-05",
+                  **overrides: Any) -> dict[str, Any]:
+    """Record a result for a fixture row with the shared actor/clock."""
+    return domain_results.record_result(
+        repo, int(fixture["id"]), home_score=home_score,
+        away_score=away_score, recorded_on=recorded_on, actor=ACTOR, at=AT,
+        **overrides)
+
+
+def eligibility_reasons(repo: Repository, player: dict[str, Any],
+                        team: dict[str, Any], on: str) -> list[str]:
+    """Eligibility blockers for player/team rows at an ISO date."""
+    return domain_eligibility.eligibility_reasons(
+        repo, player_id=int(player["id"]), team_id=int(team["id"]),
+        on=parse_date(on))
