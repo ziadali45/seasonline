@@ -3,7 +3,7 @@ from datetime import date as _date
 import pytest as pt
 
 from seasonline import officials_fairness as _of
-from seasonline.errors import InputError as _FairnessError
+from tests.factories import assert_refusals
 
 
 def test_workload_fairness_exact_audit():
@@ -64,7 +64,8 @@ def test_monthly_statements_empty_records():
     assert _of.monthly_statements(()) == ()
 
 
-@pt.mark.parametrize("fairness_call,fairness_code", [
+def test_officials_fairness_refusal_codes() -> None:
+    assert_refusals([
     (lambda: _of.workload_fairness(()), "workload_empty"),
     (lambda: _of.workload_fairness((_of.WorkloadEntry(1, 2, 0, 0, 0),
                                 _of.WorkloadEntry(1, 3, 0, 0, 0))), "duplicate_official"),
@@ -79,8 +80,4 @@ def test_monthly_statements_empty_records():
      "invalid_fee_record"),  # negative travel
     (lambda: _of.monthly_statements((_of.FeeRecord(0, _date(2027, 3, 1), 100, 2),)),
      "invalid_fee_record"),  # non-positive official
-    (lambda: _of.monthly_statements((), travel_cents_per_km=-1), "invalid_travel_rate"),])
-def test_officials_fairness_refusal_codes(fairness_call, fairness_code):
-    with pt.raises(_FairnessError) as fairness_caught:
-        fairness_call()
-    assert fairness_caught.value.code == fairness_code
+    (lambda: _of.monthly_statements((), travel_cents_per_km=-1), "invalid_travel_rate"), ])

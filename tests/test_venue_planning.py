@@ -4,8 +4,7 @@ from datetime import date, datetime, time
 import pytest
 
 from seasonline import venue_planning as vp
-from seasonline.errors import InputError
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 
 def at(day: int, hour: int, minute: int = 0) -> datetime:
@@ -166,7 +165,8 @@ CA, WV = vp.check_attendance, vp.fixture_window_verdict
 PS, BW, SEP9 = vp.PitchState, vp.BusyWindow, date(2026, 9, 9)
 ONE_PITCH = (PS(1, 0, 0),)
 SPLIT = SS(1000, 10000, 0, 0, 0)
-@pytest.mark.parametrize("call,code", [
+def test_venue_planning_refusals() -> None:
+    assert_refusals([
     (lambda: AP(ONE_PITCH, (), 0), "invalid_weekly_cap"),
     (lambda: AP((), (60,), 2), "no_pitches"),
     (lambda: AP((PS(1, 0, 0), PS(1, 5, 0)), (), 2), "duplicate_pitch_id"),
@@ -210,7 +210,4 @@ SPLIT = SS(1000, 10000, 0, 0, 0)
     (lambda: WV(at(12, 15), 0, 0, 0, time(8), time(22), time(19), True), "invalid_match_minutes"),
     (lambda: WV(at(12, 15), 90, -1, 0, time(8), time(22), time(19), True), "invalid_turnaround"),
     (lambda: WV(at(12, 15), 90, 0, 0, time(22), time(8), time(19), True), "venue_hours_inverted"),
-])
-def test_venue_planning_refusals(call, code) -> None:
-    with refused(code, InputError):
-        call()
+    ])

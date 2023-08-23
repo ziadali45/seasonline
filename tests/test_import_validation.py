@@ -3,11 +3,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
 import pytest
 
-from seasonline.errors import InputError
 from seasonline.import_validation import (
     Compatibility,
     DuplicateKey,
@@ -23,7 +20,7 @@ from seasonline.import_validation import duplicate_natural_keys as dup_keys
 from seasonline.import_validation import plan_id_remap as remap
 from seasonline.import_validation import rewrite_references as rewrite
 from seasonline.import_validation import validate_rows as validate
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 TEAM_FIELDS = (FieldSpec("name", "str"), FieldSpec("tier", "int"),
                FieldSpec("note", "str", False), FieldSpec("active", "bool", False),
@@ -163,58 +160,56 @@ def test_retry_set_variants(include_skipped: bool,
     assert retry_set(outcome, include_skipped=include_skipped, attempts=attempts,
                      max_attempts=cap) == expected
 
-@pytest.mark.parametrize(("code", "call"), [
-    ("bundle_window_invalid", lambda: compat(2, current_version=2, oldest_supported=3)),
-    ("bundle_version_type", lambda: compat("3", current_version=3, oldest_supported=1)),
-    ("bundle_version_nonpositive", lambda: compat(0, current_version=3, oldest_supported=1)),
-    ("bundle_version_future", lambda: compat(4, current_version=3, oldest_supported=1)),
-    ("bundle_version_too_old", lambda: compat(1, current_version=4, oldest_supported=2)),
-    ("import_entity_blank", lambda: validate(" ", [], TEAM_FIELDS)),
-    ("field_spec_empty", lambda: validate("team", [], ())),
-    ("field_name_blank", lambda: validate("team", [], (FieldSpec(" ", "str"),))),
-    ("field_spec_duplicate", lambda: validate(
-        "team", [], (FieldSpec("name", "str"), FieldSpec("name", "int")))),
-    ("field_kind_unknown", lambda: validate("team", [], (FieldSpec("starts", "date"),))),
-    ("natural_key_entity_blank", lambda: dup_keys(" ", [], ("name",))),
-    ("natural_key_fields_empty", lambda: dup_keys("team", [], ())),
-    ("natural_key_field_blank", lambda: dup_keys("team", [], (" ",))),
-    ("natural_key_field_duplicate", lambda: dup_keys("team", [], ("name", "name"))),
-    ("natural_key_existing_arity", lambda: dup_keys(
-        "team", [], ("name", "season"), existing=[("Rovers",)])),
-    ("natural_key_existing_unhashable", lambda: dup_keys(
-        "team", [], ("name",), existing=[(["Rovers"],)])),
-    ("natural_key_missing", lambda: dup_keys("team", [{"season": 1}], ("name", "season"))),
-    ("natural_key_blank", lambda: dup_keys("team", [{"name": " "}], ("name",))),
-    ("natural_key_unhashable", lambda: dup_keys("team", [{"name": ["Rovers"]}], ("name",))),
-    ("dependency_entity_blank", lambda: order({"": []})),
-    ("dependency_name_blank", lambda: order({"team": [" "]})),
-    ("dependency_duplicate", lambda: order({"team": ["league", "league"], "league": []})),
-    ("dependency_unknown", lambda: order({"team": ["ghost"]})),
-    ("dependency_cycle", lambda: order({"a": ["b"], "b": ["a"], "c": []})),
-    ("remap_start_unknown", lambda: remap({"team": []}, {"ghost": 5})),
-    ("remap_start_invalid", lambda: remap({"team": []}, {"team": 0})),
-    ("remap_id_missing", lambda: remap({"team": [{"name": "Rovers"}]})),
-    ("remap_id_type", lambda: remap({"team": [{"id": "7"}]})),
-    ("remap_id_nonpositive", lambda: remap({"team": [{"id": -3}]})),
-    ("remap_id_duplicate", lambda: remap({"team": [{"id": 7}, {"id": 7}]})),
-    ("reference_mode_unknown", lambda: rewrite({}, {}, {}, on_missing="guess")),
-    ("reference_entity_blank", lambda: rewrite({"team_id": 1}, {"team_id": " "}, {})),
-    ("reference_type", lambda: rewrite(
-        {"team_id": "10"}, {"team_id": "team"}, {"team": {10: 100}})),
-    ("reference_unmapped", lambda: rewrite(
-        {"team_id": 99}, {"team_id": "team"}, {"team": {10: 100}})),
-    ("outcome_entity_invalid", lambda: classify([_entry(" ", 0, "applied")])),
-    ("outcome_index_invalid", lambda: classify([_entry("team", -1, "applied")])),
-    ("outcome_state_unknown", lambda: classify([_entry("team", 0, "done")])),
-    ("outcome_duplicate", lambda: classify([_entry("team", 0, "applied"),
-                                             _entry("team", 0, "applied")])),
-    ("outcome_reason_type", lambda: classify([_entry("team", 0, "failed", 7)])),
-    ("outcome_reason_unexpected", lambda: classify([_entry("team", 0, "applied", "why")])),
-    ("outcome_reason_required", lambda: classify([_entry("team", 0, "skipped")])),
-    ("retry_limit_invalid", lambda: retry_set(classify(MIXED), max_attempts=0)),
-    ("retry_attempt_unknown", lambda: retry_set(classify(MIXED), attempts={("ghost", 0): 1})),
-    ("retry_attempt_invalid", lambda: retry_set(classify(MIXED), attempts={("team", 2): -1})),
-])
-def test_import_refusals(code: str, call: Callable[[], object]) -> None:
-    with refused(code, InputError):
-        call()
+def test_import_refusals() -> None:
+    assert_refusals([
+        ("bundle_window_invalid", lambda: compat(2, current_version=2, oldest_supported=3)),
+        ("bundle_version_type", lambda: compat("3", current_version=3, oldest_supported=1)),
+        ("bundle_version_nonpositive", lambda: compat(0, current_version=3, oldest_supported=1)),
+        ("bundle_version_future", lambda: compat(4, current_version=3, oldest_supported=1)),
+        ("bundle_version_too_old", lambda: compat(1, current_version=4, oldest_supported=2)),
+        ("import_entity_blank", lambda: validate(" ", [], TEAM_FIELDS)),
+        ("field_spec_empty", lambda: validate("team", [], ())),
+        ("field_name_blank", lambda: validate("team", [], (FieldSpec(" ", "str"),))),
+        ("field_spec_duplicate", lambda: validate(
+            "team", [], (FieldSpec("name", "str"), FieldSpec("name", "int")))),
+        ("field_kind_unknown", lambda: validate("team", [], (FieldSpec("starts", "date"),))),
+        ("natural_key_entity_blank", lambda: dup_keys(" ", [], ("name",))),
+        ("natural_key_fields_empty", lambda: dup_keys("team", [], ())),
+        ("natural_key_field_blank", lambda: dup_keys("team", [], (" ",))),
+        ("natural_key_field_duplicate", lambda: dup_keys("team", [], ("name", "name"))),
+        ("natural_key_existing_arity", lambda: dup_keys(
+            "team", [], ("name", "season"), existing=[("Rovers",)])),
+        ("natural_key_existing_unhashable", lambda: dup_keys(
+            "team", [], ("name",), existing=[(["Rovers"],)])),
+        ("natural_key_missing", lambda: dup_keys("team", [{"season": 1}], ("name", "season"))),
+        ("natural_key_blank", lambda: dup_keys("team", [{"name": " "}], ("name",))),
+        ("natural_key_unhashable", lambda: dup_keys("team", [{"name": ["Rovers"]}], ("name",))),
+        ("dependency_entity_blank", lambda: order({"": []})),
+        ("dependency_name_blank", lambda: order({"team": [" "]})),
+        ("dependency_duplicate", lambda: order({"team": ["league", "league"], "league": []})),
+        ("dependency_unknown", lambda: order({"team": ["ghost"]})),
+        ("dependency_cycle", lambda: order({"a": ["b"], "b": ["a"], "c": []})),
+        ("remap_start_unknown", lambda: remap({"team": []}, {"ghost": 5})),
+        ("remap_start_invalid", lambda: remap({"team": []}, {"team": 0})),
+        ("remap_id_missing", lambda: remap({"team": [{"name": "Rovers"}]})),
+        ("remap_id_type", lambda: remap({"team": [{"id": "7"}]})),
+        ("remap_id_nonpositive", lambda: remap({"team": [{"id": -3}]})),
+        ("remap_id_duplicate", lambda: remap({"team": [{"id": 7}, {"id": 7}]})),
+        ("reference_mode_unknown", lambda: rewrite({}, {}, {}, on_missing="guess")),
+        ("reference_entity_blank", lambda: rewrite({"team_id": 1}, {"team_id": " "}, {})),
+        ("reference_type", lambda: rewrite(
+            {"team_id": "10"}, {"team_id": "team"}, {"team": {10: 100}})),
+        ("reference_unmapped", lambda: rewrite(
+            {"team_id": 99}, {"team_id": "team"}, {"team": {10: 100}})),
+        ("outcome_entity_invalid", lambda: classify([_entry(" ", 0, "applied")])),
+        ("outcome_index_invalid", lambda: classify([_entry("team", -1, "applied")])),
+        ("outcome_state_unknown", lambda: classify([_entry("team", 0, "done")])),
+        ("outcome_duplicate", lambda: classify([_entry("team", 0, "applied"),
+                                                 _entry("team", 0, "applied")])),
+        ("outcome_reason_type", lambda: classify([_entry("team", 0, "failed", 7)])),
+        ("outcome_reason_unexpected", lambda: classify([_entry("team", 0, "applied", "why")])),
+        ("outcome_reason_required", lambda: classify([_entry("team", 0, "skipped")])),
+        ("retry_limit_invalid", lambda: retry_set(classify(MIXED), max_attempts=0)),
+        ("retry_attempt_unknown", lambda: retry_set(classify(MIXED), attempts={("ghost", 0): 1})),
+        ("retry_attempt_invalid", lambda: retry_set(classify(MIXED), attempts={("team", 2): -1})),
+    ])

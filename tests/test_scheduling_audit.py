@@ -2,16 +2,13 @@
 
 from datetime import date
 
-import pytest
-
-from seasonline.errors import InputError
 from seasonline.scheduling_audit import (
     fairness_audit,
     kickoff_spacing_violations,
     travel_burden,
 )
 from seasonline.scheduling_plan import FixtureCandidate
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 DISTANCES = {(20, 30): 30, (10, 30): 80, (10, 20): 50}
 HOMES = {4: 40, 3: 30, 2: 20, 1: 10}
@@ -88,18 +85,16 @@ def test_travel_symmetric_distance_lookup() -> None:
     assert {b.team_id: b.total_km for b in burdens} == {1: 100, 2: 0}
 
 
-@pytest.mark.parametrize(("attempt", "expected_code"), [
-    (lambda: kickoff_spacing_violations([], -5), "plan_spacing_gap"),
-    (lambda: fairness_audit([]), "plan_no_rounds"),
-    (lambda: fairness_audit([[(1, 1)]]), "plan_self_fixture"),
-    (lambda: fairness_audit([[(1, 2), (3, 1)]]), "plan_round_duplicate"),
-    (lambda: travel_burden([fx(1, 1, 2, venue=None)], HOMES, DISTANCES),
-     "plan_venue_missing"),
-    (lambda: travel_burden([fx(1, 1, 9)], HOMES, DISTANCES), "plan_home_venue_missing"),
-    (lambda: travel_burden([fx(1, 1, 4, venue=30)], HOMES, DISTANCES),
-     "plan_distance_missing"),
-    (lambda: travel_burden([fx(1, 1, 2)], HOMES, {(10, 20): -3}),
-     "plan_distance_negative"),])
-def test_audit_refusal_codes(attempt, expected_code) -> None:
-    with refused(expected_code, InputError):
-        attempt()
+def test_audit_refusal_codes() -> None:
+    assert_refusals([
+        (lambda: kickoff_spacing_violations([], -5), "plan_spacing_gap"),
+        (lambda: fairness_audit([]), "plan_no_rounds"),
+        (lambda: fairness_audit([[(1, 1)]]), "plan_self_fixture"),
+        (lambda: fairness_audit([[(1, 2), (3, 1)]]), "plan_round_duplicate"),
+        (lambda: travel_burden([fx(1, 1, 2, venue=None)], HOMES, DISTANCES),
+         "plan_venue_missing"),
+        (lambda: travel_burden([fx(1, 1, 9)], HOMES, DISTANCES), "plan_home_venue_missing"),
+        (lambda: travel_burden([fx(1, 1, 4, venue=30)], HOMES, DISTANCES),
+         "plan_distance_missing"),
+        (lambda: travel_burden([fx(1, 1, 2)], HOMES, {(10, 20): -3}),
+     "plan_distance_negative"), ])

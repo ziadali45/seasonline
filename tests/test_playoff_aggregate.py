@@ -1,17 +1,14 @@
 """Exact-value tests for two-leg aggregates and comeback requirements."""
 
-from collections.abc import Callable
 
-import pytest
 
-from seasonline.errors import InputError
 from seasonline.playoff_aggregate import (
     AggregateOutcome,
     Leg,
     aggregate_outcome,
     comeback_requirement,
 )
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 HOME_WIN = [Leg("Alpha", "Beta", 2, 0), Leg("Beta", "Alpha", 1, 0)]
 AWAY_WIN = [Leg("Alpha", "Beta", 1, 1), Leg("Beta", "Alpha", 0, 0)]
@@ -96,7 +93,8 @@ def test_comeback_when_already_ahead_on_away_goals() -> None:
     assert need.scenarios == ((0, None, 0), (1, None, 0), (2, 1, 2), (3, None, 3))
 
 
-@pytest.mark.parametrize(("code", "call"), [
+def test_aggregate_refusal_codes() -> None:
+    assert_refusals([
     ("team_blank", lambda: aggregate_outcome(" ", "Beta", HOME_WIN)),
     ("tie_same_team", lambda: aggregate_outcome("Alpha", "Alpha", HOME_WIN)),
     ("tie_leg_count", lambda: aggregate_outcome("Alpha", "Beta", [])),
@@ -124,7 +122,4 @@ def test_comeback_when_already_ahead_on_away_goals() -> None:
         "Alpha", "Beta", Leg("Alpha", "Beta", 0, 2), second_leg_home="Alpha")),
     ("comeback_scenarios", lambda: comeback_requirement(
         "Alpha", "Beta", Leg("Alpha", "Beta", 0, 2), second_leg_home="Beta",
-        max_opponent_goals=11))])
-def test_aggregate_refusal_codes(code: str, call: Callable[[], object]) -> None:
-    with refused(code, InputError):
-        call()
+        max_opponent_goals=11)) ])

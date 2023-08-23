@@ -4,7 +4,7 @@ import pytest as _pytest
 
 from seasonline import matchday_planning as _mp
 from seasonline.errors import InputError as _MatchdayError
-from tests.factories import refused
+from tests.factories import assert_refusals, refused
 
 KICKOFF_AT = _dtm.datetime(2027, 3, 6, 15, 0)
 REPORTED_AT = _dtm.datetime(2027, 3, 6, 16, 20)
@@ -140,7 +140,8 @@ def test_critical_path_shapes(task_rows, expected_minutes, expected_critical, ex
     assert shaped.slack_minutes == expected_slack
 
 
-@_pytest.mark.parametrize("matchday_call,matchday_code", [
+def test_matchday_planning_refusal_codes() -> None:
+    assert_refusals([
     (lambda: _mp.expiry_forecast((_mp.ExpiryItem(1, "passport", AS_OF),), AS_OF),
      "unknown_expiry_kind"),
     (lambda: _mp.expiry_forecast((_mp.ExpiryItem(0, "document", AS_OF),), AS_OF),
@@ -167,7 +168,4 @@ def test_critical_path_shapes(task_rows, expected_minutes, expected_critical, ex
      "duplicate_dependency"),
     (lambda: _mp.critical_path((_mp.PlanTask("A", 5, ("B",)),
                                 _mp.PlanTask("B", 5, ("A",))), REPORTED_AT),
-     "task_cycle"),])
-def test_matchday_planning_refusal_codes(matchday_call, matchday_code):
-    with refused(matchday_code, _MatchdayError):
-        matchday_call()
+     "task_cycle"), ])

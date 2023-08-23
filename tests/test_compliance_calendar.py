@@ -4,8 +4,7 @@ from datetime import date, timedelta
 import pytest
 
 from seasonline import compliance_calendar as cc
-from seasonline.errors import InputError
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 TODAY = date(2026, 9, 1)
 MATCH = date(2026, 9, 12)
@@ -182,27 +181,25 @@ def test_licensing_mandatory_exact_mark_and_non_mandatory_mark_ignored() -> None
 RP, CV = cc.document_renewal_plan, cc.clearance_verdict
 CG, OG, LS = cc.coverage_gaps, cc.official_gate, cc.licensing_score
 
-@pytest.mark.parametrize("invoke,expected_code", [
-    (lambda: RP("   ", TODAY, TODAY), "blank_document_owner"),
-    (lambda: CV(5, (), MATCH), "invalid_competition_tier"),
-    (lambda: CV(3, (), MATCH, frozenset({" "})), "blank_restriction"),
-    (lambda: CV(3, (CR("dental", TODAY, MATCH),), MATCH), "unknown_clearance_kind"),
-    (lambda: CV(3, (CR("cardiac", MATCH, TODAY),), MATCH), "clearance_dates_inverted"),
-    (lambda: CV(3, (CR("cardiac", TODAY, date(2027, 1, 1), frozenset({" "})),), MATCH),
-     "blank_record_restriction"),
-    (lambda: CG(date(2027, 2, 1), JAN1, ()), "season_inverted"),
-    (lambda: CG(TODAY, MATCH, ((MATCH, TODAY),)), "coverage_interval_inverted"),
-    (lambda: OG(0, 5, MATCH, TODAY, MATCH), "invalid_official_level"),
-    (lambda: OG(5, 11, MATCH, TODAY, MATCH), "invalid_required_level"),
-    (lambda: OG(5, 5, MATCH, TODAY, MATCH, 0), "invalid_assessment_age_limit"),
-    (lambda: LS((LC("finance", 1, 9000),), 0), "invalid_pass_threshold"),
-    (lambda: LS((), 7000), "no_licensing_criteria"),
-    (lambda: LS((LC(" ", 1, 9000),)), "blank_criterion_name"),
-    (lambda: LS((LC("finance", 1, 9000), LC(" finance ", 2, 8000))), "duplicate_criterion"),
-    (lambda: LS((LC("finance", 0, 9000),)), "invalid_criterion_weight"),
-    (lambda: LS((LC("finance", 1, 10001),)), "invalid_criterion_score"),
-    (lambda: LS((LC("finance", 1, 9000, True, 0),)), "invalid_mandatory_pass_mark"),
-])
-def test_compliance_calendar_refusals(invoke, expected_code) -> None:
-    with refused(expected_code, InputError):
-        invoke()
+def test_compliance_calendar_refusals() -> None:
+    assert_refusals([
+        (lambda: RP("   ", TODAY, TODAY), "blank_document_owner"),
+        (lambda: CV(5, (), MATCH), "invalid_competition_tier"),
+        (lambda: CV(3, (), MATCH, frozenset({" "})), "blank_restriction"),
+        (lambda: CV(3, (CR("dental", TODAY, MATCH),), MATCH), "unknown_clearance_kind"),
+        (lambda: CV(3, (CR("cardiac", MATCH, TODAY),), MATCH), "clearance_dates_inverted"),
+        (lambda: CV(3, (CR("cardiac", TODAY, date(2027, 1, 1), frozenset({" "})),), MATCH),
+         "blank_record_restriction"),
+        (lambda: CG(date(2027, 2, 1), JAN1, ()), "season_inverted"),
+        (lambda: CG(TODAY, MATCH, ((MATCH, TODAY),)), "coverage_interval_inverted"),
+        (lambda: OG(0, 5, MATCH, TODAY, MATCH), "invalid_official_level"),
+        (lambda: OG(5, 11, MATCH, TODAY, MATCH), "invalid_required_level"),
+        (lambda: OG(5, 5, MATCH, TODAY, MATCH, 0), "invalid_assessment_age_limit"),
+        (lambda: LS((LC("finance", 1, 9000),), 0), "invalid_pass_threshold"),
+        (lambda: LS((), 7000), "no_licensing_criteria"),
+        (lambda: LS((LC(" ", 1, 9000),)), "blank_criterion_name"),
+        (lambda: LS((LC("finance", 1, 9000), LC(" finance ", 2, 8000))), "duplicate_criterion"),
+        (lambda: LS((LC("finance", 0, 9000),)), "invalid_criterion_weight"),
+        (lambda: LS((LC("finance", 1, 10001),)), "invalid_criterion_score"),
+        (lambda: LS((LC("finance", 1, 9000, True, 0),)), "invalid_mandatory_pass_mark"),
+    ])

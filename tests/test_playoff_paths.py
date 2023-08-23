@@ -1,10 +1,7 @@
 """Exact-value tests for seeding, bracket paths and group qualification."""
 
-from collections.abc import Callable
 
-import pytest
 
-from seasonline.errors import InputError
 from seasonline.playoff_paths import (
     GroupEntry,
     Qualifier,
@@ -15,7 +12,7 @@ from seasonline.playoff_paths import (
     placement_pairings,
     seeding_fairness_audit,
 )
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 SURVIVORS = [("Wolves", 8), ("Xenial", 1), ("York", 5), ("Zephyr", 3)]
 GROUPS = {
@@ -106,42 +103,40 @@ def test_group_qualification_goals_for_before_discipline() -> None:
     assert [q.qualifier_team for q in ranked] == ["High", "Low"]
 
 
-@pytest.mark.parametrize(("refusal_code", "invoke"), [
-    ("audit_empty", lambda: seeding_fairness_audit([])),
-    ("audit_teams", lambda: seeding_fairness_audit([("A", 1, "A", 2)])),
-    ("audit_seed_set", lambda: seeding_fairness_audit([("A", 1, "B", 3), ("C", 4, "D", 5)])),
-    ("pairing_mode", lambda: next_round_pairings(SURVIVORS, mode="random")),
-    ("pairing_count", lambda: next_round_pairings([("A", 1), ("B", 2), ("C", 3)],
-                                                  mode="reseed")),
-    ("pairing_teams", lambda: next_round_pairings([("A", 1), ("A", 2)], mode="fixed")),
-    ("pairing_seeds", lambda: next_round_pairings([("A", 1), ("B", 1)], mode="reseed")),
-    ("bracket_empty", lambda: bracket_progression([])),
-    ("bracket_slot_ids", lambda: bracket_progression(
-        [Slot("q1", "quarter", "A", "B", None), Slot("q1", "quarter", "C", "D", None)])),
-    ("bracket_finals", lambda: bracket_progression(
-        [Slot("f1", "final", "A", "B", None), Slot("f2", "final", "C", "D", None)])),
-    ("bracket_stage", lambda: bracket_progression([Slot("x1", "group", "A", "B", None)])),
-    ("bracket_same_team", lambda: bracket_progression([Slot("q1", "quarter", "A", "A", None)])),
-    ("bracket_winner", lambda: bracket_progression([Slot("q1", "quarter", "A", "B", "C")])),
-    ("placement_empty", lambda: placement_pairings([])),
-    ("placement_stage", lambda: placement_pairings([("A", 1, "final"), ("B", 2, "final")])),
-    ("placement_cohort", lambda: placement_pairings(
-        [("A", 1, "semi"), ("B", 2, "semi"), ("C", 3, "semi")])),
-    ("placement_seeds", lambda: placement_pairings([("A", 1, "semi"), ("B", 1, "semi")])),
-    ("placement_teams", lambda: placement_pairings([("A", 1, "semi"), ("A", 2, "semi")])),
-    ("groups_empty", lambda: group_qualification({}, top_per_group=1, best_runners_up=0)),
-    ("groups_top", lambda: group_qualification(GROUPS, top_per_group=0, best_runners_up=0)),
-    ("groups_runners", lambda: group_qualification(GROUPS, top_per_group=2,
-                                                    best_runners_up=4)),
-    ("group_too_small", lambda: group_qualification(
-        {"A": [GroupEntry("A1", 3, 1, 2, 0)]}, top_per_group=1, best_runners_up=1)),
-    ("group_team_twice", lambda: group_qualification(
-        {"A": [GroupEntry("Same", 3, 1, 2, 0)], "B": [GroupEntry("Same", 3, 1, 2, 0)]},
-        top_per_group=1, best_runners_up=0)),
-    ("group_row_negative", lambda: group_qualification(
-        {"A": [GroupEntry("Neg", -1, 0, 0, 0)]}, top_per_group=1, best_runners_up=0)),
-    ("team_blank", lambda: group_qualification(
-        {"A": [GroupEntry(" ", 3, 1, 2, 0)]}, top_per_group=1, best_runners_up=0))])
-def test_paths_refusal_codes(refusal_code: str, invoke: Callable[[], object]) -> None:
-    with refused(refusal_code, InputError):
-        invoke()
+def test_paths_refusal_codes() -> None:
+    assert_refusals([
+        ("audit_empty", lambda: seeding_fairness_audit([])),
+        ("audit_teams", lambda: seeding_fairness_audit([("A", 1, "A", 2)])),
+        ("audit_seed_set", lambda: seeding_fairness_audit([("A", 1, "B", 3), ("C", 4, "D", 5)])),
+        ("pairing_mode", lambda: next_round_pairings(SURVIVORS, mode="random")),
+        ("pairing_count", lambda: next_round_pairings([("A", 1), ("B", 2), ("C", 3)],
+                                                      mode="reseed")),
+        ("pairing_teams", lambda: next_round_pairings([("A", 1), ("A", 2)], mode="fixed")),
+        ("pairing_seeds", lambda: next_round_pairings([("A", 1), ("B", 1)], mode="reseed")),
+        ("bracket_empty", lambda: bracket_progression([])),
+        ("bracket_slot_ids", lambda: bracket_progression(
+            [Slot("q1", "quarter", "A", "B", None), Slot("q1", "quarter", "C", "D", None)])),
+        ("bracket_finals", lambda: bracket_progression(
+            [Slot("f1", "final", "A", "B", None), Slot("f2", "final", "C", "D", None)])),
+        ("bracket_stage", lambda: bracket_progression([Slot("x1", "group", "A", "B", None)])),
+        ("bracket_same_team", lambda: bracket_progression([Slot("q1", "quarter", "A", "A", None)])),
+        ("bracket_winner", lambda: bracket_progression([Slot("q1", "quarter", "A", "B", "C")])),
+        ("placement_empty", lambda: placement_pairings([])),
+        ("placement_stage", lambda: placement_pairings([("A", 1, "final"), ("B", 2, "final")])),
+        ("placement_cohort", lambda: placement_pairings(
+            [("A", 1, "semi"), ("B", 2, "semi"), ("C", 3, "semi")])),
+        ("placement_seeds", lambda: placement_pairings([("A", 1, "semi"), ("B", 1, "semi")])),
+        ("placement_teams", lambda: placement_pairings([("A", 1, "semi"), ("A", 2, "semi")])),
+        ("groups_empty", lambda: group_qualification({}, top_per_group=1, best_runners_up=0)),
+        ("groups_top", lambda: group_qualification(GROUPS, top_per_group=0, best_runners_up=0)),
+        ("groups_runners", lambda: group_qualification(GROUPS, top_per_group=2,
+                                                        best_runners_up=4)),
+        ("group_too_small", lambda: group_qualification(
+            {"A": [GroupEntry("A1", 3, 1, 2, 0)]}, top_per_group=1, best_runners_up=1)),
+        ("group_team_twice", lambda: group_qualification(
+            {"A": [GroupEntry("Same", 3, 1, 2, 0)], "B": [GroupEntry("Same", 3, 1, 2, 0)]},
+            top_per_group=1, best_runners_up=0)),
+        ("group_row_negative", lambda: group_qualification(
+            {"A": [GroupEntry("Neg", -1, 0, 0, 0)]}, top_per_group=1, best_runners_up=0)),
+        ("team_blank", lambda: group_qualification(
+        {"A": [GroupEntry(" ", 3, 1, 2, 0)]}, top_per_group=1, best_runners_up=0)) ])

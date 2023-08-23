@@ -4,7 +4,6 @@ from fractions import Fraction
 
 import pytest
 
-from seasonline.errors import InputError
 from seasonline.standings_outlook import (
     form_window_points,
     head_to_head_order,
@@ -14,7 +13,7 @@ from seasonline.standings_outlook import (
     zone_certainty,
 )
 from seasonline.standings_projection import ProjectionRow, ProjectionScoring, top_n_status
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 ROWS = [ProjectionRow(1, "Alpha", 30, played=18, difference=15, scored=38),
         ProjectionRow(2, "Beta", 27, played=17, difference=9, scored=31),
@@ -133,24 +132,22 @@ def test_strength_of_schedule_empty_and_tied_opponents() -> None:
     assert tied.average_opponent_points == Fraction(20)
 
 
-@pytest.mark.parametrize(("action", "error_code"), [
-    (lambda: magic_number(ROWS, REMAINING, 1, 9), "proj_top_n_range"),
-    (lambda: zone_certainty(ROWS, REMAINING, 1, promotion_places=0, relegation_places=1),
-     "proj_zone_places"),
-    (lambda: zone_certainty(ROWS, REMAINING, 1, promotion_places=2, relegation_places=2),
-     "proj_zone_overlap"),
-    (lambda: form_window_points(["W"], 0), "proj_window_range"),
-    (lambda: form_window_points(["W", "X"], 2), "proj_form_symbol"),
-    (lambda: head_to_head_order([ROWS[0]], []), "proj_tied_group"),
-    (lambda: head_to_head_order(ROWS[:2], [(1, 2, -1, 0)]), "proj_score_negative"),
-    (lambda: head_to_head_order(ROWS[:2], [(1, 1, 0, 0)]), "proj_self_fixture"),
-    (lambda: remaining_counts([(1, 9)], [1, 2]), "proj_fixture_unknown"),
-    (lambda: remaining_counts([(1, 1)], [1, 2]), "proj_self_fixture"),
-    (lambda: remaining_counts([], []), "proj_team_list"),
-    (lambda: remaining_counts([], [1, 1]), "proj_team_list"),
-    (lambda: strength_of_schedule(ROWS, [], 9), "proj_unknown_team"),
-    (lambda: strength_of_schedule(ROWS, [(1, 9)], 1), "proj_fixture_unknown"),
-    (lambda: strength_of_schedule(ROWS, [(2, 2)], 1), "proj_self_fixture"),])
-def test_outlook_refusal_codes(action, error_code) -> None:
-    with refused(error_code, InputError):
-        action()
+def test_outlook_refusal_codes() -> None:
+    assert_refusals([
+        (lambda: magic_number(ROWS, REMAINING, 1, 9), "proj_top_n_range"),
+        (lambda: zone_certainty(ROWS, REMAINING, 1, promotion_places=0, relegation_places=1),
+         "proj_zone_places"),
+        (lambda: zone_certainty(ROWS, REMAINING, 1, promotion_places=2, relegation_places=2),
+         "proj_zone_overlap"),
+        (lambda: form_window_points(["W"], 0), "proj_window_range"),
+        (lambda: form_window_points(["W", "X"], 2), "proj_form_symbol"),
+        (lambda: head_to_head_order([ROWS[0]], []), "proj_tied_group"),
+        (lambda: head_to_head_order(ROWS[:2], [(1, 2, -1, 0)]), "proj_score_negative"),
+        (lambda: head_to_head_order(ROWS[:2], [(1, 1, 0, 0)]), "proj_self_fixture"),
+        (lambda: remaining_counts([(1, 9)], [1, 2]), "proj_fixture_unknown"),
+        (lambda: remaining_counts([(1, 1)], [1, 2]), "proj_self_fixture"),
+        (lambda: remaining_counts([], []), "proj_team_list"),
+        (lambda: remaining_counts([], [1, 1]), "proj_team_list"),
+        (lambda: strength_of_schedule(ROWS, [], 9), "proj_unknown_team"),
+        (lambda: strength_of_schedule(ROWS, [(1, 9)], 1), "proj_fixture_unknown"),
+    (lambda: strength_of_schedule(ROWS, [(2, 2)], 1), "proj_self_fixture"), ])

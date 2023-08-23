@@ -4,7 +4,6 @@ from datetime import date as D
 
 import pytest
 
-from seasonline.errors import InputError
 from seasonline.transfers_planning import (
     appearance_bonus_due,
     buy_back_price,
@@ -15,7 +14,7 @@ from seasonline.transfers_planning import (
     training_compensation,
     transfer_package,
 )
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 
 def test_transfer_package_instalments_sum_exactly_with_bonus_cap():
@@ -150,7 +149,8 @@ def test_registration_impact_breaches_are_reported_not_refused():
 LOAN = {"max_duration_days": 400, "weekly_wage_cents": 1000, "parent_share_bp": 5000}
 RATES = {"youth_rate_cents": 1000, "senior_rate_cents": 2000}
 
-@pytest.mark.parametrize(("code", "call"), [
+def test_refusal_codes_are_stable_and_distinct() -> None:
+    assert_refusals([
     ("transfer_fee", lambda: transfer_package(0, 3, D(2026, 8, 1))),
     ("transfer_instalments", lambda: transfer_package(1000, 21, D(2026, 8, 1))),
     ("transfer_interval", lambda: transfer_package(1000, 3, D(2026, 8, 1), interval_months=0)),
@@ -212,7 +212,4 @@ RATES = {"youth_rate_cents": 1000, "senior_rate_cents": 2000}
                                                                 incoming_homegrown=True)),
     ("squad_homegrown_minimum", lambda: registration_impact(20, 25, 8, 26,
                                                              incoming_homegrown=True)),
-])
-def test_refusal_codes_are_stable_and_distinct(code, call):
-    with refused(code, InputError):
-        call()
+    ])

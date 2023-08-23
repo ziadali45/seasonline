@@ -2,7 +2,6 @@
 
 import pytest
 
-from seasonline.errors import InputError
 from seasonline.standings_projection import (
     ProjectionRow,
     ProjectionScoring,
@@ -13,7 +12,7 @@ from seasonline.standings_projection import (
     projection_table,
     top_n_status,
 )
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 ROWS = [ProjectionRow(1, "Alpha", 30, played=20, difference=18, scored=40),
         ProjectionRow(2, "Beta", 27, played=19, difference=12, scored=35),
@@ -93,25 +92,23 @@ def test_top_n_sealed_champion_and_hopeless_tail() -> None:
     assert (tail.eliminated, tail.guaranteed_ahead) == (True, (1, 2))
 
 
-@pytest.mark.parametrize(("invoke", "refusal_code"), [
-    (lambda: ProjectionScoring(win=1, draw=1), "proj_scoring_order"),
-    (lambda: ProjectionScoring(win=3, draw=0, loss=1), "proj_scoring_order"),
-    (lambda: ProjectionRow(1, "  ", 10), "proj_name_blank"),
-    (lambda: ProjectionRow(1, "Bad", 10, played=-1), "proj_count_negative"),
-    (lambda: ProjectionRow(1, "Bad", 10, scored=-2), "proj_count_negative"),
-    (lambda: points_range(ROWS[0], -1), "proj_remaining_negative"),
-    (lambda: projection_table([], {}), "proj_no_teams"),
-    (lambda: projection_table([ROWS[0], ROWS[0]], {1: 1}), "proj_duplicate_team"),
-    (lambda: projection_table(ROWS, {1: 1, 2: 1, 3: 1}), "proj_remaining_missing"),
-    (lambda: projection_table(ROWS, {**REMAINING, 9: 1}), "proj_remaining_unknown"),
-    (lambda: projection_table(ROWS, {**REMAINING, 4: -1}), "proj_remaining_negative"),
-    (lambda: points_needed_to_guarantee_above(ROWS[0], ROWS[0], own_remaining=1,
-                                              rival_remaining=1), "proj_self_rival"),
-    (lambda: guaranteed_above(ROWS[1], ROWS[1], 1), "proj_self_rival"),
-    (lambda: can_finish_above(ROWS[2], ROWS[2], 1), "proj_self_rival"),
-    (lambda: top_n_status(ROWS, REMAINING, 1, 0), "proj_top_n_range"),
-    (lambda: top_n_status(ROWS, REMAINING, 1, 5), "proj_top_n_range"),
-    (lambda: top_n_status(ROWS, REMAINING, 9, 2), "proj_unknown_team"),])
-def test_projection_refusal_codes(invoke, refusal_code) -> None:
-    with refused(refusal_code, InputError):
-        invoke()
+def test_projection_refusal_codes() -> None:
+    assert_refusals([
+        (lambda: ProjectionScoring(win=1, draw=1), "proj_scoring_order"),
+        (lambda: ProjectionScoring(win=3, draw=0, loss=1), "proj_scoring_order"),
+        (lambda: ProjectionRow(1, "  ", 10), "proj_name_blank"),
+        (lambda: ProjectionRow(1, "Bad", 10, played=-1), "proj_count_negative"),
+        (lambda: ProjectionRow(1, "Bad", 10, scored=-2), "proj_count_negative"),
+        (lambda: points_range(ROWS[0], -1), "proj_remaining_negative"),
+        (lambda: projection_table([], {}), "proj_no_teams"),
+        (lambda: projection_table([ROWS[0], ROWS[0]], {1: 1}), "proj_duplicate_team"),
+        (lambda: projection_table(ROWS, {1: 1, 2: 1, 3: 1}), "proj_remaining_missing"),
+        (lambda: projection_table(ROWS, {**REMAINING, 9: 1}), "proj_remaining_unknown"),
+        (lambda: projection_table(ROWS, {**REMAINING, 4: -1}), "proj_remaining_negative"),
+        (lambda: points_needed_to_guarantee_above(ROWS[0], ROWS[0], own_remaining=1,
+                                                  rival_remaining=1), "proj_self_rival"),
+        (lambda: guaranteed_above(ROWS[1], ROWS[1], 1), "proj_self_rival"),
+        (lambda: can_finish_above(ROWS[2], ROWS[2], 1), "proj_self_rival"),
+        (lambda: top_n_status(ROWS, REMAINING, 1, 0), "proj_top_n_range"),
+        (lambda: top_n_status(ROWS, REMAINING, 1, 5), "proj_top_n_range"),
+    (lambda: top_n_status(ROWS, REMAINING, 9, 2), "proj_unknown_team"), ])
