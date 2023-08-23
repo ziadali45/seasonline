@@ -9,7 +9,7 @@ Requested bookings hold nothing -- only confirmed ones block.
 
 from __future__ import annotations
 
-from seasonline.errors import InputError, RefusalError, require_reason
+from seasonline.errors import InputError, RefusalError
 from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 from seasonline.timeutil import minutes_of, overlaps, parse_date, parse_time
@@ -119,9 +119,8 @@ def confirm_booking(repo: Repository, booking_id: int, *, actor: str, at: str) -
     return repo.domain_transition("venue-booking", booking_id, "confirmed", actor, at)
 
 
-@atomic("cancel_booking")
+@atomic("cancel_booking", reason=True)
 def cancel_booking(repo: Repository, booking_id: int, *, actor: str, at: str, reason: str) -> Row:
-    require_reason(reason)
     booking = repo.get("venue-booking", booking_id)
     if booking["status"] not in ("requested", "confirmed"):
         raise RefusalError(

@@ -14,10 +14,11 @@ import sqlite3
 from collections.abc import Callable, Sequence
 from typing import Any, ParamSpec, TypeVar
 
-from seasonline.errors import InputError, RefusalError
+from seasonline.errors import InputError, RefusalError, require_reason
 from seasonline.specs import Entity
 from seasonline.specs import entity as lookup
 from seasonline.store import Row, Store
+from seasonline.timeutil import parse_date
 from seasonline.validation import validate_payload, validate_status
 
 _FILTER_OPS = {"eq": "=", "ne": "!=", "lt": "<", "le": "<=", "gt": ">", "ge": ">="}
@@ -27,13 +28,18 @@ _P = ParamSpec("_P")
 _R = TypeVar("_R")
 
 
-def atomic(action: str) -> Callable[[Callable[_P, _R]], Callable[_P, _R]]:
+def atomic(action: str, *, reason: bool = False,
+           as_of: bool = False) -> Callable[[Callable[_P, _R]], Callable[_P, _R]]:
     """Run a domain write inside one BEGIN IMMEDIATE transaction.
 
     The action name is the audit vocabulary for the verb; validation and
     reads inside the decorated function therefore happen under the write
     lock, so check-then-write cannot race another writer.  Nested atomic
     calls join the outer transaction (Store.transaction semantics).
+    ``reason=True`` / ``as_of=True`` declare the entry guards every such
+    verb shares -- a non-blank recorded reason, a real ISO as-of date --
+    checked before the lock is taken so a refused call writes nothing
+    and holds nothing.
     """
     def decorate(func: Callable[_P, _R]) -> Callable[_P, _R]:
         @functools.wraps(func)
@@ -41,6 +47,13 @@ def atomic(action: str) -> Callable[[Callable[_P, _R]], Callable[_P, _R]]:
             repo = args[0]
             if not isinstance(repo, Repository):
                 raise TypeError(f"atomic {action}: first argument must be Repository")
+            if reason:
+                value = kwargs.get("reason")
+                require_reason(value if isinstance(value, str) else None)
+            if as_of:
+                value = kwargs.get("as_of")
+                parse_date(value if isinstance(value, str) else "",
+                           field="as_of")
             with repo.store.transaction():
                 return func(*args, **kwargs)
         ATOMIC_ACTIONS[action] = func.__qualname__

@@ -110,9 +110,8 @@ def decide_case(
             "matches_banned": ban}
 
 
-@atomic("dismiss_case")
+@atomic("dismiss_case", reason=True)
 def dismiss_case(repo: Repository, case_id: int, *, actor: str, at: str, reason: str) -> Row:
-    require_reason(reason)
     case = repo.get("discipline-case", case_id)
     if case["status"] in ("decided", "dismissed"):
         raise RefusalError("case_closed", f"case is {case['status']}")

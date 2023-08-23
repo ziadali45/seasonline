@@ -115,9 +115,8 @@ def add_invoice_line(
     return repo.get("invoice-line", int(line["id"]))
 
 
-@atomic("issue_invoice")
+@atomic("issue_invoice", as_of=True)
 def issue_invoice(repo: Repository, invoice_id: int, *, actor: str, at: str, as_of: str) -> Row:
-    parse_date(as_of, field="as_of")
     invoice = refresh_invoice(repo, invoice_id, at=at)
     require_status(invoice, ("draft",), "invoice_not_draft", "invoice")
     if int(invoice["total_cents"] or 0) <= 0:
