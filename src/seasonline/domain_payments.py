@@ -9,7 +9,7 @@ rather than clamping it.
 from __future__ import annotations
 
 from seasonline.domain_fees import add_invoice_line, refresh_invoice, sync_invoice_status
-from seasonline.errors import InputError, RefusalError, require_reason
+from seasonline.errors import InputError, RefusalError
 from seasonline.money import percent_cents
 from seasonline.repository import Repository, atomic
 from seasonline.store import Row
@@ -49,11 +49,10 @@ def record_payment(
             "allocations": allocations}
 
 
-@atomic("allocate_payment")
+@atomic("allocate_payment", as_of=True)
 def allocate_payment(
     repo: Repository, payment_id: int, *, actor: str, at: str, as_of: str,
     invoice_id: int | None = None, ) -> list[Row]:
-    parse_date(as_of, field="as_of")
     payment = repo.get("payment", payment_id)
     if payment["status"] in ("reversed", "refunded"):
         raise RefusalError("payment_closed", f"payment is {payment['status']}")
@@ -109,12 +108,10 @@ def allocate_payment(
     return created
 
 
-@atomic("reverse_payment")
+@atomic("reverse_payment", reason=True, as_of=True)
 def reverse_payment(
     repo: Repository, payment_id: int, *, actor: str, at: str, reason: str,
     as_of: str, ) -> Row:
-    require_reason(reason)
-    parse_date(as_of, field="as_of")
     payment = repo.get("payment", payment_id)
     if payment["status"] in ("reversed", "refunded"):
         raise RefusalError("payment_closed", f"payment is {payment['status']}")
@@ -131,11 +128,10 @@ def reverse_payment(
     return repo.domain_transition("payment", payment_id, "reversed", actor, at, reason=reason)
 
 
-@atomic("issue_credit_note")
+@atomic("issue_credit_note", reason=True)
 def issue_credit_note(
     repo: Repository, invoice_id: int, *, amount_cents: int, issued_on: str,
     reason: str, actor: str, at: str, ) -> Row:
-    require_reason(reason)
     parse_date(issued_on, field="issued_on")
     if amount_cents <= 0:
         raise InputError("credit_amount", "credit amount must be positive")
@@ -158,9 +154,8 @@ def issue_credit_note(
     return repo.get("credit-note", int(note["id"]))
 
 
-@atomic("void_invoice")
+@atomic("void_invoice", reason=True)
 def void_invoice(repo: Repository, invoice_id: int, *, actor: str, at: str, reason: str) -> Row:
-    require_reason(reason)
     invoice = refresh_invoice(repo, invoice_id, at=at)
     if invoice["status"] in ("void", "written-off"):
         raise RefusalError("invoice_closed", f"invoice is {invoice['status']}")

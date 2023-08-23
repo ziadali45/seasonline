@@ -9,7 +9,7 @@ use the season's configured forfeit score, never an operator-typed one.
 
 from __future__ import annotations
 
-from seasonline.errors import InputError, RefusalError, require_reason, require_status
+from seasonline.errors import InputError, RefusalError, require_status
 from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
@@ -93,18 +93,16 @@ def verify_result(repo: Repository, result_id: int, *, actor: str, at: str) -> R
     return repo.domain_transition("result", result_id, "verified", actor, at)
 
 
-@atomic("dispute_result")
+@atomic("dispute_result", reason=True)
 def dispute_result(repo: Repository, result_id: int, *, actor: str, at: str, reason: str) -> Row:
-    require_reason(reason)
     result = repo.get("result", result_id)
     require_status(result, ("recorded", "verified"), "result_not_disputable", "result")
     return repo.domain_transition("result", result_id, "disputed", actor, at, reason=reason)
 
 
-@atomic("void_result")
+@atomic("void_result", reason=True)
 def void_result(repo: Repository, result_id: int, *, actor: str, at: str, reason: str) -> Row:
     """Void a result and return the fixture to scheduled for replay."""
-    require_reason(reason)
     result = repo.get("result", result_id)
     if result["status"] == "void":
         raise RefusalError("result_already_void", "result is already void")
@@ -124,11 +122,10 @@ def void_result(repo: Repository, result_id: int, *, actor: str, at: str, reason
     return updated
 
 
-@atomic("forfeit_fixture")
+@atomic("forfeit_fixture", reason=True)
 def forfeit_fixture(
     repo: Repository, fixture_id: int, *, forfeiting_team_id: int,
     recorded_on: str, actor: str, at: str, reason: str, ) -> Row:
-    require_reason(reason)
     parse_date(recorded_on, field="recorded_on")
     fixture = repo.get("fixture", fixture_id)
     require_status(fixture, ("scheduled", "confirmed"), "fixture_not_forfeitable", "fixture")
@@ -155,9 +152,8 @@ def forfeit_fixture(
     return result
 
 
-@atomic("abandon_fixture")
+@atomic("abandon_fixture", reason=True)
 def abandon_fixture(repo: Repository, fixture_id: int, *, actor: str, at: str, reason: str) -> Row:
-    require_reason(reason)
     fixture = repo.get("fixture", fixture_id)
     require_status(fixture, ("scheduled", "confirmed"), "fixture_not_abandonable", "fixture")
     return repo.domain_transition("fixture", fixture_id, "abandoned", actor, at, reason=reason)

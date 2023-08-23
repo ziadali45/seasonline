@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from seasonline.errors import InputError, RefusalError, require_reason
+from seasonline.errors import InputError, RefusalError
 from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 from seasonline.timeutil import minutes_of, overlaps, parse_date, parse_time
@@ -186,9 +186,8 @@ def generate_round_robin(
     return created
 
 
-@atomic("postpone_fixture")
+@atomic("postpone_fixture", reason=True)
 def postpone_fixture(repo: Repository, fixture_id: int, *, actor: str, at: str, reason: str) -> Row:
-    require_reason(reason)
     fixture = repo.get("fixture", fixture_id)
     if fixture["status"] not in ("scheduled", "confirmed"):
         raise RefusalError("fixture_not_postponable",
@@ -230,9 +229,8 @@ def reschedule_fixture(
     return repo.get("fixture", fixture_id)
 
 
-@atomic("cancel_fixture")
+@atomic("cancel_fixture", reason=True)
 def cancel_fixture(repo: Repository, fixture_id: int, *, actor: str, at: str, reason: str) -> Row:
-    require_reason(reason)
     fixture = repo.get("fixture", fixture_id)
     if fixture["status"] in ("played", "forfeited", "cancelled"):
         raise RefusalError("fixture_not_cancellable", f"fixture is {fixture['status']}")

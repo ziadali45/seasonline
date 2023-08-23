@@ -210,7 +210,7 @@ def test_atomic_actions_registered_and_unique() -> None:
     explicit: dict[str, int] = {}
     for path in sorted(Path("src/seasonline").glob("*.py")):
         text = path.read_text(encoding="utf-8")
-        declared.extend(re.findall(r'@atomic\("([^"]+)"\)', text))
+        declared.extend(re.findall(r'@atomic\("([^"]+)"[,)]', text))
         count = text.count("with repo.store.transaction():")
         if count:
             explicit[path.name] = count

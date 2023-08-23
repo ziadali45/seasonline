@@ -140,11 +140,10 @@ def decide_registration(
     return updated
 
 
-@atomic("release_player")
+@atomic("release_player", reason=True)
 def release_player(
     repo: Repository, registration_id: int, *, actor: str, at: str, reason: str
 ) -> Row:
-    require_reason(reason)
     row = repo.get("registration", registration_id)
     updated = repo.domain_transition("registration", registration_id, "released",
         actor, at, reason=reason)
