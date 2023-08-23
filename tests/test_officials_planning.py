@@ -4,7 +4,7 @@ import pytest
 
 from seasonline import officials_planning as _op
 from seasonline.errors import InputError as _InputError
-from tests.factories import refused
+from tests.factories import assert_refusals, refused
 
 KICKOFF = _dt.datetime(2027, 3, 6, 15, 0)
 
@@ -151,7 +151,8 @@ def test_replacement_urgency_floors_partial_minutes():
     assert (partial.tier, partial.minutes_to_kickoff) == ("critical", 119)
 
 
-@pytest.mark.parametrize("call,expected_code", [
+def test_officials_planning_refusal_codes() -> None:
+    assert_refusals([
     (lambda: _op.required_level_for_role(0, "referee"), "invalid_division_tier"),
     (lambda: _op.required_level_for_role(7, "referee"), "invalid_division_tier"),
     (lambda: _op.required_level_for_role(1, "linesman"), "unknown_role"),
@@ -171,7 +172,4 @@ def test_replacement_urgency_floors_partial_minutes():
     (lambda: _op.recommend_appointments((), _fixture(), limit=0), "invalid_limit"),
     (lambda: _op.recommend_appointments((), _fixture(), limit=-3), "invalid_limit"),
     (lambda: _op.replacement_urgency(KICKOFF, KICKOFF + _dt.timedelta(minutes=1)),
-     "withdrawal_after_kickoff"),])
-def test_officials_planning_refusal_codes(call, expected_code):
-    with refused(expected_code, _InputError):
-        call()
+     "withdrawal_after_kickoff"), ])

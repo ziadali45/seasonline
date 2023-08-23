@@ -4,7 +4,6 @@ from datetime import date
 
 import pytest
 
-from seasonline.errors import InputError
 from seasonline.scheduling_plan import (
     FixtureCandidate,
     SlotCandidate,
@@ -12,7 +11,7 @@ from seasonline.scheduling_plan import (
     rest_day_violations,
     venue_double_bookings,
 )
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 DISTANCES = {(10, 20): 50, (10, 30): 80, (20, 30): 30}
 HOMES = {1: 10, 2: 20, 3: 30, 4: 40}
@@ -128,26 +127,24 @@ def test_postponement_tie_breaks_by_kickoff_then_venue() -> None:
             for a in ranked] == [(900, 10, 2), (900, 20, 1), (1200, 10, 1)]
 
 
-@pytest.mark.parametrize(("call", "code"), [
-    (lambda: fx(1, 2, 2), "plan_self_fixture"),
-    (lambda: fx(1, 1, 2, kickoff=1440), "plan_kickoff_range"),
-    (lambda: fx(1, 1, 2, kickoff=-1), "plan_kickoff_range"),
-    (lambda: fx(1, 1, 2, duration=0), "plan_duration"),
-    (lambda: fx(1, 1, 2, kickoff=1400, duration=41), "plan_duration"),
-    (lambda: fx(1, 1, 2, pitch=0), "plan_pitch"),
-    (lambda: fx(1, 1, 2, rnd=-1), "plan_round_no"),
-    (lambda: rest_day_violations([], -1), "plan_rest_days"),
-    (lambda: rest_day_violations([fx(1, 1, 2), fx(1, 3, 4)], 0), "plan_duplicate_fixture"),
-    (lambda: venue_double_bookings([fx(2, 1, 2), fx(2, 3, 4)]), "plan_duplicate_fixture"),
-    (lambda: _rank([]), "plan_no_slots"),
-    (lambda: _rank([SlotCandidate(date(2026, 3, 4), 900, 10, 1)] * 2),
-     "plan_duplicate_slot"),
-    (lambda: _rank([SlotCandidate(date(2026, 3, 4), 900, 10, 1)], home_venues=HOMES),
-     "plan_travel_model"),
-    (lambda: _rank([SlotCandidate(date(2026, 3, 4), 900, 10, 0)]), "plan_slot_shape"),
-    (lambda: _rank([SlotCandidate(date(2026, 3, 4), 1400, 10, 1)]), "plan_slot_shape"),
-    (lambda: _rank([SlotCandidate(date(2026, 3, 4), 900, 10, 1)], min_rest_days=-2),
-     "plan_rest_days"),])
-def test_planning_refusal_codes(call, code) -> None:
-    with refused(code, InputError):
-        call()
+def test_planning_refusal_codes() -> None:
+    assert_refusals([
+        (lambda: fx(1, 2, 2), "plan_self_fixture"),
+        (lambda: fx(1, 1, 2, kickoff=1440), "plan_kickoff_range"),
+        (lambda: fx(1, 1, 2, kickoff=-1), "plan_kickoff_range"),
+        (lambda: fx(1, 1, 2, duration=0), "plan_duration"),
+        (lambda: fx(1, 1, 2, kickoff=1400, duration=41), "plan_duration"),
+        (lambda: fx(1, 1, 2, pitch=0), "plan_pitch"),
+        (lambda: fx(1, 1, 2, rnd=-1), "plan_round_no"),
+        (lambda: rest_day_violations([], -1), "plan_rest_days"),
+        (lambda: rest_day_violations([fx(1, 1, 2), fx(1, 3, 4)], 0), "plan_duplicate_fixture"),
+        (lambda: venue_double_bookings([fx(2, 1, 2), fx(2, 3, 4)]), "plan_duplicate_fixture"),
+        (lambda: _rank([]), "plan_no_slots"),
+        (lambda: _rank([SlotCandidate(date(2026, 3, 4), 900, 10, 1)] * 2),
+         "plan_duplicate_slot"),
+        (lambda: _rank([SlotCandidate(date(2026, 3, 4), 900, 10, 1)], home_venues=HOMES),
+         "plan_travel_model"),
+        (lambda: _rank([SlotCandidate(date(2026, 3, 4), 900, 10, 0)]), "plan_slot_shape"),
+        (lambda: _rank([SlotCandidate(date(2026, 3, 4), 1400, 10, 1)]), "plan_slot_shape"),
+        (lambda: _rank([SlotCandidate(date(2026, 3, 4), 900, 10, 1)], min_rest_days=-2),
+     "plan_rest_days"), ])

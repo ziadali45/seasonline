@@ -1,11 +1,7 @@
 """Exact-cent tests for allocation, refunds, arrears ageing and retries."""
 
-from collections.abc import Callable
 from datetime import date
 
-import pytest
-
-from seasonline.errors import InputError
 from seasonline.fees_allocation import (
     Component,
     allocation_waterfall,
@@ -13,7 +9,7 @@ from seasonline.fees_allocation import (
     direct_debit_retries,
     refund_proration,
 )
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 COMPONENTS = [
     Component("p2", "inv2", "principal", date(2026, 2, 1), 5000),
@@ -117,33 +113,31 @@ def test_direct_debit_retry_saturday_landing_and_no_fee() -> None:
         (date(2026, 3, 9), 4200), (date(2026, 3, 12), 4200)]
 
 
-@pytest.mark.parametrize(("expected_code", "run"), [
-    ("allocation_payment", lambda: allocation_waterfall(-1, COMPONENTS)),
-    ("allocation_components", lambda: allocation_waterfall(
-        100, [Component("x", "inv1", "principal", date(2026, 1, 1), 100),
-              Component("x", "inv2", "principal", date(2026, 1, 2), 100)])),
-    ("allocation_kind", lambda: allocation_waterfall(
-        100, [Component("x", "inv1", "interest", date(2026, 1, 1), 100)])),
-    ("allocation_balance", lambda: allocation_waterfall(
-        100, [Component("x", "inv1", "principal", date(2026, 1, 1), -100)])),
-    ("refund_paid", lambda: refund_proration(-1, *SEASON, date(2026, 2, 1))),
-    ("refund_admin", lambda: refund_proration(9000, *SEASON, date(2026, 2, 1),
-                                              admin_fee_cents=-1)),
-    ("refund_season", lambda: refund_proration(9000, date(2026, 4, 1), date(2026, 1, 1),
-                                               date(2026, 2, 1))),
-    ("refund_negative", lambda: refund_proration(9000, *SEASON, date(2026, 4, 1),
-                                                 admin_fee_cents=1)),
-    ("ageing_invoice", lambda: arrears_ageing(
-        [("i1", date(2026, 1, 1), 100), ("i1", date(2026, 1, 2), 100)],
-        as_of=date(2026, 3, 1))),
-    ("ageing_negative", lambda: arrears_ageing([("i9", date(2026, 2, 1), -100)],
-                                               as_of=date(2026, 4, 1))),
-    ("retry_amount", lambda: direct_debit_retries(date(2026, 3, 6), 0, max_retries=2)),
-    ("retry_count", lambda: direct_debit_retries(date(2026, 3, 6), 1000, max_retries=0)),
-    ("retry_interval", lambda: direct_debit_retries(date(2026, 3, 6), 1000, max_retries=2,
-                                                    interval_days=15)),
-    ("retry_fee", lambda: direct_debit_retries(date(2026, 3, 6), 1000, max_retries=2,
-                                               fee_per_retry_cents=-1))])
-def test_allocation_refusal_codes(expected_code: str, run: Callable[[], object]) -> None:
-    with refused(expected_code, InputError):
-        run()
+def test_allocation_refusal_codes() -> None:
+    assert_refusals([
+        ("allocation_payment", lambda: allocation_waterfall(-1, COMPONENTS)),
+        ("allocation_components", lambda: allocation_waterfall(
+            100, [Component("x", "inv1", "principal", date(2026, 1, 1), 100),
+                  Component("x", "inv2", "principal", date(2026, 1, 2), 100)])),
+        ("allocation_kind", lambda: allocation_waterfall(
+            100, [Component("x", "inv1", "interest", date(2026, 1, 1), 100)])),
+        ("allocation_balance", lambda: allocation_waterfall(
+            100, [Component("x", "inv1", "principal", date(2026, 1, 1), -100)])),
+        ("refund_paid", lambda: refund_proration(-1, *SEASON, date(2026, 2, 1))),
+        ("refund_admin", lambda: refund_proration(9000, *SEASON, date(2026, 2, 1),
+                                                  admin_fee_cents=-1)),
+        ("refund_season", lambda: refund_proration(9000, date(2026, 4, 1), date(2026, 1, 1),
+                                                   date(2026, 2, 1))),
+        ("refund_negative", lambda: refund_proration(9000, *SEASON, date(2026, 4, 1),
+                                                     admin_fee_cents=1)),
+        ("ageing_invoice", lambda: arrears_ageing(
+            [("i1", date(2026, 1, 1), 100), ("i1", date(2026, 1, 2), 100)],
+            as_of=date(2026, 3, 1))),
+        ("ageing_negative", lambda: arrears_ageing([("i9", date(2026, 2, 1), -100)],
+                                                   as_of=date(2026, 4, 1))),
+        ("retry_amount", lambda: direct_debit_retries(date(2026, 3, 6), 0, max_retries=2)),
+        ("retry_count", lambda: direct_debit_retries(date(2026, 3, 6), 1000, max_retries=0)),
+        ("retry_interval", lambda: direct_debit_retries(date(2026, 3, 6), 1000, max_retries=2,
+                                                        interval_days=15)),
+        ("retry_fee", lambda: direct_debit_retries(date(2026, 3, 6), 1000, max_retries=2,
+                                               fee_per_retry_cents=-1)) ])

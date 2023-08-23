@@ -5,7 +5,6 @@ from datetime import timezone
 
 import pytest
 
-from seasonline.errors import InputError
 from seasonline.operations_planning import (
     allocate_kit,
     deduplicate_audience,
@@ -18,7 +17,7 @@ from seasonline.operations_planning import (
     shortlist_cut,
     weighted_total_bp,
 )
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 UTC = timezone.utc
 W = {"craft": 6000, "impact": 4000}
@@ -156,7 +155,8 @@ def test_reminder_cadence_pulls_back_from_quiet_hours():
 BALLOT = ("j1", "ana", {"craft": 9000, "impact": 9000})
 NOON = dt(2026, 9, 1, 12, tzinfo=UTC)
 
-@pytest.mark.parametrize(("code", "call"), [
+def test_refusal_codes_are_stable_and_distinct() -> None:
+    assert_refusals([
     ("award_weights_sum", lambda: weighted_total_bp({"craft": 1, "impact": 1},
                                                     {"craft": 6000, "impact": 3000})),
     ("award_weight_positive", lambda: weighted_total_bp({"craft": 1, "impact": 1},
@@ -198,7 +198,4 @@ NOON = dt(2026, 9, 1, 12, tzinfo=UTC)
     ("reminder_fixture_naive", lambda: reminder_cadence(dt(2026, 9, 5, 18), [24])),
     ("reminder_offset_duplicate", lambda: reminder_cadence(FIXTURE, [24, 24])),
     ("reminder_offset_range", lambda: reminder_cadence(FIXTURE, [721])),
-])
-def test_refusal_codes_are_stable_and_distinct(code, call):
-    with refused(code, InputError):
-        call()
+    ])

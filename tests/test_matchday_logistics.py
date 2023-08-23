@@ -4,7 +4,7 @@ from datetime import timedelta as _span
 import pytest as _pt
 
 from seasonline import matchday_logistics as _ml
-from seasonline.errors import InputError as _LogisticsError
+from tests.factories import assert_refusals
 
 AS_OF_MOMENT = _moment(2027, 3, 6, 12, 0)
 
@@ -115,58 +115,55 @@ def test_waitlist_ties_and_partial_waiting_days():
     assert tied_promotions[-1].waiting_days == 1
 
 
-@_pt.mark.parametrize("logistics_call,logistics_code", [
-    (lambda: _ml.pitch_utilisation((), " ", 480, 840), "invalid_pitch"),
-    (lambda: _ml.pitch_utilisation((), "A", 840, 840), "invalid_pitch_window"),
-    (lambda: _ml.pitch_utilisation((), "A", -1, 840), "invalid_pitch_window"),
-    (lambda: _ml.pitch_utilisation((), "A", 480, 1441), "invalid_pitch_window"),
-    (lambda: _ml.pitch_utilisation((), "A", 480, 840, changeover_minutes=-1),
-     "invalid_changeover"),
-    (lambda: _ml.pitch_utilisation((_ml.PitchBooking("A", 600, 600),), "A", 480, 840),
-     "invalid_booking"),
-    (lambda: _ml.pitch_utilisation((_ml.PitchBooking("A", 470, 600),), "A", 480, 840),
-     "booking_outside_window"),  # starts before opening
-    (lambda: _ml.pitch_utilisation((_ml.PitchBooking("A", 800, 850),), "A", 480, 840),
-     "booking_outside_window"),  # ends after closing
-    (lambda: _ml.pitch_utilisation((_ml.PitchBooking("A", 540, 660),
-                                _ml.PitchBooking("A", 600, 720)), "A", 480, 840),
-     "overlapping_pitch_bookings"),  # partial overlap
-    (lambda: _ml.pitch_utilisation((_ml.PitchBooking("A", 540, 720),
-                                _ml.PitchBooking("A", 600, 660)), "A", 480, 840),
-     "overlapping_pitch_bookings"),  # contained overlap
-    (lambda: _ml.audience_segmentation((_ml.AudienceMember(0, "player", "Premier", "active"),)),
-     "invalid_audience_member"),  # non-positive person
-    (lambda: _ml.audience_segmentation((_ml.AudienceMember(1, "coach", "Premier", "active"),)),
-     "unknown_segment"),
-    (lambda: _ml.audience_segmentation((_ml.AudienceMember(1, "player", " ", "active"),)),
-     "invalid_audience_member"),  # blank division
-    (lambda: _ml.audience_segmentation((_ml.AudienceMember(1, "player", "Premier", ""),)),
-     "invalid_audience_member"),  # blank status
-    (lambda: _ml.audience_segmentation((_ml.AudienceMember(1, "player", "Premier", "active"),
-                                    _ml.AudienceMember(1, "official", "Premier", "active"))),
-     "conflicting_audience_member"),
-    (lambda: _ml.audience_segmentation((), statuses=()), "invalid_status_filter"),
-    (lambda: _ml.audience_segmentation((), statuses=("active", "active")),
-     "invalid_status_filter"),
-    (lambda: _ml.audience_segmentation((), statuses=(" ",)), "invalid_status_filter"),
-    (lambda: _ml.audience_segmentation((), division=" "), "invalid_division_filter"),
-    (lambda: _ml.waitlist_promotions((), 0, AS_OF_MOMENT, 1), "invalid_target_tier"),
-    (lambda: _ml.waitlist_promotions((), 7, AS_OF_MOMENT, 1), "invalid_target_tier"),
-    (lambda: _ml.waitlist_promotions((), 2, AS_OF_MOMENT, -1), "invalid_capacity"),
-    (lambda: _ml.waitlist_promotions((_ml.WaitlistEntry(1, 11, 2, 0, AS_OF_MOMENT),
-                                  _ml.WaitlistEntry(1, 12, 2, 0, AS_OF_MOMENT)),
-                                 2, AS_OF_MOMENT, 1), "duplicate_waitlist_entry"),
-    (lambda: _ml.waitlist_promotions((_ml.WaitlistEntry(2, 11, 2, 0, AS_OF_MOMENT),
-                                  _ml.WaitlistEntry(3, 11, 2, 0, AS_OF_MOMENT)),
-                                 2, AS_OF_MOMENT, 1), "duplicate_waitlist_team"),
-    (lambda: _ml.waitlist_promotions((_ml.WaitlistEntry(1, 11, 0, 0, AS_OF_MOMENT),),
-                                 2, AS_OF_MOMENT, 1), "invalid_entry_tier"),
-    (lambda: _ml.waitlist_promotions((_ml.WaitlistEntry(1, 11, 2, -1, AS_OF_MOMENT),),
-                                 2, AS_OF_MOMENT, 1), "invalid_priority"),
-    (lambda: _ml.waitlist_promotions(
-        (_ml.WaitlistEntry(1, 11, 2, 0, AS_OF_MOMENT + _span(days=1)),),
-        2, AS_OF_MOMENT, 1), "joined_in_future"),])
-def test_matchday_logistics_refusal_codes(logistics_call, logistics_code):
-    with _pt.raises(_LogisticsError) as logistics_caught:
-        logistics_call()
-    assert logistics_caught.value.code == logistics_code
+def test_matchday_logistics_refusal_codes() -> None:
+    assert_refusals([
+        (lambda: _ml.pitch_utilisation((), " ", 480, 840), "invalid_pitch"),
+        (lambda: _ml.pitch_utilisation((), "A", 840, 840), "invalid_pitch_window"),
+        (lambda: _ml.pitch_utilisation((), "A", -1, 840), "invalid_pitch_window"),
+        (lambda: _ml.pitch_utilisation((), "A", 480, 1441), "invalid_pitch_window"),
+        (lambda: _ml.pitch_utilisation((), "A", 480, 840, changeover_minutes=-1),
+         "invalid_changeover"),
+        (lambda: _ml.pitch_utilisation((_ml.PitchBooking("A", 600, 600),), "A", 480, 840),
+         "invalid_booking"),
+        (lambda: _ml.pitch_utilisation((_ml.PitchBooking("A", 470, 600),), "A", 480, 840),
+         "booking_outside_window"),  # starts before opening
+        (lambda: _ml.pitch_utilisation((_ml.PitchBooking("A", 800, 850),), "A", 480, 840),
+         "booking_outside_window"),  # ends after closing
+        (lambda: _ml.pitch_utilisation((_ml.PitchBooking("A", 540, 660),
+                                    _ml.PitchBooking("A", 600, 720)), "A", 480, 840),
+         "overlapping_pitch_bookings"),  # partial overlap
+        (lambda: _ml.pitch_utilisation((_ml.PitchBooking("A", 540, 720),
+                                    _ml.PitchBooking("A", 600, 660)), "A", 480, 840),
+         "overlapping_pitch_bookings"),  # contained overlap
+        (lambda: _ml.audience_segmentation((_ml.AudienceMember(0, "player", "Premier", "active"),)),
+         "invalid_audience_member"),  # non-positive person
+        (lambda: _ml.audience_segmentation((_ml.AudienceMember(1, "coach", "Premier", "active"),)),
+         "unknown_segment"),
+        (lambda: _ml.audience_segmentation((_ml.AudienceMember(1, "player", " ", "active"),)),
+         "invalid_audience_member"),  # blank division
+        (lambda: _ml.audience_segmentation((_ml.AudienceMember(1, "player", "Premier", ""),)),
+         "invalid_audience_member"),  # blank status
+        (lambda: _ml.audience_segmentation((_ml.AudienceMember(1, "player", "Premier", "active"),
+                                        _ml.AudienceMember(1, "official", "Premier", "active"))),
+         "conflicting_audience_member"),
+        (lambda: _ml.audience_segmentation((), statuses=()), "invalid_status_filter"),
+        (lambda: _ml.audience_segmentation((), statuses=("active", "active")),
+         "invalid_status_filter"),
+        (lambda: _ml.audience_segmentation((), statuses=(" ",)), "invalid_status_filter"),
+        (lambda: _ml.audience_segmentation((), division=" "), "invalid_division_filter"),
+        (lambda: _ml.waitlist_promotions((), 0, AS_OF_MOMENT, 1), "invalid_target_tier"),
+        (lambda: _ml.waitlist_promotions((), 7, AS_OF_MOMENT, 1), "invalid_target_tier"),
+        (lambda: _ml.waitlist_promotions((), 2, AS_OF_MOMENT, -1), "invalid_capacity"),
+        (lambda: _ml.waitlist_promotions((_ml.WaitlistEntry(1, 11, 2, 0, AS_OF_MOMENT),
+                                      _ml.WaitlistEntry(1, 12, 2, 0, AS_OF_MOMENT)),
+                                     2, AS_OF_MOMENT, 1), "duplicate_waitlist_entry"),
+        (lambda: _ml.waitlist_promotions((_ml.WaitlistEntry(2, 11, 2, 0, AS_OF_MOMENT),
+                                      _ml.WaitlistEntry(3, 11, 2, 0, AS_OF_MOMENT)),
+                                     2, AS_OF_MOMENT, 1), "duplicate_waitlist_team"),
+        (lambda: _ml.waitlist_promotions((_ml.WaitlistEntry(1, 11, 0, 0, AS_OF_MOMENT),),
+                                     2, AS_OF_MOMENT, 1), "invalid_entry_tier"),
+        (lambda: _ml.waitlist_promotions((_ml.WaitlistEntry(1, 11, 2, -1, AS_OF_MOMENT),),
+                                     2, AS_OF_MOMENT, 1), "invalid_priority"),
+        (lambda: _ml.waitlist_promotions(
+            (_ml.WaitlistEntry(1, 11, 2, 0, AS_OF_MOMENT + _span(days=1)),),
+        2, AS_OF_MOMENT, 1), "joined_in_future"), ])
