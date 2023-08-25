@@ -131,16 +131,14 @@ def _import(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
         repo, portability.read_bundle(Path(a["path"])), actor=actor, at=at
     )
     if result["partial"]:
-        raise RefusalError(
-            "import_partial",
+        raise RefusalError( "import_partial",
             f"imported with {len(result['failures'])} failed row(s): {result['failures']}",
         )
     return result
 
 
 def _suspension_refresh(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
-    completed = domain_discipline.refresh_suspensions(repo, as_of=a["as_of"],
-                                                      actor=actor, at=at)
+    completed = domain_discipline.refresh_suspensions(repo, as_of=a["as_of"], actor=actor, at=at)
     return {"completed": completed}
 
 
@@ -254,5 +252,4 @@ HANDLERS: dict[str, Handler] = {
     "report_run": _report_run,
     "report_list": _report_list,
     "export": _export,
-    "import": _import,
-}
+    "import": _import,}

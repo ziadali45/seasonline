@@ -83,8 +83,7 @@ def create_invoice(
         raise InputError("invoice_due", "due date is before the issue date")
     return repo.create(
         "invoice",
-        {
-            "season_id": season_id, "team_id": team_id, "player_id": player_id,
+        { "season_id": season_id, "team_id": team_id, "player_id": player_id,
             "fee_schedule_id": fee_schedule_id, "issued_on": issued_on,
             "due_on": due, "description": description,
         },
@@ -140,8 +139,7 @@ _PARTIES = {
         " JOIN registrations r ON r.player_id = p.id"
         " WHERE r.season_id = ? AND r.status = 'approved'"
         " ORDER BY p.full_name",
-    ),
-}
+    ),}
 
 
 @atomic("_generate_fees")
@@ -159,8 +157,7 @@ def _generate_fees(
     require_status(schedule, ("active",), "schedule_not_active",
                    "fee schedule")
     if schedule["applies_to"] != applies_to:
-        raise RefusalError(
-            f"schedule_not_{applies_to}",
+        raise RefusalError( f"schedule_not_{applies_to}",
             f"schedule does not apply to {applies_to}s",
         )
     season_id = int(schedule["season_id"])
@@ -172,8 +169,7 @@ def _generate_fees(
             " WHERE fee_schedule_id = ? AND status != 'void'"
             f" AND {column} IS NOT NULL",
             (fee_schedule_id,),
-        )
-    }
+        )}
     shares = split_cents(int(schedule["amount_cents"]),
                          int(schedule["instalments"]))
     created: list[Row] = []
@@ -183,8 +179,7 @@ def _generate_fees(
         invoice = create_invoice(
             repo, season_id=season_id,
             fee_schedule_id=fee_schedule_id, issued_on=issued_on,
-            description=f"{schedule['name']} - {party['name']}",
-            actor=actor, at=at,
+            description=f"{schedule['name']} - {party['name']}", actor=actor, at=at,
             team_id=int(party["id"]) if column == "team_id" else None,
             player_id=int(party["id"]) if column == "player_id" else None,
         )
@@ -196,8 +191,7 @@ def _generate_fees(
                 ),
                 quantity=1, unit_cents=share, actor=actor, at=at,
             )
-        created.append(issue_invoice(repo, int(invoice["id"]),
-                                     actor=actor, at=at,
+        created.append(issue_invoice(repo, int(invoice["id"]), actor=actor, at=at,
                                      as_of=issued_on))
     return created
 

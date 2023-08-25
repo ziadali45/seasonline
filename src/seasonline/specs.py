@@ -169,8 +169,7 @@ def dependency_order() -> tuple[Entity, ...]:
     remaining = {
         name: {field.ref for field in item.fields
                if field.kind == "ref" and field.ref != name}
-        for name, item in entities.items()
-    }
+        for name, item in entities.items()}
     ordered: list[Entity] = []
     placed: set[str] = set()
     while remaining:

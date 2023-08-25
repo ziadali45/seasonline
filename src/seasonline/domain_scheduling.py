@@ -145,8 +145,7 @@ def schedule_fixture(
         raise RefusalError("fixture_conflict", "; ".join(conflicts))
     return repo.create(
         "fixture",
-        {
-            "division_id": division_id, "home_team_id": home_team_id,
+        { "division_id": division_id, "home_team_id": home_team_id,
             "away_team_id": away_team_id, "venue_id": venue_id,
             "round_number": round_number, "scheduled_on": scheduled_on,
             "kickoff_at": kickoff_at, "pitch": pitch,
@@ -222,8 +221,7 @@ def reschedule_fixture(
         raise RefusalError("fixture_conflict", "; ".join(conflicts))
     repo.update("fixture", fixture_id,
                 {"scheduled_on": scheduled_on, "kickoff_at": kickoff_at,
-                 "venue_id": new_venue, "pitch": new_pitch},
-                actor=actor, at=at)
+                 "venue_id": new_venue, "pitch": new_pitch}, actor=actor, at=at)
     if fixture["status"] == "postponed":
         return repo.domain_transition("fixture", fixture_id, "scheduled", actor, at)
     return repo.get("fixture", fixture_id)

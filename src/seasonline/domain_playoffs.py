@@ -73,8 +73,7 @@ def seed_bracket(
     table = standings(repo, int(bracket["division_id"]), as_of=as_of)
     seeds = int(bracket["seeds"])
     if len(table) < seeds:
-        raise RefusalError(
-            "bracket_teams",
+        raise RefusalError( "bracket_teams",
             f"division has {len(table)} teams, bracket needs {seeds}",
         )
     order = seed_order(seeds)
@@ -93,8 +92,7 @@ def seed_bracket(
         repo.update(
             "bracket-slot", int(slot["id"]),
             {"home_seed": home_seed, "away_seed": away_seed,
-             "home_team_id": home_team, "away_team_id": away_team},
-            actor=actor, at=at,
+             "home_team_id": home_team, "away_team_id": away_team}, actor=actor, at=at,
         )
         filled.append(repo.domain_transition("bracket-slot", int(slot["id"]), "seeded",
             actor, at))
@@ -113,8 +111,7 @@ def record_slot_winner(
     require_status(slot, ("seeded", "scheduled"), "slot_not_decidable", "slot")
     if winner_team_id not in (slot["home_team_id"], slot["away_team_id"]):
         raise RefusalError("slot_winner", "winner is not playing this slot")
-    repo.update("bracket-slot", slot_id, {"winner_team_id": winner_team_id},
-                actor=actor, at=at)
+    repo.update("bracket-slot", slot_id, {"winner_team_id": winner_team_id}, actor=actor, at=at)
     decided = repo.domain_transition("bracket-slot", slot_id, "decided", actor, at)
     bracket_id = int(slot["bracket_id"])
     # Find the next smaller round from the slot's round size.

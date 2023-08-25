@@ -35,8 +35,7 @@ _SQL_TYPES = {
     "int": "INTEGER",
     "cents": "INTEGER",
     "bool": "INTEGER",
-    "ref": "INTEGER",
-}
+    "ref": "INTEGER",}
 
 # Append-only migration ledger.  Each entry is (version, description, sql).
 # Version 1 creates every spec table; later versions only add, never rewrite.

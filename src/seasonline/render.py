@@ -20,8 +20,7 @@ def render_rows(rows: list[dict[str, Any]]) -> str:
     columns = list(rows[0].keys())
     widths = {
         column: max(len(column), *(len(render_value(row.get(column))) for row in rows))
-        for column in columns
-    }
+        for column in columns}
     header = "  ".join(column.ljust(widths[column]) for column in columns)
     lines = [header, "  ".join("-" * widths[column] for column in columns)]
     for row in rows:

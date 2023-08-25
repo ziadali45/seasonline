@@ -79,8 +79,7 @@ def assign_official(
         raise RefusalError("assignment_conflict", "; ".join(conflicts))
     return repo.create(
         "official-assignment",
-        {
-            "fixture_id": fixture_id, "official_id": official_id,
+        { "fixture_id": fixture_id, "official_id": official_id,
             "assignment_role": assignment_role, "fee_cents": fee_cents,
             "travel_km": travel_km,
         },
@@ -98,8 +97,7 @@ def respond_assignment(
         raise RefusalError("assignment_not_offered",
                            f"assignment is {assignment['status']}")
     if accept:
-        repo.update("official-assignment", assignment_id, {"confirmed_on": on},
-                    actor=actor, at=at)
+        repo.update("official-assignment", assignment_id, {"confirmed_on": on}, actor=actor, at=at)
         return repo.domain_transition("official-assignment", assignment_id, "confirmed",
             actor, at)
     require_reason(reason)
@@ -175,8 +173,7 @@ def official_statement(
     completed = [row for row in rows if row["status"] == "completed"]
     fees = sum(int(row["fees_cents"]) for row in completed)
     travel_km = sum(int(row["travel_km"]) for row in completed)
-    return {
-        "official_id": official_id,
+    return { "official_id": official_id,
         "official": official["full_name"],
         "season_id": season_id,
         "completed": sum(int(row["assignments"]) for row in completed),
@@ -185,12 +182,9 @@ def official_statement(
         "travel_cents": travel_km * TRAVEL_CENTS_PER_KM,
         "total_cents": fees + travel_km * TRAVEL_CENTS_PER_KM,
         "by_role": [
-            {
-                "role": row["assignment_role"],
+            { "role": row["assignment_role"],
                 "status": row["status"],
                 "assignments": row["assignments"],
-                "fees_cents": row["fees_cents"] if row["status"] == "completed" else 0,
-            }
+                "fees_cents": row["fees_cents"] if row["status"] == "completed" else 0,}
             for row in rows
-        ],
-    }
+        ],}

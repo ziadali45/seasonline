@@ -42,8 +42,7 @@ def record_result(
                            "result recorded before the fixture date")
     result = repo.create(
         "result",
-        {
-            "fixture_id": fixture_id, "home_score": home_score,
+        { "fixture_id": fixture_id, "home_score": home_score,
             "away_score": away_score, "home_half_score": home_half_score,
             "away_half_score": away_half_score, "attendance": attendance,
             "recorded_on": recorded_on, "notes": notes or None,
@@ -72,14 +71,12 @@ def record_event(
             (player_id, team_id),
         )
         if registered is None:
-            raise RefusalError(
-                "event_player_unregistered",
+            raise RefusalError( "event_player_unregistered",
                 "player has no approved registration with that team",
             )
     return repo.create(
         "match-event",
-        {
-            "fixture_id": fixture_id, "team_id": team_id, "player_id": player_id,
+        { "fixture_id": fixture_id, "team_id": team_id, "player_id": player_id,
             "event_type": event_type, "minute": minute, "detail": detail or None,
         },
         actor=actor, at=at, status="recorded",
@@ -139,8 +136,7 @@ def forfeit_fixture(
                      else season["forfeit_home_score"])
     result = repo.create(
         "result",
-        {
-            "fixture_id": fixture_id, "home_score": home_score,
+        { "fixture_id": fixture_id, "home_score": home_score,
             "away_score": away_score, "recorded_on": recorded_on,
             "notes": f"forfeit: {reason}",
         },

@@ -35,8 +35,7 @@ _AUDIENCE_QUERIES = {
     "players": (
         "SELECT COUNT(DISTINCT p.id) FROM players p"
         " JOIN registrations r ON r.player_id = p.id AND r.status = 'approved'"
-        " WHERE p.email IS NOT NULL", None),
-}
+        " WHERE p.email IS NOT NULL", None),}
 
 
 def audience_count(repo: Repository, communication: Row) -> int:
@@ -59,8 +58,7 @@ def send_communication(
     recipients = audience_count(repo, comm)
     if recipients == 0:
         raise RefusalError("audience_empty", "audience resolves to zero recipients")
-    repo.update("communication", communication_id, {"sent_on": sent_on},
-                actor=actor, at=at)
+    repo.update("communication", communication_id, {"sent_on": sent_on}, actor=actor, at=at)
     repo.set_derived("communication", communication_id,
                      {"recipients": recipients}, at=at)
     return repo.domain_transition("communication", communication_id, "sent", actor, at)
@@ -90,8 +88,7 @@ def request_transfer(
         raise RefusalError("transfer_open", "a transfer is already open for this player")
     return repo.create(
         "transfer",
-        {
-            "player_id": player_id, "from_team_id": int(current["team_id"]),
+        { "player_id": player_id, "from_team_id": int(current["team_id"]),
             "to_team_id": to_team_id, "season_id": int(current["season_id"]),
             "requested_on": requested_on, "fee_cents": fee_cents,
             "reason": reason or None,
@@ -126,8 +123,7 @@ def decide_transfer(
         actor, at, reason=f"transfer {transfer_id}")
     registration = repo.create(
         "registration",
-        {
-            "player_id": int(transfer["player_id"]),
+        { "player_id": int(transfer["player_id"]),
             "team_id": int(transfer["to_team_id"]),
             "season_id": int(transfer["season_id"]),
             "registered_on": effective, "eligible_from": effective,
@@ -135,8 +131,7 @@ def decide_transfer(
         },
         actor=actor, at=at, status="pending",
     )
-    repo.update("transfer", transfer_id, {"effective_on": effective},
-                actor=actor, at=at)
+    repo.update("transfer", transfer_id, {"effective_on": effective}, actor=actor, at=at)
     updated = repo.domain_transition("transfer", transfer_id, "completed", actor, at)
     return {"transfer": updated, "registration": registration}
 
@@ -188,8 +183,7 @@ def respond_waitlist_offer(
             return {"entry": updated, "team": None}
         team = repo.create(
             "team",
-            {
-                "division_id": int(entry["division_id"]),
+            { "division_id": int(entry["division_id"]),
                 "name": entry["team_name"],
                 "short_name": short_name or str(entry["team_name"])[:3].upper(),
                 "contact_name": entry["contact_name"],

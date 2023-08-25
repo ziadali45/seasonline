@@ -137,8 +137,7 @@ def case_tariff(repo: Repository, offence: str, *, prior_count: int = 0,
     priced = (discipline_tariff.repeat_escalation(offence, prior_count)
               if prior_count else discipline_tariff.price_offence(
                   offence, aggravating_bp, mitigating_bp))
-    return {
-        "offence": priced.offence,
+    return { "offence": priced.offence,
         "adjustment": "repeat_escalation" if prior_count else "factors",
         "base": {"matches": base.matches, "fine_cents": base.fine_cents,
                  "points": base.points},
@@ -147,8 +146,7 @@ def case_tariff(repo: Repository, offence: str, *, prior_count: int = 0,
                      "points": priced.points,
                      "multiplier_bp": priced.multiplier_bp,
                      "prior_count": priced.prior_count},
-        "known_offences": list(discipline_tariff.known_offences()),
-    }
+        "known_offences": list(discipline_tariff.known_offences()),}
 
 
 def _goal_pair(first: int | None, second: int | None,
@@ -203,8 +201,7 @@ def bracket_aggregate(repo: Repository, team_a: str, team_b: str, *,
             "scenarios": [{"opponent_goals": scenario[0],
                            "goals_for_extra_time": scenario[1],
                            "goals_to_win": scenario[2]}
-                          for scenario in need.scenarios],
-        }
+                          for scenario in need.scenarios],}
     return {"team_a": team_a, "team_b": team_b, "legs_played": len(legs),
             "winner": outcome.winner, "team_a_goals": outcome.team_a_goals,
             "team_b_goals": outcome.team_b_goals,
