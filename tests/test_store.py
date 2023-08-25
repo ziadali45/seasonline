@@ -111,8 +111,7 @@ def test_scalar_int_counts_and_nulls(store: Store) -> None:
 def test_union_rows_combines_checks(store: Store) -> None:
     rows = store.union_rows([
         ("SELECT 'leagues' AS name, (SELECT COUNT(*) FROM leagues) AS n", ()),
-        ("SELECT 'teams' AS name, (SELECT COUNT(*) FROM teams) AS n", ()),
-    ])
+        ("SELECT 'teams' AS name, (SELECT COUNT(*) FROM teams) AS n", ()),])
     assert {row["name"]: row["n"] for row in rows} == {"leagues": 0, "teams": 0}
     assert store.union_rows([]) == []
 

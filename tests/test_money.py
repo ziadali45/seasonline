@@ -16,8 +16,7 @@ def test_parse_cents_exact(text: str, cents: int) -> None:
 @pytest.mark.parametrize(("text", "code"), [
     ("12.345", "amount_fractional_cents"), ("1,000.00", "amount_format"),
     ("$12.00", "amount_format"), ("", "amount_blank"), ("abc", "amount_format"),
-    ("1_000", "amount_format"), ("NaN", "amount_format"), ("inf", "amount_format"),
-])
+    ("1_000", "amount_format"), ("NaN", "amount_format"), ("inf", "amount_format"),])
 def test_parse_cents_refuses(text: str, code: str) -> None:
     with refused(code, InputError):
         parse_cents(text)
@@ -73,8 +72,7 @@ def test_allocate_cents_refuses(weights: list[int]) -> None:
 @pytest.mark.parametrize("text,cents", [
     ("0", 0), ("0.00", 0), ("7", 700), ("7.5", 750), ("7.05", 705),
     ("-12.34", -1234), ("+3.00", 300), (" 9.99 ", 999),
-    ("1000000.00", 100000000),
-])
+    ("1000000.00", 100000000),])
 def test_parse_cents_exact_values(text: str, cents: int) -> None:
     assert parse_cents(text) == cents
     assert parse_cents(format_cents(cents)) == cents
@@ -88,8 +86,7 @@ def test_parse_cents_exact_values(text: str, cents: int) -> None:
     ("1e3", "amount_format"), ("NaN", "amount_format"),
     ("inf", "amount_format"), ("-inf", "amount_format"),
     ("5.00.1", "amount_format"), ("--5", "amount_format"),
-    ("5 dollars", "amount_format"),
-])
+    ("5 dollars", "amount_format"),])
 def test_parse_cents_refuses_inexact_or_decorated(text: str, code: str) -> None:
     with refused(code, InputError):
         parse_cents(text)

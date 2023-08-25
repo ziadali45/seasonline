@@ -19,8 +19,7 @@ from tests.factories import refused
     ("05-09-2026", "date_format"), ("2026/09/05", "date_format"),
     ("20260905", "date_format"), ("", "date_format"),
     ("tomorrow", "date_format"), ("2026-02-30", "date_invalid"),
-    ("2026-13-01", "date_invalid"),
-])
+    ("2026-13-01", "date_invalid"),])
 def test_parse_date_refuses_non_iso_and_impossible(bad: str, code: str) -> None:
     assert parse_date("2026-09-05") == date(2026, 9, 5)
     with refused(code, InputError):
@@ -31,8 +30,7 @@ def test_parse_date_refuses_non_iso_and_impossible(bad: str, code: str) -> None:
     ("7:45", "time_format"), ("19-45", "time_format"),
     ("3pm", "time_format"), ("15", "time_format"), ("", "time_format"),
     ("24:00", "time_invalid"), ("19:60", "time_invalid"),
-    ("15:60", "time_invalid"),
-])
+    ("15:60", "time_invalid"),])
 def test_parse_time_refuses_non_hhmm_and_impossible(bad: str, code: str) -> None:
     assert parse_time("19:45") == time(19, 45)
     assert minutes_of(parse_time("15:30")) == 930

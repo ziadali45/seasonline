@@ -114,8 +114,7 @@ def test_direct_debit_retry_saturday_landing_and_no_fee() -> None:
 
 
 def test_allocation_refusal_codes() -> None:
-    assert_refusals([
-        ("allocation_payment", lambda: allocation_waterfall(-1, COMPONENTS)),
+    assert_refusals([("allocation_payment", lambda: allocation_waterfall(-1, COMPONENTS)),
         ("allocation_components", lambda: allocation_waterfall(
             100, [Component("x", "inv1", "principal", date(2026, 1, 1), 100),
                   Component("x", "inv2", "principal", date(2026, 1, 2), 100)])),

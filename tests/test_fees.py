@@ -19,8 +19,7 @@ def test_generate_team_fees_exact_instalments(repo: Repository) -> None:
     setup = league_setup(repo, ("Alpha", "Beta", "Gamma"))
     schedule = _schedule(repo, setup)
     invoices = domain_fees.generate_team_fees(
-        repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-01",
-        actor=ACTOR, at=AT,
+        repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-01", actor=ACTOR, at=AT,
     )
     assert len(invoices) == 3
     for invoice in invoices:
@@ -38,12 +37,10 @@ def test_generate_team_fees_exact_instalments(repo: Repository) -> None:
 def test_generate_team_fees_idempotent(repo: Repository, setup: dict) -> None:
     schedule = _schedule(repo, setup)
     first = domain_fees.generate_team_fees(
-        repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-01",
-        actor=ACTOR, at=AT,
+        repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-01", actor=ACTOR, at=AT,
     )
     second = domain_fees.generate_team_fees(
-        repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-02",
-        actor=ACTOR, at=AT,
+        repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-02", actor=ACTOR, at=AT,
     )
     assert len(first) == 2
     assert second == []
@@ -91,8 +88,7 @@ def test_generate_player_fees(repo: Repository, setup: dict) -> None:
         repo, setup, applies_to="player", amount_cents=5000, instalments=1,
     )
     invoices = domain_fees.generate_player_fees(
-        repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-01",
-        actor=ACTOR, at=AT,
+        repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-01", actor=ACTOR, at=AT,
     )
     assert len(invoices) == 3
     assert all(invoice["total_cents"] == 5000 for invoice in invoices)
@@ -101,8 +97,7 @@ def test_generate_player_fees(repo: Repository, setup: dict) -> None:
         "Team entry - Carl Third",
     }
     again = domain_fees.generate_player_fees(
-        repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-02",
-        actor=ACTOR, at=AT,
+        repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-02", actor=ACTOR, at=AT,
     )
     assert again == []
     with refused("schedule_not_team"):

@@ -116,8 +116,7 @@ def test_waitlist_ties_and_partial_waiting_days():
 
 
 def test_matchday_logistics_refusal_codes() -> None:
-    assert_refusals([
-        (lambda: _ml.pitch_utilisation((), " ", 480, 840), "invalid_pitch"),
+    assert_refusals([(lambda: _ml.pitch_utilisation((), " ", 480, 840), "invalid_pitch"),
         (lambda: _ml.pitch_utilisation((), "A", 840, 840), "invalid_pitch_window"),
         (lambda: _ml.pitch_utilisation((), "A", -1, 840), "invalid_pitch_window"),
         (lambda: _ml.pitch_utilisation((), "A", 480, 1441), "invalid_pitch_window"),

@@ -45,8 +45,7 @@ def test_rotation_single_pitch_absorbs_every_fixture() -> None:
     (11, 3, 3, 400, 300, 11, 5, (False, "resting_after_heavy_use", 17, 0, True)),
     (8, 1, 4, 500, 300, 7, 0, (True, "available", 8, 3, True)),
     (7, 0, 3, 500, 300, 7, 1, (False, "resting_after_heavy_use", 9, 3, True)),
-    (12, 2, 5, 299, 300, 11, 3, (True, "available", 12, 3, False)),
-])
+    (12, 2, 5, 299, 300, 11, 3, (True, "available", 12, 3, False)),])
 def test_pitch_rest_status_boundaries(proposed, matches, cap, minutes, threshold,
                                       heavy_on, rest, expected) -> None:
     verdict = vp.pitch_rest_status(date(2026, 9, proposed), matches, cap, minutes, threshold,
@@ -69,8 +68,7 @@ def test_pitch_rest_status_boundaries(proposed, matches, cap, minutes, threshold
     (at(7, 10), 15, 4, 4000, 4000, 0, False, (0, 1, 4000, 0, 1000, 400, 3600)),
     (at(11, 23, 30), 60, 1, 4000, 8000, 2000, True, (0, 4, 4000, 2000, 0, 0, 6000)),
     (at(8, 12), 60, 1, 0, 0, 0, False, (0, 4, 0, 0, 0, 0, 0)),
-    (at(12, 9), 15, 3, 4000, 8000, 2000, True, (1, 0, 6000, 0, 1000, 600, 5400)),
-])
+    (at(12, 9), 15, 3, 4000, 8000, 2000, True, (1, 0, 6000, 0, 1000, 600, 5400)),])
 def test_booking_price_peak_floodlight_and_discount(start, minutes, pitches, base, peak,
                                                     flood, lights, expected) -> None:
     price = vp.booking_price(start, minutes, pitches, base, peak, flood,
@@ -89,8 +87,7 @@ BUSY = (vp.BusyWindow(at(12, 15), at(12, 17), "fixture A"),
     (at(12, 10, 30), 480, ("booking B", "fixture A", "training C")),
     (at(12, 19), 60, ()),
     (at(12, 9), 60, ()),
-    (at(12, 16, 59), 1, ("fixture A",)),
-])
+    (at(12, 16, 59), 1, ("fixture A",)),])
 def test_maintenance_conflicts_half_open(start, minutes, labels) -> None:
     assert vp.maintenance_conflicts(start, minutes, BUSY) == labels
 def test_maintenance_conflicts_order_same_start_by_label() -> None:
@@ -108,8 +105,7 @@ def test_maintenance_conflicts_order_same_start_by_label() -> None:
     (at(12, 7), at(12, 22), 60, (vp.BusyWindow(at(12, 8), at(12, 9), "school final"),), at(12, 9)),
     (at(12, 7), at(14, 22), 90, (vp.BusyWindow(at(12, 8), at(13, 10), "tournament"),), at(13, 10)),
     (at(12, 21), at(13, 22), 60, (), at(12, 21)),
-    (at(12, 12), at(12, 13), 60, (), at(12, 12)),
-])
+    (at(12, 12), at(12, 13), 60, (), at(12, 12)),])
 def test_earliest_maintenance_window(search_from, search_until, minutes, busy, earliest) -> None:
     found = vp.earliest_maintenance_window(search_from, search_until, minutes, busy,
                                         time(8), time(22))
@@ -119,8 +115,7 @@ def test_earliest_maintenance_window(search_from, search_until, minutes, busy, e
     (999, 10000, 3333, 0, 3333, (999, 332, 667, 0, 999, 667, 332)),
     (5000, 8000, 0, 1000, 0, (4000, 0, 4000, 400, 3600, 3600, 0)),
     (2000, 5000, 10000, 9999, 10000, (1000, 1000, 0, 999, 1, 0, 1)),
-    (12345, 8765, 1234, 234, 3456, (10820, 1335, 9485, 253, 10567, 6916, 3651)),
-])
+    (12345, 8765, 1234, 234, 3456, (10820, 1335, 9485, 253, 10567, 6916, 3651)),])
 def test_segregation_split_exact_accounting(capacity, safety, standing, buffer_bp,
                                             away, expected) -> None:
     split = vp.segregation_split(capacity, safety, standing, buffer_bp, away)
@@ -143,8 +138,7 @@ def test_check_attendance_headroom_at_and_below_cap() -> None:
     (at(12, 18), 90, 20, 0, False, (True, 0, 0, False, False)),
     (at(12, 18, 1), 90, 20, 0, False, (True, 0, 0, True, True)),
     (at(12, 23), 90, 30, 30, True, (False, 0, 180, True, False)),
-    (at(12, 7), 60, 0, 0, True, (False, 60, 0, False, False)),
-])
+    (at(12, 7), 60, 0, 0, True, (False, 60, 0, False, False)),])
 def test_fixture_window_verdict_hours_and_dusk(kickoff, match, before, after,
                                                lights, expected) -> None:
     verdict = vp.fixture_window_verdict(kickoff, match, before, after,
@@ -166,8 +160,7 @@ PS, BW, SEP9 = vp.PitchState, vp.BusyWindow, date(2026, 9, 9)
 ONE_PITCH = (PS(1, 0, 0),)
 SPLIT = SS(1000, 10000, 0, 0, 0)
 def test_venue_planning_refusals() -> None:
-    assert_refusals([
-    (lambda: AP(ONE_PITCH, (), 0), "invalid_weekly_cap"),
+    assert_refusals([(lambda: AP(ONE_PITCH, (), 0), "invalid_weekly_cap"),
     (lambda: AP((), (60,), 2), "no_pitches"),
     (lambda: AP((PS(1, 0, 0), PS(1, 5, 0)), (), 2), "duplicate_pitch_id"),
     (lambda: AP((PS(0, 0, 0),), (), 2), "invalid_pitch_id"),
@@ -209,5 +202,4 @@ def test_venue_planning_refusals() -> None:
     (lambda: CA(1001, SPLIT), "attendance_over_cap"),
     (lambda: WV(at(12, 15), 0, 0, 0, time(8), time(22), time(19), True), "invalid_match_minutes"),
     (lambda: WV(at(12, 15), 90, -1, 0, time(8), time(22), time(19), True), "invalid_turnaround"),
-    (lambda: WV(at(12, 15), 90, 0, 0, time(22), time(8), time(19), True), "venue_hours_inverted"),
-    ])
+    (lambda: WV(at(12, 15), 90, 0, 0, time(22), time(8), time(19), True), "venue_hours_inverted"),])

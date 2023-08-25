@@ -24,8 +24,7 @@ CR, LC = cc.ClearanceRecord, cc.LicensingCriterion
     (-8, "overdue", "compliance_lead", (0,)),
     (-30, "overdue", "compliance_lead", (0,)),
     (-31, "overdue", "board", (0,)),
-    (-365, "overdue", "board", (0,)),
-])
+    (-365, "overdue", "board", (0,)),])
 def test_document_renewal_lead_tiers(days_left, status, escalation, reminder_offsets) -> None:
     plan = cc.document_renewal_plan("club secretary", TODAY + timedelta(days=days_left), TODAY)
     assert (plan.status, plan.escalation, plan.days_until_expiry) == (status, escalation, days_left)
@@ -98,8 +97,7 @@ JAN1 = date(2027, 1, 1)
     (0, ((0, 0),), (1, 0, (), 10000, 0)),
     (19, ((9, 19), (0, 4), (2, 3)), (16, 4, ((5, 8),), 8000, 4)),
     (30, ((30, 30),), (1, 30, ((0, 29),), 322, 30)),
-    (13, ((0, 13), (3, 5)), (14, 0, (), 10000, 0)),
-])
+    (13, ((0, 13), (3, 5)), (14, 0, (), 10000, 0)),])
 def test_coverage_gaps_union_clip_and_adjacency(season_end, coverages, expected) -> None:
     intervals = tuple((JAN1 + timedelta(days=s), JAN1 + timedelta(days=e)) for s, e in coverages)
     report = cc.coverage_gaps(JAN1, JAN1 + timedelta(days=season_end), intervals)
@@ -126,8 +124,7 @@ def test_coverage_gaps_leap_day_and_full_season_dates() -> None:
     (2, 6, -254, -985, 365, (False, ("level_below_required", "qualification_expired",
                                       "assessment_stale"), -254, 985, -620)),
     (5, 5, 30, -90, 90, (True, (), 30, 90, 0)),
-    (5, 5, 30, -91, 90, (False, ("assessment_stale",), 30, 91, -1)),
-])
+    (5, 5, 30, -91, 90, (False, ("assessment_stale",), 30, 91, -1)),])
 def test_official_gate_level_expiry_and_recency(level, required, expires, assessed,
                                                 max_age, expected) -> None:
     gate = cc.official_gate(level, required, MATCH + timedelta(days=expires),
@@ -145,8 +142,7 @@ def test_official_gate_exact_calendar_dates() -> None:
     (8000, 7000, True, "merit"), (7999, 7000, True, "pass"),
     (9000, 7000, True, "distinction"), (8999, 7000, True, "merit"),
     (9200, 9500, False, "fail"), (10000, 10000, True, "distinction"),
-    (0, 1, False, "fail"),
-])
+    (0, 1, False, "fail"),])
 def test_licensing_bands_and_threshold_boundary(score, threshold, passed, band) -> None:
     result = cc.licensing_score((LC("finance", 1, score),), threshold)
     assert (result.weighted_score_bp, result.passed, result.band) == (score, passed, band)
@@ -182,8 +178,7 @@ RP, CV = cc.document_renewal_plan, cc.clearance_verdict
 CG, OG, LS = cc.coverage_gaps, cc.official_gate, cc.licensing_score
 
 def test_compliance_calendar_refusals() -> None:
-    assert_refusals([
-        (lambda: RP("   ", TODAY, TODAY), "blank_document_owner"),
+    assert_refusals([(lambda: RP("   ", TODAY, TODAY), "blank_document_owner"),
         (lambda: CV(5, (), MATCH), "invalid_competition_tier"),
         (lambda: CV(3, (), MATCH, frozenset({" "})), "blank_restriction"),
         (lambda: CV(3, (CR("dental", TODAY, MATCH),), MATCH), "unknown_clearance_kind"),
@@ -201,5 +196,4 @@ def test_compliance_calendar_refusals() -> None:
         (lambda: LS((LC("finance", 1, 9000), LC(" finance ", 2, 8000))), "duplicate_criterion"),
         (lambda: LS((LC("finance", 0, 9000),)), "invalid_criterion_weight"),
         (lambda: LS((LC("finance", 1, 10001),)), "invalid_criterion_score"),
-        (lambda: LS((LC("finance", 1, 9000, True, 0),)), "invalid_mandatory_pass_mark"),
-    ])
+        (lambda: LS((LC("finance", 1, 9000, True, 0),)), "invalid_mandatory_pass_mark"),])

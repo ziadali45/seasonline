@@ -86,8 +86,7 @@ def test_travel_symmetric_distance_lookup() -> None:
 
 
 def test_audit_refusal_codes() -> None:
-    assert_refusals([
-        (lambda: kickoff_spacing_violations([], -5), "plan_spacing_gap"),
+    assert_refusals([(lambda: kickoff_spacing_violations([], -5), "plan_spacing_gap"),
         (lambda: fairness_audit([]), "plan_no_rounds"),
         (lambda: fairness_audit([[(1, 1)]]), "plan_self_fixture"),
         (lambda: fairness_audit([[(1, 2), (3, 1)]]), "plan_round_duplicate"),

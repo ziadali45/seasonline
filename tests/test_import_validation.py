@@ -39,8 +39,7 @@ MIXED = [_entry("team", 2, "failed", "db locked"), _entry("league", 0, "applied"
 @pytest.mark.parametrize(("version", "current", "oldest", "expected"), [
     (3, 3, 1, Compatibility(3, 0, "current")),
     (1, 3, 1, Compatibility(1, 2, "older_supported")),
-    (2, 4, 2, Compatibility(2, 2, "older_supported")),
-])
+    (2, 4, 2, Compatibility(2, 2, "older_supported")),])
 def test_compatibility_window_edges(version: int, current: int, oldest: int,
                                     expected: Compatibility) -> None:
     assert compat(version, current_version=current, oldest_supported=oldest) == expected
@@ -72,8 +71,7 @@ def test_validate_clean_and_optional_fields() -> None:
 @pytest.mark.parametrize(("value", "codes"), [
     (2, ()), (2.5, ()), (-1, ()), (0, ()),
     (True, ("wrong_type",)), ("2", ("wrong_type",)),
-    (float("nan"), ("wrong_type",)), (float("-inf"), ("wrong_type",)),
-])
+    (float("nan"), ("wrong_type",)), (float("-inf"), ("wrong_type",)),])
 def test_number_kind_boundaries(value: object, codes: tuple[str, ...]) -> None:
     found = validate("team", [{"rating": value}], (FieldSpec("rating", "number"),))
     assert tuple(p.code for p in found) == codes
@@ -151,8 +149,7 @@ def test_classify_complete_empty_and_all_failed() -> None:
     (True, None, None, (("league", 1), ("team", 1), ("team", 2))),
     (False, {("league", 1): 2, ("team", 2): 1}, 2, (("team", 2),)),
     (True, {("team", 1): 3}, 3, (("league", 1), ("team", 2))),
-    (False, {("team", 0): 9}, 1, (("league", 1), ("team", 2))),
-])
+    (False, {("team", 0): 9}, 1, (("league", 1), ("team", 2))),])
 def test_retry_set_variants(include_skipped: bool,
                             attempts: dict[tuple[str, int], int] | None, cap: int | None,
                             expected: tuple[tuple[str, int], ...]) -> None:
@@ -211,5 +208,4 @@ def test_import_refusals() -> None:
         ("outcome_reason_required", lambda: classify([_entry("team", 0, "skipped")])),
         ("retry_limit_invalid", lambda: retry_set(classify(MIXED), max_attempts=0)),
         ("retry_attempt_unknown", lambda: retry_set(classify(MIXED), attempts={("ghost", 0): 1})),
-        ("retry_attempt_invalid", lambda: retry_set(classify(MIXED), attempts={("team", 2): -1})),
-    ])
+        ("retry_attempt_invalid", lambda: retry_set(classify(MIXED), attempts={("team", 2): -1})),])

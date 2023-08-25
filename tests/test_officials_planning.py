@@ -152,8 +152,7 @@ def test_replacement_urgency_floors_partial_minutes():
 
 
 def test_officials_planning_refusal_codes() -> None:
-    assert_refusals([
-    (lambda: _op.required_level_for_role(0, "referee"), "invalid_division_tier"),
+    assert_refusals([(lambda: _op.required_level_for_role(0, "referee"), "invalid_division_tier"),
     (lambda: _op.required_level_for_role(7, "referee"), "invalid_division_tier"),
     (lambda: _op.required_level_for_role(1, "linesman"), "unknown_role"),
     (lambda: _op.crew_requirements(0), "invalid_division_tier"),

@@ -133,8 +133,7 @@ def test_strength_of_schedule_empty_and_tied_opponents() -> None:
 
 
 def test_outlook_refusal_codes() -> None:
-    assert_refusals([
-        (lambda: magic_number(ROWS, REMAINING, 1, 9), "proj_top_n_range"),
+    assert_refusals([(lambda: magic_number(ROWS, REMAINING, 1, 9), "proj_top_n_range"),
         (lambda: zone_certainty(ROWS, REMAINING, 1, promotion_places=0, relegation_places=1),
          "proj_zone_places"),
         (lambda: zone_certainty(ROWS, REMAINING, 1, promotion_places=2, relegation_places=2),

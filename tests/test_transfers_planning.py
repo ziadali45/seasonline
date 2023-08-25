@@ -150,8 +150,7 @@ LOAN = {"max_duration_days": 400, "weekly_wage_cents": 1000, "parent_share_bp": 
 RATES = {"youth_rate_cents": 1000, "senior_rate_cents": 2000}
 
 def test_refusal_codes_are_stable_and_distinct() -> None:
-    assert_refusals([
-    ("transfer_fee", lambda: transfer_package(0, 3, D(2026, 8, 1))),
+    assert_refusals([("transfer_fee", lambda: transfer_package(0, 3, D(2026, 8, 1))),
     ("transfer_instalments", lambda: transfer_package(1000, 21, D(2026, 8, 1))),
     ("transfer_interval", lambda: transfer_package(1000, 3, D(2026, 8, 1), interval_months=0)),
     ("transfer_bonus_cap", lambda: transfer_package(1000, 3, D(2026, 8, 1),
@@ -211,5 +210,4 @@ def test_refusal_codes_are_stable_and_distinct() -> None:
     ("squad_homegrown_above_size", lambda: registration_impact(20, 25, 21, 8,
                                                                 incoming_homegrown=True)),
     ("squad_homegrown_minimum", lambda: registration_impact(20, 25, 8, 26,
-                                                             incoming_homegrown=True)),
-    ])
+                                                             incoming_homegrown=True)),])

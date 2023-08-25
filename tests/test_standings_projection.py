@@ -93,8 +93,7 @@ def test_top_n_sealed_champion_and_hopeless_tail() -> None:
 
 
 def test_projection_refusal_codes() -> None:
-    assert_refusals([
-        (lambda: ProjectionScoring(win=1, draw=1), "proj_scoring_order"),
+    assert_refusals([(lambda: ProjectionScoring(win=1, draw=1), "proj_scoring_order"),
         (lambda: ProjectionScoring(win=3, draw=0, loss=1), "proj_scoring_order"),
         (lambda: ProjectionRow(1, "  ", 10), "proj_name_blank"),
         (lambda: ProjectionRow(1, "Bad", 10, played=-1), "proj_count_negative"),

@@ -61,8 +61,7 @@ def test_confirm_refuses_until_ready_then_confirms(
 ) -> None:
     with refused("fixture_not_ready", message="no confirmed referee"):
         domain_matchday.confirm_fixture(
-            repo, int(fixture["id"]), as_of="2026-09-01",
-            actor=ACTOR, at=AT,
+            repo, int(fixture["id"]), as_of="2026-09-01", actor=ACTOR, at=AT,
         )
     _squads(repo, setup)
     _referee(repo, fixture)
