@@ -83,8 +83,7 @@ def team_season_summary(repo: Repository, team_id: int, *,
     drawn = int(playing.get("drawn") or 0)
     billed = int(money.get("billed_cents") or 0)
     settled = int(money.get("paid_cents") or 0) + int(money.get("credited_cents") or 0)
-    return {
-        "team_id": team_id, "team": team["name"], "season_id": season_id,
+    return { "team_id": team_id, "team": team["name"], "season_id": season_id,
         "played": played, "won": won, "drawn": drawn,
         "lost": played - won - drawn,
         "scored": int(playing.get("scored") or 0),
@@ -108,8 +107,7 @@ def team_season_summary(repo: Repository, team_id: int, *,
         "credited_cents": int(money.get("credited_cents") or 0),
         "balance_cents": int(money.get("balance_cents") or 0),
         "overdue_invoices": int(money.get("overdue_invoices") or 0),
-        "collection_basis_points": _basis_points(settled, billed),
-    }
+        "collection_basis_points": _basis_points(settled, billed),}
 
 
 def player_season_summary(repo: Repository, player_id: int, *,
@@ -153,8 +151,7 @@ def player_season_summary(repo: Repository, player_id: int, *,
         FROM invoices WHERE player_id = ? AND season_id = ?
           AND status != 'void'""", (player_id, season_id))
     clearance_expires = standing.get("clearance_expires_on")
-    return {
-        "player_id": player_id, "player": player["full_name"],
+    return { "player_id": player_id, "player": player["full_name"],
         "season_id": season_id, "as_of": as_of,
         "goals": int(events.get("goals") or 0),
         "own_goals": int(events.get("own_goals") or 0),
@@ -171,7 +168,6 @@ def player_season_summary(repo: Repository, player_id: int, *,
         "clearance_current": bool(clearance_expires and str(clearance_expires) >= as_of),
         "billed_cents": int(money.get("billed_cents") or 0),
         "paid_cents": int(money.get("paid_cents") or 0),
-        "balance_cents": int(money.get("balance_cents") or 0),
-    }
+        "balance_cents": int(money.get("balance_cents") or 0),}
 
 

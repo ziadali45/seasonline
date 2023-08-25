@@ -139,8 +139,7 @@ def _generic(repo: Repository, verb_name: str, namespace: argparse.Namespace,
         payload = {
             item.name: getattr(namespace, item.name)
             for item in spec.writable_fields()
-            if getattr(namespace, item.name, None) is not None
-        }
+            if getattr(namespace, item.name, None) is not None}
         return repo.create(entity_name, payload, actor=actor, at=at)
     if action == "list":
         return repo.list_rows(entity_name, status=namespace.status,
@@ -151,8 +150,7 @@ def _generic(repo: Repository, verb_name: str, namespace: argparse.Namespace,
         payload = {
             item.name: getattr(namespace, item.name)
             for item in spec.writable_fields()
-            if getattr(namespace, item.name, None) is not None
-        }
+            if getattr(namespace, item.name, None) is not None}
         if not payload:
             raise InputError("update_empty", "no fields given to update")
         return repo.update(entity_name, namespace.id, payload, actor=actor, at=at)

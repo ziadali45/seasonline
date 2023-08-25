@@ -34,8 +34,7 @@ def record_payment(
         player_id = player_id if player_id is not None else invoice["player_id"]
     payment = repo.create(
         "payment",
-        {
-            "invoice_id": invoice_id, "team_id": team_id, "player_id": player_id,
+        { "invoice_id": invoice_id, "team_id": team_id, "player_id": player_id,
             "received_on": received_on, "amount_cents": amount_cents,
             "method": method, "reference": reference or None,
         },
@@ -191,8 +190,7 @@ def apply_late_fees(
                 "SELECT DISTINCT invoice_id FROM invoice_lines"
                 " WHERE description = ? AND status = 'active'",
                 (marker,),
-            )
-        }
+            )}
         for invoice in overdue:
             if int(invoice["id"]) in already:
                 continue
@@ -252,8 +250,7 @@ def team_statement(
         " WHERE team_id = ? AND status IN ('received','part-allocated')",
         (team_id,),
     )
-    return {
-        "team_id": team_id,
+    return { "team_id": team_id,
         "team": team["name"],
         "season_id": season_id,
         "as_of": as_of,
@@ -263,5 +260,4 @@ def team_statement(
         "balance_cents": totals.get("balance_cents", 0),
         "overdue_cents": totals.get("overdue_cents", 0),
         "overdue_invoices": totals.get("overdue_invoices", 0),
-        "unallocated_cents": unallocated,
-    }
+        "unallocated_cents": unallocated,}

@@ -38,8 +38,7 @@ class TeamLine:
         return self.score_for - self.score_against
 
     def as_row(self, position: int, zone: str) -> dict[str, object]:
-        return {
-            "position": position,
+        return { "position": position,
             "team_id": self.team_id,
             "team": self.name,
             "played": self.played,
@@ -53,8 +52,7 @@ class TeamLine:
             "deducted": self.deducted,
             "disciplinary": self.disciplinary,
             "form": "".join(self.form[-5:]),
-            "zone": zone,
-        }
+            "zone": zone,}
 
 
 @dataclass(frozen=True)
@@ -81,8 +79,7 @@ def compute_table(
     lines = {team_id: TeamLine(team_id=team_id, name=name) for team_id, name in teams}
     for home_id, away_id, home_score, away_score in results:
         if home_id not in lines or away_id not in lines:
-            raise RefusalError(
-                "standings_team_outside_division",
+            raise RefusalError( "standings_team_outside_division",
                 f"result names team outside division: {home_id} v {away_id}",
             )
         home, away = lines[home_id], lines[away_id]
@@ -195,8 +192,7 @@ def standings(repo: Repository, division_id: int, *, as_of: str) -> list[dict[st
             " WHERE t.division_id = ? AND c.status = 'decided' AND c.team_id IS NOT NULL"
             " GROUP BY c.team_id",
             (division_id,),
-        )
-    }
+        )}
     disciplinary = {
         int(row["team_id"]): int(row["total"])
         for row in repo.store.query(
@@ -207,8 +203,7 @@ def standings(repo: Repository, division_id: int, *, as_of: str) -> list[dict[st
             " AND e.event_type IN ('yellow-card','red-card')"
             " AND e.status != 'void' GROUP BY e.team_id",
             (division_id,),
-        )
-    }
+        )}
     table = compute_table(
         [(int(team["id"]), str(team["name"])) for team in teams],
         [
@@ -271,8 +266,7 @@ def season_outcomes(
         " AND status IN ('played','forfeited')",
         (division_id,),
     )
-    return {
-        "division_id": division_id,
+    return { "division_id": division_id,
         "as_of": as_of,
         "complete": remaining == 0 and played > 0,
         "fixtures_played": played,
@@ -282,5 +276,4 @@ def season_outcomes(
         "promoted": [row["team"] for row in table
                      if row["zone"] == "promotion"],
         "relegated": [row["team"] for row in table
-                      if row["zone"] == "relegation"],
-    }
+                      if row["zone"] == "relegation"],}

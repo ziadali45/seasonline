@@ -100,8 +100,7 @@ def register_player(
             raise RefusalError("shirt_taken", f"shirt {shirt_number} already taken on this team")
     row = repo.create(
         "registration",
-        {
-            "player_id": player_id, "team_id": team_id,
+        { "player_id": player_id, "team_id": team_id,
             "season_id": int(season["id"]), "registered_on": registered_on,
             "eligible_from": registered_on,
             "shirt_number": shirt_number,
@@ -119,16 +118,14 @@ def decide_registration(
     reason: str = "", ) -> Row:
     row = repo.get("registration", registration_id)
     if row["status"] != "pending":
-        raise RefusalError(
-            "registration_not_pending",
+        raise RefusalError( "registration_not_pending",
             f"registration is {row['status']}, only pending can be decided",
         )
     if approve:
         division = _division_for_team(repo, repo.get("team", int(row["team_id"])))
         youth = division["min_age"] is not None and int(division["min_age"]) < 18
         if youth and not row["consent_recorded"]:
-            raise RefusalError(
-                "consent_missing",
+            raise RefusalError( "consent_missing",
                 "youth division registration needs recorded guardian consent",
             )
         updated = repo.domain_transition("registration", registration_id, "approved", actor, at)
@@ -177,16 +174,14 @@ def roster_status(repo: Repository, team_id: int, *, season_id: int) -> dict[str
         (team_id, season_id),
     ) or {}
     approved = int(counts.get("approved") or 0)
-    return {
-        "team_id": team_id,
+    return { "team_id": team_id,
         "team": team["name"],
         "approved": approved,
         "pending": int(counts.get("pending") or 0),
         "roster_min": int(division["roster_min"]),
         "roster_max": int(division["roster_max"]),
         "meets_minimum": approved >= int(division["roster_min"]),
-        "places_left": int(division["roster_max"]) - approved,
-    }
+        "places_left": int(division["roster_max"]) - approved,}
 
 
 def _refresh_team_counts(repo: Repository, team_id: int, *, at: str) -> None:

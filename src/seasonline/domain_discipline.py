@@ -24,8 +24,7 @@ BAN_BY_OFFENCE = {
     "dissent": 1,
     "ineligible-player": 0,
     "crowd-trouble": 0,
-    "other": 1,
-}
+    "other": 1,}
 
 
 def report_case(
@@ -37,8 +36,7 @@ def report_case(
         raise InputError("case_subject", "a case needs a player or a team")
     return repo.create(
         "discipline-case",
-        {
-            "player_id": player_id, "team_id": team_id, "fixture_id": fixture_id,
+        { "player_id": player_id, "team_id": team_id, "fixture_id": fixture_id,
             "offence": offence, "reported_on": reported_on,
             "description": description or None,
         },
@@ -54,8 +52,7 @@ def charge_case(repo: Repository, case_id: int, *, actor: str, at: str,
     case = repo.get("discipline-case", case_id)
     require_status(case, ("reported",), "case_not_reported", "case")
     if hearing_on:
-        repo.update("discipline-case", case_id, {"hearing_on": hearing_on},
-                    actor=actor, at=at)
+        repo.update("discipline-case", case_id, {"hearing_on": hearing_on}, actor=actor, at=at)
     return repo.domain_transition("discipline-case", case_id, "charged", actor, at)
 
 
@@ -79,16 +76,14 @@ def decide_case(
     repo.update(
         "discipline-case", case_id,
         {"fine_cents": fine_cents, "points_deducted": points_deducted,
-         "decision_notes": notes or None},
-        actor=actor, at=at,
+         "decision_notes": notes or None}, actor=actor, at=at,
     )
     decided = repo.domain_transition("discipline-case", case_id, "decided", actor, at)
     suspension = None
     if ban:
         suspension = repo.create(
             "suspension",
-            {
-                "player_id": int(case["player_id"]), "case_id": case_id,
+            { "player_id": int(case["player_id"]), "case_id": case_id,
                 "starts_on": decided_on, "matches_banned": ban,
                 "reason": f"{case['offence']} case {case_id}",
             },
@@ -98,8 +93,7 @@ def decide_case(
     if fine_cents:
         fine = repo.create(
             "fine",
-            {
-                "team_id": case["team_id"], "player_id": case["player_id"],
+            { "team_id": case["team_id"], "player_id": case["player_id"],
                 "case_id": case_id, "imposed_on": decided_on,
                 "amount_cents": fine_cents,
                 "reason": f"{case['offence']} case {case_id}",
@@ -151,8 +145,7 @@ def decide_appeal(
     appeal = repo.get("appeal", appeal_id)
     require_status(appeal, ("lodged", "hearing"), "appeal_not_open", "appeal")
     case_id = int(appeal["case_id"])
-    repo.update("appeal", appeal_id, {"outcome_notes": notes or None},
-                actor=actor, at=at)
+    repo.update("appeal", appeal_id, {"outcome_notes": notes or None}, actor=actor, at=at)
     decided = repo.domain_transition(
         "appeal", appeal_id, "upheld" if uphold else "rejected",
         actor, at,
@@ -171,8 +164,7 @@ def decide_appeal(
                 repo.domain_transition("fine", int(fine["id"]), "waived",
                     actor, at, reason="appeal upheld")
                 waived += 1
-        repo.update("discipline-case", case_id, {"points_deducted": 0},
-                    actor=actor, at=at)
+        repo.update("discipline-case", case_id, {"points_deducted": 0}, actor=actor, at=at)
     repo.domain_transition("discipline-case", case_id, "decided", actor, at)
     return {"appeal": decided, "suspensions_lifted": lifted, "fines_waived": waived}
 

@@ -78,8 +78,7 @@ _TARIFF: dict[str, Tariff] = {
     "crowd_disorder": Tariff(matches=0, fine_cents=60_000, points=3),
     "fielding_suspended_player": Tariff(matches=0, fine_cents=75_000, points=6),
     "team_walkoff": Tariff(matches=0, fine_cents=100_000, points=9),
-    "match_fixing": Tariff(matches=38, fine_cents=250_000, points=12),
-}
+    "match_fixing": Tariff(matches=38, fine_cents=250_000, points=12),}
 _YELLOW_BAN_FINE_CENTS = 2_500
 _RED_CARD_FINE_CENTS = 5_000
 

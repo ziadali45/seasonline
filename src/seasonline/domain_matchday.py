@@ -45,8 +45,7 @@ def fixture_readiness(
             " GROUP BY team_id",
             (int(division["season_id"]),
              f"[{fixture['home_team_id']}, {fixture['away_team_id']}]"),
-        )
-    }
+        )}
     minimum = int(division["roster_min"])
     for team_id in (int(fixture["home_team_id"]), int(fixture["away_team_id"])):
         approved = counts.get(team_id, 0)
@@ -73,12 +72,10 @@ def fixture_readiness(
         blockers.append(
             f"{row['full_name']} is suspended on {fixture['scheduled_on']}"
         )
-    return {
-        "fixture_id": fixture_id,
+    return { "fixture_id": fixture_id,
         "scheduled_on": fixture["scheduled_on"],
         "ready": not blockers,
-        "blockers": blockers,
-    }
+        "blockers": blockers,}
 
 
 @atomic("confirm_fixture")
@@ -90,8 +87,7 @@ def confirm_fixture(repo: Repository, fixture_id: int, *, as_of: str, actor: str
     readiness = fixture_readiness(repo, fixture_id, as_of=as_of)
     blockers = readiness["blockers"]
     if isinstance(blockers, list) and blockers:
-        raise RefusalError(
-            "fixture_not_ready",
+        raise RefusalError( "fixture_not_ready",
             "; ".join(str(blocker) for blocker in blockers),
         )
     return repo.domain_transition(

@@ -51,8 +51,7 @@ def division_season_summary(repo: Repository, division_id: int, *,
     results = int(scoring.get("results") or 0)
     goals = int(scoring.get("goals") or 0)
     remaining = int(fixtures.get("remaining") or 0)
-    return {
-        "division_id": division_id, "division": division["name"],
+    return { "division_id": division_id, "division": division["name"],
         "season_id": division["season_id"], "as_of": as_of,
         "fixtures_total": total, "fixtures_played": played,
         "fixtures_forfeited": int(fixtures.get("forfeited") or 0),
@@ -69,8 +68,7 @@ def division_season_summary(repo: Repository, division_id: int, *,
         "referee_coverage_basis_points": _basis_points(
             int(coverage.get("fixtures_with_referee") or 0), remaining),
         "discipline_cases": int(coverage.get("discipline_cases") or 0),
-        "active_teams": int(coverage.get("active_teams") or 0),
-    }
+        "active_teams": int(coverage.get("active_teams") or 0),}
 
 
 def venue_season_summary(repo: Repository, venue_id: int, *,
@@ -98,8 +96,7 @@ def venue_season_summary(repo: Repository, venue_id: int, *,
         (venue_id, season_id, season_id))
     fixtures = int(hosting.get("fixtures") or 0)
     match_days = int(hosting.get("match_days") or 0)
-    return {
-        "venue_id": venue_id, "venue": venue["name"], "season_id": season_id,
+    return { "venue_id": venue_id, "venue": venue["name"], "season_id": season_id,
         "pitches": venue["pitches"], "fixtures": fixtures,
         "played": int(hosting.get("played") or 0),
         "postponed": int(hosting.get("postponed") or 0),
@@ -109,8 +106,7 @@ def venue_season_summary(repo: Repository, venue_id: int, *,
         "bookings": int(bookings.get("bookings") or 0),
         "bookings_confirmed": int(bookings.get("confirmed") or 0),
         "bookings_completed": int(bookings.get("completed") or 0),
-        "booking_income_cents": int(bookings.get("booking_income_cents") or 0),
-    }
+        "booking_income_cents": int(bookings.get("booking_income_cents") or 0),}
 
 
 def league_health(repo: Repository, *, as_of: str) -> dict[str, object]:

@@ -32,12 +32,10 @@ def export_bundle(repo: Repository, *, exported_at: str) -> dict[str, Any]:
         tables[spec.name] = repo.store.query(
             f'SELECT * FROM "{spec.table}" ORDER BY id'
         )
-    return {
-        "format": BUNDLE_FORMAT,
+    return { "format": BUNDLE_FORMAT,
         "exported_at": exported_at,
         "schema_version": repo.store.schema_version(),
-        "tables": tables,
-    }
+        "tables": tables,}
 
 
 def write_bundle(repo: Repository, path: Path, *, exported_at: str) -> dict[str, Any]:
@@ -45,11 +43,9 @@ def write_bundle(repo: Repository, path: Path, *, exported_at: str) -> dict[str,
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(bundle, indent=2, sort_keys=True), encoding="utf-8")
     os.chmod(path, 0o600)
-    return {
-        "path": str(path),
+    return { "path": str(path),
         "entities": {name: len(rows) for name, rows in bundle["tables"].items()},
-        "rows": sum(len(rows) for rows in bundle["tables"].values()),
-    }
+        "rows": sum(len(rows) for rows in bundle["tables"].values()),}
 
 
 def import_bundle(
@@ -93,8 +89,7 @@ def import_bundle(
                         )
                         derived = {
                             item.name: row[item.name]
-                            for item in spec.derived_fields() if item.name in row
-                        }
+                            for item in spec.derived_fields() if item.name in row}
                         if derived:
                             repo.set_derived(name, int(created["id"]), derived, at=at)
                         if isinstance(row.get("id"), int):
@@ -136,12 +131,10 @@ def verify_backup(path: Path) -> dict[str, Any]:
         raise StorageError("backup_unreadable", f"backup cannot be opened: {exc}") from None
     try:
         ok, rows, head = store.verify_audit_chain()
-        return {
-            "schema_version": store.schema_version(),
+        return { "schema_version": store.schema_version(),
             "audit_ok": ok,
             "audit_rows": rows,
-            "audit_head": head,
-        }
+            "audit_head": head,}
     finally:
         store.close()
 
