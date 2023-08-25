@@ -141,8 +141,7 @@ def test_critical_path_shapes(task_rows, expected_minutes, expected_critical, ex
 
 
 def test_matchday_planning_refusal_codes() -> None:
-    assert_refusals([
-    (lambda: _mp.expiry_forecast((_mp.ExpiryItem(1, "passport", AS_OF),), AS_OF),
+    assert_refusals([(lambda: _mp.expiry_forecast((_mp.ExpiryItem(1, "passport", AS_OF),), AS_OF),
      "unknown_expiry_kind"),
     (lambda: _mp.expiry_forecast((_mp.ExpiryItem(0, "document", AS_OF),), AS_OF),
      "invalid_expiry_item"),

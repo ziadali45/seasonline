@@ -63,8 +63,7 @@ def test_division_projection_refusals(repo: Repository, demo: dict) -> None:
         engine_adapters.division_projection(repo, 1, as_of="30/09/2026",
                                             top_n=1)
     empty = repo.create("division", {"season_id": demo["season_id"],
-                                     "name": "Empty Division", "tier": 2},
-                        actor=ACTOR, at=AT)
+                                     "name": "Empty Division", "tier": 2}, actor=ACTOR, at=AT)
     with refused("projection_no_teams"):
         engine_adapters.division_projection(repo, int(empty["id"]),
                                             as_of="2026-09-30", top_n=1)
@@ -209,8 +208,7 @@ def test_invoice_instalment_plan_refusals(repo: Repository,
         engine_adapters.invoice_instalment_plan(repo, 2, count=2,
                                                 first_due="2026-09-15")
     domain_payments.record_payment(repo, received_on="2026-09-01",
-                                   amount_cents=50000, invoice_id=1,
-                                   actor=ACTOR, at=AT)
+                                   amount_cents=50000, invoice_id=1, actor=ACTOR, at=AT)
     with refused("invoice_no_balance"):
         engine_adapters.invoice_instalment_plan(repo, 1, count=2,
                                                 first_due="2026-09-15")

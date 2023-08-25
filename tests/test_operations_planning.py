@@ -156,8 +156,7 @@ BALLOT = ("j1", "ana", {"craft": 9000, "impact": 9000})
 NOON = dt(2026, 9, 1, 12, tzinfo=UTC)
 
 def test_refusal_codes_are_stable_and_distinct() -> None:
-    assert_refusals([
-    ("award_weights_sum", lambda: weighted_total_bp({"craft": 1, "impact": 1},
+    assert_refusals([("award_weights_sum", lambda: weighted_total_bp({"craft": 1, "impact": 1},
                                                     {"craft": 6000, "impact": 3000})),
     ("award_weight_positive", lambda: weighted_total_bp({"craft": 1, "impact": 1},
                                                         {"craft": 0, "impact": 10000})),
@@ -197,5 +196,4 @@ def test_refusal_codes_are_stable_and_distinct() -> None:
                                                      quiet_start=7, quiet_end=7)),
     ("reminder_fixture_naive", lambda: reminder_cadence(dt(2026, 9, 5, 18), [24])),
     ("reminder_offset_duplicate", lambda: reminder_cadence(FIXTURE, [24, 24])),
-    ("reminder_offset_range", lambda: reminder_cadence(FIXTURE, [721])),
-    ])
+    ("reminder_offset_range", lambda: reminder_cadence(FIXTURE, [721])),])

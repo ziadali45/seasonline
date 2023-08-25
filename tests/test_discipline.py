@@ -18,8 +18,7 @@ def _case(repo: Repository, offence: str = "violent-conduct") -> tuple[dict, dic
 def test_report_needs_subject(repo: Repository) -> None:
     with refused("case_subject", InputError):
         domain_discipline.report_case(
-            repo, offence="dissent", reported_on="2026-09-06",
-            actor=ACTOR, at=AT,
+            repo, offence="dissent", reported_on="2026-09-06", actor=ACTOR, at=AT,
         )
 
 

@@ -89,8 +89,7 @@ def test_credit_note_capped_at_balance(repo: Repository, setup: dict) -> None:
         )
     note = domain_payments.issue_credit_note(
         repo, int(invoice["id"]), amount_cents=2500,
-        issued_on="2026-08-05", reason="early-bird discount",
-        actor=ACTOR, at=AT,
+        issued_on="2026-08-05", reason="early-bird discount", actor=ACTOR, at=AT,
     )
     assert note["status"] == "applied"
     updated = repo.get("invoice", int(invoice["id"]))
@@ -105,8 +104,7 @@ def test_late_fees_idempotent_per_month(repo: Repository, setup: dict) -> None:
         "late_fee_basis_points": 500,
     }, actor=ACTOR, at=AT, status="active")
     invoices = domain_fees.generate_team_fees(
-        repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-01",
-        actor=ACTOR, at=AT,
+        repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-01", actor=ACTOR, at=AT,
     )
     assert len(invoices) == 2
     created = domain_payments.apply_late_fees(
@@ -212,6 +210,5 @@ def test_void_unpaid_invoice_and_payment_input_refusals(repo: Repository, setup:
         )
     with refused("payment_party", InputError):
         domain_payments.record_payment(
-            repo, received_on="2026-08-10", amount_cents=100,
-            actor=ACTOR, at=AT,
+            repo, received_on="2026-08-10", amount_cents=100, actor=ACTOR, at=AT,
         )

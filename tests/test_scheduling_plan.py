@@ -128,8 +128,7 @@ def test_postponement_tie_breaks_by_kickoff_then_venue() -> None:
 
 
 def test_planning_refusal_codes() -> None:
-    assert_refusals([
-        (lambda: fx(1, 2, 2), "plan_self_fixture"),
+    assert_refusals([(lambda: fx(1, 2, 2), "plan_self_fixture"),
         (lambda: fx(1, 1, 2, kickoff=1440), "plan_kickoff_range"),
         (lambda: fx(1, 1, 2, kickoff=-1), "plan_kickoff_range"),
         (lambda: fx(1, 1, 2, duration=0), "plan_duration"),

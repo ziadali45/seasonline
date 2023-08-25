@@ -65,8 +65,7 @@ def test_monthly_statements_empty_records():
 
 
 def test_officials_fairness_refusal_codes() -> None:
-    assert_refusals([
-    (lambda: _of.workload_fairness(()), "workload_empty"),
+    assert_refusals([(lambda: _of.workload_fairness(()), "workload_empty"),
     (lambda: _of.workload_fairness((_of.WorkloadEntry(1, 2, 0, 0, 0),
                                 _of.WorkloadEntry(1, 3, 0, 0, 0))), "duplicate_official"),
     (lambda: _of.workload_fairness((_of.WorkloadEntry(1, 2, 3, 0, 0),)), "workload_inconsistent"),

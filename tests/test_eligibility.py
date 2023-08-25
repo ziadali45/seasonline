@@ -149,8 +149,7 @@ def test_retired_player_and_withdrawn_team_blockers(repo: Repository, setup: dic
     retired = make_player(repo, "Retired Player", status="retired")
     reasons = eligibility_reasons(repo, retired, alpha, "2026-08-15")
     assert "player is retired" in reasons
-    repo.transition("team", int(alpha["id"]), "withdrawn",
-                    actor=ACTOR, at=AT)
+    repo.transition("team", int(alpha["id"]), "withdrawn", actor=ACTOR, at=AT)
     active = make_player(repo, "Active Player")
     reasons = eligibility_reasons(repo, active, alpha, "2026-08-15")
     assert "team is withdrawn" in reasons

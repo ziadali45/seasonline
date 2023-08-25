@@ -104,8 +104,7 @@ def test_group_qualification_goals_for_before_discipline() -> None:
 
 
 def test_paths_refusal_codes() -> None:
-    assert_refusals([
-        ("audit_empty", lambda: seeding_fairness_audit([])),
+    assert_refusals([("audit_empty", lambda: seeding_fairness_audit([])),
         ("audit_teams", lambda: seeding_fairness_audit([("A", 1, "A", 2)])),
         ("audit_seed_set", lambda: seeding_fairness_audit([("A", 1, "B", 3), ("C", 4, "D", 5)])),
         ("pairing_mode", lambda: next_round_pairings(SURVIVORS, mode="random")),

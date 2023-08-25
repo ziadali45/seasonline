@@ -79,8 +79,7 @@ def test_season_outcomes_provisional_then_complete() -> None:
         setup = league_setup(repo, ("Alpha", "Beta", "Gamma", "Delta"))
         repo.update(
             "division", int(setup["division"]["id"]),
-            {"promotion_places": 1, "relegation_places": 1},
-            actor=ACTOR, at=AT,
+            {"promotion_places": 1, "relegation_places": 1}, actor=ACTOR, at=AT,
         )
         fixtures = domain_scheduling.generate_round_robin(
             repo, division_id=int(setup["division"]["id"]),
@@ -100,8 +99,7 @@ def test_season_outcomes_provisional_then_complete() -> None:
                 repo, int(fixture["id"]),
                 home_score=strength[int(fixture["home_team_id"])],
                 away_score=strength[int(fixture["away_team_id"])],
-                recorded_on=str(fixture["scheduled_on"]),
-                actor=ACTOR, at=AT,
+                recorded_on=str(fixture["scheduled_on"]), actor=ACTOR, at=AT,
             )
         outcomes = domain_standings.season_outcomes(
             repo, int(setup["division"]["id"]), as_of="2026-10-01"

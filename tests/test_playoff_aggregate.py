@@ -94,8 +94,7 @@ def test_comeback_when_already_ahead_on_away_goals() -> None:
 
 
 def test_aggregate_refusal_codes() -> None:
-    assert_refusals([
-    ("team_blank", lambda: aggregate_outcome(" ", "Beta", HOME_WIN)),
+    assert_refusals([("team_blank", lambda: aggregate_outcome(" ", "Beta", HOME_WIN)),
     ("tie_same_team", lambda: aggregate_outcome("Alpha", "Alpha", HOME_WIN)),
     ("tie_leg_count", lambda: aggregate_outcome("Alpha", "Beta", [])),
     ("neutral_two_legs", lambda: aggregate_outcome("Alpha", "Beta", HOME_WIN,

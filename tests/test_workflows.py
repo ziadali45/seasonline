@@ -60,8 +60,7 @@ def test_incident_resolution_required(repo: Repository) -> None:
             repo, int(incident["id"]), resolution="  ", actor=ACTOR, at=AT
         )
     resolved = domain_workflows.resolve_incident(
-        repo, int(incident["id"]), resolution="Generator replaced",
-        actor=ACTOR, at=AT,
+        repo, int(incident["id"]), resolution="Generator replaced", actor=ACTOR, at=AT,
     )
     assert resolved["status"] == "resolved"
     assert resolved["resolution"] == "Generator replaced"
@@ -93,8 +92,7 @@ def test_team_award_and_withdrawn_paths(repo: Repository, setup: dict) -> None:
     }, actor=ACTOR, at=AT, status="nominated")
     with refused("award_winner", InputError):
         domain_workflows.decide_award(
-            repo, int(award["id"]), awarded_on="2027-05-30",
-            actor=ACTOR, at=AT,
+            repo, int(award["id"]), awarded_on="2027-05-30", actor=ACTOR, at=AT,
         )
     decided = domain_workflows.decide_award(
         repo, int(award["id"]), awarded_on="2027-05-30", actor=ACTOR,

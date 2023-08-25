@@ -13,8 +13,7 @@ def test_create_get_list_round_trip(repo: Repository) -> None:
 
 def test_unknown_and_derived_fields_refused(repo: Repository, setup: dict) -> None:
     with refused("unknown_field", InputError):
-        repo.create("league", {"name": "X", "code": "X", "nope": 1},
-                    actor=ACTOR, at=AT)
+        repo.create("league", {"name": "X", "code": "X", "nope": 1}, actor=ACTOR, at=AT)
     team = setup["teams"][0]
     with refused("derived_field", InputError):
         repo.update("team", int(team["id"]), {"points": 99}, actor=ACTOR, at=AT)
@@ -24,8 +23,7 @@ def test_required_choice_range_and_ref_validation(repo: Repository) -> None:
     with refused("field_required", InputError):
         repo.create("league", {"code": "X"}, actor=ACTOR, at=AT)
     with refused("field_choice", InputError):
-        repo.create("league", {"name": "X", "code": "X", "sport": "curling"},
-                    actor=ACTOR, at=AT)
+        repo.create("league", {"name": "X", "code": "X", "sport": "curling"}, actor=ACTOR, at=AT)
     with refused("reference_missing"):
         repo.create("season", {
             "league_id": 999, "name": "S", "starts_on": "2026-09-01",
@@ -42,8 +40,7 @@ def test_unique_violation_is_typed(repo: Repository) -> None:
 
 def test_transition_lifecycle_and_domain_managed(repo: Repository) -> None:
     league = make_league(repo)
-    updated = repo.transition("league", int(league["id"]), "suspended",
-                              actor=ACTOR, at=AT)
+    updated = repo.transition("league", int(league["id"]), "suspended", actor=ACTOR, at=AT)
     assert updated["status"] == "suspended"
     with refused("transition_same"):
         repo.transition("league", int(league["id"]), "suspended", actor=ACTOR, at=AT)
@@ -80,8 +77,7 @@ def test_get_many_batches(repo: Repository) -> None:
 
 def test_mutations_are_audited(repo: Repository) -> None:
     league = make_league(repo)
-    repo.update("league", int(league["id"]), {"country": "Exampleland"},
-                actor=ACTOR, at=AT)
+    repo.update("league", int(league["id"]), {"country": "Exampleland"}, actor=ACTOR, at=AT)
     rows = repo.store.query("SELECT action, actor FROM audit_log ORDER BY id")
     assert [(row["action"], row["actor"]) for row in rows] == [
         ("create", ACTOR), ("update", ACTOR),
@@ -106,11 +102,9 @@ def test_team_defaults_applied(repo: Repository, setup: dict) -> None:
 def test_transition_same_and_invalid_refused(repo: Repository, setup: dict) -> None:
     team = setup["teams"][0]
     with refused("transition_same"):
-        repo.transition("team", int(team["id"]), "active",
-                        actor=ACTOR, at=AT)
+        repo.transition("team", int(team["id"]), "active", actor=ACTOR, at=AT)
     with refused("status_unknown", InputError):
-        repo.transition("team", int(team["id"]), "banana",
-                        actor=ACTOR, at=AT)
+        repo.transition("team", int(team["id"]), "banana", actor=ACTOR, at=AT)
 
 
 def test_domain_managed_transition_refused_generically(
@@ -118,8 +112,7 @@ def test_domain_managed_transition_refused_generically(
     fixture: dict,
 ) -> None:
     with refused("domain_managed_transition"):
-        repo.transition("fixture", int(fixture["id"]), "played",
-                        actor=ACTOR, at=AT)
+        repo.transition("fixture", int(fixture["id"]), "played", actor=ACTOR, at=AT)
     moved = repo.domain_transition(
         "fixture", int(fixture["id"]), "confirmed", ACTOR, AT
     )

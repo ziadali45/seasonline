@@ -101,8 +101,7 @@ def test_waitlist_offer_accept_creates_forming_team(repo: Repository, setup: dic
     assert offered["status"] == "offered"
     assert offered["offer_expires_on"] == "2026-08-17"
     outcome = domain_operations.respond_waitlist_offer(
-        repo, int(entry["id"]), accept=True, on="2026-08-15",
-        actor=ACTOR, at=AT,
+        repo, int(entry["id"]), accept=True, on="2026-08-15", actor=ACTOR, at=AT,
     )
     assert outcome["entry"]["status"] == "accepted"
     assert outcome["team"]["name"] == "Newtown"
@@ -117,8 +116,7 @@ def test_waitlist_offer_expiry_is_recorded(repo: Repository, setup: dict) -> Non
     )
     with refused("offer_expired"):
         domain_operations.respond_waitlist_offer(
-            repo, int(entry["id"]), accept=True, on="2026-08-20",
-            actor=ACTOR, at=AT,
+            repo, int(entry["id"]), accept=True, on="2026-08-20", actor=ACTOR, at=AT,
         )
     assert repo.get("waitlist-entry", int(entry["id"]))["status"] == "expired"
 

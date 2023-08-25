@@ -180,8 +180,7 @@ def test_chain_duplicate_link_and_duplicate_hash() -> None:
         (("h2", (2, 3)),), "h2")
 
 def test_audit_refusals() -> None:
-    assert_refusals([
-        ("reversal_window_invalid", lambda: reversals([], window_minutes=-1)),
+    assert_refusals([("reversal_window_invalid", lambda: reversals([], window_minutes=-1)),
         ("off_hours_time_aware", lambda: off_hours(
             [], day_start=time(9, tzinfo=timezone.utc), day_end=CLOSE, workdays=range(5))),
         ("off_hours_window_invalid", lambda: off_hours(
@@ -210,5 +209,4 @@ def test_audit_refusals() -> None:
         ("audit_time_invalid", lambda: summary([_row(1, "yesterday")])),
         ("audit_time_naive", lambda: summary([_row(1, "2026-09-07T09:00:00")])),
         ("audit_detail_invalid", lambda: summary([_row(1, AT, detail="[1]")])),
-        ("audit_id_duplicate", lambda: summary([_row(1, AT), _row(1, AT)])),
-    ])
+        ("audit_id_duplicate", lambda: summary([_row(1, AT), _row(1, AT)])),])

@@ -60,21 +60,18 @@ def test_winner_advances_to_champion(repo: Repository) -> None:
     )
     alpha, beta = setup["teams"][0], setup["teams"][1]
     first = domain_playoffs.record_slot_winner(
-        repo, int(filled[0]["id"]), winner_team_id=int(alpha["id"]),
-        actor=ACTOR, at=AT,
+        repo, int(filled[0]["id"]), winner_team_id=int(alpha["id"]), actor=ACTOR, at=AT,
     )
     assert first["champion_team_id"] is None
     assert first["advanced_to"]["home_team_id"] == alpha["id"]
     second = domain_playoffs.record_slot_winner(
-        repo, int(filled[1]["id"]), winner_team_id=int(beta["id"]),
-        actor=ACTOR, at=AT,
+        repo, int(filled[1]["id"]), winner_team_id=int(beta["id"]), actor=ACTOR, at=AT,
     )
     final = second["advanced_to"]
     assert final["status"] == "seeded"
     assert final["away_team_id"] == beta["id"]
     outcome = domain_playoffs.record_slot_winner(
-        repo, int(final["id"]), winner_team_id=int(alpha["id"]),
-        actor=ACTOR, at=AT,
+        repo, int(final["id"]), winner_team_id=int(alpha["id"]), actor=ACTOR, at=AT,
     )
     assert outcome["champion_team_id"] == alpha["id"]
     assert repo.get("playoff-bracket", int(bracket["id"]))["status"] == "complete"
@@ -92,8 +89,7 @@ def test_slot_winner_refusals(repo: Repository) -> None:
     gamma = setup["teams"][2]
     with refused("slot_winner"):
         domain_playoffs.record_slot_winner(
-            repo, int(filled[0]["id"]), winner_team_id=int(gamma["id"]),
-            actor=ACTOR, at=AT,
+            repo, int(filled[0]["id"]), winner_team_id=int(gamma["id"]), actor=ACTOR, at=AT,
         )
     with refused("bracket_size", InputError):
         domain_playoffs.create_bracket(

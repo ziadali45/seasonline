@@ -57,8 +57,7 @@ def test_player_summary_events_clearance_and_registration(repo: Repository, demo
                                 event_type="penalty", minute=80, actor=ACTOR,
                                 at=AT, player_id=7)
     domain_compliance.record_clearance(
-        repo, player_id=7, cleared_on="2026-08-01", expires_on="2027-01-01",
-        actor=ACTOR, at=AT)
+        repo, player_id=7, cleared_on="2026-08-01", expires_on="2027-01-01", actor=ACTOR, at=AT)
     summary = player_season_summary(repo, 7, season_id=1, as_of="2026-09-06")
     assert (summary["goals"], summary["fixtures_with_events"],
             summary["approved_registrations"]) == (1, 1, 1)
