@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import datetime, time, timedelta
 
+from seasonline.fees_allocation import arrears_ageing
 from seasonline.officials_planning import (
     FixtureNeed,
     OfficialCandidate,
@@ -158,3 +159,49 @@ def official_recommendations(
                      crew.completeness_basis_points,
                  "assessors_assigned": assessors},
     }
+
+
+_AGEING_LABELS = ("current", "days_1_30", "days_31_60", "days_61_90",
+                  "over_90")
+
+
+def arrears_ageing_report(repo: Repository, *, as_of: str,
+                          team_id: int | None = None,
+                          season_id: int | None = None) -> dict[str, object]:
+    """Age every open invoice balance into the published buckets.
+
+    Open means issued, part-paid or overdue with a positive balance;
+    draft, paid, void and written-off invoices never enter arrears,
+    and a negative stored balance refuses in the engine instead of
+    netting against other teams.  Team/season filters are checked for
+    existence so a typo is a refusal, not an empty report.
+    """
+    assessed = parse_date(as_of, field="as_of")
+    clauses = ["status IN ('issued', 'part-paid', 'overdue')",
+               "balance_cents > 0"]
+    params: list[object] = []
+    if team_id is not None:
+        repo.get("team", team_id)
+        clauses.append("team_id = ?")
+        params.append(team_id)
+    if season_id is not None:
+        repo.get("season", season_id)
+        clauses.append("season_id = ?")
+        params.append(season_id)
+    rows = repo.store.query(
+        "SELECT id, due_on, balance_cents FROM invoices WHERE "
+        + " AND ".join(clauses) + " ORDER BY due_on, id", tuple(params))
+    ageing = arrears_ageing(
+        [(str(row["id"]), parse_date(str(row["due_on"]), field="due_on"),
+          int(row["balance_cents"])) for row in rows], as_of=assessed)
+    amounts = (ageing.current_cents, ageing.days_1_30_cents,
+               ageing.days_31_60_cents, ageing.days_61_90_cents,
+               ageing.over_90_cents)
+    return {"as_of": as_of, "team_id": team_id, "season_id": season_id,
+            "invoice_count": len(rows),
+            "oldest_due_on": rows[0]["due_on"] if rows else None,
+            "total_cents": ageing.total_cents,
+            "buckets": [{"label": label, "cents": cents, "count": count}
+                        for label, cents, count in zip(
+                            _AGEING_LABELS, amounts, ageing.bucket_counts,
+                            strict=True)]}
