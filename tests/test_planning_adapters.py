@@ -76,3 +76,29 @@ def test_official_recommendations_refuse_unknown_role(
     with refused("unknown_role", exc=InputError):
         planning_adapters.official_recommendations(
             repo, int(fixture["id"]), travel_km={}, role="assessor")
+
+
+def test_arrears_ageing_report_buckets_demo_invoices(
+        repo: Repository, demo: dict) -> None:
+    # Four team invoices of 50000, issued 2026-08-20, due 2026-09-19.
+    current = planning_adapters.arrears_ageing_report(
+        repo, as_of="2026-09-19")
+    assert current["invoice_count"] == 4
+    assert current["oldest_due_on"] == "2026-09-19"
+    assert current["total_cents"] == 200000
+    assert current["buckets"][0] == {
+        "label": "current", "cents": 200000, "count": 4}
+    aged = planning_adapters.arrears_ageing_report(
+        repo, as_of="2026-10-01", season_id=int(demo["season_id"]))
+    assert aged["buckets"][1] == {
+        "label": "days_1_30", "cents": 200000, "count": 4}
+    assert aged["buckets"][0]["cents"] == 0
+    ancient = planning_adapters.arrears_ageing_report(
+        repo, as_of="2026-12-31",
+        team_id=int(demo["team_ids"][0]))
+    assert ancient["invoice_count"] == 1
+    assert ancient["buckets"][-1] == {
+        "label": "over_90", "cents": 50000, "count": 1}
+    with refused("not_found"):
+        planning_adapters.arrears_ageing_report(
+            repo, as_of="2026-10-01", team_id=999999)
