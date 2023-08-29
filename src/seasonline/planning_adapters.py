@@ -14,6 +14,7 @@ from collections.abc import Mapping
 from datetime import datetime, time, timedelta
 
 from seasonline.fees_allocation import arrears_ageing
+from seasonline.matchday_planning import ExpiryItem, expiry_forecast
 from seasonline.officials_planning import (
     FixtureNeed,
     OfficialCandidate,
@@ -205,3 +206,61 @@ def arrears_ageing_report(repo: Repository, *, as_of: str,
                         for label, cents, count in zip(
                             _AGEING_LABELS, amounts, ageing.bucket_counts,
                             strict=True)]}
+
+
+def expiry_report(repo: Repository, *, as_of: str,
+                  horizons: tuple[int, ...] = (7, 30, 90)
+                  ) -> dict[str, object]:
+    """Forecast document and medical-clearance expiries by horizon band.
+
+    Only live records enter: documents valid/expiring with an expiry
+    date, clearances still valid.  Superseded, revoked and already
+    status-expired rows are excluded, while a live row whose date has
+    passed lands in the expired band where the drift is visible.  The
+    engine buckets bare ids, so each kind is forecast separately and
+    merged by band -- a document and a clearance sharing an id stay
+    distinct items.
+    """
+    assessed = parse_date(as_of, field="as_of")
+    sources = (
+        ("document", "SELECT id, expires_on FROM documents"
+                     " WHERE status IN ('valid', 'expiring')"
+                     " AND expires_on IS NOT NULL ORDER BY expires_on, id"),
+        ("clearance", "SELECT id, expires_on FROM medical_clearances"
+                      " WHERE status = 'valid'"
+                      " ORDER BY expires_on, id"))
+    details: dict[tuple[str, int], str] = {}
+    merged: dict[str, tuple[int | None, list[dict[str, object]]]] = {}
+    order: list[str] = []
+    for kind, sql in sources:
+        expiry_items: list[ExpiryItem] = []
+        for row in repo.store.query(sql):
+            details[(kind, int(row["id"]))] = str(row["expires_on"])
+            expiry_items.append(ExpiryItem(int(row["id"]), kind, parse_date(
+                str(row["expires_on"]), field="expires_on")))
+        for bucket in expiry_forecast(tuple(expiry_items), assessed,
+                                      horizons):
+            entry = merged.get(bucket.label)
+            if entry is None:
+                entry = (bucket.horizon_days, [])
+                merged[bucket.label] = entry
+                order.append(bucket.label)
+            for subject_id in bucket.subject_ids:
+                expires_on = details[(kind, subject_id)]
+                entry[1].append({
+                    "kind": kind, "id": subject_id,
+                    "expires_on": expires_on,
+                    "days_until": (parse_date(expires_on,
+                                              field="expires_on")
+                                   - assessed).days})
+    buckets: list[dict[str, object]] = []
+    for label in order:
+        horizon_days, bucket_items = merged[label]
+        bucket_items.sort(key=lambda item: (str(item["expires_on"]),
+                                            str(item["kind"]),
+                                            str(item["id"]).zfill(12)))
+        buckets.append({"label": label, "horizon_days": horizon_days,
+                        "items": bucket_items,
+                        "count": len(bucket_items)})
+    return {"as_of": as_of, "horizons": list(horizons),
+            "total": len(details), "buckets": buckets}

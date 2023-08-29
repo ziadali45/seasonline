@@ -5,7 +5,7 @@ from __future__ import annotations
 from seasonline import domain_officials, planning_adapters
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, refused
+from tests.factories import ACTOR, AT, make_player, refused
 
 
 def _official(repo: Repository, name: str, **overrides: object) -> dict:
@@ -102,3 +102,37 @@ def test_arrears_ageing_report_buckets_demo_invoices(
     with refused("not_found"):
         planning_adapters.arrears_ageing_report(
             repo, as_of="2026-10-01", team_id=999999)
+
+
+def test_expiry_report_merges_documents_and_clearances(
+        repo: Repository, setup: dict) -> None:
+    league_id = int(setup["league"]["id"])
+    soon = repo.create("document", {
+        "owner_type": "league", "owner_id": league_id,
+        "title": "Insurance", "document_type": "insurance",
+        "issued_on": "2026-01-01", "expires_on": "2026-09-05",
+    }, actor=ACTOR, at=AT, status="valid")
+    repo.create("document", {
+        "owner_type": "league", "owner_id": league_id,
+        "title": "Old licence", "document_type": "licence",
+        "issued_on": "2025-01-01", "expires_on": "2026-08-01",
+    }, actor=ACTOR, at=AT, status="superseded")
+    player = make_player(repo, "Alex Star")
+    clearance = repo.create("medical-clearance", {
+        "player_id": player["id"], "cleared_on": "2026-08-01",
+        "expires_on": "2026-09-20", "provider": "Clinic",
+    }, actor=ACTOR, at=AT, status="valid")
+    report = planning_adapters.expiry_report(repo, as_of="2026-09-01")
+    assert report["total"] == 2
+    by_label = {bucket["label"]: bucket for bucket in report["buckets"]}
+    assert by_label["expired"]["count"] == 0
+    assert by_label["due_within_7_days"]["items"] == [{
+        "kind": "document", "id": soon["id"],
+        "expires_on": "2026-09-05", "days_until": 4}]
+    assert by_label["due_within_30_days"]["items"] == [{
+        "kind": "clearance", "id": clearance["id"],
+        "expires_on": "2026-09-20", "days_until": 19}]
+    assert by_label["later"]["count"] == 0
+    with refused("invalid_horizons", exc=InputError):
+        planning_adapters.expiry_report(
+            repo, as_of="2026-09-01", horizons=(30, 7))
