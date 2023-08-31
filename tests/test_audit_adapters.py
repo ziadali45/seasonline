@@ -4,7 +4,14 @@ from __future__ import annotations
 
 from seasonline import audit_adapters
 from seasonline.repository import Repository
-from tests.factories import make_player, register_approved
+from tests.factories import (
+    ACTOR,
+    AT,
+    make_division,
+    make_player,
+    make_team,
+    register_approved,
+)
 
 
 def test_roster_audit_clean_unbanded_squad(
@@ -32,3 +39,42 @@ def test_roster_audit_clean_unbanded_squad(
     assert empty["ok"] is False
     assert empty["issues"] == ["roster_too_small:0<2",
                                "goalkeepers_short:0<1"]
+
+
+def test_roster_audit_age_band_catches_drift(
+        repo: Repository, setup: dict) -> None:
+    division = make_division(repo, int(setup["season"]["id"]),
+                             name="Under 30", min_age=18, max_age=30)
+    team = make_team(repo, int(division["id"]), "Gamma")
+    squad = [
+        make_player(repo, "Gail Keeper", position="goalkeeper",
+                    shirt_number=1),
+        make_player(repo, "Old Pro", position="forward", shirt_number=9,
+                    date_of_birth="1990-01-01"),
+        make_player(repo, "Young Prospect", position="midfielder",
+                    shirt_number=8, date_of_birth="2010-06-01"),
+    ]
+    for player in squad:
+        # Direct approved rows model imported drift the audit must catch.
+        repo.create("registration", {
+            "player_id": player["id"], "team_id": team["id"],
+            "season_id": setup["season"]["id"],
+            "registered_on": "2026-08-15",
+        }, actor=ACTOR, at=AT, status="approved")
+    audit = audit_adapters.team_roster_audit(repo, int(team["id"]))
+    assert audit["age_band"] == {"min_age": 18, "max_age": 30}
+    assert audit["ok"] is False
+    assert audit["issues"] == [
+        f"age_ineligible:{squad[1]['id']}:too_old",
+        f"age_ineligible:{squad[2]['id']}:too_young"]
+    assert audit["group_counts"] == [["in_band", 1], ["too_old", 1],
+                                     ["too_young", 1]]
+    ages = {row["player"]: row["age_at_season_start"]
+            for row in audit["players"]}
+    assert ages == {"Gail Keeper": 22, "Old Pro": 36,
+                    "Young Prospect": 16}
+    playing_up = audit_adapters.team_roster_audit(
+        repo, int(team["id"]), playing_up_years=2)
+    assert playing_up["issues"] == [
+        f"age_ineligible:{squad[1]['id']}:too_old"]
+    assert ["playing_up", 1] in playing_up["group_counts"]
