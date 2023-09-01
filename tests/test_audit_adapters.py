@@ -78,3 +78,39 @@ def test_roster_audit_age_band_catches_drift(
     assert playing_up["issues"] == [
         f"age_ineligible:{squad[1]['id']}:too_old"]
     assert ["playing_up", 1] in playing_up["group_counts"]
+
+
+def test_calendar_audit_fairness_and_spacing(
+        repo: Repository, setup: dict, fixture: dict) -> None:
+    alpha, beta = setup["teams"]
+    # Return fixture the same afternoon, direct row: the write path
+    # would refuse the pitch clash the audit exists to surface.
+    second = repo.create("fixture", {
+        "division_id": setup["division"]["id"],
+        "home_team_id": beta["id"], "away_team_id": alpha["id"],
+        "venue_id": setup["venue"]["id"], "round_number": 2,
+        "scheduled_on": "2026-09-05", "kickoff_at": "16:00", "pitch": 1,
+    }, actor=ACTOR, at=AT, status="scheduled")
+    audit = audit_adapters.division_calendar_audit(
+        repo, int(setup["division"]["id"]))
+    assert audit["fixture_count"] == 2
+    assert audit["round_numbers"] == [1, 2]
+    assert audit["issues"] == []
+    assert audit["ok"] is False  # spacing breach below
+    fairness = audit["fairness"]
+    assert fairness["total_breaks"] == 0
+    assert fairness["max_streak"] == 1
+    assert [(row["team"], row["home_count"], row["away_count"])
+            for row in fairness["teams"]] == [
+        ("Alpha", 1, 1), ("Beta", 1, 1)]
+    assert audit["spacing"] == {
+        "min_gap_minutes": 30,
+        "violations": [{
+            "venue_id": setup["venue"]["id"], "pitch": 1,
+            "day": "2026-09-05",
+            "first_fixture_id": fixture["id"],
+            "second_fixture_id": second["id"],
+            "gap_minutes": -60, "required_minutes": 30}]}
+    relaxed = audit_adapters.division_calendar_audit(
+        repo, int(setup["division"]["id"]), min_gap_minutes=0)
+    assert relaxed["spacing"]["violations"][0]["gap_minutes"] == -60

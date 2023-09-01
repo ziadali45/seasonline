@@ -17,7 +17,12 @@ from seasonline.eligibility_rules import (
     check_age_band,
 )
 from seasonline.repository import Repository
-from seasonline.timeutil import parse_date
+from seasonline.scheduling_audit import (
+    fairness_audit,
+    kickoff_spacing_violations,
+)
+from seasonline.scheduling_plan import FixtureCandidate
+from seasonline.timeutil import minutes_of, parse_date, parse_time
 
 
 def team_roster_audit(repo: Repository, team_id: int, *,
@@ -92,3 +97,107 @@ def team_roster_audit(repo: Repository, team_id: int, *,
             "ok": not issues, "issues": issues,
             "group_counts": [list(pair) for pair in audit.group_counts],
             "players": players}
+
+
+def division_calendar_audit(repo: Repository, division_id: int, *,
+                            min_gap_minutes: int | None = None
+                            ) -> dict[str, object]:
+    """Audit a division calendar for fairness and pitch spacing.
+
+    Cancelled and abandoned fixtures are excluded; every other status
+    still occupies its round and pitch.  Structural drift the fairness
+    engine would refuse -- a team twice in one round, a self-match, a
+    fixture overrunning its day -- is reported in ``issues`` and the
+    affected slice skipped, so one bad imported row cannot hide the
+    rest of the audit.  Home/away breaks are reported as data, not
+    issues: some calendars legitimately trade breaks for venue shares.
+    The spacing gap defaults to the division turnaround.
+    """
+    division = repo.get("division", division_id)
+    gap = int(division["turnaround_minutes"]) if min_gap_minutes is None \
+        else min_gap_minutes
+    rows = repo.store.query(
+        "SELECT * FROM fixtures WHERE division_id = ?"
+        " AND status NOT IN ('cancelled', 'abandoned')"
+        " ORDER BY round_number, scheduled_on, kickoff_at, id",
+        (division_id,))
+    names = {int(row["id"]): str(row["name"]) for row in repo.store.query(
+        "SELECT id, name FROM teams WHERE division_id = ?", (division_id,))}
+    home_venues = {int(row["id"]): int(row["home_venue_id"])
+                   for row in repo.store.query(
+                       "SELECT id, home_venue_id FROM teams"
+                       " WHERE division_id = ?"
+                       " AND home_venue_id IS NOT NULL", (division_id,))}
+    occupancy = int(division["match_minutes"]) + int(
+        division["turnaround_minutes"])
+    rounds: dict[int, list[tuple[int, int]]] = {}
+    candidates: list[FixtureCandidate] = []
+    issues: list[str] = []
+    for row in rows:
+        fixture_id = int(row["id"])
+        home, away = int(row["home_team_id"]), int(row["away_team_id"])
+        kickoff = minutes_of(parse_time(str(row["kickoff_at"])))
+        if home == away:
+            issues.append(f"self_fixture:{fixture_id}")
+            continue
+        rounds.setdefault(int(row["round_number"]), []).append((home, away))
+        if kickoff + occupancy > 1440:
+            issues.append(f"fixture_overruns_day:{fixture_id}")
+            continue
+        candidates.append(FixtureCandidate(
+            fixture_id=fixture_id, home_team_id=home, away_team_id=away,
+            venue_id=None if row["venue_id"] is None
+            else int(row["venue_id"]),
+            pitch=int(row["pitch"]),
+            day=parse_date(str(row["scheduled_on"]), field="scheduled_on"),
+            kickoff_minutes=kickoff, duration_minutes=occupancy,
+            round_no=int(row["round_number"])))
+    duplicate = False
+    for round_number in sorted(rounds):
+        seen: set[int] = set()
+        for home, away in rounds[round_number]:
+            for team_id in (home, away):
+                if team_id in seen:
+                    issues.append(
+                        f"duplicate_team_in_round:{round_number}:{team_id}")
+                    duplicate = True
+                seen.add(team_id)
+    if not rows:
+        issues.append("no_fixtures")
+    fairness: dict[str, object] | None = None
+    if rounds and not duplicate:
+        audit = fairness_audit(
+            [rounds[number] for number in sorted(rounds)],
+            home_venues or None)
+        fairness = {
+            "total_breaks": audit.total_breaks,
+            "max_streak": audit.max_streak,
+            "teams": [{"team_id": team.team_id,
+                       "team": names.get(team.team_id),
+                       "home_count": team.home_count,
+                       "away_count": team.away_count,
+                       "longest_home_streak": team.longest_home_streak,
+                       "longest_away_streak": team.longest_away_streak,
+                       "breaks": team.breaks} for team in audit.teams],
+            "rounds": [{"round_number": number,
+                        "fixture_count": round_audit.fixture_count,
+                        "venue_clashes": round_audit.venue_clashes,
+                        "home_team_ids": list(round_audit.home_team_ids)}
+                       for number, round_audit in zip(
+                           sorted(rounds), audit.rounds, strict=True)]}
+    violations = kickoff_spacing_violations(candidates, gap)
+    return {"division_id": division_id, "division": division["name"],
+            "fixture_count": len(rows),
+            "round_numbers": sorted(rounds),
+            "ok": not issues and not violations, "issues": issues,
+            "fairness": fairness,
+            "spacing": {"min_gap_minutes": gap,
+                        "violations": [{
+                            "venue_id": breach.venue_id,
+                            "pitch": breach.pitch,
+                            "day": breach.day.isoformat(),
+                            "first_fixture_id": breach.first_fixture_id,
+                            "second_fixture_id": breach.second_fixture_id,
+                            "gap_minutes": breach.gap_minutes,
+                            "required_minutes": breach.required_minutes}
+                            for breach in violations]}}
