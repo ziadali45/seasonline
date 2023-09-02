@@ -150,8 +150,7 @@ def unassigned_fixtures(repo: Repository, *, division_id: int, as_of: str) -> li
 
 
 def official_statement(
-    repo: Repository, official_id: int, *, season_id: int
-) -> dict[str, object]:
+    repo: Repository, official_id: int, *, season_id: int) -> dict[str, object]:
     """Completed-assignment fees and travel owed for one season.
 
     Travel is derived from kilometres at the standing rate, never typed;

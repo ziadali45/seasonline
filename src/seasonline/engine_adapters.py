@@ -166,8 +166,7 @@ def bracket_aggregate(repo: Repository, team_a: str, team_b: str, *,
                       extra_time_a_goals: int | None = None,
                       extra_time_b_goals: int | None = None,
                       penalties_a_goals: int | None = None,
-                      penalties_b_goals: int | None = None,
-                      ) -> dict[str, object]:
+                      penalties_b_goals: int | None = None,) -> dict[str, object]:
     """Decide a one- or two-leg tie; leg one is hosted by ``team_a``.
 
     Scores are named by team, not by venue, so the return leg (hosted

@@ -105,8 +105,7 @@ def add_invoice_line(
     line = repo.create(
         "invoice-line",
         {"invoice_id": invoice_id, "description": description,
-         "quantity": quantity, "unit_cents": unit_cents},
-        actor=actor, at=at, status="active",
+         "quantity": quantity, "unit_cents": unit_cents}, actor=actor, at=at, status="active",
     )
     repo.set_derived("invoice-line", int(line["id"]),
                      {"amount_cents": quantity * unit_cents}, at=at)

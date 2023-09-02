@@ -44,8 +44,7 @@ def seed_demo(repo: Repository, *, actor: str, at: str) -> dict[str, object]:
             "min_age": 16, "roster_min": 5, "roster_max": 25,
             "match_minutes": 90, "turnaround_minutes": 30, "rest_days": 2,
             "promotion_places": 0, "relegation_places": 1,
-        },
-        actor=actor, at=at, status="active",
+        }, actor=actor, at=at, status="active",
     )
     venue = repo.create(
         "venue",
@@ -59,8 +58,7 @@ def seed_demo(repo: Repository, *, actor: str, at: str) -> dict[str, object]:
             { "division_id": division["id"], "name": name, "short_name": short,
                 "home_venue_id": venue["id"],
                 "contact_email": f"{short.lower()}@example.org",
-            },
-            actor=actor, at=at, status="active",
+            }, actor=actor, at=at, status="active",
         )
         team_ids.append(int(team["id"]))
         for index in range(1, PLAYERS_PER_TEAM + 1):
@@ -104,8 +102,7 @@ def seed_demo(repo: Repository, *, actor: str, at: str) -> dict[str, object]:
         { "season_id": season["id"], "name": "Team entry fee",
             "applies_to": "team", "amount_cents": 50000, "due_days": 30,
             "late_fee_basis_points": 500, "instalments": 2,
-        },
-        actor=actor, at=at, status="active",
+        }, actor=actor, at=at, status="active",
     )
     invoices = domain_fees.generate_team_fees(
         repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-20", actor=actor, at=at,

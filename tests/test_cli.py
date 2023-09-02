@@ -194,8 +194,7 @@ def test_cli_operations_flow(
 
 def test_metrics_serve_through_cli_run(
     seeded: str, capsys: pytest.CaptureFixture[str],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+    monkeypatch: pytest.MonkeyPatch,) -> None:
     """metrics serve via cli.run: payload is computed per request from a
     fresh store, and Ctrl-C stops cleanly with exit 0."""
     from seasonline import cli as cli_module

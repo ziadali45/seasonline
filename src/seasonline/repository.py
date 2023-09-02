@@ -213,8 +213,7 @@ class Repository:
             return self.get(entity_name, row_id)
 
     def set_derived(
-        self, entity_name: str, row_id: int, values: dict[str, Any], *, at: str
-    ) -> None:
+        self, entity_name: str, row_id: int, values: dict[str, Any], *, at: str) -> None:
         """Domain-only write of derived columns (no audit: derived, not a decision)."""
         spec = lookup(entity_name)
         derived = {item.name for item in spec.derived_fields()}
