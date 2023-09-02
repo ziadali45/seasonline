@@ -91,8 +91,7 @@ def allocate_payment(
         created.append(repo.create(
             "allocation",
             {"payment_id": payment_id, "invoice_id": int(invoice["id"]),
-             "amount_cents": amount, "allocated_on": as_of},
-            actor=actor, at=at, status="active",
+             "amount_cents": amount, "allocated_on": as_of}, actor=actor, at=at, status="active",
         ))
         remaining -= amount
         sync_invoice_status(repo, int(invoice["id"]),
@@ -223,8 +222,7 @@ def arrears(repo: Repository, *, as_of: str) -> list[Row]:
 
 
 def team_statement(
-    repo: Repository, team_id: int, *, season_id: int, as_of: str
-) -> dict[str, object]:
+    repo: Repository, team_id: int, *, season_id: int, as_of: str) -> dict[str, object]:
     """One team's season ledger: billed, paid, credited, still owed.
 
     Totals come from invoice derived columns in one aggregate query, so the

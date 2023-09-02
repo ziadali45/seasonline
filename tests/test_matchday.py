@@ -57,8 +57,7 @@ def test_readiness_lists_all_blockers(repo: Repository, setup: dict) -> None:
 
 def test_confirm_refuses_until_ready_then_confirms(
     repo: Repository, setup: dict,
-    fixture: dict,
-) -> None:
+    fixture: dict,) -> None:
     with refused("fixture_not_ready", message="no confirmed referee"):
         domain_matchday.confirm_fixture(
             repo, int(fixture["id"]), as_of="2026-09-01", actor=ACTOR, at=AT,

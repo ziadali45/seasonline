@@ -100,8 +100,7 @@ def team_roster_audit(repo: Repository, team_id: int, *,
 
 
 def division_calendar_audit(repo: Repository, division_id: int, *,
-                            min_gap_minutes: int | None = None
-                            ) -> dict[str, object]:
+                            min_gap_minutes: int | None = None) -> dict[str, object]:
     """Audit a division calendar for fairness and pitch spacing.
 
     Cancelled and abandoned fixtures are excluded; every other status

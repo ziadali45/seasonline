@@ -86,8 +86,7 @@ def decide_case(
             { "player_id": int(case["player_id"]), "case_id": case_id,
                 "starts_on": decided_on, "matches_banned": ban,
                 "reason": f"{case['offence']} case {case_id}",
-            },
-            actor=actor, at=at, status="active",
+            }, actor=actor, at=at, status="active",
         )
     fine = None
     if fine_cents:
@@ -109,8 +108,7 @@ def dismiss_case(repo: Repository, case_id: int, *, actor: str, at: str, reason:
     case = repo.get("discipline-case", case_id)
     if case["status"] in ("decided", "dismissed"):
         raise RefusalError("case_closed", f"case is {case['status']}")
-    return repo.domain_transition("discipline-case", case_id, "dismissed",
-        actor, at, reason=reason)
+    return repo.domain_transition("discipline-case", case_id, "dismissed", actor, at, reason=reason)
 
 
 @atomic("lodge_appeal")

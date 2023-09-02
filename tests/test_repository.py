@@ -109,8 +109,7 @@ def test_transition_same_and_invalid_refused(repo: Repository, setup: dict) -> N
 
 def test_domain_managed_transition_refused_generically(
     repo: Repository, setup: dict,
-    fixture: dict,
-) -> None:
+    fixture: dict,) -> None:
     with refused("domain_managed_transition"):
         repo.transition("fixture", int(fixture["id"]), "played", actor=ACTOR, at=AT)
     moved = repo.domain_transition(

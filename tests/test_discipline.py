@@ -167,8 +167,7 @@ def test_refresh_suspensions_marks_served(repo: Repository, setup: dict) -> None
     assert completed == 0
     row = repo.get("suspension", int(suspension["id"]))
     assert row["matches_served"] == 1 and row["status"] == "active"
-    second = domain_scheduling.schedule_fixture(
-        repo, division_id=int(setup["division"]["id"]),
+    second = domain_scheduling.schedule_fixture( repo, division_id=int(setup["division"]["id"]),
         home_team_id=int(setup["teams"][1]["id"]),
         away_team_id=int(alpha["id"]), round_number=2,
         scheduled_on="2026-09-12", kickoff_at="15:00",

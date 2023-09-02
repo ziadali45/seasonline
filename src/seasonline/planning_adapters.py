@@ -209,8 +209,7 @@ def arrears_ageing_report(repo: Repository, *, as_of: str,
 
 
 def expiry_report(repo: Repository, *, as_of: str,
-                  horizons: tuple[int, ...] = (7, 30, 90)
-                  ) -> dict[str, object]:
+                  horizons: tuple[int, ...] = (7, 30, 90)) -> dict[str, object]:
     """Forecast document and medical-clearance expiries by horizon band.
 
     Only live records enter: documents valid/expiring with an expiry

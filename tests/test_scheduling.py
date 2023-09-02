@@ -40,23 +40,20 @@ def test_venue_and_team_overlap_conflicts(repo: Repository) -> None:
     setup = league_setup(repo, ("Alpha", "Beta", "Gamma", "Delta"))
     make_fixture(repo, setup)
     gamma, delta = setup["teams"][2], setup["teams"][3]
-    conflicts = domain_scheduling.fixture_conflicts(
-        repo, division_id=int(setup["division"]["id"]),
+    conflicts = domain_scheduling.fixture_conflicts( repo, division_id=int(setup["division"]["id"]),
         home_team_id=int(gamma["id"]), away_team_id=int(delta["id"]),
         venue_id=int(setup["venue"]["id"]), pitch=1,
         scheduled_on="2026-09-05", kickoff_at="15:30",
     )
     assert any("venue pitch 1" in conflict for conflict in conflicts)
     # Same time, other pitch: clear.
-    assert domain_scheduling.fixture_conflicts(
-        repo, division_id=int(setup["division"]["id"]),
+    assert domain_scheduling.fixture_conflicts( repo, division_id=int(setup["division"]["id"]),
         home_team_id=int(gamma["id"]), away_team_id=int(delta["id"]),
         venue_id=int(setup["venue"]["id"]), pitch=2,
         scheduled_on="2026-09-05", kickoff_at="15:30",
     ) == []
     # Alpha again at an overlapping time on a free pitch: team clash.
-    conflicts = domain_scheduling.fixture_conflicts(
-        repo, division_id=int(setup["division"]["id"]),
+    conflicts = domain_scheduling.fixture_conflicts( repo, division_id=int(setup["division"]["id"]),
         home_team_id=int(setup["teams"][0]["id"]), away_team_id=int(gamma["id"]),
         venue_id=int(setup["venue"]["id"]), pitch=2,
         scheduled_on="2026-09-05", kickoff_at="16:00",
@@ -107,8 +104,7 @@ def test_generate_round_robin_rolls_back_on_conflict(repo: Repository) -> None:
         actor=ACTOR, at=AT, venue_id=int(setup["venue"]["id"]), pitch=1,
     )
     with refused("fixture_conflict"):
-        domain_scheduling.generate_round_robin(
-            repo, division_id=int(setup["division"]["id"]),
+        domain_scheduling.generate_round_robin( repo, division_id=int(setup["division"]["id"]),
             first_round_on="2026-09-05", kickoff_at="15:00", actor=ACTOR, at=AT,
             venue_id=int(setup["venue"]["id"]),
         )
@@ -147,8 +143,7 @@ def test_cancel_fixture_requires_reason_and_state(repo: Repository, setup: dict,
 
 def test_self_play_and_cross_division_conflicts(repo: Repository, setup: dict) -> None:
     alpha = setup["teams"][0]
-    conflicts = domain_scheduling.fixture_conflicts(
-        repo, division_id=int(setup["division"]["id"]),
+    conflicts = domain_scheduling.fixture_conflicts( repo, division_id=int(setup["division"]["id"]),
         home_team_id=int(alpha["id"]), away_team_id=int(alpha["id"]),
         venue_id=None, pitch=1, scheduled_on="2026-09-05", kickoff_at="15:00",
     )

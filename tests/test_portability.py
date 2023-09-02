@@ -83,8 +83,7 @@ def test_backup_verify_restore(repo: Repository, store: Store, tmp_path: Path, d
 
 def test_restore_refuses_broken_audit(
     repo: Repository, store: Store, tmp_path: Path,
-    demo: dict,
-) -> None:
+    demo: dict,) -> None:
     backup = tmp_path / "tampered.db"
     portability.backup_database(store, backup)
     tamper = Store.open(backup)
