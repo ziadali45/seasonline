@@ -40,9 +40,14 @@ back. `fixture schedule` places one fixture with the same conflict checks;
 Venue pitch reservations use `booking request` / `booking confirm`;
 confirmation re-checks against fixtures and confirmed bookings.
 
-Before matchday, `fixture readiness` lists blockers (venue, confirmed
+Before matchday, `fixture readiness` lists hard blockers (venue, confirmed
 referee, roster minimums, suspensions) and `fixture confirm` refuses until
-the list is empty. Officials are assigned with `assignment assign` —
+the list is empty. The same report carries a wider checklist score out of
+100 that also weighs medical clearances, issued kit and sent
+communications, with severity-ordered scored blockers and minutes to
+kickoff; the score is advisory and never widens or narrows the hard gate.
+Assessing after kickoff returns a null score with the reason, not a
+clamped one. Officials are assigned with `assignment assign` —
 affiliation, qualification level, role-taken and double-booking conflicts
 refuse — then `assignment respond` and `assignment complete` (fee plus
 travel at 45 cents/km).
@@ -192,3 +197,41 @@ dated instalments (monthly anchored on the first due day, or weekly),
 optionally loading a first-instalment uplift. It writes nothing:
 payments still allocate through `payment record`, and a closed or
 zero-balance invoice refuses rather than planning zeroes.
+
+## Library planning and audit reports
+
+The remaining planning engines are bound to stored rows as library
+functions for embedding and scripting; like the preview verbs they
+only read, and facts the store does not hold are parameters, never
+invented defaults:
+
+- `planning_adapters.official_recommendations` ranks officials for a
+  fixture role from qualification, affiliation, overlapping
+  assignments and rest, with crew completeness for the division tier.
+  Travel distance per official is supplied by the caller; an official
+  with no supplied distance, or beyond their own maximum, is refused
+  by name rather than scored as living next door.
+- `planning_adapters.arrears_ageing_report` ages open invoice
+  balances (issued, part-paid, overdue) into current / 1-30 / 31-60 /
+  61-90 / over-90 buckets, optionally per team or season; unknown
+  filter ids refuse instead of returning an empty report.
+- `planning_adapters.expiry_report` forecasts document and
+  medical-clearance expiries into horizon bands, keeping the two
+  kinds distinct even when ids collide; live rows whose date has
+  passed land in the expired band where the drift is visible.
+- `audit_adapters.team_roster_audit` checks an approved roster
+  against division size limits, goalkeeper minimum, shirt clashes
+  and -- when the division sets both age bounds -- age eligibility at
+  season start, catching imported drift the write path would refuse.
+- `audit_adapters.division_calendar_audit` reports home/away breaks
+  and streaks per team, venue clashes per round, and same-pitch
+  kickoff spacing breaches; structural drift (a team twice in a
+  round, a self-match, a fixture overrunning its day) is listed as
+  issues and the affected slice skipped.
+- `trail_report.audit_trail_report` summarises the hash-chained
+  audit log: chain link gaps and duplicate hashes beside a full
+  digest re-verification, activity by actor/action/entity/day,
+  create-then-cancel reversal patterns, velocity bursts and
+  off-hours rows against an explicit working window. The chain is
+  always judged over the whole log, even when activity is filtered
+  to one actor.
