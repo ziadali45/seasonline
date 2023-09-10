@@ -86,8 +86,7 @@ def request_transfer(
     )
     if open_transfer is not None:
         raise RefusalError("transfer_open", "a transfer is already open for this player")
-    return repo.create(
-        "transfer",
+    return repo.create("transfer",
         { "player_id": player_id, "from_team_id": int(current["team_id"]),
             "to_team_id": to_team_id, "season_id": int(current["season_id"]),
             "requested_on": requested_on, "fee_cents": fee_cents,

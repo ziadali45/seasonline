@@ -185,8 +185,7 @@ def apply_late_fees(
         marker = f"Late fee {month}"
         already = {
             int(row["invoice_id"])
-            for row in repo.store.query(
-                "SELECT DISTINCT invoice_id FROM invoice_lines"
+            for row in repo.store.query("SELECT DISTINCT invoice_id FROM invoice_lines"
                 " WHERE description = ? AND status = 'active'",
                 (marker,),
             )}
@@ -208,8 +207,7 @@ def apply_late_fees(
 def arrears(repo: Repository, *, as_of: str) -> list[Row]:
     """Open balances past due, oldest first, with days overdue."""
     parse_date(as_of, field="as_of")
-    return repo.store.query(
-        "SELECT i.id AS invoice_id, i.description, i.due_on, i.balance_cents,"
+    return repo.store.query("SELECT i.id AS invoice_id, i.description, i.due_on, i.balance_cents,"
         " CAST(julianday(?) - julianday(i.due_on) AS INTEGER) AS days_overdue,"
         " t.name AS team_name, p.full_name AS player_name"
         " FROM invoices i LEFT JOIN teams t ON t.id = i.team_id"

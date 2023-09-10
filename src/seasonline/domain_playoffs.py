@@ -149,8 +149,7 @@ def record_slot_winner(
 
 def bracket_view(repo: Repository, bracket_id: int) -> list[Row]:
     repo.get("playoff-bracket", bracket_id)
-    return repo.store.query(
-        "SELECT s.round_name, s.slot_number, s.status,"
+    return repo.store.query("SELECT s.round_name, s.slot_number, s.status,"
         " h.name AS home_team, a.name AS away_team, w.name AS winner"
         " FROM bracket_slots s"
         " LEFT JOIN teams h ON h.id = s.home_team_id"

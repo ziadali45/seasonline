@@ -14,8 +14,7 @@ from tests.factories import (
 )
 
 
-def test_roster_audit_clean_unbanded_squad(
-        repo: Repository, setup: dict) -> None:
+def test_roster_audit_clean_unbanded_squad( repo: Repository, setup: dict) -> None:
     alpha = setup["teams"][0]
     keeper = make_player(repo, "Gail Keeper", position="goalkeeper",
                          shirt_number=1)
@@ -41,8 +40,7 @@ def test_roster_audit_clean_unbanded_squad(
                                "goalkeepers_short:0<1"]
 
 
-def test_roster_audit_age_band_catches_drift(
-        repo: Repository, setup: dict) -> None:
+def test_roster_audit_age_band_catches_drift( repo: Repository, setup: dict) -> None:
     division = make_division(repo, int(setup["season"]["id"]),
                              name="Under 30", min_age=18, max_age=30)
     team = make_team(repo, int(division["id"]), "Gamma")
@@ -80,8 +78,7 @@ def test_roster_audit_age_band_catches_drift(
     assert ["playing_up", 1] in playing_up["group_counts"]
 
 
-def test_calendar_audit_fairness_and_spacing(
-        repo: Repository, setup: dict, fixture: dict) -> None:
+def test_calendar_audit_fairness_and_spacing( repo: Repository, setup: dict, fixture: dict) -> None:
     alpha, beta = setup["teams"]
     # Return fixture the same afternoon, direct row: the write path
     # would refuse the pitch clash the audit exists to surface.

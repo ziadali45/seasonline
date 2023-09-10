@@ -34,8 +34,7 @@ def report_case(
     parse_date(reported_on, field="reported_on")
     if player_id is None and team_id is None:
         raise InputError("case_subject", "a case needs a player or a team")
-    return repo.create(
-        "discipline-case",
+    return repo.create("discipline-case",
         { "player_id": player_id, "team_id": team_id, "fixture_id": fixture_id,
             "offence": offence, "reported_on": reported_on,
             "description": description or None,
@@ -209,8 +208,7 @@ def refresh_suspensions(repo: Repository, *, as_of: str, actor: str, at: str) ->
 
 def card_totals(repo: Repository, *, season_id: int) -> list[Row]:
     """Yellow/red counts per player in a season, worst first."""
-    return repo.store.query(
-        "SELECT p.id AS player_id, p.full_name,"
+    return repo.store.query("SELECT p.id AS player_id, p.full_name,"
         " SUM(e.event_type = 'yellow-card') AS yellows,"
         " SUM(e.event_type = 'red-card') AS reds,"
         " SUM(CASE e.event_type WHEN 'yellow-card' THEN 1 WHEN 'red-card' THEN 3"

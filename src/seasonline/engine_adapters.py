@@ -68,8 +68,7 @@ def division_projection(repo: Repository, division_id: int, *, as_of: str,
                           disciplinary=_cell(row, "disciplinary"))
             for row in table]
     pairs = [(int(row["home_team_id"]), int(row["away_team_id"]))
-             for row in repo.store.query(
-                 "SELECT home_team_id, away_team_id FROM fixtures"
+             for row in repo.store.query("SELECT home_team_id, away_team_id FROM fixtures"
                  " WHERE division_id = ?"
                  " AND status IN ('scheduled', 'confirmed', 'postponed')"
                  " ORDER BY scheduled_on, kickoff_at, id", (division_id,))]

@@ -168,8 +168,7 @@ def test_bracket_aggregate_refusals(repo: Repository) -> None:
             first_leg_b_goals=1)
 
 
-def test_invoice_instalment_plan_on_demo(repo: Repository,
-                                         demo: dict) -> None:
+def test_invoice_instalment_plan_on_demo(repo: Repository, demo: dict) -> None:
     plan = engine_adapters.invoice_instalment_plan(
         repo, 1, count=4, first_due="2026-09-15")
     assert plan["balance_cents"] == 50000
@@ -191,8 +190,7 @@ def test_invoice_instalment_plan_on_demo(repo: Repository,
         "2026-09-05", "2026-09-12"]
 
 
-def test_invoice_instalment_plan_refusals(repo: Repository,
-                                          demo: dict) -> None:
+def test_invoice_instalment_plan_refusals(repo: Repository, demo: dict) -> None:
     with refused("not_found"):
         engine_adapters.invoice_instalment_plan(repo, 999, count=2,
                                                 first_due="2026-09-15")
