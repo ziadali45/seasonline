@@ -81,8 +81,7 @@ def create_invoice(
     parse_date(due, field="due_on")
     if due < issued_on:
         raise InputError("invoice_due", "due date is before the issue date")
-    return repo.create(
-        "invoice",
+    return repo.create("invoice",
         { "season_id": season_id, "team_id": team_id, "player_id": player_id,
             "fee_schedule_id": fee_schedule_id, "issued_on": issued_on,
             "due_on": due, "description": description,
@@ -163,8 +162,7 @@ def _generate_fees(
     parties = repo.store.query(party_sql, (season_id,))
     invoiced = {
         int(row[column])
-        for row in repo.store.query(
-            f"SELECT DISTINCT {column} FROM invoices"
+        for row in repo.store.query(f"SELECT DISTINCT {column} FROM invoices"
             " WHERE fee_schedule_id = ? AND status != 'void'"
             f" AND {column} IS NOT NULL",
             (fee_schedule_id,),

@@ -88,8 +88,7 @@ def request_booking(
     )
     if conflicts:
         raise RefusalError("booking_conflict", "; ".join(conflicts))
-    return repo.create(
-        "venue-booking",
+    return repo.create("venue-booking",
         { "venue_id": venue_id, "fixture_id": fixture_id,
             "booked_on": booked_on, "starts_at": starts_at,
             "ends_at": ends_at, "pitch": pitch,

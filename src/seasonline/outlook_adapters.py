@@ -38,8 +38,7 @@ def division_form_report(repo: Repository, division_id: int, *,
                                 draw=int(season["points_draw"]),
                                 loss=int(season["points_loss"]))
     letters: dict[int, list[str]] = {}
-    for row in repo.store.query(
-            "SELECT f.home_team_id, f.away_team_id,"
+    for row in repo.store.query("SELECT f.home_team_id, f.away_team_id,"
             " r.home_score, r.away_score FROM results r"
             " JOIN fixtures f ON f.id = r.fixture_id"
             " WHERE f.division_id = ? AND r.status != 'void'"

@@ -28,8 +28,7 @@ def venue_pitch_plan(repo: Repository, venue_id: int, *,
     start = parse_date(week_start, field="week_start")
     week_end = start + timedelta(days=7)
     pitch_count = int(venue["pitches"])
-    rows = repo.store.query(
-        "SELECT f.id, f.pitch, f.scheduled_on, f.status,"
+    rows = repo.store.query("SELECT f.id, f.pitch, f.scheduled_on, f.status,"
         " d.match_minutes + d.turnaround_minutes AS occupancy"
         " FROM fixtures f JOIN divisions d ON d.id = f.division_id"
         " WHERE f.venue_id = ?"

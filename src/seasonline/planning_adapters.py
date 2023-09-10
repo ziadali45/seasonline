@@ -92,8 +92,7 @@ def official_recommendations(
         if (row["status"] in ("confirmed", "completed") and end <= kickoff
                 and end > last_end.get(official_id, datetime.min)):
             last_end[official_id] = end
-    for row in repo.store.query(
-            "SELECT a.official_id, f.home_team_id, f.away_team_id"
+    for row in repo.store.query("SELECT a.official_id, f.home_team_id, f.away_team_id"
             " FROM official_assignments a"
             " JOIN fixtures f ON f.id = a.fixture_id"
             " WHERE a.status = 'completed'"):
@@ -189,8 +188,7 @@ def arrears_ageing_report(repo: Repository, *, as_of: str,
         repo.get("season", season_id)
         clauses.append("season_id = ?")
         params.append(season_id)
-    rows = repo.store.query(
-        "SELECT id, due_on, balance_cents FROM invoices WHERE "
+    rows = repo.store.query("SELECT id, due_on, balance_cents FROM invoices WHERE "
         + " AND ".join(clauses) + " ORDER BY due_on, id", tuple(params))
     ageing = arrears_ageing(
         [(str(row["id"]), parse_date(str(row["due_on"]), field="due_on"),

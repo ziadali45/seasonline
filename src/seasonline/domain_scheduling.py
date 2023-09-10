@@ -143,8 +143,7 @@ def schedule_fixture(
     )
     if conflicts:
         raise RefusalError("fixture_conflict", "; ".join(conflicts))
-    return repo.create(
-        "fixture",
+    return repo.create("fixture",
         { "division_id": division_id, "home_team_id": home_team_id,
             "away_team_id": away_team_id, "venue_id": venue_id,
             "round_number": round_number, "scheduled_on": scheduled_on,

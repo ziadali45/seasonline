@@ -8,8 +8,7 @@ from seasonline.repository import Repository
 from tests.factories import record_result, refused
 
 
-def test_pitch_plan_balances_wear(
-        repo: Repository, setup: dict, fixture: dict) -> None:
+def test_pitch_plan_balances_wear( repo: Repository, setup: dict, fixture: dict) -> None:
     plan = venue_adapters.venue_pitch_plan(
         repo, int(setup["venue"]["id"]), week_start="2026-09-07",
         fixture_minutes=(120, 90), weekly_cap=2)
@@ -24,8 +23,7 @@ def test_pitch_plan_balances_wear(
     assert plan["wear_imbalance_minutes"] == 30
 
 
-def test_pitch_plan_counts_played_wear(
-        repo: Repository, setup: dict, fixture: dict) -> None:
+def test_pitch_plan_counts_played_wear( repo: Repository, setup: dict, fixture: dict) -> None:
     record_result(repo, fixture, 2, 1)
     plan = venue_adapters.venue_pitch_plan(
         repo, int(setup["venue"]["id"]), week_start="2026-09-07",

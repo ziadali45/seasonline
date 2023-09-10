@@ -77,8 +77,7 @@ def assign_official(
     )
     if conflicts:
         raise RefusalError("assignment_conflict", "; ".join(conflicts))
-    return repo.create(
-        "official-assignment",
+    return repo.create("official-assignment",
         { "fixture_id": fixture_id, "official_id": official_id,
             "assignment_role": assignment_role, "fee_cents": fee_cents,
             "travel_km": travel_km,
@@ -136,8 +135,7 @@ def complete_assignment(
 def unassigned_fixtures(repo: Repository, *, division_id: int, as_of: str) -> list[Row]:
     """Scheduled fixtures from as_of with no confirmed referee."""
     parse_date(as_of, field="as_of")
-    return repo.store.query(
-        "SELECT f.id AS fixture_id, f.scheduled_on, f.kickoff_at,"
+    return repo.store.query("SELECT f.id AS fixture_id, f.scheduled_on, f.kickoff_at,"
         " h.name AS home_team, a.name AS away_team FROM fixtures f"
         " JOIN teams h ON h.id = f.home_team_id JOIN teams a ON a.id = f.away_team_id"
         " WHERE f.division_id = ? AND f.status IN ('scheduled','confirmed')"
@@ -157,8 +155,7 @@ def official_statement(
     no-show and declined assignments earn nothing and are counted apart.
     """
     official = repo.get("official", official_id)
-    rows = repo.store.query(
-        "SELECT a.assignment_role, a.status, COUNT(*) AS assignments,"
+    rows = repo.store.query("SELECT a.assignment_role, a.status, COUNT(*) AS assignments,"
         " COALESCE(SUM(a.fee_cents), 0) AS fees_cents,"
         " COALESCE(SUM(a.travel_km), 0) AS travel_km"
         " FROM official_assignments a"

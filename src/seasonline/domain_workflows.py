@@ -36,8 +36,7 @@ def decide_award(
         {"player_id": player_id, "team_id": team_id,
          "awarded_on": awarded_on, "citation": citation or None}, actor=actor, at=at,
     )
-    return repo.domain_transition(
-        "award", award_id, "awarded", actor, at
+    return repo.domain_transition("award", award_id, "awarded", actor, at
     )
 
 
@@ -47,8 +46,7 @@ def shortlist_award(repo: Repository, award_id: int, *, actor: str, at: str) -> 
     if award["status"] != "nominated":
         raise RefusalError( "award_not_nominated", f"award is {award['status']}"
         )
-    return repo.domain_transition(
-        "award", award_id, "shortlisted", actor, at
+    return repo.domain_transition("award", award_id, "shortlisted", actor, at
     )
 
 
@@ -67,8 +65,7 @@ def issue_kit(repo: Repository, kit_item_id: int, *, quantity: int, actor: str, 
     remaining = on_hand - quantity
     repo.update("kit-item", kit_item_id, {"quantity": remaining}, actor=actor, at=at)
     if remaining == 0 and item["status"] == "in-stock":
-        return repo.domain_transition(
-            "kit-item", kit_item_id, "issued", actor, at
+        return repo.domain_transition("kit-item", kit_item_id, "issued", actor, at
         )
     return repo.get("kit-item", kit_item_id)
 
@@ -89,8 +86,7 @@ def return_kit(
         {"quantity": int(item["quantity"] or 0) + usable}, actor=actor, at=at,
     )
     if item["status"] == "issued":
-        return repo.domain_transition(
-            "kit-item", kit_item_id, "in-stock", actor, at
+        return repo.domain_transition("kit-item", kit_item_id, "in-stock", actor, at
         )
     return repo.get("kit-item", kit_item_id)
 
@@ -105,8 +101,7 @@ def resolve_incident(
         raise RefusalError( "incident_not_open", f"incident is {incident['status']}"
         )
     repo.update("incident", incident_id, {"resolution": resolution}, actor=actor, at=at)
-    return repo.domain_transition(
-        "incident", incident_id, "resolved", actor, at
+    return repo.domain_transition("incident", incident_id, "resolved", actor, at
     )
 
 
@@ -120,8 +115,7 @@ def complete_task(repo: Repository, task_id: int, *, actor: str, at: str) -> Row
 def overdue_tasks(repo: Repository, *, as_of: str) -> list[Row]:
     """Open tasks past due at ``as_of``, most overdue first."""
     parse_date(as_of, field="as_of")
-    return repo.store.query(
-        "SELECT id AS task_id, title, due_on, assignee, priority,"
+    return repo.store.query("SELECT id AS task_id, title, due_on, assignee, priority,"
         " CAST(julianday(?) - julianday(due_on) AS INTEGER) AS days_overdue"
         " FROM tasks WHERE status IN ('open','in-progress')"
         " AND due_on IS NOT NULL AND due_on < ?"

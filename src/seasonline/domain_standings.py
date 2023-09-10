@@ -233,8 +233,7 @@ def standings(repo: Repository, division_id: int, *, as_of: str) -> list[dict[st
 
 def team_form(repo: Repository, team_id: int, *, as_of: str, limit: int = 5) -> list[Row]:
     parse_date(as_of, field="as_of")
-    return repo.store.query(
-        "SELECT f.id AS fixture_id, f.scheduled_on,"
+    return repo.store.query("SELECT f.id AS fixture_id, f.scheduled_on,"
         " CASE WHEN f.home_team_id = ? THEN 'home' ELSE 'away' END AS venue,"
         " CASE WHEN f.home_team_id = ? THEN r.home_score ELSE r.away_score END AS scored,"
         " CASE WHEN f.home_team_id = ? THEN r.away_score ELSE r.home_score END AS conceded"

@@ -78,8 +78,7 @@ def test_official_recommendations_refuse_unknown_role(
             repo, int(fixture["id"]), travel_km={}, role="assessor")
 
 
-def test_arrears_ageing_report_buckets_demo_invoices(
-        repo: Repository, demo: dict) -> None:
+def test_arrears_ageing_report_buckets_demo_invoices( repo: Repository, demo: dict) -> None:
     # Four team invoices of 50000, issued 2026-08-20, due 2026-09-19.
     current = planning_adapters.arrears_ageing_report(
         repo, as_of="2026-09-19")
@@ -104,8 +103,7 @@ def test_arrears_ageing_report_buckets_demo_invoices(
             repo, as_of="2026-10-01", team_id=999999)
 
 
-def test_expiry_report_merges_documents_and_clearances(
-        repo: Repository, setup: dict) -> None:
+def test_expiry_report_merges_documents_and_clearances( repo: Repository, setup: dict) -> None:
     league_id = int(setup["league"]["id"])
     soon = repo.create("document", {
         "owner_type": "league", "owner_id": league_id,

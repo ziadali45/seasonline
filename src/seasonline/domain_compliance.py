@@ -87,8 +87,7 @@ def record_clearance(
             "medical-clearance", int(old["id"]), "expired", actor, at,
             reason="superseded by new clearance",
         )
-    return repo.create(
-        "medical-clearance",
+    return repo.create("medical-clearance",
         { "player_id": player_id, "cleared_on": cleared_on,
             "expires_on": expires_on, "provider": provider or None,
             "clearance_type": clearance_type,
@@ -114,8 +113,7 @@ def players_without_clearance(
 ) -> list[Row]:
     """Approved players in a season with no clearance covering ``as_of``."""
     parse_date(as_of, field="as_of")
-    return repo.store.query(
-        "SELECT p.id AS player_id, p.full_name, t.name AS team"
+    return repo.store.query("SELECT p.id AS player_id, p.full_name, t.name AS team"
         " FROM registrations r"
         " JOIN players p ON p.id = r.player_id"
         " JOIN teams t ON t.id = r.team_id"
@@ -139,7 +137,6 @@ def revoke_clearance(
     if clearance["status"] != "valid":
         raise RefusalError( "clearance_not_valid", f"clearance is {clearance['status']}"
         )
-    return repo.domain_transition(
-        "medical-clearance", clearance_id, "revoked", actor, at,
+    return repo.domain_transition("medical-clearance", clearance_id, "revoked", actor, at,
         reason=reason,
     )

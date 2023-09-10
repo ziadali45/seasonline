@@ -40,8 +40,7 @@ def fixture_readiness(
     )
     counts = {
         int(row["team_id"]): int(row["approved"])
-        for row in repo.store.query(
-            "SELECT team_id, COUNT(*) AS approved FROM registrations"
+        for row in repo.store.query("SELECT team_id, COUNT(*) AS approved FROM registrations"
             " WHERE season_id = ? AND status = 'approved'"
             " AND team_id IN (SELECT value FROM json_each(?))"
             " GROUP BY team_id",
@@ -143,6 +142,5 @@ def confirm_fixture(repo: Repository, fixture_id: int, *, as_of: str, actor: str
         raise RefusalError( "fixture_not_ready",
             "; ".join(str(blocker) for blocker in blockers),
         )
-    return repo.domain_transition(
-        "fixture", fixture_id, "confirmed", actor, at
+    return repo.domain_transition("fixture", fixture_id, "confirmed", actor, at
     )

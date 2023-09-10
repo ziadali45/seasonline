@@ -43,8 +43,7 @@ def team_roster_audit(repo: Repository, team_id: int, *,
     team = repo.get("team", team_id)
     division = repo.get("division", int(team["division_id"]))
     season = repo.get("season", int(division["season_id"]))
-    rows = repo.store.query(
-        "SELECT p.id AS player_id, p.full_name, p.date_of_birth,"
+    rows = repo.store.query("SELECT p.id AS player_id, p.full_name, p.date_of_birth,"
         " p.position, COALESCE(r.shirt_number, p.shirt_number, 0)"
         "   AS shirt_number"
         " FROM registrations r JOIN players p ON p.id = r.player_id"
@@ -115,16 +114,14 @@ def division_calendar_audit(repo: Repository, division_id: int, *,
     division = repo.get("division", division_id)
     gap = int(division["turnaround_minutes"]) if min_gap_minutes is None \
         else min_gap_minutes
-    rows = repo.store.query(
-        "SELECT * FROM fixtures WHERE division_id = ?"
+    rows = repo.store.query("SELECT * FROM fixtures WHERE division_id = ?"
         " AND status NOT IN ('cancelled', 'abandoned')"
         " ORDER BY round_number, scheduled_on, kickoff_at, id",
         (division_id,))
     names = {int(row["id"]): str(row["name"]) for row in repo.store.query(
         "SELECT id, name FROM teams WHERE division_id = ?", (division_id,))}
     home_venues = {int(row["id"]): int(row["home_venue_id"])
-                   for row in repo.store.query(
-                       "SELECT id, home_venue_id FROM teams"
+                   for row in repo.store.query("SELECT id, home_venue_id FROM teams"
                        " WHERE division_id = ?"
                        " AND home_venue_id IS NOT NULL", (division_id,))}
     occupancy = int(division["match_minutes"]) + int(
