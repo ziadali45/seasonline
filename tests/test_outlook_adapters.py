@@ -15,10 +15,10 @@ def test_division_form_report_demo(
     assert [(row["position"], row["team"], row["points"], row["form"],
              row["form_points"], row["points_per_match"])
             for row in report["teams"]] == [
-        (1, "Eastvale", 3, "W", 3, "3"),
-        (2, "Northgate", 1, "D", 1, "1"),
-        (3, "Southport", 1, "D", 1, "1"),
-        (4, "Westfield", 0, "L", 0, "0")]
+        (1, "Eastvale Rovers", 3, "W", 3, "3"),
+        (2, "Northgate United", 1, "D", 1, "1"),
+        (3, "Southport Athletic", 1, "D", 1, "1"),
+        (4, "Westfield Town", 0, "L", 0, "0")]
     with refused("proj_window_range", exc=InputError):
         outlook_adapters.division_form_report(
             repo, int(demo["division_id"]), as_of="2026-09-06", window=0)
