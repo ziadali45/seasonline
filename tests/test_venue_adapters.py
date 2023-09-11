@@ -37,3 +37,30 @@ def test_pitch_plan_counts_played_wear( repo: Repository, setup: dict, fixture: 
         venue_adapters.venue_pitch_plan(
             repo, int(setup["venue"]["id"]), week_start="2026-09-07",
             fixture_minutes=(60, 60, 60), weekly_cap=1)
+
+
+def test_booking_quote_peak_discount_and_refusals(
+        repo: Repository, setup: dict) -> None:
+    venue_id = int(setup["venue"]["id"])
+    # Monday 2026-09-07 18:00 is peak; two pitches earn 500bp off.
+    quote = venue_adapters.venue_booking_quote(
+        repo, venue_id, starts_on="2026-09-07", starts_at="18:00",
+        minutes=60, pitch_count=2, base_hourly_cents=4000,
+        peak_hourly_cents=8000)
+    assert quote["peak_blocks"] == 4
+    assert quote["off_peak_blocks"] == 0
+    assert quote["pitch_subtotal_cents"] == 16000
+    assert quote["discount_basis_points"] == 500
+    assert quote["discount_cents"] == 800
+    assert quote["total_cents"] == 15200
+    with refused("pitch_count_exceeds_venue"):
+        venue_adapters.venue_booking_quote(
+            repo, venue_id, starts_on="2026-09-07", starts_at="18:00",
+            minutes=60, pitch_count=3, base_hourly_cents=4000,
+            peak_hourly_cents=8000)
+    with refused("floodlights_unavailable", exc=InputError):
+        venue_adapters.venue_booking_quote(
+            repo, venue_id, starts_on="2026-09-07", starts_at="18:00",
+            minutes=60, pitch_count=1, base_hourly_cents=4000,
+            peak_hourly_cents=8000, floodlight_hourly_cents=2000,
+            floodlights_requested=True)
