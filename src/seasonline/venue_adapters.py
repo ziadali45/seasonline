@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
+from seasonline.errors import RefusalError
 from seasonline.repository import Repository
-from seasonline.timeutil import parse_date
-from seasonline.venue_planning import PitchState, assign_fixtures_to_pitches
+from seasonline.timeutil import parse_date, parse_time
+from seasonline.venue_planning import (
+    PitchState,
+    assign_fixtures_to_pitches,
+    booking_price,
+)
 
 
 def venue_pitch_plan(repo: Repository, venue_id: int, *,
@@ -66,3 +71,44 @@ def venue_pitch_plan(repo: Repository, venue_id: int, *,
                                for pair in plan.resulting_wear],
             "matches_after": [list(pair) for pair in plan.matches_after],
             "wear_imbalance_minutes": plan.wear_imbalance_minutes}
+
+
+def venue_booking_quote(repo: Repository, venue_id: int, *,
+                        starts_on: str, starts_at: str, minutes: int,
+                        pitch_count: int, base_hourly_cents: int,
+                        peak_hourly_cents: int,
+                        floodlight_hourly_cents: int = 0,
+                        floodlights_requested: bool = False
+                        ) -> dict[str, object]:
+    """Price a pitch booking at a stored venue; writes nothing.
+
+    Rates are caller-supplied tariff facts the store does not hold;
+    pitch count and floodlight availability come from the venue row,
+    so quoting more pitches than exist, or floodlights the venue
+    lacks, refuses instead of pricing a fantasy booking.  Peak and
+    floodlight blocks follow the planning engine's published windows.
+    """
+    venue = repo.get("venue", venue_id)
+    if pitch_count > int(venue["pitches"]):
+        raise RefusalError(
+            "pitch_count_exceeds_venue",
+            f"venue has {venue['pitches']} pitches, "
+            f"quote asks for {pitch_count}")
+    starts = datetime.combine(
+        parse_date(starts_on, field="starts_on"),
+        parse_time(starts_at, field="starts_at"))
+    price = booking_price(
+        starts, minutes, pitch_count, base_hourly_cents,
+        peak_hourly_cents, floodlight_hourly_cents,
+        floodlights_requested=floodlights_requested,
+        floodlights_available=bool(venue["floodlights"]))
+    return {"venue_id": venue_id, "venue": venue["name"],
+            "starts_on": starts_on, "starts_at": starts_at,
+            "minutes": minutes, "pitch_count": pitch_count,
+            "peak_blocks": price.peak_blocks,
+            "off_peak_blocks": price.off_peak_blocks,
+            "pitch_subtotal_cents": price.pitch_subtotal_cents,
+            "floodlight_cents": price.floodlight_cents,
+            "discount_basis_points": price.discount_basis_points,
+            "discount_cents": price.discount_cents,
+            "total_cents": price.total_cents}
