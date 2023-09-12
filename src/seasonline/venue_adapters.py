@@ -11,6 +11,8 @@ from seasonline.venue_planning import (
     PitchState,
     assign_fixtures_to_pitches,
     booking_price,
+    check_attendance,
+    segregation_split,
 )
 
 
@@ -112,3 +114,39 @@ def venue_booking_quote(repo: Repository, venue_id: int, *,
             "discount_basis_points": price.discount_basis_points,
             "discount_cents": price.discount_cents,
             "total_cents": price.total_cents}
+
+
+def venue_capacity_plan(repo: Repository, venue_id: int, *,
+                        safety_bp: int, standing_bp: int,
+                        buffer_bp: int, away_bp: int,
+                        expected_attendance: int | None = None
+                        ) -> dict[str, object]:
+    """Segregation split for a stored venue capacity.
+
+    The capacity comes from the venue row; a venue with no recorded
+    capacity refuses rather than planning around an invented crowd.
+    Ratios are caller policy in basis points and floor in the
+    engine's published order so places sum exactly.  An expected
+    attendance beyond sellable places refuses with the overage.
+    """
+    venue = repo.get("venue", venue_id)
+    capacity = venue["capacity"]
+    if capacity is None:
+        raise RefusalError("capacity_unknown",
+                           f"venue {venue['name']} has no capacity")
+    split = segregation_split(int(capacity), safety_bp, standing_bp,
+                              buffer_bp, away_bp)
+    headroom = None
+    if expected_attendance is not None:
+        headroom = check_attendance(expected_attendance, split)
+    return {"venue_id": venue_id, "venue": venue["name"],
+            "capacity": int(capacity),
+            "safe_capacity": split.safe_capacity,
+            "standing_places": split.standing_places,
+            "seated_places": split.seated_places,
+            "buffer_places": split.buffer_places,
+            "sellable_places": split.sellable_places,
+            "home_places": split.home_places,
+            "away_places": split.away_places,
+            "expected_attendance": expected_attendance,
+            "headroom": headroom}

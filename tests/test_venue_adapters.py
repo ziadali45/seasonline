@@ -5,7 +5,7 @@ from __future__ import annotations
 from seasonline import venue_adapters
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import record_result, refused
+from tests.factories import make_venue, record_result, refused
 
 
 def test_pitch_plan_balances_wear( repo: Repository, setup: dict, fixture: dict) -> None:
@@ -64,3 +64,27 @@ def test_booking_quote_peak_discount_and_refusals(
             minutes=60, pitch_count=1, base_hourly_cents=4000,
             peak_hourly_cents=8000, floodlight_hourly_cents=2000,
             floodlights_requested=True)
+
+
+def test_capacity_plan_split_and_headroom(
+        repo: Repository, setup: dict) -> None:
+    ground = make_venue(repo, "Capacity Ground", capacity=1000)
+    plan = venue_adapters.venue_capacity_plan(
+        repo, int(ground["id"]), safety_bp=9000, standing_bp=4000,
+        buffer_bp=1000, away_bp=2000, expected_attendance=800)
+    assert plan["safe_capacity"] == 900
+    assert plan["standing_places"] == 360
+    assert plan["seated_places"] == 540
+    assert plan["buffer_places"] == 90
+    assert plan["sellable_places"] == 810
+    assert plan["away_places"] == 162
+    assert plan["home_places"] == 648
+    assert plan["headroom"] == 10
+    with refused("attendance_over_cap", exc=InputError):
+        venue_adapters.venue_capacity_plan(
+            repo, int(ground["id"]), safety_bp=9000, standing_bp=4000,
+            buffer_bp=1000, away_bp=2000, expected_attendance=811)
+    with refused("capacity_unknown"):
+        venue_adapters.venue_capacity_plan(
+            repo, int(setup["venue"]["id"]), safety_bp=9000,
+            standing_bp=4000, buffer_bp=1000, away_bp=2000)
