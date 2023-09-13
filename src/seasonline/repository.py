@@ -10,6 +10,7 @@ against spec tables, which is how audit bypasses start.
 from __future__ import annotations
 
 import functools
+import json
 import sqlite3
 from collections.abc import Callable, Sequence
 from typing import Any, ParamSpec, TypeVar
@@ -84,7 +85,7 @@ class Repository:
             return {}
         rows = self.store.query(
             f'SELECT * FROM "{spec.table}" WHERE id IN (SELECT value FROM json_each(?))',
-            (_json_ids(row_ids),),
+            (json_ids(row_ids),),
         )
         return {int(row["id"]): row for row in rows}
 
@@ -246,9 +247,12 @@ class Repository:
                 )
 
 
-def _json_ids(row_ids: Sequence[int]) -> str:
-    import json
+def json_ids(row_ids: Sequence[int]) -> str:
+    """JSON array text for binding an id list into ``json_each(?)``.
 
+    One home for the spelling: callers bind the result as a parameter
+    instead of interpolating ids into SQL text.
+    """
     return json.dumps([int(value) for value in row_ids])
 
 

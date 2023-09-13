@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from seasonline.errors import InputError, RefusalError
-from seasonline.repository import Repository, atomic
+from seasonline.repository import Repository, atomic, json_ids
 from seasonline.store import Row
 from seasonline.timeutil import minutes_of, overlaps, parse_date, parse_time
 
@@ -48,10 +48,6 @@ def round_robin_rounds(team_ids: list[int], *, double: bool = False) -> list[lis
     if double:
         rounds.extend([[(away, home) for home, away in pairs] for pairs in list(rounds)])
     return rounds
-
-
-def _team_ids_json(home_team_id: int, away_team_id: int) -> str:
-    return f"[{home_team_id}, {away_team_id}]"
 
 
 def _window(division: Row, kickoff: str) -> tuple[int, int]:
@@ -109,8 +105,8 @@ def fixture_conflicts(
             " AND status IN ('scheduled','confirmed','played','forfeited')"
             " AND scheduled_on != ? AND (? IS NULL OR id != ?)"
             " AND scheduled_on BETWEEN ? AND ? ORDER BY scheduled_on, id",
-            (_team_ids_json(home_team_id, away_team_id),
-             _team_ids_json(home_team_id, away_team_id),
+            (json_ids((home_team_id, away_team_id)),
+             json_ids((home_team_id, away_team_id)),
              scheduled_on, exclude_fixture_id, exclude_fixture_id,
              (day - timedelta(days=rest)).isoformat(),
              (day + timedelta(days=rest)).isoformat()),
