@@ -13,7 +13,7 @@ from datetime import datetime, time
 
 from seasonline.errors import RefusalError, require_status
 from seasonline.matchday_planning import ReadinessFacts, readiness_checklist
-from seasonline.repository import Repository, atomic
+from seasonline.repository import Repository, atomic, json_ids
 from seasonline.store import Row
 from seasonline.timeutil import parse_date, parse_time
 
@@ -23,6 +23,8 @@ def fixture_readiness(
     assessed_on = parse_date(as_of, field="as_of")
     fixture = repo.get("fixture", fixture_id)
     division = repo.get("division", int(fixture["division_id"]))
+    team_ids = json_ids((int(fixture["home_team_id"]),
+                         int(fixture["away_team_id"])))
     blockers: list[str] = []
     if fixture["status"] not in ("scheduled", "confirmed"):
         blockers.append(f"fixture is {fixture['status']}")
@@ -44,8 +46,7 @@ def fixture_readiness(
             " WHERE season_id = ? AND status = 'approved'"
             " AND team_id IN (SELECT value FROM json_each(?))"
             " GROUP BY team_id",
-            (int(division["season_id"]),
-             f"[{fixture['home_team_id']}, {fixture['away_team_id']}]"),
+            (int(division["season_id"]), team_ids),
         )}
     minimum = int(division["roster_min"])
     for team_id in (int(fixture["home_team_id"]), int(fixture["away_team_id"])):
@@ -66,14 +67,12 @@ def fixture_readiness(
         " AND r.team_id IN (SELECT value FROM json_each(?))"
         " ORDER BY p.full_name",
         (int(division["season_id"]), fixture["scheduled_on"],
-         fixture["scheduled_on"],
-         f"[{fixture['home_team_id']}, {fixture['away_team_id']}]"),
+         fixture["scheduled_on"], team_ids),
     )
     for row in suspended:
         blockers.append(
             f"{row['full_name']} is suspended on {fixture['scheduled_on']}"
         )
-    team_ids = f"[{fixture['home_team_id']}, {fixture['away_team_id']}]"
     season_id = int(division["season_id"])
     scheduled_on = str(fixture["scheduled_on"])
     missing_clearances = repo.store.scalar_int(
