@@ -231,20 +231,31 @@ class Repository:
 
     # -- internals ------------------------------------------------------
     def _check_refs(self, spec: Entity, cleaned: dict[str, Any]) -> None:
-        for item in spec.fields:
-            if item.kind != "ref":
-                continue
-            value = cleaned.get(item.name)
-            if value is None:
-                continue
-            target = lookup(item.ref)
-            found = self.store.scalar(
-                f'SELECT COUNT(*) FROM "{target.table}" WHERE id = ?', (value,)
-            )
-            if not found:
-                raise RefusalError( "reference_missing",
-                    f"{spec.name}.{item.name} references missing {item.ref} {value}",
-                )
+        """Existence-check every ref field in one UNION ALL query.
+
+        Table names come from the spec allowlist (``lookup``), values
+        are bound; the first missing ref in field order refuses, as
+        the per-field loop did.
+        """
+        checks = [(item, cleaned[item.name]) for item in spec.fields
+                  if item.kind == "ref" and cleaned.get(item.name) is not None]
+        if not checks:
+            return
+        branches = []
+        params: list[Any] = []
+        for index, (item, value) in enumerate(checks):
+            branches.append(
+                f'SELECT ? AS idx WHERE EXISTS'
+                f' (SELECT 1 FROM "{lookup(item.ref).table}" WHERE id = ?)')
+            params.extend((index, value))
+        found = {int(row["idx"]) for row in self.store.query(
+            " UNION ALL ".join(branches), tuple(params))}
+        for index, (item, value) in enumerate(checks):
+            if index not in found:
+                raise RefusalError(
+                    "reference_missing",
+                    f"{spec.name}.{item.name} references missing "
+                    f"{item.ref} {value}")
 
 
 def json_ids(row_ids: Sequence[int]) -> str:
