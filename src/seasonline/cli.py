@@ -55,6 +55,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--json", action="store_true", help="render JSON")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="verb", required=True)
+    groups: dict[str, Any] = {}
 
     for verb in all_verbs():
         parts = verb.name.split(" ")
@@ -66,14 +67,14 @@ def build_parser() -> argparse.ArgumentParser:
         elif parts[0] in {spec.name for spec in all_entities()} and not verb.handler:
             continue  # generic entity verbs built below, grouped per entity
         else:
-            group = _group_parser(sub, parts[0])
+            group = _group_parser(sub, groups, parts[0])
             leaf = group.add_parser(" ".join(parts[1:]), help=verb.summary)
             leaf.set_defaults(verb_name=verb.name)
             for arg in verb.args:
                 _add_arg(leaf, arg)
 
     for spec in all_entities():
-        group = _group_parser(sub, spec.name)
+        group = _group_parser(sub, groups, spec.name)
         add = group.add_parser("add", help=f"Create a {spec.name}")
         add.set_defaults(verb_name=f"{spec.name} add")
         for item in spec.writable_fields():
@@ -100,14 +101,17 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-_GROUPS: dict[str, Any] = {}
+def _group_parser(sub: Any, groups: dict[str, Any], name: str) -> Any:
+    """Subparsers for one command group, created once per parser build.
 
-
-def _group_parser(sub: Any, name: str) -> Any:
-    if name not in _GROUPS:
+    The cache is local to ``build_parser`` so repeated builds in one
+    process (tests, embeddings) never share stale argparse state.
+    """
+    if name not in groups:
         group = sub.add_parser(name, help=f"{name} commands")
-        _GROUPS[name] = group.add_subparsers(dest=f"{name}_verb", required=True)
-    return _GROUPS[name]
+        groups[name] = group.add_subparsers(dest=f"{name}_verb",
+                                            required=True)
+    return groups[name]
 
 
 def _flag_kind(kind: str) -> str:
@@ -221,7 +225,6 @@ def _admin(repo: Repository, verb: Verb, args: dict[str, Any],
 
 
 def run(argv: list[str] | None = None) -> int:
-    _GROUPS.clear()
     parser = build_parser()
     namespace = parser.parse_args(argv)
     verb = _verb_for(namespace.verb_name)
