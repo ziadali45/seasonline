@@ -169,6 +169,42 @@ def _health_payload(repo: Repository) -> dict[str, Any]:
     return observability.health_payload(True, repo.store.schema_version(), counts)
 
 
+def _metrics_serve(args: dict[str, Any], db_path: str) -> dict[str, Any]:
+    """Serve health/metrics until interrupted.
+
+    The payload is computed per request from a fresh store: counts
+    stay live, and the handler thread never touches the CLI thread's
+    sqlite connection.
+    """
+    def live_payload() -> dict[str, Any]:
+        fresh = Repository(Store.open(db_path))
+        try:
+            return _health_payload(fresh)
+        finally:
+            fresh.store.close()
+
+    server = observability.serve_metrics(live_payload, port=args.get("port"))
+    print(f"serving /healthz and /metrics on {server.server_address}",
+          flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        server.shutdown()
+    return {"stopped": True}
+
+
+def _audit_list(repo: Repository, args: dict[str, Any]) -> Any:
+    clauses = ""
+    params: list[object] = []
+    if args.get("actor_name"):
+        clauses = " WHERE actor = ?"
+        params.append(args["actor_name"])
+    params.append(args.get("limit") or 50)
+    return repo.store.query(
+        "SELECT id, at, actor, action, entity, entity_id, detail"
+        f" FROM audit_log{clauses} ORDER BY id DESC LIMIT ?", params)
+
+
 def _admin(repo: Repository, verb: Verb, args: dict[str, Any],
            actor: str, at: str, db_path: str) -> Any:
     name = verb.handler
@@ -178,23 +214,7 @@ def _admin(repo: Repository, verb: Verb, args: dict[str, Any],
     if name == "health":
         return _health_payload(repo)
     if name == "metrics_serve":
-        # The payload is computed per request from a fresh store: counts
-        # stay live, and the handler thread never touches the CLI thread's
-        # sqlite connection.
-        def live_payload() -> dict[str, Any]:
-            fresh = Repository(Store.open(db_path))
-            try:
-                return _health_payload(fresh)
-            finally:
-                fresh.store.close()
-
-        server = observability.serve_metrics(live_payload, port=args.get("port"))
-        print(f"serving /healthz and /metrics on {server.server_address}", flush=True)
-        try:
-            server.serve_forever()
-        except KeyboardInterrupt:
-            server.shutdown()
-        return {"stopped": True}
+        return _metrics_serve(args, db_path)
     if name == "seed_demo":
         return seed.seed_demo(repo, actor=actor, at=at)
     if name == "backup":
@@ -208,16 +228,7 @@ def _admin(repo: Repository, verb: Verb, args: dict[str, Any],
                                f"audit chain breaks at row {rows}")
         return {"ok": ok, "rows": rows, "head": head}
     if name == "audit_list":
-        clauses = ""
-        params: list[object] = []
-        if args.get("actor_name"):
-            clauses = " WHERE actor = ?"
-            params.append(args["actor_name"])
-        params.append(args.get("limit") or 50)
-        return repo.store.query("SELECT id, at, actor, action, entity, entity_id, detail"
-            f" FROM audit_log{clauses} ORDER BY id DESC LIMIT ?",
-            params,
-        )
+        return _audit_list(repo, args)
     if name == "commands":
         return [{"command": verb.name, "role": verb.role, "summary": verb.summary}
                 for verb in all_verbs()]
