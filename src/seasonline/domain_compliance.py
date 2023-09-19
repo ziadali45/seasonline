@@ -71,10 +71,10 @@ def record_clearance(
     cleared = parse_date(cleared_on, field="cleared_on")
     expires = parse_date(expires_on, field="expires_on")
     if expires <= cleared:
-        raise InputError( "clearance_window", "clearance must expire after it is issued"
+        raise InputError("clearance_window", "clearance must expire after it is issued"
         )
     if clearance_type == "restricted" and not restrictions.strip():
-        raise InputError( "clearance_restrictions",
+        raise InputError("clearance_restrictions",
             "a restricted clearance must state its restrictions",
         )
     repo.get("player", player_id)
@@ -135,7 +135,7 @@ def revoke_clearance(
         raise InputError("reason_required", "revoking needs a reason")
     clearance = repo.get("medical-clearance", clearance_id)
     if clearance["status"] != "valid":
-        raise RefusalError( "clearance_not_valid", f"clearance is {clearance['status']}"
+        raise RefusalError("clearance_not_valid", f"clearance is {clearance['status']}"
         )
     return repo.domain_transition("medical-clearance", clearance_id, "revoked", actor, at,
         reason=reason,

@@ -79,7 +79,7 @@ def compute_table(
     lines = {team_id: TeamLine(team_id=team_id, name=name) for team_id, name in teams}
     for home_id, away_id, home_score, away_score in results:
         if home_id not in lines or away_id not in lines:
-            raise RefusalError( "standings_team_outside_division",
+            raise RefusalError("standings_team_outside_division",
                 f"result names team outside division: {home_id} v {away_id}",
             )
         home, away = lines[home_id], lines[away_id]

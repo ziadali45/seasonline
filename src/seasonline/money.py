@@ -34,7 +34,7 @@ def parse_cents(text: str, *, field: str = "amount") -> int:
         raise InputError("amount_format", f"{field} {text!r} is not a finite amount")
     cents = value * CENTS_PER_DOLLAR
     if cents != cents.to_integral_value():
-        raise InputError( "amount_fractional_cents",
+        raise InputError("amount_fractional_cents",
             f"{field} {text!r} has a fractional cent; amounts are exact cents",
         )
     return int(cents)

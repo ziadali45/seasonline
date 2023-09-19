@@ -131,7 +131,7 @@ def _import(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
         repo, portability.read_bundle(Path(a["path"])), actor=actor, at=at
     )
     if result["partial"]:
-        raise RefusalError( "import_partial",
+        raise RefusalError("import_partial",
             f"imported with {len(result['failures'])} failed row(s): {result['failures']}",
         )
     return result

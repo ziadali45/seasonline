@@ -73,7 +73,7 @@ def seed_bracket(
     table = standings(repo, int(bracket["division_id"]), as_of=as_of)
     seeds = int(bracket["seeds"])
     if len(table) < seeds:
-        raise RefusalError( "bracket_teams",
+        raise RefusalError("bracket_teams",
             f"division has {len(table)} teams, bracket needs {seeds}",
         )
     order = seed_order(seeds)

@@ -118,14 +118,14 @@ def decide_registration(
     reason: str = "", ) -> Row:
     row = repo.get("registration", registration_id)
     if row["status"] != "pending":
-        raise RefusalError( "registration_not_pending",
+        raise RefusalError("registration_not_pending",
             f"registration is {row['status']}, only pending can be decided",
         )
     if approve:
         division = _division_for_team(repo, repo.get("team", int(row["team_id"])))
         youth = division["min_age"] is not None and int(division["min_age"]) < 18
         if youth and not row["consent_recorded"]:
-            raise RefusalError( "consent_missing",
+            raise RefusalError("consent_missing",
                 "youth division registration needs recorded guardian consent",
             )
         updated = repo.domain_transition("registration", registration_id, "approved", actor, at)

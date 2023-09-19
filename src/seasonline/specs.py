@@ -177,8 +177,7 @@ def dependency_order() -> tuple[Entity, ...]:
             name for name, deps in remaining.items() if deps <= placed
         )
         if not ready:
-            raise ValueError(
-                f"entity ref cycle among: {', '.join(sorted(remaining))}"
+            raise ValueError(f"entity ref cycle among: {', '.join(sorted(remaining))}"
             )
         for name in ready:
             ordered.append(entities[name])
