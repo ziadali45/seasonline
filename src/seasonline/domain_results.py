@@ -71,7 +71,7 @@ def record_event(
             (player_id, team_id),
         )
         if registered is None:
-            raise RefusalError( "event_player_unregistered",
+            raise RefusalError("event_player_unregistered",
                 "player has no approved registration with that team",
             )
     return repo.create("match-event",

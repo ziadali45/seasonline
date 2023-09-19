@@ -31,8 +31,7 @@ class Report:
         bind = self.bind or self.params
         object.__setattr__(self, "bind", bind)
         if len(bind) != self.sql.count("?"):
-            raise ValueError(
-                f"report {self.name}: {len(bind)} binds for "
+            raise ValueError(f"report {self.name}: {len(bind)} binds for "
                 f"{self.sql.count('?')} placeholders"
             )
         if not set(bind) <= set(self.params):

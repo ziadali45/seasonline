@@ -192,7 +192,7 @@ class Repository:
         spec = lookup(entity_name)
         validate_status(spec, to_status)
         if spec.domain_managed and not domain:
-            raise RefusalError( "domain_managed_transition",
+            raise RefusalError("domain_managed_transition",
                 f"{entity_name} state is domain-managed; use its domain verbs",
             )
         with self.store.transaction():
@@ -201,7 +201,7 @@ class Repository:
             if to_status == current:
                 raise RefusalError("transition_same", f"{entity_name} is already {to_status}")
             if to_status not in spec.allowed_transitions(current):
-                raise RefusalError( "transition_invalid",
+                raise RefusalError("transition_invalid",
                     f"{entity_name} cannot move {current} -> {to_status}",
                 )
             self.store.execute(
@@ -252,8 +252,7 @@ class Repository:
             " UNION ALL ".join(branches), tuple(params))}
         for index, (item, value) in enumerate(checks):
             if index not in found:
-                raise RefusalError(
-                    "reference_missing",
+                raise RefusalError("reference_missing",
                     f"{spec.name}.{item.name} references missing "
                     f"{item.ref} {value}")
 

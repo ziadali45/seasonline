@@ -92,8 +92,7 @@ def venue_booking_quote(repo: Repository, venue_id: int, *,
     """
     venue = repo.get("venue", venue_id)
     if pitch_count > int(venue["pitches"]):
-        raise RefusalError(
-            "pitch_count_exceeds_venue",
+        raise RefusalError("pitch_count_exceeds_venue",
             f"venue has {venue['pitches']} pitches, "
             f"quote asks for {pitch_count}")
     starts = datetime.combine(

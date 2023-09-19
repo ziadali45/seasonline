@@ -138,7 +138,7 @@ def confirm_fixture(repo: Repository, fixture_id: int, *, as_of: str, actor: str
     readiness = fixture_readiness(repo, fixture_id, as_of=as_of)
     blockers = readiness["blockers"]
     if isinstance(blockers, list) and blockers:
-        raise RefusalError( "fixture_not_ready",
+        raise RefusalError("fixture_not_ready",
             "; ".join(str(blocker) for blocker in blockers),
         )
     return repo.domain_transition("fixture", fixture_id, "confirmed", actor, at

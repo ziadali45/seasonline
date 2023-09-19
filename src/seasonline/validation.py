@@ -89,12 +89,12 @@ def validate_payload(
     fields = entity.field_map()
     unknown = sorted(set(payload) - set(fields))
     if unknown:
-        raise InputError( "unknown_field",
+        raise InputError("unknown_field",
             f"{entity.name} has no field(s): {', '.join(unknown)}",
         )
     derived = sorted(name for name in payload if fields[name].derived)
     if derived:
-        raise InputError( "derived_field",
+        raise InputError("derived_field",
             f"{entity.name} field(s) are derived and cannot be set: {', '.join(derived)}",
         )
     cleaned: dict[str, Any] = {}
