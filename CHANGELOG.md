@@ -4,6 +4,32 @@ All notable changes to Seasonline are recorded here. Versions follow
 semantic versioning; the version in `pyproject.toml` and
 `seasonline.__version__` move together with release tags.
 
+## 0.2.0 — 2026-12-26
+
+Depth over the foundation catalogue (35 entities, 23 reports, 20 checks,
+273 commands; ten planning/analytics verbs added, catalogue otherwise
+frozen).
+
+- Declarative CLI handler binding derived from the verb registry, and
+  `@atomic` transaction boundaries with reason/as-of entry guards.
+- Pure planning engines: scheduling and postponement cascades, standings
+  projection/outlook, eligibility, discipline tariff and appeals,
+  officials planning and fairness, matchday readiness, playoff
+  aggregate/paths, fees planning/allocation, operations, transfers,
+  venue, compliance, import validation and audit analytics.
+- Live adapters: division projection, case tariff, bracket aggregate and
+  invoice instalment-plan verbs; library reports for official
+  recommendations, arrears ageing, expiry forecasts, roster/calendar
+  audits, audit trail, pitch rotation, booking quotes, capacity
+  segregation and division form.
+- Season analytics and league health; derived-total reconciliation with
+  audited repair; readiness checklist score beside the hard gate.
+- Disputed results count in standings until voided (documented
+  behaviour, regression-tested); reference checks batched into one
+  query; id lists bound through one `json_ids` home.
+- Property tests over money, standings, round-robin and seeding;
+  exact-code refusal assertions throughout the suite.
+
 ## 0.1.0 — 2026-12-25
 
 First foundation release.
