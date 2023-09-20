@@ -143,6 +143,7 @@ hash-chained from a fixed genesis value; `verify` recomputes the chain and
 - [docs/operations.md](docs/operations.md) — running a season end to end
 - [docs/architecture.md](docs/architecture.md) — layering and invariants
 - [SECURITY.md](SECURITY.md) — trust model and secret handling
+- [CONTRIBUTING.md](CONTRIBUTING.md) — invariants, tests and releases
 
 ## Container
 
@@ -176,3 +177,30 @@ and a tracked tree free of notes, secrets and artifacts. Dependencies are
 locked in `uv.lock`; Dependabot watches uv, GitHub Actions and Docker.
 See [CONTRIBUTING.md](CONTRIBUTING.md) for where code belongs, the
 invariants the suite enforces, and how tests and releases are written.
+
+## Library reports
+
+Beyond the CLI verbs, the planning and audit engines are bound to
+stored rows as read-only library functions for embedding: official
+recommendations and crew completeness, arrears ageing, document and
+clearance expiry forecasts, roster and calendar audits, audit-trail
+analytics, pitch rotation, booking quotes, capacity segregation and
+division form. Facts the store does not hold (travel distance, tariff
+rates, policy ratios) are parameters, never invented defaults, and
+breaches are reported as data with stable codes. See
+[docs/operations.md](docs/operations.md#library-planning-and-audit-reports)
+for the full list and semantics.
+
+## Supported versions
+
+| Python | Linux | macOS | Windows |
+| --- | --- | --- | --- |
+| 3.10 | CI | CI | CI |
+| 3.11 | CI | CI | CI |
+| 3.12 | CI | CI | CI |
+
+Every combination runs the full suite with branch coverage, lint,
+strict mypy, the duplication ceilings and `pip-audit`. The container
+image pins Python 3.12. Databases are single-file SQLite; a database
+written by a newer schema is refused rather than guessed at, so
+downgrading the binary against a migrated database is not supported.
