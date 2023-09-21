@@ -53,6 +53,6 @@ branch = true
 source = ["seasonline"]
 
 [tool.coverage.report]
-fail_under = 91
+fail_under = 95
 show_missing = false
 skip_covered = true
