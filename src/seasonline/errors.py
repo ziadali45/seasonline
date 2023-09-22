@@ -59,8 +59,7 @@ def require(condition: bool, code: str, message: str) -> None:
 
 
 def require_status(
-    row: Mapping[str, object], allowed: tuple[str, ...], code: str, label: str
-) -> None:
+    row: Mapping[str, object], allowed: tuple[str, ...], code: str, label: str) -> None:
     """Refuse unless ``row`` is in one of ``allowed`` statuses.
 
     The one spelling for the domain state guards; the message always names

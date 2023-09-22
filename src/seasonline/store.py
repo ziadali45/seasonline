@@ -35,8 +35,7 @@ _SQL_TYPES = {
     "int": "INTEGER",
     "cents": "INTEGER",
     "bool": "INTEGER",
-    "ref": "INTEGER",
-}
+    "ref": "INTEGER",}
 
 # Append-only migration ledger.  Each entry is (version, description, sql).
 # Version 1 creates every spec table; later versions only add, never rewrite.
@@ -159,8 +158,7 @@ class Store:
         ).fetchone()
         current = int(row[0]) if row else 0
         if current > versions[-1]:
-            raise StorageError(
-                "schema_too_new",
+            raise StorageError("schema_too_new",
                 f"database schema {current} is newer than supported {versions[-1]}",
             )
         for version, _description, sql in MIGRATIONS:

@@ -194,3 +194,30 @@ def test_commands_index_matches_registry() -> None:
     spec.loader.exec_module(module)
     committed = (ROOT / "docs" / "commands.md").read_text(encoding="utf-8")
     assert committed == module.render()
+
+
+def test_atomic_actions_registered_and_unique() -> None:
+    """Every @atomic domain write registers one audit action name; the
+    remaining explicit transaction blocks are per-row sweeps (each row its
+    own boundary) plus the deliberate waitlist expiry commit."""
+    import re
+    from pathlib import Path
+
+    from seasonline import cli_handlers, seed  # noqa: F401  (register atomic actions)
+    from seasonline.repository import ATOMIC_ACTIONS
+
+    declared: list[str] = []
+    explicit: dict[str, int] = {}
+    for path in sorted(Path("src/seasonline").glob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        declared.extend(re.findall(r'@atomic\("([^"]+)"[,)]', text))
+        count = text.count("with repo.store.transaction():")
+        if count:
+            explicit[path.name] = count
+    assert len(declared) == len(set(declared)) >= 40
+    assert set(declared) <= set(ATOMIC_ACTIONS)
+    assert explicit == {
+        "domain_compliance.py": 1, "domain_discipline.py": 1,
+        "domain_operations.py": 2, "domain_payments.py": 1,
+        "domain_scheduling.py": 1, "portability.py": 1, "repository.py": 1,
+    }

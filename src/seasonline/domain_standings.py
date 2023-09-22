@@ -38,8 +38,7 @@ class TeamLine:
         return self.score_for - self.score_against
 
     def as_row(self, position: int, zone: str) -> dict[str, object]:
-        return {
-            "position": position,
+        return { "position": position,
             "team_id": self.team_id,
             "team": self.name,
             "played": self.played,
@@ -53,8 +52,7 @@ class TeamLine:
             "deducted": self.deducted,
             "disciplinary": self.disciplinary,
             "form": "".join(self.form[-5:]),
-            "zone": zone,
-        }
+            "zone": zone,}
 
 
 @dataclass(frozen=True)
@@ -70,8 +68,7 @@ def compute_table(
     *,
     scoring: Scoring = Scoring(),
     deductions: dict[int, int] | None = None,
-    disciplinary: dict[int, int] | None = None,
-) -> list[TeamLine]:
+    disciplinary: dict[int, int] | None = None, ) -> list[TeamLine]:
     """Build the ordered table.
 
     ``results`` are (home_id, away_id, home_score, away_score) in played
@@ -82,8 +79,7 @@ def compute_table(
     lines = {team_id: TeamLine(team_id=team_id, name=name) for team_id, name in teams}
     for home_id, away_id, home_score, away_score in results:
         if home_id not in lines or away_id not in lines:
-            raise RefusalError(
-                "standings_team_outside_division",
+            raise RefusalError("standings_team_outside_division",
                 f"result names team outside division: {home_id} v {away_id}",
             )
         home, away = lines[home_id], lines[away_id]
@@ -140,8 +136,7 @@ def compute_table(
 def _break_tie(
     group: list[TeamLine],
     results: list[tuple[int, int, int, int]],
-    scoring: Scoring,
-) -> list[TeamLine]:
+    scoring: Scoring, ) -> list[TeamLine]:
     ids = {line.team_id for line in group}
     mini_points = dict.fromkeys(ids, 0)
     mini_diff = dict.fromkeys(ids, 0)
@@ -185,7 +180,7 @@ def standings(repo: Repository, division_id: int, *, as_of: str) -> list[dict[st
     result_rows = repo.store.query(
         "SELECT f.home_team_id, f.away_team_id, r.home_score, r.away_score"
         " FROM results r JOIN fixtures f ON f.id = r.fixture_id"
-        " WHERE f.division_id = ? AND r.status IN ('recorded','verified')"
+        " WHERE f.division_id = ? AND r.status != 'void'"
         " AND f.scheduled_on <= ? ORDER BY f.scheduled_on, f.kickoff_at, f.id",
         (division_id, as_of),
     )
@@ -197,8 +192,7 @@ def standings(repo: Repository, division_id: int, *, as_of: str) -> list[dict[st
             " WHERE t.division_id = ? AND c.status = 'decided' AND c.team_id IS NOT NULL"
             " GROUP BY c.team_id",
             (division_id,),
-        )
-    }
+        )}
     disciplinary = {
         int(row["team_id"]): int(row["total"])
         for row in repo.store.query(
@@ -209,8 +203,7 @@ def standings(repo: Repository, division_id: int, *, as_of: str) -> list[dict[st
             " AND e.event_type IN ('yellow-card','red-card')"
             " AND e.status != 'void' GROUP BY e.team_id",
             (division_id,),
-        )
-    }
+        )}
     table = compute_table(
         [(int(team["id"]), str(team["name"])) for team in teams],
         [
@@ -240,22 +233,20 @@ def standings(repo: Repository, division_id: int, *, as_of: str) -> list[dict[st
 
 def team_form(repo: Repository, team_id: int, *, as_of: str, limit: int = 5) -> list[Row]:
     parse_date(as_of, field="as_of")
-    return repo.store.query(
-        "SELECT f.id AS fixture_id, f.scheduled_on,"
+    return repo.store.query("SELECT f.id AS fixture_id, f.scheduled_on,"
         " CASE WHEN f.home_team_id = ? THEN 'home' ELSE 'away' END AS venue,"
         " CASE WHEN f.home_team_id = ? THEN r.home_score ELSE r.away_score END AS scored,"
         " CASE WHEN f.home_team_id = ? THEN r.away_score ELSE r.home_score END AS conceded"
         " FROM fixtures f JOIN results r ON r.fixture_id = f.id"
         " WHERE (f.home_team_id = ? OR f.away_team_id = ?)"
-        " AND r.status IN ('recorded','verified') AND f.scheduled_on <= ?"
+        " AND r.status != 'void' AND f.scheduled_on <= ?"
         " ORDER BY f.scheduled_on DESC, f.id DESC LIMIT ?",
         (team_id, team_id, team_id, team_id, team_id, as_of, limit),
     )
 
 
 def season_outcomes(
-    repo: Repository, division_id: int, *, as_of: str
-) -> dict[str, object]:
+    repo: Repository, division_id: int, *, as_of: str) -> dict[str, object]:
     """Champion/promotion/relegation picture at ``as_of``.
 
     ``complete`` is true only when no scheduled/confirmed/postponed fixture
@@ -273,8 +264,7 @@ def season_outcomes(
         " AND status IN ('played','forfeited')",
         (division_id,),
     )
-    return {
-        "division_id": division_id,
+    return { "division_id": division_id,
         "as_of": as_of,
         "complete": remaining == 0 and played > 0,
         "fixtures_played": played,
@@ -284,5 +274,4 @@ def season_outcomes(
         "promoted": [row["team"] for row in table
                      if row["zone"] == "promotion"],
         "relegated": [row["team"] for row in table
-                      if row["zone"] == "relegation"],
-    }
+                      if row["zone"] == "relegation"],}

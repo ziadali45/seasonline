@@ -1,9 +1,8 @@
-import pytest
 
 from seasonline import domain_fees, domain_payments
-from seasonline.errors import RefusalError
+from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT
+from tests.factories import ACTOR, AT, refused
 
 
 def _issued(repo: Repository, setup: dict, amount: int, due: str) -> dict:
@@ -75,25 +74,22 @@ def test_void_invoice_with_payments_refused(repo: Repository, setup: dict) -> No
         repo, received_on="2026-08-10", amount_cents=5000,
         invoice_id=int(invoice["id"]), actor=ACTOR, at=AT,
     )
-    with pytest.raises(RefusalError) as caught:
+    with refused("invoice_has_payments"):
         domain_payments.void_invoice(
             repo, int(invoice["id"]), actor=ACTOR, at=AT, reason="duplicate"
         )
-    assert caught.value.code == "invoice_has_payments"
 
 
 def test_credit_note_capped_at_balance(repo: Repository, setup: dict) -> None:
     invoice = _issued(repo, setup, 10000, "2026-08-15")
-    with pytest.raises(RefusalError) as caught:
+    with refused("credit_exceeds_balance"):
         domain_payments.issue_credit_note(
             repo, int(invoice["id"]), amount_cents=10001,
             issued_on="2026-08-05", reason="goodwill", actor=ACTOR, at=AT,
         )
-    assert caught.value.code == "credit_exceeds_balance"
     note = domain_payments.issue_credit_note(
         repo, int(invoice["id"]), amount_cents=2500,
-        issued_on="2026-08-05", reason="early-bird discount",
-        actor=ACTOR, at=AT,
+        issued_on="2026-08-05", reason="early-bird discount", actor=ACTOR, at=AT,
     )
     assert note["status"] == "applied"
     updated = repo.get("invoice", int(invoice["id"]))
@@ -108,8 +104,7 @@ def test_late_fees_idempotent_per_month(repo: Repository, setup: dict) -> None:
         "late_fee_basis_points": 500,
     }, actor=ACTOR, at=AT, status="active")
     invoices = domain_fees.generate_team_fees(
-        repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-01",
-        actor=ACTOR, at=AT,
+        repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-01", actor=ACTOR, at=AT,
     )
     assert len(invoices) == 2
     created = domain_payments.apply_late_fees(
@@ -159,9 +154,7 @@ def test_team_statement_reconciles(repo: Repository, setup: dict) -> None:
     assert statement["unallocated_cents"] == 0
 
 
-def test_named_invoice_allocation_skips_earlier(
-    repo: Repository, setup: dict
-) -> None:
+def test_named_invoice_allocation_skips_earlier(repo: Repository, setup: dict) -> None:
     early = _issued(repo, setup, 10000, "2026-08-15")
     late = _issued(repo, setup, 5000, "2026-09-15")
     outcome = domain_payments.record_payment(
@@ -175,9 +168,7 @@ def test_named_invoice_allocation_skips_earlier(
     assert outcome["payment"]["team_id"] == setup["teams"][0]["id"]
 
 
-def test_allocate_remaining_after_new_invoice(
-    repo: Repository, setup: dict
-) -> None:
+def test_allocate_remaining_after_new_invoice(repo: Repository, setup: dict) -> None:
     _issued(repo, setup, 4000, "2026-08-15")
     outcome = domain_payments.record_payment(
         repo, received_on="2026-08-10", amount_cents=9000,
@@ -195,36 +186,29 @@ def test_allocate_remaining_after_new_invoice(
     refreshed = repo.get("payment", int(payment["id"]))
     assert refreshed["status"] == "allocated"
     assert refreshed["unallocated_cents"] == 0
-    with pytest.raises(RefusalError) as caught:
+    with refused("payment_fully_allocated"):
         domain_payments.allocate_payment(
             repo, int(payment["id"]), actor=ACTOR, at=AT, as_of="2026-08-21"
         )
-    assert caught.value.code == "payment_fully_allocated"
 
 
-def test_void_unpaid_invoice_and_payment_input_refusals(
-    repo: Repository, setup: dict
-) -> None:
+def test_void_unpaid_invoice_and_payment_input_refusals(repo: Repository, setup: dict) -> None:
     invoice = _issued(repo, setup, 7000, "2026-08-15")
     voided = domain_payments.void_invoice(
         repo, int(invoice["id"]), actor=ACTOR, at=AT, reason="issued in error"
     )
     assert voided["status"] == "void"
-    with pytest.raises(RefusalError):
+    with refused("invoice_closed"):
         domain_payments.void_invoice(
             repo, int(invoice["id"]), actor=ACTOR, at=AT, reason="again"
         )
-    from seasonline.errors import InputError
 
-    with pytest.raises(InputError) as caught:
+    with refused("payment_amount", InputError):
         domain_payments.record_payment(
             repo, received_on="2026-08-10", amount_cents=0,
             team_id=int(setup["teams"][0]["id"]), actor=ACTOR, at=AT,
         )
-    assert caught.value.code == "payment_amount"
-    with pytest.raises(InputError) as caught:
+    with refused("payment_party", InputError):
         domain_payments.record_payment(
-            repo, received_on="2026-08-10", amount_cents=100,
-            actor=ACTOR, at=AT,
+            repo, received_on="2026-08-10", amount_cents=100, actor=ACTOR, at=AT,
         )
-    assert caught.value.code == "payment_party"

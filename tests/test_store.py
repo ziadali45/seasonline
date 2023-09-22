@@ -7,6 +7,7 @@ import pytest
 from seasonline.errors import InputError, StorageError
 from seasonline.specs import all_entities
 from seasonline.store import MIGRATIONS, Store
+from tests.factories import refused
 
 
 def test_migrations_contiguous_and_applied(store: Store) -> None:
@@ -73,7 +74,7 @@ def test_audit_chain_verifies_and_detects_tamper(store: Store) -> None:
 
 
 def test_audit_requires_actor(store: Store) -> None:
-    with pytest.raises(InputError), store.transaction():
+    with refused("actor_required", InputError), store.transaction():
         store.audit(actor="  ", action="create", entity="league",
                     entity_id=1, detail={}, at="2026-08-01T09:00:00Z")
 
@@ -95,7 +96,7 @@ def test_savepoint_rolls_back_one_row(store: Store) -> None:
 
 
 def test_savepoint_rejects_bad_identifier(store: Store) -> None:
-    with pytest.raises(StorageError), store.savepoint("x; DROP TABLE leagues"):
+    with refused("savepoint_name", StorageError), store.savepoint("x; DROP TABLE leagues"):
         pass
 
 
@@ -110,8 +111,7 @@ def test_scalar_int_counts_and_nulls(store: Store) -> None:
 def test_union_rows_combines_checks(store: Store) -> None:
     rows = store.union_rows([
         ("SELECT 'leagues' AS name, (SELECT COUNT(*) FROM leagues) AS n", ()),
-        ("SELECT 'teams' AS name, (SELECT COUNT(*) FROM teams) AS n", ()),
-    ])
+        ("SELECT 'teams' AS name, (SELECT COUNT(*) FROM teams) AS n", ()),])
     assert {row["name"]: row["n"] for row in rows} == {"leagues": 0, "teams": 0}
     assert store.union_rows([]) == []
 
@@ -163,5 +163,5 @@ def test_newer_schema_refused(tmp_path) -> None:
     )
     conn.commit()
     conn.close()
-    with pytest.raises(StorageError, match="newer"):
+    with refused("schema_too_new", StorageError, "newer"):
         Store.open(path)

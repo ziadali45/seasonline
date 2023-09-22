@@ -8,8 +8,7 @@ from seasonline import observability, render
 def test_render_rows_table() -> None:
     output = render.render_rows([
         {"team": "Alpha", "points": 3, "zone": None},
-        {"team": "Beta", "points": 1, "zone": "relegation"},
-    ])
+        {"team": "Beta", "points": 1, "zone": "relegation"},])
     lines = output.splitlines()
     assert lines[0].startswith("team")
     assert "Alpha" in lines[2] and lines[2].rstrip().endswith("-")

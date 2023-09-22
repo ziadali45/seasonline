@@ -9,17 +9,57 @@ against spec tables, which is how audit bypasses start.
 
 from __future__ import annotations
 
+import functools
+import json
 import sqlite3
-from collections.abc import Sequence
-from typing import Any
+from collections.abc import Callable, Sequence
+from typing import Any, ParamSpec, TypeVar
 
-from seasonline.errors import InputError, RefusalError
+from seasonline.errors import InputError, RefusalError, require_reason
 from seasonline.specs import Entity
 from seasonline.specs import entity as lookup
 from seasonline.store import Row, Store
+from seasonline.timeutil import parse_date
 from seasonline.validation import validate_payload, validate_status
 
 _FILTER_OPS = {"eq": "=", "ne": "!=", "lt": "<", "le": "<=", "gt": ">", "ge": ">="}
+
+ATOMIC_ACTIONS: dict[str, str] = {}
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
+
+
+def atomic(action: str, *, reason: bool = False,
+           as_of: bool = False) -> Callable[[Callable[_P, _R]], Callable[_P, _R]]:
+    """Run a domain write inside one BEGIN IMMEDIATE transaction.
+
+    The action name is the audit vocabulary for the verb; validation and
+    reads inside the decorated function therefore happen under the write
+    lock, so check-then-write cannot race another writer.  Nested atomic
+    calls join the outer transaction (Store.transaction semantics).
+    ``reason=True`` / ``as_of=True`` declare the entry guards every such
+    verb shares -- a non-blank recorded reason, a real ISO as-of date --
+    checked before the lock is taken so a refused call writes nothing
+    and holds nothing.
+    """
+    def decorate(func: Callable[_P, _R]) -> Callable[_P, _R]:
+        @functools.wraps(func)
+        def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _R:
+            repo = args[0]
+            if not isinstance(repo, Repository):
+                raise TypeError(f"atomic {action}: first argument must be Repository")
+            if reason:
+                value = kwargs.get("reason")
+                require_reason(value if isinstance(value, str) else None)
+            if as_of:
+                value = kwargs.get("as_of")
+                parse_date(value if isinstance(value, str) else "",
+                           field="as_of")
+            with repo.store.transaction():
+                return func(*args, **kwargs)
+        ATOMIC_ACTIONS[action] = func.__qualname__
+        return wrapper
+    return decorate
 
 
 class Repository:
@@ -45,7 +85,7 @@ class Repository:
             return {}
         rows = self.store.query(
             f'SELECT * FROM "{spec.table}" WHERE id IN (SELECT value FROM json_each(?))',
-            (_json_ids(row_ids),),
+            (json_ids(row_ids),),
         )
         return {int(row["id"]): row for row in rows}
 
@@ -56,8 +96,7 @@ class Repository:
         status: str | None = None,
         filters: dict[str, Any] | None = None,
         order_by: str = "id",
-        limit: int | None = None,
-    ) -> list[Row]:
+        limit: int | None = None, ) -> list[Row]:
         spec = lookup(entity_name)
         clauses: list[str] = []
         params: list[object] = []
@@ -95,8 +134,7 @@ class Repository:
     # -- writes ---------------------------------------------------------
     def create(
         self, entity_name: str, payload: dict[str, Any], *, actor: str, at: str,
-        status: str | None = None,
-    ) -> Row:
+        status: str | None = None, ) -> Row:
         spec = lookup(entity_name)
         cleaned = validate_payload(spec, payload)
         chosen = validate_status(spec, status or spec.initial_status)
@@ -118,8 +156,7 @@ class Repository:
 
     def update(
         self, entity_name: str, row_id: int, payload: dict[str, Any],
-        *, actor: str, at: str,
-    ) -> Row:
+        *, actor: str, at: str, ) -> Row:
         spec = lookup(entity_name)
         cleaned = validate_payload(spec, payload, partial=True)
         if not cleaned:
@@ -141,8 +178,7 @@ class Repository:
 
     def domain_transition(
         self, entity_name: str, row_id: int, to_status: str,
-        actor: str, at: str, reason: str = "",
-    ) -> Row:
+        actor: str, at: str, reason: str = "", ) -> Row:
         """Domain-verb transition: the one spelling domain modules use."""
         return self.transition(
             entity_name, row_id, to_status,
@@ -151,14 +187,12 @@ class Repository:
 
     def transition(
         self, entity_name: str, row_id: int, to_status: str, *, actor: str, at: str,
-        reason: str = "", domain: bool = False,
-    ) -> Row:
+        reason: str = "", domain: bool = False, ) -> Row:
         """Move a row through its lifecycle; domain verbs pass ``domain=True``."""
         spec = lookup(entity_name)
         validate_status(spec, to_status)
         if spec.domain_managed and not domain:
-            raise RefusalError(
-                "domain_managed_transition",
+            raise RefusalError("domain_managed_transition",
                 f"{entity_name} state is domain-managed; use its domain verbs",
             )
         with self.store.transaction():
@@ -167,8 +201,7 @@ class Repository:
             if to_status == current:
                 raise RefusalError("transition_same", f"{entity_name} is already {to_status}")
             if to_status not in spec.allowed_transitions(current):
-                raise RefusalError(
-                    "transition_invalid",
+                raise RefusalError("transition_invalid",
                     f"{entity_name} cannot move {current} -> {to_status}",
                 )
             self.store.execute(
@@ -181,8 +214,7 @@ class Repository:
             return self.get(entity_name, row_id)
 
     def set_derived(
-        self, entity_name: str, row_id: int, values: dict[str, Any], *, at: str
-    ) -> None:
+        self, entity_name: str, row_id: int, values: dict[str, Any], *, at: str) -> None:
         """Domain-only write of derived columns (no audit: derived, not a decision)."""
         spec = lookup(entity_name)
         derived = {item.name for item in spec.derived_fields()}
@@ -199,26 +231,38 @@ class Repository:
 
     # -- internals ------------------------------------------------------
     def _check_refs(self, spec: Entity, cleaned: dict[str, Any]) -> None:
-        for item in spec.fields:
-            if item.kind != "ref":
-                continue
-            value = cleaned.get(item.name)
-            if value is None:
-                continue
-            target = lookup(item.ref)
-            found = self.store.scalar(
-                f'SELECT COUNT(*) FROM "{target.table}" WHERE id = ?', (value,)
-            )
-            if not found:
-                raise RefusalError(
-                    "reference_missing",
-                    f"{spec.name}.{item.name} references missing {item.ref} {value}",
-                )
+        """Existence-check every ref field in one UNION ALL query.
+
+        Table names come from the spec allowlist (``lookup``), values
+        are bound; the first missing ref in field order refuses, as
+        the per-field loop did.
+        """
+        checks = [(item, cleaned[item.name]) for item in spec.fields
+                  if item.kind == "ref" and cleaned.get(item.name) is not None]
+        if not checks:
+            return
+        branches = []
+        params: list[Any] = []
+        for index, (item, value) in enumerate(checks):
+            branches.append(
+                f'SELECT ? AS idx WHERE EXISTS'
+                f' (SELECT 1 FROM "{lookup(item.ref).table}" WHERE id = ?)')
+            params.extend((index, value))
+        found = {int(row["idx"]) for row in self.store.query(
+            " UNION ALL ".join(branches), tuple(params))}
+        for index, (item, value) in enumerate(checks):
+            if index not in found:
+                raise RefusalError("reference_missing",
+                    f"{spec.name}.{item.name} references missing "
+                    f"{item.ref} {value}")
 
 
-def _json_ids(row_ids: Sequence[int]) -> str:
-    import json
+def json_ids(row_ids: Sequence[int]) -> str:
+    """JSON array text for binding an id list into ``json_each(?)``.
 
+    One home for the spelling: callers bind the result as a parameter
+    instead of interpolating ids into SQL text.
+    """
     return json.dumps([int(value) for value in row_ids])
 
 

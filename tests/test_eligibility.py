@@ -1,9 +1,7 @@
-import pytest
 
 from seasonline import domain_eligibility
-from seasonline.errors import RefusalError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, make_player, register_approved
+from tests.factories import ACTOR, AT, eligibility_reasons, make_player, refused, register_approved
 
 
 def test_register_and_approve_updates_squad(repo: Repository, setup: dict) -> None:
@@ -27,29 +25,21 @@ def test_register_and_approve_updates_squad(repo: Repository, setup: dict) -> No
 
 def test_registration_outside_window_refused_with_reasons(repo: Repository, setup: dict) -> None:
     player = make_player(repo, "Early Bird")
-    reasons = domain_eligibility.eligibility_reasons(
-        repo, player_id=int(player["id"]), team_id=int(setup["teams"][0]["id"]),
-        on=domain_eligibility.parse_date("2026-06-01"),
-    )
+    reasons = eligibility_reasons(repo, player, setup["teams"][0], "2026-06-01")
     assert reasons == ["registration opens 2026-07-01"]
-    with pytest.raises(RefusalError) as caught:
+    with refused("registration_ineligible", message="closed 2026-09-30"):
         domain_eligibility.register_player(
             repo, player_id=int(player["id"]),
             team_id=int(setup["teams"][0]["id"]),
             registered_on="2026-10-01", actor=ACTOR, at=AT,
         )
-    assert caught.value.code == "registration_ineligible"
-    assert "closed 2026-09-30" in caught.value.message
 
 
 def test_age_band_uses_season_start(repo: Repository, setup: dict) -> None:
     division = setup["division"]
     repo.update("division", int(division["id"]), {"max_age": 18}, actor=ACTOR, at=AT)
     old = make_player(repo, "Old Pro", date_of_birth="2000-01-01")
-    reasons = domain_eligibility.eligibility_reasons(
-        repo, player_id=int(old["id"]), team_id=int(setup["teams"][0]["id"]),
-        on=domain_eligibility.parse_date("2026-08-15"),
-    )
+    reasons = eligibility_reasons(repo, old, setup["teams"][0], "2026-08-15")
     assert reasons == ["age 26 above division maximum 18"]
 
 
@@ -57,18 +47,14 @@ def test_double_registration_and_shirt_clash(repo: Repository, setup: dict) -> N
     alpha, beta = setup["teams"]
     player = make_player(repo, "Alex Star")
     register_approved(repo, int(player["id"]), int(alpha["id"]), shirt_number=9)
-    reasons = domain_eligibility.eligibility_reasons(
-        repo, player_id=int(player["id"]), team_id=int(beta["id"]),
-        on=domain_eligibility.parse_date("2026-08-20"),
-    )
+    reasons = eligibility_reasons(repo, player, beta, "2026-08-20")
     assert reasons == ["already registered with Alpha this season"]
     other = make_player(repo, "Ben Other")
-    with pytest.raises(RefusalError) as caught:
+    with refused("shirt_taken"):
         domain_eligibility.register_player(
             repo, player_id=int(other["id"]), team_id=int(alpha["id"]),
             registered_on="2026-08-20", actor=ACTOR, at=AT, shirt_number=9,
         )
-    assert caught.value.code == "shirt_taken"
 
 
 def test_roster_maximum_enforced(repo: Repository, setup: dict) -> None:
@@ -77,10 +63,7 @@ def test_roster_maximum_enforced(repo: Repository, setup: dict) -> None:
         player = make_player(repo, f"Player {index}")
         register_approved(repo, int(player["id"]), int(team["id"]))
     extra = make_player(repo, "Player Extra")
-    reasons = domain_eligibility.eligibility_reasons(
-        repo, player_id=int(extra["id"]), team_id=int(team["id"]),
-        on=domain_eligibility.parse_date("2026-08-20"),
-    )
+    reasons = eligibility_reasons(repo, extra, team, "2026-08-20")
     assert reasons == ["roster full at 4"]
     status = domain_eligibility.roster_status(
         repo, int(team["id"]), season_id=int(setup["season"]["id"])
@@ -97,11 +80,10 @@ def test_youth_consent_required_to_approve(repo: Repository, setup: dict) -> Non
         repo, player_id=int(young["id"]), team_id=int(setup["teams"][0]["id"]),
         registered_on="2026-08-15", actor=ACTOR, at=AT, consent_recorded=False,
     )
-    with pytest.raises(RefusalError) as caught:
+    with refused("consent_missing"):
         domain_eligibility.decide_registration(
             repo, int(registration["id"]), approve=True, actor=ACTOR, at=AT
         )
-    assert caught.value.code == "consent_missing"
 
 
 def test_reject_and_release_paths(repo: Repository, setup: dict) -> None:
@@ -131,10 +113,7 @@ def test_suspended_player_cannot_register(repo: Repository, setup: dict) -> None
         "player_id": player["id"], "starts_on": "2026-08-01",
         "ends_on": "2026-09-01", "matches_banned": 2, "reason": "violent conduct",
     }, actor=ACTOR, at=AT, status="active")
-    reasons = domain_eligibility.eligibility_reasons(
-        repo, player_id=int(player["id"]), team_id=int(setup["teams"][0]["id"]),
-        on=domain_eligibility.parse_date("2026-08-15"),
-    )
+    reasons = eligibility_reasons(repo, player, setup["teams"][0], "2026-08-15")
     assert reasons == ["player is suspended on that date"]
 
 
@@ -165,21 +144,12 @@ def test_squad_ages_and_shirt_order(repo: Repository, setup: dict) -> None:
     assert status["places_left"] == 2  # roster_max 4 in factories
 
 
-def test_retired_player_and_withdrawn_team_blockers(
-    repo: Repository, setup: dict
-) -> None:
+def test_retired_player_and_withdrawn_team_blockers(repo: Repository, setup: dict) -> None:
     alpha = setup["teams"][0]
     retired = make_player(repo, "Retired Player", status="retired")
-    reasons = domain_eligibility.eligibility_reasons(
-        repo, player_id=int(retired["id"]), team_id=int(alpha["id"]),
-        on=domain_eligibility.parse_date("2026-08-15"),
-    )
+    reasons = eligibility_reasons(repo, retired, alpha, "2026-08-15")
     assert "player is retired" in reasons
-    repo.transition("team", int(alpha["id"]), "withdrawn",
-                    actor=ACTOR, at=AT)
+    repo.transition("team", int(alpha["id"]), "withdrawn", actor=ACTOR, at=AT)
     active = make_player(repo, "Active Player")
-    reasons = domain_eligibility.eligibility_reasons(
-        repo, player_id=int(active["id"]), team_id=int(alpha["id"]),
-        on=domain_eligibility.parse_date("2026-08-15"),
-    )
+    reasons = eligibility_reasons(repo, active, alpha, "2026-08-15")
     assert "team is withdrawn" in reasons

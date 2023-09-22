@@ -2,13 +2,43 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from typing import Any
 
-from seasonline import domain_eligibility, domain_scheduling
+from seasonline import domain_eligibility, domain_results, domain_scheduling
+from seasonline.errors import InputError, RefusalError, SeasonlineError
 from seasonline.repository import Repository
+from seasonline.timeutil import parse_date
 
 ACTOR = "secretary"
 AT = "2026-08-01T09:00:00Z"
+
+
+@contextmanager
+def refused(code: str, exc: type[SeasonlineError] = RefusalError,
+            message: str = "") -> Iterator[None]:
+    """Assert a call refuses with exactly this stable error code."""
+    try:
+        yield
+    except exc as caught:
+        assert caught.code == code, f"expected refusal {code}, got {caught.code}"
+        assert message in caught.message, f"{message!r} not in {caught.message!r}"
+    else:
+        raise AssertionError(f"expected refusal {code}, call succeeded")
+
+
+def assert_refusals(cases: Iterable[tuple[object, object]],
+                    exc: type[SeasonlineError] = InputError) -> None:
+    """Run a (code, call) refusal table; either tuple order is accepted
+    so tables written call-first need no transcription to share this."""
+    for first, second in cases:
+        code, call = ((first, second) if isinstance(first, str)
+                      else (second, first))
+        if not isinstance(code, str) or not callable(call):
+            raise AssertionError(f"malformed refusal case {(first, second)!r}")
+        with refused(code, exc):
+            call()
 
 
 _counter = 0
@@ -116,3 +146,21 @@ def make_fixture(repo: Repository, setup: dict[str, Any], **overrides: Any) -> d
     }
     args.update(overrides)
     return domain_scheduling.schedule_fixture(repo, **args)
+
+
+def record_result(repo: Repository, fixture: dict[str, Any], home_score: int,
+                  away_score: int, *, recorded_on: str = "2026-09-05",
+                  **overrides: Any) -> dict[str, Any]:
+    """Record a result for a fixture row with the shared actor/clock."""
+    return domain_results.record_result(
+        repo, int(fixture["id"]), home_score=home_score,
+        away_score=away_score, recorded_on=recorded_on, actor=ACTOR, at=AT,
+        **overrides)
+
+
+def eligibility_reasons(repo: Repository, player: dict[str, Any],
+                        team: dict[str, Any], on: str) -> list[str]:
+    """Eligibility blockers for player/team rows at an ISO date."""
+    return domain_eligibility.eligibility_reasons(
+        repo, player_id=int(player["id"]), team_id=int(team["id"]),
+        on=parse_date(on))
