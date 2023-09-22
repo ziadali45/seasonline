@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from seasonline.errors import InputError, RefusalError, require_reason, require_status
 from seasonline.repository import Repository, atomic
+from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -215,8 +216,7 @@ def card_totals(repo: Repository, *, season_id: int) -> list[Row]:
         "      ELSE 0 END) AS points"
         " FROM match_events e"
         " JOIN players p ON p.id = e.player_id"
-        " JOIN fixtures f ON f.id = e.fixture_id"
-        " JOIN divisions d ON d.id = f.division_id"
+        " JOIN fixtures f ON f.id = e.fixture_id" + FIXTURE_DIVISION_JOIN +
         " WHERE d.season_id = ? AND e.status != 'void'"
         " AND e.event_type IN ('yellow-card','red-card')"
         " GROUP BY p.id ORDER BY points DESC, p.full_name",

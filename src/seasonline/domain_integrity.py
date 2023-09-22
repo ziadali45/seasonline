@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from seasonline.repository import Repository
+from seasonline.sql_shapes import FIXTURE_TEAMS_JOIN, TEAM_DIVISION_JOIN
 
 
 @dataclass(frozen=True)
@@ -31,15 +32,13 @@ CHECKS: tuple[Check, ...] = (
           " WHERE status = 'approved' GROUP BY player_id, season_id"
           " HAVING COUNT(DISTINCT team_id) > 1)"),
     Check("roster-over-max", "teams approved beyond the division roster maximum",
-          "SELECT COUNT(*) FROM (SELECT t.id FROM teams t"
-          " JOIN divisions d ON d.id = t.division_id"
+          "SELECT COUNT(*) FROM (SELECT t.id FROM teams t" + TEAM_DIVISION_JOIN +
           " JOIN registrations r ON r.team_id = t.id AND r.status = 'approved'"
           " GROUP BY t.id, d.roster_max HAVING COUNT(*) > d.roster_max)"),
     Check("fixture-self-play", "fixtures where home and away team match",
           "SELECT COUNT(*) FROM fixtures WHERE home_team_id = away_team_id"),
     Check("fixture-cross-division", "fixtures naming teams outside the division",
-          "SELECT COUNT(*) FROM fixtures f"
-          " JOIN teams h ON h.id = f.home_team_id JOIN teams a ON a.id = f.away_team_id"
+          "SELECT COUNT(*) FROM fixtures f" + FIXTURE_TEAMS_JOIN +
           " WHERE h.division_id != f.division_id OR a.division_id != f.division_id"),
     Check("played-without-result", "played fixtures with no live result",
           "SELECT COUNT(*) FROM fixtures f WHERE f.status = 'played' AND NOT EXISTS"

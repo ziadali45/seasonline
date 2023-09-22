@@ -16,6 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from seasonline.repository import Repository, atomic
+from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN
 
 UNRECONCILED = (
     "sponsor.invoiced_cents (no invoice-to-sponsor link exists)",
@@ -63,12 +64,10 @@ RULES: tuple[DerivedRule, ...] = (
           "(SELECT COUNT(*) FROM teams t WHERE t.division_id = x.id"
           " AND t.status = 'active')"),
     _rule("season", "seasons", "fixtures_total",
-          "(SELECT COUNT(*) FROM fixtures f"
-          " JOIN divisions d ON d.id = f.division_id"
+          "(SELECT COUNT(*) FROM fixtures f" + FIXTURE_DIVISION_JOIN +
           " WHERE d.season_id = x.id)"),
     _rule("season", "seasons", "fixtures_played",
-          "(SELECT COUNT(*) FROM fixtures f"
-          " JOIN divisions d ON d.id = f.division_id"
+          "(SELECT COUNT(*) FROM fixtures f" + FIXTURE_DIVISION_JOIN +
           " WHERE d.season_id = x.id AND f.status = 'played')"),
     _rule("venue", "venues", "fixtures_hosted",
           "(SELECT COUNT(*) FROM fixtures f WHERE f.venue_id = x.id"

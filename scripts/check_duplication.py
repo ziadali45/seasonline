@@ -21,9 +21,9 @@ from pathlib import Path
 
 # Set at first measurement (round 1); ratchet down only, never raise.
 CEILINGS = {
-    "filtered_percent": 19.33,
-    "extra_lines": 1198,
-    "repeated_blocks": 1,
+    "filtered_percent": 10.0,
+    "extra_lines": 1160,
+    "repeated_blocks": 0,
     "near_duplicate_pairs": 0,
 }
 

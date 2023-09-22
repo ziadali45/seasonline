@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from seasonline.errors import InputError, RefusalError, require_reason
 from seasonline.repository import Repository, atomic
+from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, FIXTURE_TEAMS_JOIN
 from seasonline.store import Row
 from seasonline.timeutil import minutes_of, overlaps, parse_date, parse_time
 
@@ -52,7 +53,7 @@ def assignment_conflicts(
     same_day = repo.store.query(
         "SELECT a.fixture_id, f.kickoff_at, d.match_minutes, d.turnaround_minutes"
         " FROM official_assignments a JOIN fixtures f ON f.id = a.fixture_id"
-        " JOIN divisions d ON d.id = f.division_id"
+        + FIXTURE_DIVISION_JOIN +
         " WHERE a.official_id = ? AND f.scheduled_on = ?"
         " AND a.status IN ('offered','confirmed','completed') AND f.id != ?",
         (official_id, fixture["scheduled_on"], fixture_id),
@@ -136,8 +137,7 @@ def unassigned_fixtures(repo: Repository, *, division_id: int, as_of: str) -> li
     """Scheduled fixtures from as_of with no confirmed referee."""
     parse_date(as_of, field="as_of")
     return repo.store.query("SELECT f.id AS fixture_id, f.scheduled_on, f.kickoff_at,"
-        " h.name AS home_team, a.name AS away_team FROM fixtures f"
-        " JOIN teams h ON h.id = f.home_team_id JOIN teams a ON a.id = f.away_team_id"
+        " h.name AS home_team, a.name AS away_team FROM fixtures f" + FIXTURE_TEAMS_JOIN +
         " WHERE f.division_id = ? AND f.status IN ('scheduled','confirmed')"
         " AND f.scheduled_on >= ? AND NOT EXISTS ("
         "   SELECT 1 FROM official_assignments oa WHERE oa.fixture_id = f.id"
@@ -159,8 +159,7 @@ def official_statement(
         " COALESCE(SUM(a.fee_cents), 0) AS fees_cents,"
         " COALESCE(SUM(a.travel_km), 0) AS travel_km"
         " FROM official_assignments a"
-        " JOIN fixtures f ON f.id = a.fixture_id"
-        " JOIN divisions d ON d.id = f.division_id"
+        " JOIN fixtures f ON f.id = a.fixture_id" + FIXTURE_DIVISION_JOIN +
         " WHERE a.official_id = ? AND d.season_id = ?"
         " GROUP BY a.assignment_role, a.status"
         " ORDER BY a.assignment_role, a.status",
