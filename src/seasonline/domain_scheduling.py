@@ -13,6 +13,7 @@ from datetime import timedelta
 
 from seasonline.errors import InputError, RefusalError
 from seasonline.repository import Repository, atomic, json_ids
+from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN
 from seasonline.store import Row
 from seasonline.timeutil import minutes_of, overlaps, parse_date, parse_time
 
@@ -79,8 +80,7 @@ def fixture_conflicts(
             conflicts.append(f"{team['name']} is {team['status']}")
     same_day = repo.store.query(
         "SELECT f.id, f.kickoff_at, f.venue_id, f.pitch, f.home_team_id, f.away_team_id,"
-        " d.match_minutes, d.turnaround_minutes FROM fixtures f"
-        " JOIN divisions d ON d.id = f.division_id"
+        " d.match_minutes, d.turnaround_minutes FROM fixtures f" + FIXTURE_DIVISION_JOIN +
         " WHERE f.scheduled_on = ? AND f.status IN ('scheduled','confirmed','played')"
         " AND (? IS NULL OR f.id != ?)",
         (scheduled_on, exclude_fixture_id, exclude_fixture_id),

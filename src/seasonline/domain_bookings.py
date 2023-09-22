@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from seasonline.errors import InputError, RefusalError
 from seasonline.repository import Repository, atomic
+from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, FIXTURE_TEAMS_JOIN
 from seasonline.store import Row
 from seasonline.timeutil import minutes_of, overlaps, parse_date, parse_time
 
@@ -53,9 +54,7 @@ def booking_conflicts(
     fixtures = repo.store.query(
         "SELECT f.id, f.kickoff_at, d.match_minutes, d.turnaround_minutes,"
         " h.name AS home_team, a.name AS away_team FROM fixtures f"
-        " JOIN divisions d ON d.id = f.division_id"
-        " JOIN teams h ON h.id = f.home_team_id"
-        " JOIN teams a ON a.id = f.away_team_id"
+        + FIXTURE_DIVISION_JOIN + FIXTURE_TEAMS_JOIN +
         " WHERE f.venue_id = ? AND f.pitch = ? AND f.scheduled_on = ?"
         " AND f.status IN ('scheduled','confirmed','played')"
         " ORDER BY f.kickoff_at",

@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from seasonline.errors import InputError
 from seasonline.repository import Repository
+from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, TEAM_DIVISION_JOIN
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -50,8 +51,7 @@ _FIXTURE_TEAMS = (" FROM fixtures f JOIN teams h ON h.id = f.home_team_id"
                   " JOIN teams a ON a.id = f.away_team_id")
 _EVENT_SEASON = (" FROM match_events e JOIN players p ON p.id = e.player_id"
                  " JOIN teams t ON t.id = e.team_id"
-                 " JOIN fixtures f ON f.id = e.fixture_id"
-                 " JOIN divisions d ON d.id = f.division_id")
+                 " JOIN fixtures f ON f.id = e.fixture_id" + FIXTURE_DIVISION_JOIN)
 _OPEN_INVOICE = "status IN ('issued','part-paid','overdue')"
 
 
@@ -110,8 +110,7 @@ REPORTS: tuple[Report, ...] = (
     _r("roster-gaps", "Teams below roster minimum in a division",
        ("season_id", "division_id"),
        "SELECT t.name AS team, d.roster_min,"
-       " SUM(r.status = 'approved') AS approved FROM teams t"
-       " JOIN divisions d ON d.id = t.division_id"
+       " SUM(r.status = 'approved') AS approved FROM teams t" + TEAM_DIVISION_JOIN +
        " LEFT JOIN registrations r ON r.team_id = t.id AND r.season_id = ?"
        " WHERE t.division_id = ? AND t.status = 'active'"
        " GROUP BY t.id HAVING approved < d.roster_min ORDER BY t.name"),
