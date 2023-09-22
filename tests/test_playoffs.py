@@ -1,18 +1,16 @@
-import pytest
-
-from seasonline import domain_playoffs, domain_results, domain_scheduling
-from seasonline.errors import InputError, RefusalError
+from seasonline import domain_playoffs, domain_scheduling
+from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, league_setup
+from tests.factories import ACTOR, AT, league_setup, record_result, refused
 
 
 def test_seed_order_fold() -> None:
     assert domain_playoffs.seed_order(2) == [1, 2]
     assert domain_playoffs.seed_order(4) == [1, 4, 2, 3]
     assert domain_playoffs.seed_order(8) == [1, 8, 4, 5, 2, 7, 3, 6]
-    with pytest.raises(InputError):
+    with refused("bracket_size", InputError):
         domain_playoffs.seed_order(6)
-    with pytest.raises(InputError):
+    with refused("bracket_size", InputError):
         domain_playoffs.seed_order(1)
 
 
@@ -29,10 +27,7 @@ def _played_division(repo: Repository) -> dict:
     for fixture in fixtures:
         home = strength[int(fixture["home_team_id"])]
         away = strength[int(fixture["away_team_id"])]
-        domain_results.record_result(
-            repo, int(fixture["id"]), home_score=home, away_score=away,
-            recorded_on=str(fixture["scheduled_on"]), actor=ACTOR, at=AT,
-        )
+        record_result(repo, fixture, home, away, recorded_on=str(fixture["scheduled_on"]))
     return setup
 
 
@@ -65,21 +60,18 @@ def test_winner_advances_to_champion(repo: Repository) -> None:
     )
     alpha, beta = setup["teams"][0], setup["teams"][1]
     first = domain_playoffs.record_slot_winner(
-        repo, int(filled[0]["id"]), winner_team_id=int(alpha["id"]),
-        actor=ACTOR, at=AT,
+        repo, int(filled[0]["id"]), winner_team_id=int(alpha["id"]), actor=ACTOR, at=AT,
     )
     assert first["champion_team_id"] is None
     assert first["advanced_to"]["home_team_id"] == alpha["id"]
     second = domain_playoffs.record_slot_winner(
-        repo, int(filled[1]["id"]), winner_team_id=int(beta["id"]),
-        actor=ACTOR, at=AT,
+        repo, int(filled[1]["id"]), winner_team_id=int(beta["id"]), actor=ACTOR, at=AT,
     )
     final = second["advanced_to"]
     assert final["status"] == "seeded"
     assert final["away_team_id"] == beta["id"]
     outcome = domain_playoffs.record_slot_winner(
-        repo, int(final["id"]), winner_team_id=int(alpha["id"]),
-        actor=ACTOR, at=AT,
+        repo, int(final["id"]), winner_team_id=int(alpha["id"]), actor=ACTOR, at=AT,
     )
     assert outcome["champion_team_id"] == alpha["id"]
     assert repo.get("playoff-bracket", int(bracket["id"]))["status"] == "complete"
@@ -95,13 +87,11 @@ def test_slot_winner_refusals(repo: Repository) -> None:
         repo, int(bracket["id"]), as_of="2026-10-01", actor=ACTOR, at=AT
     )
     gamma = setup["teams"][2]
-    with pytest.raises(RefusalError) as caught:
+    with refused("slot_winner"):
         domain_playoffs.record_slot_winner(
-            repo, int(filled[0]["id"]), winner_team_id=int(gamma["id"]),
-            actor=ACTOR, at=AT,
+            repo, int(filled[0]["id"]), winner_team_id=int(gamma["id"]), actor=ACTOR, at=AT,
         )
-    assert caught.value.code == "slot_winner"
-    with pytest.raises(InputError):
+    with refused("bracket_size", InputError):
         domain_playoffs.create_bracket(
             repo, division_id=int(setup["division"]["id"]), name="Bad",
             seeds=6, actor=ACTOR, at=AT,

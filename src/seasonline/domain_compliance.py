@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from seasonline.errors import InputError, RefusalError
-from seasonline.repository import Repository
+from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -36,8 +36,7 @@ def document_status_on(expires_on: str | None, *, as_of: str,
 
 def refresh_documents(
     repo: Repository, *, as_of: str, actor: str, at: str,
-    warn_days: int = DEFAULT_WARN_DAYS,
-) -> dict[str, int]:
+    warn_days: int = DEFAULT_WARN_DAYS, ) -> dict[str, int]:
     """Sweep document statuses to their derived value at ``as_of``."""
     parse_date(as_of, field="as_of")
     if warn_days < 0:
@@ -64,43 +63,38 @@ def refresh_documents(
     return counts
 
 
+@atomic("record_clearance")
 def record_clearance(
     repo: Repository, *, player_id: int, cleared_on: str, expires_on: str,
     actor: str, at: str, provider: str = "", clearance_type: str = "full",
-    restrictions: str = "",
-) -> Row:
+    restrictions: str = "", ) -> Row:
     cleared = parse_date(cleared_on, field="cleared_on")
     expires = parse_date(expires_on, field="expires_on")
     if expires <= cleared:
-        raise InputError(
-            "clearance_window", "clearance must expire after it is issued"
+        raise InputError("clearance_window", "clearance must expire after it is issued"
         )
     if clearance_type == "restricted" and not restrictions.strip():
-        raise InputError(
-            "clearance_restrictions",
+        raise InputError("clearance_restrictions",
             "a restricted clearance must state its restrictions",
         )
-    with repo.store.transaction():
-        repo.get("player", player_id)
-        previous = repo.list_rows(
-            "medical-clearance", status="valid",
-            filters={"player_id": player_id},
+    repo.get("player", player_id)
+    previous = repo.list_rows(
+        "medical-clearance", status="valid",
+        filters={"player_id": player_id},
+    )
+    for old in previous:
+        repo.domain_transition(
+            "medical-clearance", int(old["id"]), "expired", actor, at,
+            reason="superseded by new clearance",
         )
-        for old in previous:
-            repo.domain_transition(
-                "medical-clearance", int(old["id"]), "expired", actor, at,
-                reason="superseded by new clearance",
-            )
-        return repo.create(
-            "medical-clearance",
-            {
-                "player_id": player_id, "cleared_on": cleared_on,
-                "expires_on": expires_on, "provider": provider or None,
-                "clearance_type": clearance_type,
-                "restrictions": restrictions or None,
-            },
-            actor=actor, at=at, status="valid",
-        )
+    return repo.create("medical-clearance",
+        { "player_id": player_id, "cleared_on": cleared_on,
+            "expires_on": expires_on, "provider": provider or None,
+            "clearance_type": clearance_type,
+            "restrictions": restrictions or None,
+        },
+        actor=actor, at=at, status="valid",
+    )
 
 
 def clearance_on(repo: Repository, player_id: int, *, on: str) -> Row | None:
@@ -119,8 +113,7 @@ def players_without_clearance(
 ) -> list[Row]:
     """Approved players in a season with no clearance covering ``as_of``."""
     parse_date(as_of, field="as_of")
-    return repo.store.query(
-        "SELECT p.id AS player_id, p.full_name, t.name AS team"
+    return repo.store.query("SELECT p.id AS player_id, p.full_name, t.name AS team"
         " FROM registrations r"
         " JOIN players p ON p.id = r.player_id"
         " JOIN teams t ON t.id = r.team_id"
@@ -134,18 +127,16 @@ def players_without_clearance(
     )
 
 
+@atomic("revoke_clearance")
 def revoke_clearance(
     repo: Repository, clearance_id: int, *, actor: str, at: str, reason: str
 ) -> Row:
     if not reason.strip():
         raise InputError("reason_required", "revoking needs a reason")
-    with repo.store.transaction():
-        clearance = repo.get("medical-clearance", clearance_id)
-        if clearance["status"] != "valid":
-            raise RefusalError(
-                "clearance_not_valid", f"clearance is {clearance['status']}"
-            )
-        return repo.domain_transition(
-            "medical-clearance", clearance_id, "revoked", actor, at,
-            reason=reason,
+    clearance = repo.get("medical-clearance", clearance_id)
+    if clearance["status"] != "valid":
+        raise RefusalError("clearance_not_valid", f"clearance is {clearance['status']}"
         )
+    return repo.domain_transition("medical-clearance", clearance_id, "revoked", actor, at,
+        reason=reason,
+    )

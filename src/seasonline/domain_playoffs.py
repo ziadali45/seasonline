@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from seasonline.domain_standings import standings
 from seasonline.errors import InputError, RefusalError, require_status
-from seasonline.repository import Repository
+from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 
 ROUND_NAMES = {2: "final", 4: "semi-final", 8: "quarter-final", 16: "round-of-16",
@@ -35,126 +35,121 @@ def seed_order(size: int) -> list[int]:
     return order
 
 
+@atomic("create_bracket")
 def create_bracket(
     repo: Repository, *, division_id: int, name: str, seeds: int,
-    actor: str, at: str, legs: int = 1,
-) -> Row:
+    actor: str, at: str, legs: int = 1, ) -> Row:
     seed_order(seeds)  # validates power of two
     if legs not in (1, 2):
         raise InputError("bracket_legs", "legs must be 1 or 2")
-    with repo.store.transaction():
-        bracket = repo.create(
-            "playoff-bracket",
-            {"division_id": division_id, "name": name, "seeds": seeds, "legs": legs},
-            actor=actor, at=at, status="draft",
-        )
-        size = seeds
-        while size >= 2:
-            round_name = ROUND_NAMES[size]
-            for slot in range(1, size // 2 + 1):
-                repo.create(
-                    "bracket-slot",
-                    {"bracket_id": int(bracket["id"]), "round_name": round_name,
-                     "slot_number": slot},
-                    actor=actor, at=at, status="empty",
-                )
-            size //= 2
-        repo.set_derived("playoff-bracket", int(bracket["id"]),
-                         {"slots_total": seeds - 1, "slots_filled": 0}, at=at)
-        return repo.get("playoff-bracket", int(bracket["id"]))
+    bracket = repo.create(
+        "playoff-bracket",
+        {"division_id": division_id, "name": name, "seeds": seeds, "legs": legs},
+        actor=actor, at=at, status="draft",
+    )
+    size = seeds
+    while size >= 2:
+        round_name = ROUND_NAMES[size]
+        for slot in range(1, size // 2 + 1):
+            repo.create(
+                "bracket-slot",
+                {"bracket_id": int(bracket["id"]), "round_name": round_name,
+                 "slot_number": slot},
+                actor=actor, at=at, status="empty",
+            )
+        size //= 2
+    repo.set_derived("playoff-bracket", int(bracket["id"]),
+                     {"slots_total": seeds - 1, "slots_filled": 0}, at=at)
+    return repo.get("playoff-bracket", int(bracket["id"]))
 
 
+@atomic("seed_bracket")
 def seed_bracket(
     repo: Repository, bracket_id: int, *, as_of: str, actor: str, at: str
 ) -> list[Row]:
     """Fill first-round slots from the live standings top ``seeds``."""
-    with repo.store.transaction():
-        bracket = repo.get("playoff-bracket", bracket_id)
-        require_status(bracket, ("draft",), "bracket_not_draft", "bracket")
-        table = standings(repo, int(bracket["division_id"]), as_of=as_of)
-        seeds = int(bracket["seeds"])
-        if len(table) < seeds:
-            raise RefusalError(
-                "bracket_teams",
-                f"division has {len(table)} teams, bracket needs {seeds}",
-            )
-        order = seed_order(seeds)
-        first_round = ROUND_NAMES[seeds]
-        slots = repo.store.query(
-            "SELECT * FROM bracket_slots WHERE bracket_id = ? AND round_name = ?"
-            " ORDER BY slot_number",
-            (bracket_id, first_round),
+    bracket = repo.get("playoff-bracket", bracket_id)
+    require_status(bracket, ("draft",), "bracket_not_draft", "bracket")
+    table = standings(repo, int(bracket["division_id"]), as_of=as_of)
+    seeds = int(bracket["seeds"])
+    if len(table) < seeds:
+        raise RefusalError("bracket_teams",
+            f"division has {len(table)} teams, bracket needs {seeds}",
         )
-        filled: list[Row] = []
-        for slot, home_seed, away_seed in zip(
-            slots, order[0::2], order[1::2], strict=True
-        ):
-            home_team = _team_id(table[home_seed - 1])
-            away_team = _team_id(table[away_seed - 1])
-            repo.update(
-                "bracket-slot", int(slot["id"]),
-                {"home_seed": home_seed, "away_seed": away_seed,
-                 "home_team_id": home_team, "away_team_id": away_team},
-                actor=actor, at=at,
-            )
-            filled.append(repo.domain_transition("bracket-slot", int(slot["id"]), "seeded",
-                actor, at))
-        repo.set_derived("playoff-bracket", bracket_id,
-                         {"slots_filled": len(filled)}, at=at)
-        repo.domain_transition("playoff-bracket", bracket_id, "seeded", actor, at)
-        return filled
+    order = seed_order(seeds)
+    first_round = ROUND_NAMES[seeds]
+    slots = repo.store.query(
+        "SELECT * FROM bracket_slots WHERE bracket_id = ? AND round_name = ?"
+        " ORDER BY slot_number",
+        (bracket_id, first_round),
+    )
+    filled: list[Row] = []
+    for slot, home_seed, away_seed in zip(
+        slots, order[0::2], order[1::2], strict=True
+    ):
+        home_team = _team_id(table[home_seed - 1])
+        away_team = _team_id(table[away_seed - 1])
+        repo.update(
+            "bracket-slot", int(slot["id"]),
+            {"home_seed": home_seed, "away_seed": away_seed,
+             "home_team_id": home_team, "away_team_id": away_team}, actor=actor, at=at,
+        )
+        filled.append(repo.domain_transition("bracket-slot", int(slot["id"]), "seeded",
+            actor, at))
+    repo.set_derived("playoff-bracket", bracket_id,
+                     {"slots_filled": len(filled)}, at=at)
+    repo.domain_transition("playoff-bracket", bracket_id, "seeded", actor, at)
+    return filled
 
 
+@atomic("record_slot_winner")
 def record_slot_winner(
     repo: Repository, slot_id: int, *, winner_team_id: int, actor: str, at: str
 ) -> dict[str, object]:
     """Decide a slot and advance the winner into the next round slot."""
-    with repo.store.transaction():
-        slot = repo.get("bracket-slot", slot_id)
-        require_status(slot, ("seeded", "scheduled"), "slot_not_decidable", "slot")
-        if winner_team_id not in (slot["home_team_id"], slot["away_team_id"]):
-            raise RefusalError("slot_winner", "winner is not playing this slot")
-        repo.update("bracket-slot", slot_id, {"winner_team_id": winner_team_id},
+    slot = repo.get("bracket-slot", slot_id)
+    require_status(slot, ("seeded", "scheduled"), "slot_not_decidable", "slot")
+    if winner_team_id not in (slot["home_team_id"], slot["away_team_id"]):
+        raise RefusalError("slot_winner", "winner is not playing this slot")
+    repo.update("bracket-slot", slot_id, {"winner_team_id": winner_team_id}, actor=actor, at=at)
+    decided = repo.domain_transition("bracket-slot", slot_id, "decided", actor, at)
+    bracket_id = int(slot["bracket_id"])
+    # Find the next smaller round from the slot's round size.
+    sizes = sorted(ROUND_NAMES, reverse=True)
+    current_size = next(s for s in sizes if ROUND_NAMES[s] == slot["round_name"])
+    advanced: Row | None = None
+    champion: int | None = None
+    if current_size == 2:
+        champion = winner_team_id
+        repo.domain_transition("playoff-bracket", bracket_id, "complete", actor, at)
+    else:
+        next_round = ROUND_NAMES[current_size // 2]
+        next_slot_number = (int(slot["slot_number"]) + 1) // 2
+        next_slot = repo.store.query_one(
+            "SELECT * FROM bracket_slots WHERE bracket_id = ? AND round_name = ?"
+            " AND slot_number = ?",
+            (bracket_id, next_round, next_slot_number),
+        )
+        if next_slot is None:
+            raise RefusalError("slot_next_missing", "next round slot does not exist")
+        side = "home_team_id" if int(slot["slot_number"]) % 2 == 1 else "away_team_id"
+        repo.update("bracket-slot", int(next_slot["id"]), {side: winner_team_id},
                     actor=actor, at=at)
-        decided = repo.domain_transition("bracket-slot", slot_id, "decided", actor, at)
-        bracket_id = int(slot["bracket_id"])
-        # Find the next smaller round from the slot's round size.
-        sizes = sorted(ROUND_NAMES, reverse=True)
-        current_size = next(s for s in sizes if ROUND_NAMES[s] == slot["round_name"])
-        advanced: Row | None = None
-        champion: int | None = None
-        if current_size == 2:
-            champion = winner_team_id
-            repo.domain_transition("playoff-bracket", bracket_id, "complete", actor, at)
-        else:
-            next_round = ROUND_NAMES[current_size // 2]
-            next_slot_number = (int(slot["slot_number"]) + 1) // 2
-            next_slot = repo.store.query_one(
-                "SELECT * FROM bracket_slots WHERE bracket_id = ? AND round_name = ?"
-                " AND slot_number = ?",
-                (bracket_id, next_round, next_slot_number),
-            )
-            if next_slot is None:
-                raise RefusalError("slot_next_missing", "next round slot does not exist")
-            side = "home_team_id" if int(slot["slot_number"]) % 2 == 1 else "away_team_id"
-            repo.update("bracket-slot", int(next_slot["id"]), {side: winner_team_id},
-                        actor=actor, at=at)
-            fresh = repo.get("bracket-slot", int(next_slot["id"]))
-            if fresh["home_team_id"] and fresh["away_team_id"] \
-                    and fresh["status"] == "empty":
-                fresh = repo.domain_transition("bracket-slot", int(next_slot["id"]), "seeded",
-                    actor, at)
-            advanced = fresh
-            bracket = repo.get("playoff-bracket", bracket_id)
-            if bracket["status"] == "seeded":
-                repo.domain_transition("playoff-bracket", bracket_id, "active", actor, at)
-        return {"slot": decided, "advanced_to": advanced, "champion_team_id": champion}
+        fresh = repo.get("bracket-slot", int(next_slot["id"]))
+        if fresh["home_team_id"] and fresh["away_team_id"] \
+                and fresh["status"] == "empty":
+            fresh = repo.domain_transition("bracket-slot", int(next_slot["id"]), "seeded",
+                actor, at)
+        advanced = fresh
+        bracket = repo.get("playoff-bracket", bracket_id)
+        if bracket["status"] == "seeded":
+            repo.domain_transition("playoff-bracket", bracket_id, "active", actor, at)
+    return {"slot": decided, "advanced_to": advanced, "champion_team_id": champion}
 
 
 def bracket_view(repo: Repository, bracket_id: int) -> list[Row]:
     repo.get("playoff-bracket", bracket_id)
-    return repo.store.query(
-        "SELECT s.round_name, s.slot_number, s.status,"
+    return repo.store.query("SELECT s.round_name, s.slot_number, s.status,"
         " h.name AS home_team, a.name AS away_team, w.name AS winner"
         " FROM bracket_slots s"
         " LEFT JOIN teams h ON h.id = s.home_team_id"

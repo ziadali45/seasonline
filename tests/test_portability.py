@@ -2,17 +2,14 @@ import os
 import stat
 from pathlib import Path
 
-import pytest
-
-from seasonline import portability, seed
+from seasonline import portability
 from seasonline.errors import InputError, StorageError
 from seasonline.repository import Repository
 from seasonline.store import Store
-from tests.factories import ACTOR, AT
+from tests.factories import ACTOR, AT, refused
 
 
-def test_export_import_round_trip(repo: Repository, tmp_path: Path) -> None:
-    seed.seed_demo(repo, actor=ACTOR, at=AT)
+def test_export_import_round_trip(repo: Repository, tmp_path: Path, demo: dict) -> None:
     bundle_path = tmp_path / "bundle.json"
     written = portability.write_bundle(
         repo, bundle_path, exported_at="2026-09-30T00:00:00Z"
@@ -38,8 +35,7 @@ def test_export_import_round_trip(repo: Repository, tmp_path: Path) -> None:
         target_store.close()
 
 
-def test_import_partial_failure_reported(repo: Repository, tmp_path: Path) -> None:
-    seed.seed_demo(repo, actor=ACTOR, at=AT)
+def test_import_partial_failure_reported(repo: Repository, tmp_path: Path, demo: dict) -> None:
     bundle = portability.export_bundle(repo, exported_at=AT)
     bundle["tables"]["team"].append({
         "id": 99, "division_id": 4242, "name": "Ghost Town",
@@ -58,23 +54,17 @@ def test_import_partial_failure_reported(repo: Repository, tmp_path: Path) -> No
 
 
 def test_import_refuses_bad_bundle(repo: Repository, tmp_path: Path) -> None:
-    with pytest.raises(InputError) as caught:
+    with refused("bundle_format", InputError):
         portability.import_bundle(repo, {"format": "other/9"}, actor=ACTOR, at=AT)
-    assert caught.value.code == "bundle_format"
-    with pytest.raises(InputError) as caught:
+    with refused("bundle_missing", InputError):
         portability.read_bundle(tmp_path / "missing.json")
-    assert caught.value.code == "bundle_missing"
     bad = tmp_path / "bad.json"
     bad.write_text("{not json", encoding="utf-8")
-    with pytest.raises(InputError) as caught:
+    with refused("bundle_json", InputError):
         portability.read_bundle(bad)
-    assert caught.value.code == "bundle_json"
 
 
-def test_backup_verify_restore(
-    repo: Repository, store: Store, tmp_path: Path
-) -> None:
-    seed.seed_demo(repo, actor=ACTOR, at=AT)
+def test_backup_verify_restore(repo: Repository, store: Store, tmp_path: Path, demo: dict,) -> None:
     backup = tmp_path / "backup.db"
     outcome = portability.backup_database(store, backup)
     assert outcome["audit_ok"] is True
@@ -92,9 +82,8 @@ def test_backup_verify_restore(
 
 
 def test_restore_refuses_broken_audit(
-    repo: Repository, store: Store, tmp_path: Path
-) -> None:
-    seed.seed_demo(repo, actor=ACTOR, at=AT)
+    repo: Repository, store: Store, tmp_path: Path,
+    demo: dict,) -> None:
     backup = tmp_path / "tampered.db"
     portability.backup_database(store, backup)
     tamper = Store.open(backup)
@@ -104,7 +93,6 @@ def test_restore_refuses_broken_audit(
         tamper.close()
     verified = portability.verify_backup(backup)
     assert verified["audit_ok"] is False
-    with pytest.raises(StorageError) as caught:
+    with refused("backup_audit_broken", StorageError):
         portability.restore_database(backup, tmp_path / "live.db")
-    assert caught.value.code == "backup_audit_broken"
     assert not (tmp_path / "live.db").exists()

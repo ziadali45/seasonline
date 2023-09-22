@@ -12,8 +12,10 @@ import pytest
 # by the runner, and this keeps any stray temp use inside the repo sandbox.
 os.environ.setdefault("SEASONLINE_LOG_LEVEL", "warning")
 
+from seasonline import seed
 from seasonline.repository import Repository
 from seasonline.store import Store
+from tests.factories import ACTOR, AT, league_setup, make_fixture
 
 
 @pytest.fixture()
@@ -39,6 +41,16 @@ def repo(store: Store) -> Repository:
 def setup(repo: Repository) -> dict:
     """Default Alpha/Beta league setup; tests needing other teams build
     their own via factories.league_setup with explicit names."""
-    from tests.factories import league_setup
-
     return league_setup(repo)
+
+
+@pytest.fixture()
+def fixture(repo: Repository, setup: dict) -> dict:
+    """Alpha v Beta at the setup venue, 2026-09-05 15:00 (factories shape)."""
+    return make_fixture(repo, setup)
+
+
+@pytest.fixture()
+def demo(repo: Repository) -> dict:
+    """The deterministic demo seed, applied once per test."""
+    return seed.seed_demo(repo, actor=ACTOR, at=AT)

@@ -131,8 +131,7 @@ def declare(
     transitions: dict[str, tuple[str, ...]] | None = None,
     domain_managed: bool = False,
     unique: tuple[tuple[str, ...], ...] = (),
-    label_field: str = "name",
-) -> Entity:
+    label_field: str = "name", ) -> Entity:
     """Declare and register one entity; the specs_* tables use only this."""
     return register(Entity(
         name=name, fields=fields, statuses=statuses,
@@ -170,8 +169,7 @@ def dependency_order() -> tuple[Entity, ...]:
     remaining = {
         name: {field.ref for field in item.fields
                if field.kind == "ref" and field.ref != name}
-        for name, item in entities.items()
-    }
+        for name, item in entities.items()}
     ordered: list[Entity] = []
     placed: set[str] = set()
     while remaining:
@@ -179,8 +177,7 @@ def dependency_order() -> tuple[Entity, ...]:
             name for name, deps in remaining.items() if deps <= placed
         )
         if not ready:
-            raise ValueError(
-                f"entity ref cycle among: {', '.join(sorted(remaining))}"
+            raise ValueError(f"entity ref cycle among: {', '.join(sorted(remaining))}"
             )
         for name in ready:
             ordered.append(entities[name])

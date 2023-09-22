@@ -1,5 +1,3 @@
-import pytest
-
 from seasonline.errors import (
     InputError,
     RefusalError,
@@ -9,6 +7,7 @@ from seasonline.errors import (
     require_input,
     require_reason,
 )
+from tests.factories import refused
 
 
 def test_exit_codes() -> None:
@@ -21,9 +20,9 @@ def test_exit_codes() -> None:
 def test_require_helpers() -> None:
     require(True, "c", "m")
     require_input(True, "c", "m")
-    with pytest.raises(RefusalError):
+    with refused("c"):
         require(False, "c", "m")
-    with pytest.raises(InputError):
+    with refused("c", InputError):
         require_input(False, "c", "m")
 
 
@@ -31,9 +30,9 @@ def test_reason_and_actor_must_be_non_blank() -> None:
     assert require_reason("  late tackle  ") == "late tackle"
     assert require_actor(" secretary ") == "secretary"
     for bad in (None, "", "   "):
-        with pytest.raises(InputError):
+        with refused("reason_required", InputError):
             require_reason(bad)
-        with pytest.raises(InputError):
+        with refused("actor_required", InputError):
             require_actor(bad)
 
 
@@ -42,8 +41,5 @@ def test_require_status_names_actual_status() -> None:
 
     require_status({"status": "open"}, ("open", "in-progress"),
                    "task_not_open", "task")
-    with pytest.raises(RefusalError) as caught:
+    with refused("task_not_open", message="task is done"):
         require_status({"status": "done"}, ("open",), "task_not_open", "task")
-    assert caught.value.code == "task_not_open"
-    assert caught.value.message == "task is done"
-    assert caught.value.exit_code == 1

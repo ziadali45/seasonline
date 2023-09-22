@@ -31,8 +31,7 @@ class Report:
         bind = self.bind or self.params
         object.__setattr__(self, "bind", bind)
         if len(bind) != self.sql.count("?"):
-            raise ValueError(
-                f"report {self.name}: {len(bind)} binds for "
+            raise ValueError(f"report {self.name}: {len(bind)} binds for "
                 f"{self.sql.count('?')} placeholders"
             )
         if not set(bind) <= set(self.params):
@@ -45,21 +44,29 @@ def _r(name: str, description: str, params: tuple[str, ...], sql: str,
                   sql=sql, bind=bind)
 
 
+# Shared SQL shapes: one home per join pattern so a schema rename touches
+# one line, and report rows stay readable as SELECT + shape + filter.
+_FIXTURE_TEAMS = (" FROM fixtures f JOIN teams h ON h.id = f.home_team_id"
+                  " JOIN teams a ON a.id = f.away_team_id")
+_EVENT_SEASON = (" FROM match_events e JOIN players p ON p.id = e.player_id"
+                 " JOIN teams t ON t.id = e.team_id"
+                 " JOIN fixtures f ON f.id = e.fixture_id"
+                 " JOIN divisions d ON d.id = f.division_id")
+_OPEN_INVOICE = "status IN ('issued','part-paid','overdue')"
+
+
 REPORTS: tuple[Report, ...] = (
     _r("fixtures-by-round", "Fixtures in a division by round and date",
        ("division_id",),
        "SELECT f.round_number, f.scheduled_on, f.kickoff_at, f.status,"
        " h.name AS home_team, a.name AS away_team, f.home_score, f.away_score"
-       " FROM fixtures f JOIN teams h ON h.id = f.home_team_id"
-       " JOIN teams a ON a.id = f.away_team_id WHERE f.division_id = ?"
+       + _FIXTURE_TEAMS + " WHERE f.division_id = ?"
        " ORDER BY f.round_number, f.scheduled_on, f.kickoff_at"),
     _r("upcoming-fixtures", "Scheduled fixtures from a date in a division",
        ("division_id", "as_of"),
        "SELECT f.id AS fixture_id, f.scheduled_on, f.kickoff_at,"
        " h.name AS home_team, a.name AS away_team, v.name AS venue"
-       " FROM fixtures f JOIN teams h ON h.id = f.home_team_id"
-       " JOIN teams a ON a.id = f.away_team_id"
-       " LEFT JOIN venues v ON v.id = f.venue_id"
+       + _FIXTURE_TEAMS + " LEFT JOIN venues v ON v.id = f.venue_id"
        " WHERE f.division_id = ? AND f.scheduled_on >= ?"
        " AND f.status IN ('scheduled','confirmed')"
        " ORDER BY f.scheduled_on, f.kickoff_at"),
@@ -68,32 +75,24 @@ REPORTS: tuple[Report, ...] = (
        "SELECT f.scheduled_on, h.name AS home_team, a.name AS away_team,"
        " r.home_score, r.away_score, r.attendance, r.status AS result_status"
        " FROM results r JOIN fixtures f ON f.id = r.fixture_id"
-       " JOIN teams h ON h.id = f.home_team_id JOIN teams a ON a.id = f.away_team_id"
+       " JOIN teams h ON h.id = f.home_team_id"
+       " JOIN teams a ON a.id = f.away_team_id"
        " WHERE f.division_id = ? AND f.scheduled_on <= ? AND r.status != 'void'"
        " ORDER BY f.scheduled_on DESC, f.id DESC"),
-    _r("top-scorers", "Goals by player in a season",
-       ("season_id",),
-       "SELECT p.full_name, t.name AS team, COUNT(*) AS goals FROM match_events e"
-       " JOIN players p ON p.id = e.player_id JOIN teams t ON t.id = e.team_id"
-       " JOIN fixtures f ON f.id = e.fixture_id"
-       " JOIN divisions d ON d.id = f.division_id"
+    _r("top-scorers", "Goals by player in a season", ("season_id",),
+       "SELECT p.full_name, t.name AS team, COUNT(*) AS goals" + _EVENT_SEASON +
        " WHERE d.season_id = ? AND e.event_type IN ('goal','penalty')"
        " AND e.status != 'void' GROUP BY p.id ORDER BY goals DESC, p.full_name"),
-    _r("discipline-table", "Card points by player in a season",
-       ("season_id",),
+    _r("discipline-table", "Card points by player in a season", ("season_id",),
        "SELECT p.full_name, t.name AS team,"
        " SUM(e.event_type = 'yellow-card') AS yellows,"
        " SUM(e.event_type = 'red-card') AS reds,"
        " SUM(CASE e.event_type WHEN 'yellow-card' THEN 1 WHEN 'red-card' THEN 3"
-       " ELSE 0 END) AS points FROM match_events e"
-       " JOIN players p ON p.id = e.player_id JOIN teams t ON t.id = e.team_id"
-       " JOIN fixtures f ON f.id = e.fixture_id"
-       " JOIN divisions d ON d.id = f.division_id"
+       " ELSE 0 END) AS points" + _EVENT_SEASON +
        " WHERE d.season_id = ? AND e.status != 'void'"
        " AND e.event_type IN ('yellow-card','red-card')"
        " GROUP BY p.id ORDER BY points DESC, p.full_name"),
-    _r("active-suspensions", "Suspensions active on a date",
-       ("as_of",),
+    _r("active-suspensions", "Suspensions active on a date", ("as_of",),
        "SELECT p.full_name, s.starts_on, s.ends_on, s.matches_banned,"
        " s.matches_served, s.reason FROM suspensions s"
        " JOIN players p ON p.id = s.player_id"
@@ -105,8 +104,7 @@ REPORTS: tuple[Report, ...] = (
        " r.registered_on FROM registrations r JOIN players p ON p.id = r.player_id"
        " WHERE r.team_id = ? AND r.season_id = ? AND r.status = 'approved'"
        " ORDER BY r.shirt_number IS NULL, r.shirt_number, p.full_name"),
-    _r("registration-pipeline", "Registrations by status in a season",
-       ("season_id",),
+    _r("registration-pipeline", "Registrations by status in a season", ("season_id",),
        "SELECT status, COUNT(*) AS registrations FROM registrations"
        " WHERE season_id = ? GROUP BY status ORDER BY status"),
     _r("roster-gaps", "Teams below roster minimum in a division",
@@ -117,15 +115,13 @@ REPORTS: tuple[Report, ...] = (
        " LEFT JOIN registrations r ON r.team_id = t.id AND r.season_id = ?"
        " WHERE t.division_id = ? AND t.status = 'active'"
        " GROUP BY t.id HAVING approved < d.roster_min ORDER BY t.name"),
-    _r("venue-utilisation", "Fixtures hosted per venue in a season",
-       ("season_id",),
+    _r("venue-utilisation", "Fixtures hosted per venue in a season", ("season_id",),
        "SELECT v.name AS venue, v.city, COUNT(f.id) AS fixtures,"
        " SUM(f.status = 'played') AS played FROM venues v"
        " LEFT JOIN fixtures f ON f.venue_id = v.id"
        " LEFT JOIN divisions d ON d.id = f.division_id AND d.season_id = ?"
        " GROUP BY v.id ORDER BY fixtures DESC, v.name"),
-    _r("official-workload", "Assignments and fees per official",
-       ("as_of",),
+    _r("official-workload", "Assignments and fees per official", ("as_of",),
        "SELECT o.full_name, o.role,"
        " SUM(a.status = 'completed') AS completed,"
        " SUM(a.status IN ('offered','confirmed')) AS upcoming,"
@@ -136,42 +132,37 @@ REPORTS: tuple[Report, ...] = (
     _r("unassigned-referees", "Fixtures from a date with no referee assigned",
        ("division_id", "as_of"),
        "SELECT f.id AS fixture_id, f.scheduled_on, f.kickoff_at,"
-       " h.name AS home_team, a.name AS away_team FROM fixtures f"
-       " JOIN teams h ON h.id = f.home_team_id JOIN teams a ON a.id = f.away_team_id"
+       " h.name AS home_team, a.name AS away_team" + _FIXTURE_TEAMS +
        " WHERE f.division_id = ? AND f.scheduled_on >= ?"
        " AND f.status IN ('scheduled','confirmed') AND NOT EXISTS ("
        " SELECT 1 FROM official_assignments oa WHERE oa.fixture_id = f.id"
        " AND oa.assignment_role = 'referee'"
        " AND oa.status IN ('offered','confirmed'))"
        " ORDER BY f.scheduled_on, f.kickoff_at"),
-    _r("arrears-by-team", "Open overdue balances grouped by team",
-       ("as_of",),
+    _r("arrears-by-team", "Open overdue balances grouped by team", ("as_of",),
        "SELECT t.name AS team, COUNT(i.id) AS invoices,"
        " SUM(i.balance_cents) AS balance_cents, MIN(i.due_on) AS oldest_due"
        " FROM invoices i JOIN teams t ON t.id = i.team_id"
-       " WHERE i.status IN ('issued','part-paid','overdue')"
+       " WHERE i." + _OPEN_INVOICE +
        " AND i.balance_cents > 0 AND i.due_on < ?"
        " GROUP BY t.id ORDER BY balance_cents DESC"),
-    _r("invoice-aging", "Open balances by age band on a date",
-       ("as_of",),
+    _r("invoice-aging", "Open balances by age band on a date", ("as_of",),
        "SELECT CASE WHEN julianday(?) - julianday(due_on) <= 0 THEN 'current'"
        " WHEN julianday(?) - julianday(due_on) <= 30 THEN '1-30'"
        " WHEN julianday(?) - julianday(due_on) <= 60 THEN '31-60'"
        " WHEN julianday(?) - julianday(due_on) <= 90 THEN '61-90'"
        " ELSE '90+' END AS band, COUNT(*) AS invoices,"
        " SUM(balance_cents) AS balance_cents FROM invoices"
-       " WHERE status IN ('issued','part-paid','overdue') AND balance_cents > 0"
+       " WHERE " + _OPEN_INVOICE + " AND balance_cents > 0"
        " GROUP BY band ORDER BY MIN(due_on)",
        bind=("as_of", "as_of", "as_of", "as_of")),
-    _r("payments-by-method", "Payments received by method in a season",
-       ("season_id",),
+    _r("payments-by-method", "Payments received by method in a season", ("season_id",),
        "SELECT p.method, COUNT(*) AS payments, SUM(p.amount_cents) AS amount_cents,"
        " SUM(p.unallocated_cents) AS unallocated_cents FROM payments p"
        " JOIN invoices i ON i.id = p.invoice_id"
        " WHERE i.season_id = ? AND p.status != 'reversed'"
        " GROUP BY p.method ORDER BY amount_cents DESC"),
-    _r("fee-collection", "Fee schedule collection progress",
-       ("season_id",),
+    _r("fee-collection", "Fee schedule collection progress", ("season_id",),
        "SELECT s.name AS schedule, COUNT(i.id) AS invoices,"
        " SUM(i.total_cents) AS billed_cents, SUM(i.paid_cents) AS paid_cents,"
        " SUM(i.balance_cents) AS balance_cents FROM fee_schedules s"
@@ -181,12 +172,10 @@ REPORTS: tuple[Report, ...] = (
        ("division_id",),
        "SELECT f.id AS fixture_id, f.scheduled_on, f.originally_on, f.status,"
        " f.postponed_reason, h.name AS home_team, a.name AS away_team"
-       " FROM fixtures f JOIN teams h ON h.id = f.home_team_id"
-       " JOIN teams a ON a.id = f.away_team_id"
-       " WHERE f.division_id = ? AND f.status IN ('postponed','abandoned')"
+       + _FIXTURE_TEAMS
+       + " WHERE f.division_id = ? AND f.status IN ('postponed','abandoned')"
        " ORDER BY f.scheduled_on"),
-    _r("attendance", "Attendance by team at home fixtures in a season",
-       ("season_id",),
+    _r("attendance", "Attendance by team at home fixtures in a season", ("season_id",),
        "SELECT t.name AS team, COUNT(r.id) AS home_fixtures,"
        " SUM(r.attendance) AS total_attendance,"
        " CAST(AVG(r.attendance) AS INTEGER) AS average_attendance"
@@ -204,8 +193,7 @@ REPORTS: tuple[Report, ...] = (
        " JOIN results r ON r.fixture_id = f.id AND r.status != 'void'"
        " WHERE t.division_id = ? GROUP BY t.id"
        " ORDER BY clean_sheets DESC, t.name"),
-    _r("expiring-documents", "Documents expiring on or before a date",
-       ("as_of",),
+    _r("expiring-documents", "Documents expiring on or before a date", ("as_of",),
        "SELECT owner_type, owner_id, title, document_type, expires_on, status"
        " FROM documents WHERE expires_on IS NOT NULL AND expires_on <= ?"
        " AND status IN ('valid','expiring') ORDER BY expires_on, title"),
@@ -214,13 +202,11 @@ REPORTS: tuple[Report, ...] = (
        "SELECT team_name, contact_name, joined_on, status, offer_expires_on"
        " FROM waitlist_entries WHERE division_id = ?"
        " AND status IN ('waiting','offered') ORDER BY joined_on, id"),
-    _r("open-tasks", "Open tasks due on or before a date",
-       ("as_of",),
+    _r("open-tasks", "Open tasks due on or before a date", ("as_of",),
        "SELECT title, due_on, assignee, priority FROM tasks"
        " WHERE status IN ('open','in-progress') AND due_on IS NOT NULL AND due_on <= ?"
        " ORDER BY due_on, priority"),
-    _r("season-summary", "Season headline counts",
-       ("season_id",),
+    _r("season-summary", "Season headline counts", ("season_id",),
        "SELECT"
        " (SELECT COUNT(*) FROM divisions WHERE season_id = ?) AS divisions,"
        " (SELECT COUNT(*) FROM teams t JOIN divisions d ON d.id = t.division_id"
@@ -230,7 +216,7 @@ REPORTS: tuple[Report, ...] = (
        " (SELECT COUNT(*) FROM fixtures f JOIN divisions d ON d.id = f.division_id"
        "   WHERE d.season_id = ? AND f.status = 'played') AS fixtures_played,"
        " (SELECT COALESCE(SUM(balance_cents),0) FROM invoices"
-       "   WHERE season_id = ? AND status IN ('issued','part-paid','overdue'))"
+       "   WHERE season_id = ? AND " + _OPEN_INVOICE + ")"
        "   AS open_balance_cents",
        bind=("season_id",) * 5),
 )

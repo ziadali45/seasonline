@@ -1,19 +1,12 @@
-import pytest
-
-from seasonline import reports, seed
+from seasonline import reports
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT
+from tests.factories import refused
 
 PARAMS = {"as_of": "2026-09-30", "division_id": 1, "season_id": 1, "team_id": 1}
 
 
-def _seeded(repo: Repository) -> dict:
-    return seed.seed_demo(repo, actor=ACTOR, at=AT)
-
-
-def test_every_report_runs_on_seeded_demo(repo: Repository) -> None:
-    _seeded(repo)
+def test_every_report_runs_on_seeded_demo(repo: Repository, demo: dict) -> None:
     assert len(reports.REPORTS) == 23
     for report in reports.REPORTS:
         params = {name: PARAMS[name] for name in report.params}
@@ -21,8 +14,7 @@ def test_every_report_runs_on_seeded_demo(repo: Repository) -> None:
         assert isinstance(rows, list), report.name
 
 
-def test_fixtures_and_results_exact_rows(repo: Repository) -> None:
-    _seeded(repo)
+def test_fixtures_and_results_exact_rows(repo: Repository, demo: dict) -> None:
     fixtures = reports.run_report(
         repo, "fixtures-by-round", {"division_id": 1}
     )
@@ -38,8 +30,7 @@ def test_fixtures_and_results_exact_rows(repo: Repository) -> None:
     assert ("Eastvale Rovers", 2, 1) in scores
 
 
-def test_fee_collection_exact_totals(repo: Repository) -> None:
-    _seeded(repo)
+def test_fee_collection_exact_totals(repo: Repository, demo: dict) -> None:
     rows = reports.run_report(repo, "fee-collection", {"season_id": 1})
     assert len(rows) == 1
     row = rows[0]
@@ -48,20 +39,16 @@ def test_fee_collection_exact_totals(repo: Repository) -> None:
     assert row["paid_cents"] == 0
 
 
-def test_report_param_refusals(repo: Repository) -> None:
-    _seeded(repo)
-    with pytest.raises(InputError) as caught:
+def test_report_param_refusals(repo: Repository, demo: dict) -> None:
+    with refused("report_unknown", InputError):
         reports.run_report(repo, "no-such-report", {})
-    assert caught.value.code == "report_unknown"
-    with pytest.raises(InputError) as caught:
+    with refused("report_param_missing", InputError):
         reports.run_report(repo, "fixtures-by-round", {})
-    assert caught.value.code == "report_param_missing"
-    with pytest.raises(InputError) as caught:
+    with refused("report_param_unknown", InputError):
         reports.run_report(
             repo, "fixtures-by-round", {"division_id": 1, "bogus": 2}
         )
-    assert caught.value.code == "report_param_unknown"
-    with pytest.raises(InputError):
+    with refused("date_format", InputError):
         reports.run_report(
             repo, "upcoming-fixtures",
             {"division_id": 1, "as_of": "30/09/2026"},

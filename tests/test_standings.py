@@ -1,7 +1,6 @@
-import pytest
 
 from seasonline.domain_standings import Scoring, compute_table
-from seasonline.errors import RefusalError
+from tests.factories import refused
 
 TEAMS = [(1, "Alpha"), (2, "Beta"), (3, "Gamma"), (4, "Delta")]
 
@@ -58,7 +57,7 @@ def test_custom_scoring_and_unknown_team() -> None:
         TEAMS, [(1, 2, 1, 0), (3, 4, 2, 2)], scoring=Scoring(win=2, draw=1)
     )
     assert table[0].points == 2
-    with pytest.raises(RefusalError, match="outside division"):
+    with refused("standings_team_outside_division", message="outside division"):
         compute_table(TEAMS, [(1, 99, 1, 0)])
 
 
@@ -80,8 +79,7 @@ def test_season_outcomes_provisional_then_complete() -> None:
         setup = league_setup(repo, ("Alpha", "Beta", "Gamma", "Delta"))
         repo.update(
             "division", int(setup["division"]["id"]),
-            {"promotion_places": 1, "relegation_places": 1},
-            actor=ACTOR, at=AT,
+            {"promotion_places": 1, "relegation_places": 1}, actor=ACTOR, at=AT,
         )
         fixtures = domain_scheduling.generate_round_robin(
             repo, division_id=int(setup["division"]["id"]),
@@ -101,8 +99,7 @@ def test_season_outcomes_provisional_then_complete() -> None:
                 repo, int(fixture["id"]),
                 home_score=strength[int(fixture["home_team_id"])],
                 away_score=strength[int(fixture["away_team_id"])],
-                recorded_on=str(fixture["scheduled_on"]),
-                actor=ACTOR, at=AT,
+                recorded_on=str(fixture["scheduled_on"]), actor=ACTOR, at=AT,
             )
         outcomes = domain_standings.season_outcomes(
             repo, int(setup["division"]["id"]), as_of="2026-10-01"

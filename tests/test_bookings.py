@@ -1,9 +1,8 @@
-import pytest
 
 from seasonline import domain_bookings
-from seasonline.errors import InputError, RefusalError
+from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, make_fixture
+from tests.factories import ACTOR, AT, make_fixture, refused
 
 
 def _request(repo: Repository, setup: dict, **overrides: object) -> dict:
@@ -37,12 +36,10 @@ def test_confirmed_booking_blocks_overlap_only(repo: Repository, setup: dict) ->
     # A merely requested booking does not block a second request.
     second = _request(repo, setup, starts_at="11:00", ends_at="13:00")
     domain_bookings.confirm_booking(repo, int(first["id"]), actor=ACTOR, at=AT)
-    with pytest.raises(RefusalError) as caught:
+    with refused("booking_conflict", message="booked 10:00-12:00"):
         domain_bookings.confirm_booking(
             repo, int(second["id"]), actor=ACTOR, at=AT
         )
-    assert caught.value.code == "booking_conflict"
-    assert "booked 10:00-12:00" in caught.value.message
     # Adjacent window on the same pitch and same window on pitch 2 are free.
     assert _request(repo, setup, starts_at="12:00", ends_at="13:00")
     assert _request(repo, setup, pitch=2)
@@ -66,9 +63,8 @@ def test_fixture_blocks_booking_window(repo: Repository, setup: dict) -> None:
 
 
 def test_booking_input_refusals(repo: Repository, setup: dict) -> None:
-    with pytest.raises(InputError) as caught:
+    with refused("booking_window", InputError):
         _request(repo, setup, starts_at="12:00", ends_at="12:00")
-    assert caught.value.code == "booking_window"
     conflicts = domain_bookings.booking_conflicts(
         repo, venue_id=int(setup["venue"]["id"]), pitch=9,
         booked_on="2026-09-06", starts_at="10:00", ends_at="12:00",

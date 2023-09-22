@@ -40,9 +40,14 @@ back. `fixture schedule` places one fixture with the same conflict checks;
 Venue pitch reservations use `booking request` / `booking confirm`;
 confirmation re-checks against fixtures and confirmed bookings.
 
-Before matchday, `fixture readiness` lists blockers (venue, confirmed
+Before matchday, `fixture readiness` lists hard blockers (venue, confirmed
 referee, roster minimums, suspensions) and `fixture confirm` refuses until
-the list is empty. Officials are assigned with `assignment assign` —
+the list is empty. The same report carries a wider checklist score out of
+100 that also weighs medical clearances, issued kit and sent
+communications, with severity-ordered scored blockers and minutes to
+kickoff; the score is advisory and never widens or narrows the hard gate.
+Assessing after kickoff returns a null score with the reason, not a
+clamped one. Officials are assigned with `assignment assign` —
 affiliation, qualification level, role-taken and double-booking conflicts
 refuse — then `assignment respond` and `assignment complete` (fee plus
 travel at 45 cents/km).
@@ -88,3 +93,145 @@ bundle (per-row savepoints; partial import exits 1). `backup` writes a
 verified 0600 copy; `restore` refuses a backup whose audit chain does not
 verify. `audit verify` checks the chain in place. `health` reports store
 state; `metrics serve` exposes `/healthz` and `/metrics` on localhost.
+
+## Analytics and league health
+
+Five read verbs summarise a season without exporting raw tables:
+
+```sh
+seasonline team analytics --team-id 2 --season-id 1
+seasonline player analytics --player-id 7 --season-id 1 --as-of 2026-09-06
+seasonline division analytics --division-id 1 --as-of 2026-09-06
+seasonline venue analytics --venue-id 1 --season-id 1
+seasonline league health --as-of 2026-10-01
+```
+
+Team analytics combines playing record, clean sheets, home attendance,
+cards, discipline fines and points deducted, squad registration counts
+and the money picture (billed, paid, credited, balance, overdue invoices,
+collection rate in basis points). Player analytics covers goals, cards,
+active suspensions with ban matches remaining, medical-clearance expiry
+against the explicit `--as-of` date, and personal fee balance. Division
+analytics reports fixture completion, goals and attendance, disputed
+results, and what share of remaining fixtures already has a confirmed
+referee -- the number to watch the week before a round. Venue analytics
+shows hosting load per match day, pitches used and booking income inside
+the season window. League health is the Monday-morning backlog: overdue
+invoice count and balance, expired and soon-expiring documents, overdue
+tasks, open incidents and discipline cases, pending registrations and
+fixtures that should have been played by `--as-of`, with a single
+`backlog_items` total that excludes money and the 30-day document horizon
+so it counts work items, not cents. Every rate is basis points floored
+from exact counts that are returned alongside it; add `--json` for
+machine-readable output. Unknown team, player, division, venue or season
+ids refuse with exit code 1 instead of printing zeros.
+
+## Reconciling derived totals
+
+Derived columns (team points and registered players, season fixture
+counts, venue fixtures hosted, player career goals and cards, invoice and
+payment totals, fixture scores) are recomputed from their source rows by
+`integrity reconcile`. The default run only reports: one row per drifted
+total with stored value, recomputed value and delta, grouped by entity.
+Totals with no definable source -- sponsor invoiced amounts (no
+invoice-to-sponsor link), official assessment counts and communication
+recipient counts (snapshots taken at decision/send time), suspension
+matches served (refreshed by `suspension refresh`), and credit-note
+applied amounts (capped by the balance at apply time) -- are listed as
+unreconciled in the report rather than silently skipped.
+
+```sh
+seasonline --role supervisor integrity reconcile
+seasonline --role supervisor integrity reconcile --repair
+```
+
+`--repair` writes exactly the reported rows in one transaction and records
+a single `reconcile` audit entry naming the entities touched; a second run
+then reports zero drift. Run the report after imports, restores or manual
+database work, and repair only when the recomputed values are the ones you
+trust -- repair never invents source rows, it only rewrites totals.
+Fixture scores reconcile to the live result, so a stale score left by a
+voided result is cleared back to null. Team points reconcile to the
+standings definition: season scoring over live results (disputed results
+count until voided) minus decided points deductions.
+
+## Planning previews
+
+Four read-only verbs expose the planning engines over live rows; none
+of them writes, and each refuses malformed input with the engine's
+typed code instead of guessing:
+
+```sh
+seasonline division projection --division-id 1 --as-of 2026-09-30 --top-n 1
+seasonline case tariff --offence violent-conduct --prior-count 1
+seasonline bracket aggregate --team-a Alpha --team-b Beta \
+  --first-leg-a-goals 1 --first-leg-b-goals 0 \
+  --second-leg-a-goals 1 --second-leg-b-goals 2
+seasonline invoice instalment-plan --invoice-id 1 --count 4 \
+  --first-due 2026-09-15 --first-uplift 50.00
+```
+
+`division projection` reports each side's reachable points range from
+the remaining scheduled fixtures, whether a top-N finish is clinched
+or eliminated under every completion, the magic number that seals it,
+zone certainty when the division defines both promotion and relegation
+places (null otherwise, never invented), and run-in strength as an
+exact fraction. Certainty is conservative: rivals are treated as
+independent and a points tie may fall either way, so "not clinched"
+means the bound cannot prove it yet.
+
+`case tariff` quotes the published sanction for an offence: repeat
+escalation (`--prior-count`, this season only) or aggravating/mitigating
+basis points, never both -- combining them refuses. It is a quote;
+`case decide` records the sanction actually imposed.
+
+`bracket aggregate` decides a one- or two-leg tie through aggregate,
+away goals, extra time and penalties, with scores named by team so the
+return leg cannot be transcribed backwards. A later step supplied when
+an earlier one decided the tie refuses. With one leg played it also
+prints the trailing side's comeback table: goals needed for extra
+time and to win outright, per opponent tally.
+
+`invoice instalment-plan` splits the invoice's live balance into exact
+dated instalments (monthly anchored on the first due day, or weekly),
+optionally loading a first-instalment uplift. It writes nothing:
+payments still allocate through `payment record`, and a closed or
+zero-balance invoice refuses rather than planning zeroes.
+
+## Library planning and audit reports
+
+The remaining planning engines are bound to stored rows as library
+functions for embedding and scripting; like the preview verbs they
+only read, and facts the store does not hold are parameters, never
+invented defaults:
+
+- `planning_adapters.official_recommendations` ranks officials for a
+  fixture role from qualification, affiliation, overlapping
+  assignments and rest, with crew completeness for the division tier.
+  Travel distance per official is supplied by the caller; an official
+  with no supplied distance, or beyond their own maximum, is refused
+  by name rather than scored as living next door.
+- `planning_adapters.arrears_ageing_report` ages open invoice
+  balances (issued, part-paid, overdue) into current / 1-30 / 31-60 /
+  61-90 / over-90 buckets, optionally per team or season; unknown
+  filter ids refuse instead of returning an empty report.
+- `planning_adapters.expiry_report` forecasts document and
+  medical-clearance expiries into horizon bands, keeping the two
+  kinds distinct even when ids collide; live rows whose date has
+  passed land in the expired band where the drift is visible.
+- `audit_adapters.team_roster_audit` checks an approved roster
+  against division size limits, goalkeeper minimum, shirt clashes
+  and -- when the division sets both age bounds -- age eligibility at
+  season start, catching imported drift the write path would refuse.
+- `audit_adapters.division_calendar_audit` reports home/away breaks
+  and streaks per team, venue clashes per round, and same-pitch
+  kickoff spacing breaches; structural drift (a team twice in a
+  round, a self-match, a fixture overrunning its day) is listed as
+  issues and the affected slice skipped.
+- `trail_report.audit_trail_report` summarises the hash-chained
+  audit log: chain link gaps and duplicate hashes beside a full
+  digest re-verification, activity by actor/action/entity/day,
+  create-then-cancel reversal patterns, velocity bursts and
+  off-hours rows against an explicit working window. The chain is
+  always judged over the whole log, even when activity is filtered
+  to one actor.
