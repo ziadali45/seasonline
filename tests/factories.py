@@ -50,60 +50,60 @@ def _unique(prefix: str) -> str:
     return f"{prefix}{_counter}"
 
 
+def _create(repo: Repository, entity: str, payload: dict[str, Any],
+            overrides: dict[str, Any], default_status: str | None) -> dict[str, Any]:
+    """One factory write path: merge overrides, lift status, create audited."""
+    merged = {**payload, **overrides}
+    if default_status is None:
+        return repo.create(entity, merged, actor=ACTOR, at=AT)
+    return repo.create(entity, merged, actor=ACTOR, at=AT,
+                       status=merged.pop("status", default_status))
+
+
 def make_league(repo: Repository, **overrides: Any) -> dict[str, Any]:
-    payload = {"name": "Test League", "code": _unique("TL"), "sport": "football"}
-    payload.update(overrides)
-    return repo.create("league", payload, actor=ACTOR, at=AT)
+    return _create(repo, "league", {"name": "Test League", "code": _unique("TL"),
+                                    "sport": "football"}, overrides, None)
 
 
 def make_season(repo: Repository, league_id: int, **overrides: Any) -> dict[str, Any]:
-    payload: dict[str, Any] = {
-        "league_id": league_id, "name": "2026-27",
-        "starts_on": "2026-09-05", "ends_on": "2027-05-29",
-        "registration_opens_on": "2026-07-01",
-        "registration_closes_on": "2026-09-30",
-    }
-    payload.update(overrides)
-    status = payload.pop("status", "active")
-    return repo.create("season", payload, actor=ACTOR, at=AT, status=status)
+    return _create(repo, "season", {
+        "league_id": league_id, "name": "2026-27", "starts_on": "2026-09-05",
+        "ends_on": "2027-05-29", "registration_opens_on": "2026-07-01",
+        "registration_closes_on": "2026-09-30"}, overrides, "active")
 
 
 def make_division(repo: Repository, season_id: int, **overrides: Any) -> dict[str, Any]:
-    payload: dict[str, Any] = {
-        "season_id": season_id, "name": "Premier", "tier": 1,
-        "roster_min": 2, "roster_max": 4, "match_minutes": 90,
-        "turnaround_minutes": 30, "rest_days": 2,
-    }
-    payload.update(overrides)
-    status = payload.pop("status", "active")
-    return repo.create("division", payload, actor=ACTOR, at=AT, status=status)
+    return _create(repo, "division", {
+        "season_id": season_id, "name": "Premier", "tier": 1, "roster_min": 2,
+        "roster_max": 4, "match_minutes": 90, "turnaround_minutes": 30,
+        "rest_days": 2}, overrides, "active")
 
 
 def make_team(repo: Repository, division_id: int, name: str, **overrides: Any) -> dict[str, Any]:
-    payload: dict[str, Any] = {
-        "division_id": division_id, "name": name,
-        "short_name": name[:3].upper(),
-        "contact_email": f"{name.split()[0].lower()}@example.org",
-    }
-    payload.update(overrides)
-    status = payload.pop("status", "active")
-    return repo.create("team", payload, actor=ACTOR, at=AT, status=status)
+    return _create(repo, "team", {
+        "division_id": division_id, "name": name, "short_name": name[:3].upper(),
+        "contact_email": f"{name.split()[0].lower()}@example.org"}, overrides, "active")
 
 
 def make_player(repo: Repository, name: str, **overrides: Any) -> dict[str, Any]:
-    payload: dict[str, Any] = {
+    return _create(repo, "player", {
         "full_name": name, "date_of_birth": "2004-03-10",
-        "email": f"{name.split()[0].lower()}@example.org",
-    }
-    payload.update(overrides)
-    status = payload.pop("status", "active")
-    return repo.create("player", payload, actor=ACTOR, at=AT, status=status)
+        "email": f"{name.split()[0].lower()}@example.org"}, overrides, "active")
 
 
 def make_venue(repo: Repository, name: str = "Arena", **overrides: Any) -> dict[str, Any]:
-    payload: dict[str, Any] = {"name": _unique(name + " "), "city": "Example City", "pitches": 2}
-    payload.update(overrides)
-    return repo.create("venue", payload, actor=ACTOR, at=AT)
+    return _create(repo, "venue", {"name": _unique(name + " "),
+                                   "city": "Example City", "pitches": 2}, overrides, None)
+
+
+def setup_ids(setup: dict[str, Any]) -> dict[str, int]:
+    """Named ids of a league_setup, so tests stop re-spelling int(row["id"])."""
+    return {key: int(setup[key]["id"])
+            for key in ("league", "season", "division", "venue")}
+
+
+def team_ids(setup: dict[str, Any]) -> list[int]:
+    return [int(team["id"]) for team in setup["teams"]]
 
 
 def register_approved(
