@@ -11,6 +11,9 @@ every other skip or regression is a typed refusal, never a silent repair.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from datetime import date
+
 from seasonline.errors import InputError
 
 PHASES = ("setup", "registration", "fixtures", "play", "playoffs",
@@ -92,3 +95,105 @@ def phase_at_least(phase: str, floor: str) -> bool:
 def phase_before(phase: str, ceiling: str) -> bool:
     """True when ``phase`` sits strictly before ``ceiling``."""
     return phase_index(phase) < phase_index(ceiling)
+
+
+
+@dataclass(frozen=True, slots=True)  # counted season state guards reason over
+class SeasonFacts:
+    """Counts gathered in batch by the domain layer; guards stay pure."""
+
+    divisions: int = 0  # divisions declared for the season
+    short_divisions: int = 0  # divisions with fewer than two active teams
+    pending_registrations: int = 0  # registrations awaiting a decision
+    fixtures_total: int = 0  # live fixtures across every division
+    divisions_without_fixtures: int = 0  # divisions with no live fixture
+    fixtures_without_venue: int = 0  # live fixtures with no venue assigned
+    unsettled_fixtures: int = 0  # scheduled/confirmed/postponed fixtures
+    brackets_total: int = 0  # playoff brackets declared
+    brackets_open: int = 0  # brackets not complete or archived
+    awards_open: int = 0  # awards nominated or shortlisted, not decided
+    open_cases: int = 0  # discipline cases not decided or dismissed
+    open_balance_cents: int = 0  # unsettled invoice balance, integer cents
+    active_suspensions: int = 0  # suspensions still being served
+    played_fixtures: int = 0  # fixtures played or forfeited
+
+
+@dataclass(frozen=True, slots=True)  # the season's own calendar anchors
+class SeasonDates:
+    """Explicit season dates; guard comparisons never read a clock."""
+
+    starts_on: date  # first playing day of the season
+    ends_on: date  # last playing day of the season
+    registration_opens_on: date  # first day registrations are accepted
+    registration_closes_on: date  # last day registrations are accepted
+
+
+def _archive_blockers(facts: SeasonFacts) -> list[str]:
+    """Archive refuses while discipline, money or play is still open."""
+    checks = (
+        (facts.open_cases, "open_discipline_cases"),
+        (facts.open_balance_cents, "unsettled_fees_cents"),
+        (facts.active_suspensions, "active_suspensions"),
+        (facts.unsettled_fixtures, "unsettled_fixtures"),
+        (facts.pending_registrations, "pending_registrations"),
+        (facts.awards_open, "undecided_awards"),
+        (facts.brackets_open, "open_brackets"),
+    )
+    return [f"{code}:{count}" for count, code in checks if count > 0]
+
+
+def blockers_for(target: str, facts: SeasonFacts, dates: SeasonDates,
+                 as_of: date) -> tuple[str, ...]:
+    """Every reason ``target`` cannot open yet, as stable ``code:count`` rows.
+
+    An empty tuple means the guard passes.  Blockers accumulate rather than
+    failing fast, so an operator sees the whole list in one refusal.
+    """
+    phase_index(target)
+    found: list[str] = []
+    if target == "registration":
+        if dates.registration_opens_on > dates.registration_closes_on:
+            found.append("registration_window_inverted")
+        if dates.registration_closes_on > dates.starts_on:
+            found.append("registration_closes_after_start")
+        if as_of > dates.registration_closes_on:
+            found.append(f"registration_already_closed:{dates.registration_closes_on}")
+        if facts.divisions == 0:
+            found.append("no_divisions")
+    elif target == "fixtures":
+        if facts.divisions == 0:
+            found.append("no_divisions")
+        if facts.short_divisions:
+            found.append(f"divisions_short_of_teams:{facts.short_divisions}")
+        if facts.pending_registrations:
+            found.append(f"pending_registrations:{facts.pending_registrations}")
+    elif target == "play":
+        if facts.fixtures_total == 0:
+            found.append("no_fixtures_published")
+        if facts.divisions_without_fixtures:
+            found.append(
+                f"divisions_without_fixtures:{facts.divisions_without_fixtures}")
+        if facts.fixtures_without_venue:
+            found.append(f"fixtures_without_venue:{facts.fixtures_without_venue}")
+        if as_of < dates.starts_on:
+            found.append(f"season_not_started:{dates.starts_on}")
+    elif target == "playoffs":
+        if facts.unsettled_fixtures:
+            found.append(f"unsettled_fixtures:{facts.unsettled_fixtures}")
+        if facts.brackets_total == 0:
+            found.append("no_bracket_declared")
+        if facts.played_fixtures == 0:
+            found.append("no_fixtures_played")
+    elif target == "awards":
+        if facts.unsettled_fixtures:
+            found.append(f"unsettled_fixtures:{facts.unsettled_fixtures}")
+        if facts.brackets_open:
+            found.append(f"open_brackets:{facts.brackets_open}")
+    elif target == "complete":
+        if facts.awards_open:
+            found.append(f"undecided_awards:{facts.awards_open}")
+        if facts.open_cases:
+            found.append(f"open_discipline_cases:{facts.open_cases}")
+    elif target == "archive":
+        found.extend(_archive_blockers(facts))
+    return tuple(found)
