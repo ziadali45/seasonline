@@ -15,7 +15,7 @@ from seasonline.errors import InputError, RefusalError
 from seasonline.repository import Repository, atomic, json_ids
 from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN
 from seasonline.store import Row
-from seasonline.timeutil import minutes_of, overlaps, parse_date, parse_time
+from seasonline.timeutil import occupancy_window, overlaps, parse_date, parse_time
 
 LIVE_STATUSES = ("scheduled", "confirmed", "played", "forfeited")
 
@@ -51,12 +51,6 @@ def round_robin_rounds(team_ids: list[int], *, double: bool = False) -> list[lis
     return rounds
 
 
-def _window(division: Row, kickoff: str) -> tuple[int, int]:
-    start = minutes_of(parse_time(kickoff, field="kickoff_at"))
-    length = int(division["match_minutes"]) + int(division["turnaround_minutes"])
-    return start, start + length
-
-
 def fixture_conflicts(
     repo: Repository, *, division_id: int, home_team_id: int, away_team_id: int,
     venue_id: int | None, pitch: int, scheduled_on: str, kickoff_at: str,
@@ -64,7 +58,8 @@ def fixture_conflicts(
     """All scheduling conflicts for a proposed fixture (empty = clear)."""
     division = repo.get("division", division_id)
     day = parse_date(scheduled_on, field="scheduled_on")
-    start, end = _window(division, kickoff_at)
+    start, end = occupancy_window(kickoff_at, int(division["match_minutes"]),
+                                  int(division["turnaround_minutes"]))
     conflicts: list[str] = []
     if home_team_id == away_team_id:
         conflicts.append("a team cannot play itself")
@@ -86,8 +81,9 @@ def fixture_conflicts(
         (scheduled_on, exclude_fixture_id, exclude_fixture_id),
     )
     for other in same_day:
-        other_start = minutes_of(parse_time(str(other["kickoff_at"])))
-        other_end = other_start + int(other["match_minutes"]) + int(other["turnaround_minutes"])
+        other_start, other_end = occupancy_window(
+            str(other["kickoff_at"]), int(other["match_minutes"]),
+            int(other["turnaround_minutes"]))
         if not overlaps(start, end, other_start, other_end):
             continue
         if venue_id is not None and other["venue_id"] == venue_id and other["pitch"] == pitch:
