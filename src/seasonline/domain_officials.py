@@ -12,7 +12,7 @@ from seasonline.errors import InputError, RefusalError, require_reason
 from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, FIXTURE_TEAMS_JOIN
 from seasonline.store import Row
-from seasonline.timeutil import minutes_of, overlaps, parse_date, parse_time
+from seasonline.timeutil import occupancy_window, overlaps, parse_date
 
 TRAVEL_CENTS_PER_KM = 45
 
@@ -48,8 +48,9 @@ def assignment_conflicts(
     )
     if taken is not None:
         conflicts.append(f"{assignment_role} already assigned on this fixture")
-    start = minutes_of(parse_time(str(fixture["kickoff_at"])))
-    end = start + int(division["match_minutes"]) + int(division["turnaround_minutes"])
+    start, end = occupancy_window(str(fixture["kickoff_at"]),
+                                  int(division["match_minutes"]),
+                                  int(division["turnaround_minutes"]))
     same_day = repo.store.query(
         "SELECT a.fixture_id, f.kickoff_at, d.match_minutes, d.turnaround_minutes"
         " FROM official_assignments a JOIN fixtures f ON f.id = a.fixture_id"
@@ -59,8 +60,9 @@ def assignment_conflicts(
         (official_id, fixture["scheduled_on"], fixture_id),
     )
     for other in same_day:
-        other_start = minutes_of(parse_time(str(other["kickoff_at"])))
-        other_end = other_start + int(other["match_minutes"]) + int(other["turnaround_minutes"])
+        other_start, other_end = occupancy_window(
+            str(other["kickoff_at"]), int(other["match_minutes"]),
+            int(other["turnaround_minutes"]))
         if overlaps(start, end, other_start, other_end):
             conflicts.append(f"official already covers fixture {other['fixture_id']} then")
     return conflicts

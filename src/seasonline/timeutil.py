@@ -66,3 +66,15 @@ def overlaps(start_a: int, end_a: int, start_b: int, end_b: int) -> bool:
 
 def iso(day: date) -> str:
     return day.isoformat()
+
+
+def occupancy_window(kickoff: str, match_minutes: int,
+                     turnaround_minutes: int) -> tuple[int, int]:
+    """Pitch-occupancy window [start, end) in minutes from midnight.
+
+    A fixture holds its pitch and both teams for the match plus the
+    division turnaround; scheduling, bookings and officials all measure
+    that same window, so the arithmetic lives here exactly once.
+    """
+    start = minutes_of(parse_time(kickoff, field="kickoff_at"))
+    return start, start + match_minutes + turnaround_minutes

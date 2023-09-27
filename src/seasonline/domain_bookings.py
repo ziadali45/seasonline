@@ -13,7 +13,7 @@ from seasonline.errors import InputError, RefusalError
 from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, FIXTURE_TEAMS_JOIN
 from seasonline.store import Row
-from seasonline.timeutil import minutes_of, overlaps, parse_date, parse_time
+from seasonline.timeutil import minutes_of, occupancy_window, overlaps, parse_date, parse_time
 
 
 def _window(starts_at: str, ends_at: str) -> tuple[int, int]:
@@ -61,9 +61,9 @@ def booking_conflicts(
         (venue_id, pitch, booked_on),
     )
     for fixture in fixtures:
-        kickoff = minutes_of(parse_time(str(fixture["kickoff_at"])))
-        fixture_end = kickoff + int(fixture["match_minutes"]) \
-            + int(fixture["turnaround_minutes"])
+        kickoff, fixture_end = occupancy_window(
+            str(fixture["kickoff_at"]), int(fixture["match_minutes"]),
+            int(fixture["turnaround_minutes"]))
         if overlaps(start, end, kickoff, fixture_end):
             conflicts.append(
                 f"pitch {pitch} hosts {fixture['home_team']} v"
