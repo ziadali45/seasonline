@@ -119,11 +119,10 @@ def test_appeal_rejected_keeps_sanctions(repo: Repository) -> None:
     ) is not None
 
 
-def test_card_totals_weighted(repo: Repository, setup: dict, fixture: dict) -> None:
+def test_card_totals_weighted(repo: Repository, setup: dict, fixture: dict, alpha: dict) -> None:
     from seasonline import domain_results
     from tests.factories import register_approved
 
-    alpha = setup["teams"][0]
     player = make_player(repo, "Hot Head")
     register_approved(repo, int(player["id"]), int(alpha["id"]))
     for event_type, minute in (("yellow-card", 10), ("yellow-card", 55),
@@ -141,11 +140,10 @@ def test_card_totals_weighted(repo: Repository, setup: dict, fixture: dict) -> N
     assert totals[0]["points"] == 5
 
 
-def test_refresh_suspensions_marks_served(repo: Repository, setup: dict) -> None:
+def test_refresh_suspensions_marks_served(repo: Repository, setup: dict, alpha: dict) -> None:
     from seasonline import domain_scheduling
     from tests.factories import make_player, register_approved
 
-    alpha = setup["teams"][0]
     player = make_player(repo, "Hot Head")
     register_approved(repo, int(player["id"]), int(alpha["id"]))
     suspension = repo.create("suspension", {
