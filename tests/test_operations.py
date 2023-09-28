@@ -42,8 +42,8 @@ def test_send_to_empty_audience_refused(repo: Repository) -> None:
         )
 
 
-def test_transfer_moves_registration_atomically(repo: Repository, setup: dict) -> None:
-    alpha, beta = setup["teams"]
+def test_transfer_moves_registration_atomically(repo: Repository, setup: dict,
+        alpha: dict, beta: dict) -> None:
     player = make_player(repo, "Alex Star")
     original = register_approved(repo, int(player["id"]), int(alpha["id"]))
     transfer = domain_operations.request_transfer(
@@ -67,8 +67,8 @@ def test_transfer_moves_registration_atomically(repo: Repository, setup: dict) -
     assert repo.get("registration", int(original["id"]))["status"] == "transferred"
 
 
-def test_transfer_rejected_keeps_registration(repo: Repository, setup: dict) -> None:
-    alpha, beta = setup["teams"]
+def test_transfer_rejected_keeps_registration(repo: Repository, setup: dict,
+        alpha: dict, beta: dict) -> None:
     player = make_player(repo, "Alex Star")
     original = register_approved(repo, int(player["id"]), int(alpha["id"]))
     transfer = domain_operations.request_transfer(

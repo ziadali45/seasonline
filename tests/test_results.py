@@ -102,8 +102,7 @@ def test_abandon_fixture(repo: Repository, setup: dict, fixture: dict) -> None:
 
 
 def test_match_event_requires_registered_player(repo: Repository, setup: dict,
-        fixture: dict) -> None:
-    alpha = setup["teams"][0]
+        fixture: dict, alpha: dict) -> None:
     scorer = make_player(repo, "Alex Star")
     register_approved(repo, int(scorer["id"]), int(alpha["id"]))
     event = domain_results.record_event(

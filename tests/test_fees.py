@@ -75,10 +75,9 @@ def test_invoice_lifecycle_refusals(repo: Repository, setup: dict) -> None:
     assert issued["total_cents"] == 30000
 
 
-def test_generate_player_fees(repo: Repository, setup: dict) -> None:
+def test_generate_player_fees(repo: Repository, setup: dict, alpha: dict, beta: dict) -> None:
     from tests.factories import make_player, register_approved
 
-    alpha, beta = setup["teams"]
     for team, names in ((alpha, ("Alex Star", "Ben Other")),
                         (beta, ("Carl Third",))):
         for name in names:

@@ -43,8 +43,8 @@ def test_age_band_uses_season_start(repo: Repository, setup: dict) -> None:
     assert reasons == ["age 26 above division maximum 18"]
 
 
-def test_double_registration_and_shirt_clash(repo: Repository, setup: dict) -> None:
-    alpha, beta = setup["teams"]
+def test_double_registration_and_shirt_clash(repo: Repository, setup: dict,
+        alpha: dict, beta: dict) -> None:
     player = make_player(repo, "Alex Star")
     register_approved(repo, int(player["id"]), int(alpha["id"]), shirt_number=9)
     reasons = eligibility_reasons(repo, player, beta, "2026-08-20")
@@ -117,8 +117,7 @@ def test_suspended_player_cannot_register(repo: Repository, setup: dict) -> None
     assert reasons == ["player is suspended on that date"]
 
 
-def test_squad_ages_and_shirt_order(repo: Repository, setup: dict) -> None:
-    alpha = setup["teams"][0]
+def test_squad_ages_and_shirt_order(repo: Repository, setup: dict, alpha: dict) -> None:
     older = make_player(repo, "Older Player", date_of_birth="2000-09-05")
     younger = make_player(repo, "Younger Player", date_of_birth="2008-09-06")
     register_approved(repo, int(older["id"]), int(alpha["id"]), shirt_number=10)
@@ -144,8 +143,8 @@ def test_squad_ages_and_shirt_order(repo: Repository, setup: dict) -> None:
     assert status["places_left"] == 2  # roster_max 4 in factories
 
 
-def test_retired_player_and_withdrawn_team_blockers(repo: Repository, setup: dict) -> None:
-    alpha = setup["teams"][0]
+def test_retired_player_and_withdrawn_team_blockers(repo: Repository, setup: dict,
+        alpha: dict) -> None:
     retired = make_player(repo, "Retired Player", status="retired")
     reasons = eligibility_reasons(repo, retired, alpha, "2026-08-15")
     assert "player is retired" in reasons

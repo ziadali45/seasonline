@@ -136,8 +136,7 @@ def test_list_filters_order_and_limit(repo: Repository) -> None:
     assert repo.count("team", status="archived") == 0
 
 
-def test_find_by_id_and_missing(repo: Repository, setup: dict) -> None:
-    alpha = setup["teams"][0]
+def test_find_by_id_and_missing(repo: Repository, setup: dict, alpha: dict) -> None:
     found = repo.find("team", int(alpha["id"]))
     assert found is not None and found["name"] == "Alpha"
     assert repo.find("team", 4242) is None

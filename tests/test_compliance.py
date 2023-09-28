@@ -83,8 +83,7 @@ def test_clearance_input_refusals(repo: Repository) -> None:
         )
 
 
-def test_players_without_clearance(repo: Repository, setup: dict) -> None:
-    alpha = setup["teams"][0]
+def test_players_without_clearance(repo: Repository, setup: dict, alpha: dict) -> None:
     covered = make_player(repo, "Covered Player")
     uncovered = make_player(repo, "Uncovered Player")
     register_approved(repo, int(covered["id"]), int(alpha["id"]))

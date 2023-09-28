@@ -45,6 +45,18 @@ def setup(repo: Repository) -> dict:
 
 
 @pytest.fixture()
+def alpha(setup: dict) -> dict:
+    """First setup team (Alpha), shared instead of re-unpacked per test."""
+    return setup["teams"][0]
+
+
+@pytest.fixture()
+def beta(setup: dict) -> dict:
+    """Second setup team (Beta) from the same league_setup."""
+    return setup["teams"][1]
+
+
+@pytest.fixture()
 def fixture(repo: Repository, setup: dict) -> dict:
     """Alpha v Beta at the setup venue, 2026-09-05 15:00 (factories shape)."""
     return make_fixture(repo, setup)

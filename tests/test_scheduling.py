@@ -141,8 +141,7 @@ def test_cancel_fixture_requires_reason_and_state(repo: Repository, setup: dict,
         )
 
 
-def test_self_play_and_cross_division_conflicts(repo: Repository, setup: dict) -> None:
-    alpha = setup["teams"][0]
+def test_self_play_and_cross_division_conflicts(repo: Repository, setup: dict, alpha: dict) -> None:
     conflicts = domain_scheduling.fixture_conflicts( repo, division_id=int(setup["division"]["id"]),
         home_team_id=int(alpha["id"]), away_team_id=int(alpha["id"]),
         venue_id=None, pitch=1, scheduled_on="2026-09-05", kickoff_at="15:00",
