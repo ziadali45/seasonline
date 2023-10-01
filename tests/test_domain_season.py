@@ -32,3 +32,16 @@ def test_phase_view_names_phase_targets_and_blockers(
                                             "no_fixtures_played"]}
     facts = view["facts"]
     assert isinstance(facts, dict) and facts["divisions"] == 1
+
+
+def test_season_statuses_cover_every_phase() -> None:
+    from seasonline import season_lifecycle as life
+    from seasonline.specs import entity
+
+    spec = entity("season")
+    assert spec.domain_managed
+    assert {life.phase_of_status(status) for status in spec.statuses} == set(life.PHASES)
+    for phase in life.PHASES:
+        targets = spec.allowed_transitions(life.status_of_phase(phase))
+        assert {life.phase_of_status(target) for target in targets} == set(
+            life.allowed_targets(phase))

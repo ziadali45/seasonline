@@ -107,7 +107,8 @@ def seed_demo(repo: Repository, *, actor: str, at: str) -> dict[str, object]:
     invoices = domain_fees.generate_team_fees(
         repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-20", actor=actor, at=at,
     )
-    repo.transition("season", int(season["id"]), "active", actor=actor, at=at)
+    repo.domain_transition("season", int(season["id"]), "fixtures", actor, at)
+    repo.domain_transition("season", int(season["id"]), "active", actor, at)
     return { "league_id": league["id"],
         "season_id": season["id"],
         "division_id": division["id"],

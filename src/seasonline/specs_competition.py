@@ -26,10 +26,13 @@ declare("season", (
         F("forfeit_away_score", "int", default=3, minimum=0), derived("fixtures_played"),
         derived("fixtures_total"),
     ),
-    statuses=("draft", "registration", "active", "playoffs", "complete", "archived"),
-    transitions={"draft": ("registration", "archived"), "registration": ("active", "archived"),
-        "active": ("playoffs", "complete"), "playoffs": ("complete",), "complete": ("archived",),
-        "archived": (),},
+    statuses=("draft", "registration", "fixtures", "active", "playoffs", "awards",
+              "complete", "archived"),
+    transitions={"draft": ("registration", "archived"),
+        "registration": ("fixtures", "archived"), "fixtures": ("active",),
+        "active": ("playoffs", "awards"), "playoffs": ("awards",),
+        "awards": ("complete",), "complete": ("archived",), "archived": (),},
+    domain_managed=True,
     label_field="name",
 )
 
