@@ -66,6 +66,8 @@ def allowed_targets(phase: str) -> tuple[str, ...]:
     """Phases reachable from ``phase`` in one guarded move."""
     following = next_phase(phase)
     targets = (following,) if following is not None else ()
+    if phase == "play":  # a season without playoffs goes straight to awards
+        targets = (*targets, "awards")
     if phase in EARLY_ARCHIVE_FROM:
         targets = (*targets, "archive")
     return targets
@@ -82,6 +84,8 @@ def classify_move(current: str, target: str) -> str:
         return "same"
     if target == "archive" and current in EARLY_ARCHIVE_FROM:
         return "early-archive"
+    if (current, target) == ("play", "awards"):
+        return "advance"
     if there < here:
         return "regress"
     return "advance" if there == here + 1 else "skip"

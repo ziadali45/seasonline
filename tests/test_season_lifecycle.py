@@ -29,7 +29,7 @@ def test_phase_status_translation_round_trips(phase: str, status: str) -> None:
 
 @pytest.mark.parametrize(("current", "target", "kind"), [
     ("setup", "registration", "advance"), ("fixtures", "play", "advance"),
-    ("play", "awards", "skip"), ("setup", "play", "skip"),
+    ("play", "awards", "advance"), ("setup", "play", "skip"),
     ("play", "fixtures", "regress"), ("archive", "setup", "regress"),
     ("awards", "awards", "same"), ("setup", "archive", "early-archive"),
     ("registration", "archive", "early-archive"),
@@ -42,7 +42,7 @@ def test_move_classification_table(current: str, target: str, kind: str) -> None
 def test_allowed_targets_include_early_archive_only_early() -> None:
     assert life.allowed_targets("setup") == ("registration", "archive")
     assert life.allowed_targets("registration") == ("fixtures", "archive")
-    assert life.allowed_targets("play") == ("playoffs",)
+    assert life.allowed_targets("play") == ("playoffs", "awards")
     assert life.allowed_targets("archive") == ()
 
 
