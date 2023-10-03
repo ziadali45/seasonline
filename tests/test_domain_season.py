@@ -29,7 +29,8 @@ def test_phase_view_names_phase_targets_and_blockers(
     assert view["status"] == "active"
     assert view["next_phase"] == "playoffs"
     assert view["targets"] == {"playoffs": ["no_bracket_declared",
-                                            "no_fixtures_played"]}
+                                            "no_fixtures_played"],
+                                "awards": []}
     facts = view["facts"]
     assert isinstance(facts, dict) and facts["divisions"] == 1
 
