@@ -1,8 +1,21 @@
 """Season facts and phase view over a seeded league setup."""
 
 from seasonline import domain_season
+from seasonline import season_lifecycle as life
+from seasonline.errors import RefusalError
 from seasonline.repository import Repository
-from tests.factories import make_fixture, setup_ids
+from seasonline.specs import entity
+from tests.factories import (
+    ACTOR,
+    AT,
+    make_division,
+    make_fixture,
+    make_league,
+    make_season,
+    make_team,
+    refused,
+    setup_ids,
+)
 
 
 def test_facts_count_divisions_teams_and_fixtures(
@@ -36,8 +49,6 @@ def test_phase_view_names_phase_targets_and_blockers(
 
 
 def test_season_statuses_cover_every_phase() -> None:
-    from seasonline import season_lifecycle as life
-    from seasonline.specs import entity
 
     spec = entity("season")
     assert spec.domain_managed
@@ -46,3 +57,58 @@ def test_season_statuses_cover_every_phase() -> None:
         targets = spec.allowed_transitions(life.status_of_phase(phase))
         assert {life.phase_of_status(target) for target in targets} == set(
             life.allowed_targets(phase))
+
+
+
+
+def _draft_season(repo: Repository) -> tuple[dict, dict]:
+    league = make_league(repo)
+    season = make_season(repo, int(league["id"]), status="draft")
+    division = make_division(repo, int(season["id"]), status="forming")
+    return season, division
+
+
+def test_advance_walks_setup_to_fixtures_with_guards(repo: Repository) -> None:
+    season, division = _draft_season(repo)
+    season_id = int(season["id"])
+    opened = domain_season.advance_season(
+        repo, season_id, as_of="2026-07-01", actor=ACTOR, at=AT)
+    assert opened["phase"] == "registration"
+    with refused("season_phase_blocked", message="divisions_short_of_teams:1"):
+        domain_season.advance_season(
+            repo, season_id, as_of="2026-08-01", actor=ACTOR, at=AT)
+    make_team(repo, int(division["id"]), "Alpha")
+    make_team(repo, int(division["id"]), "Beta")
+    closed = domain_season.advance_season(
+        repo, season_id, as_of="2026-08-31", actor=ACTOR, at=AT)
+    assert (closed["from_phase"], closed["phase"]) == ("registration", "fixtures")
+    with refused("season_phase_blocked", message="no_fixtures_published"):
+        domain_season.advance_season(
+            repo, season_id, as_of="2026-09-05", actor=ACTOR, at=AT)
+
+
+def test_advance_refuses_skip_regress_and_same(repo: Repository) -> None:
+    season, _division = _draft_season(repo)
+    season_id = int(season["id"])
+    cases = [("season_phase_skip", "play"), ("season_phase_same", "setup")]
+    for code, target in cases:
+        with refused(code, RefusalError):
+            domain_season.advance_season(repo, season_id, as_of="2026-07-01",
+                                         actor=ACTOR, at=AT, target=target)
+    domain_season.advance_season(repo, season_id, as_of="2026-07-01",
+                                 actor=ACTOR, at=AT)
+    with refused("season_phase_regress"):
+        domain_season.advance_season(repo, season_id, as_of="2026-07-02",
+                                     actor=ACTOR, at=AT, target="setup")
+
+
+def test_early_archive_and_terminal_refusal(repo: Repository) -> None:
+    season, _division = _draft_season(repo)
+    season_id = int(season["id"])
+    archived = domain_season.archive_season(
+        repo, season_id, as_of="2026-07-01", actor=ACTOR, at=AT,
+        reason="league folded")
+    assert archived["phase"] == "archive"
+    with refused("season_phase_terminal"):
+        domain_season.advance_season(repo, season_id, as_of="2026-07-02",
+                                     actor=ACTOR, at=AT)
