@@ -13,7 +13,7 @@ from dataclasses import asdict
 
 from seasonline import season_lifecycle as life
 from seasonline.errors import RefusalError
-from seasonline.repository import Repository
+from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
@@ -112,3 +112,62 @@ def season_phase(repo: Repository, season_id: int, *, as_of: str) -> dict[str, o
             "status": season["status"], "as_of": as_of,
             "next_phase": life.next_phase(phase), "targets": targets,
             "facts": asdict(facts)}
+
+
+def _move(repo: Repository, season_id: int, target: str, *, as_of: str,
+          actor: str, at: str, reason: str) -> dict[str, object]:
+    """One guarded phase move; caller holds the transaction boundary."""
+    season = repo.get("season", season_id)
+    current = life.phase_of_status(str(season["status"]))
+    kind = life.classify_move(current, target)
+    if kind == "same":
+        raise RefusalError("season_phase_same",
+                           f"season is already in {target}")
+    if kind == "regress":
+        raise RefusalError("season_phase_regress",
+                           f"season cannot regress {current} -> {target}")
+    if kind == "skip":
+        raise RefusalError("season_phase_skip",
+                           f"season cannot skip {current} -> {target}; "
+                           f"next is {life.next_phase(current)}")
+    blockers = life.blockers_for(target, season_facts(repo, season_id),
+                                 _dates(season), parse_date(as_of, field="as_of"))
+    if blockers:
+        raise RefusalError("season_phase_blocked",
+                           f"{current} -> {target} blocked: "
+                           + "; ".join(blockers))
+    audit_reason = f"phase {current}->{target} as_of {as_of}"
+    if reason.strip():
+        audit_reason += f": {reason.strip()}"
+    moved = repo.domain_transition("season", season_id,
+                                   life.status_of_phase(target), actor, at,
+                                   reason=audit_reason)
+    return {"season_id": season_id, "from_phase": current, "phase": target,
+            "status": moved["status"], "as_of": as_of, "blockers": []}
+
+
+@atomic("advance_season", as_of=True)
+def advance_season(repo: Repository, season_id: int, *, as_of: str,
+                   actor: str, at: str, target: str = "",
+                   reason: str = "") -> dict[str, object]:
+    """Advance one phase (or to the named adjacent ``target``), guarded.
+
+    Naming a non-adjacent target refuses as skip/regress rather than
+    silently stepping once, so scripts cannot drift from the lifecycle.
+    """
+    season = repo.get("season", season_id)
+    current = life.phase_of_status(str(season["status"]))
+    wanted = target or life.next_phase(current) or ""
+    if not wanted:
+        raise RefusalError("season_phase_terminal",
+                           "season is archived; no further phase")
+    return _move(repo, season_id, wanted, as_of=as_of, actor=actor, at=at,
+                 reason=reason)
+
+
+@atomic("archive_season", as_of=True)
+def archive_season(repo: Repository, season_id: int, *, as_of: str,
+                   actor: str, at: str, reason: str = "") -> dict[str, object]:
+    """Archive from complete, or early from setup/registration, guarded."""
+    return _move(repo, season_id, "archive", as_of=as_of, actor=actor, at=at,
+                 reason=reason)
