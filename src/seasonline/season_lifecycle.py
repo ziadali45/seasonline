@@ -158,8 +158,6 @@ def blockers_for(target: str, facts: SeasonFacts, dates: SeasonDates,
     if target == "registration":
         if dates.registration_opens_on > dates.registration_closes_on:
             found.append("registration_window_inverted")
-        if dates.registration_closes_on > dates.starts_on:
-            found.append("registration_closes_after_start")
         if as_of > dates.registration_closes_on:
             found.append(f"registration_already_closed:{dates.registration_closes_on}")
         if facts.divisions == 0:
