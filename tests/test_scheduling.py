@@ -36,52 +36,51 @@ def test_schedule_fixture_happy_path(repo: Repository, setup: dict, fixture: dic
     assert fixture["pitch"] == 1
 
 
-def test_venue_and_team_overlap_conflicts(repo: Repository) -> None:
-    setup = league_setup(repo, ("Alpha", "Beta", "Gamma", "Delta"))
-    make_fixture(repo, setup)
-    gamma, delta = setup["teams"][2], setup["teams"][3]
-    conflicts = domain_scheduling.fixture_conflicts( repo, division_id=int(setup["division"]["id"]),
+def test_venue_and_team_overlap_conflicts(repo: Repository, setup4: dict) -> None:
+    make_fixture(repo, setup4)
+    gamma, delta = setup4["teams"][2], setup4["teams"][3]
+    conflicts = domain_scheduling.fixture_conflicts(
+        repo, division_id=int(setup4["division"]["id"]),
         home_team_id=int(gamma["id"]), away_team_id=int(delta["id"]),
-        venue_id=int(setup["venue"]["id"]), pitch=1,
+        venue_id=int(setup4["venue"]["id"]), pitch=1,
         scheduled_on="2026-09-05", kickoff_at="15:30",
     )
     assert any("venue pitch 1" in conflict for conflict in conflicts)
     # Same time, other pitch: clear.
-    assert domain_scheduling.fixture_conflicts( repo, division_id=int(setup["division"]["id"]),
+    assert domain_scheduling.fixture_conflicts( repo, division_id=int(setup4["division"]["id"]),
         home_team_id=int(gamma["id"]), away_team_id=int(delta["id"]),
-        venue_id=int(setup["venue"]["id"]), pitch=2,
+        venue_id=int(setup4["venue"]["id"]), pitch=2,
         scheduled_on="2026-09-05", kickoff_at="15:30",
     ) == []
     # Alpha again at an overlapping time on a free pitch: team clash.
-    conflicts = domain_scheduling.fixture_conflicts( repo, division_id=int(setup["division"]["id"]),
-        home_team_id=int(setup["teams"][0]["id"]), away_team_id=int(gamma["id"]),
-        venue_id=int(setup["venue"]["id"]), pitch=2,
+    conflicts = domain_scheduling.fixture_conflicts(
+        repo, division_id=int(setup4["division"]["id"]),
+        home_team_id=int(setup4["teams"][0]["id"]), away_team_id=int(gamma["id"]),
+        venue_id=int(setup4["venue"]["id"]), pitch=2,
         scheduled_on="2026-09-05", kickoff_at="16:00",
     )
     assert any("Alpha already plays" in conflict for conflict in conflicts)
 
 
-def test_rest_days_rule(repo: Repository) -> None:
-    setup = league_setup(repo, ("Alpha", "Beta", "Gamma"))
-    make_fixture(repo, setup)  # 2026-09-05, rest_days=2
+def test_rest_days_rule(repo: Repository, setup3: dict) -> None:
+    make_fixture(repo, setup3)  # 2026-09-05, rest_days=2
     with refused("fixture_conflict", message="rest day"):
         make_fixture(
-            repo, setup, away_team_id=int(setup["teams"][2]["id"]),
+            repo, setup3, away_team_id=int(setup3["teams"][2]["id"]),
             round_number=2, scheduled_on="2026-09-07",
         )
     ok = make_fixture(
-        repo, setup, away_team_id=int(setup["teams"][2]["id"]),
+        repo, setup3, away_team_id=int(setup3["teams"][2]["id"]),
         round_number=2, scheduled_on="2026-09-08",
     )
     assert ok["scheduled_on"] == "2026-09-08"
 
 
-def test_generate_round_robin_creates_calendar(repo: Repository) -> None:
-    setup = league_setup(repo, ("Alpha", "Beta", "Gamma", "Delta"))
+def test_generate_round_robin_creates_calendar(repo: Repository, setup4: dict) -> None:
     fixtures = domain_scheduling.generate_round_robin(
-        repo, division_id=int(setup["division"]["id"]),
+        repo, division_id=int(setup4["division"]["id"]),
         first_round_on="2026-09-05", kickoff_at="15:00", actor=ACTOR, at=AT,
-        venue_id=int(setup["venue"]["id"]),
+        venue_id=int(setup4["venue"]["id"]),
     )
     assert len(fixtures) == 6
     assert {f["round_number"] for f in fixtures} == {1, 2, 3}
@@ -91,8 +90,7 @@ def test_generate_round_robin_creates_calendar(repo: Repository) -> None:
     assert {f["pitch"] for f in fixtures} == {1, 2}
 
 
-def test_generate_round_robin_rolls_back_on_conflict(repo: Repository) -> None:
-    setup = league_setup(repo, ("Alpha", "Beta", "Gamma", "Delta"))
+def test_generate_round_robin_rolls_back_on_conflict(repo: Repository, setup4: dict) -> None:
     # Block pitch 1 at the first round kickoff with an unrelated booking
     # fixture in another division sharing the venue.
     other = league_setup(repo, ("Echo", "Foxtrot"))
@@ -101,15 +99,15 @@ def test_generate_round_robin_rolls_back_on_conflict(repo: Repository) -> None:
         home_team_id=int(other["teams"][0]["id"]),
         away_team_id=int(other["teams"][1]["id"]),
         round_number=1, scheduled_on="2026-09-05", kickoff_at="15:00",
-        actor=ACTOR, at=AT, venue_id=int(setup["venue"]["id"]), pitch=1,
+        actor=ACTOR, at=AT, venue_id=int(setup4["venue"]["id"]), pitch=1,
     )
     with refused("fixture_conflict"):
-        domain_scheduling.generate_round_robin( repo, division_id=int(setup["division"]["id"]),
+        domain_scheduling.generate_round_robin( repo, division_id=int(setup4["division"]["id"]),
             first_round_on="2026-09-05", kickoff_at="15:00", actor=ACTOR, at=AT,
-            venue_id=int(setup["venue"]["id"]),
+            venue_id=int(setup4["venue"]["id"]),
         )
     remaining = repo.list_rows(
-        "fixture", filters={"division_id": int(setup["division"]["id"])}
+        "fixture", filters={"division_id": int(setup4["division"]["id"])}
     )
     assert remaining == []
 
@@ -149,12 +147,11 @@ def test_self_play_and_cross_division_conflicts(repo: Repository, setup: dict, a
     assert "a team cannot play itself" in conflicts
 
 
-def test_generate_double_round_robin(repo: Repository) -> None:
-    setup = league_setup(repo, ("Alpha", "Beta", "Gamma", "Delta"))
+def test_generate_double_round_robin(repo: Repository, setup4: dict) -> None:
     fixtures = domain_scheduling.generate_round_robin(
-        repo, division_id=int(setup["division"]["id"]),
+        repo, division_id=int(setup4["division"]["id"]),
         first_round_on="2026-09-05", kickoff_at="15:00", actor=ACTOR,
-        at=AT, venue_id=int(setup["venue"]["id"]), double=True,
+        at=AT, venue_id=int(setup4["venue"]["id"]), double=True,
     )
     assert len(fixtures) == 12
     assert {f["round_number"] for f in fixtures} == {1, 2, 3, 4, 5, 6}

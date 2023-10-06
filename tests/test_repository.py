@@ -55,9 +55,8 @@ def test_transition_lifecycle_and_domain_managed(repo: Repository) -> None:
         repo.transition("fixture", int(fixture["id"]), "played", actor=ACTOR, at=AT)
 
 
-def test_list_filters_allowlisted(repo: Repository) -> None:
-    setup = league_setup(repo, ("Alpha", "Beta", "Gamma"))
-    division_id = int(setup["division"]["id"])
+def test_list_filters_allowlisted(repo: Repository, setup3: dict) -> None:
+    division_id = int(setup3["division"]["id"])
     rows = repo.list_rows("team", filters={"division_id": division_id,
                                            "name__gt": "Alpha"}, order_by="name")
     assert [row["name"] for row in rows] == ["Beta", "Gamma"]
@@ -67,9 +66,8 @@ def test_list_filters_allowlisted(repo: Repository) -> None:
         repo.list_rows("team", order_by="name; DROP TABLE teams")
 
 
-def test_get_many_batches(repo: Repository) -> None:
-    setup = league_setup(repo, ("Alpha", "Beta", "Gamma"))
-    ids = [int(team["id"]) for team in setup["teams"]]
+def test_get_many_batches(repo: Repository, setup3: dict) -> None:
+    ids = [int(team["id"]) for team in setup3["teams"]]
     found = repo.get_many("team", ids)
     assert sorted(found) == sorted(ids)
     assert repo.get_many("team", []) == {}

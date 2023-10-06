@@ -2,7 +2,7 @@
 from seasonline import domain_fees
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, league_setup, refused
+from tests.factories import ACTOR, AT, refused
 
 
 def _schedule(repo: Repository, setup: dict, **overrides: object) -> dict:
@@ -15,9 +15,8 @@ def _schedule(repo: Repository, setup: dict, **overrides: object) -> dict:
     return repo.create("fee-schedule", payload, actor=ACTOR, at=AT, status="active")
 
 
-def test_generate_team_fees_exact_instalments(repo: Repository) -> None:
-    setup = league_setup(repo, ("Alpha", "Beta", "Gamma"))
-    schedule = _schedule(repo, setup)
+def test_generate_team_fees_exact_instalments(repo: Repository, setup3: dict) -> None:
+    schedule = _schedule(repo, setup3)
     invoices = domain_fees.generate_team_fees(
         repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-01", actor=ACTOR, at=AT,
     )

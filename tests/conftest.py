@@ -45,6 +45,18 @@ def setup(repo: Repository) -> dict:
 
 
 @pytest.fixture()
+def setup3(repo: Repository) -> dict:
+    """Three-team league (Alpha/Beta/Gamma) for odd-count calendars."""
+    return league_setup(repo, ("Alpha", "Beta", "Gamma"))
+
+
+@pytest.fixture()
+def setup4(repo: Repository) -> dict:
+    """Four-team league (Alpha..Delta) for full round-robin calendars."""
+    return league_setup(repo, ("Alpha", "Beta", "Gamma", "Delta"))
+
+
+@pytest.fixture()
 def alpha(setup: dict) -> dict:
     """First setup team (Alpha), shared instead of re-unpacked per test."""
     return setup["teams"][0]
