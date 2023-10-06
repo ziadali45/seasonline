@@ -1,7 +1,7 @@
 
 from seasonline import domain_officials
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, league_setup, make_fixture, refused
+from tests.factories import ACTOR, AT, make_fixture, refused
 
 
 def _official(repo: Repository, name: str = "Ref One", **overrides: object) -> dict:
@@ -64,12 +64,11 @@ def test_qualification_and_affiliation_conflicts(repo: Repository, setup: dict,
         )
 
 
-def test_double_booking_and_role_taken(repo: Repository) -> None:
-    setup = league_setup(repo, ("Alpha", "Beta", "Gamma", "Delta"))
-    first = make_fixture(repo, setup)
+def test_double_booking_and_role_taken(repo: Repository, setup4: dict) -> None:
+    first = make_fixture(repo, setup4)
     second = make_fixture(
-        repo, setup, home_team_id=int(setup["teams"][2]["id"]),
-        away_team_id=int(setup["teams"][3]["id"]), pitch=2, kickoff_at="16:00",
+        repo, setup4, home_team_id=int(setup4["teams"][2]["id"]),
+        away_team_id=int(setup4["teams"][3]["id"]), pitch=2, kickoff_at="16:00",
     )
     official = _official(repo)
     domain_officials.assign_official(

@@ -5,7 +5,6 @@ from seasonline.repository import Repository
 from tests.factories import (
     ACTOR,
     AT,
-    league_setup,
     make_fixture,
     make_player,
     record_result,
@@ -79,13 +78,12 @@ def test_forfeit_uses_season_scores(repo: Repository, setup: dict, fixture: dict
     assert table[0]["team"] == "Alpha" and table[0]["points"] == 3
 
 
-def test_forfeit_refuses_outside_team(repo: Repository) -> None:
-    setup = league_setup(repo, ("Alpha", "Beta", "Gamma"))
-    fixture = make_fixture(repo, setup)
+def test_forfeit_refuses_outside_team(repo: Repository, setup3: dict) -> None:
+    fixture = make_fixture(repo, setup3)
     with refused("forfeit_team"):
         domain_results.forfeit_fixture(
             repo, int(fixture["id"]),
-            forfeiting_team_id=int(setup["teams"][2]["id"]),
+            forfeiting_team_id=int(setup3["teams"][2]["id"]),
             recorded_on="2026-09-05", actor=ACTOR, at=AT, reason="no show",
         )
 
