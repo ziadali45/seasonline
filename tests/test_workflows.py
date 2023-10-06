@@ -1,10 +1,10 @@
 from seasonline import domain_workflows
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, make_player, refused
+from tests.factories import ACTOR, AT, refused
 
 
-def test_award_category_winner_validation(repo: Repository, setup: dict) -> None:
+def test_award_category_winner_validation(repo: Repository, setup: dict, player: dict) -> None:
     award = repo.create("award", {
         "season_id": setup["season"]["id"], "name": "Player of the Season",
         "category": "player",
@@ -14,7 +14,6 @@ def test_award_category_winner_validation(repo: Repository, setup: dict) -> None
             repo, int(award["id"]), awarded_on="2027-05-30",
             actor=ACTOR, at=AT, team_id=int(setup["teams"][0]["id"]),
         )
-    player = make_player(repo, "Alex Star")
     domain_workflows.shortlist_award(
         repo, int(award["id"]), actor=ACTOR, at=AT
     )

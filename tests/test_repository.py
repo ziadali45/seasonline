@@ -11,12 +11,11 @@ def test_create_get_list_round_trip(repo: Repository) -> None:
     assert [row["code"] for row in repo.list_rows("league")] == [league["code"]]
 
 
-def test_unknown_and_derived_fields_refused(repo: Repository, setup: dict) -> None:
+def test_unknown_and_derived_fields_refused(repo: Repository, setup: dict, alpha: dict) -> None:
     with refused("unknown_field", InputError):
         repo.create("league", {"name": "X", "code": "X", "nope": 1}, actor=ACTOR, at=AT)
-    team = setup["teams"][0]
     with refused("derived_field", InputError):
-        repo.update("team", int(team["id"]), {"points": 99}, actor=ACTOR, at=AT)
+        repo.update("team", int(alpha["id"]), {"points": 99}, actor=ACTOR, at=AT)
 
 
 def test_required_choice_range_and_ref_validation(repo: Repository) -> None:
@@ -97,12 +96,11 @@ def test_team_defaults_applied(repo: Repository, setup: dict) -> None:
     assert team["registered_players"] is None
 
 
-def test_transition_same_and_invalid_refused(repo: Repository, setup: dict) -> None:
-    team = setup["teams"][0]
+def test_transition_same_and_invalid_refused(repo: Repository, setup: dict, alpha: dict) -> None:
     with refused("transition_same"):
-        repo.transition("team", int(team["id"]), "active", actor=ACTOR, at=AT)
+        repo.transition("team", int(alpha["id"]), "active", actor=ACTOR, at=AT)
     with refused("status_unknown", InputError):
-        repo.transition("team", int(team["id"]), "banana", actor=ACTOR, at=AT)
+        repo.transition("team", int(alpha["id"]), "banana", actor=ACTOR, at=AT)
 
 
 def test_domain_managed_transition_refused_generically(

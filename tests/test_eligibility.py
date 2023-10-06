@@ -4,11 +4,10 @@ from seasonline.repository import Repository
 from tests.factories import ACTOR, AT, eligibility_reasons, make_player, refused, register_approved
 
 
-def test_register_and_approve_updates_squad(repo: Repository, setup: dict) -> None:
-    team = setup["teams"][0]
-    player = make_player(repo, "Alex Star")
+def test_register_and_approve_updates_squad(repo: Repository, setup: dict, player: dict,
+        alpha: dict) -> None:
     registration = domain_eligibility.register_player(
-        repo, player_id=int(player["id"]), team_id=int(team["id"]),
+        repo, player_id=int(player["id"]), team_id=int(alpha["id"]),
         registered_on="2026-08-15", actor=ACTOR, at=AT, shirt_number=9,
     )
     assert registration["status"] == "pending"
@@ -17,10 +16,10 @@ def test_register_and_approve_updates_squad(repo: Repository, setup: dict) -> No
     )
     assert approved["status"] == "approved"
     squad = domain_eligibility.squad(
-        repo, int(team["id"]), season_id=int(setup["season"]["id"])
+        repo, int(alpha["id"]), season_id=int(setup["season"]["id"])
     )
     assert [(row["full_name"], row["shirt_number"]) for row in squad] == [("Alex Star", 9)]
-    assert repo.get("team", int(team["id"]))["registered_players"] == 1
+    assert repo.get("team", int(alpha["id"]))["registered_players"] == 1
 
 
 def test_registration_outside_window_refused_with_reasons(repo: Repository, setup: dict) -> None:
@@ -44,8 +43,7 @@ def test_age_band_uses_season_start(repo: Repository, setup: dict) -> None:
 
 
 def test_double_registration_and_shirt_clash(repo: Repository, setup: dict,
-        alpha: dict, beta: dict) -> None:
-    player = make_player(repo, "Alex Star")
+        alpha: dict, beta: dict, player: dict) -> None:
     register_approved(repo, int(player["id"]), int(alpha["id"]), shirt_number=9)
     reasons = eligibility_reasons(repo, player, beta, "2026-08-20")
     assert reasons == ["already registered with Alpha this season"]
@@ -57,16 +55,15 @@ def test_double_registration_and_shirt_clash(repo: Repository, setup: dict,
         )
 
 
-def test_roster_maximum_enforced(repo: Repository, setup: dict) -> None:
-    team = setup["teams"][0]  # roster_max 4 in factories
+def test_roster_maximum_enforced(repo: Repository, setup: dict, alpha: dict) -> None:
     for index in range(4):
         player = make_player(repo, f"Player {index}")
-        register_approved(repo, int(player["id"]), int(team["id"]))
+        register_approved(repo, int(player["id"]), int(alpha["id"]))
     extra = make_player(repo, "Player Extra")
-    reasons = eligibility_reasons(repo, extra, team, "2026-08-20")
+    reasons = eligibility_reasons(repo, extra, alpha, "2026-08-20")
     assert reasons == ["roster full at 4"]
     status = domain_eligibility.roster_status(
-        repo, int(team["id"]), season_id=int(setup["season"]["id"])
+        repo, int(alpha["id"]), season_id=int(setup["season"]["id"])
     )
     assert status["approved"] == 4 and status["places_left"] == 0
     assert status["meets_minimum"] is True
@@ -86,11 +83,10 @@ def test_youth_consent_required_to_approve(repo: Repository, setup: dict) -> Non
         )
 
 
-def test_reject_and_release_paths(repo: Repository, setup: dict) -> None:
-    team = setup["teams"][0]
+def test_reject_and_release_paths(repo: Repository, setup: dict, alpha: dict) -> None:
     first = make_player(repo, "First Choice")
     registration = domain_eligibility.register_player(
-        repo, player_id=int(first["id"]), team_id=int(team["id"]),
+        repo, player_id=int(first["id"]), team_id=int(alpha["id"]),
         registered_on="2026-08-15", actor=ACTOR, at=AT,
     )
     rejected = domain_eligibility.decide_registration(
@@ -99,12 +95,12 @@ def test_reject_and_release_paths(repo: Repository, setup: dict) -> None:
     )
     assert rejected["status"] == "rejected"
     second = make_player(repo, "Second Choice")
-    approved = register_approved(repo, int(second["id"]), int(team["id"]))
+    approved = register_approved(repo, int(second["id"]), int(alpha["id"]))
     released = domain_eligibility.release_player(
         repo, int(approved["id"]), actor=ACTOR, at=AT, reason="moved away"
     )
     assert released["status"] == "released"
-    assert repo.get("team", int(team["id"]))["registered_players"] == 0
+    assert repo.get("team", int(alpha["id"]))["registered_players"] == 0
 
 
 def test_suspended_player_cannot_register(repo: Repository, setup: dict) -> None:

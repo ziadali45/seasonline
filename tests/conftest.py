@@ -15,7 +15,7 @@ os.environ.setdefault("SEASONLINE_LOG_LEVEL", "warning")
 from seasonline import seed
 from seasonline.repository import Repository
 from seasonline.store import Store
-from tests.factories import ACTOR, AT, league_setup, make_fixture
+from tests.factories import ACTOR, AT, league_setup, make_fixture, make_player
 
 
 @pytest.fixture()
@@ -66,6 +66,12 @@ def alpha(setup: dict) -> dict:
 def beta(setup: dict) -> dict:
     """Second setup team (Beta) from the same league_setup."""
     return setup["teams"][1]
+
+
+@pytest.fixture()
+def player(repo: Repository) -> dict:
+    """One unregistered player (Alex Star) for eligibility-style tests."""
+    return make_player(repo, "Alex Star")
 
 
 @pytest.fixture()
