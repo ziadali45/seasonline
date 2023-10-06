@@ -265,3 +265,16 @@ def test_engine_verbs_on_demo(seeded: str, capsys: pytest.CaptureFixture[str]) -
     err = _fails(capsys, seeded, 2, "case", "tariff",
                  "--offence", "time-wasting")
     assert "unknown_offence" in err
+
+
+def test_season_phase_advance_archive_verbs(
+        seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
+    payload = json.loads(_ok(capsys, seeded, "--json", "season", "phase",
+                             "--season-id", "1", "--as-of", "2026-09-06"))
+    assert payload["phase"] == "play"
+    err = _fails(capsys, seeded, 1, "season", "advance", "--season-id", "1",
+                 "--as-of", "2026-09-06", "--target", "archive")
+    assert "season_phase_skip" in err
+    err = _fails(capsys, seeded, 1, "season", "archive", "--season-id", "1",
+                 "--as-of", "2026-09-06")
+    assert "season_phase_skip" in err

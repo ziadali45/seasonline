@@ -171,3 +171,14 @@ def archive_season(repo: Repository, season_id: int, *, as_of: str,
     """Archive from complete, or early from setup/registration, guarded."""
     return _move(repo, season_id, "archive", as_of=as_of, actor=actor, at=at,
                  reason=reason)
+
+
+def phase_gate_blocker(repo: Repository, season_id: int,
+                       allowed: tuple[str, ...]) -> str | None:
+    """Blocker text when the season phase forbids a verb, else None."""
+    season = repo.get("season", season_id)
+    phase = life.phase_of_status(str(season["status"]))
+    if phase in allowed:
+        return None
+    return (f"season is in {phase}; this needs "
+            + " or ".join(allowed))
