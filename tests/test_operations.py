@@ -5,7 +5,6 @@ from tests.factories import (
     ACTOR,
     AT,
     league_setup,
-    make_player,
     refused,
     register_approved,
 )
@@ -43,8 +42,7 @@ def test_send_to_empty_audience_refused(repo: Repository) -> None:
 
 
 def test_transfer_moves_registration_atomically(repo: Repository, setup: dict,
-        alpha: dict, beta: dict) -> None:
-    player = make_player(repo, "Alex Star")
+        alpha: dict, beta: dict, player: dict) -> None:
     original = register_approved(repo, int(player["id"]), int(alpha["id"]))
     transfer = domain_operations.request_transfer(
         repo, player_id=int(player["id"]), to_team_id=int(beta["id"]),
@@ -68,8 +66,7 @@ def test_transfer_moves_registration_atomically(repo: Repository, setup: dict,
 
 
 def test_transfer_rejected_keeps_registration(repo: Repository, setup: dict,
-        alpha: dict, beta: dict) -> None:
-    player = make_player(repo, "Alex Star")
+        alpha: dict, beta: dict, player: dict) -> None:
     original = register_approved(repo, int(player["id"]), int(alpha["id"]))
     transfer = domain_operations.request_transfer(
         repo, player_id=int(player["id"]), to_team_id=int(beta["id"]),

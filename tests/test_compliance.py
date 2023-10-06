@@ -43,8 +43,7 @@ def test_refresh_documents_sweep(repo: Repository) -> None:
     assert again["unchanged"] == 3
 
 
-def test_clearance_supersedes_and_covers(repo: Repository, setup: dict) -> None:
-    player = make_player(repo, "Alex Star")
+def test_clearance_supersedes_and_covers(repo: Repository, setup: dict, player: dict) -> None:
     first = domain_compliance.record_clearance(
         repo, player_id=int(player["id"]), cleared_on="2026-08-01",
         expires_on="2027-08-01", actor=ACTOR, at=AT, provider="Clinic",
@@ -68,8 +67,7 @@ def test_clearance_supersedes_and_covers(repo: Repository, setup: dict) -> None:
     ) is None
 
 
-def test_clearance_input_refusals(repo: Repository) -> None:
-    player = make_player(repo, "Alex Star")
+def test_clearance_input_refusals(repo: Repository, player: dict) -> None:
     with refused("clearance_window", InputError):
         domain_compliance.record_clearance(
             repo, player_id=int(player["id"]), cleared_on="2026-08-01",
@@ -99,8 +97,7 @@ def test_players_without_clearance(repo: Repository, setup: dict, alpha: dict) -
     assert rows[0]["team"] == "Alpha"
 
 
-def test_revoke_clearance(repo: Repository) -> None:
-    player = make_player(repo, "Alex Star")
+def test_revoke_clearance(repo: Repository, player: dict) -> None:
     clearance = domain_compliance.record_clearance(
         repo, player_id=int(player["id"]), cleared_on="2026-08-01",
         expires_on="2027-08-01", actor=ACTOR, at=AT,
