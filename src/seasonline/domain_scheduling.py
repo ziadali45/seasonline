@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from seasonline import season_lifecycle as life
+from seasonline.domain_season import phase_gate_blocker
 from seasonline.errors import InputError, RefusalError
 from seasonline.repository import Repository, atomic, json_ids
 from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN
@@ -61,6 +63,10 @@ def fixture_conflicts(
     start, end = occupancy_window(kickoff_at, int(division["match_minutes"]),
                                   int(division["turnaround_minutes"]))
     conflicts: list[str] = []
+    gate = phase_gate_blocker(repo, int(division["season_id"]),
+                              life.SCHEDULING_PHASES)
+    if gate is not None:
+        conflicts.append(gate)
     if home_team_id == away_team_id:
         conflicts.append("a team cannot play itself")
     teams = repo.get_many("team", [home_team_id, away_team_id])

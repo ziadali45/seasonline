@@ -112,3 +112,18 @@ def test_early_archive_and_terminal_refusal(repo: Repository) -> None:
     with refused("season_phase_terminal"):
         domain_season.advance_season(repo, season_id, as_of="2026-07-02",
                                      actor=ACTOR, at=AT)
+
+
+def test_scheduling_refused_before_fixtures_phase(repo: Repository) -> None:
+    from seasonline import domain_scheduling
+
+    season, division = _draft_season(repo)
+    alpha = make_team(repo, int(division["id"]), "Alpha")
+    beta = make_team(repo, int(division["id"]), "Beta")
+    conflicts = domain_scheduling.fixture_conflicts(
+        repo, division_id=int(division["id"]), home_team_id=int(alpha["id"]),
+        away_team_id=int(beta["id"]), venue_id=None, pitch=1,
+        scheduled_on="2026-09-05", kickoff_at="15:00")
+    assert conflicts == ["season is in setup; this needs fixtures or play "
+                         "or playoffs"]
+    assert season["status"] == "draft"
