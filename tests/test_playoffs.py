@@ -1,17 +1,16 @@
 from seasonline import domain_playoffs, domain_scheduling
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, league_setup, record_result, refused
+from tests.factories import ACTOR, AT, assert_refusals, league_setup, record_result, refused
 
 
 def test_seed_order_fold() -> None:
     assert domain_playoffs.seed_order(2) == [1, 2]
     assert domain_playoffs.seed_order(4) == [1, 4, 2, 3]
     assert domain_playoffs.seed_order(8) == [1, 8, 4, 5, 2, 7, 3, 6]
-    with refused("bracket_size", InputError):
-        domain_playoffs.seed_order(6)
-    with refused("bracket_size", InputError):
-        domain_playoffs.seed_order(1)
+    assert_refusals([("bracket_size", lambda: domain_playoffs.seed_order(6)),
+                     ("bracket_size", lambda: domain_playoffs.seed_order(1))],
+                    InputError)
 
 
 def _played_division(repo: Repository) -> dict:
