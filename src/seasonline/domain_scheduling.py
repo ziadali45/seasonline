@@ -14,43 +14,13 @@ from datetime import timedelta
 from seasonline import season_lifecycle as life
 from seasonline.domain_season import phase_gate_blocker
 from seasonline.errors import InputError, RefusalError
+from seasonline.fixture_planning import round_robin_rounds
 from seasonline.repository import Repository, atomic, json_ids
 from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN
 from seasonline.store import Row
 from seasonline.timeutil import occupancy_window, overlaps, parse_date, parse_time
 
 LIVE_STATUSES = ("scheduled", "confirmed", "played", "forfeited")
-
-
-def round_robin_rounds(team_ids: list[int], *, double: bool = False) -> list[list[tuple[int, int]]]:
-    """Circle-method rounds; odd counts get a bye (paired with 0, dropped).
-
-    Home/away alternates by round parity so no team is home every week.
-    With ``double=True`` the mirror rounds follow with venues swapped.
-    """
-    teams = list(team_ids)
-    if len(teams) < 2:
-        raise InputError("round_robin_teams", "at least two teams are required")
-    if len(set(teams)) != len(teams):
-        raise InputError("round_robin_teams", "team ids must be unique")
-    if len(teams) % 2:
-        teams.append(0)
-    count = len(teams)
-    rounds: list[list[tuple[int, int]]] = []
-    ring = teams[:]
-    for round_index in range(count - 1):
-        pairs: list[tuple[int, int]] = []
-        for i in range(count // 2):
-            home, away = ring[i], ring[count - 1 - i]
-            if round_index % 2:
-                home, away = away, home
-            if home and away:
-                pairs.append((home, away))
-        rounds.append(pairs)
-        ring = [ring[0], ring[-1], *ring[1:-1]]
-    if double:
-        rounds.extend([[(away, home) for home, away in pairs] for pairs in list(rounds)])
-    return rounds
 
 
 def fixture_conflicts(
