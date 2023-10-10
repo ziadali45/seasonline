@@ -100,21 +100,17 @@ def mirrored_calendar(team_ids: Sequence[int],
 
 def pairing_counts(plan: Sequence[PlannedFixture]) -> dict[tuple[int, int], int]:
     """Meetings per unordered pairing; a mirrored calendar yields all 2s."""
-    counts: dict[tuple[int, int], int] = {}
-    for row in plan:
-        key = (min(row.home_team_id, row.away_team_id),
-               max(row.home_team_id, row.away_team_id))
-        counts[key] = counts.get(key, 0) + 1
-    return counts
+    keys = [(min(row.home_team_id, row.away_team_id),
+             max(row.home_team_id, row.away_team_id)) for row in plan]
+    return {key: keys.count(key) for key in dict.fromkeys(keys)}
 
 
 def home_counts(plan: Sequence[PlannedFixture]) -> dict[int, int]:
     """Home fixtures per team; mirrored legs balance every side exactly."""
-    counts: dict[int, int] = {}
-    for row in plan:
-        counts[row.home_team_id] = counts.get(row.home_team_id, 0) + 1
-        counts.setdefault(row.away_team_id, counts.get(row.away_team_id, 0))
-    return counts
+    teams = dict.fromkeys(
+        team for row in plan for team in (row.home_team_id, row.away_team_id))
+    return {team: sum(row.home_team_id == team for row in plan)
+            for team in teams}
 
 
 def mirror_errors(plan: Sequence[PlannedFixture]) -> tuple[str, ...]:
@@ -141,3 +137,81 @@ def mirror_errors(plan: Sequence[PlannedFixture]) -> tuple[str, ...]:
     if unknown:
         errors.append(f"unknown leg numbers {unknown}")
     return tuple(errors)
+
+
+@dataclass(frozen=True, slots=True)  # a venue window that refuses fixtures
+class Blackout:
+    """Venue unavailability: a whole day, or a time window within it."""
+
+    venue_id: int  # ground the blackout applies to
+    day: date  # calendar day the venue is unavailable
+    starts_minutes: int = 0  # window start; 0 with end 1440 means all day
+    ends_minutes: int = 1440  # exclusive window end in minutes
+    reason: str = ""  # operator-facing cause, e.g. pitch maintenance
+
+    def __post_init__(self) -> None:
+        _check(0 <= self.starts_minutes < self.ends_minutes <= 1440,
+               "blackout_window", f"blackout window {self.starts_minutes}"
+               f"-{self.ends_minutes} is not a usable part of a day")
+
+
+def blackout_blockers(venue_id: int | None, day: date, kickoff_minutes: int,
+                      duration_minutes: int,
+                      blackouts: Sequence[Blackout]) -> tuple[str, ...]:
+    """Blackout reasons a fixture at ``venue_id`` cannot kick off then."""
+    _check(duration_minutes > 0, "blackout_duration",
+           "fixture duration must be positive")
+    if venue_id is None:
+        return ()
+    end = kickoff_minutes + duration_minutes
+    return tuple(
+        f"venue_blackout:{blackout.reason or 'unavailable'}"
+        f":{blackout.starts_minutes}-{blackout.ends_minutes}"
+        for blackout in blackouts
+        if blackout.venue_id == venue_id and blackout.day == day
+        and kickoff_minutes < blackout.ends_minutes
+        and blackout.starts_minutes < end)
+
+
+@dataclass(frozen=True, slots=True)  # one team's fixture moment for rest maths
+class TeamFixture:
+    """Kickoff moment of one fixture for one side, in absolute minutes."""
+
+    fixture_id: int  # stored or planned fixture identity
+    team_id: int  # side whose rest is being measured
+    starts_at_minutes: int  # day ordinal * 1440 + kickoff minutes
+    ends_at_minutes: int  # starts plus match and turnaround occupancy
+
+
+def absolute_minutes(day: date, kickoff_minutes: int) -> int:
+    """Comparable moment for a date+kickoff pair without a clock."""
+    return day.toordinal() * 1440 + kickoff_minutes
+
+
+def rest_blockers(candidate: TeamFixture, existing: Sequence[TeamFixture], *,
+                  min_rest_hours: int,
+                  allow_double_header: bool = False) -> tuple[str, ...]:
+    """Rest and same-day blockers for one side's proposed fixture.
+
+    ``min_rest_hours`` counts whole hours between the end of one fixture
+    and the kickoff of the next; a second fixture on the same calendar
+    day is a double-header and refuses unless explicitly allowed, even
+    when the rest rule alone would pass.
+    """
+    _check(min_rest_hours >= 0, "rest_hours_negative",
+           "minimum rest hours cannot be negative")
+    found: list[str] = []
+    candidate_day = candidate.starts_at_minutes // 1440
+    for other in existing:
+        if other.team_id != candidate.team_id or other.fixture_id == candidate.fixture_id:
+            continue
+        same_day = other.starts_at_minutes // 1440 == candidate_day
+        if same_day and not allow_double_header:
+            found.append(f"double_header:{other.fixture_id}")
+        gap = (candidate.starts_at_minutes - other.ends_at_minutes
+               if other.ends_at_minutes <= candidate.starts_at_minutes
+               else other.starts_at_minutes - candidate.ends_at_minutes)
+        if gap < min_rest_hours * 60:
+            found.append(f"rest_shortfall_hours:{other.fixture_id}"
+                         f":{(min_rest_hours * 60 - gap + 59) // 60}")
+    return tuple(sorted(set(found)))

@@ -82,3 +82,51 @@ def test_mirror_errors_name_the_defect(broken: str) -> None:
                                       rows[6].away_team_id, rows[6].venue_id, 1,
                                       rows[0].scheduled_on, 900)
     assert plan.mirror_errors(rows)
+
+
+BLACKOUTS = (plan.Blackout(101, date(2026, 9, 5), reason="reseeding"),
+             plan.Blackout(102, date(2026, 9, 5), 720, 1080, "school fair"),
+             plan.Blackout(101, date(2026, 9, 6), 0, 720, "morning works"))
+
+
+@pytest.mark.parametrize(("venue", "day", "kickoff", "expected"), [
+    (101, date(2026, 9, 5), 900, ("venue_blackout:reseeding:0-1440",)),
+    (102, date(2026, 9, 5), 900, ("venue_blackout:school fair:720-1080",)),
+    (102, date(2026, 9, 5), 1080, ()),
+    (101, date(2026, 9, 6), 900, ()),
+    (103, date(2026, 9, 5), 900, ()),
+    (None, date(2026, 9, 5), 900, ()),
+])
+def test_blackout_blockers_table(venue: int | None, day: date, kickoff: int,
+                                 expected: tuple[str, ...]) -> None:
+    assert plan.blackout_blockers(venue, day, kickoff, 120, BLACKOUTS) == expected
+
+
+def _moment(fixture_id: int, team: int, day: date, kickoff: int) -> plan.TeamFixture:
+    start = plan.absolute_minutes(day, kickoff)
+    return plan.TeamFixture(fixture_id, team, start, start + 120)
+
+
+def test_rest_hours_and_double_header_rules() -> None:
+    saturday = _moment(1, 11, date(2026, 9, 5), 900)
+    evening = _moment(2, 11, date(2026, 9, 5), 1200)
+    assert plan.rest_blockers(evening, [saturday], min_rest_hours=2) == (
+        "double_header:1",)
+    assert plan.rest_blockers(evening, [saturday], min_rest_hours=2,
+                              allow_double_header=True) == ()
+    monday = _moment(3, 11, date(2026, 9, 7), 900)
+    assert plan.rest_blockers(monday, [saturday], min_rest_hours=48) == (
+        "rest_shortfall_hours:1:2",)
+    assert plan.rest_blockers(monday, [saturday], min_rest_hours=46) == ()
+    other_team = _moment(4, 22, date(2026, 9, 5), 900)
+    assert plan.rest_blockers(evening, [other_team], min_rest_hours=99) == ()
+
+
+def test_blackout_and_rest_input_refusals() -> None:
+    assert_refusals([
+        ("blackout_window", lambda: plan.Blackout(1, date(2026, 9, 5), 900, 900)),
+        ("blackout_duration", lambda: plan.blackout_blockers(
+            101, date(2026, 9, 5), 900, 0, BLACKOUTS)),
+        ("rest_hours_negative", lambda: plan.rest_blockers(
+            _moment(9, 11, date(2026, 9, 5), 900), [], min_rest_hours=-1)),
+    ], InputError)
