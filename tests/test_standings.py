@@ -68,10 +68,10 @@ def test_empty_results_name_order_stable() -> None:
 
 
 def test_season_outcomes_provisional_then_complete() -> None:
-    from seasonline import domain_results, domain_scheduling, domain_standings
+    from seasonline import domain_results, domain_standings
     from seasonline.repository import Repository
     from seasonline.store import Store
-    from tests.factories import ACTOR, AT, league_setup
+    from tests.factories import ACTOR, AT, league_setup, round_robin
 
     store = Store.open(":memory:")
     try:
@@ -81,11 +81,7 @@ def test_season_outcomes_provisional_then_complete() -> None:
             "division", int(setup["division"]["id"]),
             {"promotion_places": 1, "relegation_places": 1}, actor=ACTOR, at=AT,
         )
-        fixtures = domain_scheduling.generate_round_robin(
-            repo, division_id=int(setup["division"]["id"]),
-            first_round_on="2026-09-05", kickoff_at="15:00",
-            actor=ACTOR, at=AT, venue_id=int(setup["venue"]["id"]),
-        )
+        fixtures = round_robin(repo, setup)
         outcomes = domain_standings.season_outcomes(
             repo, int(setup["division"]["id"]), as_of="2026-09-01"
         )

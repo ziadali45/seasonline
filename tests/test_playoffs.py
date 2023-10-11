@@ -1,7 +1,15 @@
-from seasonline import domain_playoffs, domain_scheduling
+from seasonline import domain_playoffs
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, assert_refusals, league_setup, record_result, refused
+from tests.factories import (
+    ACTOR,
+    AT,
+    assert_refusals,
+    league_setup,
+    record_result,
+    refused,
+    round_robin,
+)
 
 
 def test_seed_order_fold() -> None:
@@ -16,11 +24,7 @@ def test_seed_order_fold() -> None:
 def _played_division(repo: Repository) -> dict:
     """Four teams, Alpha top, then Beta, Gamma, Delta by construction."""
     setup = league_setup(repo, ("Alpha", "Beta", "Gamma", "Delta"))
-    fixtures = domain_scheduling.generate_round_robin(
-        repo, division_id=int(setup["division"]["id"]),
-        first_round_on="2026-09-05", kickoff_at="15:00", actor=ACTOR, at=AT,
-        venue_id=int(setup["venue"]["id"]),
-    )
+    fixtures = round_robin(repo, setup)
     strength = {int(team["id"]): 4 - index
                 for index, team in enumerate(setup["teams"])}
     for fixture in fixtures:

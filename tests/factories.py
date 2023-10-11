@@ -148,6 +148,17 @@ def make_fixture(repo: Repository, setup: dict[str, Any], **overrides: Any) -> d
     return domain_scheduling.schedule_fixture(repo, **args)
 
 
+def round_robin(repo: Repository, setup: dict[str, Any],
+                **overrides: Any) -> list[dict[str, Any]]:
+    """Generate the setup division calendar at its venue, 2026-09-05 15:00."""
+    args: dict[str, Any] = {
+        "division_id": int(setup["division"]["id"]),
+        "first_round_on": "2026-09-05", "kickoff_at": "15:00",
+        "actor": ACTOR, "at": AT, "venue_id": int(setup["venue"]["id"])}
+    args.update(overrides)
+    return domain_scheduling.generate_round_robin(repo, **args)
+
+
 def record_result(repo: Repository, fixture: dict[str, Any], home_score: int,
                   away_score: int, *, recorded_on: str = "2026-09-05",
                   **overrides: Any) -> dict[str, Any]:
