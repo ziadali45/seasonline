@@ -2,7 +2,15 @@
 from seasonline import domain_discipline
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, league_setup, make_player, record_result, refused
+from tests.factories import (
+    ACTOR,
+    AT,
+    league_setup,
+    make_player,
+    record_result,
+    refused,
+    round_robin,
+)
 
 
 def _case(repo: Repository, offence: str = "violent-conduct") -> tuple[dict, dict]:
@@ -150,11 +158,7 @@ def test_refresh_suspensions_marks_served(repo: Repository, setup: dict, alpha: 
         "player_id": player["id"], "starts_on": "2026-09-01",
         "matches_banned": 2, "reason": "violent conduct",
     }, actor=ACTOR, at=AT, status="active")
-    fixtures = domain_scheduling.generate_round_robin(
-        repo, division_id=int(setup["division"]["id"]),
-        first_round_on="2026-09-05", kickoff_at="15:00",
-        actor=ACTOR, at=AT, venue_id=int(setup["venue"]["id"]),
-    )
+    fixtures = round_robin(repo, setup)
     # Alpha plays in both fixtures (two-team division, one round only is
     # one fixture; generate a second meeting manually a week later).
     first = fixtures[0]

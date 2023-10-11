@@ -1,7 +1,7 @@
 from seasonline import domain_scheduling
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, league_setup, make_fixture, refused
+from tests.factories import ACTOR, AT, league_setup, make_fixture, refused, round_robin
 
 
 def test_round_robin_four_teams() -> None:
@@ -77,11 +77,7 @@ def test_rest_days_rule(repo: Repository, setup3: dict) -> None:
 
 
 def test_generate_round_robin_creates_calendar(repo: Repository, setup4: dict) -> None:
-    fixtures = domain_scheduling.generate_round_robin(
-        repo, division_id=int(setup4["division"]["id"]),
-        first_round_on="2026-09-05", kickoff_at="15:00", actor=ACTOR, at=AT,
-        venue_id=int(setup4["venue"]["id"]),
-    )
+    fixtures = round_robin(repo, setup4)
     assert len(fixtures) == 6
     assert {f["round_number"] for f in fixtures} == {1, 2, 3}
     assert {f["scheduled_on"] for f in fixtures} == {
@@ -148,11 +144,7 @@ def test_self_play_and_cross_division_conflicts(repo: Repository, setup: dict, a
 
 
 def test_generate_double_round_robin(repo: Repository, setup4: dict) -> None:
-    fixtures = domain_scheduling.generate_round_robin(
-        repo, division_id=int(setup4["division"]["id"]),
-        first_round_on="2026-09-05", kickoff_at="15:00", actor=ACTOR,
-        at=AT, venue_id=int(setup4["venue"]["id"]), double=True,
-    )
+    fixtures = round_robin(repo, setup4, double=True)
     assert len(fixtures) == 12
     assert {f["round_number"] for f in fixtures} == {1, 2, 3, 4, 5, 6}
     meetings: dict[frozenset, int] = {}

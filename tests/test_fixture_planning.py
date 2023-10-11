@@ -130,3 +130,42 @@ def test_blackout_and_rest_input_refusals() -> None:
         ("rest_hours_negative", lambda: plan.rest_blockers(
             _moment(9, 11, date(2026, 9, 5), 900), [], min_rest_hours=-1)),
     ], InputError)
+
+
+@pytest.mark.parametrize(("tier", "role", "level"), [
+    (1, "referee", 5), (1, "assistant-1", 4), (1, "fourth-official", 3),
+    (2, "referee", 4), (3, "assistant-2", 2), (5, "referee", 1),
+    (6, "assessor", 1), (20, "referee", 1),
+])
+def test_required_official_level_table(tier: int, role: str, level: int) -> None:
+    assert plan.required_official_level(tier, role) == level
+
+
+def test_official_blockers_accumulate_every_rule() -> None:
+    facts = plan.OfficialFacts(7, "suspended", 2, 11, 3)
+    found = plan.official_blockers(facts, division_tier=1,
+                                   assignment_role="referee",
+                                   home_team_id=11, away_team_id=22)
+    assert found == ("official_not_active:suspended", "official_grade:2<5",
+                     "official_affiliated:11", "official_daily_cap:3>=2")
+    clear = plan.OfficialFacts(8, "active", 5, 33, 1)
+    assert plan.official_blockers(clear, division_tier=1,
+                                  assignment_role="referee",
+                                  home_team_id=11, away_team_id=22) == ()
+    capped = plan.OfficialFacts(9, "active", 9, None, 1)
+    assert plan.official_blockers(capped, division_tier=4,
+                                  assignment_role="assistant-1",
+                                  home_team_id=11, away_team_id=22,
+                                  max_matches_per_day=1) == (
+        "official_daily_cap:1>=1",)
+
+
+def test_official_constraint_input_refusals() -> None:
+    assert_refusals([
+        ("official_tier", lambda: plan.required_official_level(0, "referee")),
+        ("official_role", lambda: plan.required_official_level(1, "linesman")),
+        ("official_daily_cap", lambda: plan.official_blockers(
+            plan.OfficialFacts(1, "active", 5, None, 0), division_tier=1,
+            assignment_role="referee", home_team_id=11, away_team_id=22,
+            max_matches_per_day=0)),
+    ], InputError)

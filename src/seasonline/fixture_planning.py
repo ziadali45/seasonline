@@ -215,3 +215,57 @@ def rest_blockers(candidate: TeamFixture, existing: Sequence[TeamFixture], *,
             found.append(f"rest_shortfall_hours:{other.fixture_id}"
                          f":{(min_rest_hours * 60 - gap + 59) // 60}")
     return tuple(sorted(set(found)))
+
+
+# Minimum qualification level by division tier and assignment role.
+# Tier 1 is the top flight; assistants and fourth officials grade one and
+# two levels below the referee, floored at level 1 for every role.
+_ROLE_LEVEL_OFFSET = {"referee": 0, "assistant-1": 1, "assistant-2": 1,
+                      "fourth-official": 2, "assessor": 0}
+
+
+def required_official_level(division_tier: int, assignment_role: str) -> int:
+    """Grade floor for ``assignment_role`` in a tier-``division_tier`` game."""
+    _check(1 <= division_tier <= 20, "official_tier",
+           f"division tier {division_tier} outside 1..20")
+    offset = _ROLE_LEVEL_OFFSET.get(assignment_role)
+    _check(offset is not None, "official_role",
+           f"unknown assignment role {assignment_role!r}")
+    return max(1, 6 - division_tier - (offset or 0))
+
+
+@dataclass(frozen=True, slots=True)  # one official's facts for a fixture check
+class OfficialFacts:
+    """Stored official state plus same-day load, gathered by the domain."""
+
+    official_id: int  # candidate official identity
+    status: str  # only active officials may be appointed
+    qualification_level: int  # graded level, 1..10 in the catalogue
+    affiliated_team_id: int | None  # club affiliation, if declared
+    assignments_that_day: int  # live assignments already held that day
+
+
+def official_blockers(facts: OfficialFacts, *, division_tier: int,
+                      assignment_role: str, home_team_id: int,
+                      away_team_id: int,
+                      max_matches_per_day: int = 2) -> tuple[str, ...]:
+    """Every reason this official cannot take this fixture role.
+
+    Grade, affiliation and daily-load rules accumulate; the domain layer
+    adds fixture-specific conflicts (role taken, time overlap) beside
+    these, so an operator sees the full refusal list at once.
+    """
+    _check(max_matches_per_day >= 1, "official_daily_cap",
+           "daily match cap must be at least one")
+    needed = required_official_level(division_tier, assignment_role)
+    found: list[str] = []
+    if facts.status != "active":
+        found.append(f"official_not_active:{facts.status}")
+    if facts.qualification_level < needed:
+        found.append(f"official_grade:{facts.qualification_level}<{needed}")
+    if facts.affiliated_team_id in (home_team_id, away_team_id):
+        found.append(f"official_affiliated:{facts.affiliated_team_id}")
+    if facts.assignments_that_day >= max_matches_per_day:
+        found.append(f"official_daily_cap:{facts.assignments_that_day}"
+                     f">={max_matches_per_day}")
+    return tuple(found)
