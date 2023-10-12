@@ -13,7 +13,7 @@ declare("fee-schedule", (
         F("instalments", "int", default=1, minimum=1, maximum=24), F("notes"),
     ),
     statuses=("draft", "active", "retired", "archived"),
-    unique=(("season_id", "name"),),
+    unique=(("season_id", "name"),), domain_managed=False
 )
 
 declare("invoice", (
@@ -24,7 +24,6 @@ declare("invoice", (
         derived("credited_cents", "cents"), derived("balance_cents", "cents"),
     ),
     statuses=("draft", "issued", "part-paid", "paid", "overdue", "void", "written-off"),
-    domain_managed=True,
     label_field="description",
 )
 
@@ -33,7 +32,7 @@ declare("invoice-line", (
         req("quantity", "int", minimum=1, maximum=100000), req("unit_cents", "cents"),
         derived("amount_cents", "cents"),
     ),
-    statuses=("active", "void"), domain_managed=True,
+    statuses=("active", "void"),
     label_field="description",
 )
 
@@ -45,7 +44,6 @@ declare("payment", (
         F("reference"), derived("allocated_cents", "cents"), derived("unallocated_cents", "cents"),
     ),
     statuses=("received", "allocated", "part-allocated", "reversed", "refunded"),
-    domain_managed=True,
     label_field="received_on",
 )
 
@@ -53,7 +51,7 @@ declare("allocation", (
         ref("payment_id", "payment", required=True), ref("invoice_id", "invoice", required=True),
         req("amount_cents", "cents", minimum=1), req("allocated_on", "date"),
     ),
-    statuses=("active", "reversed"), domain_managed=True,
+    statuses=("active", "reversed"),
     label_field="allocated_on",
 )
 
@@ -61,7 +59,7 @@ declare("credit-note", (
         ref("invoice_id", "invoice", required=True), req("issued_on", "date"),
         req("amount_cents", "cents", minimum=1), req("reason"), derived("applied_cents", "cents"),
     ),
-    statuses=("draft", "issued", "applied", "void"), domain_managed=True,
+    statuses=("draft", "issued", "applied", "void"),
     label_field="reason",
 )
 
@@ -70,7 +68,7 @@ declare("fine", (
         req("imposed_on", "date"), req("amount_cents", "cents", minimum=1), req("reason"),
         ref("invoice_id", "invoice"),
     ),
-    statuses=("imposed", "invoiced", "paid", "waived", "overturned"), domain_managed=True,
+    statuses=("imposed", "invoiced", "paid", "waived", "overturned"),
     label_field="reason",
 )
 
@@ -80,5 +78,5 @@ declare("sponsor", (
         F("ends_on", "date"), derived("invoiced_cents", "cents"),
     ),
     statuses=("prospect", "active", "expired", "archived"),
-    unique=(("name",),),
+    unique=(("name",),), domain_managed=False
 )

@@ -10,7 +10,7 @@ declare("venue-booking", (
         F("pitch", "int", default=1, minimum=1, maximum=50), F("purpose"),
         F("cost_cents", "cents", default=0, minimum=0),
     ),
-    statuses=("requested", "confirmed", "cancelled", "completed"), domain_managed=True,
+    statuses=("requested", "confirmed", "cancelled", "completed"),
     label_field="booked_on",
 )
 
@@ -20,7 +20,7 @@ declare("communication", (
         ref("division_id", "division"), ref("team_id", "team"), req("subject"), req("body"),
         F("scheduled_on", "date"), F("sent_on", "date"), derived("recipients"),
     ),
-    statuses=("draft", "scheduled", "sent", "cancelled"), domain_managed=True,
+    statuses=("draft", "scheduled", "sent", "cancelled"),
     label_field="subject",
 )
 
@@ -32,7 +32,7 @@ declare("document", (
                                  "consent-form", "licence", "other"), default="other"),
         F("issued_on", "date"), F("expires_on", "date"), F("reference"),
     ),
-    statuses=("valid", "expiring", "expired", "superseded"), domain_managed=True,
+    statuses=("valid", "expiring", "expired", "superseded"),
     label_field="title",
 )
 
@@ -41,7 +41,7 @@ declare("award", (
         choice("category", ("player", "team", "official", "volunteer"), default="player"),
         ref("player_id", "player"), ref("team_id", "team"), F("awarded_on", "date"), F("citation"),
     ),
-    statuses=("nominated", "shortlisted", "awarded", "withdrawn"), domain_managed=True,
+    statuses=("nominated", "shortlisted", "awarded", "withdrawn"),
     unique=(("season_id", "name"),),
 )
 
@@ -52,7 +52,7 @@ declare("kit-item", (
         F("quantity", "int", default=0, minimum=0), F("condition_notes"),
         F("replacement_cost_cents", "cents", default=0, minimum=0),
     ),
-    statuses=("in-stock", "issued", "damaged", "retired"), domain_managed=True,
+    statuses=("in-stock", "issued", "damaged", "retired"),
     label_field="description",
 )
 
@@ -61,7 +61,7 @@ declare("incident", (
         choice("severity", ("minor", "moderate", "serious", "critical"), default="minor"),
         req("description"), F("reported_by"), F("resolution"),
     ),
-    statuses=("reported", "investigating", "resolved", "closed"), domain_managed=True,
+    statuses=("reported", "investigating", "resolved", "closed"),
     label_field="description",
 )
 
@@ -70,7 +70,7 @@ declare("task", (
         choice("priority", ("low", "normal", "high", "urgent"), default="normal"),
         ref("season_id", "season"), ref("team_id", "team"),
     ),
-    statuses=("open", "in-progress", "done", "cancelled"), domain_managed=True,
+    statuses=("open", "in-progress", "done", "cancelled"),
     label_field="title",
 )
 
@@ -80,6 +80,5 @@ declare("waitlist-entry", (
         F("offer_expires_on", "date"),
     ),
     statuses=("waiting", "offered", "accepted", "declined", "expired", "withdrawn"),
-    domain_managed=True,
     label_field="team_name",
 )
