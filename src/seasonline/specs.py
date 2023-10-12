@@ -129,10 +129,15 @@ def declare(
     name: str, fields: tuple[Field, ...], *,
     statuses: tuple[str, ...] = ("active", "archived"),
     transitions: dict[str, tuple[str, ...]] | None = None,
-    domain_managed: bool = False,
+    domain_managed: bool = True,
     unique: tuple[tuple[str, ...], ...] = (),
     label_field: str = "name", ) -> Entity:
-    """Declare and register one entity; the specs_* tables use only this."""
+    """Declare and register one entity; the specs_* tables use only this.
+
+    Lifecycles are domain-managed by default: the generic transition verb
+    refuses unless a declaration explicitly opts out with
+    ``domain_managed=False`` for plain reference data (league, team, ...).
+    """
     return register(Entity(
         name=name, fields=fields, statuses=statuses,
         transitions=transitions or {}, domain_managed=domain_managed,
