@@ -9,11 +9,19 @@ function of the team list, so the pairing plan is testable without a database.
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 from seasonline import season_lifecycle as life
+from seasonline.domain_bookings import venue_gate_blockers
 from seasonline.domain_season import phase_gate_blocker
 from seasonline.errors import InputError, RefusalError
+from seasonline.fixture_constraints import (
+    Blackout,
+    TeamFixture,
+    absolute_minutes,
+    blackout_blockers,
+    rest_blockers,
+)
 from seasonline.fixture_planning import round_robin_rounds
 from seasonline.repository import Repository, atomic, json_ids
 from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN
@@ -23,10 +31,74 @@ from seasonline.timeutil import occupancy_window, overlaps, parse_date, parse_ti
 LIVE_STATUSES = ("scheduled", "confirmed", "played", "forfeited")
 
 
+def _venue_blockers(repo: Repository, venue_id: int, pitch: int,
+                    scheduled_on: str, start: int, end: int) -> list[str]:
+    """Shared venue gate plus confirmed-booking blackouts on the pitch."""
+    found = venue_gate_blockers(repo, venue_id, pitch, start, end)
+    bookings = repo.store.query(
+        "SELECT starts_at, ends_at, purpose FROM venue_bookings"
+        " WHERE venue_id = ? AND pitch = ? AND booked_on = ?"
+        " AND status = 'confirmed' ORDER BY starts_at",
+        (venue_id, pitch, scheduled_on))
+    day = parse_date(scheduled_on, field="scheduled_on")
+    blackouts = tuple(
+        Blackout(venue_id, day, _clock_minutes(str(row["starts_at"])),
+                 _clock_minutes(str(row["ends_at"])),
+                 str(row["purpose"] or "booked"))
+        for row in bookings)
+    found.extend(blackout_blockers(venue_id, day, start, end - start,
+                                   blackouts))
+    return found
+
+
+def _clock_minutes(clock: str) -> int:
+    parsed = parse_time(clock)
+    return parsed.hour * 60 + parsed.minute
+
+
+def _rest_blockers(repo: Repository, division: Row, team_ids: tuple[int, int],
+                   day: date, start: int, end: int,
+                   exclude_fixture_id: int | None, min_rest_hours: int,
+                   allow_double_header: bool) -> list[str]:
+    """Same-day and rest-hours blockers from each side's nearby fixtures."""
+    span = max(2, min_rest_hours // 24 + 2)
+    rows = repo.store.query(
+        "SELECT f.id, f.scheduled_on, f.kickoff_at, f.home_team_id,"
+        " f.away_team_id, d.match_minutes, d.turnaround_minutes"
+        " FROM fixtures f" + FIXTURE_DIVISION_JOIN +
+        " WHERE (f.home_team_id IN (SELECT value FROM json_each(?))"
+        "        OR f.away_team_id IN (SELECT value FROM json_each(?)))"
+        " AND f.status IN ('scheduled','confirmed','played','forfeited')"
+        " AND (? IS NULL OR f.id != ?)"
+        " AND f.scheduled_on BETWEEN ? AND ? ORDER BY f.scheduled_on, f.id",
+        (json_ids(team_ids), json_ids(team_ids), exclude_fixture_id,
+         exclude_fixture_id, (day - timedelta(days=span)).isoformat(),
+         (day + timedelta(days=span)).isoformat()))
+    found: list[str] = []
+    for side in dict.fromkeys(team_ids):
+        candidate = TeamFixture(0, side, absolute_minutes(day, start),
+                                absolute_minutes(day, end))
+        existing = []
+        for row in rows:
+            if side not in (row["home_team_id"], row["away_team_id"]):
+                continue
+            other_day = parse_date(str(row["scheduled_on"]))
+            other_start = absolute_minutes(
+                other_day, _clock_minutes(str(row["kickoff_at"])))
+            occupancy = int(row["match_minutes"]) + int(row["turnaround_minutes"])
+            existing.append(TeamFixture(int(row["id"]), side, other_start,
+                                        other_start + occupancy))
+        found.extend(f"team {side}: {reason}" for reason in rest_blockers(
+            candidate, existing, min_rest_hours=min_rest_hours,
+            allow_double_header=allow_double_header))
+    return found
+
+
 def fixture_conflicts(
     repo: Repository, *, division_id: int, home_team_id: int, away_team_id: int,
     venue_id: int | None, pitch: int, scheduled_on: str, kickoff_at: str,
-    exclude_fixture_id: int | None = None, ) -> list[str]:
+    exclude_fixture_id: int | None = None, min_rest_hours: int = 0,
+    allow_double_header: bool = False, ) -> list[str]:
     """All scheduling conflicts for a proposed fixture (empty = clear)."""
     division = repo.get("division", division_id)
     day = parse_date(scheduled_on, field="scheduled_on")
@@ -39,6 +111,9 @@ def fixture_conflicts(
         conflicts.append(gate)
     if home_team_id == away_team_id:
         conflicts.append("a team cannot play itself")
+    if venue_id is not None:
+        conflicts.extend(_venue_blockers(repo, venue_id, pitch, scheduled_on,
+                                         start, end))
     teams = repo.get_many("team", [home_team_id, away_team_id])
     for team_id in dict.fromkeys((home_team_id, away_team_id)):
         team = teams.get(team_id)
@@ -68,6 +143,10 @@ def fixture_conflicts(
         for team_id in sorted(shared):
             name = teams[int(team_id)]["name"] if int(team_id) in teams else team_id
             conflicts.append(f"{name} already plays fixture {other['id']} at that time")
+    if min_rest_hours or not allow_double_header:
+        conflicts.extend(_rest_blockers(
+            repo, division, (home_team_id, away_team_id), day, start, end,
+            exclude_fixture_id, min_rest_hours, allow_double_header))
     rest = int(division["rest_days"])
     if rest:
         nearby = repo.store.query(
@@ -101,13 +180,16 @@ def fixture_conflicts(
 def schedule_fixture(
     repo: Repository, *, division_id: int, home_team_id: int, away_team_id: int,
     round_number: int, scheduled_on: str, kickoff_at: str, actor: str, at: str,
-    venue_id: int | None = None, pitch: int = 1, ) -> Row:
+    venue_id: int | None = None, pitch: int = 1, min_rest_hours: int = 0,
+    allow_double_header: bool = False, ) -> Row:
     parse_date(scheduled_on, field="scheduled_on")
     parse_time(kickoff_at, field="kickoff_at")
     conflicts = fixture_conflicts(
         repo, division_id=division_id, home_team_id=home_team_id,
         away_team_id=away_team_id, venue_id=venue_id, pitch=pitch,
         scheduled_on=scheduled_on, kickoff_at=kickoff_at,
+        min_rest_hours=min_rest_hours,
+        allow_double_header=allow_double_header,
     )
     if conflicts:
         raise RefusalError("fixture_conflict", "; ".join(conflicts))

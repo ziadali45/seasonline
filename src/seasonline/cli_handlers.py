@@ -107,6 +107,8 @@ def _fixture_conflicts(repo: Repository, a: dict[str, Any], actor: str, at: str)
         away_team_id=a["away_team_id"], venue_id=a.get("venue_id"),
         pitch=a.get("pitch") or 1, scheduled_on=a["scheduled_on"],
         kickoff_at=a["kickoff_at"],
+        min_rest_hours=a.get("min_rest_hours") or 0,
+        allow_double_header=bool(a.get("allow_double_header")),
     )
     return {"clear": not conflicts, "conflicts": conflicts}
 
@@ -223,6 +225,8 @@ HANDLERS: dict[str, Handler] = {
     "transfer_decide": bind("transfer_decide", domain_operations.decide_transfer),
     "waitlist_offer": bind("waitlist_offer", domain_operations.offer_waitlist_place),
     "waitlist_respond": bind("waitlist_respond", domain_operations.respond_waitlist_offer),
+    "venue_availability": bind("venue_availability",
+                               domain_bookings.venue_availability),
     "booking_request": bind("booking_request", domain_bookings.request_booking),
     "booking_confirm": bind("booking_confirm", domain_bookings.confirm_booking),
     "booking_cancel": bind("booking_cancel", domain_bookings.cancel_booking),
