@@ -169,3 +169,53 @@ def test_official_constraint_input_refusals() -> None:
             assignment_role="referee", home_team_id=11, away_team_id=22,
             max_matches_per_day=0)),
     ], InputError)
+
+
+def _cascade_calendar() -> tuple[plan.CascadeFixture, ...]:
+    return (
+        plan.CascadeFixture(1, 11, 22, 101, 1, date(2026, 9, 5), 900, (7,)),
+        plan.CascadeFixture(2, 11, 33, 102, 1, date(2026, 9, 12), 900, (8,)),
+        plan.CascadeFixture(3, 44, 55, 101, 1, date(2026, 9, 19), 900, (7,)),
+        plan.CascadeFixture(4, 66, 77, 103, 1, date(2026, 11, 1), 900, (9,)),
+    )
+
+
+def test_cascade_lists_downstream_and_audience() -> None:
+    calendar = _cascade_calendar()
+    moved = plan.reschedule_cascade(
+        calendar[0], new_day=date(2026, 9, 19), new_kickoff_minutes=1200,
+        new_venue_id=101, new_pitch=1, calendar=calendar,
+        duration_minutes=120, min_rest_hours=48)
+    assert moved.blockers == ()
+    assert moved.affected == ((2, ("shared_team:11",)),
+                              (3, ("shared_official:7", "same_venue_day")))
+    assert moved.notify_team_ids == (11, 22, 33, 44, 55)
+    assert moved.notify_official_ids == (7, 8)
+    assert moved.notify_venue_ids == (101,)
+
+
+def test_cascade_blockers_blackout_pitch_and_rest() -> None:
+    calendar = _cascade_calendar()
+    moved = plan.reschedule_cascade(
+        calendar[0], new_day=date(2026, 9, 12), new_kickoff_minutes=930,
+        new_venue_id=102, new_pitch=1, calendar=calendar,
+        duration_minutes=120, min_rest_hours=48,
+        blackouts=(plan.Blackout(102, date(2026, 9, 12), reason="closed"),))
+    assert "venue_blackout:closed:0-1440" in moved.blockers
+    assert "venue_pitch_booked:2" in moved.blockers
+    assert any(blocker.startswith("team11:double_header")
+               for blocker in moved.blockers)
+
+
+def test_cascade_input_refusals() -> None:
+    calendar = _cascade_calendar()
+    assert_refusals([
+        ("cascade_window", lambda: plan.reschedule_cascade(
+            calendar[0], new_day=date(2026, 9, 19), new_kickoff_minutes=900,
+            new_venue_id=101, new_pitch=1, calendar=calendar,
+            duration_minutes=120, min_rest_hours=0, cascade_days=-1)),
+        ("cascade_pitch", lambda: plan.reschedule_cascade(
+            calendar[0], new_day=date(2026, 9, 19), new_kickoff_minutes=900,
+            new_venue_id=101, new_pitch=0, calendar=calendar,
+            duration_minutes=120, min_rest_hours=0)),
+    ], InputError)
