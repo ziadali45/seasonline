@@ -33,15 +33,20 @@ _CLOSERS = {")", "]", "}", "),", "],", "},", "))", "]))", "...", "pass"}
 def filtered_lines(path: Path) -> list[str]:
     lines: list[str] = []
     in_docstring = False
+    in_import = False  # inside a parenthesized import statement
     for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         if line.startswith(('"""', "'''")):
             if line.count('"""') + line.count("'''") == 1:
                 in_docstring = not in_docstring
             continue
+        if in_import:
+            in_import = not line.endswith(")")
+            continue
         if in_docstring or not line or line in _CLOSERS:
             continue
         if line.startswith(("import ", "from ")) and " import " in f" {line} ":
+            in_import = line.endswith("(")
             continue
         if line.startswith("#"):
             continue
