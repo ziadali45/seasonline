@@ -221,3 +221,18 @@ def test_atomic_actions_registered_and_unique() -> None:
         "domain_operations.py": 2, "domain_payments.py": 1,
         "domain_scheduling.py": 1, "portability.py": 1, "repository.py": 1,
     }
+
+
+def test_duplication_filter_skips_parenthesized_imports(tmp_path: Path) -> None:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "check_duplication", ROOT / "scripts" / "check_duplication.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    sample = tmp_path / "sample.py"
+    sample.write_text(
+        "from pkg import (\n    ACTOR,\n    AT,\n)\nvalue = ACTOR\n",
+        encoding="utf-8")
+    assert module.filtered_lines(sample) == ["value = ACTOR"]
