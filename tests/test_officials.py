@@ -138,3 +138,36 @@ def test_official_statement_exact_totals(repo: Repository, setup: dict) -> None:
     assert statement["travel_km"] == 30
     assert statement["travel_cents"] == 1350
     assert statement["total_cents"] == 13350
+
+
+def test_assistant_grade_and_daily_cap(repo: Repository, setup4: dict) -> None:
+    first = make_fixture(repo, setup4)
+    second = make_fixture(
+        repo, setup4, home_team_id=int(setup4["teams"][2]["id"]),
+        away_team_id=int(setup4["teams"][3]["id"]), kickoff_at="19:00", pitch=2)
+    third = make_fixture(
+        repo, setup4, home_team_id=int(setup4["teams"][1]["id"]),
+        away_team_id=int(setup4["teams"][2]["id"]), scheduled_on="2026-09-09",
+        kickoff_at="15:00", pitch=1)
+    junior = _official(repo, "Junior Assistant", qualification_level=3)
+    verdict = domain_officials.official_eligibility(
+        repo, fixture_id=int(first["id"]), official_id=int(junior["id"]),
+        assignment_role="assistant-1")
+    assert verdict["required_level"] == 4
+    assert verdict["eligible"] is False
+    assert verdict["conflicts"] == ["assistant-1 level 3 below required 4"]
+    senior = _official(repo, "Busy Ref", qualification_level=8)
+    for target in (first, second):
+        domain_officials.assign_official(
+            repo, fixture_id=int(target["id"]),
+            official_id=int(senior["id"]), assignment_role="referee",
+            actor=ACTOR, at=AT)
+    capped = domain_officials.official_eligibility(
+        repo, fixture_id=int(second["id"]), official_id=int(senior["id"]),
+        assignment_role="assistant-1", max_matches_per_day=1)
+    assert capped["conflicts"] == [
+        "official already has 1 matches that day (cap 1)"]
+    next_day = domain_officials.official_eligibility(
+        repo, fixture_id=int(third["id"]), official_id=int(senior["id"]),
+        assignment_role="referee", max_matches_per_day=1)
+    assert next_day["eligible"] is True
