@@ -175,6 +175,8 @@ HANDLERS: dict[str, Handler] = {
     "fixture_schedule": bind("fixture_schedule", domain_scheduling.schedule_fixture),
     "fixture_conflicts": _fixture_conflicts,
     "division_round_robin": bind("division_round_robin", domain_scheduling.generate_round_robin),
+    "division_calendar_plan": bind("division_calendar_plan",
+                                   domain_scheduling.calendar_plan),
     "fixture_postpone": bind("fixture_postpone", domain_scheduling.postpone_fixture),
     "fixture_reschedule": bind("fixture_reschedule", domain_scheduling.reschedule_fixture),
     "fixture_cancel": bind("fixture_cancel", domain_scheduling.cancel_fixture),

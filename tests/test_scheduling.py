@@ -6,6 +6,7 @@ from tests.factories import (
     AT,
     league_setup,
     make_fixture,
+    make_venue,
     refused,
     round_robin,
     setup_ids,
@@ -229,3 +230,34 @@ def test_double_header_and_rest_hours_gate(repo: Repository, setup: dict,
         away_team_id=alpha_id, venue_id=ids["venue"], pitch=1,
         scheduled_on="2026-09-08", kickoff_at="15:00", min_rest_hours=96)
     assert any("rest_shortfall_hours" in conflict for conflict in rested)
+
+
+def test_mirrored_generation_swaps_venues(repo: Repository, setup4: dict) -> None:
+    ids = setup_ids(setup4)
+    other = make_venue(repo, "North Ground", pitches=2)
+    for team in setup4["teams"][:2]:
+        repo.update("team", int(team["id"]), {"home_venue_id": ids["venue"]},
+                    actor=ACTOR, at=AT)
+    for team in setup4["teams"][2:]:
+        repo.update("team", int(team["id"]),
+                    {"home_venue_id": int(other["id"])}, actor=ACTOR, at=AT)
+    preview = domain_scheduling.calendar_plan(
+        repo, division_id=ids["division"], first_round_on="2026-09-05",
+        kickoff_at="15:00")
+    assert preview["fixtures"] == 12
+    assert preview["meetings_per_pairing"] == [2]
+    assert preview["mirror_errors"] == []
+    assert set(preview["home_counts"].values()) == {3}
+    assert repo.list_rows("fixture") == []
+    created = domain_scheduling.generate_round_robin(
+        repo, division_id=ids["division"], first_round_on="2026-09-05",
+        kickoff_at="15:00", actor=ACTOR, at=AT, mirror_venues=True)
+    assert len(created) == 12
+    first_leg = [row for row in created if row["round_number"] <= 3]
+    second_leg = [row for row in created if row["round_number"] > 3]
+    home_venue = {int(team["id"]): (ids["venue"] if index < 2
+                                    else int(other["id"]))
+                  for index, team in enumerate(setup4["teams"])}
+    for original, mirror in zip(first_leg, second_leg, strict=True):
+        assert mirror["home_team_id"] == original["away_team_id"]
+        assert mirror["venue_id"] == home_venue[int(mirror["home_team_id"])]
