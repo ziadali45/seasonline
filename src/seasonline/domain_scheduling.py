@@ -17,9 +17,11 @@ from seasonline.domain_season import phase_gate_blocker
 from seasonline.errors import InputError, RefusalError
 from seasonline.fixture_constraints import (
     Blackout,
+    CascadeFixture,
     TeamFixture,
     absolute_minutes,
     blackout_blockers,
+    reschedule_cascade,
     rest_blockers,
 )
 from seasonline.fixture_planning import (
@@ -319,7 +321,8 @@ def postpone_fixture(repo: Repository, fixture_id: int, *, actor: str, at: str, 
 @atomic("reschedule_fixture")
 def reschedule_fixture(
     repo: Repository, fixture_id: int, *, scheduled_on: str, kickoff_at: str,
-    actor: str, at: str, venue_id: int | None = None, pitch: int | None = None, ) -> Row:
+    actor: str, at: str, venue_id: int | None = None, pitch: int | None = None,
+    min_rest_hours: int = 0, allow_double_header: bool = False, ) -> Row:
     parse_date(scheduled_on, field="scheduled_on")
     parse_time(kickoff_at, field="kickoff_at")
     fixture = repo.get("fixture", fixture_id)
@@ -334,7 +337,11 @@ def reschedule_fixture(
         away_team_id=int(fixture["away_team_id"]),
         venue_id=new_venue, pitch=new_pitch, scheduled_on=scheduled_on,
         kickoff_at=kickoff_at, exclude_fixture_id=fixture_id,
+        min_rest_hours=min_rest_hours,
+        allow_double_header=allow_double_header,
     )
+    conflicts.extend(_official_move_blockers(
+        repo, fixture, scheduled_on, kickoff_at))
     if conflicts:
         raise RefusalError("fixture_conflict", "; ".join(conflicts))
     repo.update("fixture", fixture_id,
@@ -351,3 +358,107 @@ def cancel_fixture(repo: Repository, fixture_id: int, *, actor: str, at: str, re
     if fixture["status"] in ("played", "forfeited", "cancelled"):
         raise RefusalError("fixture_not_cancellable", f"fixture is {fixture['status']}")
     return repo.domain_transition("fixture", fixture_id, "cancelled", actor, at, reason=reason)
+
+
+def _official_move_blockers(repo: Repository, fixture: Row, scheduled_on: str,
+                            kickoff_at: str) -> list[str]:
+    """Appointed officials rechecked against the fixture's new slot.
+
+    An official who would overlap another appointment that day, or pass
+    the daily cap of two, blocks the move instead of being silently
+    double-booked by it.
+    """
+    division = repo.get("division", int(fixture["division_id"]))
+    start, end = occupancy_window(kickoff_at, int(division["match_minutes"]),
+                                  int(division["turnaround_minutes"]))
+    rows = repo.store.query(
+        "SELECT a.official_id, f.id AS other_id, f.kickoff_at,"
+        " d.match_minutes, d.turnaround_minutes"
+        " FROM official_assignments a"
+        " JOIN fixtures f ON f.id = a.fixture_id"
+        + FIXTURE_DIVISION_JOIN +
+        " WHERE f.scheduled_on = ? AND f.id != ?"
+        " AND a.status IN ('offered','confirmed')"
+        " AND a.official_id IN (SELECT official_id FROM official_assignments"
+        "   WHERE fixture_id = ? AND status IN ('offered','confirmed'))"
+        " ORDER BY a.official_id, f.kickoff_at",
+        (scheduled_on, int(fixture["id"]), int(fixture["id"])))
+    found: list[str] = []
+    per_official: dict[int, int] = {}
+    for row in rows:
+        official_id = int(row["official_id"])
+        per_official[official_id] = per_official.get(official_id, 0) + 1
+        other_start, other_end = occupancy_window(
+            str(row["kickoff_at"]), int(row["match_minutes"]),
+            int(row["turnaround_minutes"]))
+        if overlaps(start, end, other_start, other_end):
+            found.append(f"official {official_id} already covers fixture "
+                         f"{row['other_id']} then")
+    for official_id, held in sorted(per_official.items()):
+        if held >= 2:
+            found.append(f"official {official_id} already has {held} "
+                         "matches that day (cap 2)")
+    return found
+
+
+def reschedule_plan(repo: Repository, fixture_id: int, *, scheduled_on: str,
+                    kickoff_at: str, venue_id: int | None = None,
+                    pitch: int | None = None,
+                    min_rest_hours: int = 0) -> dict[str, object]:
+    """Preview a fixture move: blockers, downstream fixtures, audience.
+
+    Nothing is written; the plan is the audited output an operator
+    reviews before running ``fixture reschedule`` for real.
+    """
+    fixture = repo.get("fixture", fixture_id)
+    division = repo.get("division", int(fixture["division_id"]))
+    new_venue = venue_id if venue_id is not None else fixture["venue_id"]
+    new_pitch = pitch if pitch is not None else int(fixture["pitch"])
+    calendar_rows = repo.list_rows(
+        "fixture", filters={"division_id": int(fixture["division_id"])},
+        order_by="scheduled_on")
+    live = [row for row in calendar_rows
+            if row["status"] in ("scheduled", "confirmed", "postponed")]
+    assignments = repo.store.query(
+        "SELECT fixture_id, official_id FROM official_assignments"
+        " WHERE status IN ('offered','confirmed')"
+        " AND fixture_id IN (SELECT value FROM json_each(?))"
+        " ORDER BY fixture_id, official_id",
+        (json_ids([int(row["id"]) for row in live]),))
+    officials: dict[int, list[int]] = {}
+    for assignment in assignments:
+        officials.setdefault(int(assignment["fixture_id"]), []).append(
+            int(assignment["official_id"]))
+    calendar = tuple(
+        CascadeFixture(int(row["id"]), int(row["home_team_id"]),
+                       int(row["away_team_id"]), row["venue_id"],
+                       int(row["pitch"]),
+                       parse_date(str(row["scheduled_on"])),
+                       _clock_minutes(str(row["kickoff_at"])),
+                       tuple(officials.get(int(row["id"]), ())))
+        for row in live)
+    moving = next(row for row in calendar if row.fixture_id == fixture_id)
+    duration = int(division["match_minutes"]) + int(division["turnaround_minutes"])
+    plan = reschedule_cascade(
+        moving, new_day=parse_date(scheduled_on, field="scheduled_on"),
+        new_kickoff_minutes=_clock_minutes(kickoff_at),
+        new_venue_id=new_venue, new_pitch=new_pitch, calendar=calendar,
+        duration_minutes=duration, min_rest_hours=min_rest_hours)
+    conflicts = fixture_conflicts(
+        repo, division_id=int(fixture["division_id"]),
+        home_team_id=int(fixture["home_team_id"]),
+        away_team_id=int(fixture["away_team_id"]), venue_id=new_venue,
+        pitch=new_pitch, scheduled_on=scheduled_on, kickoff_at=kickoff_at,
+        exclude_fixture_id=fixture_id, min_rest_hours=min_rest_hours)
+    conflicts.extend(_official_move_blockers(repo, fixture, scheduled_on,
+                                             kickoff_at))
+    return {"fixture_id": fixture_id, "scheduled_on": scheduled_on,
+            "kickoff_at": kickoff_at, "venue_id": new_venue,
+            "pitch": new_pitch, "feasible": not conflicts,
+            "blockers": sorted(set(conflicts) | set(plan.blockers)),
+            "affected": [{"fixture_id": affected_id,
+                          "reasons": list(reasons)}
+                         for affected_id, reasons in plan.affected],
+            "notify_team_ids": list(plan.notify_team_ids),
+            "notify_official_ids": list(plan.notify_official_ids),
+            "notify_venue_ids": list(plan.notify_venue_ids)}
