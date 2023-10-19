@@ -219,7 +219,7 @@ def test_atomic_actions_registered_and_unique() -> None:
     assert explicit == {
         "domain_compliance.py": 1, "domain_discipline.py": 1,
         "domain_operations.py": 2, "domain_payments.py": 1,
-        "domain_scheduling.py": 1, "portability.py": 1, "repository.py": 1,
+        "domain_calendar.py": 1, "portability.py": 1, "repository.py": 1,
     }
 
 

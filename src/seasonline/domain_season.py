@@ -9,6 +9,7 @@ as-of date and blocker-free guard result.
 
 from __future__ import annotations
 
+import json
 from dataclasses import asdict
 
 from seasonline import season_lifecycle as life
@@ -182,3 +183,33 @@ def phase_gate_blocker(repo: Repository, season_id: int,
         return None
     return (f"season is in {phase}; this needs "
             + " or ".join(allowed))
+
+
+def season_timeline(repo: Repository, season_id: int) -> dict[str, object]:
+    """Phase history from the audit log: who moved the season, when, why.
+
+    Transition audit rows carry from/to statuses and the recorded reason
+    (phase move plus as-of date); creation opens the timeline.  Rows are
+    returned in audit order, which is the order moves actually happened.
+    """
+    season = repo.get("season", season_id)
+    rows = repo.store.query(
+        "SELECT id, at, actor, action, detail FROM audit_log"
+        " WHERE entity = 'season' AND entity_id = ? ORDER BY id",
+        (season_id,))
+    events: list[dict[str, object]] = []
+    for row in rows:
+        detail = json.loads(str(row["detail"] or "{}"))
+        event: dict[str, object] = {
+            "audit_id": row["id"], "at": row["at"], "actor": row["actor"],
+            "action": row["action"]}
+        if row["action"] == "transition":
+            event["from_phase"] = life.phase_of_status(str(detail["from"]))
+            event["phase"] = life.phase_of_status(str(detail["to"]))
+            event["reason"] = detail.get("reason", "")
+        elif row["action"] == "create":
+            event["phase"] = life.phase_of_status(str(detail["status"]))
+        events.append(event)
+    return {"season_id": season_id, "season": season["name"],
+            "phase": life.phase_of_status(str(season["status"])),
+            "events": events}

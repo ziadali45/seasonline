@@ -6,7 +6,7 @@ from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
-from seasonline import domain_eligibility, domain_results, domain_scheduling
+from seasonline import domain_calendar, domain_eligibility, domain_results, domain_scheduling
 from seasonline.errors import InputError, RefusalError, SeasonlineError
 from seasonline.repository import Repository
 from seasonline.timeutil import parse_date
@@ -156,7 +156,7 @@ def round_robin(repo: Repository, setup: dict[str, Any],
         "first_round_on": "2026-09-05", "kickoff_at": "15:00",
         "actor": ACTOR, "at": AT, "venue_id": int(setup["venue"]["id"])}
     args.update(overrides)
-    return domain_scheduling.generate_round_robin(repo, **args)
+    return domain_calendar.generate_round_robin(repo, **args)
 
 
 def record_result(repo: Repository, fixture: dict[str, Any], home_score: int,

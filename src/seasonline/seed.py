@@ -8,10 +8,10 @@ league -- demo data must never mix into a real season silently.
 from __future__ import annotations
 
 from seasonline import (
+    domain_calendar,
     domain_eligibility,
     domain_fees,
     domain_results,
-    domain_scheduling,
     domain_season,
 )
 from seasonline.errors import RefusalError
@@ -91,7 +91,7 @@ def seed_demo(repo: Repository, *, actor: str, at: str) -> dict[str, object]:
     )
     domain_season.advance_season(repo, int(season["id"]), as_of="2026-08-31",
                                  actor=actor, at=at)
-    fixtures = domain_scheduling.generate_round_robin(
+    fixtures = domain_calendar.generate_round_robin(
         repo, division_id=int(division["id"]), first_round_on="2026-09-05",
         kickoff_at="15:00", actor=actor, at=at, venue_id=int(venue["id"]),
     )
