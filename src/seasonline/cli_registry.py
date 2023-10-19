@@ -93,6 +93,8 @@ DOMAIN_VERBS: tuple[Verb, ...] = (
     D("season advance", "Advance a season one guarded phase",
          role="supervisor", args=(req("season_id", "int"), req("as_of", "date"),
                A("target"), A("reason"))),
+    D("season timeline", "Audited phase history of a season",
+         args=(req("season_id", "int"),)),
     D("season archive", "Archive a season when guards pass",
          role="supervisor", args=(req("season_id", "int"), req("as_of", "date"),
                A("reason"))),

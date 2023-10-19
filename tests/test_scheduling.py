@@ -1,4 +1,4 @@
-from seasonline import domain_scheduling
+from seasonline import domain_calendar, domain_scheduling, fixture_planning
 from seasonline.errors import InputError
 from seasonline.repository import Repository
 from tests.factories import (
@@ -15,7 +15,7 @@ from tests.factories import (
 
 
 def test_round_robin_four_teams() -> None:
-    rounds = domain_scheduling.round_robin_rounds([1, 2, 3, 4])
+    rounds = fixture_planning.round_robin_rounds([1, 2, 3, 4])
     assert len(rounds) == 3
     pairs = [pair for round_ in rounds for pair in round_]
     assert len(pairs) == 6
@@ -26,19 +26,19 @@ def test_round_robin_four_teams() -> None:
 
 
 def test_round_robin_odd_teams_bye_and_double() -> None:
-    rounds = domain_scheduling.round_robin_rounds([1, 2, 3, 4, 5])
+    rounds = fixture_planning.round_robin_rounds([1, 2, 3, 4, 5])
     assert len(rounds) == 5
     assert all(len(round_) == 2 for round_ in rounds)
-    double = domain_scheduling.round_robin_rounds([1, 2, 3, 4], double=True)
+    double = fixture_planning.round_robin_rounds([1, 2, 3, 4], double=True)
     assert len(double) == 6
     assert double[3] == [(away, home) for home, away in double[0]]
 
 
 def test_round_robin_refuses_bad_input() -> None:
     with refused("round_robin_teams", InputError):
-        domain_scheduling.round_robin_rounds([1])
+        fixture_planning.round_robin_rounds([1])
     with refused("round_robin_teams", InputError):
-        domain_scheduling.round_robin_rounds([1, 1, 2])
+        fixture_planning.round_robin_rounds([1, 1, 2])
 
 
 def test_schedule_fixture_happy_path(repo: Repository, setup: dict, fixture: dict) -> None:
@@ -108,7 +108,7 @@ def test_generate_round_robin_rolls_back_on_conflict(repo: Repository, setup4: d
         actor=ACTOR, at=AT, venue_id=int(setup4["venue"]["id"]), pitch=1,
     )
     with refused("fixture_conflict"):
-        domain_scheduling.generate_round_robin( repo, division_id=int(setup4["division"]["id"]),
+        domain_calendar.generate_round_robin( repo, division_id=int(setup4["division"]["id"]),
             first_round_on="2026-09-05", kickoff_at="15:00", actor=ACTOR, at=AT,
             venue_id=int(setup4["venue"]["id"]),
         )
@@ -241,7 +241,7 @@ def test_mirrored_generation_swaps_venues(repo: Repository, setup4: dict) -> Non
     for team in setup4["teams"][2:]:
         repo.update("team", int(team["id"]),
                     {"home_venue_id": int(other["id"])}, actor=ACTOR, at=AT)
-    preview = domain_scheduling.calendar_plan(
+    preview = domain_calendar.calendar_plan(
         repo, division_id=ids["division"], first_round_on="2026-09-05",
         kickoff_at="15:00")
     assert preview["fixtures"] == 12
@@ -249,7 +249,7 @@ def test_mirrored_generation_swaps_venues(repo: Repository, setup4: dict) -> Non
     assert preview["mirror_errors"] == []
     assert set(preview["home_counts"].values()) == {3}
     assert repo.list_rows("fixture") == []
-    created = domain_scheduling.generate_round_robin(
+    created = domain_calendar.generate_round_robin(
         repo, division_id=ids["division"], first_round_on="2026-09-05",
         kickoff_at="15:00", actor=ACTOR, at=AT, mirror_venues=True)
     assert len(created) == 12

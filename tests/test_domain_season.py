@@ -127,3 +127,23 @@ def test_scheduling_refused_before_fixtures_phase(repo: Repository) -> None:
     assert conflicts == ["season is in setup; this needs fixtures or play "
                          "or playoffs"]
     assert season["status"] == "draft"
+
+
+def test_timeline_records_phase_moves_with_actor(repo: Repository) -> None:
+    season, division = _draft_season(repo)
+    season_id = int(season["id"])
+    make_team(repo, int(division["id"]), "Alpha")
+    make_team(repo, int(division["id"]), "Beta")
+    domain_season.advance_season(repo, season_id, as_of="2026-07-01",
+                                 actor=ACTOR, at=AT)
+    domain_season.advance_season(repo, season_id, as_of="2026-08-31",
+                                 actor="registrar", at=AT, reason="entries closed")
+    timeline = domain_season.season_timeline(repo, season_id)
+    assert timeline["phase"] == "fixtures"
+    moves = [event for event in timeline["events"]
+             if event["action"] == "transition"]
+    assert [(move["from_phase"], move["phase"]) for move in moves] == [
+        ("setup", "registration"), ("registration", "fixtures")]
+    assert moves[1]["actor"] == "registrar"
+    assert "entries closed" in str(moves[1]["reason"])
+    assert "as_of 2026-08-31" in str(moves[1]["reason"])
