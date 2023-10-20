@@ -53,8 +53,7 @@ def official_recommendations(
     adapter reason codes before scoring.  Division tiers above six
     have no published crew shape and refuse in the engine.
     """
-    fixture = repo.get("fixture", fixture_id)
-    division = repo.get("division", int(fixture["division_id"]))
+    fixture, division = repo.fixture_and_division(fixture_id)
     kickoff = _kickoff_moment(fixture)
     duration = int(division["match_minutes"])
     window_end = kickoff + timedelta(

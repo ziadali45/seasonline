@@ -16,7 +16,7 @@ from seasonline.timeutil import parse_date
 
 
 def _season_for_fixture(repo: Repository, fixture: Row) -> Row:
-    division = repo.get("division", int(fixture["division_id"]))
+    _fixture, division = repo.fixture_and_division(int(fixture["id"]))
     return repo.get("season", int(division["season_id"]))
 
 
@@ -59,9 +59,9 @@ def record_result(
 def record_event(
     repo: Repository, fixture_id: int, *, team_id: int, event_type: str, minute: int,
     actor: str, at: str, player_id: int | None = None, detail: str = "", ) -> Row:
-    fixture = repo.get("fixture", fixture_id)
-    require_status(fixture, ("scheduled", "confirmed", "played"), "fixture_no_events",
-        "fixture")
+    fixture = repo.fixture_in_status(fixture_id,
+                                 ("scheduled", "confirmed", "played"),
+                                 "fixture_no_events")
     if team_id not in (fixture["home_team_id"], fixture["away_team_id"]):
         raise RefusalError("event_team", "event team is not playing this fixture")
     if player_id is not None:
@@ -123,8 +123,8 @@ def forfeit_fixture(
     repo: Repository, fixture_id: int, *, forfeiting_team_id: int,
     recorded_on: str, actor: str, at: str, reason: str, ) -> Row:
     parse_date(recorded_on, field="recorded_on")
-    fixture = repo.get("fixture", fixture_id)
-    require_status(fixture, ("scheduled", "confirmed"), "fixture_not_forfeitable", "fixture")
+    fixture = repo.fixture_in_status(fixture_id, ("scheduled", "confirmed"),
+                                 "fixture_not_forfeitable")
     if forfeiting_team_id not in (fixture["home_team_id"], fixture["away_team_id"]):
         raise RefusalError("forfeit_team", "forfeiting team is not in this fixture")
     season = _season_for_fixture(repo, fixture)
@@ -149,6 +149,6 @@ def forfeit_fixture(
 
 @atomic("abandon_fixture", reason=True)
 def abandon_fixture(repo: Repository, fixture_id: int, *, actor: str, at: str, reason: str) -> Row:
-    fixture = repo.get("fixture", fixture_id)
-    require_status(fixture, ("scheduled", "confirmed"), "fixture_not_abandonable", "fixture")
+    repo.fixture_in_status(fixture_id, ("scheduled", "confirmed"),
+                                 "fixture_not_abandonable")
     return repo.domain_transition("fixture", fixture_id, "abandoned", actor, at, reason=reason)

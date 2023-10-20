@@ -50,8 +50,7 @@ def official_eligibility(repo: Repository, *, fixture_id: int,
         repo, fixture_id=fixture_id, official_id=official_id,
         assignment_role=assignment_role,
         max_matches_per_day=max_matches_per_day)
-    fixture = repo.get("fixture", fixture_id)
-    division = repo.get("division", int(fixture["division_id"]))
+    _fixture, division = repo.fixture_and_division(fixture_id)
     return {"fixture_id": fixture_id, "official_id": official_id,
             "assignment_role": assignment_role,
             "required_level": required_official_level(
@@ -64,9 +63,8 @@ def assignment_conflicts(
     max_matches_per_day: int = 2,
 ) -> list[str]:
     """Grade, affiliation, daily-cap, role-taken and overlap conflicts."""
-    fixture = repo.get("fixture", fixture_id)
+    fixture, division = repo.fixture_and_division(fixture_id)
     official = repo.get("official", official_id)
-    division = repo.get("division", int(fixture["division_id"]))
     conflicts: list[str] = []
     if fixture["status"] in ("played", "forfeited", "cancelled", "abandoned"):
         conflicts.append(f"fixture is {fixture['status']}")

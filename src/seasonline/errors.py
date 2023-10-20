@@ -93,3 +93,12 @@ def require_actor(actor: str | None) -> str:
     if not text:
         raise InputError("actor_required", "a non-blank --actor is required")
     return text
+
+
+def collect_blockers(checks: tuple[tuple[bool, str], ...]) -> list[str]:
+    """Messages of every failed check, in declaration order.
+
+    Guard functions declare their rules as (failed, message) rows instead
+    of repeating append shapes; blockers accumulate, never fail fast.
+    """
+    return [message for failed, message in checks if failed]

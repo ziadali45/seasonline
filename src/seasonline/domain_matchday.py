@@ -21,8 +21,7 @@ from seasonline.timeutil import parse_date, parse_time
 def fixture_readiness(
     repo: Repository, fixture_id: int, *, as_of: str) -> dict[str, object]:
     assessed_on = parse_date(as_of, field="as_of")
-    fixture = repo.get("fixture", fixture_id)
-    division = repo.get("division", int(fixture["division_id"]))
+    fixture, division = repo.fixture_and_division(fixture_id)
     team_ids = json_ids((int(fixture["home_team_id"]),
                          int(fixture["away_team_id"])))
     blockers: list[str] = []

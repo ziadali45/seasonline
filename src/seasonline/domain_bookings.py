@@ -9,7 +9,7 @@ Requested bookings hold nothing -- only confirmed ones block.
 
 from __future__ import annotations
 
-from seasonline.errors import InputError, RefusalError
+from seasonline.errors import InputError, RefusalError, collect_blockers
 from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, FIXTURE_TEAMS_JOIN
 from seasonline.store import Row
@@ -30,17 +30,17 @@ def venue_gate_blockers(repo: Repository, venue_id: int, pitch: int,
     venue = repo.find("venue", venue_id)
     if venue is None:
         return [f"venue {venue_id} does not exist"]
-    found: list[str] = []
-    if venue["status"] != "active":
-        found.append(f"venue is {venue['status']}")
-    if pitch > int(venue["pitches"]):
-        found.append(f"venue has {venue['pitches']} pitches, "
-                     f"pitch {pitch} does not exist")
-    if venue["opens_at"] and start < minutes_of(parse_time(str(venue["opens_at"]))):
-        found.append(f"kickoff before venue opens {venue['opens_at']}")
-    if venue["closes_at"] and end > minutes_of(parse_time(str(venue["closes_at"]))):
-        found.append(f"window ends after venue closes {venue['closes_at']}")
-    return found
+    opens = venue["opens_at"]
+    closes = venue["closes_at"]
+    return collect_blockers((
+        (venue["status"] != "active", f"venue is {venue['status']}"),
+        (pitch > int(venue["pitches"]),
+         f"venue has {venue['pitches']} pitches, pitch {pitch} does not exist"),
+        (bool(opens) and start < minutes_of(parse_time(str(opens))),
+         f"kickoff before venue opens {opens}"),
+        (bool(closes) and end > minutes_of(parse_time(str(closes))),
+         f"window ends after venue closes {closes}"),
+    ))
 
 
 def booking_conflicts(
@@ -49,12 +49,7 @@ def booking_conflicts(
     """All reasons this pitch window is unavailable, empty when free."""
     parse_date(booked_on, field="booked_on")
     start, end = _window(starts_at, ends_at)
-    venue = repo.get("venue", venue_id)
-    conflicts: list[str] = []
-    if pitch > int(venue["pitches"]):
-        conflicts.append(
-            f"venue has {venue['pitches']} pitches, pitch {pitch} does not exist"
-        )
+    conflicts = venue_gate_blockers(repo, venue_id, pitch, start, end)
     bookings = repo.store.query(
         "SELECT id, starts_at, ends_at, purpose FROM venue_bookings"
         " WHERE venue_id = ? AND pitch = ? AND booked_on = ?"

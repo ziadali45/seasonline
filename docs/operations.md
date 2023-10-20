@@ -21,6 +21,38 @@ seasonline --db league.db --actor secretary division add \
 For a worked example instead: `seed-demo` (admin) builds a four-team league
 with played fixtures and issued fee invoices.
 
+## Season phases
+
+A season is always in one phase: setup, registration, fixtures, play,
+playoffs, awards, complete, archive. Stored statuses keep their older
+names (`draft` is setup, `active` is play, `archived` is archive); the
+phase vocabulary is the operator-facing one.
+
+```sh
+seasonline --db league.db --actor secretary season phase \
+  --season-id 1 --as-of 2026-08-01
+seasonline --db league.db --actor secretary --role supervisor season advance \
+  --season-id 1 --as-of 2026-08-01
+seasonline --db league.db --actor secretary season timeline --season-id 1
+```
+
+`season phase` lists each reachable target with its blockers as stable
+`code:count` rows — divisions short of two active teams, pending
+registrations, divisions without fixtures, fixtures without a venue,
+unsettled fixtures, open brackets, undecided awards. `season advance`
+moves one phase when the guard passes; naming a non-adjacent `--target`
+refuses as a skip or regression. A season without playoffs may go from
+play straight to awards. `season archive` works from complete, or early
+from setup/registration for a season that never ran, and refuses while
+discipline cases are open, invoice balances are unsettled, suspensions
+are active, registrations are pending or fixtures are unplayed. Every
+move writes an audit row naming the actor, the as-of date and any
+`--reason`; `season timeline` replays those rows in order.
+
+Fixture creation is gated to the fixtures, play and playoffs phases, so
+a calendar cannot be built while registration is still open, and
+bracket seeding is gated to play and playoffs.
+
 ## Registrations and eligibility
 
 `player register` checks the registration window, division age band on the
@@ -35,10 +67,29 @@ players without covering clearance at a date.
 
 `division round-robin` generates a circle-method calendar in one
 transaction: any venue/team/rest-day conflict rolls the whole generation
-back. `fixture schedule` places one fixture with the same conflict checks;
-`fixture postpone`, `fixture reschedule` and `fixture cancel` move it.
+back. With `--mirror-venues` the second leg mirrors the first — home and
+away swap and the return fixture sits at the other side's home venue,
+pitches numbered per venue within each round. Preview first with
+`division calendar-plan`, which reports pairing counts, home balance and
+mirror errors without writing.
+
+`fixture schedule` places one fixture with the full conflict checks:
+season phase, venue status and opening hours, pitch existence,
+confirmed-booking blackouts on that pitch, venue and team overlaps,
+division rest days, and — with `--min-rest-hours` — whole hours of rest
+between a side's fixtures. A second fixture for a side on the same day
+is a double-header and refuses unless `--allow-double-header` is given.
+`fixture conflicts` lists the same blockers before you commit, and
+`venue availability --venue-id N --on D --kickoff-at T` answers for one
+pitch window. `fixture postpone`, `fixture reschedule` and
+`fixture cancel` move fixtures; `fixture reschedule-plan` previews a
+move with blockers, downstream fixtures sharing a team, official or
+venue day, and the teams, officials and venues to notify. The real
+reschedule rechecks appointed officials against the new slot, including
+the daily cap, so a move cannot silently double-book an official.
 Venue pitch reservations use `booking request` / `booking confirm`;
-confirmation re-checks against fixtures and confirmed bookings.
+confirmation re-checks against fixtures and confirmed bookings, and a
+confirmed booking blackouts its pitch for fixture scheduling.
 
 Before matchday, `fixture readiness` lists hard blockers (venue, confirmed
 referee, roster minimums, suspensions) and `fixture confirm` refuses until
@@ -47,7 +98,7 @@ the list is empty. The same report carries a wider checklist score out of
 communications, with severity-ordered scored blockers and minutes to
 kickoff; the score is advisory and never widens or narrows the hard gate.
 Assessing after kickoff returns a null score with the reason, not a
-clamped one. Officials are assigned with `assignment assign` —
+clamped one. Officials are assigned with `official assign` —
 affiliation, qualification level, role-taken and double-booking conflicts
 refuse — then `assignment respond` and `assignment complete` (fee plus
 travel at 45 cents/km).
@@ -55,7 +106,7 @@ travel at 45 cents/km).
 ## Results and standings
 
 `result record` writes the score, derives the fixture score and marks it
-played in one transaction. `event record` requires the player to hold an
+played in one transaction. `match-event record` requires the player to hold an
 approved registration with that team. `standings --division-id N --as-of D`
 computes the table live: points, head-to-head points, head-to-head
 difference, overall difference, scores for, disciplinary points, name.

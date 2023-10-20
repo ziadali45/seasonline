@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
+from seasonline.errors import collect_blockers
 from seasonline.errors import require_input as _check
 
 
@@ -133,17 +134,15 @@ def official_blockers(facts: OfficialFacts, *, division_tier: int,
     _check(max_matches_per_day >= 1, "official_daily_cap",
            "daily match cap must be at least one")
     needed = required_official_level(division_tier, assignment_role)
-    found: list[str] = []
-    if facts.status != "active":
-        found.append(f"official_not_active:{facts.status}")
-    if facts.qualification_level < needed:
-        found.append(f"official_grade:{facts.qualification_level}<{needed}")
-    if facts.affiliated_team_id in (home_team_id, away_team_id):
-        found.append(f"official_affiliated:{facts.affiliated_team_id}")
-    if facts.assignments_that_day >= max_matches_per_day:
-        found.append(f"official_daily_cap:{facts.assignments_that_day}"
-                     f">={max_matches_per_day}")
-    return tuple(found)
+    return tuple(collect_blockers((
+        (facts.status != "active", f"official_not_active:{facts.status}"),
+        (facts.qualification_level < needed,
+         f"official_grade:{facts.qualification_level}<{needed}"),
+        (facts.affiliated_team_id in (home_team_id, away_team_id),
+         f"official_affiliated:{facts.affiliated_team_id}"),
+        (facts.assignments_that_day >= max_matches_per_day,
+         f"official_daily_cap:{facts.assignments_that_day}>={max_matches_per_day}"),
+    )))
 
 
 @dataclass(frozen=True, slots=True)  # a stored fixture as cascade input
