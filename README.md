@@ -42,6 +42,18 @@ The verbs follow the season's own order. Each step refuses out-of-order or
 ineligible input with a typed error and a stable code, rather than repairing
 it silently.
 
+A season moves through guarded phases — setup, registration, fixtures,
+play, playoffs, awards, complete, archive — one step at a time.
+`season phase --season-id N --as-of D` shows the current phase and every
+blocker for the next one; `season advance` (supervisor) makes the move
+only when its guard passes, and `season archive` refuses while discipline
+cases are open, fees are unsettled, suspensions are active or fixtures
+remain unplayed. Skipping or regressing a phase is a typed refusal
+(`season_phase_skip` / `season_phase_regress`), never a silent repair.
+Every move is audited with its actor and as-of date; `season timeline`
+replays that history. Fixture scheduling is phase-gated to the fixtures,
+play and playoffs phases, and bracket seeding to play and playoffs.
+
 1. **Set up** — `league add`, `season add`, `division add`, `venue add`,
    `team add`. A division carries its scoring rules (points for a win/draw,
    forfeit score, promotion/relegation places) and roster limits.
@@ -51,15 +63,27 @@ it silently.
    consent, and that the player is not already approved for another team in
    the same season or serving a suspension.
 3. **Schedule fixtures** — `division round-robin` builds a single or double
-   round-robin (circle method, byes for odd team counts) all-or-nothing,
-   and `fixture schedule` adds one fixture with the same checks;
-   `fixture conflicts` reports venue, team and rest-day clashes before you
-   commit. Postponement, rescheduling and cancellation are explicit verbs
-   with reasons.
+   round-robin (circle method, byes for odd team counts) all-or-nothing;
+   `--mirror-venues` makes the second leg the venue-swapped replay of the
+   first, return fixtures at the other side's home venue.
+   `division calendar-plan` previews that mirrored calendar — pairing
+   counts, home balance, mirror errors — without writing anything.
+   `fixture schedule` adds one fixture with the same checks: venue status
+   and opening hours, confirmed-booking blackouts on the pitch, team and
+   venue overlaps, division rest days, and optionally `--min-rest-hours`
+   with same-day double-headers refused unless `--allow-double-header`.
+   `venue availability` reports the same blockers for one pitch window,
+   and `fixture reschedule-plan` previews a move with its blockers,
+   downstream fixtures touched and who must be notified; the real
+   `fixture reschedule` rechecks appointed officials against the new
+   slot, so a move cannot double-book an official.
 4. **Assign officials** — `official assign` refuses affiliated officials,
-   under-qualified tiers for the division, a role already taken, and
-   double-booking on the day; fees plus travel at 45 cents/km land on the
-   official's statement.
+   officials below the grade floor for their role and division tier
+   (referees grade highest, assistants and fourth officials below them),
+   a role already taken, double-booking, and appointments past the daily
+   cap (`--max-matches-per-day`, default 2). `official eligibility`
+   reports the same verdict without writing. Fees plus travel at
+   45 cents/km land on the official's statement.
 5. **Record results** — `result record` / `verify` / `dispute` / `void`
    (void returns the fixture to scheduled for replay), `fixture forfeit`,
    `fixture abandon`, and match events (goals, cards, substitutions) that

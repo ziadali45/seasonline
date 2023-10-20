@@ -147,3 +147,31 @@ def test_timeline_records_phase_moves_with_actor(repo: Repository) -> None:
     assert moves[1]["actor"] == "registrar"
     assert "entries closed" in str(moves[1]["reason"])
     assert "as_of 2026-08-31" in str(moves[1]["reason"])
+
+
+def test_archive_blocked_by_open_case_and_unsettled_fees(
+        repo: Repository, setup: dict, alpha: dict) -> None:
+    ids = setup_ids(setup)
+    repo.domain_transition("season", ids["season"], "awards", ACTOR, AT)
+    repo.domain_transition("season", ids["season"], "complete", ACTOR, AT)
+    case = repo.create("discipline-case", {
+        "team_id": int(alpha["id"]), "offence": "crowd-trouble",
+        "reported_on": "2027-05-20"}, actor=ACTOR, at=AT, status="reported")
+    invoice = repo.create("invoice", {
+        "season_id": ids["season"], "team_id": int(alpha["id"]),
+        "issued_on": "2027-05-01", "due_on": "2027-05-31",
+        "description": "Final levy"}, actor=ACTOR, at=AT, status="issued")
+    repo.set_derived("invoice", int(invoice["id"]),
+                     {"balance_cents": 12500, "total_cents": 12500}, at=AT)
+    with refused("season_phase_blocked",
+                 message="open_discipline_cases:1; unsettled_fees_cents:12500"):
+        domain_season.archive_season(repo, ids["season"], as_of="2027-06-01",
+                                     actor=ACTOR, at=AT)
+    repo.domain_transition("discipline-case", int(case["id"]), "dismissed",
+                           ACTOR, AT, reason="no case to answer")
+    repo.set_derived("invoice", int(invoice["id"]),
+                     {"balance_cents": 0, "paid_cents": 12500}, at=AT)
+    archived = domain_season.archive_season(
+        repo, ids["season"], as_of="2027-06-02", actor=ACTOR, at=AT)
+    assert archived["phase"] == "archive"
+    assert repo.get("season", ids["season"])["status"] == "archived"

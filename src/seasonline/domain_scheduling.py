@@ -206,10 +206,8 @@ def schedule_fixture(
 
 @atomic("postpone_fixture", reason=True)
 def postpone_fixture(repo: Repository, fixture_id: int, *, actor: str, at: str, reason: str) -> Row:
-    fixture = repo.get("fixture", fixture_id)
-    if fixture["status"] not in ("scheduled", "confirmed"):
-        raise RefusalError("fixture_not_postponable",
-                           f"fixture is {fixture['status']}")
+    fixture = repo.fixture_in_status(fixture_id, ("scheduled", "confirmed"),
+                                     "fixture_not_postponable")
     repo.update("fixture", fixture_id,
                 {"postponed_reason": reason,
                  "originally_on": fixture["originally_on"] or fixture["scheduled_on"]},
@@ -224,10 +222,9 @@ def reschedule_fixture(
     min_rest_hours: int = 0, allow_double_header: bool = False, ) -> Row:
     parse_date(scheduled_on, field="scheduled_on")
     parse_time(kickoff_at, field="kickoff_at")
-    fixture = repo.get("fixture", fixture_id)
-    if fixture["status"] not in ("scheduled", "confirmed", "postponed"):
-        raise RefusalError("fixture_not_reschedulable",
-                           f"fixture is {fixture['status']}")
+    fixture = repo.fixture_in_status(
+        fixture_id, ("scheduled", "confirmed", "postponed"),
+        "fixture_not_reschedulable")
     new_venue = venue_id if venue_id is not None else fixture["venue_id"]
     new_pitch = pitch if pitch is not None else int(fixture["pitch"])
     conflicts = fixture_conflicts(
@@ -253,9 +250,9 @@ def reschedule_fixture(
 
 @atomic("cancel_fixture", reason=True)
 def cancel_fixture(repo: Repository, fixture_id: int, *, actor: str, at: str, reason: str) -> Row:
-    fixture = repo.get("fixture", fixture_id)
-    if fixture["status"] in ("played", "forfeited", "cancelled"):
-        raise RefusalError("fixture_not_cancellable", f"fixture is {fixture['status']}")
+    repo.fixture_in_status(
+        fixture_id, ("scheduled", "confirmed", "postponed", "abandoned"),
+        "fixture_not_cancellable")
     return repo.domain_transition("fixture", fixture_id, "cancelled", actor, at, reason=reason)
 
 
@@ -309,8 +306,7 @@ def reschedule_plan(repo: Repository, fixture_id: int, *, scheduled_on: str,
     Nothing is written; the plan is the audited output an operator
     reviews before running ``fixture reschedule`` for real.
     """
-    fixture = repo.get("fixture", fixture_id)
-    division = repo.get("division", int(fixture["division_id"]))
+    fixture, division = repo.fixture_and_division(fixture_id)
     new_venue = venue_id if venue_id is not None else fixture["venue_id"]
     new_pitch = pitch if pitch is not None else int(fixture["pitch"])
     calendar_rows = repo.list_rows(

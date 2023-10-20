@@ -15,7 +15,7 @@ import sqlite3
 from collections.abc import Callable, Sequence
 from typing import Any, ParamSpec, TypeVar
 
-from seasonline.errors import InputError, RefusalError, require_reason
+from seasonline.errors import InputError, RefusalError, require_reason, require_status
 from seasonline.specs import Entity
 from seasonline.specs import entity as lookup
 from seasonline.store import Row, Store
@@ -73,6 +73,18 @@ class Repository:
         if row is None:
             raise RefusalError("not_found", f"{entity_name} {row_id} does not exist")
         return row
+
+    def fixture_and_division(self, fixture_id: int) -> tuple[Row, Row]:
+        """Fixture plus its division: the pair scheduling rules reason over."""
+        fixture = self.get("fixture", fixture_id)
+        return fixture, self.get("division", int(fixture["division_id"]))
+
+    def fixture_in_status(self, fixture_id: int, allowed: tuple[str, ...],
+                          code: str) -> Row:
+        """Fetch a fixture and refuse unless its status allows the verb."""
+        fixture = self.get("fixture", fixture_id)
+        require_status(fixture, allowed, code, "fixture")
+        return fixture
 
     def find(self, entity_name: str, row_id: int) -> Row | None:
         spec = lookup(entity_name)
