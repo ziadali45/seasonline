@@ -1,6 +1,6 @@
 """Season facts and phase view over a seeded league setup."""
 
-from seasonline import domain_season
+from seasonline import domain_playoffs, domain_results, domain_season
 from seasonline import season_lifecycle as life
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
@@ -175,3 +175,41 @@ def test_archive_blocked_by_open_case_and_unsettled_fees(
         repo, ids["season"], as_of="2027-06-02", actor=ACTOR, at=AT)
     assert archived["phase"] == "archive"
     assert repo.get("season", ids["season"])["status"] == "archived"
+
+
+def test_full_walk_playoffs_awards_complete_archive(
+        repo: Repository, setup: dict, fixture: dict, alpha: dict) -> None:
+    ids = setup_ids(setup)
+    bracket = domain_playoffs.create_bracket(
+        repo, division_id=ids["division"], name="Cup", seeds=2,
+        actor=ACTOR, at=AT)
+    with refused("season_phase_blocked", message="unsettled_fixtures:1"):
+        domain_season.advance_season(repo, ids["season"], as_of="2027-05-01",
+                                     actor=ACTOR, at=AT, target="playoffs")
+    domain_results.record_result(
+        repo, int(fixture["id"]), home_score=2, away_score=0,
+        recorded_on="2026-09-05", actor=ACTOR, at=AT)
+    playoffs = domain_season.advance_season(
+        repo, ids["season"], as_of="2027-05-01", actor=ACTOR, at=AT)
+    assert playoffs["phase"] == "playoffs"
+    with refused("season_phase_blocked", message="open_brackets:1"):
+        domain_season.advance_season(repo, ids["season"], as_of="2027-05-10",
+                                     actor=ACTOR, at=AT, target="awards")
+    repo.domain_transition("playoff-bracket", int(bracket["id"]), "complete",
+                           ACTOR, AT)
+    award = repo.create("award", {"season_id": ids["season"],
+                                  "name": "Player of the season"},
+                        actor=ACTOR, at=AT, status="nominated")
+    awards = domain_season.advance_season(
+        repo, ids["season"], as_of="2027-05-20", actor=ACTOR, at=AT)
+    assert awards["phase"] == "awards"
+    with refused("season_phase_blocked", message="undecided_awards:1"):
+        domain_season.advance_season(repo, ids["season"], as_of="2027-05-25",
+                                     actor=ACTOR, at=AT, target="complete")
+    repo.domain_transition("award", int(award["id"]), "awarded", ACTOR, AT)
+    complete = domain_season.advance_season(
+        repo, ids["season"], as_of="2027-05-25", actor=ACTOR, at=AT)
+    assert complete["phase"] == "complete"
+    archived = domain_season.archive_season(
+        repo, ids["season"], as_of="2027-06-01", actor=ACTOR, at=AT)
+    assert archived["phase"] == "archive"

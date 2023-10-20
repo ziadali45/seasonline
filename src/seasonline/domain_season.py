@@ -89,6 +89,12 @@ def season_facts(repo: Repository, season_id: int) -> life.SeasonFacts:
     return life.SeasonFacts(**{key: int(row[key]) for key in row})
 
 
+def _season_and_phase(repo: Repository, season_id: int) -> tuple[Row, str]:
+    """Season row plus its phase name, the pair every verb here needs."""
+    season = repo.get("season", season_id)
+    return season, life.phase_of_status(str(season["status"]))
+
+
 def _dates(season: Row) -> life.SeasonDates:
     return life.SeasonDates(
         starts_on=parse_date(str(season["starts_on"]), field="starts_on"),
@@ -101,8 +107,7 @@ def _dates(season: Row) -> life.SeasonDates:
 
 def season_phase(repo: Repository, season_id: int, *, as_of: str) -> dict[str, object]:
     """Current phase, reachable targets and each target's blockers."""
-    season = repo.get("season", season_id)
-    phase = life.phase_of_status(str(season["status"]))
+    season, phase = _season_and_phase(repo, season_id)
     facts = season_facts(repo, season_id)
     targets = {
         target: list(life.blockers_for(target, facts, _dates(season),
@@ -118,8 +123,7 @@ def season_phase(repo: Repository, season_id: int, *, as_of: str) -> dict[str, o
 def _move(repo: Repository, season_id: int, target: str, *, as_of: str,
           actor: str, at: str, reason: str) -> dict[str, object]:
     """One guarded phase move; caller holds the transaction boundary."""
-    season = repo.get("season", season_id)
-    current = life.phase_of_status(str(season["status"]))
+    season, current = _season_and_phase(repo, season_id)
     kind = life.classify_move(current, target)
     if kind == "same":
         raise RefusalError("season_phase_same",
@@ -156,8 +160,7 @@ def advance_season(repo: Repository, season_id: int, *, as_of: str,
     Naming a non-adjacent target refuses as skip/regress rather than
     silently stepping once, so scripts cannot drift from the lifecycle.
     """
-    season = repo.get("season", season_id)
-    current = life.phase_of_status(str(season["status"]))
+    _season, current = _season_and_phase(repo, season_id)
     wanted = target or life.next_phase(current) or ""
     if not wanted:
         raise RefusalError("season_phase_terminal",
@@ -177,8 +180,7 @@ def archive_season(repo: Repository, season_id: int, *, as_of: str,
 def phase_gate_blocker(repo: Repository, season_id: int,
                        allowed: tuple[str, ...]) -> str | None:
     """Blocker text when the season phase forbids a verb, else None."""
-    season = repo.get("season", season_id)
-    phase = life.phase_of_status(str(season["status"]))
+    _season, phase = _season_and_phase(repo, season_id)
     if phase in allowed:
         return None
     return (f"season is in {phase}; this needs "
@@ -192,13 +194,13 @@ def season_timeline(repo: Repository, season_id: int) -> dict[str, object]:
     (phase move plus as-of date); creation opens the timeline.  Rows are
     returned in audit order, which is the order moves actually happened.
     """
-    season = repo.get("season", season_id)
-    rows = repo.store.query(
+    season, phase = _season_and_phase(repo, season_id)
+    audit_rows = repo.store.query(
         "SELECT id, at, actor, action, detail FROM audit_log"
         " WHERE entity = 'season' AND entity_id = ? ORDER BY id",
         (season_id,))
     events: list[dict[str, object]] = []
-    for row in rows:
+    for row in audit_rows:
         detail = json.loads(str(row["detail"] or "{}"))
         event: dict[str, object] = {
             "audit_id": row["id"], "at": row["at"], "actor": row["actor"],
@@ -211,5 +213,4 @@ def season_timeline(repo: Repository, season_id: int) -> dict[str, object]:
             event["phase"] = life.phase_of_status(str(detail["status"]))
         events.append(event)
     return {"season_id": season_id, "season": season["name"],
-            "phase": life.phase_of_status(str(season["status"])),
-            "events": events}
+            "phase": phase, "events": events}
