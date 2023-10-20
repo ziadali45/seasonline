@@ -6,7 +6,13 @@ from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
-from seasonline import domain_calendar, domain_eligibility, domain_results, domain_scheduling
+from seasonline import (
+    domain_calendar,
+    domain_eligibility,
+    domain_officials,
+    domain_results,
+    domain_scheduling,
+)
 from seasonline.errors import InputError, RefusalError, SeasonlineError
 from seasonline.repository import Repository
 from seasonline.timeutil import parse_date
@@ -157,6 +163,16 @@ def round_robin(repo: Repository, setup: dict[str, Any],
         "actor": ACTOR, "at": AT, "venue_id": int(setup["venue"]["id"])}
     args.update(overrides)
     return domain_calendar.generate_round_robin(repo, **args)
+
+
+def assign_official(repo: Repository, fixture: dict[str, Any],
+                    official: dict[str, Any], **overrides: Any) -> dict[str, Any]:
+    """Assign an official as referee with the shared actor/clock."""
+    args: dict[str, Any] = {
+        "fixture_id": int(fixture["id"]), "official_id": int(official["id"]),
+        "assignment_role": "referee", "actor": ACTOR, "at": AT}
+    args.update(overrides)
+    return domain_officials.assign_official(repo, **args)
 
 
 def record_result(repo: Repository, fixture: dict[str, Any], home_score: int,
