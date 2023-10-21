@@ -89,6 +89,11 @@ def season_facts(repo: Repository, season_id: int) -> life.SeasonFacts:
     return life.SeasonFacts(**{key: int(row[key]) for key in row})
 
 
+#: Phase sets gating verbs, defined by the pure lifecycle module.
+SCHEDULING_PHASES = life.SCHEDULING_PHASES
+PLAYING_PHASES = life.PLAYING_PHASES
+
+
 def _season_and_phase(repo: Repository, season_id: int) -> tuple[Row, str]:
     """Season row plus its phase name, the pair every verb here needs."""
     season = repo.get("season", season_id)
@@ -185,6 +190,14 @@ def phase_gate_blocker(repo: Repository, season_id: int,
         return None
     return (f"season is in {phase}; this needs "
             + " or ".join(allowed))
+
+
+def require_phase(repo: Repository, season_id: int,
+                  allowed: tuple[str, ...]) -> None:
+    """Raise the phase-gate refusal unless the season is in an allowed phase."""
+    blocker = phase_gate_blocker(repo, season_id, allowed)
+    if blocker:
+        raise RefusalError("season_phase_gate", blocker)
 
 
 def season_timeline(repo: Repository, season_id: int) -> dict[str, object]:

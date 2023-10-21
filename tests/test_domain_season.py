@@ -213,3 +213,28 @@ def test_full_walk_playoffs_awards_complete_archive(
     archived = domain_season.archive_season(
         repo, ids["season"], as_of="2027-06-01", actor=ACTOR, at=AT)
     assert archived["phase"] == "archive"
+
+
+def test_result_recording_requires_play_phase(
+        repo: Repository, setup: dict, fixture: dict) -> None:
+    ids = setup_ids(setup)
+    with repo.store.transaction():
+        repo.store.execute("UPDATE seasons SET status = 'fixtures' WHERE id = ?",
+                           (ids["season"],))
+    with refused("season_phase_gate",
+                 message="season is in fixtures; this needs play or playoffs"):
+        domain_results.record_result(
+            repo, int(fixture["id"]), home_score=1, away_score=0,
+            recorded_on="2026-09-05", actor=ACTOR, at=AT)
+    with refused("season_phase_gate"):
+        domain_results.forfeit_fixture(
+            repo, int(fixture["id"]),
+            forfeiting_team_id=int(fixture["home_team_id"]),
+            recorded_on="2026-09-05", actor=ACTOR, at=AT, reason="no-show")
+    with repo.store.transaction():
+        repo.store.execute("UPDATE seasons SET status = 'active' WHERE id = ?",
+                           (ids["season"],))
+    result = domain_results.record_result(
+        repo, int(fixture["id"]), home_score=1, away_score=0,
+        recorded_on="2026-09-05", actor=ACTOR, at=AT)
+    assert result["status"] == "recorded"

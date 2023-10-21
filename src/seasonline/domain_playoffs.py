@@ -9,7 +9,7 @@ fill, or seed fewer teams into a smaller bracket.
 from __future__ import annotations
 
 from seasonline import season_lifecycle as life
-from seasonline.domain_season import phase_gate_blocker
+from seasonline.domain_season import require_phase
 from seasonline.domain_standings import standings
 from seasonline.errors import InputError, RefusalError, require_status
 from seasonline.repository import Repository, atomic
@@ -73,9 +73,7 @@ def seed_bracket(
     bracket = repo.get("playoff-bracket", bracket_id)
     require_status(bracket, ("draft",), "bracket_not_draft", "bracket")
     division = repo.get("division", int(bracket["division_id"]))
-    gate = phase_gate_blocker(repo, int(division["season_id"]), life.PLAYING_PHASES)
-    if gate is not None:
-        raise RefusalError("season_phase_gate", gate)
+    require_phase(repo, int(division["season_id"]), life.PLAYING_PHASES)
     table = standings(repo, int(bracket["division_id"]), as_of=as_of)
     seeds = int(bracket["seeds"])
     if len(table) < seeds:

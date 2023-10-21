@@ -95,6 +95,8 @@ def seed_demo(repo: Repository, *, actor: str, at: str) -> dict[str, object]:
         repo, division_id=int(division["id"]), first_round_on="2026-09-05",
         kickoff_at="15:00", actor=actor, at=at, venue_id=int(venue["id"]),
     )
+    domain_season.advance_season(repo, int(season["id"]), as_of="2026-09-05",
+                                 actor=actor, at=at)
     # Play round 1 deterministically: first-listed home side wins 2-1,
     # the other draws 1-1, so the demo table has a clear leader.
     round_one = [f for f in fixtures if f["round_number"] == 1]
@@ -115,8 +117,6 @@ def seed_demo(repo: Repository, *, actor: str, at: str) -> dict[str, object]:
     invoices = domain_fees.generate_team_fees(
         repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-20", actor=actor, at=at,
     )
-    domain_season.advance_season(repo, int(season["id"]), as_of="2026-09-05",
-                                 actor=actor, at=at)
     return { "league_id": league["id"],
         "season_id": season["id"],
         "division_id": division["id"],

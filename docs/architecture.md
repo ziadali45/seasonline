@@ -106,6 +106,33 @@ primitives themselves. Sweeps give each row its own boundary so one bad
 row cannot roll back a whole batch; the waitlist expiry commits before
 raising because the expiry is a fact that must persist.
 
+## Season lifecycle and scheduling depth
+
+`season_lifecycle.py` is the pure phase machine: setup, registration,
+fixtures, play, playoffs, awards, complete, archive, mapped onto stored
+statuses, with guard blockers computed from a `SeasonFacts` snapshot.
+`domain_season.py` gathers those facts in one set-based query of scalar
+subqueries, applies moves through the audited domain-transition path,
+and exposes the phase gate other domains check before scheduling
+fixtures, seeding brackets or settling results. Phase moves are
+one-step; the only branch is play straight to awards for a season
+without playoffs, plus early archive from setup or registration.
+
+Fixture depth splits the same way. `fixture_planning.py` builds
+calendars — circle-method rounds, mirrored second legs with venue
+swap, pairing and home-balance certification — while
+`fixture_constraints.py` holds the refusal rules as pure functions:
+venue blackouts, rest hours and double-headers, official grade,
+affiliation and daily caps, and the reschedule cascade (blockers at the
+new slot, downstream fixtures, notification audience).
+`domain_calendar.py` generates and previews calendars;
+`domain_scheduling.py` owns single-fixture moves and conflict checks,
+sharing the venue gate in `domain_bookings.py` so booking blackouts,
+opening hours and pitch existence mean the same thing everywhere.
+Previews (`calendar-plan`, `reschedule-plan`, `venue availability`,
+`official eligibility`, `season phase`) run the same checks as the
+writes they preview, so a clean preview is a promise the write keeps.
+
 ## Planning engines and analytics
 
 Pure engines (`*_plan.py`, `*_planning.py`, `*_rules.py`, `*_tariff.py`,

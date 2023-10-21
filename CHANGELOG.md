@@ -4,6 +4,26 @@ All notable changes to Seasonline are recorded here. Versions follow
 semantic versioning; the version in `pyproject.toml` and
 `seasonline.__version__` move together with release tags.
 
+## Unreleased
+
+Season lifecycle and fixture-generation depth (281 commands; catalogue
+otherwise unchanged at 35 entities, 23 reports, 20 checks).
+
+- Guarded season phases — setup, registration, fixtures, play,
+  playoffs, awards, complete, archive — with `season phase`,
+  `season advance`, `season archive` and `season timeline` verbs,
+  blocker lists as stable `code:count` rows, audited moves, and
+  phase-gated scheduling, bracket seeding and result recording.
+- Mirrored round-robin second legs with venue swap and a
+  `division calendar-plan` preview certifying pairings and home
+  balance; venue blackouts and opening hours in fixture conflicts
+  with a `venue availability` verb.
+- Rest-hour and double-header rules, official grade floors per role
+  and division tier with affiliation and daily-cap checks
+  (`official eligibility`), and `fixture reschedule-plan` cascade
+  previews whose checks the real reschedule enforces, including
+  appointed officials.
+
 ## 0.2.0 — 2026-12-26
 
 Depth over the foundation catalogue (35 entities, 23 reports, 20 checks,
