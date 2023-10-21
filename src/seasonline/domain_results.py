@@ -9,6 +9,7 @@ use the season's configured forfeit score, never an operator-typed one.
 
 from __future__ import annotations
 
+from seasonline import domain_season
 from seasonline.errors import InputError, RefusalError, require_status
 from seasonline.repository import Repository, atomic
 from seasonline.store import Row
@@ -33,10 +34,12 @@ def record_result(
         raise InputError("half_score", "half-time score cannot exceed full-time score")
     if away_half_score is not None and away_half_score > away_score:
         raise InputError("half_score", "half-time score cannot exceed full-time score")
-    fixture = repo.get("fixture", fixture_id)
+    fixture, division = repo.fixture_and_division(fixture_id)
     if fixture["status"] not in ("scheduled", "confirmed"):
         raise RefusalError("fixture_not_playable",
                            f"fixture is {fixture['status']}, result cannot be recorded")
+    domain_season.require_phase(repo, int(division["season_id"]),
+                                domain_season.PLAYING_PHASES)
     if recorded_on < str(fixture["scheduled_on"]):
         raise RefusalError("result_before_fixture",
                            "result recorded before the fixture date")
@@ -125,6 +128,9 @@ def forfeit_fixture(
     parse_date(recorded_on, field="recorded_on")
     fixture = repo.fixture_in_status(fixture_id, ("scheduled", "confirmed"),
                                  "fixture_not_forfeitable")
+    domain_season.require_phase(
+        repo, int(repo.get("division", int(fixture["division_id"]))["season_id"]),
+        domain_season.PLAYING_PHASES)
     if forfeiting_team_id not in (fixture["home_team_id"], fixture["away_team_id"]):
         raise RefusalError("forfeit_team", "forfeiting team is not in this fixture")
     season = _season_for_fixture(repo, fixture)
