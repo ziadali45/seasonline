@@ -6,7 +6,7 @@ semantic versioning; the version in `pyproject.toml` and
 
 ## Unreleased
 
-Season lifecycle and fixture-generation depth (281 commands; catalogue
+Season lifecycle and fixture-generation depth (282 commands; catalogue
 otherwise unchanged at 35 entities, 23 reports, 20 checks).
 
 - Guarded season phases — setup, registration, fixtures, play,
