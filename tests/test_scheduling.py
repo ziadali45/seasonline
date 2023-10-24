@@ -300,3 +300,33 @@ def test_reschedule_plan_and_official_recheck(repo: Repository, setup4: dict) ->
             scheduled_on=str(fixtures[2]["scheduled_on"]),
             kickoff_at=str(fixtures[2]["kickoff_at"]), pitch=2,
             actor=ACTOR, at=AT, allow_double_header=True)
+
+
+def test_calendar_plan_flags_blacked_out_rows(repo: Repository, setup4: dict) -> None:
+    ids = setup_ids(setup4)
+    for team in setup4["teams"]:
+        repo.update("team", int(team["id"]), {"home_venue_id": ids["venue"]},
+                    actor=ACTOR, at=AT)
+    def plan() -> dict:
+        return domain_calendar.calendar_plan(
+            repo, division_id=ids["division"], first_round_on="2026-09-05",
+            kickoff_at="15:00")
+
+    clean = plan()
+    assert clean["conflicted_rows"] == 0
+    assert all(row["conflicts"] == [] for row in clean["rows"])
+    booking = repo.create("venue-booking", {
+        "venue_id": ids["venue"], "pitch": 1, "booked_on": "2026-09-05",
+        "starts_at": "14:00", "ends_at": "18:00", "purpose": "County fair"},
+        actor=ACTOR, at=AT, status="confirmed")
+    blocked = plan()
+    assert blocked["conflicted_rows"] == 1
+    flagged = [row for row in blocked["rows"] if row["conflicts"]]
+    assert flagged[0]["scheduled_on"] == "2026-09-05"
+    assert flagged[0]["pitch"] == 1
+    assert any("County fair" in text for text in flagged[0]["conflicts"])
+    assert repo.list_rows("fixture") == []
+    repo.domain_transition("venue-booking", int(booking["id"]), "cancelled",
+                           ACTOR, AT, reason="fair moved")
+    cleared = plan()
+    assert cleared["conflicted_rows"] == 0
