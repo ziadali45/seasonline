@@ -219,6 +219,8 @@ HANDLERS: dict[str, Handler] = {
     "official_assign": bind("official_assign", domain_officials.assign_official),
     "official_eligibility": bind("official_eligibility",
                                  domain_officials.official_eligibility),
+    "fixture_officials_plan": bind("fixture_officials_plan",
+                                   domain_officials.officials_plan),
     "assignment_respond": bind("assignment_respond", domain_officials.respond_assignment),
     "assignment_complete": bind("assignment_complete", domain_officials.complete_assignment),
     "official_unassigned": bind("official_unassigned", domain_officials.unassigned_fixtures),

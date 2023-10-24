@@ -1,5 +1,6 @@
 
 from seasonline import domain_officials
+from seasonline.errors import InputError
 from seasonline.repository import Repository
 from tests.factories import ACTOR, AT, assign_official, make_fixture, refused
 
@@ -150,3 +151,35 @@ def test_assistant_grade_and_daily_cap(repo: Repository, setup4: dict) -> None:
         repo, fixture_id=int(third["id"]), official_id=int(senior["id"]),
         assignment_role="referee", max_matches_per_day=1)
     assert next_day["eligible"] is True
+
+
+def test_officials_plan_ranks_by_load_then_grade(
+        repo: Repository, setup: dict, fixture: dict, alpha: dict) -> None:
+    senior = _official(repo, "Senior Ref")
+    repo.update("official", int(senior["id"]), {"qualification_level": 9},
+                actor=ACTOR, at=AT)
+    junior = _official(repo, "Junior Ref")
+    repo.update("official", int(junior["id"]), {"qualification_level": 5},
+                actor=ACTOR, at=AT)
+    affiliated = _official(repo, "Club Ref")
+    repo.update("official", int(affiliated["id"]),
+                {"qualification_level": 9,
+                 "affiliated_team_id": int(alpha["id"])},
+                actor=ACTOR, at=AT)
+    plan = domain_officials.officials_plan(repo, fixture_id=int(fixture["id"]))
+    referee = plan["roles"]["referee"]
+    assert referee["required_level"] == 5
+    assert referee["filled"] is False
+    assert [row["name"] for row in referee["candidates"]] == [
+        "Junior Ref", "Senior Ref"]
+    assistant = plan["roles"]["assistant-1"]
+    assert assistant["required_level"] == 4
+    assert [row["name"] for row in assistant["candidates"]] == [
+        "Junior Ref", "Senior Ref"]
+    assign_official(repo, fixture, junior)
+    after = domain_officials.officials_plan(repo, fixture_id=int(fixture["id"]))
+    assert after["roles"]["referee"]["filled"] is True
+    assert after["roles"]["referee"]["candidates"][0]["name"] == "Senior Ref"
+    with refused("plan_limit", InputError):
+        domain_officials.officials_plan(repo, fixture_id=int(fixture["id"]),
+                                        limit=0)

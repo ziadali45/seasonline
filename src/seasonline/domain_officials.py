@@ -233,3 +233,87 @@ def official_statement(
                 "fees_cents": row["fees_cents"] if row["status"] == "completed" else 0,}
             for row in rows
         ],}
+
+
+#: Appointment roles a full crew needs, in crew order.
+CREW_ROLES = ("referee", "assistant-1", "assistant-2",
+              "fourth-official", "assessor")
+
+
+def officials_plan(repo: Repository, *, fixture_id: int,
+                   max_matches_per_day: int = 2,
+                   limit: int = 5) -> dict[str, object]:
+    """Ranked eligible officials per crew role for one fixture.
+
+    Every active official is judged by the same pure blockers assignment
+    uses — grade floor per role, affiliation, daily cap — plus overlap
+    with fixtures they already cover that day and roles already filled.
+    Ranking prefers the least-loaded official whose grade is closest to
+    the floor, so senior officials stay available for harder fixtures.
+    Batched: officials, that day's assignments and filled roles are
+    three queries however large the panel is.
+    """
+    if limit < 1:
+        raise InputError("plan_limit", "limit must be at least one")
+    fixture, division = repo.fixture_and_division(fixture_id)
+    if fixture["status"] in ("played", "forfeited", "cancelled", "abandoned"):
+        raise RefusalError("fixture_not_assignable",
+                           f"fixture is {fixture['status']}")
+    panel = repo.list_rows("official", status="active", order_by="full_name")
+    day_rows = repo.store.query(
+        "SELECT a.official_id, a.fixture_id, f.kickoff_at, d.match_minutes,"
+        " d.turnaround_minutes FROM official_assignments a"
+        " JOIN fixtures f ON f.id = a.fixture_id" + FIXTURE_DIVISION_JOIN +
+        " WHERE f.scheduled_on = ?"
+        " AND a.status IN ('offered','confirmed','completed') AND f.id != ?",
+        (fixture["scheduled_on"], fixture_id))
+    here = repo.store.query(
+        "SELECT official_id, assignment_role FROM official_assignments"
+        " WHERE fixture_id = ?"
+        " AND status IN ('offered','confirmed','completed')", (fixture_id,))
+    filled = {str(row["assignment_role"]) for row in here}
+    assigned_here = {int(row["official_id"]) for row in here}
+    start, end = occupancy_window(str(fixture["kickoff_at"]),
+                                  int(division["match_minutes"]),
+                                  int(division["turnaround_minutes"]))
+    held: dict[int, int] = {}
+    clashing: set[int] = set()
+    for row in day_rows:
+        official_id = int(row["official_id"])
+        held[official_id] = held.get(official_id, 0) + 1
+        other_start, other_end = occupancy_window(
+            str(row["kickoff_at"]), int(row["match_minutes"]),
+            int(row["turnaround_minutes"]))
+        if overlaps(start, end, other_start, other_end):
+            clashing.add(official_id)
+    roles: dict[str, object] = {}
+    for role in CREW_ROLES:
+        needed = required_official_level(int(division["tier"]), role)
+        candidates: list[dict[str, object]] = []
+        for official in panel:
+            official_id = int(official["id"])
+            facts = OfficialFacts(
+                official_id=official_id, status=str(official["status"]),
+                qualification_level=int(official["qualification_level"]),
+                affiliated_team_id=official.get("affiliated_team_id"),
+                assignments_that_day=held.get(official_id, 0))
+            blockers = official_blockers(
+                facts, division_tier=int(division["tier"]),
+                assignment_role=role,
+                home_team_id=int(fixture["home_team_id"]),
+                away_team_id=int(fixture["away_team_id"]),
+                max_matches_per_day=max_matches_per_day)
+            if blockers or official_id in clashing or official_id in assigned_here:
+                continue
+            candidates.append({
+                "official_id": official_id, "name": official["full_name"],
+                "level": facts.qualification_level,
+                "held_that_day": facts.assignments_that_day})
+        candidates.sort(key=lambda row: (int(row["held_that_day"]),
+                                         int(row["level"]),
+                                         str(row["name"])))
+        roles[role] = {"required_level": needed,
+                       "filled": role in filled,
+                       "candidates": candidates[:limit]}
+    return {"fixture_id": fixture_id, "scheduled_on": fixture["scheduled_on"],
+            "kickoff_at": fixture["kickoff_at"], "roles": roles}
