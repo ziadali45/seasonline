@@ -44,6 +44,13 @@ def minutes_of(value: time) -> int:
     return value.hour * 60 + value.minute
 
 
+def time_of(minutes: int) -> str:
+    """HH:MM for minutes since midnight; refuses a window past midnight."""
+    if not 0 <= minutes <= 24 * 60:
+        raise InputError("time_range", f"{minutes} minutes is not a time of day")
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
 def days_between(start: date, end: date) -> int:
     """Signed whole days from ``start`` to ``end``."""
     return (end - start).days

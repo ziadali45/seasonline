@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+from seasonline import domain_bookings
 from seasonline.domain_scheduling import schedule_fixture
 from seasonline.errors import InputError, RefusalError
 from seasonline.fixture_planning import (
@@ -21,7 +22,7 @@ from seasonline.fixture_planning import (
 )
 from seasonline.repository import Repository
 from seasonline.store import Row
-from seasonline.timeutil import parse_date, parse_time
+from seasonline.timeutil import minutes_of, parse_date, parse_time, time_of
 
 
 def generate_round_robin(
@@ -39,34 +40,49 @@ def generate_round_robin(
     if round_gap_days < 1:
         raise InputError("round_gap", "round gap must be at least one day")
     first = parse_date(first_round_on, field="first_round_on")
+    teams = _active_teams(repo, division_id)
+    if mirror_venues:
+        planned = _mirrored_rows(teams, first, kickoff_at, round_gap_days)
+    else:
+        planned = _plain_rows(teams, first, kickoff_at, round_gap_days,
+                              double=double, venue_id=venue_id)
+    created: list[Row] = []
+    with repo.store.transaction():
+        for row in planned:
+            created.append(schedule_fixture(
+                repo, division_id=division_id,
+                home_team_id=row.home_team_id, away_team_id=row.away_team_id,
+                round_number=row.round_number,
+                scheduled_on=row.scheduled_on.isoformat(),
+                kickoff_at=kickoff_at, actor=actor, at=at,
+                venue_id=row.venue_id, pitch=row.pitch))
+    return created
+
+
+def _active_teams(repo: Repository, division_id: int) -> list[Row]:
+    """Active division teams in name order; a calendar needs at least two."""
     teams = repo.list_rows("team", status="active",
                            filters={"division_id": division_id}, order_by="name")
     if len(teams) < 2:
-        raise RefusalError("round_robin_teams", "division needs at least two active teams")
-    created: list[Row] = []
-    with repo.store.transaction():
-        if mirror_venues:
-            for row in _mirrored_rows(teams, first, kickoff_at, round_gap_days):
-                created.append(schedule_fixture(
-                    repo, division_id=division_id,
-                    home_team_id=row.home_team_id, away_team_id=row.away_team_id,
-                    round_number=row.round_number,
-                    scheduled_on=row.scheduled_on.isoformat(),
-                    kickoff_at=kickoff_at, actor=actor, at=at,
-                    venue_id=row.venue_id, pitch=row.pitch))
-            return created
-        rounds = round_robin_rounds([int(team["id"]) for team in teams],
-                                    double=double)
-        for index, pairs in enumerate(rounds):
-            day = first + timedelta(days=index * round_gap_days)
-            for pitch, (home, away) in enumerate(pairs, start=1):
-                created.append(schedule_fixture(
-                    repo, division_id=division_id, home_team_id=home, away_team_id=away,
-                    round_number=index + 1, scheduled_on=day.isoformat(),
-                    kickoff_at=kickoff_at, actor=actor, at=at,
-                    venue_id=venue_id, pitch=pitch if venue_id else 1,
-                ))
-    return created
+        raise RefusalError("round_robin_teams",
+                           "division needs at least two active teams")
+    return teams
+
+
+def _plain_rows(teams: list[Row], first: date, kickoff_at: str,
+                round_gap_days: int, *, double: bool,
+                venue_id: int | None) -> tuple[PlannedFixture, ...]:
+    """Single-venue plan rows: pitches numbered within each round."""
+    kickoff = minutes_of(parse_time(kickoff_at, field="kickoff_at"))
+    rounds = round_robin_rounds([int(team["id"]) for team in teams],
+                                double=double)
+    half = len(rounds) // 2 if double else len(rounds)
+    return tuple(
+        PlannedFixture(index + 1, 1 if index < half else 2, home, away,
+                       venue_id, pitch if venue_id else 1,
+                       first + timedelta(days=index * round_gap_days), kickoff)
+        for index, pairs in enumerate(rounds)
+        for pitch, (home, away) in enumerate(pairs, start=1))
 
 
 def _mirrored_rows(teams: list[Row], first: date, kickoff_at: str,
@@ -77,7 +93,7 @@ def _mirrored_rows(teams: list[Row], first: date, kickoff_at: str,
         [int(team["id"]) for team in teams],
         {int(team["id"]): team["home_venue_id"] for team in teams},
         first_round_on=first,
-        kickoff_minutes=kickoff.hour * 60 + kickoff.minute,
+        kickoff_minutes=minutes_of(kickoff),
         round_gap_days=round_gap_days)
 
 
@@ -88,14 +104,22 @@ def calendar_plan(repo: Repository, *, division_id: int, first_round_on: str,
 
     Rows carry team and venue names beside ids; the summary certifies
     pairing counts, home balance and mirror correctness before commit.
+    Each row also lists pitch-window conflicts against the live diary —
+    venue gate, confirmed-booking blackouts and existing fixtures — so a
+    blacked-out return leg is visible before generation is attempted.
     """
     first = parse_date(first_round_on, field="first_round_on")
-    teams = repo.list_rows("team", status="active",
-                           filters={"division_id": division_id}, order_by="name")
-    if len(teams) < 2:
-        raise RefusalError("round_robin_teams",
-                           "division needs at least two active teams")
+    teams = _active_teams(repo, division_id)
     rows = _mirrored_rows(teams, first, kickoff_at, round_gap_days)
+    division = repo.get("division", division_id)
+    window = int(division["match_minutes"]) + int(division["turnaround_minutes"])
+    kickoff = minutes_of(parse_time(kickoff_at))
+    row_conflicts = [
+        domain_bookings.booking_conflicts(
+            repo, venue_id=row.venue_id, pitch=row.pitch,
+            booked_on=row.scheduled_on.isoformat(), starts_at=kickoff_at,
+            ends_at=time_of(kickoff + window))
+        if row.venue_id else [] for row in rows]
     names = {int(team["id"]): team["name"] for team in teams}
     venue_ids = sorted({row.venue_id for row in rows if row.venue_id})
     venues = repo.get_many("venue", venue_ids)
@@ -107,13 +131,15 @@ def calendar_plan(repo: Repository, *, division_id: int, first_round_on: str,
         "home_counts": {names[team]: count
                         for team, count in sorted(home_counts(rows).items())},
         "mirror_errors": list(mirror_errors(rows)),
+        "conflicted_rows": sum(1 for found in row_conflicts if found),
         "rows": [{"round": row.round_number, "leg": row.leg,
                   "home_team": names[row.home_team_id],
                   "away_team": names[row.away_team_id],
                   "venue": (venues[row.venue_id]["name"]
                             if row.venue_id in venues else None),
                   "pitch": row.pitch,
-                  "scheduled_on": row.scheduled_on.isoformat()}
-                 for row in rows]}
+                  "scheduled_on": row.scheduled_on.isoformat(),
+                  "conflicts": found}
+                 for row, found in zip(rows, row_conflicts, strict=True)]}
 
 
