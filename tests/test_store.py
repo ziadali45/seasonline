@@ -36,27 +36,25 @@ def test_database_file_is_0600(db_path: Path) -> None:
         store.close()
 
 
+def _insert_league(store: Store, name: str, code: str) -> int:
+    """One league row through raw SQL, the store-level fixture shape."""
+    return store.execute(
+        "INSERT INTO leagues (status, created_at, updated_at, name, code)"
+        " VALUES ('active', 't', 't', ?, ?)", (name, code))
+
+
 def test_transaction_rolls_back_on_error(store: Store) -> None:
     with pytest.raises(RuntimeError), store.transaction():
-        store.execute(
-            "INSERT INTO leagues (status, created_at, updated_at, name, code)"
-            " VALUES ('active', 't', 't', 'X', 'X')"
-        )
+        _insert_league(store, 'X', 'X')
         raise RuntimeError("boom")
     assert store.scalar("SELECT COUNT(*) FROM leagues") == 0
 
 
 def test_nested_transaction_joins_outer(store: Store) -> None:
     with store.transaction():
-        store.execute(
-            "INSERT INTO leagues (status, created_at, updated_at, name, code)"
-            " VALUES ('active', 't', 't', 'X', 'X')"
-        )
+        _insert_league(store, 'X', 'X')
         with store.transaction():
-            store.execute(
-                "INSERT INTO leagues (status, created_at, updated_at, name, code)"
-                " VALUES ('active', 't', 't', 'Y', 'Y')"
-            )
+            _insert_league(store, 'Y', 'Y')
     assert store.scalar("SELECT COUNT(*) FROM leagues") == 2
 
 
@@ -81,15 +79,9 @@ def test_audit_requires_actor(store: Store) -> None:
 
 def test_savepoint_rolls_back_one_row(store: Store) -> None:
     with store.transaction():
-        store.execute(
-            "INSERT INTO leagues (status, created_at, updated_at, name, code)"
-            " VALUES ('active', 't', 't', 'Keep', 'K')"
-        )
+        _insert_league(store, 'Keep', 'K')
         with pytest.raises(RuntimeError), store.savepoint("row_1"):
-            store.execute(
-                "INSERT INTO leagues (status, created_at, updated_at, name, code)"
-                " VALUES ('active', 't', 't', 'Drop', 'D')"
-            )
+            _insert_league(store, 'Drop', 'D')
             raise RuntimeError("bad row")
     names = [row["name"] for row in store.query("SELECT name FROM leagues ORDER BY id")]
     assert names == ["Keep"]
@@ -141,10 +133,7 @@ def test_transaction_rollback_discards_audit(store: Store) -> None:
 
 def test_query_one_and_execute_rowid(store: Store) -> None:
     with store.transaction():
-        rowid = store.execute(
-            "INSERT INTO leagues (status, created_at, updated_at, name, code)"
-            " VALUES ('active', 't', 't', 'City', 'CL')"
-        )
+        rowid = _insert_league(store, 'City', 'CL')
     assert rowid == 1
     row = store.query_one("SELECT * FROM leagues WHERE id = ?", (rowid,))
     assert row is not None and row["name"] == "City"

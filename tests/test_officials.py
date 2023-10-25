@@ -1,5 +1,5 @@
 
-from seasonline import domain_officials
+from seasonline import domain_officials, domain_scheduling
 from seasonline.errors import InputError
 from seasonline.repository import Repository
 from tests.factories import ACTOR, AT, assign_official, make_fixture, refused
@@ -155,17 +155,10 @@ def test_assistant_grade_and_daily_cap(repo: Repository, setup4: dict) -> None:
 
 def test_officials_plan_ranks_by_load_then_grade(
         repo: Repository, setup: dict, fixture: dict, alpha: dict) -> None:
-    senior = _official(repo, "Senior Ref")
-    repo.update("official", int(senior["id"]), {"qualification_level": 9},
-                actor=ACTOR, at=AT)
-    junior = _official(repo, "Junior Ref")
-    repo.update("official", int(junior["id"]), {"qualification_level": 5},
-                actor=ACTOR, at=AT)
-    affiliated = _official(repo, "Club Ref")
-    repo.update("official", int(affiliated["id"]),
-                {"qualification_level": 9,
-                 "affiliated_team_id": int(alpha["id"])},
-                actor=ACTOR, at=AT)
+    _official(repo, "Senior Ref", qualification_level=9)
+    junior = _official(repo, "Junior Ref", qualification_level=5)
+    _official(repo, "Club Ref", qualification_level=9,
+              affiliated_team_id=int(alpha["id"]))
     plan = domain_officials.officials_plan(repo, fixture_id=int(fixture["id"]))
     referee = plan["roles"]["referee"]
     assert referee["required_level"] == 5
@@ -183,3 +176,24 @@ def test_officials_plan_ranks_by_load_then_grade(
     with refused("plan_limit", InputError):
         domain_officials.officials_plan(repo, fixture_id=int(fixture["id"]),
                                         limit=0)
+
+
+def test_officials_plan_excludes_overlap_and_capped(
+        repo: Repository, setup4: dict) -> None:
+    busy = _official(repo, "Busy Ref", qualification_level=8)
+    free = _official(repo, "Free Ref", qualification_level=8)
+    fixture = make_fixture(repo, setup4)
+    other = domain_scheduling.schedule_fixture(
+        repo, division_id=int(setup4["division"]["id"]),
+        home_team_id=int(setup4["teams"][2]["id"]),
+        away_team_id=int(setup4["teams"][3]["id"]), round_number=1,
+        scheduled_on="2026-09-05", kickoff_at="15:00", actor=ACTOR, at=AT,
+        venue_id=int(setup4["venue"]["id"]), pitch=2)
+    assign_official(repo, other, busy)
+    plan = domain_officials.officials_plan(repo, fixture_id=int(fixture["id"]))
+    names = [row["name"] for row in plan["roles"]["referee"]["candidates"]]
+    assert names == ["Free Ref"]
+    with refused("official_daily_cap", InputError):
+        domain_officials.officials_plan(
+            repo, fixture_id=int(fixture["id"]), max_matches_per_day=0)
+    assert free["full_name"] == "Free Ref"
