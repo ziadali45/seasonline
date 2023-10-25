@@ -20,13 +20,19 @@ def _issued(repo: Repository, setup: dict, amount: int, due: str) -> dict:
     )
 
 
+def _pay(repo: Repository, setup: dict, amount: int, **overrides: object) -> dict:
+    """Record a team payment with the shared actor/clock defaults."""
+    args: dict = {"received_on": "2026-08-10", "amount_cents": amount,
+                  "team_id": int(setup["teams"][0]["id"]),
+                  "actor": ACTOR, "at": AT}
+    args.update(overrides)
+    return domain_payments.record_payment(repo, **args)
+
+
 def test_fifo_allocation_across_invoices(repo: Repository, setup: dict) -> None:
     early = _issued(repo, setup, 10000, "2026-08-15")
     late = _issued(repo, setup, 5000, "2026-09-15")
-    outcome = domain_payments.record_payment(
-        repo, received_on="2026-08-10", amount_cents=12000,
-        team_id=int(setup["teams"][0]["id"]), actor=ACTOR, at=AT,
-    )
+    outcome = _pay(repo, setup, 12000)
     allocations = outcome["allocations"]
     assert [(a["invoice_id"], a["amount_cents"]) for a in allocations] == [
         (early["id"], 10000), (late["id"], 2000),
@@ -41,10 +47,7 @@ def test_fifo_allocation_across_invoices(repo: Repository, setup: dict) -> None:
 
 def test_overpayment_leaves_unallocated_balance(repo: Repository, setup: dict) -> None:
     _issued(repo, setup, 4000, "2026-08-15")
-    outcome = domain_payments.record_payment(
-        repo, received_on="2026-08-10", amount_cents=6000,
-        team_id=int(setup["teams"][0]["id"]), actor=ACTOR, at=AT,
-    )
+    outcome = _pay(repo, setup, 6000)
     payment = outcome["payment"]
     assert payment["allocated_cents"] == 4000
     assert payment["unallocated_cents"] == 2000
@@ -53,10 +56,7 @@ def test_overpayment_leaves_unallocated_balance(repo: Repository, setup: dict) -
 
 def test_reverse_payment_restores_balances(repo: Repository, setup: dict) -> None:
     invoice = _issued(repo, setup, 10000, "2026-08-15")
-    outcome = domain_payments.record_payment(
-        repo, received_on="2026-08-10", amount_cents=10000,
-        invoice_id=int(invoice["id"]), actor=ACTOR, at=AT,
-    )
+    outcome = _pay(repo, setup, 10000, invoice_id=int(invoice["id"]), team_id=None)
     assert repo.get("invoice", int(invoice["id"]))["status"] == "paid"
     reversed_payment = domain_payments.reverse_payment(
         repo, int(outcome["payment"]["id"]), actor=ACTOR, at=AT,
@@ -70,10 +70,7 @@ def test_reverse_payment_restores_balances(repo: Repository, setup: dict) -> Non
 
 def test_void_invoice_with_payments_refused(repo: Repository, setup: dict) -> None:
     invoice = _issued(repo, setup, 10000, "2026-08-15")
-    domain_payments.record_payment(
-        repo, received_on="2026-08-10", amount_cents=5000,
-        invoice_id=int(invoice["id"]), actor=ACTOR, at=AT,
-    )
+    _pay(repo, setup, 5000, invoice_id=int(invoice["id"]), team_id=None)
     with refused("invoice_has_payments"):
         domain_payments.void_invoice(
             repo, int(invoice["id"]), actor=ACTOR, at=AT, reason="duplicate"
@@ -170,10 +167,7 @@ def test_named_invoice_allocation_skips_earlier(repo: Repository, setup: dict) -
 
 def test_allocate_remaining_after_new_invoice(repo: Repository, setup: dict) -> None:
     _issued(repo, setup, 4000, "2026-08-15")
-    outcome = domain_payments.record_payment(
-        repo, received_on="2026-08-10", amount_cents=9000,
-        team_id=int(setup["teams"][0]["id"]), actor=ACTOR, at=AT,
-    )
+    outcome = _pay(repo, setup, 9000)
     payment = outcome["payment"]
     assert payment["unallocated_cents"] == 5000
     second = _issued(repo, setup, 6000, "2026-09-15")

@@ -58,6 +58,39 @@ def official_eligibility(repo: Repository, *, fixture_id: int,
             "eligible": not conflicts, "conflicts": conflicts}
 
 
+def _day_load(repo: Repository, fixture: Row, division: Row,
+              official_id: int | None = None,
+              ) -> tuple[dict[int, int], dict[int, list[int]]]:
+    """Same-day assignment counts and overlapping fixture ids per official.
+
+    One query for a single official or the whole panel; the overlap test
+    uses each covered fixture's own division window.
+    """
+    start, end = occupancy_window(str(fixture["kickoff_at"]),
+                                  int(division["match_minutes"]),
+                                  int(division["turnaround_minutes"]))
+    rows = repo.store.query(
+        "SELECT a.official_id, a.fixture_id, f.kickoff_at, d.match_minutes,"
+        " d.turnaround_minutes FROM official_assignments a"
+        " JOIN fixtures f ON f.id = a.fixture_id" + FIXTURE_DIVISION_JOIN +
+        " WHERE f.scheduled_on = ?"
+        " AND a.status IN ('offered','confirmed','completed') AND f.id != ?"
+        + (" AND a.official_id = ?" if official_id is not None else ""),
+        (fixture["scheduled_on"], fixture["id"])
+        + ((official_id,) if official_id is not None else ()))
+    held: dict[int, int] = {}
+    overlapping: dict[int, list[int]] = {}
+    for row in rows:
+        holder = int(row["official_id"])
+        held[holder] = held.get(holder, 0) + 1
+        other_start, other_end = occupancy_window(
+            str(row["kickoff_at"]), int(row["match_minutes"]),
+            int(row["turnaround_minutes"]))
+        if overlaps(start, end, other_start, other_end):
+            overlapping.setdefault(holder, []).append(int(row["fixture_id"]))
+    return held, overlapping
+
+
 def assignment_conflicts(
     repo: Repository, *, fixture_id: int, official_id: int, assignment_role: str,
     max_matches_per_day: int = 2,
@@ -68,18 +101,12 @@ def assignment_conflicts(
     conflicts: list[str] = []
     if fixture["status"] in ("played", "forfeited", "cancelled", "abandoned"):
         conflicts.append(f"fixture is {fixture['status']}")
-    that_day = repo.store.scalar_int(
-        "SELECT COUNT(*) FROM official_assignments a"
-        " JOIN fixtures f ON f.id = a.fixture_id"
-        " WHERE a.official_id = ? AND f.scheduled_on = ?"
-        " AND a.status IN ('offered','confirmed','completed')"
-        " AND f.id != ?",
-        (official_id, fixture["scheduled_on"], fixture_id))
+    held, overlapping = _day_load(repo, fixture, division, official_id)
     facts = OfficialFacts(
         official_id=official_id, status=str(official["status"]),
         qualification_level=int(official["qualification_level"]),
         affiliated_team_id=official.get("affiliated_team_id"),
-        assignments_that_day=that_day)
+        assignments_that_day=held.get(official_id, 0))
     for blocker in official_blockers(
             facts, division_tier=int(division["tier"]),
             assignment_role=assignment_role,
@@ -94,23 +121,8 @@ def assignment_conflicts(
     )
     if taken is not None:
         conflicts.append(f"{assignment_role} already assigned on this fixture")
-    start, end = occupancy_window(str(fixture["kickoff_at"]),
-                                  int(division["match_minutes"]),
-                                  int(division["turnaround_minutes"]))
-    same_day = repo.store.query(
-        "SELECT a.fixture_id, f.kickoff_at, d.match_minutes, d.turnaround_minutes"
-        " FROM official_assignments a JOIN fixtures f ON f.id = a.fixture_id"
-        + FIXTURE_DIVISION_JOIN +
-        " WHERE a.official_id = ? AND f.scheduled_on = ?"
-        " AND a.status IN ('offered','confirmed','completed') AND f.id != ?",
-        (official_id, fixture["scheduled_on"], fixture_id),
-    )
-    for other in same_day:
-        other_start, other_end = occupancy_window(
-            str(other["kickoff_at"]), int(other["match_minutes"]),
-            int(other["turnaround_minutes"]))
-        if overlaps(start, end, other_start, other_end):
-            conflicts.append(f"official already covers fixture {other['fixture_id']} then")
+    for other_id in overlapping.get(official_id, []):
+        conflicts.append(f"official already covers fixture {other_id} then")
     return conflicts
 
 
@@ -260,32 +272,14 @@ def officials_plan(repo: Repository, *, fixture_id: int,
         raise RefusalError("fixture_not_assignable",
                            f"fixture is {fixture['status']}")
     panel = repo.list_rows("official", status="active", order_by="full_name")
-    day_rows = repo.store.query(
-        "SELECT a.official_id, a.fixture_id, f.kickoff_at, d.match_minutes,"
-        " d.turnaround_minutes FROM official_assignments a"
-        " JOIN fixtures f ON f.id = a.fixture_id" + FIXTURE_DIVISION_JOIN +
-        " WHERE f.scheduled_on = ?"
-        " AND a.status IN ('offered','confirmed','completed') AND f.id != ?",
-        (fixture["scheduled_on"], fixture_id))
+    held, overlapping = _day_load(repo, fixture, division)
+    clashing = set(overlapping)
     here = repo.store.query(
         "SELECT official_id, assignment_role FROM official_assignments"
         " WHERE fixture_id = ?"
         " AND status IN ('offered','confirmed','completed')", (fixture_id,))
     filled = {str(row["assignment_role"]) for row in here}
     assigned_here = {int(row["official_id"]) for row in here}
-    start, end = occupancy_window(str(fixture["kickoff_at"]),
-                                  int(division["match_minutes"]),
-                                  int(division["turnaround_minutes"]))
-    held: dict[int, int] = {}
-    clashing: set[int] = set()
-    for row in day_rows:
-        official_id = int(row["official_id"])
-        held[official_id] = held.get(official_id, 0) + 1
-        other_start, other_end = occupancy_window(
-            str(row["kickoff_at"]), int(row["match_minutes"]),
-            int(row["turnaround_minutes"]))
-        if overlaps(start, end, other_start, other_end):
-            clashing.add(official_id)
     roles: dict[str, object] = {}
     for role in CREW_ROLES:
         needed = required_official_level(int(division["tier"]), role)
