@@ -14,6 +14,14 @@ def _document(repo: Repository, title: str, expires_on: str | None,
     }, actor=ACTOR, at=AT, status=status)
 
 
+def _clearance(repo: Repository, player: dict, **overrides: object) -> dict:
+    """Record a one-year clearance with the shared actor/clock defaults."""
+    args: dict = {"player_id": int(player["id"]), "cleared_on": "2026-08-01",
+                  "expires_on": "2027-08-01", "actor": ACTOR, "at": AT}
+    args.update(overrides)
+    return domain_compliance.record_clearance(repo, **args)
+
+
 def test_document_status_derivation() -> None:
     status = domain_compliance.document_status_on
     assert status(None, as_of="2026-09-01") == "valid"
@@ -44,18 +52,13 @@ def test_refresh_documents_sweep(repo: Repository) -> None:
 
 
 def test_clearance_supersedes_and_covers(repo: Repository, setup: dict, player: dict) -> None:
-    first = domain_compliance.record_clearance(
-        repo, player_id=int(player["id"]), cleared_on="2026-08-01",
-        expires_on="2027-08-01", actor=ACTOR, at=AT, provider="Clinic",
-    )
+    first = _clearance(repo, player, provider="Clinic")
     assert domain_compliance.clearance_on(
         repo, int(player["id"]), on="2026-09-05"
     )["id"] == first["id"]
-    second = domain_compliance.record_clearance(
-        repo, player_id=int(player["id"]), cleared_on="2026-11-01",
-        expires_on="2027-11-01", actor=ACTOR, at=AT,
-        clearance_type="return-to-play",
-    )
+    second = _clearance(repo, player, cleared_on="2026-11-01",
+                        expires_on="2027-11-01",
+                        clearance_type="return-to-play")
     assert repo.get(
         "medical-clearance", int(first["id"])
     )["status"] == "expired"
@@ -69,16 +72,9 @@ def test_clearance_supersedes_and_covers(repo: Repository, setup: dict, player: 
 
 def test_clearance_input_refusals(repo: Repository, player: dict) -> None:
     with refused("clearance_window", InputError):
-        domain_compliance.record_clearance(
-            repo, player_id=int(player["id"]), cleared_on="2026-08-01",
-            expires_on="2026-08-01", actor=ACTOR, at=AT,
-        )
+        _clearance(repo, player, expires_on="2026-08-01")
     with refused("clearance_restrictions", InputError):
-        domain_compliance.record_clearance(
-            repo, player_id=int(player["id"]), cleared_on="2026-08-01",
-            expires_on="2027-08-01", actor=ACTOR, at=AT,
-            clearance_type="restricted",
-        )
+        _clearance(repo, player, clearance_type="restricted")
 
 
 def test_players_without_clearance(repo: Repository, setup: dict, alpha: dict) -> None:
@@ -86,10 +82,7 @@ def test_players_without_clearance(repo: Repository, setup: dict, alpha: dict) -
     uncovered = make_player(repo, "Uncovered Player")
     register_approved(repo, int(covered["id"]), int(alpha["id"]))
     register_approved(repo, int(uncovered["id"]), int(alpha["id"]))
-    domain_compliance.record_clearance(
-        repo, player_id=int(covered["id"]), cleared_on="2026-08-01",
-        expires_on="2027-08-01", actor=ACTOR, at=AT,
-    )
+    _clearance(repo, covered)
     rows = domain_compliance.players_without_clearance(
         repo, season_id=int(setup["season"]["id"]), as_of="2026-09-05"
     )
@@ -98,10 +91,7 @@ def test_players_without_clearance(repo: Repository, setup: dict, alpha: dict) -
 
 
 def test_revoke_clearance(repo: Repository, player: dict) -> None:
-    clearance = domain_compliance.record_clearance(
-        repo, player_id=int(player["id"]), cleared_on="2026-08-01",
-        expires_on="2027-08-01", actor=ACTOR, at=AT,
-    )
+    clearance = _clearance(repo, player)
     revoked = domain_compliance.revoke_clearance(
         repo, int(clearance["id"]), actor=ACTOR, at=AT,
         reason="provider withdrew clearance",

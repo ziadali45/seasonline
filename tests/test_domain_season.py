@@ -231,3 +231,23 @@ def test_result_recording_requires_play_phase(
         repo, int(fixture["id"]), home_score=1, away_score=0,
         recorded_on="2026-09-05", actor=ACTOR, at=AT)
     assert result["status"] == "recorded"
+
+
+def test_phase_view_reports_every_fact(repo: Repository, setup: dict,
+                                       fixture: dict) -> None:
+    ids = setup_ids(setup)
+    view = domain_season.season_phase(repo, ids["season"], as_of="2026-09-06")
+    assert view["season"] == setup["season"]["name"]
+    assert view["status"] == "active"
+    assert view["next_phase"] == "playoffs"
+    facts = view["facts"]
+    assert facts["divisions"] == 1
+    assert facts["fixtures_total"] == 1
+    assert facts["unsettled_fixtures"] == 1
+    assert facts["fixtures_without_venue"] == 0
+    assert facts["open_cases"] == 0
+    assert facts["open_balance_cents"] == 0
+    targets = view["targets"]
+    assert targets["playoffs"] == ["unsettled_fixtures:1",
+                                   "no_bracket_declared", "no_fixtures_played"]
+    assert targets["awards"] == ["unsettled_fixtures:1"]

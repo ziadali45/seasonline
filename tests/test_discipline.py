@@ -23,6 +23,18 @@ def _case(repo: Repository, offence: str = "violent-conduct") -> tuple[dict, dic
     return setup, case | {"player_id": player["id"]}
 
 
+def _decide(repo: Repository, case: dict, **overrides: object) -> dict:
+    """Decide a case on 2026-09-10 with the shared actor/clock defaults."""
+    args: dict = {"actor": ACTOR, "at": AT, "decided_on": "2026-09-10"}
+    args.update(overrides)
+    return domain_discipline.decide_case(repo, int(case["id"]), **args)
+
+
+def _banned(repo: Repository, case: dict, on: str) -> dict | None:
+    return domain_discipline.player_banned_on(
+        repo, int(case["player_id"]), on=on)
+
+
 def test_report_needs_subject(repo: Repository) -> None:
     with refused("case_subject", InputError):
         domain_discipline.report_case(
@@ -35,10 +47,7 @@ def test_decide_applies_default_ban_and_fine(repo: Repository) -> None:
     domain_discipline.charge_case(
         repo, int(case["id"]), actor=ACTOR, at=AT, hearing_on="2026-09-10"
     )
-    outcome = domain_discipline.decide_case(
-        repo, int(case["id"]), actor=ACTOR, at=AT, decided_on="2026-09-10",
-        fine_cents=5000,
-    )
+    outcome = _decide(repo, case, fine_cents=5000)
     assert outcome["matches_banned"] == 3  # violent-conduct default
     suspension = outcome["suspension"]
     assert suspension is not None and suspension["status"] == "active"
@@ -46,21 +55,14 @@ def test_decide_applies_default_ban_and_fine(repo: Repository) -> None:
     fine = outcome["fine"]
     assert fine is not None and fine["amount_cents"] == 5000
     assert fine["status"] == "imposed"
-    banned = domain_discipline.player_banned_on(
-        repo, int(case["player_id"]), on="2026-09-12"
-    )
+    banned = _banned(repo, case, "2026-09-12")
     assert banned is not None and banned["matches_banned"] == 3
-    assert domain_discipline.player_banned_on(
-        repo, int(case["player_id"]), on="2026-09-01"
-    ) is None
+    assert _banned(repo, case, "2026-09-01") is None
 
 
 def test_decide_explicit_ban_and_deduction(repo: Repository) -> None:
     setup, case = _case(repo, offence="ineligible-player")
-    outcome = domain_discipline.decide_case(
-        repo, int(case["id"]), actor=ACTOR, at=AT, decided_on="2026-09-10",
-        matches_banned=0, points_deducted=3,
-    )
+    outcome = _decide(repo, case, matches_banned=0, points_deducted=3)
     assert outcome["suspension"] is None
     decided = repo.get("discipline-case", int(case["id"]))
     assert decided["points_deducted"] == 3
@@ -74,17 +76,12 @@ def test_dismiss_and_closed_case_refusals(repo: Repository) -> None:
     )
     assert dismissed["status"] == "dismissed"
     with refused("case_not_decidable"):
-        domain_discipline.decide_case(
-            repo, int(case["id"]), actor=ACTOR, at=AT, decided_on="2026-09-10"
-        )
+        _decide(repo, case)
 
 
 def _decided_with_sanctions(repo: Repository) -> dict:
     _setup, case = _case(repo)
-    domain_discipline.decide_case(
-        repo, int(case["id"]), actor=ACTOR, at=AT, decided_on="2026-09-10",
-        fine_cents=5000, points_deducted=2,
-    )
+    _decide(repo, case, fine_cents=5000, points_deducted=2)
     return case
 
 
@@ -106,9 +103,7 @@ def test_appeal_upheld_lifts_and_waives(repo: Repository) -> None:
     assert outcome["fines_waived"] == 1
     decided = repo.get("discipline-case", int(case["id"]))
     assert decided["points_deducted"] == 0
-    assert domain_discipline.player_banned_on(
-        repo, int(case["player_id"]), on="2026-09-12"
-    ) is None
+    assert _banned(repo, case, "2026-09-12") is None
 
 
 def test_appeal_rejected_keeps_sanctions(repo: Repository) -> None:
@@ -122,9 +117,7 @@ def test_appeal_rejected_keeps_sanctions(repo: Repository) -> None:
     )
     assert outcome["suspensions_lifted"] == 0
     assert outcome["fines_waived"] == 0
-    assert domain_discipline.player_banned_on(
-        repo, int(case["player_id"]), on="2026-09-12"
-    ) is not None
+    assert _banned(repo, case, "2026-09-12") is not None
 
 
 def test_card_totals_weighted(repo: Repository, setup: dict, fixture: dict, alpha: dict) -> None:

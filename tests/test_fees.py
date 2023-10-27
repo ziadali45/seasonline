@@ -15,11 +15,16 @@ def _schedule(repo: Repository, setup: dict, **overrides: object) -> dict:
     return repo.create("fee-schedule", payload, actor=ACTOR, at=AT, status="active")
 
 
+def _generate(repo: Repository, schedule: dict, issued_on: str = "2026-08-01") -> list:
+    """Generate team fees with the shared actor/clock defaults."""
+    return domain_fees.generate_team_fees(
+        repo, fee_schedule_id=int(schedule["id"]), issued_on=issued_on,
+        actor=ACTOR, at=AT)
+
+
 def test_generate_team_fees_exact_instalments(repo: Repository, setup3: dict) -> None:
     schedule = _schedule(repo, setup3)
-    invoices = domain_fees.generate_team_fees(
-        repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-01", actor=ACTOR, at=AT,
-    )
+    invoices = _generate(repo, schedule)
     assert len(invoices) == 3
     for invoice in invoices:
         assert invoice["status"] == "issued"
@@ -35,12 +40,8 @@ def test_generate_team_fees_exact_instalments(repo: Repository, setup3: dict) ->
 
 def test_generate_team_fees_idempotent(repo: Repository, setup: dict) -> None:
     schedule = _schedule(repo, setup)
-    first = domain_fees.generate_team_fees(
-        repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-01", actor=ACTOR, at=AT,
-    )
-    second = domain_fees.generate_team_fees(
-        repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-02", actor=ACTOR, at=AT,
-    )
+    first = _generate(repo, schedule)
+    second = _generate(repo, schedule, "2026-08-02")
     assert len(first) == 2
     assert second == []
     assert repo.count("invoice") == 2

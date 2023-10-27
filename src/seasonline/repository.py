@@ -68,8 +68,7 @@ class Repository:
 
     # -- reads ----------------------------------------------------------
     def get(self, entity_name: str, row_id: int) -> Row:
-        spec = lookup(entity_name)
-        row = self.store.query_one(f'SELECT * FROM "{spec.table}" WHERE id = ?', (row_id,))
+        row = self.find(entity_name, row_id)
         if row is None:
             raise RefusalError("not_found", f"{entity_name} {row_id} does not exist")
         return row
@@ -92,11 +91,11 @@ class Repository:
 
     def get_many(self, entity_name: str, row_ids: Sequence[int]) -> dict[int, Row]:
         """Batch fetch by id in one query (json_each IN-list, no N+1)."""
-        spec = lookup(entity_name)
         if not row_ids:
             return {}
         rows = self.store.query(
-            f'SELECT * FROM "{spec.table}" WHERE id IN (SELECT value FROM json_each(?))',
+            f'SELECT * FROM "{lookup(entity_name).table}"'
+            " WHERE id IN (SELECT value FROM json_each(?))",
             (json_ids(row_ids),),
         )
         return {int(row["id"]): row for row in rows}
@@ -134,14 +133,12 @@ class Repository:
 
     def count(self, entity_name: str, *, status: str | None = None) -> int:
         spec = lookup(entity_name)
-        if status is None:
-            value = self.store.scalar_int(f'SELECT COUNT(*) FROM "{spec.table}"')
-        else:
+        if status is not None:
             validate_status(spec, status)
-            value = self.store.scalar_int(
-                f'SELECT COUNT(*) FROM "{spec.table}" WHERE status = ?', (status,)
-            )
-        return value
+        clause = " WHERE status = ?" if status is not None else ""
+        return self.store.scalar_int(
+            f'SELECT COUNT(*) FROM "{spec.table}"{clause}',
+            (status,) if status is not None else ())
 
     # -- writes ---------------------------------------------------------
     def create(

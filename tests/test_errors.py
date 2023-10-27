@@ -2,6 +2,7 @@ from seasonline.errors import (
     InputError,
     RefusalError,
     StorageError,
+    collect_blockers,
     require,
     require_actor,
     require_input,
@@ -43,3 +44,11 @@ def test_require_status_names_actual_status() -> None:
                    "task_not_open", "task")
     with refused("task_not_open", message="task is done"):
         require_status({"status": "done"}, ("open",), "task_not_open", "task")
+
+
+def test_collect_blockers_keeps_declaration_order() -> None:
+    checks = ((True, "first"), (False, "skipped"), (True, "second"),
+              (False, "also skipped"), (True, "third"))
+    assert collect_blockers(checks) == ["first", "second", "third"]
+    assert collect_blockers(()) == []
+    assert collect_blockers(((False, "only"),)) == []

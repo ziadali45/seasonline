@@ -15,6 +15,15 @@ def _request(repo: Repository, setup: dict, **overrides: object) -> dict:
     return domain_bookings.request_booking(repo, **args)
 
 
+def _conflicts(repo: Repository, setup: dict, **overrides: object) -> list:
+    """Booking conflicts for the setup venue with window defaults."""
+    args: dict = {"venue_id": int(setup["venue"]["id"]), "pitch": 1,
+                  "booked_on": "2026-09-05", "starts_at": "16:30",
+                  "ends_at": "18:00"}
+    args.update(overrides)
+    return domain_bookings.booking_conflicts(repo, **args)
+
+
 def test_request_confirm_cancel(repo: Repository, setup: dict) -> None:
     booking = _request(repo, setup, cost_cents=15000)
     assert booking["status"] == "requested"
@@ -47,26 +56,16 @@ def test_confirmed_booking_blocks_overlap_only(repo: Repository, setup: dict) ->
 
 def test_fixture_blocks_booking_window(repo: Repository, setup: dict) -> None:
     make_fixture(repo, setup)  # 2026-09-05 15:00, 90 min + 30 turnaround
-    conflicts = domain_bookings.booking_conflicts(
-        repo, venue_id=int(setup["venue"]["id"]), pitch=1,
-        booked_on="2026-09-05", starts_at="16:30", ends_at="18:00",
-    )
+    conflicts = _conflicts(repo, setup)
     assert conflicts == ["pitch 1 hosts Alpha v Beta at 15:00"]
-    assert domain_bookings.booking_conflicts(
-        repo, venue_id=int(setup["venue"]["id"]), pitch=1,
-        booked_on="2026-09-05", starts_at="17:00", ends_at="18:00",
-    ) == []
-    assert domain_bookings.booking_conflicts(
-        repo, venue_id=int(setup["venue"]["id"]), pitch=2,
-        booked_on="2026-09-05", starts_at="15:00", ends_at="17:00",
-    ) == []
+    assert _conflicts(repo, setup, starts_at="17:00") == []
+    assert _conflicts(repo, setup, pitch=2, starts_at="15:00",
+                      ends_at="17:00") == []
 
 
 def test_booking_input_refusals(repo: Repository, setup: dict) -> None:
     with refused("booking_window", InputError):
         _request(repo, setup, starts_at="12:00", ends_at="12:00")
-    conflicts = domain_bookings.booking_conflicts(
-        repo, venue_id=int(setup["venue"]["id"]), pitch=9,
-        booked_on="2026-09-06", starts_at="10:00", ends_at="12:00",
-    )
+    conflicts = _conflicts(repo, setup, pitch=9, booked_on="2026-09-06",
+                           starts_at="10:00", ends_at="12:00")
     assert conflicts == ["venue has 2 pitches, pitch 9 does not exist"]

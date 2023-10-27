@@ -27,7 +27,13 @@ from seasonline.fixture_constraints import (
 from seasonline.repository import Repository, atomic, json_ids
 from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN
 from seasonline.store import Row
-from seasonline.timeutil import occupancy_window, overlaps, parse_date, parse_time
+from seasonline.timeutil import (
+    minutes_of,
+    occupancy_window,
+    overlaps,
+    parse_date,
+    parse_time,
+)
 
 LIVE_STATUSES = ("scheduled", "confirmed", "played", "forfeited")
 
@@ -43,18 +49,13 @@ def _venue_blockers(repo: Repository, venue_id: int, pitch: int,
         (venue_id, pitch, scheduled_on))
     day = parse_date(scheduled_on, field="scheduled_on")
     blackouts = tuple(
-        Blackout(venue_id, day, _clock_minutes(str(row["starts_at"])),
-                 _clock_minutes(str(row["ends_at"])),
+        Blackout(venue_id, day, minutes_of(parse_time(str(row["starts_at"]))),
+                 minutes_of(parse_time(str(row["ends_at"]))),
                  str(row["purpose"] or "booked"))
         for row in bookings)
     found.extend(blackout_blockers(venue_id, day, start, end - start,
                                    blackouts))
     return found
-
-
-def _clock_minutes(clock: str) -> int:
-    parsed = parse_time(clock)
-    return parsed.hour * 60 + parsed.minute
 
 
 def _rest_blockers(repo: Repository, division: Row, team_ids: tuple[int, int],
@@ -85,7 +86,7 @@ def _rest_blockers(repo: Repository, division: Row, team_ids: tuple[int, int],
                 continue
             other_day = parse_date(str(row["scheduled_on"]))
             other_start = absolute_minutes(
-                other_day, _clock_minutes(str(row["kickoff_at"])))
+                other_day, minutes_of(parse_time(str(row["kickoff_at"]))))
             occupancy = int(row["match_minutes"]) + int(row["turnaround_minutes"])
             existing.append(TeamFixture(int(row["id"]), side, other_start,
                                         other_start + occupancy))
@@ -329,14 +330,14 @@ def reschedule_plan(repo: Repository, fixture_id: int, *, scheduled_on: str,
                        int(row["away_team_id"]), row["venue_id"],
                        int(row["pitch"]),
                        parse_date(str(row["scheduled_on"])),
-                       _clock_minutes(str(row["kickoff_at"])),
+                       minutes_of(parse_time(str(row["kickoff_at"]))),
                        tuple(officials.get(int(row["id"]), ())))
         for row in live)
     moving = next(row for row in calendar if row.fixture_id == fixture_id)
     duration = int(division["match_minutes"]) + int(division["turnaround_minutes"])
     plan = reschedule_cascade(
         moving, new_day=parse_date(scheduled_on, field="scheduled_on"),
-        new_kickoff_minutes=_clock_minutes(kickoff_at),
+        new_kickoff_minutes=minutes_of(parse_time(kickoff_at)),
         new_venue_id=new_venue, new_pitch=new_pitch, calendar=calendar,
         duration_minutes=duration, min_rest_hours=min_rest_hours)
     conflicts = fixture_conflicts(

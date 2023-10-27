@@ -106,3 +106,49 @@ def test_inverted_registration_window_blocks_opening() -> None:
     found = life.blockers_for("registration", READY, inverted, date(2026, 7, 15))
     assert found == ("registration_window_inverted",
                      "registration_already_closed:2026-07-01")
+
+
+def _dates() -> life.SeasonDates:
+    return life.SeasonDates(
+        starts_on=date(2026, 9, 5), ends_on=date(2027, 5, 31),
+        registration_opens_on=date(2026, 7, 1),
+        registration_closes_on=date(2026, 8, 31))
+
+
+@pytest.mark.parametrize(("target", "facts", "as_of", "expected"), [
+    ("registration", life.SeasonFacts(divisions=1), date(2026, 7, 15), ()),
+    ("registration", life.SeasonFacts(), date(2026, 9, 15),
+     ("registration_already_closed:2026-08-31", "no_divisions")),
+    ("fixtures", life.SeasonFacts(divisions=2, short_divisions=1,
+                                  pending_registrations=3), date(2026, 8, 31),
+     ("divisions_short_of_teams:1", "pending_registrations:3")),
+    ("play", life.SeasonFacts(divisions=1, fixtures_total=6,
+                              fixtures_without_venue=2), date(2026, 9, 1),
+     ("fixtures_without_venue:2", "season_not_started:2026-09-05")),
+    ("play", life.SeasonFacts(divisions=1, fixtures_total=6),
+     date(2026, 9, 5), ()),
+    ("awards", life.SeasonFacts(brackets_open=1), date(2027, 5, 1),
+     ("open_brackets:1",)),
+    ("complete", life.SeasonFacts(awards_open=2, open_cases=1),
+     date(2027, 5, 20), ("undecided_awards:2", "open_discipline_cases:1")),
+    ("archive", life.SeasonFacts(open_balance_cents=12500,
+                                 active_suspensions=1), date(2027, 6, 1),
+     ("unsettled_fees_cents:12500", "active_suspensions:1")),
+    ("archive", life.SeasonFacts(), date(2027, 6, 1), ()),
+    ("setup", life.SeasonFacts(), date(2026, 7, 1), ()),
+])
+def test_blockers_for_each_target(target: str, facts: life.SeasonFacts,
+                                  as_of: date, expected: tuple) -> None:
+    assert life.blockers_for(target, facts, _dates(), as_of) == expected
+
+
+def test_registration_window_inverted_blocker() -> None:
+    inverted = life.SeasonDates(
+        starts_on=date(2026, 9, 5), ends_on=date(2027, 5, 31),
+        registration_opens_on=date(2026, 8, 31),
+        registration_closes_on=date(2026, 7, 1))
+    blockers = life.blockers_for(
+        "registration", life.SeasonFacts(divisions=1), inverted,
+        date(2026, 7, 15))
+    assert blockers == ("registration_window_inverted",
+                        "registration_already_closed:2026-07-01")

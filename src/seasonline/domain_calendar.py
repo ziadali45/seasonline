@@ -28,14 +28,18 @@ from seasonline.timeutil import minutes_of, parse_date, parse_time, time_of
 def generate_round_robin(
     repo: Repository, *, division_id: int, first_round_on: str, kickoff_at: str,
     actor: str, at: str, double: bool = False, venue_id: int | None = None,
-    round_gap_days: int = 7, mirror_venues: bool = False, ) -> list[Row]:
+    round_gap_days: int = 7, mirror_venues: bool = False,
+    min_rest_hours: int = 0, allow_double_header: bool = False,
+) -> list[Row]:
     """Create a full round-robin for active teams; all-or-nothing.
 
     Every fixture is conflict-checked inside one transaction, so a clash in
     round 9 rolls back rounds 1-8 instead of leaving a half-built calendar.
     With ``mirror_venues`` the calendar is the mirrored double round-robin:
     return fixtures swap home and away and sit at the other side's home
-    venue, pitches numbered per venue within each round.
+    venue, pitches numbered per venue within each round.  Rest rules apply
+    across the whole generation: a ``min_rest_hours`` the round gap cannot
+    honour refuses the calendar whole rather than placing short-rest rows.
     """
     if round_gap_days < 1:
         raise InputError("round_gap", "round gap must be at least one day")
@@ -55,7 +59,9 @@ def generate_round_robin(
                 round_number=row.round_number,
                 scheduled_on=row.scheduled_on.isoformat(),
                 kickoff_at=kickoff_at, actor=actor, at=at,
-                venue_id=row.venue_id, pitch=row.pitch))
+                venue_id=row.venue_id, pitch=row.pitch,
+                min_rest_hours=min_rest_hours,
+                allow_double_header=allow_double_header))
     return created
 
 
