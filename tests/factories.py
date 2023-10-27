@@ -112,6 +112,16 @@ def team_ids(setup: dict[str, Any]) -> list[int]:
     return [int(team["id"]) for team in setup["teams"]]
 
 
+def register_pending(repo: Repository, player: dict[str, Any],
+                     team: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
+    """Register a player for a team, left pending for the test to decide."""
+    args: dict[str, Any] = {"registered_on": "2026-08-15",
+                            "actor": ACTOR, "at": AT}
+    args.update(kwargs)
+    return domain_eligibility.register_player(
+        repo, player_id=int(player["id"]), team_id=int(team["id"]), **args)
+
+
 def register_approved(
     repo: Repository, player_id: int, team_id: int, **kwargs: Any
 ) -> dict[str, Any]:
@@ -163,6 +173,13 @@ def round_robin(repo: Repository, setup: dict[str, Any],
         "actor": ACTOR, "at": AT, "venue_id": int(setup["venue"]["id"])}
     args.update(overrides)
     return domain_calendar.generate_round_robin(repo, **args)
+
+
+def calendar_preview(repo: Repository, setup: dict[str, Any]) -> dict[str, Any]:
+    """Mirrored calendar preview for the setup division, 2026-09-05 15:00."""
+    return domain_calendar.calendar_plan(
+        repo, division_id=int(setup["division"]["id"]),
+        first_round_on="2026-09-05", kickoff_at="15:00")
 
 
 def assign_official(repo: Repository, fixture: dict[str, Any],

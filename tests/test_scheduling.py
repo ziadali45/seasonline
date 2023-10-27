@@ -4,6 +4,7 @@ from seasonline.repository import Repository
 from tests.factories import (
     ACTOR,
     AT,
+    calendar_preview,
     league_setup,
     make_fixture,
     make_venue,
@@ -108,10 +109,7 @@ def test_generate_round_robin_rolls_back_on_conflict(repo: Repository, setup4: d
         actor=ACTOR, at=AT, venue_id=int(setup4["venue"]["id"]), pitch=1,
     )
     with refused("fixture_conflict"):
-        domain_calendar.generate_round_robin( repo, division_id=int(setup4["division"]["id"]),
-            first_round_on="2026-09-05", kickoff_at="15:00", actor=ACTOR, at=AT,
-            venue_id=int(setup4["venue"]["id"]),
-        )
+        round_robin(repo, setup4)
     remaining = repo.list_rows(
         "fixture", filters={"division_id": int(setup4["division"]["id"])}
     )
@@ -241,9 +239,7 @@ def test_mirrored_generation_swaps_venues(repo: Repository, setup4: dict) -> Non
     for team in setup4["teams"][2:]:
         repo.update("team", int(team["id"]),
                     {"home_venue_id": int(other["id"])}, actor=ACTOR, at=AT)
-    preview = domain_calendar.calendar_plan(
-        repo, division_id=ids["division"], first_round_on="2026-09-05",
-        kickoff_at="15:00")
+    preview = calendar_preview(repo, setup4)
     assert preview["fixtures"] == 12
     assert preview["meetings_per_pairing"] == [2]
     assert preview["mirror_errors"] == []
@@ -308,9 +304,7 @@ def test_calendar_plan_flags_blacked_out_rows(repo: Repository, setup4: dict) ->
         repo.update("team", int(team["id"]), {"home_venue_id": ids["venue"]},
                     actor=ACTOR, at=AT)
     def plan() -> dict:
-        return domain_calendar.calendar_plan(
-            repo, division_id=ids["division"], first_round_on="2026-09-05",
-            kickoff_at="15:00")
+        return calendar_preview(repo, setup4)
 
     clean = plan()
     assert clean["conflicted_rows"] == 0
@@ -330,3 +324,28 @@ def test_calendar_plan_flags_blacked_out_rows(repo: Repository, setup4: dict) ->
                            ACTOR, AT, reason="fair moved")
     cleared = plan()
     assert cleared["conflicted_rows"] == 0
+
+
+def test_generation_rest_rule_refuses_whole_calendar(
+        repo: Repository, setup4: dict) -> None:
+    with refused("fixture_conflict", message="rest_shortfall_hours"):
+        round_robin(repo, setup4, round_gap_days=2, min_rest_hours=72)
+    assert repo.list_rows("fixture") == []
+    created = round_robin(repo, setup4, round_gap_days=4, min_rest_hours=72)
+    assert len(created) == 6
+    assert {row["round_number"] for row in created} == {1, 2, 3}
+
+
+def test_calendar_plan_odd_teams_byes(repo: Repository, setup3: dict) -> None:
+    preview = calendar_preview(repo, setup3)
+    assert preview["fixtures"] == 6
+    assert preview["rounds"] == 6
+    assert preview["pairings"] == 3
+    assert preview["meetings_per_pairing"] == [2]
+    assert preview["mirror_errors"] == []
+    assert set(preview["home_counts"].values()) == {2}
+    legs = [row["leg"] for row in preview["rows"]]
+    assert legs.count(1) == 3 and legs.count(2) == 3
+    dates = sorted({row["scheduled_on"] for row in preview["rows"]})
+    assert dates[0] == "2026-09-05"
+    assert dates[-1] == "2026-10-10"

@@ -17,43 +17,44 @@ def _communication(repo: Repository, **payload: object) -> dict:
     return repo.create("communication", base, actor=ACTOR, at=AT, status="draft")
 
 
+def _send(repo: Repository, comm: dict, sent_on: str = "2026-08-25") -> dict:
+    return domain_operations.send_communication(
+        repo, int(comm["id"]), sent_on=sent_on, actor=ACTOR, at=AT)
+
+
+def _transfer(repo: Repository, player: dict, beta: dict,
+              **overrides: object) -> dict:
+    args: dict = {"player_id": int(player["id"]), "to_team_id": int(beta["id"]),
+                  "requested_on": "2026-10-01", "actor": ACTOR, "at": AT}
+    args.update(overrides)
+    return domain_operations.request_transfer(repo, **args)
+
+
 def test_send_communication_counts_recipients(repo: Repository) -> None:
     league_setup(repo, ("Alpha", "Beta", "Gamma"))
     comm = _communication(repo)
-    sent = domain_operations.send_communication(
-        repo, int(comm["id"]), sent_on="2026-08-25", actor=ACTOR, at=AT
-    )
+    sent = _send(repo, comm)
     assert sent["status"] == "sent"
     assert sent["recipients"] == 3
     assert sent["sent_on"] == "2026-08-25"
     with refused("communication_not_sendable"):
-        domain_operations.send_communication(
-            repo, int(comm["id"]), sent_on="2026-08-26", actor=ACTOR, at=AT
-        )
+        _send(repo, comm, "2026-08-26")
 
 
 def test_send_to_empty_audience_refused(repo: Repository) -> None:
     league_setup(repo)
     comm = _communication(repo, audience="officials")
     with refused("audience_empty"):
-        domain_operations.send_communication(
-            repo, int(comm["id"]), sent_on="2026-08-25", actor=ACTOR, at=AT
-        )
+        _send(repo, comm)
 
 
 def test_transfer_moves_registration_atomically(repo: Repository, setup: dict,
         alpha: dict, beta: dict, player: dict) -> None:
     original = register_approved(repo, int(player["id"]), int(alpha["id"]))
-    transfer = domain_operations.request_transfer(
-        repo, player_id=int(player["id"]), to_team_id=int(beta["id"]),
-        requested_on="2026-10-01", actor=ACTOR, at=AT, fee_cents=25000,
-    )
+    transfer = _transfer(repo, player, beta, fee_cents=25000)
     assert transfer["from_team_id"] == alpha["id"]
     with refused("transfer_open"):
-        domain_operations.request_transfer(
-            repo, player_id=int(player["id"]), to_team_id=int(beta["id"]),
-            requested_on="2026-10-02", actor=ACTOR, at=AT,
-        )
+        _transfer(repo, player, beta, requested_on="2026-10-02")
     outcome = domain_operations.decide_transfer(
         repo, int(transfer["id"]), approve=True, actor=ACTOR, at=AT,
         effective_on="2026-10-05",
@@ -68,10 +69,7 @@ def test_transfer_moves_registration_atomically(repo: Repository, setup: dict,
 def test_transfer_rejected_keeps_registration(repo: Repository, setup: dict,
         alpha: dict, beta: dict, player: dict) -> None:
     original = register_approved(repo, int(player["id"]), int(alpha["id"]))
-    transfer = domain_operations.request_transfer(
-        repo, player_id=int(player["id"]), to_team_id=int(beta["id"]),
-        requested_on="2026-10-01", actor=ACTOR, at=AT,
-    )
+    transfer = _transfer(repo, player, beta)
     outcome = domain_operations.decide_transfer(
         repo, int(transfer["id"]), approve=False, actor=ACTOR, at=AT,
         reason="registration window closed",

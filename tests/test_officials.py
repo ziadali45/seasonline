@@ -197,3 +197,17 @@ def test_officials_plan_excludes_overlap_and_capped(
         domain_officials.officials_plan(
             repo, fixture_id=int(fixture["id"]), max_matches_per_day=0)
     assert free["full_name"] == "Free Ref"
+
+
+def test_officials_plan_limit_and_filled_roles(
+        repo: Repository, setup: dict, fixture: dict) -> None:
+    for name, level in (("Ref A", 5), ("Ref B", 6), ("Ref C", 7), ("Ref D", 8)):
+        _official(repo, name, qualification_level=level)
+    plan = domain_officials.officials_plan(
+        repo, fixture_id=int(fixture["id"]), limit=2)
+    assert [row["name"] for row in plan["roles"]["referee"]["candidates"]] == [
+        "Ref A", "Ref B"]
+    assert plan["roles"]["assessor"]["required_level"] == 5
+    assert plan["roles"]["fourth-official"]["required_level"] == 3
+    assert plan["scheduled_on"] == fixture["scheduled_on"]
+    assert plan["kickoff_at"] == fixture["kickoff_at"]

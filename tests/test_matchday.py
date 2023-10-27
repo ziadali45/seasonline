@@ -4,6 +4,7 @@ from seasonline.repository import Repository
 from tests.factories import (
     ACTOR,
     AT,
+    assign_official,
     make_fixture,
     make_player,
     refused,
@@ -26,21 +27,21 @@ def _referee(repo: Repository, fixture: dict) -> None:
         "official", {"full_name": "Ref One", "qualification_level": 6},
         actor=ACTOR, at=AT, status="active",
     )
-    assignment = domain_officials.assign_official(
-        repo, fixture_id=int(fixture["id"]), official_id=int(official["id"]),
-        assignment_role="referee", actor=ACTOR, at=AT,
-    )
+    assignment = assign_official(repo, fixture, official)
     domain_officials.respond_assignment(
         repo, int(assignment["id"]), accept=True, actor=ACTOR, at=AT,
         on="2026-08-20",
     )
 
 
+def _readiness(repo: Repository, fixture: dict) -> dict:
+    return domain_matchday.fixture_readiness(
+        repo, int(fixture["id"]), as_of="2026-09-01")
+
+
 def test_readiness_lists_all_blockers(repo: Repository, setup: dict) -> None:
     fixture = make_fixture(repo, setup, venue_id=None)
-    readiness = domain_matchday.fixture_readiness(
-        repo, int(fixture["id"]), as_of="2026-09-01"
-    )
+    readiness = _readiness(repo, fixture)
     assert readiness["ready"] is False
     assert readiness["blockers"] == [
         "no venue assigned",
@@ -64,9 +65,7 @@ def test_confirm_refuses_until_ready_then_confirms(
         )
     _squads(repo, setup)
     _referee(repo, fixture)
-    readiness = domain_matchday.fixture_readiness(
-        repo, int(fixture["id"]), as_of="2026-09-01"
-    )
+    readiness = _readiness(repo, fixture)
     assert readiness["fixture_id"] == fixture["id"]
     assert readiness["scheduled_on"] == "2026-09-05"
     assert readiness["ready"] is True
@@ -96,9 +95,7 @@ def test_suspended_player_blocks_readiness(repo: Repository, setup: dict, fixtur
         "ends_on": "2026-09-30", "matches_banned": 2,
         "reason": "violent conduct",
     }, actor=ACTOR, at=AT, status="active")
-    readiness = domain_matchday.fixture_readiness(
-        repo, int(fixture["id"]), as_of="2026-09-01"
-    )
+    readiness = _readiness(repo, fixture)
     assert readiness["ready"] is False
     assert readiness["blockers"] == [
         f"{player['full_name']} is suspended on 2026-09-05"

@@ -81,7 +81,7 @@ fractional cents are refused.
 | `seasonline division list` | operator | List division rows | - |
 | `seasonline division outcomes` | operator | Champion promotion relegation picture | `--division-id`, `--as-of` |
 | `seasonline division projection` | operator | Points ranges, certainty and magic numbers | `--division-id`, `--as-of`, `--top-n` |
-| `seasonline division round-robin` | supervisor | Generate a round-robin calendar | `--division-id`, `--first-round-on`, `--kickoff-at`, `--double` (optional), `--venue-id` (optional), `--round-gap-days` (optional), `--mirror-venues` (optional) |
+| `seasonline division round-robin` | supervisor | Generate a round-robin calendar | `--division-id`, `--first-round-on`, `--kickoff-at`, `--double` (optional), `--venue-id` (optional), `--round-gap-days` (optional), `--mirror-venues` (optional), `--min-rest-hours` (optional), `--allow-double-header` (optional) |
 | `seasonline division show` | operator | Show one division | - |
 | `seasonline division transition` | operator | Move a division through its lifecycle | - |
 | `seasonline division update` | operator | Update a division | - |
