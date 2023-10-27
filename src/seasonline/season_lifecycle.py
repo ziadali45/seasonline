@@ -65,7 +65,7 @@ def next_phase(phase: str) -> str | None:
 def allowed_targets(phase: str) -> tuple[str, ...]:
     """Phases reachable from ``phase`` in one guarded move."""
     following = next_phase(phase)
-    targets = (following,) if following is not None else ()
+    targets: tuple[str, ...] = (following,) if following is not None else ()
     if phase == "play":  # a season without playoffs goes straight to awards
         targets = (*targets, "awards")
     if phase in EARLY_ARCHIVE_FROM:
