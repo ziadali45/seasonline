@@ -8,6 +8,8 @@ Assignment fees accrue on completion, with travel paid per kilometre.
 
 from __future__ import annotations
 
+from typing import Any
+
 from seasonline.errors import InputError, RefusalError, require_reason
 from seasonline.fixture_constraints import (
     OfficialFacts,
@@ -283,7 +285,7 @@ def officials_plan(repo: Repository, *, fixture_id: int,
     roles: dict[str, object] = {}
     for role in CREW_ROLES:
         needed = required_official_level(int(division["tier"]), role)
-        candidates: list[dict[str, object]] = []
+        candidates: list[dict[str, Any]] = []
         for official in panel:
             official_id = int(official["id"])
             facts = OfficialFacts(
