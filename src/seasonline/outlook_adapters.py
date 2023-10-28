@@ -2,19 +2,17 @@
 
 from __future__ import annotations
 
-from seasonline.domain_standings import standings
-from seasonline.errors import RefusalError
+from seasonline.domain_standings import (
+    counted_results,
+    division_season,
+    scoring_of,
+    standings,
+    table_cell,
+)
 from seasonline.repository import Repository
 from seasonline.standings_outlook import form_window_points
 from seasonline.standings_projection import ProjectionScoring
 from seasonline.timeutil import parse_date
-
-
-def _row_int(row: dict[str, object], key: str) -> int:
-    value = row[key]
-    if not isinstance(value, int):
-        raise RefusalError("form_row_type", f"standings {key} is not an int")
-    return value
 
 
 def division_form_report(repo: Repository, division_id: int, *,
@@ -32,19 +30,12 @@ def division_form_report(repo: Repository, division_id: int, *,
     an exact fraction string, never a rounded float.
     """
     parse_date(as_of, field="as_of")
-    division = repo.get("division", division_id)
-    season = repo.get("season", int(division["season_id"]))
-    scoring = ProjectionScoring(win=int(season["points_win"]),
-                                draw=int(season["points_draw"]),
-                                loss=int(season["points_loss"]))
+    division, season = division_season(repo, division_id)
+    season_scoring = scoring_of(season)
+    scoring = ProjectionScoring(win=season_scoring.win, draw=season_scoring.draw,
+                                loss=season_scoring.loss)
     letters: dict[int, list[str]] = {}
-    for row in repo.store.query("SELECT f.home_team_id, f.away_team_id,"
-            " r.home_score, r.away_score FROM results r"
-            " JOIN fixtures f ON f.id = r.fixture_id"
-            " WHERE f.division_id = ? AND r.status != 'void'"
-            " AND f.scheduled_on <= ?"
-            " ORDER BY f.scheduled_on, f.kickoff_at, f.id",
-            (division_id, as_of)):
+    for row in counted_results(repo, division_id, as_of=as_of):
         home, away = int(row["home_team_id"]), int(row["away_team_id"])
         home_score, away_score = int(row["home_score"]), int(
             row["away_score"])
@@ -58,7 +49,7 @@ def division_form_report(repo: Repository, division_id: int, *,
         letters.setdefault(away, []).append(pair[1])
     teams: list[dict[str, object]] = []
     for row in standings(repo, division_id, as_of=as_of):
-        team_id = _row_int(row, "team_id")
+        team_id = table_cell(row, "team_id")
         recent = letters.get(team_id, [])
         form = form_window_points(recent, window, scoring)
         teams.append({

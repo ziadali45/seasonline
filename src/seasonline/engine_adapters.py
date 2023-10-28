@@ -31,15 +31,6 @@ from seasonline.standings_projection import (
 from seasonline.timeutil import parse_date
 
 
-def _cell(row: dict[str, object], key: str) -> int:
-    """Integer cell of a standings row, refusing a malformed table."""
-    value = row[key]
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise RefusalError("projection_row_type",
-                           f"standings {key} is not an integer: {value!r}")
-    return value
-
-
 def division_projection(repo: Repository, division_id: int, *, as_of: str,
                         top_n: int) -> dict[str, object]:
     """Points ranges, top-N certainty and magic numbers for a division.
@@ -54,18 +45,17 @@ def division_projection(repo: Repository, division_id: int, *, as_of: str,
     if not table:
         raise RefusalError("projection_no_teams",
                            f"division {division_id} has no teams to project")
-    division = repo.get("division", division_id)
-    season = repo.get("season", int(division["season_id"]))
-    scoring = ProjectionScoring(win=int(season["points_win"]),
-                                draw=int(season["points_draw"]),
-                                loss=int(season["points_loss"]))
-    rows = [ProjectionRow(team_id=_cell(row, "team_id"),
+    division, season = domain_standings.division_season(repo, division_id)
+    season_scoring = domain_standings.scoring_of(season)
+    scoring = ProjectionScoring(win=season_scoring.win, draw=season_scoring.draw,
+                                loss=season_scoring.loss)
+    rows = [ProjectionRow(team_id=domain_standings.table_cell(row, "team_id"),
                           name=str(row["team"]),
-                          points=_cell(row, "points"),
-                          played=_cell(row, "played"),
-                          difference=_cell(row, "difference"),
-                          scored=_cell(row, "score_for"),
-                          disciplinary=_cell(row, "disciplinary"))
+                          points=domain_standings.table_cell(row, "points"),
+                          played=domain_standings.table_cell(row, "played"),
+                          difference=domain_standings.table_cell(row, "difference"),
+                          scored=domain_standings.table_cell(row, "score_for"),
+                          disciplinary=domain_standings.table_cell(row, "disciplinary"))
             for row in table]
     pairs = [(int(row["home_team_id"]), int(row["away_team_id"]))
              for row in repo.store.query("SELECT home_team_id, away_team_id FROM fixtures"
@@ -82,7 +72,7 @@ def division_projection(repo: Repository, division_id: int, *, as_of: str,
     names = {row.team_id: row.name for row in rows}
     teams: list[dict[str, object]] = []
     for row in table:
-        team_id = _cell(row, "team_id")
+        team_id = domain_standings.table_cell(row, "team_id")
         status = top_n_status(rows, counts, team_id, top_n, scoring)
         magic = magic_number(rows, counts, team_id, top_n, scoring)
         strength = strength_of_schedule(rows, pairs, team_id)
