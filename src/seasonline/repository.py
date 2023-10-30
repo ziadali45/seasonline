@@ -78,6 +78,18 @@ class Repository:
         fixture = self.get("fixture", fixture_id)
         return fixture, self.get("division", int(fixture["division_id"]))
 
+    def division_and_season(self, division_id: int) -> tuple[Row, Row]:
+        """Division plus its season: scoring, windows and age bands live
+        on those two rows, so views fetch the pair in one spelling."""
+        division = self.get("division", division_id)
+        return division, self.get("season", int(division["season_id"]))
+
+    def team_context(self, team_id: int) -> tuple[Row, Row, Row]:
+        """Team, its division and that division's season, in that order."""
+        team = self.get("team", team_id)
+        division, season = self.division_and_season(int(team["division_id"]))
+        return team, division, season
+
     def fixture_in_status(self, fixture_id: int, allowed: tuple[str, ...],
                           code: str) -> Row:
         """Fetch a fixture and refuse unless its status allows the verb."""

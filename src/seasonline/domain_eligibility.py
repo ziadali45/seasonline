@@ -19,39 +19,45 @@ from seasonline.timeutil import age_on, parse_date
 ACTIVE_REGISTRATION = ("pending", "approved")
 
 
-def _division_for_team(repo: Repository, team: Row) -> Row:
-    return repo.get("division", int(team["division_id"]))
-
-
-def _season_for_division(repo: Repository, division: Row) -> Row:
-    return repo.get("season", int(division["season_id"]))
-
-
-def eligibility_reasons(
+def eligibility_findings(
     repo: Repository, *, player_id: int, team_id: int, on: date
-) -> list[str]:
-    """All reasons a player cannot register for a team on ``on`` (empty = ok)."""
+) -> list[dict[str, object]]:
+    """Every blocker for registering ``player_id`` with ``team_id`` on ``on``.
+
+    Each finding carries a stable ``code`` (for scripts and batch audits)
+    beside the human ``message``; ``eligibility_reasons`` is the message
+    projection, so the two spellings can never disagree.  Rules are
+    checked in a fixed order and never fail fast: a secretary fixing one
+    blocker should not discover the next only on the following attempt.
+    An empty list means the registration may proceed.
+    """
     player = repo.get("player", player_id)
-    team = repo.get("team", team_id)
-    division = _division_for_team(repo, team)
-    season = _season_for_division(repo, division)
-    reasons: list[str] = []
+    _team, division, season = repo.team_context(team_id)
+    team = _team
+    findings: list[dict[str, object]] = []
+
+    def block(code: str, message: str) -> None:
+        findings.append({"code": code, "message": message,
+                         "player_id": player_id, "team_id": team_id})
+
     if player["status"] in ("retired", "archived"):
-        reasons.append(f"player is {player['status']}")
+        block("player_status", f"player is {player['status']}")
     if team["status"] in ("withdrawn", "archived", "suspended"):
-        reasons.append(f"team is {team['status']}")
+        block("team_status", f"team is {team['status']}")
     opens = parse_date(str(season["registration_opens_on"]))
     closes = parse_date(str(season["registration_closes_on"]))
     if on < opens:
-        reasons.append(f"registration opens {opens.isoformat()}")
+        block("registration_not_open", f"registration opens {opens.isoformat()}")
     if on > closes:
-        reasons.append(f"registration closed {closes.isoformat()}")
+        block("registration_closed", f"registration closed {closes.isoformat()}")
     age = age_on(parse_date(str(player["date_of_birth"])),
                  parse_date(str(season["starts_on"])))
     if division["min_age"] is not None and age < int(division["min_age"]):
-        reasons.append(f"age {age} below division minimum {division['min_age']}")
+        block("age_below_minimum",
+              f"age {age} below division minimum {division['min_age']}")
     if division["max_age"] is not None and age > int(division["max_age"]):
-        reasons.append(f"age {age} above division maximum {division['max_age']}")
+        block("age_above_maximum",
+              f"age {age} above division maximum {division['max_age']}")
     clash = repo.store.query_one(
         "SELECT r.id, t.name AS team_name FROM registrations r"
         " JOIN teams t ON t.id = r.team_id"
@@ -60,22 +66,31 @@ def eligibility_reasons(
         (player_id, int(season["id"]), team_id),
     )
     if clash is not None:
-        reasons.append(f"already registered with {clash['team_name']} this season")
+        block("already_registered",
+              f"already registered with {clash['team_name']} this season")
     roster = repo.store.scalar_int(
         "SELECT COUNT(*) FROM registrations WHERE team_id = ? AND season_id = ?"
         " AND status IN ('pending','approved')",
         (team_id, int(season["id"])),
     )
     if roster >= int(division["roster_max"]):
-        reasons.append(f"roster full at {division['roster_max']}")
+        block("roster_full", f"roster full at {division['roster_max']}")
     banned = repo.store.query_one(
         "SELECT id FROM suspensions WHERE player_id = ? AND status = 'active'"
         " AND starts_on <= ? AND (ends_on IS NULL OR ends_on >= ?)",
         (player_id, on.isoformat(), on.isoformat()),
     )
     if banned is not None:
-        reasons.append("player is suspended on that date")
-    return reasons
+        block("player_suspended", "player is suspended on that date")
+    return findings
+
+
+def eligibility_reasons(
+    repo: Repository, *, player_id: int, team_id: int, on: date
+) -> list[str]:
+    """All reasons a player cannot register for a team on ``on`` (empty = ok)."""
+    return [str(finding["message"]) for finding in eligibility_findings(
+        repo, player_id=player_id, team_id=team_id, on=on)]
 
 
 @atomic("register_player")
@@ -87,9 +102,7 @@ def register_player(
     reasons = eligibility_reasons(repo, player_id=player_id, team_id=team_id, on=on)
     if reasons:
         raise RefusalError("registration_ineligible", "; ".join(reasons))
-    team = repo.get("team", team_id)
-    division = _division_for_team(repo, team)
-    season = _season_for_division(repo, division)
+    _team, _division, season = repo.team_context(team_id)
     if shirt_number is not None:
         taken = repo.store.query_one(
             "SELECT id FROM registrations WHERE team_id = ? AND season_id = ?"
@@ -122,7 +135,7 @@ def decide_registration(
             f"registration is {row['status']}, only pending can be decided",
         )
     if approve:
-        division = _division_for_team(repo, repo.get("team", int(row["team_id"])))
+        _team, division, _season = repo.team_context(int(row["team_id"]))
         youth = division["min_age"] is not None and int(division["min_age"]) < 18
         if youth and not row["consent_recorded"]:
             raise RefusalError("consent_missing",
@@ -165,8 +178,7 @@ def squad(repo: Repository, team_id: int, *, season_id: int) -> list[Row]:
 
 
 def roster_status(repo: Repository, team_id: int, *, season_id: int) -> dict[str, object]:
-    team = repo.get("team", team_id)
-    division = _division_for_team(repo, team)
+    team, division, _season = repo.team_context(team_id)
     counts = repo.store.query_one(
         "SELECT SUM(status = 'approved') AS approved, SUM(status = 'pending') AS pending"
         " FROM registrations WHERE team_id = ? AND season_id = ?",

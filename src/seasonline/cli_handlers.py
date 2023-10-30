@@ -94,11 +94,14 @@ def bind(name: str, func: Callable[..., Any]) -> Handler:
 
 
 def _player_eligibility(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
-    reasons = domain_eligibility.eligibility_reasons(
+    findings = domain_eligibility.eligibility_findings(
         repo, player_id=a["player_id"], team_id=a["team_id"],
         on=parse_date(a["on"], field="on"),
     )
-    return {"eligible": not reasons, "reasons": reasons}
+    return {"eligible": not findings,
+            "codes": [finding["code"] for finding in findings],
+            "reasons": [finding["message"] for finding in findings],
+            "findings": findings}
 
 
 

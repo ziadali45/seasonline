@@ -40,9 +40,7 @@ def team_roster_audit(repo: Repository, team_id: int, *,
     judgement is made.  ``ok`` requires a clean composition audit and,
     when banded, every player age-eligible at season start.
     """
-    team = repo.get("team", team_id)
-    division = repo.get("division", int(team["division_id"]))
-    season = repo.get("season", int(division["season_id"]))
+    team, division, season = repo.team_context(team_id)
     rows = repo.store.query("SELECT p.id AS player_id, p.full_name, p.date_of_birth,"
         " p.position, COALESCE(r.shirt_number, p.shirt_number, 0)"
         "   AS shirt_number"
