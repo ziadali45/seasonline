@@ -322,6 +322,8 @@ DOMAIN_VERBS: tuple[Verb, ...] = (
          role="supervisor", args=(A("repair", "bool"),)),
     D("integrity check", "Run all integrity checks",
          ),
+    D("division tied-groups", "Points-tied groups with head-to-head mini-tables",
+         args=(req("division_id", "int"), req("as_of", "date"))),
     D("report run", "Run a declared report by name",
          args=(req("name"), A("as_of", "date"), A("division_id", "int"),
                A("season_id", "int"), A("team_id", "int"))),
