@@ -36,6 +36,7 @@ from seasonline import (
     reconciliation,
     reports,
     season_analytics,
+    table_views,
 )
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
@@ -270,6 +271,8 @@ HANDLERS: dict[str, Handler] = {
     "league_health": bind("league_health", analytics_operations.league_health),
     "integrity_reconcile": _integrity_reconcile,
     "integrity_check": _integrity,
+    "division_tied_groups": bind("division_tied_groups",
+                                 table_views.division_tied_groups),
     "report_run": _report_run,
     "report_list": _report_list,
     "export": _export,
