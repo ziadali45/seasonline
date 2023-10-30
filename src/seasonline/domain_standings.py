@@ -69,8 +69,7 @@ def scoring_of(season: Row) -> Scoring:
 
 def division_season(repo: Repository, division_id: int) -> tuple[Row, Row]:
     """Division plus its season: the pair every table view reasons over."""
-    division = repo.get("division", division_id)
-    return division, repo.get("season", int(division["season_id"]))
+    return repo.division_and_season(division_id)
 
 
 def counted_results(repo: Repository, division_id: int, *,

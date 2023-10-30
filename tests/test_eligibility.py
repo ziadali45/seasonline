@@ -140,3 +140,32 @@ def test_retired_player_and_withdrawn_team_blockers(repo: Repository, setup: dic
     active = make_player(repo, "Active Player")
     reasons = eligibility_reasons(repo, active, alpha, "2026-08-15")
     assert "team is withdrawn" in reasons
+
+
+def test_eligibility_findings_carry_stable_codes(repo, setup, alpha) -> None:
+    from datetime import date
+
+    repo.update("division", int(setup["division"]["id"]),
+                {"min_age": 30, "max_age": 40}, actor=ACTOR, at=AT)
+    young = make_player(repo, "Coded Youngster", date_of_birth="2012-05-01",
+                        status="retired")
+    findings = domain_eligibility.eligibility_findings(
+        repo, player_id=int(young["id"]), team_id=int(alpha["id"]),
+        on=date(2026, 6, 1))
+    assert [(finding["code"], finding["message"]) for finding in findings] == [
+        ("player_status", "player is retired"),
+        ("registration_not_open", "registration opens 2026-07-01"),
+        ("age_below_minimum", "age 14 below division minimum 30"),
+    ]
+    assert all(finding["player_id"] == young["id"] for finding in findings)
+    reasons = eligibility_reasons(repo, young, alpha, "2026-06-01")
+    assert reasons == [finding["message"] for finding in findings]
+
+
+def test_eligibility_findings_empty_when_clear(repo, setup, alpha, player) -> None:
+    from datetime import date
+
+    findings = domain_eligibility.eligibility_findings(
+        repo, player_id=int(player["id"]), team_id=int(alpha["id"]),
+        on=date(2026, 8, 15))
+    assert findings == []
