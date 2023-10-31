@@ -7,6 +7,8 @@ voided result moves these views exactly as it moves the standings.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from seasonline.domain_standings import (
     counted_results,
     division_season,
@@ -15,6 +17,7 @@ from seasonline.domain_standings import (
     standings,
     table_cell,
 )
+from seasonline.errors import require_input
 from seasonline.repository import Repository
 from seasonline.standings_outlook import MiniLine, head_to_head_order
 from seasonline.standings_projection import ProjectionRow, ProjectionScoring
@@ -112,3 +115,102 @@ def division_tied_groups(repo: Repository, division_id: int, *,
         index = end
     return {"division_id": division_id, "division": division["name"],
             "as_of": as_of, "tied_group_count": len(groups), "groups": groups}
+
+
+def _split_line(entries: list[dict[str, object]], scoring: ProjectionScoring,
+                label: str) -> dict[str, object]:
+    """One form split (home, away, window) from ordered result entries."""
+    wins = sum(1 for entry in entries if entry["letter"] == "W")
+    draws = sum(1 for entry in entries if entry["letter"] == "D")
+    losses = len(entries) - wins - draws
+    scored = sum(table_cell(entry, "scored") for entry in entries)
+    conceded = sum(table_cell(entry, "conceded") for entry in entries)
+    return {"split": label, "played": len(entries), "won": wins, "drawn": draws,
+            "lost": losses,
+            "points": wins * scoring.win + draws * scoring.draw
+            + losses * scoring.loss,
+            "scored": scored, "conceded": conceded,
+            "difference": scored - conceded,
+            "clean_sheets": sum(1 for entry in entries if entry["conceded"] == 0),
+            "failed_to_score": sum(1 for entry in entries if entry["scored"] == 0),
+            "form": "".join(str(entry["letter"]) for entry in entries)}
+
+
+def _streaks(letters: list[str]) -> dict[str, object]:
+    """Current and longest winning/unbeaten/winless runs, exact counts."""
+    def longest(predicate: Callable[[str], bool]) -> int:
+        best = run = 0
+        for letter in letters:
+            run = run + 1 if predicate(letter) else 0
+            best = max(best, run)
+        return best
+
+    current_kind = "none"
+    current_length = 0
+    if letters:
+        last = letters[-1]
+        current_kind = {"W": "winning", "D": "drawing", "L": "losing"}[last]
+        for letter in reversed(letters):
+            if letter != last:
+                break
+            current_length += 1
+    unbeaten = 0
+    for letter in reversed(letters):
+        if letter == "L":
+            break
+        unbeaten += 1
+    winless = 0
+    for letter in reversed(letters):
+        if letter == "W":
+            break
+        winless += 1
+    return {"current_kind": current_kind, "current_length": current_length,
+            "current_unbeaten": unbeaten, "current_winless": winless,
+            "longest_winning": longest(lambda letter: letter == "W"),
+            "longest_unbeaten": longest(lambda letter: letter != "L"),
+            "longest_winless": longest(lambda letter: letter != "W")}
+
+
+def team_form_splits(repo: Repository, team_id: int, *, as_of: str,
+                     window: int = 5) -> dict[str, object]:
+    """Home/away/last-N form splits and streaks for one team at ``as_of``.
+
+    Splits are computed views over the same counted results as the
+    table -- never stored -- with points under the season scoring.
+    The window covers the most recent ``window`` results (fewer when
+    the team has played fewer); a non-positive window refuses rather
+    than reading as "all results".
+    """
+    parse_date(as_of, field="as_of")
+    require_input(1 <= window <= 60, "form_window_range",
+                  f"window {window} must be between 1 and 60")
+    team, division, _season = repo.team_context(team_id)
+    division_id = int(division["id"])
+    scoring = _projection_scoring(repo, division_id)
+    entries: list[dict[str, object]] = []
+    for row in counted_results(repo, division_id, as_of=as_of):
+        home_id, away_id = int(row["home_team_id"]), int(row["away_team_id"])
+        if team_id not in (home_id, away_id):
+            continue
+        at_home = home_id == team_id
+        scored = int(row["home_score"] if at_home else row["away_score"])
+        conceded = int(row["away_score"] if at_home else row["home_score"])
+        entries.append({
+            "fixture_id": row["fixture_id"], "scheduled_on": row["scheduled_on"],
+            "venue": "home" if at_home else "away",
+            "opponent_id": away_id if at_home else home_id,
+            "scored": scored, "conceded": conceded,
+            "letter": "W" if scored > conceded else "L" if scored < conceded else "D",
+        })
+    letters = [str(entry["letter"]) for entry in entries]
+    return {"team_id": team_id, "team": team["name"], "division_id": division_id,
+            "as_of": as_of, "window": window,
+            "splits": [
+                _split_line(entries, scoring, "all"),
+                _split_line([e for e in entries if e["venue"] == "home"],
+                            scoring, "home"),
+                _split_line([e for e in entries if e["venue"] == "away"],
+                            scoring, "away"),
+                _split_line(entries[-window:], scoring, f"last_{window}"),
+            ],
+            "streaks": _streaks(letters), "results": entries}

@@ -57,3 +57,36 @@ def test_tied_groups_none_when_points_differ(repo: Repository, setup: dict,
                     "tied_group_count": 0, "groups": []}
     with refused("not_found", message="division 999"):
         table_views.division_tied_groups(repo, 999, as_of="2026-09-30")
+
+
+def test_form_splits_home_away_window_and_streaks(repo: Repository,
+                                                  setup4: dict) -> None:
+    # Alpha: W home, D away, W home, L away, W home, W away.
+    _play(repo, setup4, 0, 1, 2, 0, "2026-09-05", 1)
+    _play(repo, setup4, 2, 0, 1, 1, "2026-09-12", 2)
+    _play(repo, setup4, 0, 3, 3, 1, "2026-09-19", 3)
+    _play(repo, setup4, 1, 0, 1, 0, "2026-09-26", 4)
+    _play(repo, setup4, 0, 2, 1, 0, "2026-10-03", 5)
+    _play(repo, setup4, 3, 0, 0, 2, "2026-10-10", 6)
+    view = table_views.team_form_splits(
+        repo, int(setup4["teams"][0]["id"]), as_of="2026-10-31", window=4)
+    splits = {row["split"]: row for row in view["splits"]}
+    assert (splits["all"]["played"], splits["all"]["won"], splits["all"]["drawn"],
+            splits["all"]["lost"], splits["all"]["points"],
+            splits["all"]["form"]) == (6, 4, 1, 1, 13, "WDWLWW")
+    assert (splits["home"]["form"], splits["home"]["points"],
+            splits["home"]["clean_sheets"]) == ("WWW", 9, 2)
+    assert (splits["away"]["form"], splits["away"]["points"],
+            splits["away"]["failed_to_score"]) == ("DLW", 4, 1)
+    assert (splits["last_4"]["form"], splits["last_4"]["points"],
+            splits["last_4"]["scored"], splits["last_4"]["conceded"]) == (
+        "WLWW", 9, 6, 2)
+    assert view["streaks"] == {"current_kind": "winning", "current_length": 2,
+                               "current_unbeaten": 2, "current_winless": 0,
+                               "longest_winning": 2, "longest_unbeaten": 3,
+                               "longest_winless": 1}
+    from seasonline.errors import InputError
+
+    with refused("form_window_range", InputError, message="between 1 and 60"):
+        table_views.team_form_splits(repo, int(setup4["teams"][0]["id"]),
+                                     as_of="2026-10-31", window=0)
