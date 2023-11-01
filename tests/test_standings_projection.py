@@ -111,3 +111,34 @@ def test_projection_refusal_codes() -> None:
         (lambda: top_n_status(ROWS, REMAINING, 1, 0), "proj_top_n_range"),
         (lambda: top_n_status(ROWS, REMAINING, 1, 5), "proj_top_n_range"),
     (lambda: top_n_status(ROWS, REMAINING, 9, 2), "proj_unknown_team"), ])
+
+
+def test_rank_bounds_intervals_for_each_side() -> None:
+    from seasonline.standings_projection import rank_bounds
+
+    # Alpha 30 (2 left: 30-36), Beta 27 (27-36), Gamma 24 (24-33),
+    # Delta 10 (10-16).  Nobody is guaranteed ahead of Alpha/Beta/Gamma;
+    # Delta cannot catch any minimum, so its interval collapses to 4th.
+    expected = {1: (1, 3, (2, 3), ()), 2: (1, 3, (1, 3), ()),
+                3: (1, 3, (1, 2), ()), 4: (4, 4, (1, 2, 3), (1, 2, 3))}
+    for team_id, (best, worst, threats, ahead) in expected.items():
+        bounds = rank_bounds(ROWS, REMAINING, team_id)
+        assert (bounds.best_position, bounds.worst_position) == (best, worst)
+        assert (bounds.threats, bounds.guaranteed_ahead) == (threats, ahead)
+        assert bounds.position_locked is (best == worst)
+
+
+def test_rank_bounds_locked_champion_and_unknown_team() -> None:
+    from seasonline.standings_projection import rank_bounds
+
+    rows = [ProjectionRow(1, "Runaway", 50), ProjectionRow(2, "Chaser", 30),
+            ProjectionRow(3, "Tail", 5)]
+    left = {1: 1, 2: 2, 3: 1}
+    champion = rank_bounds(rows, left, 1)
+    assert (champion.best_position, champion.worst_position,
+            champion.position_locked) == (1, 1, True)
+    chaser = rank_bounds(rows, left, 2)
+    assert (chaser.best_position, chaser.worst_position) == (2, 2)
+    assert_refusals([(lambda: rank_bounds(rows, left, 9), "proj_unknown_team"),
+                     (lambda: rank_bounds(rows, {1: 1}, 1),
+                      "proj_remaining_missing")])

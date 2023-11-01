@@ -26,6 +26,7 @@ from seasonline.standings_projection import (
     ProjectionRow,
     ProjectionScoring,
     projection_table,
+    rank_bounds,
     top_n_status,
 )
 from seasonline.timeutil import parse_date
@@ -74,6 +75,7 @@ def division_projection(repo: Repository, division_id: int, *, as_of: str,
     for row in table:
         team_id = domain_standings.table_cell(row, "team_id")
         status = top_n_status(rows, counts, team_id, top_n, scoring)
+        bounds = rank_bounds(rows, counts, team_id, scoring)
         magic = magic_number(rows, counts, team_id, top_n, scoring)
         strength = strength_of_schedule(rows, pairs, team_id)
         zone = zone_certainty(rows, counts, team_id,
@@ -86,6 +88,9 @@ def division_projection(repo: Repository, division_id: int, *, as_of: str,
             "team": row["team"], "points": row["points"],
             "played": row["played"], "remaining": counts[team_id],
             "minimum_points": span.minimum, "maximum_points": span.maximum,
+            "best_possible_position": bounds.best_position,
+            "worst_possible_position": bounds.worst_position,
+            "position_locked": bounds.position_locked,
             "clinched_top_n": status.clinched,
             "eliminated_top_n": status.eliminated,
             "threats": [names[threat] for threat in status.threats],
