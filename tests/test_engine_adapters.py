@@ -22,6 +22,9 @@ def test_division_projection_on_demo(repo: Repository, demo: dict) -> None:
     assert (leader["position"], leader["points"], leader["played"]) == (1, 3, 1)
     assert (leader["remaining"], leader["minimum_points"],
             leader["maximum_points"]) == (2, 3, 9)
+    assert (leader["best_possible_position"],
+            leader["worst_possible_position"],
+            leader["position_locked"]) == (1, 4, False)
     assert leader["clinched_top_n"] is False
     assert leader["eliminated_top_n"] is False
     assert leader["threats"] == ["Northgate United", "Southport Athletic",
@@ -52,6 +55,9 @@ def test_division_projection_zone_verdicts_when_zones_defined(
     assert leader["promotion_eliminated"] is False
     assert leader["relegation_certain"] is False
     assert leader["relegation_avoided"] is False
+    assert (leader["best_possible_position"],
+            leader["worst_possible_position"],
+            leader["position_locked"]) == (1, 4, False)
     assert leader["clinched_top_n"] is False  # three threats, two places
 
 
