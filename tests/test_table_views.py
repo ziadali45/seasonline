@@ -90,3 +90,59 @@ def test_form_splits_home_away_window_and_streaks(repo: Repository,
     with refused("form_window_range", InputError, message="between 1 and 60"):
         table_views.team_form_splits(repo, int(setup4["teams"][0]["id"]),
                                      as_of="2026-10-31", window=0)
+
+
+def test_table_audit_deductions_forfeit_and_void(repo: Repository,
+                                                 setup4: dict) -> None:
+    from seasonline import domain_discipline, domain_results
+
+    _play(repo, setup4, 0, 1, 2, 0, "2026-09-05", 1)
+    # Beta forfeits away at Gamma: season forfeit score 0-3 flipped.
+    forfeit_fixture = domain_scheduling.schedule_fixture(
+        repo, division_id=int(setup4["division"]["id"]),
+        home_team_id=int(setup4["teams"][2]["id"]),
+        away_team_id=int(setup4["teams"][1]["id"]), round_number=2,
+        scheduled_on="2026-09-12", kickoff_at="15:00", actor=ACTOR, at=AT,
+        venue_id=int(setup4["venue"]["id"]), pitch=1)
+    domain_results.forfeit_fixture(
+        repo, int(forfeit_fixture["id"]),
+        forfeiting_team_id=int(setup4["teams"][1]["id"]),
+        recorded_on="2026-09-12", actor=ACTOR, at=AT, reason="no transport")
+    # A voided Delta result is excluded and listed.
+    void_fixture = domain_scheduling.schedule_fixture(
+        repo, division_id=int(setup4["division"]["id"]),
+        home_team_id=int(setup4["teams"][3]["id"]),
+        away_team_id=int(setup4["teams"][0]["id"]), round_number=3,
+        scheduled_on="2026-09-19", kickoff_at="15:00", actor=ACTOR, at=AT,
+        venue_id=int(setup4["venue"]["id"]), pitch=1)
+    voided = record_result(repo, void_fixture, 1, 0, recorded_on="2026-09-19")
+    domain_results.void_result(repo, int(voided["id"]), actor=ACTOR, at=AT,
+                               reason="ineligible scorer, replay ordered")
+    # Alpha loses 2 points by decided case; Gamma's 3 are under appeal.
+    for team_index, points, appeal in ((0, 2, False), (2, 3, True)):
+        case = domain_discipline.report_case(
+            repo, offence="ineligible-player", reported_on="2026-09-20",
+            actor=ACTOR, at=AT, team_id=int(setup4["teams"][team_index]["id"]))
+        domain_discipline.decide_case(
+            repo, int(case["id"]), actor=ACTOR, at=AT, decided_on="2026-09-21",
+            matches_banned=0, points_deducted=points)
+        if appeal:
+            domain_discipline.lodge_appeal(
+                repo, int(case["id"]), lodged_on="2026-09-22",
+                grounds="player was registered", actor=ACTOR, at=AT)
+    audit = table_views.division_table_audit(
+        repo, int(setup4["division"]["id"]), as_of="2026-09-30")
+    assert [(item["team"], item["points_deducted"], item["status"],
+             item["counts_toward_table"]) for item in audit["deductions"]] == [
+        ("Alpha", 2, "decided", True), ("Gamma", 3, "appealed", False)]
+    assert audit["deductions_applied_total"] == 2
+    assert audit["deductions_reconcile_with_table"] is True
+    assert [(item["home_team"], item["away_team"], item["home_score"],
+             item["away_score"], item["forfeiting_team"],
+             item["score_matches_config"], item["home_points"],
+             item["away_points"]) for item in audit["forfeits"]] == [
+        ("Gamma", "Beta", 3, 0, "Beta", True, 3, 0)]
+    assert audit["forfeit_score_mismatches"] == 0
+    assert [(item["fixture_id"], item["home_score"], item["away_score"])
+            for item in audit["void_results_excluded"]] == [
+        (void_fixture["id"], 1, 0)]

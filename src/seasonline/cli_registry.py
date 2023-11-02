@@ -327,6 +327,8 @@ DOMAIN_VERBS: tuple[Verb, ...] = (
     D("team form-splits", "Home away and last-N form splits with streaks",
          args=(req("team_id", "int"), req("as_of", "date"),
                A("window", "int", default=5))),
+    D("division table-audit", "Deduction forfeit and void audit behind the table",
+         args=(req("division_id", "int"), req("as_of", "date"))),
     D("report run", "Run a declared report by name",
          args=(req("name"), A("as_of", "date"), A("division_id", "int"),
                A("season_id", "int"), A("team_id", "int"))),

@@ -274,6 +274,8 @@ HANDLERS: dict[str, Handler] = {
     "division_tied_groups": bind("division_tied_groups",
                                  table_views.division_tied_groups),
     "team_form_splits": bind("team_form_splits", table_views.team_form_splits),
+    "division_table_audit": bind("division_table_audit",
+                                 table_views.division_table_audit),
     "report_run": _report_run,
     "report_list": _report_list,
     "export": _export,

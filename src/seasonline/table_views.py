@@ -214,3 +214,85 @@ def team_form_splits(repo: Repository, team_id: int, *, as_of: str,
                 _split_line(entries[-window:], scoring, f"last_{window}"),
             ],
             "streaks": _streaks(letters), "results": entries}
+
+
+def division_table_audit(repo: Repository, division_id: int, *,
+                         as_of: str) -> dict[str, object]:
+    """Audit trail behind the table: deductions, forfeits, void results.
+
+    Deductions list every case recorded against a division team with
+    points at stake; only ``decided`` cases count toward the table, so
+    an appealed deduction shows as recorded-but-not-applied until the
+    appeal resolves.  Forfeits check the recorded score against the
+    season forfeit score in either orientation -- a score matching
+    neither is flagged, never silently reinterpreted.  Void results
+    are listed as excluded; disputed results still count.
+    """
+    parse_date(as_of, field="as_of")
+    division, season = division_season(repo, division_id)
+    table = {table_cell(row, "team_id"): row
+             for row in standings(repo, division_id, as_of=as_of)}
+    names = {team_id: str(row["team"]) for team_id, row in table.items()}
+    case_rows = repo.store.query(
+        "SELECT c.id AS case_id, c.team_id, c.offence, c.status,"
+        " c.points_deducted, c.reported_on FROM discipline_cases c"
+        " JOIN teams t ON t.id = c.team_id WHERE t.division_id = ?"
+        " AND c.points_deducted > 0 ORDER BY c.id", (division_id,))
+    deductions: list[dict[str, object]] = []
+    applied: dict[int, int] = {}
+    for case in case_rows:
+        team_id = int(case["team_id"])
+        counts = case["status"] == "decided"
+        if counts:
+            applied[team_id] = applied.get(team_id, 0) + int(case["points_deducted"])
+        deductions.append({
+            "case_id": case["case_id"], "team_id": team_id,
+            "team": names.get(team_id), "offence": case["offence"],
+            "status": case["status"], "reported_on": case["reported_on"],
+            "points_deducted": case["points_deducted"],
+            "counts_toward_table": counts})
+    reconciles = all(
+        applied.get(team_id, 0) == table_cell(row, "deducted")
+        for team_id, row in table.items())
+    forfeit_home = int(season["forfeit_home_score"])
+    forfeit_away = int(season["forfeit_away_score"])
+    scoring = scoring_of(season)
+    forfeits: list[dict[str, object]] = []
+    for row in counted_results(repo, division_id, as_of=as_of):
+        if row["fixture_status"] != "forfeited":
+            continue
+        home_score, away_score = int(row["home_score"]), int(row["away_score"])
+        if (home_score, away_score) == (forfeit_home, forfeit_away):
+            forfeiting = int(row["home_team_id"])
+        elif (home_score, away_score) == (forfeit_away, forfeit_home):
+            forfeiting = int(row["away_team_id"])
+        else:
+            forfeiting = None
+        forfeits.append({
+            "fixture_id": row["fixture_id"], "scheduled_on": row["scheduled_on"],
+            "home_team": names.get(int(row["home_team_id"])),
+            "away_team": names.get(int(row["away_team_id"])),
+            "home_score": home_score, "away_score": away_score,
+            "expected_forfeit_score": [forfeit_home, forfeit_away],
+            "forfeiting_team": names.get(forfeiting) if forfeiting else None,
+            "score_matches_config": forfeiting is not None,
+            "home_points": (scoring.win if home_score > away_score
+                            else scoring.draw if home_score == away_score
+                            else scoring.loss),
+            "away_points": (scoring.win if away_score > home_score
+                            else scoring.draw if home_score == away_score
+                            else scoring.loss)})
+    excluded = repo.store.query(
+        "SELECT r.id AS result_id, f.id AS fixture_id, f.scheduled_on,"
+        " r.home_score, r.away_score FROM results r"
+        " JOIN fixtures f ON f.id = r.fixture_id"
+        " WHERE f.division_id = ? AND r.status = 'void' ORDER BY f.id",
+        (division_id,))
+    return {"division_id": division_id, "division": division["name"],
+            "as_of": as_of, "deductions": deductions,
+            "deductions_applied_total": sum(applied.values()),
+            "deductions_reconcile_with_table": reconciles,
+            "forfeits": forfeits,
+            "forfeit_score_mismatches": sum(
+                1 for item in forfeits if not item["score_matches_config"]),
+            "void_results_excluded": excluded}
