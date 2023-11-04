@@ -219,40 +219,46 @@ def _break_tie(
     )
 
 
+def deduction_totals(repo: Repository, division_id: int) -> dict[int, int]:
+    """Applied points deductions per team: decided cases only.
+
+    An appealed case is not decided, so its deduction is suspended
+    from the table until the appeal resolves -- the audit view shows
+    it as recorded-but-not-applied in the meantime.
+    """
+    return {int(row["team_id"]): int(row["total"]) for row in repo.store.query(
+        "SELECT c.team_id, SUM(c.points_deducted) AS total"
+        " FROM discipline_cases c JOIN teams t ON t.id = c.team_id"
+        " WHERE t.division_id = ? AND c.status = 'decided'"
+        " AND c.team_id IS NOT NULL GROUP BY c.team_id", (division_id,))}
+
+
+def disciplinary_totals(repo: Repository, division_id: int) -> dict[int, int]:
+    """Card points per team (yellow 1, red 3) for the tiebreak chain."""
+    return {int(row["team_id"]): int(row["total"]) for row in repo.store.query(
+        "SELECT e.team_id, SUM(CASE e.event_type WHEN 'yellow-card' THEN 1"
+        " WHEN 'red-card' THEN 3 ELSE 0 END) AS total FROM match_events e"
+        " JOIN fixtures f ON f.id = e.fixture_id WHERE f.division_id = ?"
+        " AND e.event_type IN ('yellow-card','red-card')"
+        " AND e.status != 'void' GROUP BY e.team_id", (division_id,))}
+
+
+def division_teams(repo: Repository, division_id: int) -> list[tuple[int, str]]:
+    """Non-archived division teams as (id, name), name order."""
+    return [(int(row["id"]), str(row["name"])) for row in repo.store.query(
+        "SELECT id, name FROM teams WHERE division_id = ?"
+        " AND status != 'archived' ORDER BY name", (division_id,))]
+
+
 def standings(repo: Repository, division_id: int, *, as_of: str) -> list[dict[str, object]]:
     """Live table for a division counting verified/recorded results to as_of."""
     division, season = division_season(repo, division_id)
-    teams = repo.store.query(
-        "SELECT id, name FROM teams WHERE division_id = ? AND status != 'archived'"
-        " ORDER BY name",
-        (division_id,),
-    )
-    deductions = {
-        int(row["team_id"]): int(row["total"])
-        for row in repo.store.query(
-            "SELECT c.team_id, SUM(c.points_deducted) AS total FROM discipline_cases c"
-            " JOIN teams t ON t.id = c.team_id"
-            " WHERE t.division_id = ? AND c.status = 'decided' AND c.team_id IS NOT NULL"
-            " GROUP BY c.team_id",
-            (division_id,),
-        )}
-    disciplinary = {
-        int(row["team_id"]): int(row["total"])
-        for row in repo.store.query(
-            "SELECT e.team_id, SUM(CASE e.event_type WHEN 'yellow-card' THEN 1"
-            " WHEN 'red-card' THEN 3 ELSE 0 END) AS total FROM match_events e"
-            " JOIN fixtures f ON f.id = e.fixture_id"
-            " WHERE f.division_id = ?"
-            " AND e.event_type IN ('yellow-card','red-card')"
-            " AND e.status != 'void' GROUP BY e.team_id",
-            (division_id,),
-        )}
     table = compute_table(
-        [(int(team["id"]), str(team["name"])) for team in teams],
+        division_teams(repo, division_id),
         result_tuples(counted_results(repo, division_id, as_of=as_of)),
         scoring=scoring_of(season),
-        deductions=deductions,
-        disciplinary=disciplinary,
+        deductions=deduction_totals(repo, division_id),
+        disciplinary=disciplinary_totals(repo, division_id),
     )
     promotion = int(division["promotion_places"])
     relegation = int(division["relegation_places"])

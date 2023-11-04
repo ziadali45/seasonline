@@ -10,14 +10,18 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from seasonline.domain_standings import (
+    compute_table,
     counted_results,
+    deduction_totals,
+    disciplinary_totals,
     division_season,
+    division_teams,
     result_tuples,
     scoring_of,
     standings,
     table_cell,
 )
-from seasonline.errors import require_input
+from seasonline.errors import InputError, RefusalError, require_input
 from seasonline.repository import Repository
 from seasonline.standings_outlook import MiniLine, head_to_head_order
 from seasonline.standings_projection import ProjectionRow, ProjectionScoring
@@ -296,3 +300,75 @@ def division_table_audit(repo: Repository, division_id: int, *,
             "forfeit_score_mismatches": sum(
                 1 for item in forfeits if not item["score_matches_config"]),
             "void_results_excluded": excluded}
+
+
+def result_impact(repo: Repository, result_id: int, *, as_of: str,
+                  home_score: int | None = None,
+                  away_score: int | None = None,
+                  void: bool = False) -> dict[str, object]:
+    """Preview correcting or voiding one result: table before and after.
+
+    Nothing is written.  The altered table recomputes from the counted
+    results with this one replaced or removed, under the same scoring,
+    deductions and disciplinary totals as the live table -- the proof
+    that a correction or void recomputes exactly, shown before anyone
+    commits to it.  Supplying both a corrected score and ``void``, or
+    neither, refuses instead of guessing which preview was meant.
+    """
+    parse_date(as_of, field="as_of")
+    corrected = home_score is not None or away_score is not None
+    if corrected and void:
+        raise InputError("impact_conflict",
+                         "choose a corrected score or void, not both")
+    if not corrected and not void:
+        raise InputError("impact_no_change",
+                         "supply a corrected score or --void")
+    if corrected and (home_score is None or away_score is None):
+        raise InputError("impact_score_pair",
+                         "a correction needs both home and away scores")
+    if corrected and (int(home_score or 0) < 0 or int(away_score or 0) < 0):
+        raise InputError("impact_score_negative", "scores cannot be negative")
+    result = repo.get("result", result_id)
+    if result["status"] == "void":
+        raise RefusalError("result_already_void",
+                           f"result {result_id} is void and not counted")
+    fixture, division = repo.fixture_and_division(int(result["fixture_id"]))
+    if str(fixture["scheduled_on"]) > as_of:
+        raise RefusalError(
+            "impact_before_fixture",
+            f"fixture is scheduled {fixture['scheduled_on']}, after {as_of}")
+    division_id = int(division["id"])
+    _division, season = division_season(repo, division_id)
+    counted = counted_results(repo, division_id, as_of=as_of)
+    altered: list[tuple[int, int, int, int]] = []
+    for row in counted:
+        if int(row["result_id"]) == result_id:
+            if not void:
+                altered.append((int(row["home_team_id"]),
+                                int(row["away_team_id"]),
+                                int(home_score or 0), int(away_score or 0)))
+            continue
+        altered.append((int(row["home_team_id"]), int(row["away_team_id"]),
+                        int(row["home_score"]), int(row["away_score"])))
+    before = {table_cell(row, "team_id"): row
+              for row in standings(repo, division_id, as_of=as_of)}
+    after_lines = compute_table(
+        division_teams(repo, division_id), altered,
+        scoring=scoring_of(season),
+        deductions=deduction_totals(repo, division_id),
+        disciplinary=disciplinary_totals(repo, division_id))
+    movements: list[dict[str, object]] = []
+    for position, line in enumerate(after_lines, start=1):
+        prior = before[line.team_id]
+        movements.append({
+            "team_id": line.team_id, "team": line.name,
+            "position_before": prior["position"], "position_after": position,
+            "movement": table_cell(prior, "position") - position,
+            "points_before": prior["points"], "points_after": line.points,
+            "difference_after": line.difference})
+    return {"result_id": result_id, "fixture_id": fixture["id"],
+            "division_id": division_id, "as_of": as_of,
+            "action": "void" if void else "correct",
+            "score_before": [result["home_score"], result["away_score"]],
+            "score_after": None if void else [home_score, away_score],
+            "movements": movements}
