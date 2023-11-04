@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from seasonline import domain_scheduling, table_views
+from seasonline import domain_scheduling, table_audit, table_views
 from seasonline.repository import Repository
 from tests.factories import ACTOR, AT, record_result, refused
 
@@ -130,7 +130,7 @@ def test_table_audit_deductions_forfeit_and_void(repo: Repository,
             domain_discipline.lodge_appeal(
                 repo, int(case["id"]), lodged_on="2026-09-22",
                 grounds="player was registered", actor=ACTOR, at=AT)
-    audit = table_views.division_table_audit(
+    audit = table_audit.division_table_audit(
         repo, int(setup4["division"]["id"]), as_of="2026-09-30")
     assert [(item["team"], item["points_deducted"], item["status"],
              item["counts_toward_table"]) for item in audit["deductions"]] == [
@@ -156,7 +156,7 @@ def test_result_impact_correction_and_void_preview(repo: Repository,
     _play(repo, setup4, 2, 3, 2, 0, "2026-09-12", 2)   # Gamma beat Delta
     result_id = int(repo.store.scalar_int(
         "SELECT id FROM results ORDER BY id LIMIT 1"))
-    corrected = table_views.result_impact(
+    corrected = table_audit.result_impact(
         repo, result_id, as_of="2026-09-30", home_score=0, away_score=2)
     assert (corrected["action"], corrected["score_before"],
             corrected["score_after"]) == ("correct", [1, 0], [0, 2])
@@ -167,7 +167,7 @@ def test_result_impact_correction_and_void_preview(repo: Repository,
             moves["Beta"]["movement"], moves["Beta"]["points_after"]) == (3, 1, 2, 3)
     assert (moves["Alpha"]["position_after"], moves["Alpha"]["points_after"],
             moves["Alpha"]["difference_after"]) == (3, 0, -2)
-    voided = table_views.result_impact(repo, result_id, as_of="2026-09-30",
+    voided = table_audit.result_impact(repo, result_id, as_of="2026-09-30",
                                        void=True)
     assert voided["score_after"] is None
     void_moves = {row["team"]: row for row in voided["movements"]}
@@ -184,7 +184,7 @@ def test_result_impact_correction_and_void_preview(repo: Repository,
                          ({"home_score": -1, "away_score": 0},
                           "impact_score_negative")):
         with refused(code, InputError):
-            table_views.result_impact(repo, result_id, as_of="2026-09-30",
+            table_audit.result_impact(repo, result_id, as_of="2026-09-30",
                                       **kwargs)
     with refused("impact_before_fixture", message="after 2026-09-01"):
-        table_views.result_impact(repo, result_id, as_of="2026-09-01", void=True)
+        table_audit.result_impact(repo, result_id, as_of="2026-09-01", void=True)
