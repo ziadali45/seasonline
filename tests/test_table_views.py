@@ -146,3 +146,45 @@ def test_table_audit_deductions_forfeit_and_void(repo: Repository,
     assert [(item["fixture_id"], item["home_score"], item["away_score"])
             for item in audit["void_results_excluded"]] == [
         (void_fixture["id"], 1, 0)]
+
+
+def test_result_impact_correction_and_void_preview(repo: Repository,
+                                                   setup4: dict) -> None:
+    from seasonline.errors import InputError
+
+    _play(repo, setup4, 0, 1, 1, 0, "2026-09-05", 1)   # Alpha beat Beta
+    _play(repo, setup4, 2, 3, 2, 0, "2026-09-12", 2)   # Gamma beat Delta
+    result_id = int(repo.store.scalar_int(
+        "SELECT id FROM results ORDER BY id LIMIT 1"))
+    corrected = table_views.result_impact(
+        repo, result_id, as_of="2026-09-30", home_score=0, away_score=2)
+    assert (corrected["action"], corrected["score_before"],
+            corrected["score_after"]) == ("correct", [1, 0], [0, 2])
+    moves = {row["team"]: row for row in corrected["movements"]}
+    # Beta jumps above Gamma on head-to-head-free difference (both 3 pts,
+    # Beta +2, Gamma +2, Beta scored 2 = Gamma 2, name decides: Beta).
+    assert (moves["Beta"]["position_before"], moves["Beta"]["position_after"],
+            moves["Beta"]["movement"], moves["Beta"]["points_after"]) == (3, 1, 2, 3)
+    assert (moves["Alpha"]["position_after"], moves["Alpha"]["points_after"],
+            moves["Alpha"]["difference_after"]) == (3, 0, -2)
+    voided = table_views.result_impact(repo, result_id, as_of="2026-09-30",
+                                       void=True)
+    assert voided["score_after"] is None
+    void_moves = {row["team"]: row for row in voided["movements"]}
+    assert (void_moves["Gamma"]["position_after"],
+            void_moves["Alpha"]["points_after"],
+            void_moves["Beta"]["points_after"]) == (1, 0, 0)
+    # Preview writes nothing: the stored result still reads 1-0 recorded.
+    stored = repo.get("result", result_id)
+    assert (stored["home_score"], stored["away_score"], stored["status"]) == (
+        1, 0, "recorded")
+    for kwargs, code in (({}, "impact_no_change"),
+                         ({"home_score": 1, "void": True}, "impact_conflict"),
+                         ({"home_score": 1}, "impact_score_pair"),
+                         ({"home_score": -1, "away_score": 0},
+                          "impact_score_negative")):
+        with refused(code, InputError):
+            table_views.result_impact(repo, result_id, as_of="2026-09-30",
+                                      **kwargs)
+    with refused("impact_before_fixture", message="after 2026-09-01"):
+        table_views.result_impact(repo, result_id, as_of="2026-09-01", void=True)
