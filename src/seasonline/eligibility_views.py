@@ -113,3 +113,48 @@ def season_registration_window(repo: Repository, season_id: int, *, on: str,
             "registrations_pending": int(counts.get("pending") or 0),
             "registrations_approved": int(counts.get("approved") or 0),
             "registrations_rejected": int(counts.get("rejected") or 0)}
+
+
+def division_waitlist_order(repo: Repository, division_id: int, *, as_of: str,
+                            division_capacity: int | None = None
+                            ) -> dict[str, object]:
+    """Waitlist promotion order for a division at ``as_of``.
+
+    Promotion is first-come: waiting entries order by ``joined_on``
+    then id, and ``waitlist offer`` refuses to skip the head of that
+    queue.  Offered entries are shown separately with their expiry;
+    an offer past expiry at ``as_of`` is flagged, not silently
+    re-queued -- expiring it is the respond verb's recorded act.
+    """
+    day = parse_date(as_of, field="as_of")
+    division, _season = repo.division_and_season(division_id)
+    rows = repo.store.query(
+        "SELECT id, team_name, joined_on, status, offered_on,"
+        " offer_expires_on FROM waitlist_entries WHERE division_id = ?"
+        " AND status IN ('waiting','offered')"
+        " ORDER BY joined_on, id", (division_id,))
+    waiting: list[dict[str, object]] = []
+    offered: list[dict[str, object]] = []
+    for row in rows:
+        joined = parse_date(str(row["joined_on"]))
+        entry = {"entry_id": row["id"], "team_name": row["team_name"],
+                 "joined_on": row["joined_on"],
+                 "days_waiting": (day - joined).days}
+        if row["status"] == "waiting":
+            waiting.append({"position": len(waiting) + 1, **entry})
+        else:
+            expires = row["offer_expires_on"]
+            offered.append({**entry, "offered_on": row["offered_on"],
+                            "offer_expires_on": expires,
+                            "offer_expired_at_as_of": bool(
+                                expires and str(expires) < as_of)})
+    active_teams = repo.store.scalar_int(
+        "SELECT COUNT(*) FROM teams WHERE division_id = ?"
+        " AND status = 'active'", (division_id,))
+    return {"division_id": division_id, "division": division["name"],
+            "as_of": as_of, "active_teams": active_teams,
+            "division_capacity": division_capacity,
+            "places_free": (None if division_capacity is None
+                            else max(0, division_capacity - active_teams)),
+            "next_to_offer": waiting[0]["entry_id"] if waiting else None,
+            "waiting": waiting, "offered": offered}

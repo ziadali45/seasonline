@@ -93,3 +93,39 @@ def test_registration_window_counts_live_rows(repo: Repository, setup: dict,
         repo, int(setup["season"]["id"]), on="2026-09-25")
     assert closing["deadline_status"] == "closing_soon"
     assert closing["days_until_close"] == 5
+
+
+def test_waitlist_order_and_offer_cannot_skip_queue(repo: Repository,
+                                                    setup: dict) -> None:
+    from seasonline import domain_operations
+
+    def join(name: str, joined_on: str) -> dict:
+        return repo.create("waitlist-entry", {
+            "division_id": setup["division"]["id"], "team_name": name,
+            "joined_on": joined_on}, actor=ACTOR, at=AT, status="waiting")
+
+    second = join("Second Town", "2026-08-05")
+    first = join("First Town", "2026-08-01")
+    third = join("Third Town", "2026-08-05")
+    view = eligibility_views.division_waitlist_order(
+        repo, int(setup["division"]["id"]), as_of="2026-08-20",
+        division_capacity=4)
+    assert [(row["position"], row["team_name"], row["days_waiting"])
+            for row in view["waiting"]] == [
+        (1, "First Town", 19), (2, "Second Town", 15), (3, "Third Town", 15)]
+    assert (view["next_to_offer"], view["active_teams"],
+            view["places_free"]) == (first["id"], 2, 2)
+    with refused("waitlist_out_of_order", message="First Town joined earlier"):
+        domain_operations.offer_waitlist_place(
+            repo, int(second["id"]), offered_on="2026-08-20",
+            actor=ACTOR, at=AT)
+    domain_operations.offer_waitlist_place(
+        repo, int(first["id"]), offered_on="2026-08-20", actor=ACTOR, at=AT,
+        offer_days=7)
+    after = eligibility_views.division_waitlist_order(
+        repo, int(setup["division"]["id"]), as_of="2026-08-28")
+    assert after["next_to_offer"] == second["id"]
+    assert [(row["team_name"], row["offer_expires_on"],
+             row["offer_expired_at_as_of"]) for row in after["offered"]] == [
+        ("First Town", "2026-08-27", True)]
+    assert third["status"] == "waiting"
