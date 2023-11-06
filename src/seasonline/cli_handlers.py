@@ -283,6 +283,8 @@ HANDLERS: dict[str, Handler] = {
                             eligibility_views.player_age_band),
     "season_registration_window": bind("season_registration_window",
                                        eligibility_views.season_registration_window),
+    "division_waitlist_order": bind("division_waitlist_order",
+                                    eligibility_views.division_waitlist_order),
     "report_run": _report_run,
     "report_list": _report_list,
     "export": _export,

@@ -144,6 +144,17 @@ def offer_waitlist_place(
         raise InputError("offer_days", "offer window must be positive")
     entry = repo.get("waitlist-entry", entry_id)
     require_status(entry, ("waiting",), "waitlist_not_waiting", "entry")
+    ahead = repo.store.query_one(
+        "SELECT id, team_name FROM waitlist_entries"
+        " WHERE division_id = ? AND status = 'waiting'"
+        " AND (joined_on < ? OR (joined_on = ? AND id < ?))"
+        " ORDER BY joined_on, id LIMIT 1",
+        (int(entry["division_id"]), entry["joined_on"],
+         entry["joined_on"], entry_id))
+    if ahead is not None:
+        raise RefusalError(
+            "waitlist_out_of_order",
+            f"{ahead['team_name']} joined earlier and is ahead in the queue")
     if division_capacity is not None:
         active = repo.store.scalar_int(
             "SELECT COUNT(*) FROM teams WHERE division_id = ? AND status = 'active'",
