@@ -281,6 +281,8 @@ HANDLERS: dict[str, Handler] = {
     "result_impact": bind("result_impact", table_audit.result_impact),
     "player_age_band": bind("player_age_band",
                             eligibility_views.player_age_band),
+    "season_registration_window": bind("season_registration_window",
+                                       eligibility_views.season_registration_window),
     "report_run": _report_run,
     "report_list": _report_list,
     "export": _export,
