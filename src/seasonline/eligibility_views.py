@@ -11,6 +11,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from seasonline.eligibility_rules import AgeBand, check_age_band
+from seasonline.eligibility_windows import deadline_status, registration_quote
 from seasonline.errors import require_input
 from seasonline.repository import Repository
 from seasonline.timeutil import age_on, parse_date
@@ -77,3 +78,38 @@ def player_age_band(repo: Repository, player_id: int, *, team_id: int,
                              if max_age is not None else None),
         "birthday_on_season_start": _turns_on(born, age) == season_start,
     }
+
+
+def season_registration_window(repo: Repository, season_id: int, *, on: str,
+                               grace_days: int = 0,
+                               base_fee_cents: int = 0) -> dict[str, object]:
+    """Registration window phase, late fee and live counts at ``on``.
+
+    The window dates come from the season; ``grace_days`` and
+    ``base_fee_cents`` are operator policy supplied per call (the
+    season stores no fee), priced by the pure window engine: grace
+    surcharges step 25/50/100 percent and a closed window quotes no
+    fee at all rather than a number nobody may pay.
+    """
+    day = parse_date(on, field="on")
+    season = repo.get("season", season_id)
+    opens = parse_date(str(season["registration_opens_on"]))
+    closes = parse_date(str(season["registration_closes_on"]))
+    quote = registration_quote(opens, closes, grace_days, base_fee_cents, day)
+    deadline = deadline_status(closes, day)
+    counts = repo.store.query_one(
+        "SELECT SUM(status = 'pending') AS pending,"
+        " SUM(status = 'approved') AS approved,"
+        " SUM(status = 'rejected') AS rejected FROM registrations"
+        " WHERE season_id = ?", (season_id,)) or {}
+    return {"season_id": season_id, "season": season["name"], "on": on,
+            "opens_on": opens.isoformat(), "closes_on": closes.isoformat(),
+            "phase": quote.phase, "fee_cents": quote.fee_cents,
+            "base_fee_cents": base_fee_cents, "grace_days": grace_days,
+            "days_until_open": quote.days_until_open,
+            "days_late": quote.days_late,
+            "days_until_close": quote.days_until_close,
+            "deadline_status": deadline.status,
+            "registrations_pending": int(counts.get("pending") or 0),
+            "registrations_approved": int(counts.get("approved") or 0),
+            "registrations_rejected": int(counts.get("rejected") or 0)}
