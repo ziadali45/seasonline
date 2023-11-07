@@ -285,6 +285,8 @@ HANDLERS: dict[str, Handler] = {
                                        eligibility_views.season_registration_window),
     "division_waitlist_order": bind("division_waitlist_order",
                                     eligibility_views.division_waitlist_order),
+    "team_squad_readiness": bind("team_squad_readiness",
+                                 eligibility_views.team_squad_readiness),
     "report_run": _report_run,
     "report_list": _report_list,
     "export": _export,

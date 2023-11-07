@@ -158,3 +158,68 @@ def division_waitlist_order(repo: Repository, division_id: int, *, as_of: str,
                             else max(0, division_capacity - active_teams)),
             "next_to_offer": waiting[0]["entry_id"] if waiting else None,
             "waiting": waiting, "offered": offered}
+
+
+def team_squad_readiness(repo: Repository, team_id: int, *, as_of: str,
+                         squad_size: int = 18) -> dict[str, object]:
+    """Matchday squad readiness: approved, available, shortfall, blockers.
+
+    Availability excludes players suspended on ``as_of`` (batch-loaded,
+    never one query per player).  ``ready`` needs at least the division
+    roster minimum available and a full matchday squad of
+    ``squad_size``; each shortfall is a coded blocker with the exact
+    numbers, so a secretary sees whether to promote a pending
+    registration or sign another player.
+    """
+    day = parse_date(as_of, field="as_of")
+    require_input(1 <= squad_size <= 30, "squad_size_range",
+                  f"squad size {squad_size} must be between 1 and 30")
+    team, division, season = repo.team_context(team_id)
+    season_id = int(season["id"])
+    approved = repo.store.query(
+        "SELECT p.id AS player_id, p.full_name, p.position,"
+        " r.shirt_number FROM registrations r"
+        " JOIN players p ON p.id = r.player_id"
+        " WHERE r.team_id = ? AND r.season_id = ? AND r.status = 'approved'"
+        " ORDER BY p.full_name, p.id", (team_id, season_id))
+    suspended_ids = {int(row["player_id"]) for row in repo.store.query(
+        "SELECT DISTINCT s.player_id FROM suspensions s"
+        " JOIN registrations r ON r.player_id = s.player_id"
+        " WHERE r.team_id = ? AND r.season_id = ? AND r.status = 'approved'"
+        " AND s.status = 'active' AND s.starts_on <= ?"
+        " AND (s.ends_on IS NULL OR s.ends_on >= ?)",
+        (team_id, season_id, day.isoformat(), day.isoformat()))}
+    pending = repo.store.scalar_int(
+        "SELECT COUNT(*) FROM registrations WHERE team_id = ?"
+        " AND season_id = ? AND status = 'pending'", (team_id, season_id))
+    players = [{"player_id": row["player_id"], "player": row["full_name"],
+                "position": row["position"], "shirt_number": row["shirt_number"],
+                "suspended": int(row["player_id"]) in suspended_ids,
+                "available": int(row["player_id"]) not in suspended_ids}
+               for row in approved]
+    available = sum(1 for player in players if player["available"])
+    roster_min, roster_max = int(division["roster_min"]), int(division["roster_max"])
+    blockers: list[dict[str, object]] = []
+    if available < roster_min:
+        blockers.append({"code": "below_roster_minimum",
+                         "available": available, "required": roster_min})
+    if available < squad_size:
+        blockers.append({"code": "matchday_squad_short",
+                         "available": available, "required": squad_size,
+                         "shortfall": squad_size - available})
+    if len(players) > roster_max:
+        blockers.append({"code": "above_roster_maximum",
+                         "approved": len(players), "maximum": roster_max})
+    positions: dict[str, int] = {}
+    for player in players:
+        if player["available"]:
+            label = str(player["position"] or "unspecified")
+            positions[label] = positions.get(label, 0) + 1
+    return {"team_id": team_id, "team": team["name"], "season_id": season_id,
+            "as_of": as_of, "squad_size": squad_size,
+            "roster_min": roster_min, "roster_max": roster_max,
+            "approved": len(players), "pending": pending,
+            "available": available, "suspended": len(suspended_ids),
+            "places_left": roster_max - len(players),
+            "available_positions": dict(sorted(positions.items())),
+            "ready": not blockers, "blockers": blockers, "players": players}

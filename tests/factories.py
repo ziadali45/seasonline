@@ -102,6 +102,13 @@ def make_venue(repo: Repository, name: str = "Arena", **overrides: Any) -> dict[
                                    "city": "Example City", "pitches": 2}, overrides, None)
 
 
+def set_division_fields(repo: Repository, setup: dict[str, Any],
+                        **fields: Any) -> dict[str, Any]:
+    """Update the setup division in one call (age band, zones, limits)."""
+    return repo.update("division", int(setup["division"]["id"]), fields,
+                       actor=ACTOR, at=AT)
+
+
 def setup_ids(setup: dict[str, Any]) -> dict[str, int]:
     """Named ids of a league_setup, so tests stop re-spelling int(row["id"])."""
     return {key: int(setup[key]["id"])

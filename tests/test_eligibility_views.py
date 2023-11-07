@@ -7,7 +7,7 @@ import pytest
 from seasonline import eligibility_views
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, make_player, refused
+from tests.factories import ACTOR, AT, make_player, refused, set_division_fields
 
 # Season starts 2026-09-05 in factories; division band set per test.
 BOUNDARY_CASES = [
@@ -27,8 +27,7 @@ def test_age_band_exact_birthday_edges(repo: Repository, setup: dict,
                                        alpha: dict, born: str, age: int,
                                        category: str, eligible: bool,
                                        turns_min: str, last_day: str) -> None:
-    repo.update("division", int(setup["division"]["id"]),
-                {"min_age": 14, "max_age": 15}, actor=ACTOR, at=AT)
+    set_division_fields(repo, setup, min_age=14, max_age=15)
     player = make_player(repo, f"Edge {born}", date_of_birth=born)
     view = eligibility_views.player_age_band(
         repo, int(player["id"]), team_id=int(alpha["id"]))
@@ -46,8 +45,7 @@ def test_age_band_playing_up_and_unbanded(repo: Repository, setup: dict,
         repo, int(young["id"]), team_id=int(alpha["id"]))
     assert (unbanded["category"], unbanded["eligible"],
             unbanded["turns_min_age_on"]) == ("unbanded", True, None)
-    repo.update("division", int(setup["division"]["id"]),
-                {"min_age": 14, "max_age": 15}, actor=ACTOR, at=AT)
+    set_division_fields(repo, setup, min_age=14, max_age=15)
     playing_up = eligibility_views.player_age_band(
         repo, int(young["id"]), team_id=int(alpha["id"]), playing_up_years=1)
     assert (playing_up["category"], playing_up["eligible"],
@@ -129,3 +127,38 @@ def test_waitlist_order_and_offer_cannot_skip_queue(repo: Repository,
              row["offer_expired_at_as_of"]) for row in after["offered"]] == [
         ("First Town", "2026-08-27", True)]
     assert third["status"] == "waiting"
+
+
+def test_squad_readiness_counts_suspended_and_shortfall(repo: Repository,
+                                                        setup: dict,
+                                                        alpha: dict) -> None:
+    from tests.factories import register_approved, register_pending
+
+    keeper = make_player(repo, "Safe Hands", position="goalkeeper")
+    striker = make_player(repo, "Sharp Striker", position="forward")
+    banned = make_player(repo, "Banned Winger", position="forward")
+    for player in (keeper, striker, banned):
+        register_approved(repo, int(player["id"]), int(alpha["id"]))
+    pending = make_player(repo, "Pending Prospect", position="midfielder")
+    register_pending(repo, pending, alpha)
+    repo.create("suspension", {
+        "player_id": banned["id"], "starts_on": "2026-09-01",
+        "ends_on": "2026-09-30", "matches_banned": 2,
+        "reason": "violent conduct"}, actor=ACTOR, at=AT, status="active")
+    view = eligibility_views.team_squad_readiness(
+        repo, int(alpha["id"]), as_of="2026-09-15", squad_size=3)
+    assert (view["approved"], view["pending"], view["available"],
+            view["suspended"], view["places_left"]) == (3, 1, 2, 1, 1)
+    assert view["available_positions"] == {"forward": 1, "goalkeeper": 1}
+    assert view["ready"] is False
+    assert view["blockers"] == [{"code": "matchday_squad_short",
+                                 "available": 2, "required": 3, "shortfall": 1}]
+    assert [(row["player"], row["available"]) for row in view["players"]] == [
+        ("Banned Winger", False), ("Safe Hands", True),
+        ("Sharp Striker", True)]
+    ready = eligibility_views.team_squad_readiness(
+        repo, int(alpha["id"]), as_of="2026-10-15", squad_size=3)
+    assert (ready["available"], ready["ready"], ready["blockers"]) == (3, True, [])
+    with refused("squad_size_range", InputError):
+        eligibility_views.team_squad_readiness(
+            repo, int(alpha["id"]), as_of="2026-09-15", squad_size=0)

@@ -21,7 +21,6 @@ from seasonline.errors import require_input
 from seasonline.repository import Repository
 from seasonline.standings_outlook import MiniLine, head_to_head_order
 from seasonline.standings_projection import ProjectionRow, ProjectionScoring
-from seasonline.timeutil import parse_date
 
 
 def _projection_scoring(repo: Repository, division_id: int) -> ProjectionScoring:
@@ -70,7 +69,6 @@ def division_tied_groups(repo: Repository, division_id: int, *,
     secretary can answer "why are we below them?" without recomputing
     by hand.  Fixtures against teams outside the group never count.
     """
-    parse_date(as_of, field="as_of")
     division, _season = division_season(repo, division_id)
     table = standings(repo, division_id, as_of=as_of)
     results = result_tuples(counted_results(repo, division_id, as_of=as_of))
@@ -181,7 +179,6 @@ def team_form_splits(repo: Repository, team_id: int, *, as_of: str,
     the team has played fewer); a non-positive window refuses rather
     than reading as "all results".
     """
-    parse_date(as_of, field="as_of")
     require_input(1 <= window <= 60, "form_window_range",
                   f"window {window} must be between 1 and 60")
     team, division, _season = repo.team_context(team_id)
