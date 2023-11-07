@@ -35,7 +35,6 @@ def division_table_audit(repo: Repository, division_id: int, *,
     neither is flagged, never silently reinterpreted.  Void results
     are listed as excluded; disputed results still count.
     """
-    parse_date(as_of, field="as_of")
     division, season = division_season(repo, division_id)
     table = {table_cell(row, "team_id"): row
              for row in standings(repo, division_id, as_of=as_of)}
@@ -118,7 +117,7 @@ def result_impact(repo: Repository, result_id: int, *, as_of: str,
     commits to it.  Supplying both a corrected score and ``void``, or
     neither, refuses instead of guessing which preview was meant.
     """
-    parse_date(as_of, field="as_of")
+    parse_date(as_of, field="as_of")  # before any lexical date comparison
     corrected = home_score is not None or away_score is not None
     if corrected and void:
         raise InputError("impact_conflict",

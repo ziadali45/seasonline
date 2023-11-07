@@ -12,7 +12,6 @@ from seasonline.domain_standings import (
 from seasonline.repository import Repository
 from seasonline.standings_outlook import form_window_points
 from seasonline.standings_projection import ProjectionScoring
-from seasonline.timeutil import parse_date
 
 
 def division_form_report(repo: Repository, division_id: int, *,
@@ -29,7 +28,6 @@ def division_form_report(repo: Repository, division_id: int, *,
     over drawing refuses in the outlook engine.  Points per match is
     an exact fraction string, never a rounded float.
     """
-    parse_date(as_of, field="as_of")
     division, season = division_season(repo, division_id)
     season_scoring = scoring_of(season)
     scoring = ProjectionScoring(win=season_scoring.win, draw=season_scoring.draw,
