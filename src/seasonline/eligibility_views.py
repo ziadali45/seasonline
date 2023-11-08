@@ -10,8 +10,14 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+from seasonline.domain_eligibility import eligibility_findings
 from seasonline.eligibility_rules import AgeBand, check_age_band
-from seasonline.eligibility_windows import deadline_status, registration_quote
+from seasonline.eligibility_windows import (
+    TransferRequest,
+    deadline_status,
+    registration_quote,
+    transfer_verdict,
+)
 from seasonline.errors import require_input
 from seasonline.repository import Repository
 from seasonline.timeutil import age_on, parse_date
@@ -223,3 +229,66 @@ def team_squad_readiness(repo: Repository, team_id: int, *, as_of: str,
             "places_left": roster_max - len(players),
             "available_positions": dict(sorted(positions.items())),
             "ready": not blockers, "blockers": blockers, "players": players}
+
+
+def player_transfer_check(repo: Repository, player_id: int, *,
+                          to_team_id: int, on: str,
+                          clearance_certificate: bool = False
+                          ) -> dict[str, object]:
+    """Transfer verdict for a move to ``to_team_id`` on ``on``.
+
+    The destination season's registration window is the transfer
+    window (inclusive, no grace).  Cup-tied is a competition lock,
+    not a league block: appearances (match events in distinct
+    fixtures) for another team in the same season lock the player
+    out of cup selection for the new club but never refuse the
+    transfer itself.  Destination eligibility findings ride along,
+    except ``already_registered`` -- the transfer is precisely the
+    act that replaces that registration.
+    """
+    day = parse_date(on, field="on")
+    player = repo.get("player", player_id)
+    destination, division, season = repo.team_context(to_team_id)
+    season_id = int(season["id"])
+    current = repo.store.query_one(
+        "SELECT r.team_id, t.name AS team_name FROM registrations r"
+        " JOIN teams t ON t.id = r.team_id WHERE r.player_id = ?"
+        " AND r.status = 'approved' ORDER BY r.id DESC LIMIT 1", (player_id,))
+    from_name = str(current["team_name"]) if current else ""
+    completed = repo.store.scalar_int(
+        "SELECT COUNT(*) FROM transfers WHERE player_id = ?"
+        " AND season_id = ? AND status = 'completed'", (player_id, season_id))
+    appearances = repo.store.query_one(
+        "SELECT COUNT(DISTINCT CASE WHEN e.team_id != ? THEN e.fixture_id END)"
+        " AS for_other,"
+        " COUNT(DISTINCT CASE WHEN e.team_id = ? THEN e.fixture_id END)"
+        " AS for_destination FROM match_events e"
+        " JOIN fixtures f ON f.id = e.fixture_id"
+        " JOIN divisions d ON d.id = f.division_id"
+        " WHERE e.player_id = ? AND d.season_id = ? AND e.status != 'void'",
+        (to_team_id, to_team_id, player_id, season_id)) or {}
+    for_other = int(appearances.get("for_other") or 0)
+    verdict = transfer_verdict(
+        TransferRequest(from_team=from_name, to_team=str(destination["name"]),
+                        cup_appearances_for_other=for_other,
+                        transfers_this_season=completed,
+                        has_clearance_certificate=clearance_certificate),
+        parse_date(str(season["registration_opens_on"])),
+        parse_date(str(season["registration_closes_on"])), day)
+    findings = [finding for finding in eligibility_findings(
+        repo, player_id=player_id, team_id=to_team_id, on=day)
+        if finding["code"] != "already_registered"]
+    reasons = [*verdict.reasons,
+               *(str(finding["code"]) for finding in findings)]
+    return {"player_id": player_id, "player": player["full_name"],
+            "from_team": from_name or None, "to_team_id": to_team_id,
+            "to_team": destination["name"], "division_id": division["id"],
+            "season_id": season_id, "on": on, "window_phase": verdict.phase,
+            "eligible": verdict.eligible and not findings,
+            "cup_tied": verdict.cup_tied,
+            "cup_appearances_for_other": for_other,
+            "appearances_for_destination": int(
+                appearances.get("for_destination") or 0),
+            "transfers_this_season": completed,
+            "clearance_certificate": clearance_certificate,
+            "reasons": reasons, "findings": findings}
