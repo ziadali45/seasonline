@@ -162,3 +162,40 @@ def test_squad_readiness_counts_suspended_and_shortfall(repo: Repository,
     with refused("squad_size_range", InputError):
         eligibility_views.team_squad_readiness(
             repo, int(alpha["id"]), as_of="2026-09-15", squad_size=0)
+
+
+def test_transfer_check_free_agent_and_cup_tied(repo: Repository, setup: dict,
+                                                alpha: dict, beta: dict,
+                                                fixture: dict) -> None:
+    from seasonline import domain_results
+    from tests.factories import register_approved
+
+    free = make_player(repo, "Free Agent")
+    view = eligibility_views.player_transfer_check(
+        repo, int(free["id"]), to_team_id=int(beta["id"]), on="2026-08-20")
+    assert (view["from_team"], view["eligible"], view["cup_tied"],
+            view["reasons"]) == (None, True, False, [])
+    contracted = make_player(repo, "Cup Player")
+    register_approved(repo, int(contracted["id"]), int(alpha["id"]))
+    domain_results.record_event(
+        repo, int(fixture["id"]), team_id=int(alpha["id"]),
+        event_type="goal", minute=20, actor=ACTOR, at=AT,
+        player_id=int(contracted["id"]))
+    uncertified = eligibility_views.player_transfer_check(
+        repo, int(contracted["id"]), to_team_id=int(beta["id"]),
+        on="2026-08-20")
+    assert (uncertified["eligible"], uncertified["cup_tied"],
+            uncertified["cup_appearances_for_other"],
+            uncertified["reasons"]) == (
+        False, True, 1, ["clearance_certificate_missing"])
+    certified = eligibility_views.player_transfer_check(
+        repo, int(contracted["id"]), to_team_id=int(beta["id"]),
+        on="2026-08-20", clearance_certificate=True)
+    # Cup-tied locks cup selection only; the league move is eligible.
+    assert (certified["eligible"], certified["cup_tied"],
+            certified["window_phase"]) == (True, True, "open")
+    closed = eligibility_views.player_transfer_check(
+        repo, int(contracted["id"]), to_team_id=int(beta["id"]),
+        on="2026-10-01", clearance_certificate=True)
+    assert (closed["eligible"], closed["window_phase"],
+            "window_closed" in closed["reasons"]) == (False, "closed", True)
