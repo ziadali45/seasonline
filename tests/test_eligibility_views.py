@@ -4,10 +4,17 @@ from __future__ import annotations
 
 import pytest
 
-from seasonline import eligibility_views
+from seasonline import eligibility_audit, eligibility_views
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, make_player, refused, set_division_fields
+from tests.factories import (
+    ACTOR,
+    AT,
+    make_player,
+    make_suspension,
+    refused,
+    set_division_fields,
+)
 
 # Season starts 2026-09-05 in factories; division band set per test.
 BOUNDARY_CASES = [
@@ -69,7 +76,7 @@ def test_registration_window_phases_and_fees(repo: Repository, setup: dict,
                                              on: str, phase: str,
                                              fee: int | None, until_open: int,
                                              late: int) -> None:
-    view = eligibility_views.season_registration_window(
+    view = eligibility_audit.season_registration_window(
         repo, int(setup["season"]["id"]), on=on, grace_days=14,
         base_fee_cents=10000)
     assert (view["phase"], view["fee_cents"], view["days_until_open"],
@@ -82,12 +89,12 @@ def test_registration_window_counts_live_rows(repo: Repository, setup: dict,
     from tests.factories import register_pending
 
     register_pending(repo, player, alpha)
-    view = eligibility_views.season_registration_window(
+    view = eligibility_audit.season_registration_window(
         repo, int(setup["season"]["id"]), on="2026-08-15")
     assert (view["phase"], view["deadline_status"],
             view["registrations_pending"],
             view["registrations_approved"]) == ("open", "open", 1, 0)
-    closing = eligibility_views.season_registration_window(
+    closing = eligibility_audit.season_registration_window(
         repo, int(setup["season"]["id"]), on="2026-09-25")
     assert closing["deadline_status"] == "closing_soon"
     assert closing["days_until_close"] == 5
@@ -105,7 +112,7 @@ def test_waitlist_order_and_offer_cannot_skip_queue(repo: Repository,
     second = join("Second Town", "2026-08-05")
     first = join("First Town", "2026-08-01")
     third = join("Third Town", "2026-08-05")
-    view = eligibility_views.division_waitlist_order(
+    view = eligibility_audit.division_waitlist_order(
         repo, int(setup["division"]["id"]), as_of="2026-08-20",
         division_capacity=4)
     assert [(row["position"], row["team_name"], row["days_waiting"])
@@ -120,7 +127,7 @@ def test_waitlist_order_and_offer_cannot_skip_queue(repo: Repository,
     domain_operations.offer_waitlist_place(
         repo, int(first["id"]), offered_on="2026-08-20", actor=ACTOR, at=AT,
         offer_days=7)
-    after = eligibility_views.division_waitlist_order(
+    after = eligibility_audit.division_waitlist_order(
         repo, int(setup["division"]["id"]), as_of="2026-08-28")
     assert after["next_to_offer"] == second["id"]
     assert [(row["team_name"], row["offer_expires_on"],
@@ -141,10 +148,7 @@ def test_squad_readiness_counts_suspended_and_shortfall(repo: Repository,
         register_approved(repo, int(player["id"]), int(alpha["id"]))
     pending = make_player(repo, "Pending Prospect", position="midfielder")
     register_pending(repo, pending, alpha)
-    repo.create("suspension", {
-        "player_id": banned["id"], "starts_on": "2026-09-01",
-        "ends_on": "2026-09-30", "matches_banned": 2,
-        "reason": "violent conduct"}, actor=ACTOR, at=AT, status="active")
+    make_suspension(repo, banned, ends_on="2026-09-30")
     view = eligibility_views.team_squad_readiness(
         repo, int(alpha["id"]), as_of="2026-09-15", squad_size=3)
     assert (view["approved"], view["pending"], view["available"],
@@ -199,3 +203,36 @@ def test_transfer_check_free_agent_and_cup_tied(repo: Repository, setup: dict,
         on="2026-10-01", clearance_certificate=True)
     assert (closed["eligible"], closed["window_phase"],
             "window_closed" in closed["reasons"]) == (False, "closed", True)
+
+
+def test_registration_audit_batch_codes(repo: Repository, setup: dict,
+                                        alpha: dict, beta: dict) -> None:
+    from tests.factories import register_approved, register_pending
+
+    veteran = make_player(repo, "Veteran Player", date_of_birth="1990-01-01")
+    youngster = make_player(repo, "Young Player", date_of_birth="2012-05-01")
+    clean = make_player(repo, "Clean Player")
+    register_approved(repo, int(veteran["id"]), int(alpha["id"]), shirt_number=9)
+    register_approved(repo, int(clean["id"]), int(alpha["id"]), shirt_number=10)
+    register_pending(repo, youngster, beta, shirt_number=7)
+    # Drift after the write path: band tightens, veteran is suspended,
+    # and an import duplicates Alpha's number 9 onto the clean player.
+    set_division_fields(repo, setup, min_age=10, max_age=30)
+    make_suspension(repo, veteran, matches_banned=1, reason="dissent")
+    clean_registration = repo.store.query_one(
+        "SELECT id FROM registrations WHERE player_id = ?", (clean["id"],))
+    assert clean_registration is not None
+    repo.update("registration", int(clean_registration["id"]),
+                {"shirt_number": 9}, actor=ACTOR, at=AT)
+    audit = eligibility_audit.division_registration_audit(
+        repo, int(setup["division"]["id"]), on="2026-09-15")
+    assert (audit["registrations_checked"], audit["clean"],
+            audit["flagged"]) == (3, 0, 3)
+    assert audit["findings_by_code"] == {
+        "age_above_maximum": 1, "consent_missing": 1,
+        "player_suspended": 1, "shirt_duplicate": 2}
+    by_player = {row["player"]: row["codes"] for row in audit["registrations"]}
+    assert by_player["Veteran Player"] == [
+        "age_above_maximum", "player_suspended", "shirt_duplicate"]
+    assert by_player["Clean Player"] == ["shirt_duplicate"]
+    assert by_player["Young Player"] == ["consent_missing"]

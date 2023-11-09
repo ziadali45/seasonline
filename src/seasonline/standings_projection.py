@@ -93,10 +93,10 @@ class TopNStatus:
 def row_index(rows: Sequence[ProjectionRow]) -> dict[int, ProjectionRow]:
     """Index rows by id, refusing duplicates that would split a side."""
     indexed: dict[int, ProjectionRow] = {}
-    for row in rows:
-        _proj_check(row.team_id not in indexed, "proj_duplicate_team",
-               f"team {row.team_id} appears twice")
-        indexed[row.team_id] = row
+    for projection_row in rows:
+        _proj_check(projection_row.team_id not in indexed, "proj_duplicate_team",
+               f"team {projection_row.team_id} appears twice")
+        indexed[projection_row.team_id] = projection_row
     _proj_check(bool(indexed), "proj_no_teams", "a projection needs at least one team")
     return indexed
 

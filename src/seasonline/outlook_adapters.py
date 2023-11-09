@@ -33,10 +33,10 @@ def division_form_report(repo: Repository, division_id: int, *,
     scoring = ProjectionScoring(win=season_scoring.win, draw=season_scoring.draw,
                                 loss=season_scoring.loss)
     letters: dict[int, list[str]] = {}
-    for row in counted_results(repo, division_id, as_of=as_of):
-        home, away = int(row["home_team_id"]), int(row["away_team_id"])
-        home_score, away_score = int(row["home_score"]), int(
-            row["away_score"])
+    for result_row in counted_results(repo, division_id, as_of=as_of):
+        home, away = int(result_row["home_team_id"]), int(result_row["away_team_id"])
+        home_score, away_score = int(result_row["home_score"]), int(
+            result_row["away_score"])
         if home_score > away_score:
             pair = ("W", "L")
         elif home_score < away_score:
@@ -59,5 +59,5 @@ def division_form_report(repo: Repository, division_id: int, *,
             "form_draws": form.draws, "form_losses": form.losses,
             "form_points": form.points,
             "points_per_match": str(form.points_per_match)})
-    return {"division_id": division_id, "division": division["name"],
-            "as_of": as_of, "window": window, "teams": teams}
+    return {"window": window, "teams": teams, "division_id": division_id,
+            "division": division["name"], "as_of": as_of}

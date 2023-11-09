@@ -109,6 +109,15 @@ def set_division_fields(repo: Repository, setup: dict[str, Any],
                        actor=ACTOR, at=AT)
 
 
+def make_suspension(repo: Repository, player: dict[str, Any],
+                    **overrides: Any) -> dict[str, Any]:
+    """Active suspension for a player from 2026-09-01, two matches."""
+    return _create(repo, "suspension", {
+        "player_id": player["id"], "starts_on": "2026-09-01",
+        "matches_banned": 2, "reason": "violent conduct"},
+        overrides, "active")
+
+
 def setup_ids(setup: dict[str, Any]) -> dict[str, int]:
     """Named ids of a league_setup, so tests stop re-spelling int(row["id"])."""
     return {key: int(setup[key]["id"])

@@ -13,10 +13,22 @@ from datetime import date
 
 from seasonline.errors import RefusalError, require_reason
 from seasonline.repository import Repository, atomic
+from seasonline.sql_shapes import active_suspension_clause
 from seasonline.store import Row
 from seasonline.timeutil import age_on, parse_date
 
 ACTIVE_REGISTRATION = ("pending", "approved")
+
+
+def registration_window_dates(season: Row) -> tuple[date, date]:
+    """(opens, closes) registration window dates of a season row."""
+    return (parse_date(str(season["registration_opens_on"])),
+            parse_date(str(season["registration_closes_on"])))
+
+
+def is_youth_division(division: Row) -> bool:
+    """Youth divisions (minimum age under 18) require guardian consent."""
+    return division["min_age"] is not None and int(division["min_age"]) < 18
 
 
 def eligibility_findings(
@@ -44,8 +56,7 @@ def eligibility_findings(
         block("player_status", f"player is {player['status']}")
     if team["status"] in ("withdrawn", "archived", "suspended"):
         block("team_status", f"team is {team['status']}")
-    opens = parse_date(str(season["registration_opens_on"]))
-    closes = parse_date(str(season["registration_closes_on"]))
+    opens, closes = registration_window_dates(season)
     if on < opens:
         block("registration_not_open", f"registration opens {opens.isoformat()}")
     if on > closes:
@@ -76,8 +87,8 @@ def eligibility_findings(
     if roster >= int(division["roster_max"]):
         block("roster_full", f"roster full at {division['roster_max']}")
     banned = repo.store.query_one(
-        "SELECT id FROM suspensions WHERE player_id = ? AND status = 'active'"
-        " AND starts_on <= ? AND (ends_on IS NULL OR ends_on >= ?)",
+        "SELECT id FROM suspensions WHERE player_id = ? AND "
+        + active_suspension_clause(),
         (player_id, on.isoformat(), on.isoformat()),
     )
     if banned is not None:
@@ -136,7 +147,7 @@ def decide_registration(
         )
     if approve:
         _team, division, _season = repo.team_context(int(row["team_id"]))
-        youth = division["min_age"] is not None and int(division["min_age"]) < 18
+        youth = is_youth_division(division)
         if youth and not row["consent_recorded"]:
             raise RefusalError("consent_missing",
                 "youth division registration needs recorded guardian consent",
@@ -165,16 +176,17 @@ def squad(repo: Repository, team_id: int, *, season_id: int) -> list[Row]:
     """Approved squad with ages on the season start date, shirt order."""
     season = repo.get("season", season_id)
     starts = parse_date(str(season["starts_on"]))
-    rows = repo.store.query("SELECT r.id AS registration_id, r.shirt_number, r.status,"
+    squad_rows = repo.store.query("SELECT r.id AS registration_id, r.shirt_number, r.status,"
         " p.id AS player_id, p.full_name, p.date_of_birth, p.position"
         " FROM registrations r JOIN players p ON p.id = r.player_id"
         " WHERE r.team_id = ? AND r.season_id = ? AND r.status = 'approved'"
         " ORDER BY r.shirt_number IS NULL, r.shirt_number, p.full_name",
         (team_id, season_id),
     )
-    for row in rows:
-        row["age_at_season_start"] = age_on(parse_date(str(row["date_of_birth"])), starts)
-    return rows
+    for squad_row in squad_rows:
+        born = parse_date(str(squad_row["date_of_birth"]))
+        squad_row["age_at_season_start"] = age_on(born, starts)
+    return squad_rows
 
 
 def roster_status(repo: Repository, team_id: int, *, season_id: int) -> dict[str, object]:

@@ -147,10 +147,9 @@ def test_refresh_suspensions_marks_served(repo: Repository, setup: dict, alpha: 
 
     player = make_player(repo, "Hot Head")
     register_approved(repo, int(player["id"]), int(alpha["id"]))
-    suspension = repo.create("suspension", {
-        "player_id": player["id"], "starts_on": "2026-09-01",
-        "matches_banned": 2, "reason": "violent conduct",
-    }, actor=ACTOR, at=AT, status="active")
+    from tests.factories import make_suspension
+
+    suspension = make_suspension(repo, player)
     fixtures = round_robin(repo, setup)
     # Alpha plays in both fixtures (two-team division, one round only is
     # one fixture; generate a second meeting manually a week later).

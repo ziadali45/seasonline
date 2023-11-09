@@ -64,20 +64,20 @@ def division_table_audit(repo: Repository, division_id: int, *,
     forfeit_away = int(season["forfeit_away_score"])
     scoring = scoring_of(season)
     forfeits: list[dict[str, object]] = []
-    for row in counted_results(repo, division_id, as_of=as_of):
-        if row["fixture_status"] != "forfeited":
+    for result_row in counted_results(repo, division_id, as_of=as_of):
+        if result_row["fixture_status"] != "forfeited":
             continue
-        home_score, away_score = int(row["home_score"]), int(row["away_score"])
+        home_score, away_score = int(result_row["home_score"]), int(result_row["away_score"])
         if (home_score, away_score) == (forfeit_home, forfeit_away):
-            forfeiting = int(row["home_team_id"])
+            forfeiting = int(result_row["home_team_id"])
         elif (home_score, away_score) == (forfeit_away, forfeit_home):
-            forfeiting = int(row["away_team_id"])
+            forfeiting = int(result_row["away_team_id"])
         else:
             forfeiting = None
         forfeits.append({
-            "fixture_id": row["fixture_id"], "scheduled_on": row["scheduled_on"],
-            "home_team": names.get(int(row["home_team_id"])),
-            "away_team": names.get(int(row["away_team_id"])),
+            "fixture_id": result_row["fixture_id"], "scheduled_on": result_row["scheduled_on"],
+            "home_team": names.get(int(result_row["home_team_id"])),
+            "away_team": names.get(int(result_row["away_team_id"])),
             "home_score": home_score, "away_score": away_score,
             "expected_forfeit_score": [forfeit_home, forfeit_away],
             "forfeiting_team": names.get(forfeiting) if forfeiting else None,
@@ -94,8 +94,8 @@ def division_table_audit(repo: Repository, division_id: int, *,
         " JOIN fixtures f ON f.id = r.fixture_id"
         " WHERE f.division_id = ? AND r.status = 'void' ORDER BY f.id",
         (division_id,))
-    return {"division_id": division_id, "division": division["name"],
-            "as_of": as_of, "deductions": deductions,
+    return {"deductions": deductions, "division_id": division_id,
+            "division": division["name"], "as_of": as_of,
             "deductions_applied_total": sum(applied.values()),
             "deductions_reconcile_with_table": reconciles,
             "forfeits": forfeits,

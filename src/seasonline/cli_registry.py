@@ -349,6 +349,8 @@ DOMAIN_VERBS: tuple[Verb, ...] = (
     D("player transfer-check", "Transfer window clearance and cup-tied verdict",
          args=(req("player_id", "int"), req("to_team_id", "int"),
                req("on", "date"), A("clearance_certificate", "bool"))),
+    D("registration audit", "Batch coded re-check of division registrations",
+         args=(req("division_id", "int"), req("on", "date"))),
     D("report run", "Run a declared report by name",
          args=(req("name"), A("as_of", "date"), A("division_id", "int"),
                A("season_id", "int"), A("team_id", "int"))),
