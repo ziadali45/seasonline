@@ -111,8 +111,9 @@ def division_tied_groups(repo: Repository, division_id: int, *,
                 "mini_table": lines,
             })
         index = end
-    return {"division_id": division_id, "division": division["name"],
-            "as_of": as_of, "tied_group_count": len(groups), "groups": groups}
+    return {"tied_group_count": len(groups), "groups": groups,
+            "division_id": division_id, "division": division["name"],
+            "as_of": as_of}
 
 
 def _split_line(entries: list[dict[str, object]], scoring: ProjectionScoring,
@@ -185,15 +186,15 @@ def team_form_splits(repo: Repository, team_id: int, *, as_of: str,
     division_id = int(division["id"])
     scoring = _projection_scoring(repo, division_id)
     entries: list[dict[str, object]] = []
-    for row in counted_results(repo, division_id, as_of=as_of):
-        home_id, away_id = int(row["home_team_id"]), int(row["away_team_id"])
+    for result_row in counted_results(repo, division_id, as_of=as_of):
+        home_id, away_id = int(result_row["home_team_id"]), int(result_row["away_team_id"])
         if team_id not in (home_id, away_id):
             continue
         at_home = home_id == team_id
-        scored = int(row["home_score"] if at_home else row["away_score"])
-        conceded = int(row["away_score"] if at_home else row["home_score"])
+        scored = int(result_row["home_score"] if at_home else result_row["away_score"])
+        conceded = int(result_row["away_score"] if at_home else result_row["home_score"])
         entries.append({
-            "fixture_id": row["fixture_id"], "scheduled_on": row["scheduled_on"],
+            "fixture_id": result_row["fixture_id"], "scheduled_on": result_row["scheduled_on"],
             "venue": "home" if at_home else "away",
             "opponent_id": away_id if at_home else home_id,
             "scored": scored, "conceded": conceded,
