@@ -54,8 +54,8 @@ def charge_case(repo: Repository, case_id: int, *, actor: str, at: str,
                 hearing_on: str | None = None) -> Row:
     if hearing_on:
         parse_date(hearing_on, field="hearing_on")
-    case = repo.get("discipline-case", case_id)
-    require_status(case, ("reported",), "case_not_reported", "case")
+    charged_case = repo.get("discipline-case", case_id)
+    require_status(charged_case, ("reported",), "case_not_reported", "case")
     if hearing_on:
         repo.update("discipline-case", case_id, {"hearing_on": hearing_on}, actor=actor, at=at)
     return repo.domain_transition("discipline-case", case_id, "charged", actor, at)
@@ -70,13 +70,14 @@ def decide_case(
     parse_date(decided_on, field="decided_on")
     if fine_cents < 0 or points_deducted < 0:
         raise InputError("sanction_negative", "fine and deduction must not be negative")
-    case = repo.get("discipline-case", case_id)
-    require_status(case, ("charged", "hearing", "reported"), "case_not_decidable", "case")
-    ban = BAN_BY_OFFENCE.get(str(case["offence"]), 1) if matches_banned is None \
+    decided_case = repo.get("discipline-case", case_id)
+    require_status(decided_case, ("charged", "hearing", "reported"),
+                   "case_not_decidable", "case")
+    ban = BAN_BY_OFFENCE.get(str(decided_case["offence"]), 1) if matches_banned is None \
         else matches_banned
     if ban < 0:
         raise InputError("ban_negative", "matches banned must not be negative")
-    if ban and case["player_id"] is None:
+    if ban and decided_case["player_id"] is None:
         raise RefusalError("ban_needs_player", "a match ban needs a player subject")
     repo.update(
         "discipline-case", case_id,
@@ -88,19 +89,19 @@ def decide_case(
     if ban:
         suspension = repo.create(
             "suspension",
-            { "player_id": int(case["player_id"]), "case_id": case_id,
+            { "player_id": int(decided_case["player_id"]), "case_id": case_id,
                 "starts_on": decided_on, "matches_banned": ban,
-                "reason": f"{case['offence']} case {case_id}",
+                "reason": f"{decided_case['offence']} case {case_id}",
             }, actor=actor, at=at, status="active",
         )
     fine = None
     if fine_cents:
         fine = repo.create(
             "fine",
-            { "team_id": case["team_id"], "player_id": case["player_id"],
+            { "team_id": decided_case["team_id"], "player_id": decided_case["player_id"],
                 "case_id": case_id, "imposed_on": decided_on,
                 "amount_cents": fine_cents,
-                "reason": f"{case['offence']} case {case_id}",
+                "reason": f"{decided_case['offence']} case {case_id}",
             },
             actor=actor, at=at, status="imposed",
         )
@@ -110,9 +111,9 @@ def decide_case(
 
 @atomic("dismiss_case", reason=True)
 def dismiss_case(repo: Repository, case_id: int, *, actor: str, at: str, reason: str) -> Row:
-    case = repo.get("discipline-case", case_id)
-    if case["status"] in ("decided", "dismissed"):
-        raise RefusalError("case_closed", f"case is {case['status']}")
+    dismissed_case = repo.get("discipline-case", case_id)
+    if dismissed_case["status"] in ("decided", "dismissed"):
+        raise RefusalError("case_closed", f"case is {dismissed_case['status']}")
     return repo.domain_transition("discipline-case", case_id, "dismissed", actor, at, reason=reason)
 
 
@@ -122,8 +123,8 @@ def lodge_appeal(
     actor: str, at: str, fee_cents: int = 0, ) -> Row:
     parse_date(lodged_on, field="lodged_on")
     require_reason(grounds, code="grounds_required")
-    case = repo.get("discipline-case", case_id)
-    require_status(case, ("decided",), "appeal_needs_decision", "case")
+    appealed_case = repo.get("discipline-case", case_id)
+    require_status(appealed_case, ("decided",), "appeal_needs_decision", "case")
     open_appeal = repo.store.query_one(
         "SELECT id FROM appeals WHERE case_id = ? AND status IN ('lodged','hearing')",
         (case_id,),

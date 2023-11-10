@@ -99,26 +99,26 @@ def team_squad_readiness(repo: Repository, team_id: int, *, as_of: str,
     numbers, so a secretary sees whether to promote a pending
     registration or sign another player.
     """
-    day = parse_date(as_of, field="as_of")
+    readiness_day = parse_date(as_of, field="as_of")
     require_input(1 <= squad_size <= 30, "squad_size_range",
                   f"squad size {squad_size} must be between 1 and 30")
     team, division, season = repo.team_context(team_id)
-    season_id = int(season["id"])
+    squad_season_id = int(season["id"])
     approved = repo.store.query(
         "SELECT p.id AS player_id, p.full_name, p.position,"
         " r.shirt_number FROM registrations r"
         " JOIN players p ON p.id = r.player_id"
         " WHERE r.team_id = ? AND r.season_id = ? AND r.status = 'approved'"
-        " ORDER BY p.full_name, p.id", (team_id, season_id))
+        " ORDER BY p.full_name, p.id", (team_id, squad_season_id))
     suspended_ids = {int(row["player_id"]) for row in repo.store.query(
         "SELECT DISTINCT s.player_id FROM suspensions s"
         " JOIN registrations r ON r.player_id = s.player_id"
         " WHERE r.team_id = ? AND r.season_id = ? AND r.status = 'approved'"
         " AND " + active_suspension_clause("s"),
-        (team_id, season_id, day.isoformat(), day.isoformat()))}
+        (team_id, squad_season_id, readiness_day.isoformat(), readiness_day.isoformat()))}
     pending = repo.store.scalar_int(
         "SELECT COUNT(*) FROM registrations WHERE team_id = ?"
-        " AND season_id = ? AND status = 'pending'", (team_id, season_id))
+        " AND season_id = ? AND status = 'pending'", (team_id, squad_season_id))
     players = [{"player_id": row["player_id"], "player": row["full_name"],
                 "position": row["position"], "shirt_number": row["shirt_number"],
                 "suspended": int(row["player_id"]) in suspended_ids,
@@ -142,7 +142,7 @@ def team_squad_readiness(repo: Repository, team_id: int, *, as_of: str,
         if player["available"]:
             label = str(player["position"] or "unspecified")
             positions[label] = positions.get(label, 0) + 1
-    return {"team_id": team_id, "team": team["name"], "season_id": season_id,
+    return {"team_id": team_id, "team": team["name"], "season_id": squad_season_id,
             "as_of": as_of, "squad_size": squad_size,
             "roster_min": roster_min, "roster_max": roster_max,
             "approved": len(players), "pending": pending,
@@ -167,10 +167,10 @@ def player_transfer_check(repo: Repository, player_id: int, *,
     except ``already_registered`` -- the transfer is precisely the
     act that replaces that registration.
     """
-    day = parse_date(on, field="on")
+    transfer_day = parse_date(on, field="on")
     player = repo.get("player", player_id)
     destination, division, season = repo.team_context(to_team_id)
-    season_id = int(season["id"])
+    transfer_season_id = int(season["id"])
     current = repo.store.query_one(
         "SELECT r.team_id, t.name AS team_name FROM registrations r"
         " JOIN teams t ON t.id = r.team_id WHERE r.player_id = ?"
@@ -178,7 +178,7 @@ def player_transfer_check(repo: Repository, player_id: int, *,
     from_name = str(current["team_name"]) if current else ""
     completed = repo.store.scalar_int(
         "SELECT COUNT(*) FROM transfers WHERE player_id = ?"
-        " AND season_id = ? AND status = 'completed'", (player_id, season_id))
+        " AND season_id = ? AND status = 'completed'", (player_id, transfer_season_id))
     appearances = repo.store.query_one(
         "SELECT COUNT(DISTINCT CASE WHEN e.team_id != ? THEN e.fixture_id END)"
         " AS for_other,"
@@ -187,23 +187,23 @@ def player_transfer_check(repo: Repository, player_id: int, *,
         " JOIN fixtures f ON f.id = e.fixture_id"
         " JOIN divisions d ON d.id = f.division_id"
         " WHERE e.player_id = ? AND d.season_id = ? AND e.status != 'void'",
-        (to_team_id, to_team_id, player_id, season_id)) or {}
+        (to_team_id, to_team_id, player_id, transfer_season_id)) or {}
     for_other = int(appearances.get("for_other") or 0)
     verdict = transfer_verdict(
         TransferRequest(from_team=from_name, to_team=str(destination["name"]),
                         cup_appearances_for_other=for_other,
                         transfers_this_season=completed,
                         has_clearance_certificate=clearance_certificate),
-        *registration_window_dates(season), day)
+        *registration_window_dates(season), transfer_day)
     findings = [finding for finding in eligibility_findings(
-        repo, player_id=player_id, team_id=to_team_id, on=day)
+        repo, player_id=player_id, team_id=to_team_id, on=transfer_day)
         if finding["code"] != "already_registered"]
     reasons = [*verdict.reasons,
                *(str(finding["code"]) for finding in findings)]
     return {"player_id": player_id, "player": player["full_name"],
             "from_team": from_name or None, "to_team_id": to_team_id,
             "to_team": destination["name"], "division_id": division["id"],
-            "season_id": season_id, "on": on, "window_phase": verdict.phase,
+            "season_id": transfer_season_id, "on": on, "window_phase": verdict.phase,
             "eligible": verdict.eligible and not findings,
             "cup_tied": verdict.cup_tied,
             "cup_appearances_for_other": for_other,

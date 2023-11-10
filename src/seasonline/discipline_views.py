@@ -7,6 +7,9 @@ deadline arithmetic; these adapters feed them stored history.
 
 from __future__ import annotations
 
+from seasonline import discipline_tariff
+from seasonline.discipline_appeals import plea_discount
+from seasonline.domain_discipline import BAN_BY_OFFENCE
 from seasonline.repository import Repository
 from seasonline.sql_shapes import SUSPENSION_CASE_JOINS, active_suspension_clause
 from seasonline.timeutil import parse_date
@@ -44,7 +47,7 @@ def player_suspension_scope(repo: Repository, player_id: int, *,
     the counter.  ``remaining`` floors at zero with ``over_served``
     flagged when more counting fixtures were played than banned.
     """
-    day = parse_date(on, field="on")
+    scope_day = parse_date(on, field="on")
     player = repo.get("player", player_id)
     suspensions = repo.store.query(
         "SELECT s.id AS suspension_id, s.case_id, s.starts_on, s.ends_on,"
@@ -55,13 +58,13 @@ def player_suspension_scope(repo: Repository, player_id: int, *,
         + " LEFT JOIN divisions d ON d.id = cf.division_id"
         " WHERE s.player_id = ? AND " + active_suspension_clause("s")
         + " ORDER BY s.starts_on, s.id",
-        (player_id, day.isoformat(), day.isoformat()))
+        (player_id, scope_day.isoformat(), scope_day.isoformat()))
     played_fixtures = _player_team_fixtures(
         repo, player_id, statuses=("played", "forfeited"),
-        on=day.isoformat(), upcoming=False)
+        on=scope_day.isoformat(), upcoming=False)
     upcoming_fixtures = _player_team_fixtures(
         repo, player_id, statuses=("scheduled", "confirmed"),
-        on=day.isoformat(), upcoming=True)
+        on=scope_day.isoformat(), upcoming=True)
     details: list[dict[str, object]] = []
     for suspension in suspensions:
         scope_id = suspension["scope_division_id"]
@@ -94,3 +97,58 @@ def player_suspension_scope(repo: Repository, player_id: int, *,
     return {"player_id": player_id, "player": player["full_name"], "on": on,
             "banned": bool(details), "active_suspensions": details,
             "total_remaining": sum(int(item["remaining"]) for item in details)}
+
+
+_TARIFF_ALIASES = {"crowd_trouble": "crowd_disorder"}
+
+
+def case_sanction_preview(repo: Repository, case_id: int, *,
+                          plea_stage: str = "after_evidence"
+                          ) -> dict[str, object]:
+    """Tariff sanction preview for a case, with repeat escalation.
+
+    Prior decided cases for the same subject (player, else team)
+    drive the repeat multiplier; the plea stage then discounts the
+    escalated fine and may credit one match.  Offences with no
+    published tariff (``other``, ``second-yellow``,
+    ``denying-goal-chance``) report ``tariff_available`` false with
+    the domain default ban instead of an invented price.  This is a
+    preview: ``case decide`` still records the imposed sanction.
+    """
+    preview_case = repo.get("discipline-case", case_id)
+    offence = str(preview_case["offence"])
+    subject_clause = ("player_id = ?" if preview_case["player_id"] is not None
+                      else "team_id = ?")
+    subject_id = preview_case["player_id"] if preview_case["player_id"] is not None \
+        else preview_case["team_id"]
+    priors = repo.store.query(
+        "SELECT id AS case_id, offence, reported_on, points_deducted,"
+        " fine_cents FROM discipline_cases WHERE " + subject_clause
+        + " AND status = 'decided' AND id != ? ORDER BY reported_on, id",
+        (subject_id, case_id)) if subject_id is not None else []
+    tariff_code = _TARIFF_ALIASES.get(offence.replace("-", "_"),
+                                      offence.replace("-", "_"))
+    base: dict[str, object] | None = None
+    escalated: dict[str, object] | None = None
+    plea: dict[str, object] | None = None
+    if tariff_code in discipline_tariff.known_offences():
+        tariff = discipline_tariff.tariff_for(tariff_code)
+        priced = discipline_tariff.repeat_escalation(tariff_code, len(priors))
+        outcome = plea_discount(priced.fine_cents, priced.matches, plea_stage)
+        base = {"matches": tariff.matches, "fine_cents": tariff.fine_cents,
+                "points": tariff.points}
+        escalated = {"matches": priced.matches,
+                     "fine_cents": priced.fine_cents,
+                     "points": priced.points,
+                     "multiplier_bp": priced.multiplier_bp,
+                     "prior_count": priced.prior_count}
+        plea = {"stage": outcome.stage, "discount_bp": outcome.discount_bp,
+                "fine_payable_cents": outcome.fine_payable_cents,
+                "matches_after_plea": outcome.matches_after_plea}
+    return {"case_id": case_id, "offence": offence, "status": preview_case["status"],
+            "player_id": preview_case["player_id"], "team_id": preview_case["team_id"],
+            "tariff_code": tariff_code if base is not None else None,
+            "tariff_available": base is not None,
+            "domain_default_ban": BAN_BY_OFFENCE.get(offence, 1),
+            "prior_decided_cases": priors, "prior_count": len(priors),
+            "base_tariff": base, "escalated": escalated, "plea": plea}
