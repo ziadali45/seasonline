@@ -82,14 +82,14 @@ def _day_load(repo: Repository, fixture: Row, division: Row,
         + ((official_id,) if official_id is not None else ()))
     held: dict[int, int] = {}
     overlapping: dict[int, list[int]] = {}
-    for row in rows:
-        holder = int(row["official_id"])
+    for assignment_row in rows:
+        holder = int(assignment_row["official_id"])
         held[holder] = held.get(holder, 0) + 1
         other_start, other_end = occupancy_window(
-            str(row["kickoff_at"]), int(row["match_minutes"]),
-            int(row["turnaround_minutes"]))
+            str(assignment_row["kickoff_at"]), int(assignment_row["match_minutes"]),
+            int(assignment_row["turnaround_minutes"]))
         if overlaps(start, end, other_start, other_end):
-            overlapping.setdefault(holder, []).append(int(row["fixture_id"]))
+            overlapping.setdefault(holder, []).append(int(assignment_row["fixture_id"]))
     return held, overlapping
 
 

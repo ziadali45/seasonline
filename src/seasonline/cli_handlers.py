@@ -14,6 +14,7 @@ from typing import Any
 
 from seasonline import (
     analytics_operations,
+    discipline_views,
     domain_bookings,
     domain_calendar,
     domain_compliance,
@@ -292,6 +293,8 @@ HANDLERS: dict[str, Handler] = {
                                   eligibility_views.player_transfer_check),
     "registration_audit": bind("registration_audit",
                                eligibility_audit.division_registration_audit),
+    "player_suspension_scope": bind("player_suspension_scope",
+                                    discipline_views.player_suspension_scope),
     "report_run": _report_run,
     "report_list": _report_list,
     "export": _export,

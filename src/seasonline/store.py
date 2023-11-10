@@ -278,17 +278,17 @@ class Store:
         """Recompute the chain; returns (ok, rows_checked, head_hash)."""
         rows = self.query("SELECT * FROM audit_log ORDER BY id")
         prev = GENESIS_HASH
-        for row in rows:
-            if row["prev_hash"] != prev:
-                return False, int(row["id"]), prev
+        for audit_row in rows:
+            if audit_row["prev_hash"] != prev:
+                return False, int(audit_row["id"]), prev
             payload = json.dumps(
-                {"at": row["at"], "actor": row["actor"], "action": row["action"],
-                 "entity": row["entity"], "entity_id": row["entity_id"],
-                 "detail": json.loads(row["detail"]), "prev": prev},
+                {"at": audit_row["at"], "actor": audit_row["actor"], "action": audit_row["action"],
+                 "entity": audit_row["entity"], "entity_id": audit_row["entity_id"],
+                 "detail": json.loads(audit_row["detail"]), "prev": prev},
                 sort_keys=True, separators=(",", ":"),
             )
             digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
-            if digest != row["hash"]:
-                return False, int(row["id"]), prev
+            if digest != audit_row["hash"]:
+                return False, int(audit_row["id"]), prev
             prev = digest
         return True, len(rows), prev

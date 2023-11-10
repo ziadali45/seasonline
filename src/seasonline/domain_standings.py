@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
+from seasonline.sql_shapes import CARD_POINTS_CASE
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -236,8 +237,8 @@ def deduction_totals(repo: Repository, division_id: int) -> dict[int, int]:
 def disciplinary_totals(repo: Repository, division_id: int) -> dict[int, int]:
     """Card points per team (yellow 1, red 3) for the tiebreak chain."""
     return {int(row["team_id"]): int(row["total"]) for row in repo.store.query(
-        "SELECT e.team_id, SUM(CASE e.event_type WHEN 'yellow-card' THEN 1"
-        " WHEN 'red-card' THEN 3 ELSE 0 END) AS total FROM match_events e"
+        "SELECT e.team_id, SUM(" + CARD_POINTS_CASE + ") AS total"
+        " FROM match_events e"
         " JOIN fixtures f ON f.id = e.fixture_id WHERE f.division_id = ?"
         " AND e.event_type IN ('yellow-card','red-card')"
         " AND e.status != 'void' GROUP BY e.team_id", (division_id,))}

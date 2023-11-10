@@ -81,14 +81,14 @@ def _rest_blockers(repo: Repository, division: Row, team_ids: tuple[int, int],
         candidate = TeamFixture(0, side, absolute_minutes(day, start),
                                 absolute_minutes(day, end))
         existing = []
-        for row in rows:
-            if side not in (row["home_team_id"], row["away_team_id"]):
+        for fixture_row in rows:
+            if side not in (fixture_row["home_team_id"], fixture_row["away_team_id"]):
                 continue
-            other_day = parse_date(str(row["scheduled_on"]))
+            other_day = parse_date(str(fixture_row["scheduled_on"]))
             other_start = absolute_minutes(
-                other_day, minutes_of(parse_time(str(row["kickoff_at"]))))
-            occupancy = int(row["match_minutes"]) + int(row["turnaround_minutes"])
-            existing.append(TeamFixture(int(row["id"]), side, other_start,
+                other_day, minutes_of(parse_time(str(fixture_row["kickoff_at"]))))
+            occupancy = int(fixture_row["match_minutes"]) + int(fixture_row["turnaround_minutes"])
+            existing.append(TeamFixture(int(fixture_row["id"]), side, other_start,
                                         other_start + occupancy))
         found.extend(f"team {side}: {reason}" for reason in rest_blockers(
             candidate, existing, min_rest_hours=min_rest_hours,
@@ -282,15 +282,15 @@ def _official_move_blockers(repo: Repository, fixture: Row, scheduled_on: str,
         (scheduled_on, int(fixture["id"]), int(fixture["id"])))
     found: list[str] = []
     per_official: dict[int, int] = {}
-    for row in rows:
-        official_id = int(row["official_id"])
+    for official_row in rows:
+        official_id = int(official_row["official_id"])
         per_official[official_id] = per_official.get(official_id, 0) + 1
         other_start, other_end = occupancy_window(
-            str(row["kickoff_at"]), int(row["match_minutes"]),
-            int(row["turnaround_minutes"]))
+            str(official_row["kickoff_at"]), int(official_row["match_minutes"]),
+            int(official_row["turnaround_minutes"]))
         if overlaps(start, end, other_start, other_end):
             found.append(f"official {official_id} already covers fixture "
-                         f"{row['other_id']} then")
+                         f"{official_row['other_id']} then")
     for official_id, held in sorted(per_official.items()):
         if held >= 2:
             found.append(f"official {official_id} already has {held} "
