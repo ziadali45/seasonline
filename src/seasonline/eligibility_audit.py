@@ -31,11 +31,11 @@ def season_registration_window(
     surcharges step 25/50/100 percent and a closed window quotes no
     fee at all rather than a number nobody may pay.
     """
-    day = parse_date(on, field="on")
+    window_day = parse_date(on, field="on")
     season = repo.get("season", season_id)
     opens, closes = registration_window_dates(season)
-    quote = registration_quote(opens, closes, grace_days, base_fee_cents, day)
-    deadline = deadline_status(closes, day)
+    quote = registration_quote(opens, closes, grace_days, base_fee_cents, window_day)
+    deadline = deadline_status(closes, window_day)
     counts = repo.store.query_one(
         "SELECT SUM(status = 'pending') AS pending,"
         " SUM(status = 'approved') AS approved,"
@@ -65,7 +65,7 @@ def division_waitlist_order(
     an offer past expiry at ``as_of`` is flagged, not silently
     re-queued -- expiring it is the respond verb's recorded act.
     """
-    day = parse_date(as_of, field="as_of")
+    waitlist_day = parse_date(as_of, field="as_of")
     division, _season = repo.division_and_season(division_id)
     rows = repo.store.query(
         "SELECT id, team_name, joined_on, status, offered_on,"
@@ -79,7 +79,7 @@ def division_waitlist_order(
         entry = {"entry_id": entry_row["id"],
                  "team_name": entry_row["team_name"],
                  "joined_on": entry_row["joined_on"],
-                 "days_waiting": (day - joined).days}
+                 "days_waiting": (waitlist_day - joined).days}
         if entry_row["status"] == "waiting":
             waiting.append({"position": len(waiting) + 1, **entry})
         else:
@@ -116,7 +116,7 @@ def division_registration_audit(
     """
     audit_day = parse_date(on, field="on")
     division, season = repo.division_and_season(division_id)
-    season_id = int(season["id"])
+    audit_season_id = int(season["id"])
     registrations = repo.store.query(
         "SELECT r.id AS registration_id, r.player_id, r.team_id, r.status,"
         " r.registered_on, r.shirt_number, r.consent_recorded,"
@@ -126,12 +126,12 @@ def division_registration_audit(
         " JOIN teams t ON t.id = r.team_id"
         " WHERE t.division_id = ? AND r.season_id = ?"
         " AND r.status IN ('pending','approved')"
-        " ORDER BY t.name, p.full_name, r.id", (division_id, season_id))
+        " ORDER BY t.name, p.full_name, r.id", (division_id, audit_season_id))
     clashes: dict[int, list[str]] = {}
     for clash in repo.store.query(
             "SELECT r.player_id, t.name AS team_name FROM registrations r"
             " JOIN teams t ON t.id = r.team_id WHERE r.season_id = ?"
-            " AND r.status IN ('pending','approved')", (season_id,)):
+            " AND r.status IN ('pending','approved')", (audit_season_id,)):
         clashes.setdefault(int(clash["player_id"]), []).append(
             str(clash["team_name"]))
     suspended = {int(row["player_id"]) for row in repo.store.query(
@@ -186,7 +186,7 @@ def division_registration_audit(
                      "status": registration["status"], "codes": codes,
                      "clean": not codes})
     return {"registrations": rows, "division_id": division_id,
-            "division": division["name"], "season_id": season_id, "on": on,
+            "division": division["name"], "season_id": audit_season_id, "on": on,
             "registrations_checked": len(rows),
             "clean": sum(1 for row in rows if row["clean"]),
             "flagged": sum(1 for row in rows if not row["clean"]),

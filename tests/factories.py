@@ -8,6 +8,7 @@ from typing import Any
 
 from seasonline import (
     domain_calendar,
+    domain_discipline,
     domain_eligibility,
     domain_officials,
     domain_results,
@@ -116,6 +117,15 @@ def make_suspension(repo: Repository, player: dict[str, Any],
         "player_id": player["id"], "starts_on": "2026-09-01",
         "matches_banned": 2, "reason": "violent conduct"},
         overrides, "active")
+
+
+def make_case(repo: Repository, player: dict[str, Any], team: dict[str, Any],
+              offence: str = "dissent", reported_on: str = "2026-09-06",
+              **kwargs: Any) -> dict[str, Any]:
+    """Reported discipline case for a player/team with shared actor."""
+    return domain_discipline.report_case(
+        repo, offence=offence, reported_on=reported_on, actor=ACTOR, at=AT,
+        player_id=int(player["id"]), team_id=int(team["id"]), **kwargs)
 
 
 def setup_ids(setup: dict[str, Any]) -> dict[str, int]:
