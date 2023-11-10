@@ -171,14 +171,14 @@ def test_mirrored_calendar_invariants(team_count: int) -> None:
     assert set(pairing_counts(rows).values()) == {2}
     expected_home = team_count - 1
     assert set(home_counts(rows).values()) == {expected_home}
-    for row in rows:
-        assert row.venue_id == venues[row.home_team_id]
-        assert row.home_team_id != row.away_team_id
+    for calendar_row in rows:
+        assert calendar_row.venue_id == venues[calendar_row.home_team_id]
+        assert calendar_row.home_team_id != calendar_row.away_team_id
     rounds = sorted({row.round_number for row in rows})
     assert rounds == list(range(1, len(rounds) + 1))
     by_round: dict[int, list[int]] = {}
-    for row in rows:
-        by_round.setdefault(row.round_number, []).extend(
-            [row.home_team_id, row.away_team_id])
+    for round_row in rows:
+        by_round.setdefault(round_row.round_number, []).extend(
+            [round_row.home_team_id, round_row.away_team_id])
     for playing in by_round.values():
         assert len(playing) == len(set(playing))

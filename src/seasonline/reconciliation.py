@@ -140,11 +140,11 @@ def derived_drift(repo: Repository) -> list[dict[str, object]]:
             f" WHERE x.{rule.field} IS NOT {rule.computed}", ()))
     rows = repo.store.union_rows(parts)
     drift: list[dict[str, object]] = []
-    for row in rows:
-        stored, computed = row["stored"], row["computed"]
+    for drift_row in rows:
+        stored, computed = drift_row["stored"], drift_row["computed"]
         drift.append({
-            "entity": row["entity"], "entity_id": row["entity_id"],
-            "field": row["field"], "stored": stored, "computed": computed,
+            "entity": drift_row["entity"], "entity_id": drift_row["entity_id"],
+            "field": drift_row["field"], "stored": stored, "computed": computed,
             "delta": (int(computed) - int(stored))
             if stored is not None and computed is not None else None,
         })
@@ -156,8 +156,8 @@ def derived_drift(repo: Repository) -> list[dict[str, object]]:
 def drift_summary(repo: Repository) -> dict[str, object]:
     rows = derived_drift(repo)
     by_entity: dict[str, int] = {}
-    for row in rows:
-        by_entity[str(row["entity"])] = by_entity.get(str(row["entity"]), 0) + 1
+    for summary_row in rows:
+        by_entity[str(summary_row["entity"])] = by_entity.get(str(summary_row["entity"]), 0) + 1
     return {"drift_rows": len(rows), "by_entity": by_entity,
             "unreconciled": list(UNRECONCILED), "rows": rows}
 
@@ -174,9 +174,9 @@ def repair_derived(repo: Repository, *, actor: str,
     """
     rows = derived_drift(repo)
     grouped: dict[tuple[str, int], dict[str, object]] = {}
-    for row in rows:
-        key = (str(row["entity"]), int(str(row["entity_id"])))
-        grouped.setdefault(key, {})[str(row["field"])] = row["computed"]
+    for repair_row in rows:
+        key = (str(repair_row["entity"]), int(str(repair_row["entity_id"])))
+        grouped.setdefault(key, {})[str(repair_row["field"])] = repair_row["computed"]
     for (entity, entity_id), values in sorted(grouped.items()):
         repo.set_derived(entity, entity_id, values, at=at)
     if rows:

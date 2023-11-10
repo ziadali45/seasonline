@@ -21,6 +21,7 @@ from seasonline.eligibility_windows import (
 )
 from seasonline.errors import require_input
 from seasonline.repository import Repository
+from seasonline.sql_shapes import active_suspension_clause
 from seasonline.timeutil import age_on, parse_date
 
 
@@ -113,8 +114,7 @@ def team_squad_readiness(repo: Repository, team_id: int, *, as_of: str,
         "SELECT DISTINCT s.player_id FROM suspensions s"
         " JOIN registrations r ON r.player_id = s.player_id"
         " WHERE r.team_id = ? AND r.season_id = ? AND r.status = 'approved'"
-        " AND s.status = 'active' AND s.starts_on <= ?"
-        " AND (s.ends_on IS NULL OR s.ends_on >= ?)",
+        " AND " + active_suspension_clause("s"),
         (team_id, season_id, day.isoformat(), day.isoformat()))}
     pending = repo.store.scalar_int(
         "SELECT COUNT(*) FROM registrations WHERE team_id = ?"

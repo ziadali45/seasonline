@@ -11,7 +11,12 @@ from __future__ import annotations
 
 from seasonline.errors import InputError, RefusalError, require_reason, require_status
 from seasonline.repository import Repository, atomic
-from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN
+from seasonline.sql_shapes import (
+    CARD_POINTS_CASE,
+    FIXTURE_DIVISION_JOIN,
+    SUSPENSION_CASE_JOINS,
+    active_suspension_clause,
+)
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -170,9 +175,8 @@ def decide_appeal(
 def player_banned_on(repo: Repository, player_id: int, *, on: str) -> Row | None:
     parse_date(on, field="on")
     return repo.store.query_one(
-        "SELECT * FROM suspensions WHERE player_id = ? AND status = 'active'"
-        " AND starts_on <= ? AND (ends_on IS NULL OR ends_on >= ?)"
-        " ORDER BY starts_on LIMIT 1",
+        "SELECT * FROM suspensions WHERE player_id = ? AND "
+        + active_suspension_clause() + " ORDER BY starts_on LIMIT 1",
         (player_id, on, on),
     )
 
@@ -181,8 +185,11 @@ def refresh_suspensions(repo: Repository, *, as_of: str, actor: str, at: str) ->
     """Mark suspensions served once the player's team has played enough.
 
     Served matches are the team's played/forfeited fixtures on or after the
-    suspension start, counted set-based per suspension.  Returns how many
-    suspensions completed in this sweep.
+    suspension start, counted set-based per suspension.  A suspension
+    arising from a case tied to a fixture is scoped to that fixture's
+    division: fixtures in other competitions do not serve it.  A
+    suspension with no case fixture counts in every competition.
+    Returns how many suspensions completed in this sweep.
     """
     parse_date(as_of, field="as_of")
     completed = 0
@@ -193,16 +200,19 @@ def refresh_suspensions(repo: Repository, *, as_of: str, actor: str, at: str) ->
             "   JOIN registrations r ON r.team_id IN (f.home_team_id, f.away_team_id)"
             "   WHERE r.player_id = s.player_id AND r.status = 'approved'"
             "   AND f.status IN ('played','forfeited')"
+            "   AND (cf.division_id IS NULL OR f.division_id = cf.division_id)"
             "   AND f.scheduled_on >= s.starts_on AND f.scheduled_on <= ?) AS served"
-            " FROM suspensions s WHERE s.status = 'active'",
+            " FROM suspensions s" + SUSPENSION_CASE_JOINS
+            + " WHERE s.status = 'active'",
             (as_of,),
         )
-        for row in active:
-            served = int(row["served"] or 0)
-            repo.set_derived("suspension", int(row["id"]),
+        for suspension_row in active:
+            served = int(suspension_row["served"] or 0)
+            repo.set_derived("suspension", int(suspension_row["id"]),
                              {"matches_served": served}, at=at)
-            if served >= int(row["matches_banned"]):
-                repo.domain_transition("suspension", int(row["id"]), "served", actor, at)
+            if served >= int(suspension_row["matches_banned"]):
+                repo.domain_transition("suspension", int(suspension_row["id"]),
+                                       "served", actor, at)
                 completed += 1
     return completed
 
@@ -212,8 +222,7 @@ def card_totals(repo: Repository, *, season_id: int) -> list[Row]:
     return repo.store.query("SELECT p.id AS player_id, p.full_name,"
         " SUM(e.event_type = 'yellow-card') AS yellows,"
         " SUM(e.event_type = 'red-card') AS reds,"
-        " SUM(CASE e.event_type WHEN 'yellow-card' THEN 1 WHEN 'red-card' THEN 3"
-        "      ELSE 0 END) AS points"
+        " SUM(" + CARD_POINTS_CASE + ") AS points"
         " FROM match_events e"
         " JOIN players p ON p.id = e.player_id"
         " JOIN fixtures f ON f.id = e.fixture_id" + FIXTURE_DIVISION_JOIN +

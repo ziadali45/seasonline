@@ -200,13 +200,13 @@ def group_qualification(groups: Mapping[str, Sequence[GroupEntry]], *,
         needed = top_per_group + (1 if best_runners_up else 0)
         _refuse(len(rows) < needed, "group_too_small",
                 f"group {group_name} needs at least {needed} teams")
-        for row in rows:
-            _named(row.entry_team, f"group {group_name} team")
-            _refuse(row.entry_team in seen, "group_team_twice",
-                    f"{row.entry_team} appears in two groups")
-            seen.add(row.entry_team)
-            _refuse(min(row.points, row.goals_for, row.disciplinary_points) < 0,
-                    "group_row_negative", f"{row.entry_team} has a negative row value")
+        for entry_row in rows:
+            _named(entry_row.entry_team, f"group {group_name} team")
+            _refuse(entry_row.entry_team in seen, "group_team_twice",
+                    f"{entry_row.entry_team} appears in two groups")
+            seen.add(entry_row.entry_team)
+            _refuse(min(entry_row.points, entry_row.goals_for, entry_row.disciplinary_points) < 0,
+                    "group_row_negative", f"{entry_row.entry_team} has a negative entry_row value")
         ranked[group_name] = sorted(rows, key=_rank_key)
     qualifiers = [Qualifier(row.entry_team, group_name, rank, "group",
                             row.points, row.goal_difference)

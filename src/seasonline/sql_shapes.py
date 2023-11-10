@@ -15,6 +15,12 @@ from seasonline.errors import InputError
 FIXTURE_DIVISION_JOIN = " JOIN divisions d ON d.id = f.division_id"
 # Team alias ``t`` up to its division alias ``d``.
 TEAM_DIVISION_JOIN = " JOIN divisions d ON d.id = t.division_id"
+# Suspension alias ``s`` to its originating case fixture ``cf`` (scope).
+SUSPENSION_CASE_JOINS = (" LEFT JOIN discipline_cases c ON c.id = s.case_id"
+                         " LEFT JOIN fixtures cf ON cf.id = c.fixture_id")
+# Card-points weighting shared by standings tiebreak and card totals.
+CARD_POINTS_CASE = ("CASE e.event_type WHEN 'yellow-card' THEN 1"
+                    " WHEN 'red-card' THEN 3 ELSE 0 END")
 # Fixture alias ``f`` to both playing teams as ``h`` (home) and ``a`` (away).
 FIXTURE_TEAMS_JOIN = (" JOIN teams h ON h.id = f.home_team_id"
                       " JOIN teams a ON a.id = f.away_team_id")
