@@ -52,11 +52,11 @@ def official_eligibility(repo: Repository, *, fixture_id: int,
         repo, fixture_id=fixture_id, official_id=official_id,
         assignment_role=assignment_role,
         max_matches_per_day=max_matches_per_day)
-    _fixture, division = repo.fixture_and_division(fixture_id)
+    _fixture, official_division = repo.fixture_and_division(fixture_id)
     return {"fixture_id": fixture_id, "official_id": official_id,
             "assignment_role": assignment_role,
             "required_level": required_official_level(
-                int(division["tier"]), assignment_role),
+                int(official_division["tier"]), assignment_role),
             "eligible": not conflicts, "conflicts": conflicts}
 
 
@@ -98,22 +98,22 @@ def assignment_conflicts(
     max_matches_per_day: int = 2,
 ) -> list[str]:
     """Grade, affiliation, daily-cap, role-taken and overlap conflicts."""
-    fixture, division = repo.fixture_and_division(fixture_id)
+    assignment_fixture, assignment_division = repo.fixture_and_division(fixture_id)
     official = repo.get("official", official_id)
     conflicts: list[str] = []
-    if fixture["status"] in ("played", "forfeited", "cancelled", "abandoned"):
-        conflicts.append(f"fixture is {fixture['status']}")
-    held, overlapping = _day_load(repo, fixture, division, official_id)
+    if assignment_fixture["status"] in ("played", "forfeited", "cancelled", "abandoned"):
+        conflicts.append(f"fixture is {assignment_fixture['status']}")
+    held, overlapping = _day_load(repo, assignment_fixture, assignment_division, official_id)
     facts = OfficialFacts(
         official_id=official_id, status=str(official["status"]),
         qualification_level=int(official["qualification_level"]),
         affiliated_team_id=official.get("affiliated_team_id"),
         assignments_that_day=held.get(official_id, 0))
     for blocker in official_blockers(
-            facts, division_tier=int(division["tier"]),
+            facts, division_tier=int(assignment_division["tier"]),
             assignment_role=assignment_role,
-            home_team_id=int(fixture["home_team_id"]),
-            away_team_id=int(fixture["away_team_id"]),
+            home_team_id=int(assignment_fixture["home_team_id"]),
+            away_team_id=int(assignment_fixture["away_team_id"]),
             max_matches_per_day=max_matches_per_day):
         conflicts.append(_blocker_message(blocker, assignment_role))
     taken = repo.store.query_one(
@@ -257,7 +257,7 @@ CREW_ROLES = ("referee", "assistant-1", "assistant-2",
 def officials_plan(repo: Repository, *, fixture_id: int,
                    max_matches_per_day: int = 2,
                    limit: int = 5) -> dict[str, object]:
-    """Ranked eligible officials per crew role for one fixture.
+    """Ranked eligible officials per crew role for one officials_fixture.
 
     Every active official is judged by the same pure blockers assignment
     uses — grade floor per role, affiliation, daily cap — plus overlap
@@ -269,12 +269,12 @@ def officials_plan(repo: Repository, *, fixture_id: int,
     """
     if limit < 1:
         raise InputError("plan_limit", "limit must be at least one")
-    fixture, division = repo.fixture_and_division(fixture_id)
-    if fixture["status"] in ("played", "forfeited", "cancelled", "abandoned"):
+    officials_fixture, officials_division = repo.fixture_and_division(fixture_id)
+    if officials_fixture["status"] in ("played", "forfeited", "cancelled", "abandoned"):
         raise RefusalError("fixture_not_assignable",
-                           f"fixture is {fixture['status']}")
+                           f"officials_fixture is {officials_fixture['status']}")
     panel = repo.list_rows("official", status="active", order_by="full_name")
-    held, overlapping = _day_load(repo, fixture, division)
+    held, overlapping = _day_load(repo, officials_fixture, officials_division)
     clashing = set(overlapping)
     here = repo.store.query(
         "SELECT official_id, assignment_role FROM official_assignments"
@@ -284,7 +284,7 @@ def officials_plan(repo: Repository, *, fixture_id: int,
     assigned_here = {int(row["official_id"]) for row in here}
     roles: dict[str, object] = {}
     for role in CREW_ROLES:
-        needed = required_official_level(int(division["tier"]), role)
+        needed = required_official_level(int(officials_division["tier"]), role)
         candidates: list[dict[str, Any]] = []
         for official in panel:
             official_id = int(official["id"])
@@ -294,10 +294,10 @@ def officials_plan(repo: Repository, *, fixture_id: int,
                 affiliated_team_id=official.get("affiliated_team_id"),
                 assignments_that_day=held.get(official_id, 0))
             blockers = official_blockers(
-                facts, division_tier=int(division["tier"]),
+                facts, division_tier=int(officials_division["tier"]),
                 assignment_role=role,
-                home_team_id=int(fixture["home_team_id"]),
-                away_team_id=int(fixture["away_team_id"]),
+                home_team_id=int(officials_fixture["home_team_id"]),
+                away_team_id=int(officials_fixture["away_team_id"]),
                 max_matches_per_day=max_matches_per_day)
             if blockers or official_id in clashing or official_id in assigned_here:
                 continue
@@ -311,5 +311,5 @@ def officials_plan(repo: Repository, *, fixture_id: int,
         roles[role] = {"required_level": needed,
                        "filled": role in filled,
                        "candidates": candidates[:limit]}
-    return {"fixture_id": fixture_id, "scheduled_on": fixture["scheduled_on"],
-            "kickoff_at": fixture["kickoff_at"], "roles": roles}
+    return {"fixture_id": fixture_id, "scheduled_on": officials_fixture["scheduled_on"],
+            "kickoff_at": officials_fixture["kickoff_at"], "roles": roles}

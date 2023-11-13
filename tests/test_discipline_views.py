@@ -7,6 +7,7 @@ from seasonline.repository import Repository
 from tests.factories import (
     ACTOR,
     AT,
+    decide_case,
     make_case,
     make_division,
     make_player,
@@ -37,9 +38,8 @@ def test_suspension_scope_counts_only_case_division(repo: Repository,
         repo, offence="violent-conduct", reported_on="2026-09-06",
         actor=ACTOR, at=AT, player_id=int(player["id"]),
         team_id=int(alpha["id"]), fixture_id=int(first["id"]))
-    outcome = domain_discipline.decide_case(
-        repo, int(case["id"]), actor=ACTOR, at=AT, decided_on="2026-09-07",
-        matches_banned=2)
+    outcome = decide_case(repo, case, decided_on="2026-09-07",
+                          matches_banned=2)
     assert outcome["suspension"] is not None
     # Player also turns out in a second division (stored registration);
     # that competition's played fixture must not serve this ban.
@@ -80,9 +80,8 @@ def test_sanction_preview_repeat_escalation_and_plea(repo: Repository,
                                                      alpha: dict) -> None:
     player = make_player(repo, "Repeat Offender")
     prior = make_case(repo, player, alpha)
-    domain_discipline.decide_case(
-        repo, int(prior["id"]), actor=ACTOR, at=AT, decided_on="2026-09-08",
-        matches_banned=1, fine_cents=2500)
+    decide_case(repo, prior, decided_on="2026-09-08", matches_banned=1,
+                fine_cents=2500)
     current = make_case(repo, player, alpha, offence="violent-conduct",
                         reported_on="2026-10-03")
     preview = discipline_views.case_sanction_preview(
@@ -158,3 +157,37 @@ def test_card_accumulation_preview_apply_idempotent(repo: Repository,
         on="2026-10-05", actor=ACTOR, at=AT)
     assert (again["yellow_bans_issued"], again["yellow_bans_outstanding"],
             again["applied"]) == (1, 0, False)
+
+
+def test_appeal_window_deadline_and_late_lodge(repo: Repository,
+                                               alpha: dict) -> None:
+    from tests.factories import refused
+
+    player = make_player(repo, "Appealing Player")
+    case = make_case(repo, player, alpha, offence="violent-conduct")
+    decide_case(repo, case, decided_on="2026-09-11", matches_banned=3,
+                fine_cents=15000, points_deducted=2)
+    # Decided Friday 2026-09-11; five working days -> Friday 2026-09-18.
+    window = discipline_views.case_appeal_window(
+        repo, int(case["id"]), decided_on="2026-09-11", as_of="2026-09-18")
+    assert (window["appeal_deadline"], window["open"],
+            window["days_remaining"]) == ("2026-09-18", True, 0)
+    assert (window["points_deducted"], window["fines_at_stake_cents"],
+            len(window["active_suspensions"]),
+            window["appeal_already_open"]) == (2, 15000, 1, False)
+    closed = discipline_views.case_appeal_window(
+        repo, int(case["id"]), decided_on="2026-09-11", as_of="2026-09-19")
+    assert (closed["open"], closed["days_remaining"]) == (False, -1)
+    with refused("appeal_late", message="after deadline 2026-09-18"):
+        domain_discipline.lodge_appeal(
+            repo, int(case["id"]), lodged_on="2026-09-19",
+            grounds="new video evidence", actor=ACTOR, at=AT,
+            decided_on="2026-09-11")
+    appeal = domain_discipline.lodge_appeal(
+        repo, int(case["id"]), lodged_on="2026-09-18",
+        grounds="new video evidence", actor=ACTOR, at=AT,
+        decided_on="2026-09-11", fee_cents=1000)
+    assert appeal["status"] == "lodged"
+    reopened = discipline_views.case_appeal_window(
+        repo, int(case["id"]), decided_on="2026-09-11", as_of="2026-09-18")
+    assert reopened["appeal_already_open"] is True

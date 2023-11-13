@@ -24,10 +24,9 @@ def _case(repo: Repository, offence: str = "violent-conduct") -> tuple[dict, dic
 
 
 def _decide(repo: Repository, case: dict, **overrides: object) -> dict:
-    """Decide a case on 2026-09-10 with the shared actor/clock defaults."""
-    args: dict = {"actor": ACTOR, "at": AT, "decided_on": "2026-09-10"}
-    args.update(overrides)
-    return domain_discipline.decide_case(repo, int(case["id"]), **args)
+    from tests.factories import decide_case
+
+    return decide_case(repo, case, **overrides)
 
 
 def _banned(repo: Repository, case: dict, on: str) -> dict | None:

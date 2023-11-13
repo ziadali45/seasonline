@@ -128,6 +128,15 @@ def make_case(repo: Repository, player: dict[str, Any], team: dict[str, Any],
         player_id=int(player["id"]), team_id=int(team["id"]), **kwargs)
 
 
+def decide_case(repo: Repository, case: dict[str, Any],
+                **overrides: Any) -> dict[str, Any]:
+    """Decide a case on 2026-09-10 unless overridden, shared actor."""
+    args: dict[str, Any] = {"actor": ACTOR, "at": AT,
+                            "decided_on": "2026-09-10"}
+    args.update(overrides)
+    return domain_discipline.decide_case(repo, int(case["id"]), **args)
+
+
 def setup_ids(setup: dict[str, Any]) -> dict[str, int]:
     """Named ids of a league_setup, so tests stop re-spelling int(row["id"])."""
     return {key: int(setup[key]["id"])

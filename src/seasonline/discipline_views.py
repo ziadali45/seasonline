@@ -8,7 +8,7 @@ deadline arithmetic; these adapters feed them stored history.
 from __future__ import annotations
 
 from seasonline import discipline_tariff
-from seasonline.discipline_appeals import plea_discount
+from seasonline.discipline_appeals import appeal_deadline, plea_discount
 from seasonline.discipline_tariff import assess_cards
 from seasonline.domain_discipline import BAN_BY_OFFENCE
 from seasonline.errors import InputError
@@ -228,3 +228,44 @@ def player_card_accumulation(repo: Repository, player_id: int, *,
             "created_case_id": created_case["id"] if created_case else None,
             "created_suspension_id": (created_suspension["id"]
                                       if created_suspension else None)}
+
+
+def case_appeal_window(repo: Repository, case_id: int, *, decided_on: str,
+                       as_of: str, working_days: int = 5) -> dict[str, object]:
+    """Appeal deadline and sanctions at stake for a decided case.
+
+    The decision date is explicit because the case row does not store
+    it; the deadline counts ``working_days`` working days after it
+    (decision day excluded, weekends skipped).  ``open`` is inclusive
+    of the deadline day.  Sanctions at stake are what an upheld
+    appeal would lift or waive: active suspensions, imposed/invoiced
+    fines and the recorded points deduction.
+    """
+    appeal_case = repo.get("discipline-case", case_id)
+    decided = parse_date(decided_on, field="decided_on")
+    assessed = parse_date(as_of, field="as_of")
+    deadline = appeal_deadline(decided, working_days)
+    suspensions = repo.store.query(
+        "SELECT id AS suspension_id, matches_banned, matches_served, status"
+        " FROM suspensions WHERE case_id = ? ORDER BY id", (case_id,))
+    fines = repo.store.query(
+        "SELECT id AS fine_id, amount_cents, status FROM fines"
+        " WHERE case_id = ? ORDER BY id", (case_id,))
+    appeals = repo.store.query(
+        "SELECT id AS appeal_id, lodged_on, status, fee_cents FROM appeals"
+        " WHERE case_id = ? ORDER BY id", (case_id,))
+    return {"case_id": case_id, "offence": appeal_case["offence"],
+            "status": appeal_case["status"], "decided_on": decided_on,
+            "as_of": as_of, "working_days": working_days,
+            "appeal_deadline": deadline.isoformat(),
+            "open": assessed <= deadline,
+            "days_remaining": (deadline - assessed).days,
+            "points_deducted": appeal_case["points_deducted"],
+            "active_suspensions": [row for row in suspensions
+                                   if row["status"] == "active"],
+            "fines_at_stake_cents": sum(
+                int(row["amount_cents"]) for row in fines
+                if row["status"] in ("imposed", "invoiced")),
+            "fines": fines, "appeals": appeals,
+            "appeal_already_open": any(
+                row["status"] in ("lodged", "hearing") for row in appeals)}
