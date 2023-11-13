@@ -90,12 +90,12 @@ def test_season_outcomes_provisional_then_complete() -> None:
         assert outcomes["fixtures_remaining"] == 6
         strength = {int(team["id"]): 4 - index
                     for index, team in enumerate(setup["teams"])}
-        for fixture in fixtures:
+        for calendar_fixture in fixtures:
             domain_results.record_result(
-                repo, int(fixture["id"]),
-                home_score=strength[int(fixture["home_team_id"])],
-                away_score=strength[int(fixture["away_team_id"])],
-                recorded_on=str(fixture["scheduled_on"]), actor=ACTOR, at=AT,
+                repo, int(calendar_fixture["id"]),
+                home_score=strength[int(calendar_fixture["home_team_id"])],
+                away_score=strength[int(calendar_fixture["away_team_id"])],
+                recorded_on=str(calendar_fixture["scheduled_on"]), actor=ACTOR, at=AT,
             )
         outcomes = domain_standings.season_outcomes(
             repo, int(setup["division"]["id"]), as_of="2026-10-01"

@@ -28,13 +28,13 @@ def _advance(repo: Repository, season_id: int, as_of: str,
 
 def test_facts_count_divisions_teams_and_fixtures(
         repo: Repository, setup: dict) -> None:
-    ids = setup_ids(setup)
-    before = domain_season.season_facts(repo, ids["season"])
+    facts_count_ids = setup_ids(setup)
+    before = domain_season.season_facts(repo, facts_count_ids["season"])
     assert (before.divisions, before.short_divisions) == (1, 0)
     assert before.fixtures_total == 0
     assert before.divisions_without_fixtures == 1
     make_fixture(repo, setup)
-    after = domain_season.season_facts(repo, ids["season"])
+    after = domain_season.season_facts(repo, facts_count_ids["season"])
     assert after.fixtures_total == 1
     assert after.unsettled_fixtures == 1
     assert after.divisions_without_fixtures == 0
@@ -150,70 +150,70 @@ def test_timeline_records_phase_moves_with_actor(repo: Repository) -> None:
 
 def test_archive_blocked_by_open_case_and_unsettled_fees(
         repo: Repository, setup: dict, alpha: dict) -> None:
-    ids = setup_ids(setup)
-    repo.domain_transition("season", ids["season"], "awards", ACTOR, AT)
-    repo.domain_transition("season", ids["season"], "complete", ACTOR, AT)
+    archive_blocked_ids = setup_ids(setup)
+    repo.domain_transition("season", archive_blocked_ids["season"], "awards", ACTOR, AT)
+    repo.domain_transition("season", archive_blocked_ids["season"], "complete", ACTOR, AT)
     case = repo.create("discipline-case", {
         "team_id": int(alpha["id"]), "offence": "crowd-trouble",
         "reported_on": "2027-05-20"}, actor=ACTOR, at=AT, status="reported")
     invoice = repo.create("invoice", {
-        "season_id": ids["season"], "team_id": int(alpha["id"]),
+        "season_id": archive_blocked_ids["season"], "team_id": int(alpha["id"]),
         "issued_on": "2027-05-01", "due_on": "2027-05-31",
         "description": "Final levy"}, actor=ACTOR, at=AT, status="issued")
     repo.set_derived("invoice", int(invoice["id"]),
                      {"balance_cents": 12500, "total_cents": 12500}, at=AT)
     with refused("season_phase_blocked",
                  message="open_discipline_cases:1; unsettled_fees_cents:12500"):
-        domain_season.archive_season(repo, ids["season"], as_of="2027-06-01",
+        domain_season.archive_season(repo, archive_blocked_ids["season"], as_of="2027-06-01",
                                      actor=ACTOR, at=AT)
     repo.domain_transition("discipline-case", int(case["id"]), "dismissed",
                            ACTOR, AT, reason="no case to answer")
     repo.set_derived("invoice", int(invoice["id"]),
                      {"balance_cents": 0, "paid_cents": 12500}, at=AT)
     archived = domain_season.archive_season(
-        repo, ids["season"], as_of="2027-06-02", actor=ACTOR, at=AT)
+        repo, archive_blocked_ids["season"], as_of="2027-06-02", actor=ACTOR, at=AT)
     assert archived["phase"] == "archive"
-    assert repo.get("season", ids["season"])["status"] == "archived"
+    assert repo.get("season", archive_blocked_ids["season"])["status"] == "archived"
 
 
 def test_full_walk_playoffs_awards_complete_archive(
         repo: Repository, setup: dict, fixture: dict, alpha: dict) -> None:
-    ids = setup_ids(setup)
+    full_walk_ids = setup_ids(setup)
     bracket = domain_playoffs.create_bracket(
-        repo, division_id=ids["division"], name="Cup", seeds=2,
+        repo, division_id=full_walk_ids["division"], name="Cup", seeds=2,
         actor=ACTOR, at=AT)
     with refused("season_phase_blocked", message="unsettled_fixtures:1"):
-        _advance(repo, ids["season"], "2027-05-01", target="playoffs")
+        _advance(repo, full_walk_ids["season"], "2027-05-01", target="playoffs")
     domain_results.record_result(
         repo, int(fixture["id"]), home_score=2, away_score=0,
         recorded_on="2026-09-05", actor=ACTOR, at=AT)
-    playoffs = _advance(repo, ids["season"], "2027-05-01")
+    playoffs = _advance(repo, full_walk_ids["season"], "2027-05-01")
     assert playoffs["phase"] == "playoffs"
     with refused("season_phase_blocked", message="open_brackets:1"):
-        _advance(repo, ids["season"], "2027-05-10", target="awards")
+        _advance(repo, full_walk_ids["season"], "2027-05-10", target="awards")
     repo.domain_transition("playoff-bracket", int(bracket["id"]), "complete",
                            ACTOR, AT)
-    award = repo.create("award", {"season_id": ids["season"],
+    award = repo.create("award", {"season_id": full_walk_ids["season"],
                                   "name": "Player of the season"},
                         actor=ACTOR, at=AT, status="nominated")
-    awards = _advance(repo, ids["season"], "2027-05-20")
+    awards = _advance(repo, full_walk_ids["season"], "2027-05-20")
     assert awards["phase"] == "awards"
     with refused("season_phase_blocked", message="undecided_awards:1"):
-        _advance(repo, ids["season"], "2027-05-25", target="complete")
+        _advance(repo, full_walk_ids["season"], "2027-05-25", target="complete")
     repo.domain_transition("award", int(award["id"]), "awarded", ACTOR, AT)
-    complete = _advance(repo, ids["season"], "2027-05-25")
+    complete = _advance(repo, full_walk_ids["season"], "2027-05-25")
     assert complete["phase"] == "complete"
     archived = domain_season.archive_season(
-        repo, ids["season"], as_of="2027-06-01", actor=ACTOR, at=AT)
+        repo, full_walk_ids["season"], as_of="2027-06-01", actor=ACTOR, at=AT)
     assert archived["phase"] == "archive"
 
 
 def test_result_recording_requires_play_phase(
         repo: Repository, setup: dict, fixture: dict) -> None:
-    ids = setup_ids(setup)
+    result_recording_ids = setup_ids(setup)
     with repo.store.transaction():
         repo.store.execute("UPDATE seasons SET status = 'fixtures' WHERE id = ?",
-                           (ids["season"],))
+                           (result_recording_ids["season"],))
     with refused("season_phase_gate",
                  message="season is in fixtures; this needs play or playoffs"):
         domain_results.record_result(
@@ -226,7 +226,7 @@ def test_result_recording_requires_play_phase(
             recorded_on="2026-09-05", actor=ACTOR, at=AT, reason="no-show")
     with repo.store.transaction():
         repo.store.execute("UPDATE seasons SET status = 'active' WHERE id = ?",
-                           (ids["season"],))
+                           (result_recording_ids["season"],))
     result = domain_results.record_result(
         repo, int(fixture["id"]), home_score=1, away_score=0,
         recorded_on="2026-09-05", actor=ACTOR, at=AT)
@@ -235,8 +235,8 @@ def test_result_recording_requires_play_phase(
 
 def test_phase_view_reports_every_fact(repo: Repository, setup: dict,
                                        fixture: dict) -> None:
-    ids = setup_ids(setup)
-    view = domain_season.season_phase(repo, ids["season"], as_of="2026-09-06")
+    phase_view_ids = setup_ids(setup)
+    view = domain_season.season_phase(repo, phase_view_ids["season"], as_of="2026-09-06")
     assert view["season"] == setup["season"]["name"]
     assert view["status"] == "active"
     assert view["next_phase"] == "playoffs"

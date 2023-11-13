@@ -101,10 +101,10 @@ class SlotAssessment:
 def unique_fixtures(fixtures: Sequence[FixtureCandidate]) -> None:
     """Refuse duplicate fixture ids, which would corrupt every report."""
     seen: set[int] = set()
-    for fixture in fixtures:
-        _plan_check(fixture.fixture_id not in seen, "plan_duplicate_fixture",
-               f"fixture {fixture.fixture_id} repeated")
-        seen.add(fixture.fixture_id)
+    for planned_fixture in fixtures:
+        _plan_check(planned_fixture.fixture_id not in seen, "plan_duplicate_fixture",
+               f"planned_fixture {planned_fixture.fixture_id} repeated")
+        seen.add(planned_fixture.fixture_id)
 
 
 def distance_between(distances: DistanceMap, origin: int, target: int) -> int | None:

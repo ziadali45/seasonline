@@ -74,14 +74,14 @@ def booking_conflicts(
         " ORDER BY f.kickoff_at",
         (venue_id, pitch, booked_on),
     )
-    for fixture in fixtures:
+    for booked_fixture in fixtures:
         kickoff, fixture_end = occupancy_window(
-            str(fixture["kickoff_at"]), int(fixture["match_minutes"]),
-            int(fixture["turnaround_minutes"]))
+            str(booked_fixture["kickoff_at"]), int(booked_fixture["match_minutes"]),
+            int(booked_fixture["turnaround_minutes"]))
         if overlaps(start, end, kickoff, fixture_end):
             conflicts.append(
-                f"pitch {pitch} hosts {fixture['home_team']} v"
-                f" {fixture['away_team']} at {fixture['kickoff_at']}"
+                f"pitch {pitch} hosts {booked_fixture['home_team']} v"
+                f" {booked_fixture['away_team']} at {booked_fixture['kickoff_at']}"
             )
     return conflicts
 

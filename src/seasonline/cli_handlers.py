@@ -297,6 +297,8 @@ HANDLERS: dict[str, Handler] = {
                                     discipline_views.player_suspension_scope),
     "case_sanction_preview": bind("case_sanction_preview",
                                   discipline_views.case_sanction_preview),
+    "player_card_accumulation": bind("player_card_accumulation",
+                                     discipline_views.player_card_accumulation),
     "report_run": _report_run,
     "report_list": _report_list,
     "export": _export,
