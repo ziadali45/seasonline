@@ -27,10 +27,11 @@ def _played_division(repo: Repository) -> dict:
     fixtures = round_robin(repo, setup)
     strength = {int(team["id"]): 4 - index
                 for index, team in enumerate(setup["teams"])}
-    for fixture in fixtures:
-        home = strength[int(fixture["home_team_id"])]
-        away = strength[int(fixture["away_team_id"])]
-        record_result(repo, fixture, home, away, recorded_on=str(fixture["scheduled_on"]))
+    for playoff_fixture in fixtures:
+        home = strength[int(playoff_fixture["home_team_id"])]
+        away = strength[int(playoff_fixture["away_team_id"])]
+        record_result(repo, playoff_fixture, home, away,
+                      recorded_on=str(playoff_fixture["scheduled_on"]))
     return setup
 
 

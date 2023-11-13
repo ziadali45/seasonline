@@ -156,8 +156,8 @@ def test_generate_double_round_robin(repo: Repository, setup4: dict) -> None:
     assert len(fixtures) == 12
     assert {f["round_number"] for f in fixtures} == {1, 2, 3, 4, 5, 6}
     meetings: dict[frozenset, int] = {}
-    for fixture in fixtures:
-        pair = frozenset((fixture["home_team_id"], fixture["away_team_id"]))
+    for scheduled_fixture in fixtures:
+        pair = frozenset((scheduled_fixture["home_team_id"], scheduled_fixture["away_team_id"]))
         meetings[pair] = meetings.get(pair, 0) + 1
     assert set(meetings.values()) == {2}
     homes = {(f["home_team_id"], f["away_team_id"]) for f in fixtures}
@@ -187,22 +187,22 @@ def test_venue_blackout_and_opening_window_block_fixture(
         repo: Repository, setup: dict, alpha: dict, beta: dict) -> None:
     from seasonline import domain_bookings
 
-    ids = setup_ids(setup)
+    venue_blackout_ids = setup_ids(setup)
     booking = domain_bookings.request_booking(
-        repo, venue_id=ids["venue"], booked_on="2026-09-12",
+        repo, venue_id=venue_blackout_ids["venue"], booked_on="2026-09-12",
         starts_at="14:00", ends_at="18:00", actor=ACTOR, at=AT, pitch=1,
         purpose="school fair")
     domain_bookings.confirm_booking(repo, int(booking["id"]), actor=ACTOR, at=AT)
     conflicts = domain_scheduling.fixture_conflicts(
-        repo, division_id=ids["division"], home_team_id=int(alpha["id"]),
-        away_team_id=int(beta["id"]), venue_id=ids["venue"], pitch=1,
+        repo, division_id=venue_blackout_ids["division"], home_team_id=int(alpha["id"]),
+        away_team_id=int(beta["id"]), venue_id=venue_blackout_ids["venue"], pitch=1,
         scheduled_on="2026-09-12", kickoff_at="15:00")
     assert conflicts == ["venue_blackout:school fair:840-1080"]
-    repo.update("venue", ids["venue"], {"opens_at": "16:00", "closes_at": "16:30"},
+    repo.update("venue", venue_blackout_ids["venue"], {"opens_at": "16:00", "closes_at": "16:30"},
                 actor=ACTOR, at=AT)
     early = domain_scheduling.fixture_conflicts(
-        repo, division_id=ids["division"], home_team_id=int(alpha["id"]),
-        away_team_id=int(beta["id"]), venue_id=ids["venue"], pitch=2,
+        repo, division_id=venue_blackout_ids["division"], home_team_id=int(alpha["id"]),
+        away_team_id=int(beta["id"]), venue_id=venue_blackout_ids["venue"], pitch=2,
         scheduled_on="2026-09-19", kickoff_at="15:00")
     assert early == ["kickoff before venue opens 16:00",
                      "window ends after venue closes 16:30"]
@@ -210,22 +210,22 @@ def test_venue_blackout_and_opening_window_block_fixture(
 
 def test_double_header_and_rest_hours_gate(repo: Repository, setup: dict,
                                            fixture: dict) -> None:
-    ids = setup_ids(setup)
+    double_header_ids = setup_ids(setup)
     alpha_id, beta_id = team_ids(setup)
     same_day = domain_scheduling.fixture_conflicts(
-        repo, division_id=ids["division"], home_team_id=beta_id,
-        away_team_id=alpha_id, venue_id=ids["venue"], pitch=2,
+        repo, division_id=double_header_ids["division"], home_team_id=beta_id,
+        away_team_id=alpha_id, venue_id=double_header_ids["venue"], pitch=2,
         scheduled_on="2026-09-05", kickoff_at="20:00")
     assert any("double_header" in conflict for conflict in same_day)
     allowed = domain_scheduling.fixture_conflicts(
-        repo, division_id=ids["division"], home_team_id=beta_id,
-        away_team_id=alpha_id, venue_id=ids["venue"], pitch=2,
+        repo, division_id=double_header_ids["division"], home_team_id=beta_id,
+        away_team_id=alpha_id, venue_id=double_header_ids["venue"], pitch=2,
         scheduled_on="2026-09-05", kickoff_at="20:00",
         allow_double_header=True)
     assert allowed == []
     rested = domain_scheduling.fixture_conflicts(
-        repo, division_id=ids["division"], home_team_id=beta_id,
-        away_team_id=alpha_id, venue_id=ids["venue"], pitch=1,
+        repo, division_id=double_header_ids["division"], home_team_id=beta_id,
+        away_team_id=alpha_id, venue_id=double_header_ids["venue"], pitch=1,
         scheduled_on="2026-09-08", kickoff_at="15:00", min_rest_hours=96)
     assert any("rest_shortfall_hours" in conflict for conflict in rested)
 

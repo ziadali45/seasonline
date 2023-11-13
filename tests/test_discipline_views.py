@@ -110,3 +110,51 @@ def test_sanction_preview_unmapped_offence(repo: Repository, alpha: dict) -> Non
             preview["domain_default_ban"], preview["base_tariff"],
             preview["escalated"], preview["plea"]) == (
         False, None, 1, None, None, None)
+
+
+def test_card_accumulation_preview_apply_idempotent(repo: Repository,
+                                                    setup: dict, alpha: dict,
+                                                    beta: dict) -> None:
+    from seasonline import domain_results
+    from seasonline.errors import InputError
+    from tests.factories import refused
+
+    player = make_player(repo, "Card Magnet")
+    register_approved(repo, int(player["id"]), int(alpha["id"]))
+    season_id = int(setup["season"]["id"])
+    for index, on in enumerate(
+            ("2026-09-05", "2026-09-12", "2026-09-19", "2026-09-26")):
+        fixture_row = _fixture(repo, setup, int(setup["division"]["id"]),
+                               int(alpha["id"]), int(beta["id"]), on, index + 1)
+        domain_results.record_event(
+            repo, int(fixture_row["id"]), team_id=int(alpha["id"]),
+            event_type="yellow-card", minute=30 + index, actor=ACTOR, at=AT,
+            player_id=int(player["id"]))
+    preview = discipline_views.player_card_accumulation(
+        repo, int(player["id"]), season_id=season_id)
+    assert (preview["yellows"], preview["yellow_bans_outstanding"],
+            preview["cards_to_next_ban"], preview["applied"]) == (4, 0, 1, False)
+    fifth = _fixture(repo, setup, int(setup["division"]["id"]),
+                     int(beta["id"]), int(alpha["id"]), "2026-10-03", 5)
+    domain_results.record_event(
+        repo, int(fifth["id"]), team_id=int(alpha["id"]),
+        event_type="yellow-card", minute=44, actor=ACTOR, at=AT,
+        player_id=int(player["id"]))
+    with refused("accumulation_date_required", InputError):
+        discipline_views.player_card_accumulation(
+            repo, int(player["id"]), season_id=season_id, apply=True,
+            actor=ACTOR, at=AT)
+    applied = discipline_views.player_card_accumulation(
+        repo, int(player["id"]), season_id=season_id, apply=True,
+        on="2026-10-04", actor=ACTOR, at=AT)
+    assert (applied["yellows"], applied["yellow_bans_earned"],
+            applied["yellow_bans_outstanding"], applied["fine_cents"],
+            applied["applied"]) == (5, 1, 1, 2500, True)
+    suspension = repo.get("suspension", int(applied["created_suspension_id"]))
+    assert (suspension["matches_banned"], suspension["starts_on"],
+            suspension["status"]) == (1, "2026-10-04", "active")
+    again = discipline_views.player_card_accumulation(
+        repo, int(player["id"]), season_id=season_id, apply=True,
+        on="2026-10-05", actor=ACTOR, at=AT)
+    assert (again["yellow_bans_issued"], again["yellow_bans_outstanding"],
+            again["applied"]) == (1, 0, False)
