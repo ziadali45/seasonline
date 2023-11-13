@@ -9,6 +9,7 @@ An upheld appeal lifts the suspension and waives the fine.
 
 from __future__ import annotations
 
+from seasonline.discipline_appeals import appeal_deadline
 from seasonline.errors import InputError, RefusalError, require_reason, require_status
 from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import (
@@ -120,8 +121,16 @@ def dismiss_case(repo: Repository, case_id: int, *, actor: str, at: str, reason:
 @atomic("lodge_appeal")
 def lodge_appeal(
     repo: Repository, case_id: int, *, lodged_on: str, grounds: str,
-    actor: str, at: str, fee_cents: int = 0, ) -> Row:
-    parse_date(lodged_on, field="lodged_on")
+    actor: str, at: str, fee_cents: int = 0,
+    decided_on: str | None = None, working_days: int = 5, ) -> Row:
+    lodged = parse_date(lodged_on, field="lodged_on")
+    if decided_on is not None:
+        deadline = appeal_deadline(
+            parse_date(decided_on, field="decided_on"), working_days)
+        if lodged > deadline:
+            raise RefusalError(
+                "appeal_late",
+                f"appeal lodged {lodged_on} after deadline {deadline}")
     require_reason(grounds, code="grounds_required")
     appealed_case = repo.get("discipline-case", case_id)
     require_status(appealed_case, ("decided",), "appeal_needs_decision", "case")

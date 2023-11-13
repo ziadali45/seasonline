@@ -50,13 +50,13 @@ def test_schedule_fixture_happy_path(repo: Repository, setup: dict, fixture: dic
 def test_venue_and_team_overlap_conflicts(repo: Repository, setup4: dict) -> None:
     make_fixture(repo, setup4)
     gamma, delta = setup4["teams"][2], setup4["teams"][3]
-    conflicts = domain_scheduling.fixture_conflicts(
+    venue_and_conflicts = domain_scheduling.fixture_conflicts(
         repo, division_id=int(setup4["division"]["id"]),
         home_team_id=int(gamma["id"]), away_team_id=int(delta["id"]),
         venue_id=int(setup4["venue"]["id"]), pitch=1,
         scheduled_on="2026-09-05", kickoff_at="15:30",
     )
-    assert any("venue pitch 1" in conflict for conflict in conflicts)
+    assert any("venue pitch 1" in conflict for conflict in venue_and_conflicts)
     # Same time, other pitch: clear.
     assert domain_scheduling.fixture_conflicts( repo, division_id=int(setup4["division"]["id"]),
         home_team_id=int(gamma["id"]), away_team_id=int(delta["id"]),
@@ -64,13 +64,13 @@ def test_venue_and_team_overlap_conflicts(repo: Repository, setup4: dict) -> Non
         scheduled_on="2026-09-05", kickoff_at="15:30",
     ) == []
     # Alpha again at an overlapping time on a free pitch: team clash.
-    conflicts = domain_scheduling.fixture_conflicts(
+    venue_and_conflicts = domain_scheduling.fixture_conflicts(
         repo, division_id=int(setup4["division"]["id"]),
         home_team_id=int(setup4["teams"][0]["id"]), away_team_id=int(gamma["id"]),
         venue_id=int(setup4["venue"]["id"]), pitch=2,
         scheduled_on="2026-09-05", kickoff_at="16:00",
     )
-    assert any("Alpha already plays" in conflict for conflict in conflicts)
+    assert any("Alpha already plays" in conflict for conflict in venue_and_conflicts)
 
 
 def test_rest_days_rule(repo: Repository, setup3: dict) -> None:
@@ -144,11 +144,12 @@ def test_cancel_fixture_requires_reason_and_state(repo: Repository, setup: dict,
 
 
 def test_self_play_and_cross_division_conflicts(repo: Repository, setup: dict, alpha: dict) -> None:
-    conflicts = domain_scheduling.fixture_conflicts( repo, division_id=int(setup["division"]["id"]),
+    self_play_conflicts = domain_scheduling.fixture_conflicts(
+        repo, division_id=int(setup["division"]["id"]),
         home_team_id=int(alpha["id"]), away_team_id=int(alpha["id"]),
         venue_id=None, pitch=1, scheduled_on="2026-09-05", kickoff_at="15:00",
     )
-    assert "a team cannot play itself" in conflicts
+    assert "a team cannot play itself" in self_play_conflicts
 
 
 def test_generate_double_round_robin(repo: Repository, setup4: dict) -> None:
@@ -193,11 +194,11 @@ def test_venue_blackout_and_opening_window_block_fixture(
         starts_at="14:00", ends_at="18:00", actor=ACTOR, at=AT, pitch=1,
         purpose="school fair")
     domain_bookings.confirm_booking(repo, int(booking["id"]), actor=ACTOR, at=AT)
-    conflicts = domain_scheduling.fixture_conflicts(
+    venue_blackout_conflicts = domain_scheduling.fixture_conflicts(
         repo, division_id=venue_blackout_ids["division"], home_team_id=int(alpha["id"]),
         away_team_id=int(beta["id"]), venue_id=venue_blackout_ids["venue"], pitch=1,
         scheduled_on="2026-09-12", kickoff_at="15:00")
-    assert conflicts == ["venue_blackout:school fair:840-1080"]
+    assert venue_blackout_conflicts == ["venue_blackout:school fair:840-1080"]
     repo.update("venue", venue_blackout_ids["venue"], {"opens_at": "16:00", "closes_at": "16:30"},
                 actor=ACTOR, at=AT)
     early = domain_scheduling.fixture_conflicts(
