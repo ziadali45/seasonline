@@ -2,16 +2,23 @@
 
 from __future__ import annotations
 
-from seasonline import discipline_views, domain_discipline, domain_scheduling
+from seasonline import (
+    discipline_process,
+    discipline_views,
+    domain_discipline,
+    domain_scheduling,
+)
 from seasonline.repository import Repository
 from tests.factories import (
     ACTOR,
     AT,
     decide_case,
+    division_id,
     make_case,
     make_division,
     make_player,
     make_team,
+    record_event,
     record_result,
     register_approved,
 )
@@ -31,7 +38,7 @@ def test_suspension_scope_counts_only_case_division(repo: Repository,
                                                     beta: dict) -> None:
     player = make_player(repo, "Scoped Player")
     register_approved(repo, int(player["id"]), int(alpha["id"]))
-    first = _fixture(repo, setup, int(setup["division"]["id"]),
+    first = _fixture(repo, setup, division_id(setup),
                      int(alpha["id"]), int(beta["id"]), "2026-09-05", 1)
     record_result(repo, first, 1, 0)
     case = domain_discipline.report_case(
@@ -55,7 +62,7 @@ def test_suspension_scope_counts_only_case_division(repo: Repository,
                        int(gamma["id"]), int(delta["id"]), "2026-09-12", 1,
                        pitch=2)
     record_result(repo, reserve, 2, 0, recorded_on="2026-09-12")
-    league = _fixture(repo, setup, int(setup["division"]["id"]),
+    league = _fixture(repo, setup, division_id(setup),
                       int(beta["id"]), int(alpha["id"]), "2026-09-19", 2)
     record_result(repo, league, 0, 1, recorded_on="2026-09-19")
     view = discipline_views.player_suspension_scope(
@@ -114,7 +121,6 @@ def test_sanction_preview_unmapped_offence(repo: Repository, alpha: dict) -> Non
 def test_card_accumulation_preview_apply_idempotent(repo: Repository,
                                                     setup: dict, alpha: dict,
                                                     beta: dict) -> None:
-    from seasonline import domain_results
     from seasonline.errors import InputError
     from tests.factories import refused
 
@@ -123,22 +129,17 @@ def test_card_accumulation_preview_apply_idempotent(repo: Repository,
     season_id = int(setup["season"]["id"])
     for index, on in enumerate(
             ("2026-09-05", "2026-09-12", "2026-09-19", "2026-09-26")):
-        fixture_row = _fixture(repo, setup, int(setup["division"]["id"]),
+        fixture_row = _fixture(repo, setup, division_id(setup),
                                int(alpha["id"]), int(beta["id"]), on, index + 1)
-        domain_results.record_event(
-            repo, int(fixture_row["id"]), team_id=int(alpha["id"]),
-            event_type="yellow-card", minute=30 + index, actor=ACTOR, at=AT,
-            player_id=int(player["id"]))
+        record_event(repo, fixture_row, alpha, "yellow-card",
+                     30 + index, player)
     preview = discipline_views.player_card_accumulation(
         repo, int(player["id"]), season_id=season_id)
     assert (preview["yellows"], preview["yellow_bans_outstanding"],
             preview["cards_to_next_ban"], preview["applied"]) == (4, 0, 1, False)
-    fifth = _fixture(repo, setup, int(setup["division"]["id"]),
+    fifth = _fixture(repo, setup, division_id(setup),
                      int(beta["id"]), int(alpha["id"]), "2026-10-03", 5)
-    domain_results.record_event(
-        repo, int(fifth["id"]), team_id=int(alpha["id"]),
-        event_type="yellow-card", minute=44, actor=ACTOR, at=AT,
-        player_id=int(player["id"]))
+    record_event(repo, fifth, alpha, "yellow-card", 44, player)
     with refused("accumulation_date_required", InputError):
         discipline_views.player_card_accumulation(
             repo, int(player["id"]), season_id=season_id, apply=True,
@@ -168,14 +169,14 @@ def test_appeal_window_deadline_and_late_lodge(repo: Repository,
     decide_case(repo, case, decided_on="2026-09-11", matches_banned=3,
                 fine_cents=15000, points_deducted=2)
     # Decided Friday 2026-09-11; five working days -> Friday 2026-09-18.
-    window = discipline_views.case_appeal_window(
+    window = discipline_process.case_appeal_window(
         repo, int(case["id"]), decided_on="2026-09-11", as_of="2026-09-18")
     assert (window["appeal_deadline"], window["open"],
             window["days_remaining"]) == ("2026-09-18", True, 0)
     assert (window["points_deducted"], window["fines_at_stake_cents"],
             len(window["active_suspensions"]),
             window["appeal_already_open"]) == (2, 15000, 1, False)
-    closed = discipline_views.case_appeal_window(
+    closed = discipline_process.case_appeal_window(
         repo, int(case["id"]), decided_on="2026-09-11", as_of="2026-09-19")
     assert (closed["open"], closed["days_remaining"]) == (False, -1)
     with refused("appeal_late", message="after deadline 2026-09-18"):
@@ -188,6 +189,40 @@ def test_appeal_window_deadline_and_late_lodge(repo: Repository,
         grounds="new video evidence", actor=ACTOR, at=AT,
         decided_on="2026-09-11", fee_cents=1000)
     assert appeal["status"] == "lodged"
-    reopened = discipline_views.case_appeal_window(
+    reopened = discipline_process.case_appeal_window(
         repo, int(case["id"]), decided_on="2026-09-11", as_of="2026-09-18")
     assert reopened["appeal_already_open"] is True
+
+
+def test_hearing_board_notice_conflicts_and_charge_refusal(repo: Repository,
+                                                           alpha: dict,
+                                                           beta: dict) -> None:
+    from tests.factories import refused
+
+    hearing_player = make_player(repo, "Hearing Player")
+    first_case = make_case(repo, hearing_player, alpha, offence="dissent",
+                      reported_on="2026-09-01")
+    domain_discipline.charge_case(
+        repo, int(first_case["id"]), actor=ACTOR, at=AT, hearing_on="2026-09-10")
+    second_case = make_case(repo, hearing_player, alpha, offence="abusive-language",
+                       reported_on="2026-09-08")
+    with refused("hearing_conflict", message="already has a hearing"):
+        domain_discipline.charge_case(
+            repo, int(second_case["id"]), actor=ACTOR, at=AT,
+            hearing_on="2026-09-10")
+    domain_discipline.charge_case(
+        repo, int(second_case["id"]), actor=ACTOR, at=AT, hearing_on="2026-09-11")
+    other_player = make_player(repo, "Short Notice")
+    third_case = make_case(repo, other_player, beta, offence="spitting",
+                      reported_on="2026-09-08")
+    domain_discipline.charge_case(
+        repo, int(third_case["id"]), actor=ACTOR, at=AT, hearing_on="2026-09-10")
+    board = discipline_process.case_hearing_board(repo, on="2026-09-10")
+    assert (board["hearing_count"], board["ready_count"],
+            board["conflicted_subjects"]) == (2, 1, [])
+    by_offence = {row["offence"]: row for row in board["hearings"]}
+    assert (by_offence["dissent"]["notice_days"],
+            by_offence["dissent"]["ready"]) == (9, True)
+    assert by_offence["spitting"]["issues"] == ["notice_short:2<7"]
+    empty = discipline_process.case_hearing_board(repo, on="2026-09-12")
+    assert (empty["hearing_count"], empty["hearings"]) == (0, [])

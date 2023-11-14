@@ -257,7 +257,7 @@ CREW_ROLES = ("referee", "assistant-1", "assistant-2",
 def officials_plan(repo: Repository, *, fixture_id: int,
                    max_matches_per_day: int = 2,
                    limit: int = 5) -> dict[str, object]:
-    """Ranked eligible officials per crew role for one officials_fixture.
+    """Ranked eligible officials per crew role for one fixture.
 
     Every active official is judged by the same pure blockers assignment
     uses — grade floor per role, affiliation, daily cap — plus overlap

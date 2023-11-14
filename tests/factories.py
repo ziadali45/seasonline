@@ -137,6 +137,11 @@ def decide_case(repo: Repository, case: dict[str, Any],
     return domain_discipline.decide_case(repo, int(case["id"]), **args)
 
 
+def division_id(setup: dict[str, Any]) -> int:
+    """The setup division's id, spelled once for view tests."""
+    return int(setup["division"]["id"])
+
+
 def setup_ids(setup: dict[str, Any]) -> dict[str, int]:
     """Named ids of a league_setup, so tests stop re-spelling int(row["id"])."""
     return {key: int(setup[key]["id"])
@@ -235,6 +240,16 @@ def record_result(repo: Repository, fixture: dict[str, Any], home_score: int,
         repo, int(fixture["id"]), home_score=home_score,
         away_score=away_score, recorded_on=recorded_on, actor=ACTOR, at=AT,
         **overrides)
+
+
+def record_event(repo: Repository, fixture: dict[str, Any],
+                 team: dict[str, Any], event_type: str, minute: int,
+                 player: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Record a match event with the shared actor/clock."""
+    return domain_results.record_event(
+        repo, int(fixture["id"]), team_id=int(team["id"]),
+        event_type=event_type, minute=minute, actor=ACTOR, at=AT,
+        player_id=int(player["id"]) if player is not None else None)
 
 
 def eligibility_reasons(repo: Repository, player: dict[str, Any],

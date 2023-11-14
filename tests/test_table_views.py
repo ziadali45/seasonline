@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from seasonline import domain_scheduling, table_audit, table_views
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, record_result, refused
+from tests.factories import ACTOR, AT, division_id, record_result, refused
 
 
 def _play(repo: Repository, setup: dict, home: int, away: int,
           home_score: int, away_score: int, on: str, round_number: int) -> None:
     fixture = domain_scheduling.schedule_fixture(
-        repo, division_id=int(setup["division"]["id"]),
+        repo, division_id=division_id(setup),
         home_team_id=int(setup["teams"][home]["id"]),
         away_team_id=int(setup["teams"][away]["id"]),
         round_number=round_number, scheduled_on=on, kickoff_at="15:00",
@@ -30,7 +30,7 @@ def test_tied_groups_three_way_mini_table(repo: Repository, setup4: dict) -> Non
     _play(repo, setup4, 1, 3, 5, 0, "2026-10-03", 5)
     _play(repo, setup4, 2, 3, 1, 0, "2026-10-10", 6)
     view = table_views.division_tied_groups(
-        repo, int(setup4["division"]["id"]), as_of="2026-10-31")
+        repo, division_id(setup4), as_of="2026-10-31")
     assert view["tied_group_count"] == 1
     group = view["groups"][0]
     assert (group["points"], group["teams"], group["positions"],
@@ -51,8 +51,8 @@ def test_tied_groups_none_when_points_differ(repo: Repository, setup: dict,
                                              fixture: dict) -> None:
     record_result(repo, fixture, 3, 1)
     view = table_views.division_tied_groups(
-        repo, int(setup["division"]["id"]), as_of="2026-09-30")
-    assert view == {"division_id": int(setup["division"]["id"]),
+        repo, division_id(setup), as_of="2026-09-30")
+    assert view == {"division_id": division_id(setup),
                     "division": "Premier", "as_of": "2026-09-30",
                     "tied_group_count": 0, "groups": []}
     with refused("not_found", message="division 999"):
@@ -99,7 +99,7 @@ def test_table_audit_deductions_forfeit_and_void(repo: Repository,
     _play(repo, setup4, 0, 1, 2, 0, "2026-09-05", 1)
     # Beta forfeits away at Gamma: season forfeit score 0-3 flipped.
     forfeit_fixture = domain_scheduling.schedule_fixture(
-        repo, division_id=int(setup4["division"]["id"]),
+        repo, division_id=division_id(setup4),
         home_team_id=int(setup4["teams"][2]["id"]),
         away_team_id=int(setup4["teams"][1]["id"]), round_number=2,
         scheduled_on="2026-09-12", kickoff_at="15:00", actor=ACTOR, at=AT,
@@ -110,7 +110,7 @@ def test_table_audit_deductions_forfeit_and_void(repo: Repository,
         recorded_on="2026-09-12", actor=ACTOR, at=AT, reason="no transport")
     # A voided Delta result is excluded and listed.
     void_fixture = domain_scheduling.schedule_fixture(
-        repo, division_id=int(setup4["division"]["id"]),
+        repo, division_id=division_id(setup4),
         home_team_id=int(setup4["teams"][3]["id"]),
         away_team_id=int(setup4["teams"][0]["id"]), round_number=3,
         scheduled_on="2026-09-19", kickoff_at="15:00", actor=ACTOR, at=AT,
@@ -131,7 +131,7 @@ def test_table_audit_deductions_forfeit_and_void(repo: Repository,
                 repo, int(case["id"]), lodged_on="2026-09-22",
                 grounds="player was registered", actor=ACTOR, at=AT)
     audit = table_audit.division_table_audit(
-        repo, int(setup4["division"]["id"]), as_of="2026-09-30")
+        repo, division_id(setup4), as_of="2026-09-30")
     assert [(item["team"], item["points_deducted"], item["status"],
              item["counts_toward_table"]) for item in audit["deductions"]] == [
         ("Alpha", 2, "decided", True), ("Gamma", 3, "appealed", False)]
