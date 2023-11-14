@@ -10,6 +10,7 @@ from seasonline.repository import Repository
 from tests.factories import (
     ACTOR,
     AT,
+    division_id,
     make_player,
     make_suspension,
     refused,
@@ -113,7 +114,7 @@ def test_waitlist_order_and_offer_cannot_skip_queue(repo: Repository,
     first = join("First Town", "2026-08-01")
     third = join("Third Town", "2026-08-05")
     view = eligibility_audit.division_waitlist_order(
-        repo, int(setup["division"]["id"]), as_of="2026-08-20",
+        repo, division_id(setup), as_of="2026-08-20",
         division_capacity=4)
     assert [(row["position"], row["team_name"], row["days_waiting"])
             for row in view["waiting"]] == [
@@ -128,7 +129,7 @@ def test_waitlist_order_and_offer_cannot_skip_queue(repo: Repository,
         repo, int(first["id"]), offered_on="2026-08-20", actor=ACTOR, at=AT,
         offer_days=7)
     after = eligibility_audit.division_waitlist_order(
-        repo, int(setup["division"]["id"]), as_of="2026-08-28")
+        repo, division_id(setup), as_of="2026-08-28")
     assert after["next_to_offer"] == second["id"]
     assert [(row["team_name"], row["offer_expires_on"],
              row["offer_expired_at_as_of"]) for row in after["offered"]] == [
@@ -171,7 +172,6 @@ def test_squad_readiness_counts_suspended_and_shortfall(repo: Repository,
 def test_transfer_check_free_agent_and_cup_tied(repo: Repository, setup: dict,
                                                 alpha: dict, beta: dict,
                                                 fixture: dict) -> None:
-    from seasonline import domain_results
     from tests.factories import register_approved
 
     free = make_player(repo, "Free Agent")
@@ -181,10 +181,9 @@ def test_transfer_check_free_agent_and_cup_tied(repo: Repository, setup: dict,
             view["reasons"]) == (None, True, False, [])
     contracted = make_player(repo, "Cup Player")
     register_approved(repo, int(contracted["id"]), int(alpha["id"]))
-    domain_results.record_event(
-        repo, int(fixture["id"]), team_id=int(alpha["id"]),
-        event_type="goal", minute=20, actor=ACTOR, at=AT,
-        player_id=int(contracted["id"]))
+    from tests.factories import record_event
+
+    record_event(repo, fixture, alpha, "goal", 20, contracted)
     uncertified = eligibility_views.player_transfer_check(
         repo, int(contracted["id"]), to_team_id=int(beta["id"]),
         on="2026-08-20")
@@ -225,7 +224,7 @@ def test_registration_audit_batch_codes(repo: Repository, setup: dict,
     repo.update("registration", int(clean_registration["id"]),
                 {"shirt_number": 9}, actor=ACTOR, at=AT)
     audit = eligibility_audit.division_registration_audit(
-        repo, int(setup["division"]["id"]), on="2026-09-15")
+        repo, division_id(setup), on="2026-09-15")
     assert (audit["registrations_checked"], audit["clean"],
             audit["flagged"]) == (3, 0, 3)
     assert audit["findings_by_code"] == {

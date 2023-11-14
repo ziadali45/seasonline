@@ -14,6 +14,7 @@ from typing import Any
 
 from seasonline import (
     analytics_operations,
+    discipline_process,
     discipline_views,
     domain_bookings,
     domain_calendar,
@@ -300,7 +301,9 @@ HANDLERS: dict[str, Handler] = {
     "player_card_accumulation": bind("player_card_accumulation",
                                      discipline_views.player_card_accumulation),
     "case_appeal_window": bind("case_appeal_window",
-                               discipline_views.case_appeal_window),
+                               discipline_process.case_appeal_window),
+    "case_hearing_board": bind("case_hearing_board",
+                               discipline_process.case_hearing_board),
     "report_run": _report_run,
     "report_list": _report_list,
     "export": _export,

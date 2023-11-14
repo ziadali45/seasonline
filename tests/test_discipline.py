@@ -120,18 +120,15 @@ def test_appeal_rejected_keeps_sanctions(repo: Repository) -> None:
 
 
 def test_card_totals_weighted(repo: Repository, setup: dict, fixture: dict, alpha: dict) -> None:
-    from seasonline import domain_results
     from tests.factories import register_approved
 
     player = make_player(repo, "Hot Head")
     register_approved(repo, int(player["id"]), int(alpha["id"]))
     for event_type, minute in (("yellow-card", 10), ("yellow-card", 55),
                                ("red-card", 56)):
-        domain_results.record_event(
-            repo, int(fixture["id"]), team_id=int(alpha["id"]),
-            event_type=event_type, minute=minute, actor=ACTOR, at=AT,
-            player_id=int(player["id"]),
-        )
+        from tests.factories import record_event
+
+        record_event(repo, fixture, alpha, event_type, minute, player)
     totals = domain_discipline.card_totals(
         repo, season_id=int(setup["season"]["id"])
     )

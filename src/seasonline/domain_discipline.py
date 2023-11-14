@@ -58,6 +58,19 @@ def charge_case(repo: Repository, case_id: int, *, actor: str, at: str,
     charged_case = repo.get("discipline-case", case_id)
     require_status(charged_case, ("reported",), "case_not_reported", "case")
     if hearing_on:
+        clash = repo.store.query_one(
+            "SELECT id FROM discipline_cases WHERE hearing_on = ? AND id != ?"
+            " AND status IN ('charged','hearing')"
+            " AND ((? IS NOT NULL AND player_id = ?)"
+            "      OR (? IS NOT NULL AND team_id = ?)) LIMIT 1",
+            (hearing_on, case_id, charged_case["player_id"],
+             charged_case["player_id"], charged_case["team_id"],
+             charged_case["team_id"]))
+        if clash is not None:
+            raise RefusalError(
+                "hearing_conflict",
+                f"subject already has a hearing on {hearing_on} "
+                f"(case {clash['id']})")
         repo.update("discipline-case", case_id, {"hearing_on": hearing_on}, actor=actor, at=at)
     return repo.domain_transition("discipline-case", case_id, "charged", actor, at)
 
