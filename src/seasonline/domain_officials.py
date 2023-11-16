@@ -199,7 +199,7 @@ def complete_assignment(
 
 def unassigned_fixtures(repo: Repository, *, division_id: int, as_of: str) -> list[Row]:
     """Scheduled fixtures from as_of with no confirmed referee."""
-    parse_date(as_of, field="as_of")
+    unassigned_from = parse_date(as_of, field="as_of").isoformat()
     return repo.store.query("SELECT f.id AS fixture_id, f.scheduled_on, f.kickoff_at,"
         " h.name AS home_team, a.name AS away_team FROM fixtures f" + FIXTURE_TEAMS_JOIN +
         " WHERE f.division_id = ? AND f.status IN ('scheduled','confirmed')"
@@ -207,7 +207,7 @@ def unassigned_fixtures(repo: Repository, *, division_id: int, as_of: str) -> li
         "   SELECT 1 FROM official_assignments oa WHERE oa.fixture_id = f.id"
         "   AND oa.assignment_role = 'referee' AND oa.status IN ('offered','confirmed'))"
         " ORDER BY f.scheduled_on, f.kickoff_at, f.id",
-        (division_id, as_of),
+        (division_id, unassigned_from),
     )
 
 

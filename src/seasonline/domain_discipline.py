@@ -214,7 +214,7 @@ def refresh_suspensions(repo: Repository, *, as_of: str, actor: str, at: str) ->
     suspension with no case fixture counts in every competition.
     Returns how many suspensions completed in this sweep.
     """
-    parse_date(as_of, field="as_of")
+    served_through = parse_date(as_of, field="as_of").isoformat()
     completed = 0
     with repo.store.transaction():
         active = repo.store.query(
@@ -227,7 +227,7 @@ def refresh_suspensions(repo: Repository, *, as_of: str, actor: str, at: str) ->
             "   AND f.scheduled_on >= s.starts_on AND f.scheduled_on <= ?) AS served"
             " FROM suspensions s" + SUSPENSION_CASE_JOINS
             + " WHERE s.status = 'active'",
-            (as_of,),
+            (served_through,),
         )
         for suspension_row in active:
             served = int(suspension_row["served"] or 0)

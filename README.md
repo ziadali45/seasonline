@@ -61,7 +61,15 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    `registration decide`. Approval checks the registration window, age band on the
    season start date, roster maximum, shirt-number uniqueness, youth
    consent, and that the player is not already approved for another team in
-   the same season or serving a suspension.
+   the same season or serving a suspension. `player eligibility` lists every
+   blocker with a stable code (`age_below_minimum`, `roster_full`,
+   `player_suspended`, ...); `player age-band` shows the exact boundary
+   dates, `season registration-window` the phase and any grace-period late
+   fee, `team squad-readiness` matchday availability against roster limits,
+   `player transfer-check` the transfer window, clearance and cup-tied lock,
+   `registration audit` a batch re-check of a whole division, and
+   `division waitlist-order` the promotion queue `waitlist offer` cannot
+   skip.
 3. **Schedule fixtures** — `division round-robin` builds a single or double
    round-robin (circle method, byes for odd team counts) all-or-nothing;
    `--mirror-venues` makes the second leg the venue-swapped replay of the
@@ -92,7 +100,14 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    played results: points, head-to-head points among tied teams, head-to-head
    difference, overall difference, scores for, disciplinary points, then
    name. Points deductions and card totals are division-scoped. Nothing is
-   stored, so a voided result recomputes exactly.
+   stored, so a voided result recomputes exactly. The working is exposed:
+   `division tied-groups` prints each tied group's head-to-head mini-table
+   and the key separating adjacent teams, `team form-splits` home/away and
+   last-N form with streaks, `division projection` points ranges, clinch and
+   elimination certainty, magic numbers and best/worst attainable positions,
+   `division table-audit` the deduction, forfeit and void trail behind the
+   table, and `result impact` a no-write preview of correcting or voiding
+   one result.
 7. **Discipline** — `case report` / `charge` / `decide` / `dismiss` with
    default bans by offence, fines and points deductions; suspensions are
    served by played fixtures (`suspension refresh`); an upheld appeal lifts

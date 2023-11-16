@@ -131,10 +131,9 @@ def make_case(repo: Repository, player: dict[str, Any], team: dict[str, Any],
 def decide_case(repo: Repository, case: dict[str, Any],
                 **overrides: Any) -> dict[str, Any]:
     """Decide a case on 2026-09-10 unless overridden, shared actor."""
-    args: dict[str, Any] = {"actor": ACTOR, "at": AT,
-                            "decided_on": "2026-09-10"}
-    args.update(overrides)
-    return domain_discipline.decide_case(repo, int(case["id"]), **args)
+    return domain_discipline.decide_case(
+        repo, int(case["id"]),
+        **{"actor": ACTOR, "at": AT, "decided_on": "2026-09-10", **overrides})
 
 
 def division_id(setup: dict[str, Any]) -> int:
@@ -155,11 +154,9 @@ def team_ids(setup: dict[str, Any]) -> list[int]:
 def register_pending(repo: Repository, player: dict[str, Any],
                      team: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
     """Register a player for a team, left pending for the test to decide."""
-    args: dict[str, Any] = {"registered_on": "2026-08-15",
-                            "actor": ACTOR, "at": AT}
-    args.update(kwargs)
     return domain_eligibility.register_player(
-        repo, player_id=int(player["id"]), team_id=int(team["id"]), **args)
+        repo, player_id=int(player["id"]), team_id=int(team["id"]),
+        **{"registered_on": "2026-08-15", "actor": ACTOR, "at": AT, **kwargs})
 
 
 def register_approved(
@@ -200,8 +197,7 @@ def make_fixture(repo: Repository, setup: dict[str, Any], **overrides: Any) -> d
         "actor": ACTOR, "at": AT,
         "venue_id": int(setup["venue"]["id"]), "pitch": 1,
     }
-    args.update(overrides)
-    return domain_scheduling.schedule_fixture(repo, **args)
+    return domain_scheduling.schedule_fixture(repo, **{**args, **overrides})
 
 
 def round_robin(repo: Repository, setup: dict[str, Any],
@@ -211,8 +207,7 @@ def round_robin(repo: Repository, setup: dict[str, Any],
         "division_id": int(setup["division"]["id"]),
         "first_round_on": "2026-09-05", "kickoff_at": "15:00",
         "actor": ACTOR, "at": AT, "venue_id": int(setup["venue"]["id"])}
-    args.update(overrides)
-    return domain_calendar.generate_round_robin(repo, **args)
+    return domain_calendar.generate_round_robin(repo, **{**args, **overrides})
 
 
 def calendar_preview(repo: Repository, setup: dict[str, Any]) -> dict[str, Any]:
@@ -228,8 +223,7 @@ def assign_official(repo: Repository, fixture: dict[str, Any],
     args: dict[str, Any] = {
         "fixture_id": int(fixture["id"]), "official_id": int(official["id"]),
         "assignment_role": "referee", "actor": ACTOR, "at": AT}
-    args.update(overrides)
-    return domain_officials.assign_official(repo, **args)
+    return domain_officials.assign_official(repo, **{**args, **overrides})
 
 
 def record_result(repo: Repository, fixture: dict[str, Any], home_score: int,

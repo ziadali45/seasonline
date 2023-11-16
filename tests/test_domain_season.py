@@ -22,8 +22,7 @@ def _advance(repo: Repository, season_id: int, as_of: str,
              **overrides: object) -> dict:
     """Advance a season with the shared actor/clock defaults."""
     args: dict = {"as_of": as_of, "actor": ACTOR, "at": AT}
-    args.update(overrides)
-    return domain_season.advance_season(repo, season_id, **args)
+    return domain_season.advance_season(repo, season_id, **{**args, **overrides})
 
 
 def test_facts_count_divisions_teams_and_fixtures(

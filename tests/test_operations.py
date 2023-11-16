@@ -26,8 +26,7 @@ def _transfer(repo: Repository, player: dict, beta: dict,
               **overrides: object) -> dict:
     args: dict = {"player_id": int(player["id"]), "to_team_id": int(beta["id"]),
                   "requested_on": "2026-10-01", "actor": ACTOR, "at": AT}
-    args.update(overrides)
-    return domain_operations.request_transfer(repo, **args)
+    return domain_operations.request_transfer(repo, **{**args, **overrides})
 
 
 def test_send_communication_counts_recipients(repo: Repository) -> None:

@@ -59,9 +59,29 @@ bracket seeding is gated to play and playoffs.
 season start date, roster maximum, double registration and active
 suspensions, and refuses listing every blocker. `registration decide`
 approves or rejects; youth divisions require recorded consent.
-`player eligibility` reports blockers without writing. Medical clearances
-are recorded with `clearance record`; `clearance missing` lists approved
-players without covering clearance at a date.
+`player eligibility` reports blockers without writing, each with a stable
+code beside the message. Boundary questions have exact answers:
+`player age-band --player-id N --team-id N` judges age on the season start
+(turning the minimum that day is in band; turning maximum-plus-one that
+day is too old) and prints the turning and last-in-band dates.
+`season registration-window --season-id N --on D --grace-days G
+--base-fee C` reports before/open/grace/closed with the stepped
+25/50/100 percent grace surcharge; a closed window quotes no fee.
+`team squad-readiness --team-id N --as-of D --squad-size S` counts approved
+and available (not suspended that day) players against roster minimum,
+maximum and the matchday squad size, with coded shortfalls.
+`player transfer-check` applies the destination season's window, the
+one-transfer and clearance-certificate rules, and reports cup-tied
+separately: appearances for another team that season lock cup selection
+without blocking the league move. `registration audit --division-id N
+--on D` batch re-checks every pending/approved registration in four
+queries, catching drift such as a tightened age band, duplicate shirts
+or missing youth consent. Waitlist promotion is first-come by joined
+date: `division waitlist-order` shows the queue and places free, and
+`waitlist offer` refuses to skip the head of it
+(`waitlist_out_of_order`). Medical clearances are recorded with
+`clearance record`; `clearance missing` lists approved players without
+covering clearance at a date.
 
 ## Fixtures
 
@@ -110,9 +130,25 @@ played in one transaction. `match-event record` requires the player to hold an
 approved registration with that team. `standings --division-id N --as-of D`
 computes the table live: points, head-to-head points, head-to-head
 difference, overall difference, scores for, disciplinary points, name.
-Points deductions from decided discipline cases apply automatically.
-`result void` returns the fixture to scheduled for replay; `fixture
-forfeit` applies the season's configured forfeit score.
+Points deductions from decided discipline cases apply automatically;
+an appealed deduction is suspended from the table until the appeal
+resolves. `result void` returns the fixture to scheduled for replay;
+`fixture forfeit` applies the season's configured forfeit score.
+`division tied-groups --division-id N --as-of D` exposes every
+points-tied group's head-to-head mini-table (fixtures against teams
+outside the group never count) with the first tiebreak key separating
+each adjacent pair. `team form-splits --team-id N --as-of D --window W`
+splits form home/away/last-W with clean sheets, failed-to-score counts
+and current/longest winning, unbeaten and winless streaks.
+`division projection` adds best/worst attainable final positions to the
+points ranges and certainty verdicts; certainty is conservative, so a
+locked position holds under every completion. `division table-audit`
+reconciles applied deductions with the table, checks forfeit scores
+against the season configuration in either orientation (mismatches are
+flagged, never reinterpreted) and lists void results excluded.
+`result impact --result-id N --as-of D` previews a correction
+(`--home-score`/`--away-score`) or `--void` with before/after positions
+and points, writing nothing.
 
 Playoffs: `bracket create`, `bracket seed` from live standings (standard
 fold), `bracket winner` advances winners to a champion.

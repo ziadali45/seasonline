@@ -340,7 +340,7 @@ DOMAIN_VERBS: tuple[Verb, ...] = (
     D("season registration-window", "Registration phase late fee and counts",
          args=(req("season_id", "int"), req("on", "date"),
                A("grace_days", "int", default=0),
-               A("base_fee_cents", "cents", default=0))),
+               A("base_fee", "cents", default=0))),
     D("division waitlist-order", "Waitlist promotion order and places free",
          args=(req("division_id", "int"), req("as_of", "date"),
                A("division_capacity", "int"))),

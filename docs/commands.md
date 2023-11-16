@@ -244,7 +244,7 @@ fractional cents are refused.
 | `seasonline season archive` | supervisor | Archive a season when guards pass | `--season-id`, `--as-of`, `--reason` (optional) |
 | `seasonline season list` | operator | List season rows | - |
 | `seasonline season phase` | operator | Season phase, targets and guard blockers | `--season-id`, `--as-of` |
-| `seasonline season registration-window` | operator | Registration phase late fee and counts | `--season-id`, `--on`, `--grace-days` (optional), `--base-fee-cents` (optional) |
+| `seasonline season registration-window` | operator | Registration phase late fee and counts | `--season-id`, `--on`, `--grace-days` (optional), `--base-fee` (optional) |
 | `seasonline season show` | operator | Show one season | - |
 | `seasonline season timeline` | operator | Audited phase history of a season | `--season-id` |
 | `seasonline season transition` | operator | Move a season through its lifecycle | - |

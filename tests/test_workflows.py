@@ -13,8 +13,8 @@ def _award(repo: Repository, setup: dict, name: str, category: str) -> dict:
 
 def _decide(repo: Repository, award: dict, **overrides: object) -> dict:
     args: dict = {"awarded_on": "2027-05-30", "actor": ACTOR, "at": AT}
-    args.update(overrides)
-    return domain_workflows.decide_award(repo, int(award["id"]), **args)
+    return domain_workflows.decide_award(
+        repo, int(award["id"]), **{**args, **overrides})
 
 
 def _kit(repo: Repository, setup: dict, description: str,

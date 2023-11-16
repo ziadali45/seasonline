@@ -38,7 +38,7 @@ def refresh_documents(
     repo: Repository, *, as_of: str, actor: str, at: str,
     warn_days: int = DEFAULT_WARN_DAYS, ) -> dict[str, int]:
     """Sweep document statuses to their derived value at ``as_of``."""
-    parse_date(as_of, field="as_of")
+    sweep_on = parse_date(as_of, field="as_of").isoformat()
     if warn_days < 0:
         raise InputError("warn_days", "warning window must not be negative")
     counts = {"expiring": 0, "expired": 0, "valid": 0, "unchanged": 0}
@@ -50,14 +50,14 @@ def refresh_documents(
         )
         for document in documents:
             target = document_status_on(
-                str(document["expires_on"]), as_of=as_of, warn_days=warn_days
+                str(document["expires_on"]), as_of=sweep_on, warn_days=warn_days
             )
             if target == document["status"]:
                 counts["unchanged"] += 1
                 continue
             repo.domain_transition(
                 "document", int(document["id"]), target, actor, at,
-                reason=f"expiry sweep {as_of}",
+                reason=f"expiry sweep {sweep_on}",
             )
             counts[target] += 1
     return counts
@@ -112,7 +112,7 @@ def players_without_clearance(
     repo: Repository, *, season_id: int, as_of: str
 ) -> list[Row]:
     """Approved players in a season with no clearance covering ``as_of``."""
-    parse_date(as_of, field="as_of")
+    covering_on = parse_date(as_of, field="as_of").isoformat()
     return repo.store.query("SELECT p.id AS player_id, p.full_name, t.name AS team"
         " FROM registrations r"
         " JOIN players p ON p.id = r.player_id"
@@ -123,7 +123,7 @@ def players_without_clearance(
         "   WHERE m.player_id = p.id AND m.status = 'valid'"
         "   AND m.cleared_on <= ? AND m.expires_on >= ?)"
         " ORDER BY t.name, p.full_name",
-        (season_id, as_of, as_of),
+        (season_id, covering_on, covering_on),
     )
 
 
