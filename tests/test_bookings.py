@@ -11,8 +11,7 @@ def _request(repo: Repository, setup: dict, **overrides: object) -> dict:
         "starts_at": "10:00", "ends_at": "12:00", "actor": ACTOR, "at": AT,
         "pitch": 1, "purpose": "training",
     }
-    args.update(overrides)
-    return domain_bookings.request_booking(repo, **args)
+    return domain_bookings.request_booking(repo, **{**args, **overrides})
 
 
 def _conflicts(repo: Repository, setup: dict, **overrides: object) -> list:
@@ -20,8 +19,7 @@ def _conflicts(repo: Repository, setup: dict, **overrides: object) -> list:
     args: dict = {"venue_id": int(setup["venue"]["id"]), "pitch": 1,
                   "booked_on": "2026-09-05", "starts_at": "16:30",
                   "ends_at": "18:00"}
-    args.update(overrides)
-    return domain_bookings.booking_conflicts(repo, **args)
+    return domain_bookings.booking_conflicts(repo, **{**args, **overrides})
 
 
 def test_request_confirm_cancel(repo: Repository, setup: dict) -> None:

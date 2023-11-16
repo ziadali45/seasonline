@@ -114,11 +114,11 @@ def complete_task(repo: Repository, task_id: int, *, actor: str, at: str) -> Row
 
 def overdue_tasks(repo: Repository, *, as_of: str) -> list[Row]:
     """Open tasks past due at ``as_of``, most overdue first."""
-    parse_date(as_of, field="as_of")
+    overdue_on = parse_date(as_of, field="as_of").isoformat()
     return repo.store.query("SELECT id AS task_id, title, due_on, assignee, priority,"
         " CAST(julianday(?) - julianday(due_on) AS INTEGER) AS days_overdue"
         " FROM tasks WHERE status IN ('open','in-progress')"
         " AND due_on IS NOT NULL AND due_on < ?"
         " ORDER BY due_on, id",
-        (as_of, as_of),
+        (overdue_on, overdue_on),
     )

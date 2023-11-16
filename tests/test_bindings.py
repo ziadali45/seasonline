@@ -7,7 +7,8 @@ import inspect
 from seasonline.cli_handlers import BOUND, HANDLERS, bind
 from seasonline.cli_registry import DOMAIN_VERBS
 
-ALIASES = {"amount_cents": "amount", "cost_cents": "cost", "fee_cents": "fee",
+ALIASES = {"amount_cents": "amount", "base_fee_cents": "base_fee",
+           "cost_cents": "cost", "fee_cents": "fee",
            "fine_cents": "fine", "unit_cents": "unit"}
 
 

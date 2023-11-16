@@ -25,8 +25,7 @@ def _pay(repo: Repository, setup: dict, amount: int, **overrides: object) -> dic
     args: dict = {"received_on": "2026-08-10", "amount_cents": amount,
                   "team_id": int(setup["teams"][0]["id"]),
                   "actor": ACTOR, "at": AT}
-    args.update(overrides)
-    return domain_payments.record_payment(repo, **args)
+    return domain_payments.record_payment(repo, **{**args, **overrides})
 
 
 def test_fifo_allocation_across_invoices(repo: Repository, setup: dict) -> None:

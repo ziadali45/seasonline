@@ -51,7 +51,8 @@ Handler = Callable[[Repository, dict[str, Any], str, str], Any]
 
 # CLI flag name for a domain parameter when the two differ (money flags are
 # short at the edge, explicit cents in the domain).
-_ARG_ALIASES = {"amount_cents": "amount", "cost_cents": "cost",
+_ARG_ALIASES = {"amount_cents": "amount", "base_fee_cents": "base_fee",
+                "cost_cents": "cost",
                 "fee_cents": "fee", "fine_cents": "fine", "unit_cents": "unit"}
 
 # Domain functions bound declaratively below; tests audit every binding

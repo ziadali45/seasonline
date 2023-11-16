@@ -83,7 +83,7 @@ def counted_results(repo: Repository, division_id: int, *,
     apart on which results exist.  Fixture/result statuses ride along
     for views that explain forfeits or corrections.
     """
-    parse_date(as_of, field="as_of")
+    counted_through = parse_date(as_of, field="as_of").isoformat()
     return repo.store.query(
         "SELECT f.id AS fixture_id, f.scheduled_on, f.home_team_id,"
         " f.away_team_id, f.status AS fixture_status, r.id AS result_id,"
@@ -91,7 +91,7 @@ def counted_results(repo: Repository, division_id: int, *,
         " FROM results r JOIN fixtures f ON f.id = r.fixture_id"
         " WHERE f.division_id = ? AND r.status != 'void'"
         " AND f.scheduled_on <= ? ORDER BY f.scheduled_on, f.kickoff_at, f.id",
-        (division_id, as_of))
+        (division_id, counted_through))
 
 
 def result_tuples(rows: list[Row]) -> list[tuple[int, int, int, int]]:
@@ -274,7 +274,7 @@ def standings(repo: Repository, division_id: int, *, as_of: str) -> list[dict[st
     return rows
 
 def team_form(repo: Repository, team_id: int, *, as_of: str, limit: int = 5) -> list[Row]:
-    parse_date(as_of, field="as_of")
+    form_through = parse_date(as_of, field="as_of").isoformat()
     return repo.store.query("SELECT f.id AS fixture_id, f.scheduled_on,"
         " CASE WHEN f.home_team_id = ? THEN 'home' ELSE 'away' END AS venue,"
         " CASE WHEN f.home_team_id = ? THEN r.home_score ELSE r.away_score END AS scored,"
@@ -283,7 +283,7 @@ def team_form(repo: Repository, team_id: int, *, as_of: str, limit: int = 5) -> 
         " WHERE (f.home_team_id = ? OR f.away_team_id = ?)"
         " AND r.status != 'void' AND f.scheduled_on <= ?"
         " ORDER BY f.scheduled_on DESC, f.id DESC LIMIT ?",
-        (team_id, team_id, team_id, team_id, team_id, as_of, limit),
+        (team_id, team_id, team_id, team_id, team_id, form_through, limit),
     )
 
 

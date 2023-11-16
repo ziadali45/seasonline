@@ -18,8 +18,7 @@ def _clearance(repo: Repository, player: dict, **overrides: object) -> dict:
     """Record a one-year clearance with the shared actor/clock defaults."""
     args: dict = {"player_id": int(player["id"]), "cleared_on": "2026-08-01",
                   "expires_on": "2027-08-01", "actor": ACTOR, "at": AT}
-    args.update(overrides)
-    return domain_compliance.record_clearance(repo, **args)
+    return domain_compliance.record_clearance(repo, **{**args, **overrides})
 
 
 def test_document_status_derivation() -> None:

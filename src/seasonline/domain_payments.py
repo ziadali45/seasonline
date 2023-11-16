@@ -171,8 +171,8 @@ def apply_late_fees(
     Idempotent per invoice per as_of month: a second run in the same month
     finds its own line and skips, rather than stacking fees silently.
     """
-    parse_date(as_of, field="as_of")
-    month = as_of[:7]
+    assessed_on = parse_date(as_of, field="as_of")
+    month = assessed_on.strftime("%Y-%m")
     created: list[Row] = []
     with repo.store.transaction():
         overdue = repo.store.query(
@@ -180,7 +180,7 @@ def apply_late_fees(
             " JOIN fee_schedules s ON s.id = i.fee_schedule_id"
             " WHERE i.status IN ('issued','part-paid','overdue') AND i.due_on < ?"
             " AND i.balance_cents > 0 AND s.late_fee_basis_points > 0 ORDER BY i.id",
-            (as_of,),
+            (assessed_on.isoformat(),),
         )
         marker = f"Late fee {month}"
         already = {
@@ -199,14 +199,15 @@ def apply_late_fees(
             line = add_invoice_line(repo, int(invoice["id"]), description=marker,
                                     quantity=1, unit_cents=fee, actor=actor, at=at)
             sync_invoice_status(repo, int(invoice["id"]),
-                                 actor=actor, at=at, as_of=as_of)
+                                 actor=actor, at=at,
+                                 as_of=assessed_on.isoformat())
             created.append(line)
     return created
 
 
 def arrears(repo: Repository, *, as_of: str) -> list[Row]:
     """Open balances past due, oldest first, with days overdue."""
-    parse_date(as_of, field="as_of")
+    arrears_on = parse_date(as_of, field="as_of").isoformat()
     return repo.store.query("SELECT i.id AS invoice_id, i.description, i.due_on, i.balance_cents,"
         " CAST(julianday(?) - julianday(i.due_on) AS INTEGER) AS days_overdue,"
         " t.name AS team_name, p.full_name AS player_name"
@@ -215,7 +216,7 @@ def arrears(repo: Repository, *, as_of: str) -> list[Row]:
         " WHERE i.status IN ('issued','part-paid','overdue')"
         " AND i.balance_cents > 0 AND i.due_on < ?"
         " ORDER BY i.due_on, i.id",
-        (as_of, as_of),
+        (arrears_on, arrears_on),
     )
 
 
@@ -226,7 +227,7 @@ def team_statement(
     Totals come from invoice derived columns in one aggregate query, so the
     statement reconciles with the invoices it summarises by construction.
     """
-    parse_date(as_of, field="as_of")
+    statement_on = parse_date(as_of, field="as_of").isoformat()
     team = repo.get("team", team_id)
     totals = repo.store.query_one(
         "SELECT COUNT(*) AS invoices,"
@@ -239,7 +240,7 @@ def team_statement(
         "              THEN 1 ELSE 0 END), 0) AS overdue_invoices"
         " FROM invoices WHERE team_id = ? AND season_id = ?"
         " AND status != 'void'",
-        (as_of, as_of, team_id, season_id),
+        (statement_on, statement_on, team_id, season_id),
     ) or {}
     unallocated = repo.store.scalar_int(
         "SELECT COALESCE(SUM(unallocated_cents), 0) FROM payments"
@@ -249,7 +250,7 @@ def team_statement(
     return { "team_id": team_id,
         "team": team["name"],
         "season_id": season_id,
-        "as_of": as_of,
+        "as_of": statement_on,
         "invoices": totals.get("invoices", 0),
         "billed_cents": totals.get("billed_cents", 0),
         "paid_cents": totals.get("paid_cents", 0),
