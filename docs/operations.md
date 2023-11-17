@@ -143,7 +143,10 @@ and current/longest winning, unbeaten and winless streaks.
 `division projection` adds best/worst attainable final positions to the
 points ranges and certainty verdicts; certainty is conservative, so a
 locked position holds under every completion. `division table-audit`
-reconciles applied deductions with the table, checks forfeit scores
+reconciles applied deductions with the table and proves the points
+arithmetic end to end (gross points from counted results, disputed
+ones included and void ones excluded, minus applied deductions equals
+the net points standing in the table), checks forfeit scores
 against the season configuration in either orientation (mismatches are
 flagged, never reinterpreted) and lists void results excluded.
 `result impact --result-id N --as-of D` previews a correction

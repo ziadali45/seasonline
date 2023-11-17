@@ -5,6 +5,7 @@ from seasonline.repository import Repository
 from tests.factories import (
     ACTOR,
     AT,
+    charge_case,
     league_setup,
     make_player,
     record_result,
@@ -43,9 +44,7 @@ def test_report_needs_subject(repo: Repository) -> None:
 
 def test_decide_applies_default_ban_and_fine(repo: Repository) -> None:
     _setup, case = _case(repo)
-    domain_discipline.charge_case(
-        repo, int(case["id"]), actor=ACTOR, at=AT, hearing_on="2026-09-10"
-    )
+    charge_case(repo, case)
     outcome = _decide(repo, case, fine_cents=5000)
     assert outcome["matches_banned"] == 3  # violent-conduct default
     suspension = outcome["suspension"]
