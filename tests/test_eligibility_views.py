@@ -164,6 +164,21 @@ def test_squad_readiness_counts_suspended_and_shortfall(repo: Repository,
     ready = eligibility_views.team_squad_readiness(
         repo, int(alpha["id"]), as_of="2026-10-15", squad_size=3)
     assert (ready["available"], ready["ready"], ready["blockers"]) == (3, True, [])
+    assert (view["available_goalkeepers"], view["goalkeeper_cover"],
+            view["squad_shortfall"],
+            view["pending_can_fill_shortfall"]) == (1, True, 1, True)
+    # Suspending the keeper breaks readiness even with a full squad:
+    # three available outfielders still cannot start without one.
+    make_suspension(repo, keeper, starts_on="2026-10-01",
+                    ends_on="2026-10-31", reason="violent-conduct")
+    keeperless = eligibility_views.team_squad_readiness(
+        repo, int(alpha["id"]), as_of="2026-10-15", squad_size=2)
+    assert (keeperless["available"], keeperless["available_goalkeepers"],
+            keeperless["goalkeeper_cover"], keeperless["ready"]) == (
+        2, 0, False, False)
+    assert keeperless["blockers"] == [
+        {"code": "no_available_goalkeeper",
+         "available_goalkeepers": 0, "required": 1}]
     with refused("squad_size_range", InputError):
         eligibility_views.team_squad_readiness(
             repo, int(alpha["id"]), as_of="2026-09-15", squad_size=0)
@@ -235,3 +250,12 @@ def test_registration_audit_batch_codes(repo: Repository, setup: dict,
         "age_above_maximum", "player_suspended", "shirt_duplicate"]
     assert by_player["Clean Player"] == ["shirt_duplicate"]
     assert by_player["Young Player"] == ["consent_missing"]
+    # Per-team roll-up: Alpha carries both shirt duplicates plus the
+    # veteran's age and suspension findings; Beta only the consent gap.
+    assert [(item["team"], item["checked"], item["clean"],
+             item["flagged"], item["codes"])
+            for item in audit["team_summaries"]] == [
+        ("Alpha", 2, 0, 2, {"age_above_maximum": 1,
+                            "player_suspended": 1,
+                            "shirt_duplicate": 2}),
+        ("Beta", 1, 0, 1, {"consent_missing": 1})]
