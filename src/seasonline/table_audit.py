@@ -33,7 +33,10 @@ def division_table_audit(repo: Repository, division_id: int, *,
     appeal resolves.  Forfeits check the recorded score against the
     season forfeit score in either orientation -- a score matching
     neither is flagged, never silently reinterpreted.  Void results
-    are listed as excluded; disputed results still count.
+    are listed as excluded; disputed results still count.  The
+    recomputation proof reconciles points end to end: gross points
+    awarded by counted results, minus applied deductions, must equal
+    the net points standing in the table.
     """
     division, season = division_season(repo, division_id)
     table = {table_cell(row, "team_id"): row
@@ -63,8 +66,18 @@ def division_table_audit(repo: Repository, division_id: int, *,
     forfeit_home = int(season["forfeit_home_score"])
     forfeit_away = int(season["forfeit_away_score"])
     scoring = scoring_of(season)
+    counted = counted_results(repo, division_id, as_of=as_of)
+    gross_points = 0
+    disputed_counted = 0
+    for counted_row in counted:
+        if counted_row["result_status"] == "disputed":
+            disputed_counted += 1
+        if int(counted_row["home_score"]) == int(counted_row["away_score"]):
+            gross_points += 2 * scoring.draw
+        else:
+            gross_points += scoring.win + scoring.loss
     forfeits: list[dict[str, object]] = []
-    for result_row in counted_results(repo, division_id, as_of=as_of):
+    for result_row in counted:
         if result_row["fixture_status"] != "forfeited":
             continue
         home_score, away_score = int(result_row["home_score"]), int(result_row["away_score"])
@@ -94,9 +107,17 @@ def division_table_audit(repo: Repository, division_id: int, *,
         " JOIN fixtures f ON f.id = r.fixture_id"
         " WHERE f.division_id = ? AND r.status = 'void' ORDER BY f.id",
         (division_id,))
+    net_points = sum(table_cell(row, "points") for row in table.values())
+    applied_total = sum(applied.values())
     return {"deductions": deductions, "division_id": division_id,
             "division": division["name"], "as_of": as_of,
-            "deductions_applied_total": sum(applied.values()),
+            "counted_results": len(counted),
+            "disputed_results_counted": disputed_counted,
+            "void_results_excluded_count": len(excluded),
+            "gross_points_from_results": gross_points,
+            "net_points_in_table": net_points,
+            "points_reconcile": gross_points - applied_total == net_points,
+            "deductions_applied_total": applied_total,
             "deductions_reconcile_with_table": reconciles,
             "forfeits": forfeits,
             "forfeit_score_mismatches": sum(

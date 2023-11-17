@@ -97,6 +97,11 @@ def test_table_audit_deductions_forfeit_and_void(repo: Repository,
     from seasonline import domain_discipline, domain_results
 
     _play(repo, setup4, 0, 1, 2, 0, "2026-09-05", 1)
+    alpha_result = int(repo.store.scalar_int(
+        "SELECT id FROM results ORDER BY id LIMIT 1"))
+    domain_results.dispute_result(
+        repo, alpha_result, actor=ACTOR, at=AT,
+        reason="Beta claim the second goal was offside")
     # Beta forfeits away at Gamma: season forfeit score 0-3 flipped.
     forfeit_fixture = domain_scheduling.schedule_fixture(
         repo, division_id=division_id(setup4),
@@ -146,6 +151,22 @@ def test_table_audit_deductions_forfeit_and_void(repo: Repository,
     assert [(item["fixture_id"], item["home_score"], item["away_score"])
             for item in audit["void_results_excluded"]] == [
         (void_fixture["id"], 1, 0)]
+    # Recomputation proof: two counted wins award 6 gross points, the
+    # disputed Alpha result still counts, the void one does not, and
+    # 6 gross minus Alpha's applied 2 leaves 4 net in the table.
+    assert (audit["counted_results"], audit["disputed_results_counted"],
+            audit["void_results_excluded_count"]) == (2, 1, 1)
+    assert (audit["gross_points_from_results"], audit["net_points_in_table"],
+            audit["points_reconcile"]) == (6, 4, True)
+    # A draw awards both sides the draw points: gross and net each
+    # rise by exactly two, so the proof still reconciles.
+    _play(repo, setup4, 3, 1, 1, 1, "2026-09-26", 4)
+    redrawn = table_audit.division_table_audit(
+        repo, division_id(setup4), as_of="2026-09-30")
+    assert (redrawn["counted_results"],
+            redrawn["gross_points_from_results"],
+            redrawn["net_points_in_table"],
+            redrawn["points_reconcile"]) == (3, 8, 6, True)
 
 
 def test_result_impact_correction_and_void_preview(repo: Repository,

@@ -12,6 +12,7 @@ from seasonline.repository import Repository
 from tests.factories import (
     ACTOR,
     AT,
+    charge_case,
     decide_case,
     division_id,
     make_case,
@@ -202,21 +203,16 @@ def test_hearing_board_notice_conflicts_and_charge_refusal(repo: Repository,
     hearing_player = make_player(repo, "Hearing Player")
     first_case = make_case(repo, hearing_player, alpha, offence="dissent",
                       reported_on="2026-09-01")
-    domain_discipline.charge_case(
-        repo, int(first_case["id"]), actor=ACTOR, at=AT, hearing_on="2026-09-10")
+    charge_case(repo, first_case)
     second_case = make_case(repo, hearing_player, alpha, offence="abusive-language",
                        reported_on="2026-09-08")
     with refused("hearing_conflict", message="already has a hearing"):
-        domain_discipline.charge_case(
-            repo, int(second_case["id"]), actor=ACTOR, at=AT,
-            hearing_on="2026-09-10")
-    domain_discipline.charge_case(
-        repo, int(second_case["id"]), actor=ACTOR, at=AT, hearing_on="2026-09-11")
+        charge_case(repo, second_case)
+    charge_case(repo, second_case, hearing_on="2026-09-11")
     other_player = make_player(repo, "Short Notice")
     third_case = make_case(repo, other_player, beta, offence="spitting",
                       reported_on="2026-09-08")
-    domain_discipline.charge_case(
-        repo, int(third_case["id"]), actor=ACTOR, at=AT, hearing_on="2026-09-10")
+    charge_case(repo, third_case)
     board = discipline_process.case_hearing_board(repo, on="2026-09-10")
     assert (board["hearing_count"], board["ready_count"],
             board["conflicted_subjects"]) == (2, 1, [])

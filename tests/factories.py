@@ -128,6 +128,13 @@ def make_case(repo: Repository, player: dict[str, Any], team: dict[str, Any],
         player_id=int(player["id"]), team_id=int(team["id"]), **kwargs)
 
 
+def charge_case(repo: Repository, case: dict[str, Any],
+                hearing_on: str = "2026-09-10") -> dict[str, Any]:
+    """Charge a case for a hearing with the shared actor/clock."""
+    return domain_discipline.charge_case(
+        repo, int(case["id"]), actor=ACTOR, at=AT, hearing_on=hearing_on)
+
+
 def decide_case(repo: Repository, case: dict[str, Any],
                 **overrides: Any) -> dict[str, Any]:
     """Decide a case on 2026-09-10 unless overridden, shared actor."""
