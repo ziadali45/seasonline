@@ -24,6 +24,12 @@ STANDINGS_ELIGIBILITY_VERBS = (
     "player transfer-check", "registration audit",
 )
 
+DISCIPLINE_VERBS = (
+    "player suspension-scope", "case sanction-preview",
+    "player card-accumulation", "case appeal-window",
+    "case hearing-board",
+)
+
 
 @pytest.fixture()
 def seeded_db(tmp_path: Path) -> str:
@@ -48,7 +54,7 @@ def test_documented_verbs_exist_and_are_documented() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     operations = (ROOT / "docs" / "operations.md").read_text(encoding="utf-8")
     commands = (ROOT / "docs" / "commands.md").read_text(encoding="utf-8")
-    for verb in STANDINGS_ELIGIBILITY_VERBS:
+    for verb in STANDINGS_ELIGIBILITY_VERBS + DISCIPLINE_VERBS:
         assert verb in registered, verb
         assert f"`{verb}" in readme or f"`{verb}" in operations, verb
         assert f"seasonline {verb}`" in commands, verb
@@ -91,3 +97,31 @@ def test_eligibility_views_on_seeded_demo(
     waitlist = _payload(capsys, seeded_db, "division", "waitlist-order",
                         "--division-id", "1", "--as-of", "2026-09-15")
     assert waitlist["waiting"] == [] and waitlist["next_to_offer"] is None
+
+
+def test_discipline_views_on_seeded_demo(
+        seeded_db: str, capsys: pytest.CaptureFixture[str]) -> None:
+    board = _payload(capsys, seeded_db, "case", "hearing-board",
+                     "--on", "2026-09-10")
+    assert board["hearing_count"] == 0 and board["ready_count"] == 0
+    scope = _payload(capsys, seeded_db, "player", "suspension-scope",
+                     "--player-id", "1", "--on", "2026-09-10")
+    assert scope["banned"] is False and scope["total_remaining"] == 0
+    cards = _payload(capsys, seeded_db, "player", "card-accumulation",
+                     "--player-id", "1", "--season-id", "1")
+    assert cards["applied"] is False
+    assert cards["yellow_bans_outstanding"] == 0
+    reported = _payload(capsys, seeded_db, "case", "report",
+                        "--offence", "dissent", "--reported-on", "2026-09-06",
+                        "--player-id", "1", "--team-id", "1")
+    preview = _payload(capsys, seeded_db, "case", "sanction-preview",
+                       "--case-id", str(reported["id"]),
+                       "--plea-stage", "at_charge")
+    assert preview["offence"] == "dissent"
+    assert preview["prior_count"] == 0
+    assert preview["tariff_available"] is True
+    window = _payload(capsys, seeded_db, "case", "appeal-window",
+                      "--case-id", str(reported["id"]),
+                      "--decided-on", "2026-09-11", "--as-of", "2026-09-14")
+    assert window["appeal_deadline"] == "2026-09-18"
+    assert window["open"] is True and window["days_remaining"] == 4

@@ -158,7 +158,36 @@ fold), `bracket winner` advances winners to a champion.
 `case report`, `case charge`, `case decide` (default ban by offence, fine,
 points deduction), `appeal lodge`, `appeal decide` — an upheld appeal lifts
 suspensions, waives fines and zeroes the deduction. `suspension refresh`
-marks bans served by played fixtures.
+marks bans served by played fixtures only: postponed or scheduled fixtures
+never decrement a ban, and a ban arising from a case tied to a fixture
+serves only in that fixture's division, while a case with no fixture
+counts in every competition. `player suspension-scope --player-id N
+--on D` shows that scope per active ban with served and upcoming fixtures
+and the remaining count.
+
+`case sanction-preview --case-id N --plea-stage at_charge|before_hearing|at_hearing|after_evidence`
+prices the offence tariff, escalates it for prior decided cases against
+the same player (else team), then applies the plea discount; offences
+with no published tariff (`other`, `second-yellow`,
+`denying-goal-chance`) return `tariff_available: false` and the domain
+default ban instead of an invented fine. It writes nothing: `case decide`
+still records the imposed sanction. `player card-accumulation
+--player-id N --season-id N` previews yellow-card bans (one match per
+threshold, default five); `--apply --on D` creates the decided case and
+active suspension, and applying again for the same cards creates
+nothing, because issued accumulation bans subtract from those earned.
+Red-card bans are reported, never re-applied.
+
+`case hearing-board --on D --min-notice-days N` lists case and appeal
+hearings that day, flagging notice shorter than the minimum from the
+reported date and subjects double-booked across hearings; `case charge`
+refuses `hearing_conflict` when the same player or team already has a
+hearing that day. `case appeal-window --case-id N --decided-on D
+--as-of D` counts the appeal deadline in working days after the decision
+(decision day excluded, weekends skipped, deadline day inclusive) and
+lists the suspensions, fines and deduction an upheld appeal would lift;
+pass the same `--decided-on` to `appeal lodge` and a late lodge refuses
+`appeal_late` instead of being silently accepted.
 
 ## Money
 

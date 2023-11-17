@@ -111,7 +111,17 @@ play and playoffs phases, and bracket seeding to play and playoffs.
 7. **Discipline** — `case report` / `charge` / `decide` / `dismiss` with
    default bans by offence, fines and points deductions; suspensions are
    served by played fixtures (`suspension refresh`); an upheld appeal lifts
-   the ban, waives the fine and zeroes the deduction.
+   the ban, waives the fine and zeroes the deduction. Before deciding,
+   `case sanction-preview` prices the published tariff with repeat-offender
+   escalation and plea discount (unmapped offences report no tariff rather
+   than an invented price), and `player card-accumulation` shows yellow-card
+   bans earned, issued and outstanding, applying them idempotently on
+   request. `player suspension-scope` explains which competition a ban
+   serves in and which played fixtures have served it, `case hearing-board`
+   flags short notice and double-booked subjects (charging into such a day
+   refuses), and `case appeal-window` computes the working-day appeal
+   deadline from the explicit decision date with the sanctions at stake;
+   lodging after it refuses as `appeal_late`.
 8. **Playoffs** — `bracket create` declares the bracket, `bracket seed`
    folds the live table into it (1v8, 4v5, ...), `bracket winner` advances
    winners slot by slot, and `bracket show` renders the rounds.
