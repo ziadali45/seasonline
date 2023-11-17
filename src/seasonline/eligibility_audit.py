@@ -147,6 +147,8 @@ def division_registration_audit(
     youth = is_youth_division(division)
     rows: list[dict[str, object]] = []
     by_code: dict[str, int] = {}
+    team_summaries: dict[int, dict[str, object]] = {}
+    team_code_counts: dict[int, Counter[str]] = {}
     for registration in registrations:
         codes: list[str] = []
         if registration["player_status"] in ("retired", "archived"):
@@ -179,15 +181,31 @@ def division_registration_audit(
             codes.append("shirt_duplicate")
         for code in codes:
             by_code[code] = by_code.get(code, 0) + 1
+        audit_team_id = int(registration["team_id"])
+        summary = team_summaries.setdefault(
+            audit_team_id,
+            {"team_id": audit_team_id, "team": registration["team_name"],
+             "checked": 0, "clean": 0, "flagged": 0})
+        summary["checked"] = int(summary["checked"]) + 1
+        outcome_key = "clean" if not codes else "flagged"
+        summary[outcome_key] = int(summary[outcome_key]) + 1
+        team_code_counts.setdefault(audit_team_id, Counter()).update(codes)
         rows.append({"registration_id": registration["registration_id"],
                      "player_id": registration["player_id"],
                      "player": registration["full_name"],
                      "team": registration["team_name"],
                      "status": registration["status"], "codes": codes,
                      "clean": not codes})
+    summaries = [
+        {**summary,
+         "codes": dict(sorted(team_code_counts[
+             int(summary["team_id"])].items()))}
+        for summary in sorted(team_summaries.values(),
+                              key=lambda item: str(item["team"]))]
     return {"registrations": rows, "division_id": division_id,
             "division": division["name"], "season_id": audit_season_id, "on": on,
             "registrations_checked": len(rows),
             "clean": sum(1 for row in rows if row["clean"]),
             "flagged": sum(1 for row in rows if not row["clean"]),
-            "findings_by_code": dict(sorted(by_code.items()))}
+            "findings_by_code": dict(sorted(by_code.items())),
+            "team_summaries": summaries}

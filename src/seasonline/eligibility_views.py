@@ -94,10 +94,11 @@ def team_squad_readiness(repo: Repository, team_id: int, *, as_of: str,
 
     Availability excludes players suspended on ``as_of`` (batch-loaded,
     never one query per player).  ``ready`` needs at least the division
-    roster minimum available and a full matchday squad of
-    ``squad_size``; each shortfall is a coded blocker with the exact
-    numbers, so a secretary sees whether to promote a pending
-    registration or sign another player.
+    roster minimum available, a full matchday squad of ``squad_size``
+    and an available goalkeeper -- a squad of outfielders alone cannot
+    start a match.  Each shortfall is a coded blocker with the exact
+    numbers, and ``pending_can_fill_shortfall`` says whether promoting
+    pending registrations alone would close the squad gap.
     """
     readiness_day = parse_date(as_of, field="as_of")
     require_input(1 <= squad_size <= 30, "squad_size_range",
@@ -142,6 +143,11 @@ def team_squad_readiness(repo: Repository, team_id: int, *, as_of: str,
         if player["available"]:
             label = str(player["position"] or "unspecified")
             positions[label] = positions.get(label, 0) + 1
+    available_keepers = positions.get("goalkeeper", 0)
+    if available_keepers == 0:
+        blockers.append({"code": "no_available_goalkeeper",
+                         "available_goalkeepers": 0, "required": 1})
+    squad_shortfall = max(0, squad_size - available)
     return {"team_id": team_id, "team": team["name"], "season_id": squad_season_id,
             "as_of": as_of, "squad_size": squad_size,
             "roster_min": roster_min, "roster_max": roster_max,
@@ -149,6 +155,10 @@ def team_squad_readiness(repo: Repository, team_id: int, *, as_of: str,
             "available": available, "suspended": len(suspended_ids),
             "places_left": roster_max - len(players),
             "available_positions": dict(sorted(positions.items())),
+            "available_goalkeepers": available_keepers,
+            "goalkeeper_cover": available_keepers > 0,
+            "squad_shortfall": squad_shortfall,
+            "pending_can_fill_shortfall": pending >= squad_shortfall > 0,
             "ready": not blockers, "blockers": blockers, "players": players}
 
 

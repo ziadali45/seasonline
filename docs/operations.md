@@ -69,14 +69,17 @@ day is too old) and prints the turning and last-in-band dates.
 25/50/100 percent grace surcharge; a closed window quotes no fee.
 `team squad-readiness --team-id N --as-of D --squad-size S` counts approved
 and available (not suspended that day) players against roster minimum,
-maximum and the matchday squad size, with coded shortfalls.
+maximum and the matchday squad size, with coded shortfalls; a squad
+with no available goalkeeper is never ready, and the view says whether
+promoting pending registrations alone would fill the squad gap.
 `player transfer-check` applies the destination season's window, the
 one-transfer and clearance-certificate rules, and reports cup-tied
 separately: appearances for another team that season lock cup selection
 without blocking the league move. `registration audit --division-id N
 --on D` batch re-checks every pending/approved registration in four
 queries, catching drift such as a tightened age band, duplicate shirts
-or missing youth consent. Waitlist promotion is first-come by joined
+or missing youth consent, with a per-team roll-up of checked, clean
+and flagged registrations beside the division-wide code counts. Waitlist promotion is first-come by joined
 date: `division waitlist-order` shows the queue and places free, and
 `waitlist offer` refuses to skip the head of it
 (`waitlist_out_of_order`). Medical clearances are recorded with
