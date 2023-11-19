@@ -10,6 +10,7 @@ from tests.factories import (
     make_player,
     record_result,
     refused,
+    register_for,
     round_robin,
 )
 
@@ -119,10 +120,9 @@ def test_appeal_rejected_keeps_sanctions(repo: Repository) -> None:
 
 
 def test_card_totals_weighted(repo: Repository, setup: dict, fixture: dict, alpha: dict) -> None:
-    from tests.factories import register_approved
 
     player = make_player(repo, "Hot Head")
-    register_approved(repo, int(player["id"]), int(alpha["id"]))
+    register_for(repo, player, alpha)
     for event_type, minute in (("yellow-card", 10), ("yellow-card", 55),
                                ("red-card", 56)):
         from tests.factories import record_event
@@ -138,10 +138,10 @@ def test_card_totals_weighted(repo: Repository, setup: dict, fixture: dict, alph
 
 def test_refresh_suspensions_marks_served(repo: Repository, setup: dict, alpha: dict) -> None:
     from seasonline import domain_scheduling
-    from tests.factories import make_player, register_approved
+    from tests.factories import make_player
 
     player = make_player(repo, "Hot Head")
-    register_approved(repo, int(player["id"]), int(alpha["id"]))
+    register_for(repo, player, alpha)
     from tests.factories import make_suspension
 
     suspension = make_suspension(repo, player)

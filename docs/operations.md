@@ -169,7 +169,10 @@ never decrement a ban, and a ban arising from a case tied to a fixture
 serves only in that fixture's division, while a case with no fixture
 counts in every competition. `player suspension-scope --player-id N
 --on D` shows that scope per active ban with served and upcoming fixtures
-and the remaining count.
+and the remaining count, projects the completion date from scheduled
+counting fixtures in scope (or reports it unknown when the calendar
+holds too few), and flags a stored served counter that has drifted
+from the recomputed count.
 
 `case sanction-preview --case-id N --plea-stage at_charge|before_hearing|at_hearing|after_evidence`
 prices the offence tariff, escalates it for prior decided cases against
@@ -191,7 +194,8 @@ refuses `hearing_conflict` when the same player or team already has a
 hearing that day. `case appeal-window --case-id N --decided-on D
 --as-of D` counts the appeal deadline in working days after the decision
 (decision day excluded, weekends skipped, deadline day inclusive) and
-lists the suspensions, fines and deduction an upheld appeal would lift;
+lists the suspensions, fines and deduction an upheld appeal would lift,
+with ``if_upheld``/``if_rejected`` outcome summaries in the same units;
 pass the same `--decided-on` to `appeal lodge` and a late lodge refuses
 `appeal_late` instead of being silently accepted.
 

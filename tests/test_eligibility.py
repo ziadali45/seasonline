@@ -8,6 +8,7 @@ from tests.factories import (
     make_player,
     refused,
     register_approved,
+    register_for,
     register_pending,
 )
 
@@ -58,7 +59,7 @@ def test_double_registration_and_shirt_clash(repo: Repository, setup: dict,
 def test_roster_maximum_enforced(repo: Repository, setup: dict, alpha: dict) -> None:
     for index in range(4):
         player = make_player(repo, f"Player {index}")
-        register_approved(repo, int(player["id"]), int(alpha["id"]))
+        register_for(repo, player, alpha)
     extra = make_player(repo, "Player Extra")
     reasons = eligibility_reasons(repo, extra, alpha, "2026-08-20")
     assert reasons == ["roster full at 4"]

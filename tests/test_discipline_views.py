@@ -21,7 +21,7 @@ from tests.factories import (
     make_team,
     record_event,
     record_result,
-    register_approved,
+    register_for,
 )
 
 
@@ -38,7 +38,7 @@ def test_suspension_scope_counts_only_case_division(repo: Repository,
                                                     alpha: dict,
                                                     beta: dict) -> None:
     player = make_player(repo, "Scoped Player")
-    register_approved(repo, int(player["id"]), int(alpha["id"]))
+    register_for(repo, player, alpha)
     first = _fixture(repo, setup, division_id(setup),
                      int(alpha["id"]), int(beta["id"]), "2026-09-05", 1)
     record_result(repo, first, 1, 0)
@@ -76,6 +76,26 @@ def test_suspension_scope_counts_only_case_division(repo: Repository,
         "division", "Premier", 2, 1, 1, False)
     assert [row["fixture_id"] for row in detail["served_fixtures"]] == [
         league["id"]]
+    # No further Premier fixture is scheduled, so the return date is
+    # honestly unknown; the stored counter has not been refreshed yet.
+    assert (detail["scheduled_counting_fixtures"],
+            detail["projected_served_on"], detail["return_date_known"],
+            detail["serving_drift"]) == (0, None, False, True)
+    # Scheduling the next Premier fixture projects completion onto it;
+    # a Reserve fixture the same week does not count toward the ban.
+    _fixture(repo, setup, int(second_division["id"]),
+             int(delta["id"]), int(gamma["id"]), "2026-09-26", 2, pitch=2)
+    return_fixture = _fixture(repo, setup, division_id(setup),
+                              int(alpha["id"]), int(beta["id"]),
+                              "2026-10-03", 3)
+    projected = discipline_views.player_suspension_scope(
+        repo, int(player["id"]), on="2026-09-20")
+    projected_detail = projected["active_suspensions"][0]
+    assert (projected_detail["scheduled_counting_fixtures"],
+            projected_detail["projected_served_on"],
+            projected_detail["return_date_known"]) == (1, "2026-10-03", True)
+    assert projected_detail["next_counting_fixture"]["fixture_id"] == (
+        return_fixture["id"])
     completed = domain_discipline.refresh_suspensions(
         repo, as_of="2026-09-20", actor=ACTOR, at=AT)
     assert completed == 0
@@ -126,7 +146,7 @@ def test_card_accumulation_preview_apply_idempotent(repo: Repository,
     from tests.factories import refused
 
     player = make_player(repo, "Card Magnet")
-    register_approved(repo, int(player["id"]), int(alpha["id"]))
+    register_for(repo, player, alpha)
     season_id = int(setup["season"]["id"])
     for index, on in enumerate(
             ("2026-09-05", "2026-09-12", "2026-09-19", "2026-09-26")):
@@ -177,6 +197,17 @@ def test_appeal_window_deadline_and_late_lodge(repo: Repository,
     assert (window["points_deducted"], window["fines_at_stake_cents"],
             len(window["active_suspensions"]),
             window["appeal_already_open"]) == (2, 15000, 1, False)
+    # Both outcomes in the same units: upheld lifts the 3-match ban,
+    # waives the 15000-cent fine and restores the 2 points; rejected
+    # changes nothing and the full sanction still stands.
+    assert window["if_upheld"] == {
+        "suspensions_lifted": 1, "matches_remaining_waived": 3,
+        "fine_waived_cents": 15000, "points_restored": 2}
+    assert window["if_rejected"] == {
+        "suspensions_lifted": 0, "matches_remaining_waived": 0,
+        "fine_waived_cents": 0, "points_restored": 0,
+        "matches_still_to_serve": 3, "fine_still_payable_cents": 15000,
+        "points_still_deducted": 2}
     closed = discipline_process.case_appeal_window(
         repo, int(case["id"]), decided_on="2026-09-11", as_of="2026-09-19")
     assert (closed["open"], closed["days_remaining"]) == (False, -1)

@@ -14,6 +14,7 @@ from tests.factories import (
     make_player,
     make_suspension,
     refused,
+    register_for,
     set_division_fields,
 )
 
@@ -140,13 +141,13 @@ def test_waitlist_order_and_offer_cannot_skip_queue(repo: Repository,
 def test_squad_readiness_counts_suspended_and_shortfall(repo: Repository,
                                                         setup: dict,
                                                         alpha: dict) -> None:
-    from tests.factories import register_approved, register_pending
+    from tests.factories import register_pending
 
     keeper = make_player(repo, "Safe Hands", position="goalkeeper")
     striker = make_player(repo, "Sharp Striker", position="forward")
     banned = make_player(repo, "Banned Winger", position="forward")
     for player in (keeper, striker, banned):
-        register_approved(repo, int(player["id"]), int(alpha["id"]))
+        register_for(repo, player, alpha)
     pending = make_player(repo, "Pending Prospect", position="midfielder")
     register_pending(repo, pending, alpha)
     make_suspension(repo, banned, ends_on="2026-09-30")

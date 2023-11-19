@@ -155,13 +155,14 @@ def assign_official(
 def respond_assignment(
     repo: Repository, assignment_id: int, *, accept: bool, actor: str, at: str,
     on: str, reason: str = "", ) -> Row:
-    parse_date(on, field="on")
+    responded_on = parse_date(on, field="on").isoformat()
     assignment = repo.get("official-assignment", assignment_id)
     if assignment["status"] != "offered":
         raise RefusalError("assignment_not_offered",
                            f"assignment is {assignment['status']}")
     if accept:
-        repo.update("official-assignment", assignment_id, {"confirmed_on": on}, actor=actor, at=at)
+        repo.update("official-assignment", assignment_id,
+                    {"confirmed_on": responded_on}, actor=actor, at=at)
         return repo.domain_transition("official-assignment", assignment_id, "confirmed",
             actor, at)
     require_reason(reason)

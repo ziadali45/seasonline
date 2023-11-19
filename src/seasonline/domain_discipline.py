@@ -196,11 +196,11 @@ def decide_appeal(
 
 
 def player_banned_on(repo: Repository, player_id: int, *, on: str) -> Row | None:
-    parse_date(on, field="on")
+    banned_day = parse_date(on, field="on").isoformat()
     return repo.store.query_one(
         "SELECT * FROM suspensions WHERE player_id = ? AND "
         + active_suspension_clause() + " ORDER BY starts_on LIMIT 1",
-        (player_id, on, on),
+        (player_id, banned_day, banned_day),
     )
 
 

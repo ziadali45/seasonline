@@ -174,12 +174,12 @@ def offer_waitlist_place(
 def respond_waitlist_offer(
     repo: Repository, entry_id: int, *, accept: bool, on: str, actor: str, at: str,
     short_name: str = "", ) -> dict[str, object]:
-    parse_date(on, field="on")
+    responded_day = parse_date(on, field="on").isoformat()
     expired = False
     with repo.store.transaction():
         entry = repo.get("waitlist-entry", entry_id)
         require_status(entry, ("offered",), "waitlist_not_offered", "entry")
-        if entry["offer_expires_on"] and on > str(entry["offer_expires_on"]):
+        if entry["offer_expires_on"] and responded_day > str(entry["offer_expires_on"]):
             # Mark expired and commit that fact; raising inside the
             # transaction would roll the expiry back with the refusal.
             repo.domain_transition("waitlist-entry", entry_id, "expired", actor, at)
