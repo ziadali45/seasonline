@@ -179,6 +179,12 @@ def register_approved(
     )
 
 
+def register_for(repo: Repository, player: dict[str, Any],
+                 team: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
+    """Approved registration from player/team rows, ids spelled once."""
+    return register_approved(repo, int(player["id"]), int(team["id"]), **kwargs)
+
+
 def league_setup(
     repo: Repository, team_names: tuple[str, ...] = ("Alpha", "Beta")
 ) -> dict[str, Any]:

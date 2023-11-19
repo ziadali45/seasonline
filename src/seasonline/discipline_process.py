@@ -24,7 +24,10 @@ def case_appeal_window(repo: Repository, case_id: int, *, decided_on: str,
     (decision day excluded, weekends skipped).  ``open`` is inclusive
     of the deadline day.  Sanctions at stake are what an upheld
     appeal would lift or waive: active suspensions, imposed/invoiced
-    fines and the recorded points deduction.
+    fines and the recorded points deduction.  ``if_upheld`` and
+    ``if_rejected`` spell both outcomes out in the same units, so an
+    appellant sees exactly what lodging can and cannot change --
+    matches already served stay served either way.
     """
     appeal_case = repo.get("discipline-case", case_id)
     decided = parse_date(decided_on, field="decided_on")
@@ -39,6 +42,24 @@ def case_appeal_window(repo: Repository, case_id: int, *, decided_on: str,
     appeals = repo.store.query(
         "SELECT id AS appeal_id, lodged_on, status, fee_cents FROM appeals"
         " WHERE case_id = ? ORDER BY id", (case_id,))
+    active_bans = [row for row in suspensions if row["status"] == "active"]
+    matches_remaining = sum(
+        max(0, int(row["matches_banned"]) - int(row["matches_served"] or 0))
+        for row in active_bans)
+    fines_at_stake = sum(
+        int(row["amount_cents"]) for row in fines
+        if row["status"] in ("imposed", "invoiced"))
+    deduction = int(appeal_case["points_deducted"] or 0)
+    if_upheld = {"suspensions_lifted": len(active_bans),
+                 "matches_remaining_waived": matches_remaining,
+                 "fine_waived_cents": fines_at_stake,
+                 "points_restored": deduction}
+    if_rejected = {"suspensions_lifted": 0,
+                   "matches_remaining_waived": 0,
+                   "fine_waived_cents": 0, "points_restored": 0,
+                   "matches_still_to_serve": matches_remaining,
+                   "fine_still_payable_cents": fines_at_stake,
+                   "points_still_deducted": deduction}
     return {"case_id": case_id, "offence": appeal_case["offence"],
             "status": appeal_case["status"], "decided_on": decided_on,
             "as_of": as_of, "working_days": working_days,
@@ -46,11 +67,9 @@ def case_appeal_window(repo: Repository, case_id: int, *, decided_on: str,
             "open": assessed <= deadline,
             "days_remaining": (deadline - assessed).days,
             "points_deducted": appeal_case["points_deducted"],
-            "active_suspensions": [row for row in suspensions
-                                   if row["status"] == "active"],
-            "fines_at_stake_cents": sum(
-                int(row["amount_cents"]) for row in fines
-                if row["status"] in ("imposed", "invoiced")),
+            "active_suspensions": active_bans,
+            "fines_at_stake_cents": fines_at_stake,
+            "if_upheld": if_upheld, "if_rejected": if_rejected,
             "fines": fines, "appeals": appeals,
             "appeal_already_open": any(
                 row["status"] in ("lodged", "hearing") for row in appeals)}

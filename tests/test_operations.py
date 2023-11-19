@@ -6,7 +6,7 @@ from tests.factories import (
     AT,
     league_setup,
     refused,
-    register_approved,
+    register_for,
 )
 
 
@@ -49,7 +49,7 @@ def test_send_to_empty_audience_refused(repo: Repository) -> None:
 
 def test_transfer_moves_registration_atomically(repo: Repository, setup: dict,
         alpha: dict, beta: dict, player: dict) -> None:
-    original = register_approved(repo, int(player["id"]), int(alpha["id"]))
+    original = register_for(repo, player, alpha)
     transfer = _transfer(repo, player, beta, fee_cents=25000)
     assert transfer["from_team_id"] == alpha["id"]
     with refused("transfer_open"):
@@ -67,7 +67,7 @@ def test_transfer_moves_registration_atomically(repo: Repository, setup: dict,
 
 def test_transfer_rejected_keeps_registration(repo: Repository, setup: dict,
         alpha: dict, beta: dict, player: dict) -> None:
-    original = register_approved(repo, int(player["id"]), int(alpha["id"]))
+    original = register_for(repo, player, alpha)
     transfer = _transfer(repo, player, beta)
     outcome = domain_operations.decide_transfer(
         repo, int(transfer["id"]), approve=False, actor=ACTOR, at=AT,

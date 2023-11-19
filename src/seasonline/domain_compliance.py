@@ -99,12 +99,12 @@ def record_clearance(
 
 def clearance_on(repo: Repository, player_id: int, *, on: str) -> Row | None:
     """The valid clearance covering ``on``, if any."""
-    parse_date(on, field="on")
+    covering_day = parse_date(on, field="on").isoformat()
     return repo.store.query_one(
         "SELECT * FROM medical_clearances WHERE player_id = ?"
         " AND status = 'valid' AND cleared_on <= ? AND expires_on >= ?"
         " ORDER BY cleared_on DESC LIMIT 1",
-        (player_id, on, on),
+        (player_id, covering_day, covering_day),
     )
 
 

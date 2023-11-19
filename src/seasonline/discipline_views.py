@@ -48,6 +48,12 @@ def player_suspension_scope(repo: Repository, player_id: int, *,
     before ``on`` -- postponed or scheduled fixtures never decrement
     the counter.  ``remaining`` floors at zero with ``over_served``
     flagged when more counting fixtures were played than banned.
+    ``projected_served_on`` walks the scheduled counting fixtures in
+    scope: it is the date of the fixture that would complete the ban
+    if every scheduled fixture is played, or ``None`` when the
+    calendar does not yet hold enough counting fixtures -- never a
+    guessed return date.  ``serving_drift`` flags a stored counter
+    that disagrees with the recomputed served count.
     """
     scope_day = parse_date(on, field="on")
     player = repo.get("player", player_id)
@@ -77,10 +83,19 @@ def player_suspension_scope(repo: Repository, player_id: int, *,
                  or int(fixture_row["division_id"]) == int(scope_id))]
         served = len(served_fixtures)
         banned = int(suspension["matches_banned"])
-        next_fixture = next(
-            (fixture_row for fixture_row in upcoming_fixtures
-             if scope_id is None
-             or int(fixture_row["division_id"]) == int(scope_id)), None)
+        counting_upcoming = [
+            fixture_row for fixture_row in upcoming_fixtures
+            if scope_id is None
+            or int(fixture_row["division_id"]) == int(scope_id)]
+        next_fixture = counting_upcoming[0] if counting_upcoming else None
+        remaining = max(0, banned - served)
+        if remaining == 0:
+            projected_served_on = scope_day.isoformat()
+        elif len(counting_upcoming) >= remaining:
+            projected_served_on = str(
+                counting_upcoming[remaining - 1]["scheduled_on"])
+        else:
+            projected_served_on = None
         details.append({
             "suspension_id": suspension["suspension_id"],
             "case_id": suspension["case_id"], "offence": suspension["offence"],
@@ -92,8 +107,12 @@ def player_suspension_scope(repo: Repository, player_id: int, *,
             "scope_division": suspension["scope_division"],
             "matches_banned": banned, "matches_served": served,
             "stored_matches_served": suspension["matches_served"],
-            "remaining": max(0, banned - served),
+            "remaining": remaining,
             "over_served": served > banned,
+            "serving_drift": int(suspension["matches_served"] or 0) != served,
+            "scheduled_counting_fixtures": len(counting_upcoming),
+            "projected_served_on": projected_served_on,
+            "return_date_known": projected_served_on is not None,
             "served_fixtures": served_fixtures,
             "next_counting_fixture": next_fixture})
     return {"player_id": player_id, "player": player["full_name"], "on": on,
@@ -195,7 +214,7 @@ def player_card_accumulation(repo: Repository, player_id: int, *,
         if not on:
             raise InputError("accumulation_date_required",
                              "applying a ban needs an --on date")
-        parse_date(on, field="on")
+        applied_on = parse_date(on, field="on").isoformat()
         team_row = repo.store.query_one(
             "SELECT team_id FROM registrations WHERE player_id = ?"
             " AND season_id = ? AND status = 'approved'"
@@ -204,13 +223,13 @@ def player_card_accumulation(repo: Repository, player_id: int, *,
             "discipline-case",
             {"player_id": player_id,
              "team_id": team_row["team_id"] if team_row else None,
-             "offence": "dissent", "reported_on": on,
+             "offence": "dissent", "reported_on": applied_on,
              "description": f"card accumulation: {yellows} yellows"},
             actor=actor, at=at, status="decided")
         created_suspension = repo.create(
             "suspension",
             {"player_id": player_id, "case_id": created_case["id"],
-             "starts_on": on, "matches_banned": assessment.yellow_bans,
+             "starts_on": applied_on, "matches_banned": assessment.yellow_bans,
              "reason": f"card accumulation: {yellows} yellows"},
             actor=actor, at=at, status="active")
     return {"player_id": player_id, "player": accumulation_player["full_name"],

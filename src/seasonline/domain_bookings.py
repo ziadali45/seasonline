@@ -147,16 +147,17 @@ def venue_availability(repo: Repository, venue_id: int, *, on: str,
     Confirmed bookings and fixtures already placed are blackouts; venue
     status and opening hours gate the window before either is consulted.
     """
-    parse_date(on, field="on")
+    availability_day = parse_date(on, field="on").isoformat()
     ends_at = _plus_minutes(kickoff_at, minutes)
     start, end = _window(kickoff_at, ends_at)
     venue = repo.get("venue", venue_id)
     blockers = venue_gate_blockers(repo, venue_id, pitch, start, end)
     blockers.extend(booking_conflicts(
-        repo, venue_id=venue_id, pitch=pitch, booked_on=on,
+        repo, venue_id=venue_id, pitch=pitch, booked_on=availability_day,
         starts_at=kickoff_at, ends_at=ends_at))
     unique = list(dict.fromkeys(blockers))
-    return {"venue_id": venue_id, "venue": venue["name"], "on": on,
+    return {"venue_id": venue_id, "venue": venue["name"],
+            "on": availability_day,
             "kickoff_at": kickoff_at, "minutes": minutes, "pitch": pitch,
             "available": not unique, "blockers": unique}
 
