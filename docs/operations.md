@@ -145,7 +145,10 @@ splits form home/away/last-W with clean sheets, failed-to-score counts
 and current/longest winning, unbeaten and winless streaks.
 `division projection` adds best/worst attainable final positions to the
 points ranges and certainty verdicts; certainty is conservative, so a
-locked position holds under every completion. `division table-audit`
+locked position holds under every completion. Its summary roll-up
+counts clinched, eliminated, still-alive and position-locked teams
+and names the title-race state (`open`, `sealed`, `leader_only` or
+`complete`) so the race can be read without recounting team rows. `division table-audit`
 reconciles applied deductions with the table and proves the points
 arithmetic end to end (gross points from counted results, disputed
 ones included and void ones excluded, minus applied deductions equals
