@@ -41,6 +41,13 @@ def division_projection(repo: Repository, division_id: int, *, as_of: str,
     voided result or a points deduction moves the projection exactly as
     it moves the table.  Certainty is conservative (see the engine):
     clinched means sealed under every completion, not merely likely.
+    The ``summary`` roll-up counts clinched, eliminated, still-alive
+    and position-locked teams and names the title-race state, so a
+    reader need not recount the team rows to see whether the race is
+    sealed, open, or mathematically down to the current leader.
+    Zone certainty counts ride along only when promotion and
+    relegation zones are both defined; otherwise they are ``None``,
+    never a zero that would read as "nobody is safe" by accident.
     """
     table = domain_standings.standings(repo, division_id, as_of=as_of)
     if not table:
@@ -108,9 +115,48 @@ def division_projection(repo: Repository, division_id: int, *, as_of: str,
             "hardest_opponent": names.get(strength.hardest_opponent_id or -1),
             "easiest_opponent": names.get(strength.easiest_opponent_id or -1),
         })
+    clinched = [team for team in teams if team["clinched_top_n"]]
+    eliminated = [team for team in teams if team["eliminated_top_n"]]
+    alive = [team for team in teams
+             if not team["clinched_top_n"] and not team["eliminated_top_n"]]
+    locked = [team for team in teams if team["position_locked"]]
+    if clinched:
+        title_race = "sealed"
+    elif len(alive) == 1:
+        title_race = "leader_only"
+    elif not pairs:
+        title_race = "complete"
+    else:
+        title_race = "open"
+    summary = {
+        "teams": len(teams),
+        "clinched_top_n": len(clinched),
+        "eliminated_top_n": len(eliminated),
+        "alive_for_top_n": len(alive),
+        "alive_teams": [team["team"] for team in alive],
+        "positions_locked": len(locked),
+        "locked_teams": [team["team"] for team in locked],
+        "title_race": title_race,
+        "magic_numbers_achievable": sum(
+            1 for team in teams if team["magic_achievable"]),
+        "zones_defined": zones_defined,
+        "promotion_clinched": (
+            sum(1 for team in teams if team["promotion_clinched"])
+            if zones_defined else None),
+        "promotion_eliminated": (
+            sum(1 for team in teams if team["promotion_eliminated"])
+            if zones_defined else None),
+        "relegation_certain": (
+            sum(1 for team in teams if team["relegation_certain"])
+            if zones_defined else None),
+        "relegation_avoided": (
+            sum(1 for team in teams if team["relegation_avoided"])
+            if zones_defined else None),
+    }
     return {"division_id": division_id, "as_of": as_of, "top_n": top_n,
             "promotion_places": promotion, "relegation_places": relegation,
-            "fixtures_remaining": len(pairs), "teams": teams}
+            "fixtures_remaining": len(pairs), "summary": summary,
+            "teams": teams}
 
 
 def case_tariff(repo: Repository, offence: str, *, prior_count: int = 0,

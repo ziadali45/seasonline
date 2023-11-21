@@ -42,6 +42,19 @@ def test_division_projection_on_demo(repo: Repository, demo: dict) -> None:
     bottom = _team(projection, "Westfield Town")
     assert (bottom["points"], bottom["minimum_points"],
             bottom["maximum_points"], bottom["magic_number"]) == (0, 0, 6, 10)
+    # Nobody has sealed or lost the title race yet: all four sides
+    # are alive, no position is locked, and only the leader's magic
+    # number is still achievable.
+    assert projection["summary"] == {
+        "teams": 4, "clinched_top_n": 0, "eliminated_top_n": 0,
+        "alive_for_top_n": 4,
+        "alive_teams": ["Eastvale Rovers", "Northgate United",
+                        "Southport Athletic", "Westfield Town"],
+        "positions_locked": 0, "locked_teams": [],
+        "title_race": "open", "magic_numbers_achievable": 1,
+        "zones_defined": False, "promotion_clinched": None,
+        "promotion_eliminated": None, "relegation_certain": None,
+        "relegation_avoided": None}
 
 
 def test_division_projection_zone_verdicts_when_zones_defined(
@@ -59,6 +72,17 @@ def test_division_projection_zone_verdicts_when_zones_defined(
             leader["worst_possible_position"],
             leader["position_locked"]) == (1, 4, False)
     assert leader["clinched_top_n"] is False  # three threats, two places
+    # With both zones defined the summary counts zone certainty
+    # explicitly: nobody is promoted, eliminated, relegated or safe
+    # yet, and the top-two race is still open for every side.
+    zone_summary = projection["summary"]
+    assert (zone_summary["zones_defined"],
+            zone_summary["promotion_clinched"],
+            zone_summary["promotion_eliminated"],
+            zone_summary["relegation_certain"],
+            zone_summary["relegation_avoided"]) == (True, 0, 0, 0, 0)
+    assert (zone_summary["alive_for_top_n"],
+            zone_summary["title_race"]) == (4, "open")
 
 
 def test_division_projection_refusals(repo: Repository, demo: dict) -> None:

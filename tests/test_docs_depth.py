@@ -79,6 +79,13 @@ def test_standings_views_on_seeded_demo(
     leader = projection["teams"][0]
     assert leader["best_possible_position"] == 1
     assert leader["worst_possible_position"] >= 1
+    # The documented summary roll-up is live on the seeded demo too:
+    # the title race is open and every side is still alive for top 1.
+    summary = projection["summary"]
+    assert summary["title_race"] == "open"
+    assert summary["alive_for_top_n"] == summary["teams"]
+    assert summary["clinched_top_n"] == 0
+    assert summary["eliminated_top_n"] == 0
 
 
 def test_eligibility_views_on_seeded_demo(
