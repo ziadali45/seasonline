@@ -147,7 +147,8 @@ def division_registration_audit(
     youth = is_youth_division(division)
     rows: list[dict[str, object]] = []
     by_code: dict[str, int] = {}
-    team_summaries: dict[int, dict[str, object]] = {}
+    team_names: dict[int, str] = {}
+    team_outcomes: dict[int, Counter[str]] = {}
     team_code_counts: dict[int, Counter[str]] = {}
     for registration in registrations:
         codes: list[str] = []
@@ -182,13 +183,10 @@ def division_registration_audit(
         for code in codes:
             by_code[code] = by_code.get(code, 0) + 1
         audit_team_id = int(registration["team_id"])
-        summary = team_summaries.setdefault(
-            audit_team_id,
-            {"team_id": audit_team_id, "team": registration["team_name"],
-             "checked": 0, "clean": 0, "flagged": 0})
-        summary["checked"] = int(summary["checked"]) + 1
-        outcome_key = "clean" if not codes else "flagged"
-        summary[outcome_key] = int(summary[outcome_key]) + 1
+        team_names[audit_team_id] = str(registration["team_name"])
+        outcomes = team_outcomes.setdefault(audit_team_id, Counter())
+        outcomes["checked"] += 1
+        outcomes["clean" if not codes else "flagged"] += 1
         team_code_counts.setdefault(audit_team_id, Counter()).update(codes)
         rows.append({"registration_id": registration["registration_id"],
                      "player_id": registration["player_id"],
@@ -197,11 +195,14 @@ def division_registration_audit(
                      "status": registration["status"], "codes": codes,
                      "clean": not codes})
     summaries = [
-        {**summary,
-         "codes": dict(sorted(team_code_counts[
-             int(summary["team_id"])].items()))}
-        for summary in sorted(team_summaries.values(),
-                              key=lambda item: str(item["team"]))]
+        {"team_id": summary_team_id, "team": team_names[summary_team_id],
+         "checked": team_outcomes[summary_team_id]["checked"],
+         "clean": team_outcomes[summary_team_id]["clean"],
+         "flagged": team_outcomes[summary_team_id]["flagged"],
+         "codes": dict(sorted(
+             team_code_counts[summary_team_id].items()))}
+        for summary_team_id in sorted(
+            team_names, key=lambda team_id: team_names[team_id])]
     return {"registrations": rows, "division_id": division_id,
             "division": division["name"], "season_id": audit_season_id, "on": on,
             "registrations_checked": len(rows),
