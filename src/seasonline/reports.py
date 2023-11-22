@@ -56,8 +56,7 @@ _OPEN_INVOICE = "status IN ('issued','part-paid','overdue')"
 
 
 REPORTS: tuple[Report, ...] = (
-    _r("fixtures-by-round", "Fixtures in a division by round and date",
-       ("division_id",),
+    _r("fixtures-by-round", "Fixtures in a division by round and date", ("division_id",),
        "SELECT f.round_number, f.scheduled_on, f.kickoff_at, f.status,"
        " h.name AS home_team, a.name AS away_team, f.home_score, f.away_score"
        + _FIXTURE_TEAMS + " WHERE f.division_id = ?"
@@ -167,8 +166,7 @@ REPORTS: tuple[Report, ...] = (
        " SUM(i.balance_cents) AS balance_cents FROM fee_schedules s"
        " LEFT JOIN invoices i ON i.fee_schedule_id = s.id AND i.status != 'void'"
        " WHERE s.season_id = ? GROUP BY s.id ORDER BY s.name"),
-    _r("postponements", "Postponed and abandoned fixtures in a division",
-       ("division_id",),
+    _r("postponements", "Postponed and abandoned fixtures in a division", ("division_id",),
        "SELECT f.id AS fixture_id, f.scheduled_on, f.originally_on, f.status,"
        " f.postponed_reason, h.name AS home_team, a.name AS away_team"
        + _FIXTURE_TEAMS
@@ -182,8 +180,7 @@ REPORTS: tuple[Report, ...] = (
        " JOIN divisions d ON d.id = f.division_id AND d.season_id = ?"
        " JOIN results r ON r.fixture_id = f.id AND r.status != 'void'"
        " GROUP BY t.id ORDER BY total_attendance DESC"),
-    _r("clean-sheets", "Clean sheets by team in a division",
-       ("division_id",),
+    _r("clean-sheets", "Clean sheets by team in a division", ("division_id",),
        "SELECT t.name AS team,"
        " SUM(CASE WHEN f.home_team_id = t.id THEN r.away_score = 0"
        "          ELSE r.home_score = 0 END) AS clean_sheets,"
@@ -196,8 +193,7 @@ REPORTS: tuple[Report, ...] = (
        "SELECT owner_type, owner_id, title, document_type, expires_on, status"
        " FROM documents WHERE expires_on IS NOT NULL AND expires_on <= ?"
        " AND status IN ('valid','expiring') ORDER BY expires_on, title"),
-    _r("waitlist", "Waitlist order for a division",
-       ("division_id",),
+    _r("waitlist", "Waitlist order for a division", ("division_id",),
        "SELECT team_name, contact_name, joined_on, status, offer_expires_on"
        " FROM waitlist_entries WHERE division_id = ?"
        " AND status IN ('waiting','offered') ORDER BY joined_on, id"),
