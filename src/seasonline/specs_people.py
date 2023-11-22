@@ -26,8 +26,7 @@ declare("registration", (
         F("notes"),
     ),
     statuses=("pending", "approved", "rejected", "transferred", "released", "expired"),
-    unique=(("player_id", "season_id", "team_id"),),
-    label_field="registered_on",
+    unique=(("player_id", "season_id", "team_id"),), label_field="registered_on",
 )
 
 declare("official", (
@@ -73,16 +72,14 @@ declare("suspension", (
         F("matches_banned", "int", default=1, minimum=0, maximum=100), derived("matches_served"),
         F("reason"),
     ),
-    statuses=("active", "served", "lifted", "expired"),
-    label_field="starts_on",
+    statuses=("active", "served", "lifted", "expired"), label_field="starts_on",
 )
 
 declare("appeal", (
         ref("case_id", "discipline-case", required=True), req("lodged_on", "date"), req("grounds"),
         F("hearing_on", "date"), F("outcome_notes"), F("fee_cents", "cents", default=0, minimum=0),
     ),
-    statuses=("lodged", "hearing", "upheld", "rejected", "withdrawn"),
-    label_field="lodged_on",
+    statuses=("lodged", "hearing", "upheld", "rejected", "withdrawn"), label_field="lodged_on",
 )
 
 declare("medical-clearance", (
@@ -92,8 +89,7 @@ declare("medical-clearance", (
                default="full"),
         F("restrictions"),
     ),
-    statuses=("valid", "expired", "revoked"),
-    label_field="cleared_on",
+    statuses=("valid", "expired", "revoked"), label_field="cleared_on",
 )
 
 declare("transfer", (

@@ -31,8 +31,7 @@ declare("season", (
     transitions={"draft": ("registration", "archived"),
         "registration": ("fixtures", "archived"), "fixtures": ("active",),
         "active": ("playoffs", "awards"), "playoffs": ("awards",),
-        "awards": ("complete",), "complete": ("archived",), "archived": (),},
-    label_field="name",
+        "awards": ("complete",), "complete": ("archived",), "archived": (),}, label_field="name",
 )
 
 declare("division", (
@@ -90,8 +89,7 @@ declare("fixture", (
     statuses=(
         "scheduled", "confirmed", "played", "postponed",
         "forfeited", "cancelled", "abandoned",
-    ),
-    label_field="scheduled_on",
+    ), label_field="scheduled_on",
 )
 
 declare("result", (
@@ -103,8 +101,7 @@ declare("result", (
         F("recorded_on", "date", required=True), F("notes"),
     ),
     statuses=("recorded", "verified", "disputed", "void"),
-    unique=(("fixture_id",),),
-    label_field="recorded_on",
+    unique=(("fixture_id",),), label_field="recorded_on",
 )
 
 declare("match-event", (
@@ -114,8 +111,7 @@ declare("match-event", (
                               "red-card", "substitution", "injury"), required=True),
         req("minute", "int", minimum=0, maximum=300), F("detail"),
     ),
-    statuses=("recorded", "corrected", "void"),
-    label_field="event_type",
+    statuses=("recorded", "corrected", "void"), label_field="event_type",
 )
 
 declare("playoff-bracket", (
@@ -137,6 +133,5 @@ declare("bracket-slot", (
         ref("winner_team_id", "team"),
     ),
     statuses=("empty", "seeded", "scheduled", "decided", "bye"),
-    unique=(("bracket_id", "round_name", "slot_number"),),
-    label_field="round_name",
+    unique=(("bracket_id", "round_name", "slot_number"),), label_field="round_name",
 )

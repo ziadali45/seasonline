@@ -32,8 +32,7 @@ declare("invoice-line", (
         req("quantity", "int", minimum=1, maximum=100000), req("unit_cents", "cents"),
         derived("amount_cents", "cents"),
     ),
-    statuses=("active", "void"),
-    label_field="description",
+    statuses=("active", "void"), label_field="description",
 )
 
 declare("payment", (
@@ -51,16 +50,14 @@ declare("allocation", (
         ref("payment_id", "payment", required=True), ref("invoice_id", "invoice", required=True),
         req("amount_cents", "cents", minimum=1), req("allocated_on", "date"),
     ),
-    statuses=("active", "reversed"),
-    label_field="allocated_on",
+    statuses=("active", "reversed"), label_field="allocated_on",
 )
 
 declare("credit-note", (
         ref("invoice_id", "invoice", required=True), req("issued_on", "date"),
         req("amount_cents", "cents", minimum=1), req("reason"), derived("applied_cents", "cents"),
     ),
-    statuses=("draft", "issued", "applied", "void"),
-    label_field="reason",
+    statuses=("draft", "issued", "applied", "void"), label_field="reason",
 )
 
 declare("fine", (
@@ -68,8 +65,7 @@ declare("fine", (
         req("imposed_on", "date"), req("amount_cents", "cents", minimum=1), req("reason"),
         ref("invoice_id", "invoice"),
     ),
-    statuses=("imposed", "invoiced", "paid", "waived", "overturned"),
-    label_field="reason",
+    statuses=("imposed", "invoiced", "paid", "waived", "overturned"), label_field="reason",
 )
 
 declare("sponsor", (
