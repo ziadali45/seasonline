@@ -74,21 +74,24 @@ def player_suspension_scope(repo: Repository, player_id: int, *,
         repo, player_id, statuses=("scheduled", "confirmed"),
         on=scope_day.isoformat(), upcoming=True)
     details: list[dict[str, object]] = []
+    total_remaining = 0
     for suspension in suspensions:
-        scope_id = suspension["scope_division_id"]
+        scope_value = suspension["scope_division_id"]
+        scope_id = int(str(scope_value)) if scope_value is not None else None
         served_fixtures = [
             fixture_row for fixture_row in played_fixtures
             if str(fixture_row["scheduled_on"]) >= str(suspension["starts_on"])
             and (scope_id is None
-                 or int(fixture_row["division_id"]) == int(scope_id))]
+                 or int(str(fixture_row["division_id"])) == scope_id)]
         served = len(served_fixtures)
         banned = int(suspension["matches_banned"])
         counting_upcoming = [
             fixture_row for fixture_row in upcoming_fixtures
             if scope_id is None
-            or int(fixture_row["division_id"]) == int(scope_id)]
+            or int(str(fixture_row["division_id"])) == scope_id]
         next_fixture = counting_upcoming[0] if counting_upcoming else None
         remaining = max(0, banned - served)
+        total_remaining += remaining
         if remaining == 0:
             projected_served_on = scope_day.isoformat()
         elif len(counting_upcoming) >= remaining:
@@ -117,7 +120,7 @@ def player_suspension_scope(repo: Repository, player_id: int, *,
             "next_counting_fixture": next_fixture})
     return {"player_id": player_id, "player": player["full_name"], "on": on,
             "banned": bool(details), "active_suspensions": details,
-            "total_remaining": sum(int(item["remaining"]) for item in details)}
+            "total_remaining": total_remaining}
 
 
 _TARIFF_ALIASES = {"crowd_trouble": "crowd_disorder"}
