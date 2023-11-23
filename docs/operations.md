@@ -159,8 +159,12 @@ flagged, never reinterpreted) and lists void results excluded.
 (`--home-score`/`--away-score`) or `--void` with before/after positions
 and points, writing nothing.
 
-Playoffs: `bracket create`, `bracket seed` from live standings (standard
-fold), `bracket winner` advances winners to a champion.
+Playoffs: `bracket create --seeds N` accepts any field of 2–64 entrants
+(the bracket sizes up to the next power of two), `bracket seed` folds the
+live standings in standard order and gives the highest seeds byes when
+the field is short — bye slots are decided at seeding and their winners
+advanced at once — and `bracket winner` advances winners to a champion.
+`--legs 2 --away-goals` records the tie format on the bracket.
 
 ## Discipline
 

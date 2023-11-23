@@ -169,7 +169,7 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
     D("official unassigned", "Fixtures with no referee from a date", args=DIVISION_AS_OF),
     S("bracket create", "Create a playoff bracket with all slots",
          args=(req("division_id", "int"), req("name"), req("seeds", "int"),
-             A("legs", "int", default=1))),
+             A("legs", "int", default=1), A("away_goals", "bool"))),
     S("bracket seed", "Seed first round from live standings",
          args=(req("bracket_id", "int"), req("as_of", "date"))),
     D("bracket winner", "Decide a slot and advance the winner",
