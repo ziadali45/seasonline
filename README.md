@@ -122,9 +122,11 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    refuses), and `case appeal-window` computes the working-day appeal
    deadline from the explicit decision date with the sanctions at stake;
    lodging after it refuses as `appeal_late`.
-8. **Playoffs** — `bracket create` declares the bracket, `bracket seed`
-   folds the live table into it (1v8, 4v5, ...), `bracket winner` advances
-   winners slot by slot, and `bracket show` renders the rounds.
+8. **Playoffs** — `bracket create` declares the bracket for any field of
+   2–64 entrants (`--legs`, `--away-goals`), `bracket seed` folds the live
+   table into it (1v8, 4v5, ...; non-power-of-two fields give the highest
+   seeds byes, advanced immediately), `bracket winner` advances winners
+   slot by slot, and `bracket show` renders the rounds with seeds.
 9. **Money** — `fees generate` / `fees generate-players` issue invoices in exact
    instalments (no cent created or destroyed), `payment record` allocates
    FIFO or to a named invoice, reversals and credit notes are capped at the

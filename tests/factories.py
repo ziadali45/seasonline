@@ -11,6 +11,7 @@ from seasonline import (
     domain_discipline,
     domain_eligibility,
     domain_officials,
+    domain_playoffs,
     domain_results,
     domain_scheduling,
 )
@@ -265,3 +266,52 @@ def eligibility_reasons(repo: Repository, player: dict[str, Any],
     return domain_eligibility.eligibility_reasons(
         repo, player_id=int(player["id"]), team_id=int(team["id"]),
         on=parse_date(on))
+
+
+def played_division(repo: Repository,
+                    team_names: tuple[str, ...] = ("Alpha", "Beta", "Gamma",
+                                                   "Delta")) -> dict[str, Any]:
+    """Round-robin division where earlier-named teams beat later ones."""
+    setup = league_setup(repo, team_names)
+    strength = {int(team["id"]): len(team_names) - index
+                for index, team in enumerate(setup["teams"])}
+    for played_fixture in round_robin(repo, setup):
+        record_result(repo, played_fixture,
+                      strength[int(played_fixture["home_team_id"])],
+                      strength[int(played_fixture["away_team_id"])],
+                      recorded_on=str(played_fixture["scheduled_on"]))
+    return setup
+
+
+def make_bracket(repo: Repository, setup: dict[str, Any], *,
+                 name: str = "Championship", seeds: int = 4,
+                 **overrides: Any) -> dict[str, Any]:
+    """Playoff bracket over the setup division, shared actor/clock."""
+    return domain_playoffs.create_bracket(
+        repo, division_id=int(setup["division"]["id"]), name=name,
+        seeds=seeds, actor=ACTOR, at=AT, **overrides)
+
+
+def seed_bracket(repo: Repository, bracket: dict[str, Any],
+                 as_of: str = "2026-10-01") -> list[dict[str, Any]]:
+    """Seed a bracket from standings at ``as_of``, shared actor/clock."""
+    return domain_playoffs.seed_bracket(
+        repo, int(bracket["id"]), as_of=as_of, actor=ACTOR, at=AT)
+
+
+def bracket_rows(repo: Repository, bracket: dict[str, Any], *,
+                 round_name: str | None = None,
+                 status: str | None = None) -> list[dict[str, Any]]:
+    """Bracket view rows, optionally narrowed to one round or status."""
+    rows = domain_playoffs.bracket_view(repo, int(bracket["id"]))
+    return [row for row in rows
+            if (round_name is None or row["round_name"] == round_name)
+            and (status is None or row["status"] == status)]
+
+
+def slot_winner(repo: Repository, slot: dict[str, Any],
+                team: dict[str, Any]) -> dict[str, Any]:
+    """Decide a bracket slot for ``team`` with the shared actor/clock."""
+    return domain_playoffs.record_slot_winner(
+        repo, int(slot["id"]), winner_team_id=int(team["id"]),
+        actor=ACTOR, at=AT)
