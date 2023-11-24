@@ -24,7 +24,8 @@ from seasonline.playoff_bracket import (
 from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 
-__all__ = ["ROUND_NAMES", "bracket_view", "create_bracket",
+__all__ = ["ROUND_NAMES", "advance_winner", "bracket_view",
+           "create_bracket", "decidable_slot",
            "record_slot_winner", "seed_bracket", "seed_order"]
 
 
@@ -41,7 +42,7 @@ def _slots_of(repo: Repository, bracket_id: int, round_name: str) -> list[Row]:
         " ORDER BY slot_number", (bracket_id, round_name))
 
 
-def _advance(repo: Repository, slot: Row, winner_team_id: int, *,
+def advance_winner(repo: Repository, slot: Row, winner_team_id: int, *,
              actor: str, at: str) -> tuple[Row | None, int | None]:
     """Place a decided slot's winner into the next round (or crown it).
 
@@ -53,8 +54,8 @@ def _advance(repo: Repository, slot: Row, winner_team_id: int, *,
     bracket_id = int(slot["bracket_id"])
     current_size = size_for_round(str(slot["round_name"]))
     if current_size == 2:
-        repo.domain_transition("playoff-bracket", bracket_id, "complete",
-                               actor, at)
+        repo.domain_transition(
+            "playoff-bracket", bracket_id, "complete", actor, at)
         return None, winner_team_id
     next_slot_number = (int(slot["slot_number"]) + 1) // 2
     target = repo.store.query_one(
@@ -70,7 +71,7 @@ def _advance(repo: Repository, slot: Row, winner_team_id: int, *,
         else slot["away_seed"]
     repo.update("bracket-slot", int(target["id"]),
                 {side: winner_team_id, seed_side: winner_seed},
-                actor=actor, at=at)
+                actor=actor, at=at)  # seed travels with the advancing team
     fresh = repo.get("bracket-slot", int(target["id"]))
     if fresh["home_team_id"] and fresh["away_team_id"] \
             and fresh["status"] == "empty":
@@ -78,8 +79,8 @@ def _advance(repo: Repository, slot: Row, winner_team_id: int, *,
                                        "seeded", actor, at)
     bracket = repo.get("playoff-bracket", bracket_id)
     if bracket["status"] == "seeded":
-        repo.domain_transition("playoff-bracket", bracket_id, "active",
-                               actor, at)
+        repo.domain_transition(
+            "playoff-bracket", bracket_id, "active", actor, at)
     return fresh, None
 
 
@@ -151,9 +152,16 @@ def seed_bracket(
     repo.domain_transition("playoff-bracket", bracket_id, "seeded", actor, at)
     for slot_row in filled:
         if slot_row["status"] == "bye":
-            _advance(repo, slot_row, int(slot_row["winner_team_id"]),
+            advance_winner(repo, slot_row, int(slot_row["winner_team_id"]),
                      actor=actor, at=at)
     return [repo.get("bracket-slot", int(row["id"])) for row in filled]
+
+
+def decidable_slot(repo: Repository, slot_id: int) -> Row:
+    """Slot row ready to decide, or a typed refusal naming its status."""
+    slot = repo.get("bracket-slot", slot_id)
+    require_status(slot, ("seeded", "scheduled"), "slot_not_decidable", "slot")
+    return slot
 
 
 @atomic("record_slot_winner")
@@ -161,15 +169,14 @@ def record_slot_winner(
     repo: Repository, slot_id: int, *, winner_team_id: int, actor: str,
     at: str) -> dict[str, object]:
     """Decide a slot and advance the winner into the next round slot."""
-    slot = repo.get("bracket-slot", slot_id)
-    require_status(slot, ("seeded", "scheduled"), "slot_not_decidable", "slot")
+    slot = decidable_slot(repo, slot_id)
     if winner_team_id not in (slot["home_team_id"], slot["away_team_id"]):
         raise RefusalError("slot_winner", "winner is not playing this slot")
     repo.update("bracket-slot", slot_id, {"winner_team_id": winner_team_id},
                 actor=actor, at=at)
     decided = repo.domain_transition("bracket-slot", slot_id, "decided",
                                      actor, at)
-    advanced, champion = _advance(repo, decided, winner_team_id,
+    advanced, champion = advance_winner(repo, decided, winner_team_id,
                                   actor=actor, at=at)
     return {"slot": decided, "advanced_to": advanced,
             "champion_team_id": champion}

@@ -14,6 +14,7 @@ from seasonline import (
     domain_playoffs,
     domain_results,
     domain_scheduling,
+    playoff_ties,
 )
 from seasonline.errors import InputError, RefusalError, SeasonlineError
 from seasonline.repository import Repository
@@ -315,3 +316,20 @@ def slot_winner(repo: Repository, slot: dict[str, Any],
     return domain_playoffs.record_slot_winner(
         repo, int(slot["id"]), winner_team_id=int(team["id"]),
         actor=ACTOR, at=AT)
+
+
+def seeded_playoff(repo: Repository, *, name: str = "Championship",
+                   **bracket_overrides: Any) -> tuple[dict[str, Any],
+                                                       dict[str, Any],
+                                                       list[dict[str, Any]]]:
+    """Played division plus seeded bracket and its first-round slots."""
+    setup = played_division(repo)
+    bracket = make_bracket(repo, setup, name=name, **bracket_overrides)
+    return setup, bracket, seed_bracket(repo, bracket)
+
+
+def record_tie(repo: Repository, slot: dict[str, Any],
+               **scores: int) -> dict[str, Any]:
+    """Record a bracket tie score line with the shared actor/clock."""
+    return playoff_ties.record_tie(
+        repo, int(slot["id"]), actor=ACTOR, at=AT, **scores)

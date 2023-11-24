@@ -164,7 +164,11 @@ Playoffs: `bracket create --seeds N` accepts any field of 2–64 entrants
 live standings in standard order and gives the highest seeds byes when
 the field is short — bye slots are decided at seeding and their winners
 advanced at once — and `bracket winner` advances winners to a champion.
-`--legs 2 --away-goals` records the tie format on the bracket.
+`--legs 2 --away-goals` records the tie format on the bracket, and
+`bracket tie --slot-id N --first-home-goals H --first-away-goals A`
+(with `--second-*`, `--extra-time-*` and `--penalties-*` scores named
+by slot side, not venue) decides the slot through that ladder; a level
+tie refuses as `tie_undecided` naming the next step and writes nothing.
 
 ## Discipline
 
