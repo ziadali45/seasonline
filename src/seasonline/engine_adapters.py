@@ -14,7 +14,12 @@ from __future__ import annotations
 from seasonline import discipline_tariff, domain_standings
 from seasonline.errors import InputError, RefusalError
 from seasonline.fees_planning import instalment_plan
-from seasonline.playoff_aggregate import Leg, aggregate_outcome, comeback_requirement
+from seasonline.playoff_aggregate import (
+    Leg,
+    aggregate_outcome,
+    comeback_requirement,
+    score_pair,
+)
 from seasonline.repository import Repository
 from seasonline.standings_outlook import (
     magic_number,
@@ -189,15 +194,6 @@ def case_tariff(repo: Repository, offence: str, *, prior_count: int = 0,
         "known_offences": list(discipline_tariff.known_offences()),}
 
 
-def _goal_pair(first: int | None, second: int | None,
-               label: str) -> tuple[int, int] | None:
-    """Both scores of a pair or neither; a half-recorded leg refuses."""
-    if (first is None) != (second is None):
-        raise InputError(f"{label}_pair",
-                         f"{label} needs both team scores or neither")
-    return None if first is None or second is None else (first, second)
-
-
 def bracket_aggregate(repo: Repository, team_a: str, team_b: str, *,
                       first_leg_a_goals: int, first_leg_b_goals: int,
                       second_leg_a_goals: int | None = None,
@@ -216,14 +212,14 @@ def bracket_aggregate(repo: Repository, team_a: str, team_b: str, *,
     """
     del repo  # a tie verdict over named scores reads no stored rows
     legs = [Leg(team_a, team_b, first_leg_a_goals, first_leg_b_goals)]
-    second = _goal_pair(second_leg_a_goals, second_leg_b_goals, "second_leg")
+    second = score_pair(second_leg_a_goals, second_leg_b_goals, "second_leg")
     if second is not None:
         legs.append(Leg(team_b, team_a, second[1], second[0]))
     outcome = aggregate_outcome(
         team_a, team_b, legs, away_goals_rule=away_goals,
-        extra_time=_goal_pair(extra_time_a_goals, extra_time_b_goals,
+        extra_time=score_pair(extra_time_a_goals, extra_time_b_goals,
                               "extra_time"),
-        penalties=_goal_pair(penalties_a_goals, penalties_b_goals,
+        penalties=score_pair(penalties_a_goals, penalties_b_goals,
                              "penalties"))
     comeback: dict[str, object] | None = None
     if second is None:
