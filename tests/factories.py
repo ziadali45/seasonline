@@ -10,7 +10,9 @@ from seasonline import (
     domain_calendar,
     domain_discipline,
     domain_eligibility,
+    domain_fees,
     domain_officials,
+    domain_payments,
     domain_playoffs,
     domain_results,
     domain_scheduling,
@@ -333,3 +335,62 @@ def record_tie(repo: Repository, slot: dict[str, Any],
     """Record a bracket tie score line with the shared actor/clock."""
     return playoff_ties.record_tie(
         repo, int(slot["id"]), actor=ACTOR, at=AT, **scores)
+
+
+def fee_schedule(repo: Repository, setup: dict[str, Any],
+                 **overrides: Any) -> dict[str, Any]:
+    """Active team fee schedule: 100.01 over 3 instalments, 5% late fee."""
+    payload: dict[str, Any] = {
+        "season_id": setup["season"]["id"], "name": "Team entry",
+        "amount_cents": 10001, "due_days": 14, "instalments": 3,
+        "late_fee_basis_points": 500}
+    return repo.create("fee-schedule", {**payload, **overrides},
+                       actor=ACTOR, at=AT, status="active")
+
+
+def team_fees(repo: Repository, schedule: dict[str, Any],
+              issued_on: str = "2026-08-01") -> list[dict[str, Any]]:
+    """Generate team fee invoices with the shared actor/clock."""
+    return domain_fees.generate_team_fees(
+        repo, fee_schedule_id=int(schedule["id"]), issued_on=issued_on,
+        actor=ACTOR, at=AT)
+
+
+def player_fees(repo: Repository, schedule: dict[str, Any],
+                issued_on: str = "2026-08-01") -> list[dict[str, Any]]:
+    """Generate player fee invoices with the shared actor/clock."""
+    return domain_fees.generate_player_fees(
+        repo, fee_schedule_id=int(schedule["id"]), issued_on=issued_on,
+        actor=ACTOR, at=AT)
+
+
+def issued_invoice(repo: Repository, setup: dict[str, Any], amount: int,
+                   due: str, **overrides: Any) -> dict[str, Any]:
+    """Issued Alpha invoice for ``amount`` cents due on ``due``."""
+    args: dict[str, Any] = {
+        "season_id": int(setup["season"]["id"]),
+        "team_id": int(setup["teams"][0]["id"]), "issued_on": "2026-08-01",
+        "due_on": due, "description": f"Invoice {amount}",
+        "actor": ACTOR, "at": AT}
+    invoice = domain_fees.create_invoice(repo, **{**args, **overrides})
+    domain_fees.add_invoice_line(
+        repo, int(invoice["id"]), description="Fee", quantity=1,
+        unit_cents=amount, actor=ACTOR, at=AT)
+    return domain_fees.issue_invoice(
+        repo, int(invoice["id"]), actor=ACTOR, at=AT, as_of="2026-08-01")
+
+
+def team_payment(repo: Repository, setup: dict[str, Any], amount: int,
+                 **overrides: Any) -> dict[str, Any]:
+    """Record an Alpha payment on 2026-08-10, shared actor/clock."""
+    args: dict[str, Any] = {"received_on": "2026-08-10",
+                            "amount_cents": amount,
+                            "team_id": int(setup["teams"][0]["id"]),
+                            "actor": ACTOR, "at": AT}
+    return domain_payments.record_payment(repo, **{**args, **overrides})
+
+
+def late_fees(repo: Repository, as_of: str) -> list[dict[str, Any]]:
+    """Apply monthly late fees at ``as_of``, shared actor/clock."""
+    return domain_payments.apply_late_fees(
+        repo, as_of=as_of, actor=ACTOR, at=AT)
