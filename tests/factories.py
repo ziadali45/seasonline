@@ -394,3 +394,12 @@ def late_fees(repo: Repository, as_of: str) -> list[dict[str, Any]]:
     """Apply monthly late fees at ``as_of``, shared actor/clock."""
     return domain_payments.apply_late_fees(
         repo, as_of=as_of, actor=ACTOR, at=AT)
+
+
+def make_official(repo: Repository, name: str = "Ref One",
+                  **overrides: Any) -> dict[str, Any]:
+    """Active level-6 official unless overridden (status lifts out)."""
+    payload: dict[str, Any] = {"full_name": name, "qualification_level": 6,
+                               **overrides}
+    return repo.create("official", payload, actor=ACTOR, at=AT,
+                       status=payload.pop("status", "active"))

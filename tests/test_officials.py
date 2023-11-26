@@ -2,14 +2,14 @@
 from seasonline import domain_officials, domain_scheduling
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, assign_official, make_fixture, refused
-
-
-def _official(repo: Repository, name: str = "Ref One", **overrides: object) -> dict:
-    payload: dict = {"full_name": name, "qualification_level": 6}
-    payload.update(overrides)
-    status = payload.pop("status", "active")
-    return repo.create("official", payload, actor=ACTOR, at=AT, status=status)
+from tests.factories import (
+    ACTOR,
+    AT,
+    assign_official,
+    make_fixture,
+    make_official,
+    refused,
+)
 
 
 def test_required_level_by_tier() -> None:
@@ -20,7 +20,7 @@ def test_required_level_by_tier() -> None:
 
 def test_assign_respond_complete_fee_and_travel(repo: Repository, setup: dict,
         fixture: dict) -> None:
-    official = _official(repo)
+    official = make_official(repo)
     assignment = assign_official(repo, fixture, official, fee_cents=6000,
                                  travel_km=20)
     assert assignment["status"] == "offered"
@@ -41,13 +41,13 @@ def test_assign_respond_complete_fee_and_travel(repo: Repository, setup: dict,
 
 def test_qualification_and_affiliation_conflicts(repo: Repository, setup: dict,
         fixture: dict) -> None:
-    junior = _official(repo, "Junior Ref", qualification_level=2)
+    junior = make_official(repo, "Junior Ref", qualification_level=2)
     conflicts = domain_officials.assignment_conflicts(
         repo, fixture_id=int(fixture["id"]), official_id=int(junior["id"]),
         assignment_role="referee",
     )
     assert conflicts == ["referee level 2 below required 5"]
-    affiliated = _official(
+    affiliated = make_official(
         repo, "Club Ref", affiliated_team_id=int(setup["teams"][0]["id"])
     )
     conflicts = domain_officials.assignment_conflicts(
@@ -65,14 +65,14 @@ def test_double_booking_and_role_taken(repo: Repository, setup4: dict) -> None:
         repo, setup4, home_team_id=int(setup4["teams"][2]["id"]),
         away_team_id=int(setup4["teams"][3]["id"]), pitch=2, kickoff_at="16:00",
     )
-    official = _official(repo)
+    official = make_official(repo)
     assign_official(repo, first, official)
     conflicts = domain_officials.assignment_conflicts(
         repo, fixture_id=int(second["id"]), official_id=int(official["id"]),
         assignment_role="referee",
     )
     assert any("already covers fixture" in conflict for conflict in conflicts)
-    other = _official(repo, "Ref Two")
+    other = make_official(repo, "Ref Two")
     conflicts = domain_officials.assignment_conflicts(
         repo, fixture_id=int(first["id"]), official_id=int(other["id"]),
         assignment_role="referee",
@@ -85,14 +85,14 @@ def test_decline_no_show_and_unassigned(repo: Repository, setup: dict, fixture: 
         repo, division_id=int(setup["division"]["id"]), as_of="2026-09-01"
     )
     assert [row["fixture_id"] for row in rows] == [fixture["id"]]
-    official = _official(repo)
+    official = make_official(repo)
     assignment = assign_official(repo, fixture, official, fee_cents=6000)
     declined = domain_officials.respond_assignment(
         repo, int(assignment["id"]), accept=False, actor=ACTOR, at=AT,
         on="2026-08-20", reason="unavailable",
     )
     assert declined["status"] == "declined"
-    replacement = _official(repo, "Ref Two")
+    replacement = make_official(repo, "Ref Two")
     second = assign_official(repo, fixture, replacement, fee_cents=6000)
     outcome = domain_officials.complete_assignment(
         repo, int(second["id"]), actor=ACTOR, at=AT, no_show=True
@@ -106,7 +106,7 @@ def test_official_statement_exact_totals(repo: Repository, setup: dict) -> None:
     second = make_fixture(
         repo, setup, round_number=2, scheduled_on="2026-09-12", pitch=2,
     )
-    official = _official(repo)
+    official = make_official(repo)
     for fixture, fee, km in ((first, 6000, 20), (second, 6000, 10)):
         assignment = assign_official(repo, fixture, official, fee_cents=fee,
                                      travel_km=km)
@@ -132,14 +132,14 @@ def test_assistant_grade_and_daily_cap(repo: Repository, setup4: dict) -> None:
         repo, setup4, home_team_id=int(setup4["teams"][1]["id"]),
         away_team_id=int(setup4["teams"][2]["id"]), scheduled_on="2026-09-09",
         kickoff_at="15:00", pitch=1)
-    junior = _official(repo, "Junior Assistant", qualification_level=3)
+    junior = make_official(repo, "Junior Assistant", qualification_level=3)
     verdict = domain_officials.official_eligibility(
         repo, fixture_id=int(first["id"]), official_id=int(junior["id"]),
         assignment_role="assistant-1")
     assert verdict["required_level"] == 4
     assert verdict["eligible"] is False
     assert verdict["conflicts"] == ["assistant-1 level 3 below required 4"]
-    senior = _official(repo, "Busy Ref", qualification_level=8)
+    senior = make_official(repo, "Busy Ref", qualification_level=8)
     for target in (first, second):
         assign_official(repo, target, senior)
     capped = domain_officials.official_eligibility(
@@ -155,9 +155,9 @@ def test_assistant_grade_and_daily_cap(repo: Repository, setup4: dict) -> None:
 
 def test_officials_plan_ranks_by_load_then_grade(
         repo: Repository, setup: dict, fixture: dict, alpha: dict) -> None:
-    _official(repo, "Senior Ref", qualification_level=9)
-    junior = _official(repo, "Junior Ref", qualification_level=5)
-    _official(repo, "Club Ref", qualification_level=9,
+    make_official(repo, "Senior Ref", qualification_level=9)
+    junior = make_official(repo, "Junior Ref", qualification_level=5)
+    make_official(repo, "Club Ref", qualification_level=9,
               affiliated_team_id=int(alpha["id"]))
     plan = domain_officials.officials_plan(repo, fixture_id=int(fixture["id"]))
     referee = plan["roles"]["referee"]
@@ -180,8 +180,8 @@ def test_officials_plan_ranks_by_load_then_grade(
 
 def test_officials_plan_excludes_overlap_and_capped(
         repo: Repository, setup4: dict) -> None:
-    busy = _official(repo, "Busy Ref", qualification_level=8)
-    free = _official(repo, "Free Ref", qualification_level=8)
+    busy = make_official(repo, "Busy Ref", qualification_level=8)
+    free = make_official(repo, "Free Ref", qualification_level=8)
     fixture = make_fixture(repo, setup4)
     other = domain_scheduling.schedule_fixture(
         repo, division_id=int(setup4["division"]["id"]),
@@ -202,7 +202,7 @@ def test_officials_plan_excludes_overlap_and_capped(
 def test_officials_plan_limit_and_filled_roles(
         repo: Repository, setup: dict, fixture: dict) -> None:
     for name, level in (("Ref A", 5), ("Ref B", 6), ("Ref C", 7), ("Ref D", 8)):
-        _official(repo, name, qualification_level=level)
+        make_official(repo, name, qualification_level=level)
     plan = domain_officials.officials_plan(
         repo, fixture_id=int(fixture["id"]), limit=2)
     assert [row["name"] for row in plan["roles"]["referee"]["candidates"]] == [

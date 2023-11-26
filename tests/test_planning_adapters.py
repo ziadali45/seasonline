@@ -5,27 +5,18 @@ from __future__ import annotations
 from seasonline import domain_officials, planning_adapters
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, refused
-
-
-def _official(repo: Repository, name: str, **overrides: object) -> dict:
-    fields: dict[str, object] = {"full_name": name, "role": "referee",
-                                 "qualification_level": 6}
-    status = str(overrides.pop("status", "active"))
-    fields.update(overrides)
-    return repo.create("official", fields, actor=ACTOR, at=AT,
-                       status=status)
+from tests.factories import ACTOR, AT, make_official, refused
 
 
 def test_official_recommendations_rank_and_explain(
         repo: Repository, setup: dict, fixture: dict) -> None:
-    senior = _official(repo, "Senior Ref", max_travel_km=50)
-    junior = _official(repo, "Junior Ref", qualification_level=2)
-    affiliated = _official(
+    senior = make_official(repo, "Senior Ref", max_travel_km=50)
+    junior = make_official(repo, "Junior Ref", qualification_level=2)
+    affiliated = make_official(
         repo, "Club Ref", affiliated_team_id=setup["teams"][0]["id"])
-    suspended = _official(repo, "Banned Ref", status="suspended")
-    distant = _official(repo, "Far Ref", max_travel_km=20)
-    unknown = _official(repo, "Mystery Ref")
+    suspended = make_official(repo, "Banned Ref", status="suspended")
+    distant = make_official(repo, "Far Ref", max_travel_km=20)
+    unknown = make_official(repo, "Mystery Ref")
     result = planning_adapters.official_recommendations(
         repo, int(fixture["id"]),
         travel_km={int(senior["id"]): 10, int(junior["id"]): 5,
@@ -55,7 +46,7 @@ def test_official_recommendations_rank_and_explain(
 
 def test_official_recommendations_after_assignment(
         repo: Repository, setup: dict, fixture: dict) -> None:
-    senior = _official(repo, "Senior Ref")
+    senior = make_official(repo, "Senior Ref")
     domain_officials.assign_official(
         repo, fixture_id=int(fixture["id"]),
         official_id=int(senior["id"]), assignment_role="referee",

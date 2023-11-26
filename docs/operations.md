@@ -169,6 +169,11 @@ advanced at once — and `bracket winner` advances winners to a champion.
 (with `--second-*`, `--extra-time-*` and `--penalties-*` scores named
 by slot side, not venue) decides the slot through that ladder; a level
 tie refuses as `tie_undecided` naming the next step and writes nothing.
+`bracket schedule --slot-id N --scheduled-on D --kickoff-at T` books the
+slot through the ordinary fixture conflict checks (venue pitch, team
+overlap, rest days, season phase), optionally assigns `--official-id`
+in the same transaction, and for two-legged brackets requires
+`--return-on`/`--return-kickoff-at` for the swapped return fixture.
 
 ## Discipline
 
