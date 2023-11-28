@@ -21,6 +21,8 @@ SUSPENSION_CASE_JOINS = (" LEFT JOIN discipline_cases c ON c.id = s.case_id"
 # Card-points weighting shared by standings tiebreak and card totals.
 CARD_POINTS_CASE = ("CASE e.event_type WHEN 'yellow-card' THEN 1"
                     " WHEN 'red-card' THEN 3 ELSE 0 END")
+# Registration alias ``r`` to its player alias ``p``.
+REGISTRATION_PLAYER_JOIN = " FROM registrations r JOIN players p ON p.id = r.player_id"
 # Fixture alias ``f`` to both playing teams as ``h`` (home) and ``a`` (away).
 FIXTURE_TEAMS_JOIN = (" JOIN teams h ON h.id = f.home_team_id"
                       " JOIN teams a ON a.id = f.away_team_id")
@@ -39,3 +41,19 @@ def active_suspension_clause(alias: str = "") -> str:
     prefix = f"{alias}." if alias else ""
     return (f"{prefix}status = 'active' AND {prefix}starts_on <= ?"
             f" AND ({prefix}ends_on IS NULL OR {prefix}ends_on >= ?)")
+
+
+_JSON_ID_COLUMNS = ("team_id", "r.team_id", "fixture_id", "id",
+                    "home_team_id", "away_team_id",
+                    "f.home_team_id", "f.away_team_id")
+
+
+def json_in(column: str) -> str:
+    """``column IN (json_each)`` fragment for a bound id list.
+
+    ``column`` is allowlisted, never operator input; the ids themselves
+    bind as one JSON parameter via ``repository.json_ids``.
+    """
+    if column not in _JSON_ID_COLUMNS:
+        raise InputError("json_in_column", f"unknown id column {column!r}")
+    return f"{column} IN (SELECT value FROM json_each(?))"

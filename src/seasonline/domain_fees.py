@@ -51,14 +51,8 @@ def sync_invoice_status(repo: Repository, invoice_id: int, *, actor: str, at: st
         return invoice
     balance = int(invoice["balance_cents"] or 0)
     paid = int(invoice["paid_cents"] or 0) + int(invoice["credited_cents"] or 0)
-    if balance <= 0:
-        target = "paid"
-    elif paid > 0:
-        target = "part-paid"
-    elif as_of > str(invoice["due_on"]):
-        target = "overdue"
-    else:
-        target = "issued"
+    target = ("paid" if balance <= 0 else "part-paid" if paid > 0
+              else "overdue" if as_of > str(invoice["due_on"]) else "issued")
     if target != invoice["status"]:
         return repo.domain_transition("invoice", invoice_id, target, actor, at)
     return invoice
@@ -170,9 +164,7 @@ def _generate_fees(
     shares = split_cents(int(schedule["amount_cents"]),
                          int(schedule["instalments"]))
     created: list[Row] = []
-    for party in parties:
-        if int(party["id"]) in invoiced:
-            continue
+    for party in [row for row in parties if int(row["id"]) not in invoiced]:
         invoice = create_invoice(
             repo, season_id=season_id,
             fee_schedule_id=fee_schedule_id, issued_on=issued_on,

@@ -24,9 +24,17 @@ from seasonline.playoff_bracket import (
 from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 
-__all__ = ["ROUND_NAMES", "advance_winner", "bracket_view",
-           "create_bracket", "decidable_slot",
-           "record_slot_winner", "seed_bracket", "seed_order"]
+__all__ = [
+    "ROUND_NAMES",
+    "advance_winner",
+    "bracket_and_division",
+    "bracket_view",
+    "create_bracket",
+    "decidable_slot",
+    "record_slot_winner",
+    "seed_bracket",
+    "seed_order",
+]
 
 
 def _team_id(row: dict[str, object]) -> int:
@@ -164,9 +172,8 @@ def seed_bracket(
     Bye slots are decided on the spot and their winners advanced, so
     the returned rows include them with status ``bye``.
     """
-    bracket = repo.get("playoff-bracket", bracket_id)
+    bracket, division = bracket_and_division(repo, bracket_id)
     require_status(bracket, ("draft",), "bracket_not_draft", "bracket")
-    division = repo.get("division", int(bracket["division_id"]))
     require_phase(repo, int(division["season_id"]), life.PLAYING_PHASES)
     table = standings(repo, int(bracket["division_id"]), as_of=as_of)
     entrants = int(bracket["seeds"])
@@ -198,6 +205,13 @@ def seed_bracket(
         if slot_row["status"] == "bye":
             advance_winner(repo, slot_row, int(slot_row["winner_team_id"]), actor=actor, at=at)
     return [repo.get("bracket-slot", int(row["id"])) for row in filled]
+
+
+def bracket_and_division(repo: Repository,
+                         bracket_id: int) -> tuple[Row, Row]:
+    """Bracket row plus its division, the pair bracket views need."""
+    bracket = repo.get("playoff-bracket", bracket_id)
+    return bracket, repo.get("division", int(bracket["division_id"]))
 
 
 def decidable_slot(repo: Repository, slot_id: int) -> Row:

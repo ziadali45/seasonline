@@ -189,6 +189,8 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
                A("pitch", "int", default=1), A("official_id", "int"),
                A("assignment_role", default="referee"),
                A("return_on", "date"), A("return_kickoff_at", "time"))),
+    D("bracket eligibility", "Playoff roster-lock eligibility per team",
+         args=(req("bracket_id", "int"), req("lock_on", "date"))),
     D("bracket show", "Show bracket slots round by round", args=(req("bracket_id", "int"),)),
     D("bracket aggregate", "Decide a one- or two-leg tie by the ladder",
          args=(req("team_a"), req("team_b"), req("first_leg_a_goals", "int"),

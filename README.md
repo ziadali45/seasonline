@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-35 entities, 23 reports, 20 integrity checks, 299 commands.
+35 entities, 23 reports, 20 integrity checks, 300 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
@@ -130,7 +130,9 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    refuses undecided), `bracket schedule` books a slot as a fixture
    (return leg included for two-legged brackets) with venue and
    official conflict checks, `--third-place` feeds the semi-final losers
-   into a consolation slot, `bracket winner` advances winners slot by slot,
+   into a consolation slot, `bracket eligibility` freezes squads at a
+   roster-lock date (late registrations are locked out), `bracket winner`
+   advances winners slot by slot,
    and `bracket show` renders the rounds with seeds.
 9. **Money** — `fees generate` / `fees generate-players` issue invoices in exact
    instalments (no cent created or destroyed), `payment record` allocates

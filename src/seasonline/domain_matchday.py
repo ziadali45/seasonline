@@ -14,6 +14,7 @@ from datetime import datetime, time
 from seasonline.errors import RefusalError, require_status
 from seasonline.matchday_planning import ReadinessFacts, readiness_checklist
 from seasonline.repository import Repository, atomic, json_ids
+from seasonline.sql_shapes import json_in
 from seasonline.store import Row
 from seasonline.timeutil import parse_date, parse_time
 
@@ -43,7 +44,7 @@ def fixture_readiness(
         int(row["team_id"]): int(row["approved"])
         for row in repo.store.query("SELECT team_id, COUNT(*) AS approved FROM registrations"
             " WHERE season_id = ? AND status = 'approved'"
-            " AND team_id IN (SELECT value FROM json_each(?))"
+            " AND " + json_in("team_id") +
             " GROUP BY team_id",
             (int(division["season_id"]), team_ids),
         )}
@@ -63,7 +64,7 @@ def fixture_readiness(
         " JOIN players p ON p.id = s.player_id"
         " WHERE s.status = 'active' AND s.starts_on <= ?"
         " AND (s.ends_on IS NULL OR s.ends_on >= ?)"
-        " AND r.team_id IN (SELECT value FROM json_each(?))"
+        " AND " + json_in("r.team_id") +
         " ORDER BY p.full_name",
         (int(division["season_id"]), fixture["scheduled_on"],
          fixture["scheduled_on"], team_ids),
@@ -77,7 +78,7 @@ def fixture_readiness(
     missing_clearances = repo.store.scalar_int(
         "SELECT COUNT(*) FROM registrations r"
         " WHERE r.season_id = ? AND r.status = 'approved'"
-        " AND r.team_id IN (SELECT value FROM json_each(?))"
+        " AND " + json_in("r.team_id") +
         " AND NOT EXISTS (SELECT 1 FROM medical_clearances c"
         "   WHERE c.player_id = r.player_id AND c.status = 'valid'"
         "   AND c.cleared_on <= ? AND c.expires_on >= ?)",
@@ -85,12 +86,12 @@ def fixture_readiness(
     kit_teams = repo.store.scalar_int(
         "SELECT COUNT(DISTINCT team_id) FROM kit_items"
         " WHERE status = 'issued' AND quantity > 0"
-        " AND team_id IN (SELECT value FROM json_each(?))", (team_ids,))
+        " AND " + json_in("team_id"), (team_ids,))
     communications_sent = repo.store.scalar_int(
         "SELECT COUNT(*) FROM communications WHERE status = 'sent'"
         " AND sent_on IS NOT NULL AND sent_on <= ?"
         " AND (audience = 'all-teams' OR division_id = ?"
-        "      OR team_id IN (SELECT value FROM json_each(?)))",
+        "      OR " + json_in("team_id") + ")",
         (scheduled_on, int(fixture["division_id"]), team_ids))
     facts = ReadinessFacts(
         venue_confirmed=fixture["venue_id"] is not None,

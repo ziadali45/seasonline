@@ -13,7 +13,7 @@ from datetime import date
 
 from seasonline.errors import RefusalError, require_reason
 from seasonline.repository import Repository, atomic
-from seasonline.sql_shapes import active_suspension_clause
+from seasonline.sql_shapes import REGISTRATION_PLAYER_JOIN, active_suspension_clause
 from seasonline.store import Row
 from seasonline.timeutil import age_on, parse_date
 
@@ -177,8 +177,7 @@ def squad(repo: Repository, team_id: int, *, season_id: int) -> list[Row]:
     season = repo.get("season", season_id)
     starts = parse_date(str(season["starts_on"]))
     squad_rows = repo.store.query("SELECT r.id AS registration_id, r.shirt_number, r.status,"
-        " p.id AS player_id, p.full_name, p.date_of_birth, p.position"
-        " FROM registrations r JOIN players p ON p.id = r.player_id"
+        " p.id AS player_id, p.full_name, p.date_of_birth, p.position" + REGISTRATION_PLAYER_JOIN +
         " WHERE r.team_id = ? AND r.season_id = ? AND r.status = 'approved'"
         " ORDER BY r.shirt_number IS NULL, r.shirt_number, p.full_name",
         (team_id, season_id),

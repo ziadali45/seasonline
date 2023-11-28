@@ -133,13 +133,12 @@ def arrears_ageing(entries: Sequence[tuple[str, date, int]], *,
         seen_invoices.add(invoice_id)
         _fee_refuse(balance < 0, "ageing_negative",
                 f"{invoice_id} balance is negative; record it as credit, not arrears")
-        if balance == 0:
-            continue
-        overdue = (as_of - due).days
-        index = 0 if overdue <= 0 else 1 if overdue <= 30 else 2 if overdue <= 60 \
-            else 3 if overdue <= 90 else 4
-        buckets[index] += balance
-        counts[index] += 1
+        if balance:
+            overdue = (as_of - due).days
+            index = (0 if overdue <= 0 else 1 if overdue <= 30
+                     else 2 if overdue <= 60 else 3 if overdue <= 90 else 4)
+            buckets[index] += balance
+            counts[index] += 1
     return Ageing(buckets[0], buckets[1], buckets[2], buckets[3], buckets[4],
                   sum(buckets), (counts[0], counts[1], counts[2], counts[3], counts[4]))
 
