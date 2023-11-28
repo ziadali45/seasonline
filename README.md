@@ -129,7 +129,8 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    aggregate, away goals, extra time and penalties (a level ladder
    refuses undecided), `bracket schedule` books a slot as a fixture
    (return leg included for two-legged brackets) with venue and
-   official conflict checks, `bracket winner` advances winners slot by slot,
+   official conflict checks, `--third-place` feeds the semi-final losers
+   into a consolation slot, `bracket winner` advances winners slot by slot,
    and `bracket show` renders the rounds with seeds.
 9. **Money** — `fees generate` / `fees generate-players` issue invoices in exact
    instalments (no cent created or destroyed), `payment record` allocates

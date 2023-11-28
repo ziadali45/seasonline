@@ -316,8 +316,8 @@ def slot_winner(repo: Repository, slot: dict[str, Any],
                 team: dict[str, Any]) -> dict[str, Any]:
     """Decide a bracket slot for ``team`` with the shared actor/clock."""
     return domain_playoffs.record_slot_winner(
-        repo, int(slot["id"]), winner_team_id=int(team["id"]),
-        actor=ACTOR, at=AT)
+        repo, int(slot["id"] if "id" in slot else slot["slot_id"]),
+        winner_team_id=int(team["id"]), actor=ACTOR, at=AT)
 
 
 def seeded_playoff(repo: Repository, *, name: str = "Championship",

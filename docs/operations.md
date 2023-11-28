@@ -174,6 +174,10 @@ slot through the ordinary fixture conflict checks (venue pitch, team
 overlap, rest days, season phase), optionally assigns `--official-id`
 in the same transaction, and for two-legged brackets requires
 `--return-on`/`--return-kickoff-at` for the swapped return fixture.
+`bracket create --third-place` (fields of four or more) adds a
+consolation slot: each semi-final loser drops into it as the semi is
+decided, and deciding it records third place without completing the
+bracket — only the final crowns the champion.
 
 ## Discipline
 

@@ -39,7 +39,7 @@ fractional cents are refused.
 | `seasonline booking confirm` | supervisor | Confirm a booking after re-checking conflicts | `--booking-id` |
 | `seasonline booking request` | operator | Request a venue pitch booking (conflict checked) | `--venue-id`, `--booked-on`, `--starts-at`, `--ends-at`, `--pitch` (optional), `--purpose` (optional), `--cost` (optional) |
 | `seasonline bracket aggregate` | operator | Decide a one- or two-leg tie by the ladder | `--team-a`, `--team-b`, `--first-leg-a-goals`, `--first-leg-b-goals`, `--second-leg-a-goals` (optional), `--second-leg-b-goals` (optional), `--away-goals` (optional), `--extra-time-a-goals` (optional), `--extra-time-b-goals` (optional), `--penalties-a-goals` (optional), `--penalties-b-goals` (optional) |
-| `seasonline bracket create` | supervisor | Create a playoff bracket with all slots | `--division-id`, `--name`, `--seeds`, `--legs` (optional), `--away-goals` (optional) |
+| `seasonline bracket create` | supervisor | Create a playoff bracket with all slots | `--division-id`, `--name`, `--seeds`, `--legs` (optional), `--away-goals` (optional), `--third-place` (optional) |
 | `seasonline bracket schedule` | operator | Book a slot fixture with conflict checks | `--slot-id`, `--scheduled-on`, `--kickoff-at`, `--venue-id` (optional), `--pitch` (optional), `--official-id` (optional), `--assignment-role` (optional), `--return-on` (optional), `--return-kickoff-at` (optional) |
 | `seasonline bracket seed` | supervisor | Seed first round from live standings | `--bracket-id`, `--as-of` |
 | `seasonline bracket show` | operator | Show bracket slots round by round | `--bracket-id` |
