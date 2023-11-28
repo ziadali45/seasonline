@@ -178,6 +178,10 @@ in the same transaction, and for two-legged brackets requires
 consolation slot: each semi-final loser drops into it as the semi is
 decided, and deciding it records third place without completing the
 bracket — only the final crowns the champion.
+`bracket eligibility --bracket-id N --lock-on D` freezes playoff squads
+at the lock date: approved registrations in place by then are eligible,
+players registered after it are `locked_out`, pending registrations
+never count, and teams below the division roster minimum are named.
 
 ## Discipline
 

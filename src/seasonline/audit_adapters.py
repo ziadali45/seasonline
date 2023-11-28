@@ -22,6 +22,7 @@ from seasonline.scheduling_audit import (
     kickoff_spacing_violations,
 )
 from seasonline.scheduling_plan import FixtureCandidate
+from seasonline.sql_shapes import REGISTRATION_PLAYER_JOIN
 from seasonline.timeutil import minutes_of, parse_date, parse_time
 
 
@@ -43,8 +44,7 @@ def team_roster_audit(repo: Repository, team_id: int, *,
     team, division, season = repo.team_context(team_id)
     roster_rows = repo.store.query("SELECT p.id AS player_id, p.full_name, p.date_of_birth,"
         " p.position, COALESCE(r.shirt_number, p.shirt_number, 0)"
-        "   AS shirt_number"
-        " FROM registrations r JOIN players p ON p.id = r.player_id"
+        "   AS shirt_number" + REGISTRATION_PLAYER_JOIN +
         " WHERE r.team_id = ? AND r.season_id = ?"
         " AND r.status = 'approved' ORDER BY p.full_name, p.id",
         (team_id, int(season["id"])))

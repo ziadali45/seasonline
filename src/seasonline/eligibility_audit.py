@@ -16,7 +16,7 @@ from seasonline.domain_eligibility import (
 )
 from seasonline.eligibility_windows import deadline_status, registration_quote
 from seasonline.repository import Repository
-from seasonline.sql_shapes import active_suspension_clause
+from seasonline.sql_shapes import REGISTRATION_PLAYER_JOIN, active_suspension_clause
 from seasonline.timeutil import age_on, parse_date
 
 
@@ -121,8 +121,7 @@ def division_registration_audit(
         "SELECT r.id AS registration_id, r.player_id, r.team_id, r.status,"
         " r.registered_on, r.shirt_number, r.consent_recorded,"
         " p.full_name, p.date_of_birth, p.status AS player_status,"
-        " t.name AS team_name, t.status AS team_status"
-        " FROM registrations r JOIN players p ON p.id = r.player_id"
+        " t.name AS team_name, t.status AS team_status" + REGISTRATION_PLAYER_JOIN +
         " JOIN teams t ON t.id = r.team_id"
         " WHERE t.division_id = ? AND r.season_id = ?"
         " AND r.status IN ('pending','approved')"

@@ -189,13 +189,12 @@ def apply_late_fees(
                 " WHERE description = ? AND status = 'active'",
                 (marker,),
             )}
-        for invoice in overdue:
-            if int(invoice["id"]) in already:
-                continue
+        for invoice in [row for row in overdue
+                        if int(row["id"]) not in already]:
             fee = percent_cents(int(invoice["balance_cents"]),
                                 int(invoice["late_fee_basis_points"]))
             if fee <= 0:
-                continue
+                continue  # a zero-cent fee line would only add noise
             line = add_invoice_line(repo, int(invoice["id"]), description=marker,
                                     quantity=1, unit_cents=fee, actor=actor, at=at)
             sync_invoice_status(repo, int(invoice["id"]),
