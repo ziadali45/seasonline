@@ -37,8 +37,7 @@ def test_trail_report_reversal_burst_and_off_hours( repo: Repository, setup: dic
         "audience": "all-teams", "subject": "Pitch change",
         "body": "Moved to pitch two.",
     }, actor=ACTOR, at=AT, status="draft")
-    repo.domain_transition("communication", int(notice["id"]), "cancelled",
-                    actor=ACTOR, at=AT)
+    repo.domain_transition("communication", int(notice["id"]), "cancelled", actor=ACTOR, at=AT)
     report = trail_report.audit_trail_report(repo, burst_threshold=2)
     assert report["reversals"] == [{
         "entity": "communication", "entity_id": notice["id"],

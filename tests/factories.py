@@ -16,6 +16,8 @@ from seasonline import (
     domain_playoffs,
     domain_results,
     domain_scheduling,
+    domain_season,
+    playoff_awards,
     playoff_ties,
 )
 from seasonline.errors import InputError, RefusalError, SeasonlineError
@@ -403,3 +405,32 @@ def make_official(repo: Repository, name: str = "Ref One",
                                **overrides}
     return repo.create("official", payload, actor=ACTOR, at=AT,
                        status=payload.pop("status", "active"))
+
+
+def complete_playoff(repo: Repository, *, name: str = "Championship",
+                     winner_index: int = 0,
+                     **bracket_overrides: Any) -> tuple[dict[str, Any],
+                                                         dict[str, Any]]:
+    """Seeded four-team bracket played out to a champion."""
+    setup, bracket, semis = seeded_playoff(repo, name=name,
+                                           **bracket_overrides)
+    slot_winner(repo, semis[0], setup["teams"][0])
+    final = slot_winner(repo, semis[1], setup["teams"][1])["advanced_to"]
+    slot_winner(repo, final, setup["teams"][winner_index])
+    return setup, bracket
+
+
+def champion_award(repo: Repository, bracket: dict[str, Any],
+                   awarded_on: str = "2026-10-20",
+                   **overrides: Any) -> dict[str, Any]:
+    """Record the champion award with the shared actor/clock."""
+    return playoff_awards.record_champion_award(
+        repo, int(bracket["id"]), awarded_on=awarded_on,
+        actor=ACTOR, at=AT, **overrides)
+
+
+def advance_season(repo: Repository, setup: dict[str, Any],
+                   as_of: str) -> dict[str, Any]:
+    """Advance the setup season one phase at ``as_of``."""
+    return domain_season.advance_season(
+        repo, int(setup["season"]["id"]), as_of=as_of, actor=ACTOR, at=AT)

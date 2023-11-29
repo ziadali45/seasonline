@@ -124,8 +124,7 @@ def test_waitlist_order_and_offer_cannot_skip_queue(repo: Repository,
             view["places_free"]) == (first["id"], 2, 2)
     with refused("waitlist_out_of_order", message="First Town joined earlier"):
         domain_operations.offer_waitlist_place(
-            repo, int(second["id"]), offered_on="2026-08-20",
-            actor=ACTOR, at=AT)
+            repo, int(second["id"]), offered_on="2026-08-20", actor=ACTOR, at=AT)
     domain_operations.offer_waitlist_place(
         repo, int(first["id"]), offered_on="2026-08-20", actor=ACTOR, at=AT,
         offer_days=7)

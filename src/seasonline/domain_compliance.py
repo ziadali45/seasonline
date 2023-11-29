@@ -54,12 +54,11 @@ def refresh_documents(
             )
             if target == document["status"]:
                 counts["unchanged"] += 1
-                continue
-            repo.domain_transition(
-                "document", int(document["id"]), target, actor, at,
-                reason=f"expiry sweep {sweep_on}",
-            )
-            counts[target] += 1
+            if target != document["status"]:
+                repo.domain_transition(
+                    "document", int(document["id"]), target, actor, at,
+                    reason=f"expiry sweep {sweep_on}")
+                counts[target] += 1
     return counts
 
 

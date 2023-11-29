@@ -182,6 +182,10 @@ bracket — only the final crowns the champion.
 at the lock date: approved registrations in place by then are eligible,
 players registered after it are `locked_out`, pending registrations
 never count, and teams below the division roster minimum are named.
+`bracket award --bracket-id N --awarded-on D` records the final's
+winner as a decided team award; it refuses while the bracket is open
+or before the season reaches the playoffs phase, and the
+playoffs-to-awards advance still refuses while any bracket is open.
 
 ## Discipline
 

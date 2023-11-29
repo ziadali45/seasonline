@@ -235,8 +235,7 @@ def test_mirrored_generation_swaps_venues(repo: Repository, setup4: dict) -> Non
     ids = setup_ids(setup4)
     other = make_venue(repo, "North Ground", pitches=2)
     for team in setup4["teams"][:2]:
-        repo.update("team", int(team["id"]), {"home_venue_id": ids["venue"]},
-                    actor=ACTOR, at=AT)
+        repo.update("team", int(team["id"]), {"home_venue_id": ids["venue"]}, actor=ACTOR, at=AT)
     for team in setup4["teams"][2:]:
         repo.update("team", int(team["id"]),
                     {"home_venue_id": int(other["id"])}, actor=ACTOR, at=AT)
@@ -266,12 +265,10 @@ def test_reschedule_plan_and_official_recheck(repo: Repository, setup4: dict) ->
     ids = setup_ids(setup4)
     fixtures = round_robin(repo, setup4)
     official = repo.create(
-        "official", {"full_name": "Busy Ref", "qualification_level": 8},
-        actor=ACTOR, at=AT)
+        "official", {"full_name": "Busy Ref", "qualification_level": 8}, actor=ACTOR, at=AT)
     domain_officials.assign_official(
         repo, fixture_id=int(fixtures[0]["id"]),
-        official_id=int(official["id"]), assignment_role="referee",
-        actor=ACTOR, at=AT)
+        official_id=int(official["id"]), assignment_role="referee", actor=ACTOR, at=AT)
     plan = domain_scheduling.reschedule_plan(
         repo, int(fixtures[0]["id"]), scheduled_on="2026-09-26",
         kickoff_at="15:00")
@@ -282,8 +279,7 @@ def test_reschedule_plan_and_official_recheck(repo: Repository, setup4: dict) ->
     # Moving onto the official's other fixture that day refuses.
     domain_officials.assign_official(
         repo, fixture_id=int(fixtures[2]["id"]),
-        official_id=int(official["id"]), assignment_role="referee",
-        actor=ACTOR, at=AT)
+        official_id=int(official["id"]), assignment_role="referee", actor=ACTOR, at=AT)
     clash = domain_scheduling.reschedule_plan(
         repo, int(fixtures[0]["id"]),
         scheduled_on=str(fixtures[2]["scheduled_on"]),
@@ -302,8 +298,7 @@ def test_reschedule_plan_and_official_recheck(repo: Repository, setup4: dict) ->
 def test_calendar_plan_flags_blacked_out_rows(repo: Repository, setup4: dict) -> None:
     ids = setup_ids(setup4)
     for team in setup4["teams"]:
-        repo.update("team", int(team["id"]), {"home_venue_id": ids["venue"]},
-                    actor=ACTOR, at=AT)
+        repo.update("team", int(team["id"]), {"home_venue_id": ids["venue"]}, actor=ACTOR, at=AT)
     def plan() -> dict:
         return calendar_preview(repo, setup4)
 
