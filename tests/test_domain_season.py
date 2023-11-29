@@ -179,8 +179,7 @@ def test_full_walk_playoffs_awards_complete_archive(
         repo: Repository, setup: dict, fixture: dict, alpha: dict) -> None:
     full_walk_ids = setup_ids(setup)
     bracket = domain_playoffs.create_bracket(
-        repo, division_id=full_walk_ids["division"], name="Cup", seeds=2,
-        actor=ACTOR, at=AT)
+        repo, division_id=full_walk_ids["division"], name="Cup", seeds=2, actor=ACTOR, at=AT)
     with refused("season_phase_blocked", message="unsettled_fixtures:1"):
         _advance(repo, full_walk_ids["season"], "2027-05-01", target="playoffs")
     domain_results.record_result(

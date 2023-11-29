@@ -163,8 +163,7 @@ def test_card_accumulation_preview_apply_idempotent(repo: Repository,
     record_event(repo, fifth, alpha, "yellow-card", 44, player)
     with refused("accumulation_date_required", InputError):
         discipline_views.player_card_accumulation(
-            repo, int(player["id"]), season_id=season_id, apply=True,
-            actor=ACTOR, at=AT)
+            repo, int(player["id"]), season_id=season_id, apply=True, actor=ACTOR, at=AT)
     applied = discipline_views.player_card_accumulation(
         repo, int(player["id"]), season_id=season_id, apply=True,
         on="2026-10-04", actor=ACTOR, at=AT)

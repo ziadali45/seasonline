@@ -153,7 +153,7 @@ def decide_registration(
                 "youth division registration needs recorded guardian consent",
             )
         updated = repo.domain_transition("registration", registration_id, "approved", actor, at)
-    else:
+    if not approve:
         require_reason(reason)
         updated = repo.domain_transition("registration", registration_id, "rejected",
             actor, at, reason=reason)

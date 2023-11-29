@@ -300,12 +300,12 @@ def officials_plan(repo: Repository, *, fixture_id: int,
                 home_team_id=int(officials_fixture["home_team_id"]),
                 away_team_id=int(officials_fixture["away_team_id"]),
                 max_matches_per_day=max_matches_per_day)
-            if blockers or official_id in clashing or official_id in assigned_here:
-                continue
-            candidates.append({
-                "official_id": official_id, "name": official["full_name"],
-                "level": facts.qualification_level,
-                "held_that_day": facts.assignments_that_day})
+            if not blockers and official_id not in clashing \
+                    and official_id not in assigned_here:
+                candidates.append({
+                    "official_id": official_id, "name": official["full_name"],
+                    "level": facts.qualification_level,
+                    "held_that_day": facts.assignments_that_day})
         candidates.sort(key=lambda row: (int(row["held_that_day"]),
                                          int(row["level"]),
                                          str(row["name"])))
