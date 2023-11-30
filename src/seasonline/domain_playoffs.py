@@ -22,6 +22,7 @@ from seasonline.playoff_bracket import (
     size_for_round,
 )
 from seasonline.repository import Repository, atomic
+from seasonline.sql_shapes import BRACKET_SLOT_TEAMS
 from seasonline.store import Row
 
 __all__ = [
@@ -245,11 +246,7 @@ def bracket_view(repo: Repository, bracket_id: int) -> list[Row]:
     return repo.store.query(
         "SELECT s.id AS slot_id, s.round_name, s.slot_number, s.status,"
         " s.home_seed, s.away_seed, s.fixture_id,"
-        " h.name AS home_team, a.name AS away_team, w.name AS winner"
-        " FROM bracket_slots s"
-        " LEFT JOIN teams h ON h.id = s.home_team_id"
-        " LEFT JOIN teams a ON a.id = s.away_team_id"
-        " LEFT JOIN teams w ON w.id = s.winner_team_id"
+        + BRACKET_SLOT_TEAMS +
         " WHERE s.bracket_id = ?"
         " ORDER BY CASE s.round_name"
         "   WHEN 'round-of-64' THEN 6 WHEN 'round-of-32' THEN 5"

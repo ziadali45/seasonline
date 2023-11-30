@@ -186,6 +186,9 @@ never count, and teams below the division roster minimum are named.
 winner as a decided team award; it refuses while the bracket is open
 or before the season reaches the playoffs phase, and the
 playoffs-to-awards advance still refuses while any bracket is open.
+`bracket summary --bracket-id N` lists entrants, teams still alive,
+eliminated teams, pending ties with their fixtures, per-round tallies
+and the champion and third-place winners once decided.
 
 ## Discipline
 

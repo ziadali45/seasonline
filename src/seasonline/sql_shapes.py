@@ -26,6 +26,13 @@ REGISTRATION_PLAYER_JOIN = " FROM registrations r JOIN players p ON p.id = r.pla
 # Fixture alias ``f`` to both playing teams as ``h`` (home) and ``a`` (away).
 FIXTURE_TEAMS_JOIN = (" JOIN teams h ON h.id = f.home_team_id"
                       " JOIN teams a ON a.id = f.away_team_id")
+# Bracket slot alias ``s`` to home/away/winner team names h/a/w.
+BRACKET_SLOT_TEAMS = (
+    " h.name AS home_team, a.name AS away_team, w.name AS winner"
+    " FROM bracket_slots s"
+    " LEFT JOIN teams h ON h.id = s.home_team_id"
+    " LEFT JOIN teams a ON a.id = s.away_team_id"
+    " LEFT JOIN teams w ON w.id = s.winner_team_id")
 
 
 def active_suspension_clause(alias: str = "") -> str:

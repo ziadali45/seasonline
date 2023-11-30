@@ -195,6 +195,7 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
          args=(req("bracket_id", "int"), req("awarded_on", "date"),
                A("name", default="Champions"), A("citation"))),
     D("bracket show", "Show bracket slots round by round", args=(req("bracket_id", "int"),)),
+    D("bracket summary", "Summarize bracket progression", args=(req("bracket_id", "int"),)),
     D("bracket aggregate", "Decide a one- or two-leg tie by the ladder",
          args=(req("team_a"), req("team_b"), req("first_leg_a_goals", "int"),
                req("first_leg_b_goals", "int"),
