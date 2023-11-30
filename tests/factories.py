@@ -434,3 +434,8 @@ def advance_season(repo: Repository, setup: dict[str, Any],
     """Advance the setup season one phase at ``as_of``."""
     return domain_season.advance_season(
         repo, int(setup["season"]["id"]), as_of=as_of, actor=ACTOR, at=AT)
+
+
+def bracket_summary(repo: Repository, bracket: dict[str, Any]) -> dict[str, Any]:
+    """Summary view for a bracket row."""
+    return playoff_summary.bracket_summary(repo, int(bracket["id"]))

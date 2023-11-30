@@ -1,0 +1,51 @@
+"""Bracket summary progression: alive, eliminated, pending, champion."""
+
+from seasonline.repository import Repository
+from tests.factories import (
+    bracket_summary,
+    complete_playoff,
+    make_bracket,
+    played_division,
+    seed_bracket,
+    seeded_playoff,
+    slot_winner,
+)
+
+
+def test_summary_tracks_progression_to_champion(repo: Repository) -> None:
+    setup, bracket, semis = seeded_playoff(repo, name="Summary Cup",
+                                           third_place=True)
+    opening = bracket_summary(repo, bracket)
+    assert opening["alive"] == ["Alpha", "Beta", "Delta", "Gamma"]
+    assert opening["eliminated"] == [] and opening["champion"] is None
+    assert len(opening["pending"]) == 2
+    slot_winner(repo, semis[0], setup["teams"][0])
+    final = slot_winner(repo, semis[1], setup["teams"][1])["advanced_to"]
+    midway = bracket_summary(repo, bracket)
+    assert midway["alive"] == ["Alpha", "Beta"]
+    assert midway["eliminated"] == ["Delta", "Gamma"]
+    assert [row["round_name"] for row in midway["pending"]] == [
+        "final", "third-place"]
+    slot_winner(repo, final, setup["teams"][0])
+    done = bracket_summary(repo, bracket)
+    assert done["champion"] == "Alpha" and done["third_place"] is None
+    assert done["slots_decided"] == 3 and done["slots_total"] == 4
+
+
+def test_summary_counts_byes_without_eliminating(repo: Repository) -> None:
+    bye_setup = played_division(repo)
+    bracket = make_bracket(repo, bye_setup, seeds=3, name="Bye Summary")
+    seed_bracket(repo, bracket)
+    view = bracket_summary(repo, bracket)
+    assert view["alive"] == ["Alpha", "Beta", "Gamma"]
+    opening_round = view["rounds"][0]
+    assert opening_round["round_name"] == "semi-final"
+    assert opening_round["byes"] == 1 and opening_round["decided"] == 1
+
+
+def test_summary_of_completed_bracket(repo: Repository) -> None:
+    _setup, bracket = complete_playoff(repo, name="Done Cup",
+                                       winner_index=1)
+    view = bracket_summary(repo, bracket)
+    assert view["status"] == "complete" and view["champion"] == "Beta"
+    assert view["pending"] == [] and view["alive"] == ["Beta"]
