@@ -85,17 +85,16 @@ def allocate_payment(
             raise RefusalError("invoice_not_allocatable",
                                f"invoice {invoice['id']} is {invoice['status']}")
         balance = int(invoice["balance_cents"] or 0)
-        if balance <= 0:
-            continue
-        amount = min(remaining, balance)
-        created.append(repo.create(
-            "allocation",
-            {"payment_id": payment_id, "invoice_id": int(invoice["id"]),
-             "amount_cents": amount, "allocated_on": as_of}, actor=actor, at=at, status="active",
-        ))
-        remaining -= amount
-        sync_invoice_status(repo, int(invoice["id"]),
-                             actor=actor, at=at, as_of=as_of)
+        if balance > 0:
+            amount = min(remaining, balance)
+            created.append(repo.create(
+                "allocation",
+                {"payment_id": payment_id, "invoice_id": int(invoice["id"]),
+                 "amount_cents": amount, "allocated_on": as_of},
+                actor=actor, at=at, status="active"))
+            remaining -= amount
+            sync_invoice_status(repo, int(invoice["id"]),
+                                 actor=actor, at=at, as_of=as_of)
     total_allocated = int(payment["amount_cents"]) - remaining
     repo.set_derived("payment", payment_id,
                      {"allocated_cents": total_allocated,

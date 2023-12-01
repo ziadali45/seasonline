@@ -18,6 +18,7 @@ from seasonline import (
     domain_scheduling,
     domain_season,
     playoff_awards,
+    playoff_summary,
     playoff_ties,
 )
 from seasonline.errors import InputError, RefusalError, SeasonlineError
