@@ -63,7 +63,7 @@ def allocate_payment(
         raise RefusalError("payment_fully_allocated", "payment has nothing left")
     if invoice_id is not None:
         targets = [repo.get("invoice", invoice_id)]
-    else:
+    if invoice_id is None:
         clauses = ["status IN ('issued','part-paid','overdue')", "balance_cents > 0"]
         params: list[object] = []
         if payment["team_id"] is not None:

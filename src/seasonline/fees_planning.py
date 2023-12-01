@@ -92,7 +92,7 @@ def instalment_plan(total_cents: int, count: int, first_due: date, *,
     elif first_uplift_cents:
         first_amount = base_first + first_uplift_cents
         amounts = [first_amount, *split_cents(total_cents - first_amount, count - 1)]
-    else:
+    if count > 1 and not first_uplift_cents:
         amounts = split_cents(total_cents, count)
     dues = [_add_months(first_due, i) if cadence == "monthly"
             else first_due + timedelta(days=7 * i) for i in range(count)]

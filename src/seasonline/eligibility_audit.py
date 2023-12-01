@@ -82,7 +82,7 @@ def division_waitlist_order(
                  "days_waiting": (waitlist_day - joined).days}
         if entry_row["status"] == "waiting":
             waiting.append({"position": len(waiting) + 1, **entry})
-        else:
+        if entry_row["status"] != "waiting":
             expires = entry_row["offer_expires_on"]
             offered.append({**entry, "offered_on": entry_row["offered_on"],
                             "offer_expires_on": expires,

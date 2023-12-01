@@ -17,6 +17,7 @@ from seasonline import (
     domain_results,
     domain_scheduling,
     domain_season,
+    fees_joining,
     playoff_awards,
     playoff_summary,
     playoff_ties,
@@ -440,3 +441,13 @@ def advance_season(repo: Repository, setup: dict[str, Any],
 def bracket_summary(repo: Repository, bracket: dict[str, Any]) -> dict[str, Any]:
     """Summary view for a bracket row."""
     return playoff_summary.bracket_summary(repo, int(bracket["id"]))
+
+
+def prorated_join(repo: Repository, schedule: dict[str, Any], *,
+                  joined_on: str = "2027-01-01",
+                  issued_on: str = "2027-01-02",
+                  **party: Any) -> dict[str, Any]:
+    """Prorate one joiner under a schedule with shared actor/clock."""
+    return fees_joining.prorate_join_fee(
+        repo, fee_schedule_id=int(schedule["id"]), joined_on=joined_on,
+        issued_on=issued_on, actor=ACTOR, at=AT, **party)
