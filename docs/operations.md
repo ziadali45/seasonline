@@ -234,7 +234,12 @@ pass the same `--decided-on` to `appeal lodge` and a late lodge refuses
 
 Fee schedules (`fee-schedule add`) generate invoices per team
 (`fees generate`) or per approved player (`fees generate-players`),
-idempotently, split into exact instalments. `payment record` allocates
+idempotently, split into exact instalments. A mid-season joiner is
+charged with `fees prorate --fee-schedule-id N --issued-on D
+--joined-on D --team-id N` (or `--player-id`): the fee splits between
+elapsed and remaining season days by largest remainder, so prorated
+due plus elapsed share equals the schedule amount to the cent, and
+joining after the season end refuses. `payment record` allocates
 FIFO across open invoices or to a named invoice; overpayment stays
 unallocated, never clamped. `payment reverse`, `credit-note issue`,
 `invoice void` (refused with payments), `fees late` (monthly, idempotent)

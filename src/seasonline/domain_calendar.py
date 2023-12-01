@@ -45,11 +45,10 @@ def generate_round_robin(
         raise InputError("round_gap", "round gap must be at least one day")
     first = parse_date(first_round_on, field="first_round_on")
     teams = _active_teams(repo, division_id)
-    if mirror_venues:
-        planned = _mirrored_rows(teams, first, kickoff_at, round_gap_days)
-    else:
-        planned = _plain_rows(teams, first, kickoff_at, round_gap_days,
-                              double=double, venue_id=venue_id)
+    planned = (_mirrored_rows(teams, first, kickoff_at, round_gap_days)
+               if mirror_venues else
+               _plain_rows(teams, first, kickoff_at, round_gap_days,
+                           double=double, venue_id=venue_id))
     created: list[Row] = []
     with repo.store.transaction():
         for row in planned:

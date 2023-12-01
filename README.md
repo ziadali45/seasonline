@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-35 entities, 23 reports, 20 integrity checks, 302 commands.
+35 entities, 23 reports, 20 integrity checks, 303 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
@@ -136,7 +136,9 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    advances winners slot by slot,
    and `bracket show` renders the rounds with seeds.
 9. **Money** — `fees generate` / `fees generate-players` issue invoices in exact
-   instalments (no cent created or destroyed), `payment record` allocates
+   instalments (no cent created or destroyed), `fees prorate` charges a
+   mid-season joiner the remaining-days share in exact cents,
+   `payment record` allocates
    FIFO or to a named invoice, reversals and credit notes are capped at the
    balance, late fees accrue monthly and idempotently, and `team statement`
    / arrears reports close the loop.

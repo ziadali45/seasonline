@@ -113,7 +113,7 @@ def fixture_readiness(
             "score": None, "verdict": None, "completed_checks": [],
             "scored_blockers": [], "minutes_to_kickoff": None,
             "assessment_note": "as_of is after kickoff; not scored"}
-    else:
+    if assessed <= kickoff:
         report = readiness_checklist(facts, kickoff, assessed)
         score = {
             "score": report.score, "verdict": report.verdict,
