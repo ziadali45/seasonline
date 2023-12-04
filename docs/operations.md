@@ -239,7 +239,12 @@ charged with `fees prorate --fee-schedule-id N --issued-on D
 --joined-on D --team-id N` (or `--player-id`): the fee splits between
 elapsed and remaining season days by largest remainder, so prorated
 due plus elapsed share equals the schedule amount to the cent, and
-joining after the season end refuses. `payment record` allocates
+joining after the season end refuses. Withdrawal refunds use
+`invoice refund --invoice-id N --withdrawn-on D --refund-deadline-on D
+--admin-fee-cents C`: after the deadline it refuses; otherwise the
+unused fraction of cash paid is refunded (admin fee deducted, never
+clamped) and the unused fraction of the open balance is credited, so
+only the elapsed share remains owed. `payment record` allocates
 FIFO across open invoices or to a named invoice; overpayment stays
 unallocated, never clamped. `payment reverse`, `credit-note issue`,
 `invoice void` (refused with payments), `fees late` (monthly, idempotent)

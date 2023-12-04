@@ -156,7 +156,7 @@ def compute_table(
             home.points += scoring.loss
             home.form.append("L")
             away.form.append("W")
-        else:
+        if home_score == away_score:
             home.drawn += 1
             away.drawn += 1
             home.points += scoring.draw
@@ -204,7 +204,7 @@ def _break_tie(
         elif home_score < away_score:
             mini_points[away_id] += scoring.win
             mini_points[home_id] += scoring.loss
-        else:
+        if home_score == away_score:
             mini_points[home_id] += scoring.draw
             mini_points[away_id] += scoring.draw
     return sorted(

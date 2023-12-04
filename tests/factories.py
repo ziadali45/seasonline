@@ -18,6 +18,7 @@ from seasonline import (
     domain_scheduling,
     domain_season,
     fees_joining,
+    fees_refunds,
     playoff_awards,
     playoff_summary,
     playoff_ties,
@@ -451,3 +452,14 @@ def prorated_join(repo: Repository, schedule: dict[str, Any], *,
     return fees_joining.prorate_join_fee(
         repo, fee_schedule_id=int(schedule["id"]), joined_on=joined_on,
         issued_on=issued_on, actor=ACTOR, at=AT, **party)
+
+
+def withdrawal_refund(repo: Repository, invoice: dict[str, Any], *,
+                      withdrawn_on: str = "2027-01-01",
+                      refund_deadline_on: str = "2027-02-01",
+                      **overrides: Any) -> dict[str, Any]:
+    """Refund an invoice on withdrawal with shared actor/clock."""
+    return fees_refunds.refund_withdrawal(
+        repo, int(invoice["id"]), withdrawn_on=withdrawn_on,
+        refund_deadline_on=refund_deadline_on, actor=ACTOR, at=AT,
+        **overrides)
