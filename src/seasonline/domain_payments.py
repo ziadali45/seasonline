@@ -12,6 +12,7 @@ from seasonline.domain_fees import add_invoice_line, refresh_invoice, sync_invoi
 from seasonline.errors import InputError, RefusalError
 from seasonline.money import percent_cents
 from seasonline.repository import Repository, atomic
+from seasonline.sql_shapes import INVOICE_PARTY_JOIN
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -206,16 +207,12 @@ def apply_late_fees(
 def arrears(repo: Repository, *, as_of: str) -> list[Row]:
     """Open balances past due, oldest first, with days overdue."""
     arrears_on = parse_date(as_of, field="as_of").isoformat()
-    return repo.store.query("SELECT i.id AS invoice_id, i.description, i.due_on, i.balance_cents,"
+    return repo.store.query(
+        "SELECT i.id AS invoice_id, i.description, i.due_on, i.balance_cents,"
         " CAST(julianday(?) - julianday(i.due_on) AS INTEGER) AS days_overdue,"
-        " t.name AS team_name, p.full_name AS player_name"
-        " FROM invoices i LEFT JOIN teams t ON t.id = i.team_id"
-        " LEFT JOIN players p ON p.id = i.player_id"
-        " WHERE i.status IN ('issued','part-paid','overdue')"
+        + INVOICE_PARTY_JOIN +
         " AND i.balance_cents > 0 AND i.due_on < ?"
-        " ORDER BY i.due_on, i.id",
-        (arrears_on, arrears_on),
-    )
+        " ORDER BY i.due_on, i.id", (arrears_on, arrears_on))
 
 
 def team_statement(

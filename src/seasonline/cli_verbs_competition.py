@@ -154,6 +154,7 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
                A("admin_fee_cents", "cents", default=0))),
     S("fees late", "Apply monthly late fees to overdue invoices", args=AS_OF),
     D("arrears", "Open overdue balances oldest first", args=AS_OF),
+    D("arrears escalation", "Escalation stage per open balance", args=AS_OF),
     D("official assign", "Assign an official with conflict checks",
          args=(*FIXTURE_OFFICIAL,
                req("assignment_role"), A("fee", "cents", default=0),

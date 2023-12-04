@@ -244,7 +244,11 @@ joining after the season end refuses. Withdrawal refunds use
 --admin-fee-cents C`: after the deadline it refuses; otherwise the
 unused fraction of cash paid is refunded (admin fee deducted, never
 clamped) and the unused fraction of the open balance is credited, so
-only the elapsed share remains owed. `payment record` allocates
+only the elapsed share remains owed. `arrears escalation --as-of D`
+stages every open balance current, reminder (1-7 days overdue),
+warning (8-30), final-notice (31-60) or suspension-referral (61+),
+with the next stage date and late-fee tier for each invoice.
+`payment record` allocates
 FIFO across open invoices or to a named invoice; overpayment stays
 unallocated, never clamped. `payment reverse`, `credit-note issue`,
 `invoice void` (refused with payments), `fees late` (monthly, idempotent)

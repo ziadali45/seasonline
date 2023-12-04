@@ -26,6 +26,12 @@ REGISTRATION_PLAYER_JOIN = " FROM registrations r JOIN players p ON p.id = r.pla
 # Fixture alias ``f`` to both playing teams as ``h`` (home) and ``a`` (away).
 FIXTURE_TEAMS_JOIN = (" JOIN teams h ON h.id = f.home_team_id"
                       " JOIN teams a ON a.id = f.away_team_id")
+# Invoice alias ``i`` to its team ``t`` and player ``p`` names.
+INVOICE_PARTY_JOIN = (
+    " t.name AS team_name, p.full_name AS player_name"
+    " FROM invoices i LEFT JOIN teams t ON t.id = i.team_id"
+    " LEFT JOIN players p ON p.id = i.player_id"
+    " WHERE i.status IN ('issued','part-paid','overdue')")
 # Bracket slot alias ``s`` to home/away/winner team names h/a/w.
 BRACKET_SLOT_TEAMS = (
     " h.name AS home_team, a.name AS away_team, w.name AS winner"
