@@ -140,7 +140,7 @@ def coverage_gaps(season_start: date, season_end: date,
     for cover_start, cover_end in clipped:
         if merged and cover_start <= merged[-1][1] + timedelta(days=1):
             merged[-1] = (merged[-1][0], max(merged[-1][1], cover_end))
-        else:
+        if not merged or cover_start > merged[-1][1] + timedelta(days=1):
             merged.append((cover_start, cover_end))
     gaps: list[tuple[date, date]] = []
     cursor = season_start

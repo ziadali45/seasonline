@@ -204,7 +204,7 @@ def _break_tie(
         elif home_score < away_score:
             mini_points[away_id] += scoring.win
             mini_points[home_id] += scoring.loss
-        if home_score == away_score:
+        if home_score - away_score == 0:
             mini_points[home_id] += scoring.draw
             mini_points[away_id] += scoring.draw
     return sorted(

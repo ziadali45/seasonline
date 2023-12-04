@@ -125,14 +125,8 @@ def division_projection(repo: Repository, division_id: int, *, as_of: str,
     alive = [team for team in teams
              if not team["clinched_top_n"] and not team["eliminated_top_n"]]
     locked = [team for team in teams if team["position_locked"]]
-    if clinched:
-        title_race = "sealed"
-    elif len(alive) == 1:
-        title_race = "leader_only"
-    elif not pairs:
-        title_race = "complete"
-    else:
-        title_race = "open"
+    title_race = ("sealed" if clinched else "leader_only"
+                  if len(alive) == 1 else "complete" if not pairs else "open")
     summary = {
         "teams": len(teams),
         "clinched_top_n": len(clinched),

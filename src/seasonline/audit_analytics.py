@@ -103,9 +103,10 @@ def _coerce(row: object) -> AuditRow:
         missing = [field for field in _FIELDS if field not in row]
         _refuse(bool(missing), "audit_field_missing", f"missing {missing}")
         values = tuple(row[field] for field in _FIELDS)
-    elif isinstance(row, tuple) and len(row) == len(_FIELDS):
+    if isinstance(row, tuple) and len(row) == len(_FIELDS):
         values = row
-    else:
+    if not isinstance(row, (Mapping, tuple)) or (
+            isinstance(row, tuple) and len(row) != len(_FIELDS)):
         raise InputError("audit_row_shape", f"not a mapping or 9-tuple: {row!r}")
     row_id, at, actor, action, entity, target, detail, prev, digest = values
     _refuse(not _positive(row_id), "audit_id_invalid", f"id {row_id!r}")

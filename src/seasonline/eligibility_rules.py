@@ -164,7 +164,7 @@ def _merged(spans: list[tuple[date, date]]) -> list[list[date]]:
     for start, end in spans:
         if merged and start <= merged[-1][1] + timedelta(days=1):
             merged[-1][1] = max(merged[-1][1], end)
-        else:
+        if not merged or start > merged[-1][1] + timedelta(days=1):
             merged.append([start, end])
     return merged
 
