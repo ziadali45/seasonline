@@ -248,6 +248,9 @@ only the elapsed share remains owed. `arrears escalation --as-of D`
 stages every open balance current, reminder (1-7 days overdue),
 warning (8-30), final-notice (31-60) or suspension-referral (61+),
 with the next stage date and late-fee tier for each invoice.
+`fees late-tiered --as-of D` charges that tier (warning 2.5%,
+final-notice 5%, suspension-referral 10%) on the principal balance
+only, marked per stage and month so a rerun adds nothing.
 `payment record` allocates
 FIFO across open invoices or to a named invoice; overpayment stays
 unallocated, never clamped. `payment reverse`, `credit-note issue`,

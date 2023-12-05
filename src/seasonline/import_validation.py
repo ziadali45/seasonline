@@ -217,7 +217,7 @@ def classify_outcomes(entries: Sequence[Row]) -> ImportClassification:
         _fail(state != "applied" and not text, "outcome_reason_required", f"{name}[{at}]")
         if state == "applied":
             applied.append((name, at))
-        else:
+        if state != "applied":
             (skipped if state == "skipped" else failed).append((name, at, text))
     return ImportClassification(tuple(sorted(applied)), tuple(sorted(skipped)),
                                 tuple(sorted(failed)), not skipped and not failed,
