@@ -153,6 +153,7 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
                req("refund_deadline_on", "date"),
                A("admin_fee_cents", "cents", default=0))),
     S("fees late", "Apply monthly late fees to overdue invoices", args=AS_OF),
+    S("fees late-tiered", "Apply stage-tiered late fees", args=AS_OF),
     D("arrears", "Open overdue balances oldest first", args=AS_OF),
     D("arrears escalation", "Escalation stage per open balance", args=AS_OF),
     D("official assign", "Assign an official with conflict checks",

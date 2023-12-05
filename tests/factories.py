@@ -18,6 +18,7 @@ from seasonline import (
     domain_scheduling,
     domain_season,
     fees_joining,
+    fees_late,
     fees_refunds,
     playoff_awards,
     playoff_summary,
@@ -463,3 +464,9 @@ def withdrawal_refund(repo: Repository, invoice: dict[str, Any], *,
         repo, int(invoice["id"]), withdrawn_on=withdrawn_on,
         refund_deadline_on=refund_deadline_on, actor=ACTOR, at=AT,
         **overrides)
+
+
+def tiered_late_fees(repo: Repository, as_of: str) -> list[dict[str, Any]]:
+    """Apply tiered late fees at ``as_of`` with shared actor/clock."""
+    return fees_late.apply_tiered_late_fees(
+        repo, as_of=as_of, actor=ACTOR, at=AT)

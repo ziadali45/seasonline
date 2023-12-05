@@ -52,6 +52,7 @@ def player_age_band(repo: Repository, player_id: int, *, team_id: int,
     born = parse_date(str(player["date_of_birth"]), field="date_of_birth")
     season_start = parse_date(str(season["starts_on"]), field="starts_on")
     age = age_on(born, season_start)
+    category = None
     min_age = division["min_age"]
     max_age = division["max_age"]
     if min_age is not None and max_age is not None:
@@ -67,7 +68,7 @@ def player_age_band(repo: Repository, player_id: int, *, team_id: int,
         category, eligible, shortfall, excess = "too_old", False, 0, age - int(max_age)
     elif min_age is None and max_age is None:
         category, eligible, shortfall, excess = "unbanded", True, 0, 0
-    else:
+    if category is None:
         category, eligible, shortfall, excess = "in_band", True, 0, 0
     return {
         "player_id": player_id, "player": player["full_name"],
