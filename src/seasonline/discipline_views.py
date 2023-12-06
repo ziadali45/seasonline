@@ -92,13 +92,10 @@ def player_suspension_scope(repo: Repository, player_id: int, *,
         next_fixture = counting_upcoming[0] if counting_upcoming else None
         remaining = max(0, banned - served)
         total_remaining += remaining
-        if remaining == 0:
-            projected_served_on = scope_day.isoformat()
-        elif len(counting_upcoming) >= remaining:
-            projected_served_on = str(
-                counting_upcoming[remaining - 1]["scheduled_on"])
-        else:
-            projected_served_on = None
+        projected_served_on = (
+            scope_day.isoformat() if remaining == 0 else
+            str(counting_upcoming[remaining - 1]["scheduled_on"])
+            if len(counting_upcoming) >= remaining else None)
         details.append({
             "suspension_id": suspension["suspension_id"],
             "case_id": suspension["case_id"], "offence": suspension["offence"],
