@@ -37,12 +37,8 @@ def division_form_report(repo: Repository, division_id: int, *,
         home, away = int(result_row["home_team_id"]), int(result_row["away_team_id"])
         home_score, away_score = int(result_row["home_score"]), int(
             result_row["away_score"])
-        if home_score > away_score:
-            pair = ("W", "L")
-        elif home_score < away_score:
-            pair = ("L", "W")
-        else:
-            pair = ("D", "D")
+        pair = (("W", "L") if home_score > away_score else
+                ("L", "W") if home_score < away_score else ("D", "D"))
         letters.setdefault(home, []).append(pair[0])
         letters.setdefault(away, []).append(pair[1])
     teams: list[dict[str, object]] = []

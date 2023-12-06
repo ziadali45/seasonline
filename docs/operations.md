@@ -251,6 +251,10 @@ with the next stage date and late-fee tier for each invoice.
 `fees late-tiered --as-of D` charges that tier (warning 2.5%,
 final-notice 5%, suspension-referral 10%) on the principal balance
 only, marked per stage and month so a rerun adds nothing.
+`invoice plan-status --invoice-id N --count C --first-due D --as-of D`
+allocates paid plus credited oldest-first across the exact instalment
+split, naming missed instalments and the catch-up amount; the plan is
+complete only when every instalment is covered.
 `payment record` allocates
 FIFO across open invoices or to a named invoice; overpayment stays
 unallocated, never clamped. `payment reverse`, `credit-note issue`,
