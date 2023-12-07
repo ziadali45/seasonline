@@ -60,3 +60,39 @@ def plan_status(
                                   for row in missed),
             "next_due_on": upcoming[0]["due_on"] if upcoming else None,
             "complete": not upcoming}
+
+
+def reschedule_plan(
+    repo: Repository, invoice_id: int, *, count: int, first_due: str,
+    new_count: int, new_first_due: str, as_of: str,
+    cadence: str = "monthly") -> dict[str, object]:
+    """Reschedule the remaining balance into a fresh exact plan.
+
+    Missed instalments do not vanish: their owing cents are part of
+    the balance being rescheduled, named separately so the operator
+    sees how much of the new plan is catch-up.  A settled invoice
+    refuses rather than producing an empty plan.
+    """
+    reschedule_on = parse_date(as_of, field="as_of")
+    first = parse_date(new_first_due, field="new_first_due")
+    if first < reschedule_on:
+        raise RefusalError(
+            "plan_reschedule_past",
+            f"first due {new_first_due} is before as_of {as_of}")
+    current = plan_status(repo, invoice_id, count=count,
+                          first_due=first_due, as_of=as_of, cadence=cadence)
+    balance = int(str(current["balance_cents"]))
+    if balance <= 0:
+        raise RefusalError(
+            "plan_already_complete",
+                           "invoice balance is settled; nothing to reschedule")
+    fresh = instalment_plan(balance, new_count, first, cadence=cadence)
+    return {"invoice_id": invoice_id, "as_of": as_of,
+            "cadence": cadence, "rescheduled_cents": balance,
+            "catch_up_cents": current["catch_up_cents"],
+            "missed_count": current["missed_count"],
+            "instalments": [
+                {"number": item.instalment_number,
+                 "due_on": item.due_date.isoformat(),
+                 "amount_cents": item.amount_cents} for item in fresh],
+            "total_cents": sum(item.amount_cents for item in fresh)}

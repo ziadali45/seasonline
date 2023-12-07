@@ -83,7 +83,7 @@ def official_recommendations(
             mapped = _ENGINE_ROLE.get(str(row["assignment_role"]))
             if mapped is None:
                 assessors += 1
-            else:
+            if mapped is not None:
                 crew_roles.append(mapped)
             continue
         if start < window_end and kickoff < end:

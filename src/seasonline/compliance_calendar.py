@@ -116,7 +116,7 @@ def clearance_verdict(tier: int, clearances: tuple[ClearanceRecord, ...], match_
             incompatible.append(kind)
         elif records:
             lapsed.append(kind)
-        else:
+        if not records:
             missing.append(kind)
     eligible = not (missing or lapsed or incompatible)
     return ClearanceVerdict(eligible, required, tuple(missing), tuple(lapsed),

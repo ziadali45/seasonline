@@ -106,7 +106,7 @@ def validate_payload(
                 cleaned[item.name] = coerce_value(item, item.default)
             elif item.required:
                 raise InputError("field_required", f"{entity.name}.{item.name} is required")
-            else:
+            if item.default is None and not item.required:
                 cleaned[item.name] = None
     return cleaned
 

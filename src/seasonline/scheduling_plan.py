@@ -243,6 +243,6 @@ def _slot_travel(postponed: FixtureCandidate, slot: SlotCandidate,
         leg = None if origin is None else distance_between(distances, origin, slot.venue_id)
         if leg is None:
             unknown.append(f"distance_unknown:{traveller}:{slot.venue_id}")
-        else:
+        if leg is not None:
             total += 2 * leg
     return total, unknown
