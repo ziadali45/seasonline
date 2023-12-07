@@ -255,6 +255,10 @@ only, marked per stage and month so a rerun adds nothing.
 allocates paid plus credited oldest-first across the exact instalment
 split, naming missed instalments and the catch-up amount; the plan is
 complete only when every instalment is covered.
+`invoice plan-reschedule` with the same arguments respreads the
+remaining balance (missed catch-up included, named separately) into a
+fresh exact plan from a first due date not before `as_of`; a settled
+invoice refuses.
 `payment record` allocates
 FIFO across open invoices or to a named invoice; overpayment stays
 unallocated, never clamped. `payment reverse`, `credit-note issue`,

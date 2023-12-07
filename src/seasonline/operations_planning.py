@@ -137,7 +137,7 @@ def allocate_kit(stock_units: int, roster_sizes: Mapping[str, int],
     available = stock_units - reserve_units
     if available >= total_roster:
         units, surplus = dict(roster_sizes), available - total_roster
-    else:
+    if available < total_roster:
         units = {t: available * r // total_roster for t, r in roster_sizes.items()}
         remainders = {t: available * r % total_roster for t, r in roster_sizes.items()}
         order = sorted(roster_sizes, key=lambda t: (-remainders[t], -roster_sizes[t], t))

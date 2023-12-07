@@ -19,6 +19,7 @@ from seasonline import (
     domain_season,
     fees_joining,
     fees_late,
+    fees_plans,
     fees_refunds,
     playoff_awards,
     playoff_summary,
@@ -470,3 +471,13 @@ def tiered_late_fees(repo: Repository, as_of: str) -> list[dict[str, Any]]:
     """Apply tiered late fees at ``as_of`` with shared actor/clock."""
     return fees_late.apply_tiered_late_fees(
         repo, as_of=as_of, actor=ACTOR, at=AT)
+
+
+def reschedule_invoice_plan(repo: Repository, invoice: dict[str, Any],
+                            **overrides: Any) -> dict[str, Any]:
+    """Reschedule a 3-instalment plan from 2026-09-01, shared defaults."""
+    args: dict[str, Any] = {
+        "count": 3, "first_due": "2026-09-01", "new_count": 4,
+        "new_first_due": "2026-12-01", "as_of": "2026-11-15"}
+    return fees_plans.reschedule_plan(
+        repo, int(invoice["id"]), **{**args, **overrides})

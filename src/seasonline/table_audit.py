@@ -72,14 +72,13 @@ def division_table_audit(repo: Repository, division_id: int, *,
     for counted_row in counted:
         if counted_row["result_status"] == "disputed":
             disputed_counted += 1
-        if int(counted_row["home_score"]) == int(counted_row["away_score"]):
-            gross_points += 2 * scoring.draw
-        else:
-            gross_points += scoring.win + scoring.loss
+        gross_points += (2 * scoring.draw
+                         if int(counted_row["home_score"])
+                         == int(counted_row["away_score"])
+                         else scoring.win + scoring.loss)
     forfeits: list[dict[str, object]] = []
-    for result_row in counted:
-        if result_row["fixture_status"] != "forfeited":
-            continue
+    for result_row in [row for row in counted
+                       if row["fixture_status"] == "forfeited"]:
         home_score, away_score = int(result_row["home_score"]), int(result_row["away_score"])
         if (home_score, away_score) == (forfeit_home, forfeit_away):
             forfeiting = int(result_row["home_team_id"])
@@ -165,14 +164,13 @@ def result_impact(repo: Repository, result_id: int, *, as_of: str,
     counted = counted_results(repo, division_id, as_of=as_of)
     altered: list[tuple[int, int, int, int]] = []
     for row in counted:
-        if int(row["result_id"]) == result_id:
-            if not void:
-                altered.append((int(row["home_team_id"]),
-                                int(row["away_team_id"]),
-                                int(home_score or 0), int(away_score or 0)))
-            continue
-        altered.append((int(row["home_team_id"]), int(row["away_team_id"]),
-                        int(row["home_score"]), int(row["away_score"])))
+        if int(row["result_id"]) == result_id and not void:
+            altered.append((int(row["home_team_id"]),
+                            int(row["away_team_id"]),
+                            int(home_score or 0), int(away_score or 0)))
+        if int(row["result_id"]) != result_id:
+            altered.append((int(row["home_team_id"]), int(row["away_team_id"]),
+                            int(row["home_score"]), int(row["away_score"])))
     before = {table_cell(row, "team_id"): row
               for row in standings(repo, division_id, as_of=as_of)}
     after_lines = compute_table(

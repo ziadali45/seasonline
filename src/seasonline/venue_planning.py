@@ -183,7 +183,8 @@ def earliest_maintenance_window(search_from: datetime, search_until: datetime, m
             candidate = day_open
         elif candidate + span > datetime.combine(candidate.date(), closes_at):
             candidate = day_open + timedelta(days=1)
-        else:
+        if day_open <= candidate and \
+                candidate + span <= datetime.combine(candidate.date(), closes_at):
             clash_ends = [w.ends_at for w in busy_windows
                           if w.starts_at < candidate + span and candidate < w.ends_at]
             if not clash_ends:

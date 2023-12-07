@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-35 entities, 23 reports, 20 integrity checks, 307 commands.
+35 entities, 23 reports, 20 integrity checks, 308 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
@@ -143,6 +143,7 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    days overdue, `fees late-tiered` charges the stage rate on
    principal, idempotent per stage and month,
    `invoice plan-status` shows missed instalments and catch-up,
+   `invoice plan-reschedule` respreads the remaining balance,
    `payment record` allocates
    FIFO or to a named invoice, reversals and credit notes are capped at the
    balance, late fees accrue monthly and idempotently, and `team statement`

@@ -229,6 +229,7 @@ HANDLERS: dict[str, Handler] = {
     "invoice_instalment_plan": bind("invoice_instalment_plan",
                                     engine_adapters.invoice_instalment_plan),
     "invoice_plan_status": bind("invoice_plan_status", fees_plans.plan_status),
+    "invoice_plan_reschedule": bind("invoice_plan_reschedule", fees_plans.reschedule_plan),
     "fees_generate": bind("fees_generate", domain_fees.generate_team_fees),
     "payment_record": bind("payment_record", domain_payments.record_payment),
     "payment_allocate": bind("payment_allocate", domain_payments.allocate_payment),
