@@ -193,9 +193,9 @@ def _break_tie(
     ids = {line.team_id for line in group}
     mini_points = dict.fromkeys(ids, 0)
     mini_diff = dict.fromkeys(ids, 0)
-    for home_id, away_id, home_score, away_score in results:
-        if home_id not in ids or away_id not in ids:
-            continue
+    for home_id, away_id, home_score, away_score in [
+            result for result in results
+            if result[0] in ids and result[1] in ids]:
         mini_diff[home_id] += home_score - away_score
         mini_diff[away_id] += away_score - home_score
         if home_score > away_score:

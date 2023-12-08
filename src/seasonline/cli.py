@@ -38,10 +38,10 @@ def _add_arg(parser: argparse.ArgumentParser, arg: Arg) -> None:
     if arg.kind == "bool":
         parser.add_argument(flag, dest=arg.name, action=argparse.BooleanOptionalAction,
                             default=arg.default, help=arg.help)
-    elif arg.kind == "int":
+    if arg.kind == "int":
         parser.add_argument(flag, dest=arg.name, type=int, required=arg.required,
                             default=arg.default, help=arg.help)
-    else:
+    if arg.kind not in ("bool", "int"):
         parser.add_argument(flag, dest=arg.name, required=arg.required,
                             default=arg.default, help=arg.help)
 
@@ -258,10 +258,10 @@ def run(argv: list[str] | None = None) -> int:
             result = HANDLERS[verb.handler](
                 repo, _convert_args(verb, namespace), actor, at
             )
-        elif verb.handler:
+        if verb.handler and verb.handler not in HANDLERS:
             result = _admin(repo, verb, _convert_args(verb, namespace),
                             actor, at, namespace.db)
-        else:
+        if not verb.handler:
             result = _generic(repo, verb.name, namespace, actor, at)
     except SeasonlineError as exc:
         observability.record_command(verb.name, "refused", time_module.monotonic() - started)
