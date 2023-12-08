@@ -244,7 +244,7 @@ joining after the season end refuses. Withdrawal refunds use
 --admin-fee-cents C`: after the deadline it refuses; otherwise the
 unused fraction of cash paid is refunded (admin fee deducted, never
 clamped) and the unused fraction of the open balance is credited, so
-only the elapsed share remains owed. `arrears escalation --as-of D`
+only the elapsed share remains owed. `fees escalation --as-of D`
 stages every open balance current, reminder (1-7 days overdue),
 warning (8-30), final-notice (31-60) or suspension-referral (61+),
 with the next stage date and late-fee tier for each invoice.
@@ -258,7 +258,9 @@ complete only when every instalment is covered.
 `invoice plan-reschedule` with the same arguments respreads the
 remaining balance (missed catch-up included, named separately) into a
 fresh exact plan from a first due date not before `as_of`; a settled
-invoice refuses.
+invoice refuses. `payment waterfall --amount C --team-id N`
+previews allocation across open invoices: late-fee components first,
+then principal oldest-first, with any overpayment left unallocated.
 `payment record` allocates
 FIFO across open invoices or to a named invoice; overpayment stays
 unallocated, never clamped. `payment reverse`, `credit-note issue`,

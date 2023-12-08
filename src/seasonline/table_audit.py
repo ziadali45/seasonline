@@ -80,12 +80,12 @@ def division_table_audit(repo: Repository, division_id: int, *,
     for result_row in [row for row in counted
                        if row["fixture_status"] == "forfeited"]:
         home_score, away_score = int(result_row["home_score"]), int(result_row["away_score"])
-        if (home_score, away_score) == (forfeit_home, forfeit_away):
-            forfeiting = int(result_row["home_team_id"])
-        elif (home_score, away_score) == (forfeit_away, forfeit_home):
-            forfeiting = int(result_row["away_team_id"])
-        else:
-            forfeiting = None
+        forfeiting = (
+            int(result_row["home_team_id"])
+            if (home_score, away_score) == (forfeit_home, forfeit_away)
+            else int(result_row["away_team_id"])
+            if (home_score, away_score) == (forfeit_away, forfeit_home)
+            else None)
         forfeits.append({
             "fixture_id": result_row["fixture_id"], "scheduled_on": result_row["scheduled_on"],
             "home_team": names.get(int(result_row["home_team_id"])),

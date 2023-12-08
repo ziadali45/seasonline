@@ -26,6 +26,13 @@ REGISTRATION_PLAYER_JOIN = " FROM registrations r JOIN players p ON p.id = r.pla
 # Fixture alias ``f`` to both playing teams as ``h`` (home) and ``a`` (away).
 FIXTURE_TEAMS_JOIN = (" JOIN teams h ON h.id = f.home_team_id"
                       " JOIN teams a ON a.id = f.away_team_id")
+# Late-fee line total for invoice alias ``i`` (monthly + tiered markers).
+LATE_FEE_TOTAL = (
+    " COALESCE((SELECT SUM(amount_cents) FROM invoice_lines"
+    "   WHERE invoice_id = i.id AND status = 'active'"
+    "   AND (description LIKE 'Late fee %'"
+    "        OR description LIKE 'Tiered late fee %')), 0)"
+    "   AS late_fee_cents")
 # Invoice alias ``i`` to its team ``t`` and player ``p`` names.
 INVOICE_PARTY_JOIN = (
     " t.name AS team_name, p.full_name AS player_name"

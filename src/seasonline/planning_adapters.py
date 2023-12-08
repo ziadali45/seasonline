@@ -85,12 +85,13 @@ def official_recommendations(
                 assessors += 1
             if mapped is not None:
                 crew_roles.append(mapped)
-            continue
-        if start < window_end and kickoff < end:
-            busy.add(official_id)
-        if (row["status"] in ("confirmed", "completed") and end <= kickoff
-                and end > last_end.get(official_id, datetime.min)):
-            last_end[official_id] = end
+        if int(row["fixture_id"]) != fixture_id:
+            if start < window_end and kickoff < end:
+                busy.add(official_id)
+            if (row["status"] in ("confirmed", "completed")
+                    and end <= kickoff
+                    and end > last_end.get(official_id, datetime.min)):
+                last_end[official_id] = end
     for row in repo.store.query("SELECT a.official_id, f.home_team_id, f.away_team_id"
             " FROM official_assignments a"
             " JOIN fixtures f ON f.id = a.fixture_id"
@@ -104,28 +105,27 @@ def official_recommendations(
     day_start = datetime.combine(kickoff.date(), time.min)
     for official in officials:
         official_id = int(official["id"])
-        if official_id in already:
-            refused.append((official_id, "already_assigned"))
-            continue
         distance = travel_km.get(official_id)
-        if distance is None:
-            refused.append((official_id, "travel_unknown"))
-            continue
         cap = official["max_travel_km"]
-        if cap is not None and distance > int(cap):
-            refused.append((official_id, "travel_over_max"))
-            continue
-        affiliated = official["affiliated_team_id"]
-        candidates.append(OfficialCandidate(
-            official_id=official_id,
-            level=int(official["qualification_level"]),
-            travel_km=distance,
-            affiliated_team_id=None if affiliated is None else int(affiliated),
-            familiar_team_ids=frozenset(familiar.get(official_id, ())),
-            availability=() if official_id in busy else (
-                (day_start, day_start + timedelta(days=1)),),
-            last_assignment_end=last_end.get(official_id),
-            status=str(official["status"])))
+        refusal = ("already_assigned" if official_id in already else
+                   "travel_unknown" if distance is None else
+                   "travel_over_max"
+                   if cap is not None and distance > int(cap) else None)
+        if refusal is not None:
+            refused.append((official_id, refusal))
+        if refusal is None and distance is not None:
+            affiliated = official["affiliated_team_id"]
+            candidates.append(OfficialCandidate(
+                official_id=official_id,
+                level=int(official["qualification_level"]),
+                travel_km=distance,
+                affiliated_team_id=(None if affiliated is None
+                                    else int(affiliated)),
+                familiar_team_ids=frozenset(familiar.get(official_id, ())),
+                availability=() if official_id in busy else (
+                    (day_start, day_start + timedelta(days=1)),),
+                last_assignment_end=last_end.get(official_id),
+                status=str(official["status"])))
     need = FixtureNeed(division_tier=int(division["tier"]),
                        home_team_id=int(fixture["home_team_id"]),
                        away_team_id=int(fixture["away_team_id"]),
