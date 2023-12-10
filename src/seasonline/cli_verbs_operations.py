@@ -87,6 +87,8 @@ OPERATIONS_VERBS: tuple[Verb, ...] = (
                req("top_n", "int"))),
     D("official statement", "Season fees and travel owed to an official",
          args=(req("official_id", "int"), req("season_id", "int"))),
+    D("fees rollup", "Team versus player fee roll-up for a season",
+         args=(req("season_id", "int"), req("as_of", "date"))),
     D("team statement", "Season ledger for one team",
          args=(req("team_id", "int"), req("season_id", "int"),
                req("as_of", "date"))),

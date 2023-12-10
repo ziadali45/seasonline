@@ -57,18 +57,16 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="verb", required=True)
     groups: dict[str, Any] = {}
 
+    entity_names = {spec.name for spec in all_entities()}
     for verb in all_verbs():
         parts = verb.name.split(" ")
-        if len(parts) == 1:
-            leaf = sub.add_parser(parts[0], help=verb.summary)
-            leaf.set_defaults(verb_name=verb.name)
-            for arg in verb.args:
-                _add_arg(leaf, arg)
-        elif parts[0] in {spec.name for spec in all_entities()} and not verb.handler:
-            continue  # generic entity verbs built below, grouped per entity
-        else:
-            group = _group_parser(sub, groups, parts[0])
-            leaf = group.add_parser(" ".join(parts[1:]), help=verb.summary)
+        generic = len(parts) > 1 and parts[0] in entity_names \
+            and not verb.handler
+        if not generic:
+            leaf = (sub.add_parser(parts[0], help=verb.summary)
+                    if len(parts) == 1 else
+                    _group_parser(sub, groups, parts[0]).add_parser(
+                        " ".join(parts[1:]), help=verb.summary))
             leaf.set_defaults(verb_name=verb.name)
             for arg in verb.args:
                 _add_arg(leaf, arg)

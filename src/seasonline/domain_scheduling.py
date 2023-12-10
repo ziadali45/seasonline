@@ -81,9 +81,8 @@ def _rest_blockers(repo: Repository, division: Row, team_ids: tuple[int, int],
         candidate = TeamFixture(0, side, absolute_minutes(day, start),
                                 absolute_minutes(day, end))
         existing = []
-        for fixture_row in rows:
-            if side not in (fixture_row["home_team_id"], fixture_row["away_team_id"]):
-                continue
+        for fixture_row in [row for row in rows if side in (
+                row["home_team_id"], row["away_team_id"])]:
             other_day = parse_date(str(fixture_row["scheduled_on"]))
             other_start = absolute_minutes(
                 other_day, minutes_of(parse_time(str(fixture_row["kickoff_at"]))))
