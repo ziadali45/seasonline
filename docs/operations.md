@@ -261,6 +261,10 @@ fresh exact plan from a first due date not before `as_of`; a settled
 invoice refuses. `payment waterfall --amount C --team-id N`
 previews allocation across open invoices: late-fee components first,
 then principal oldest-first, with any overpayment left unallocated.
+`fees rollup --season-id N --as-of D` totals billed, paid, credited,
+balance and overdue for team invoices and player invoices separately,
+rolls player invoices up to their approved team, and keeps players
+with no approved registration in an unassigned bucket.
 `payment record` allocates
 FIFO across open invoices or to a named invoice; overpayment stays
 unallocated, never clamped. `payment reverse`, `credit-note issue`,
