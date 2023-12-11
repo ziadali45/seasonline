@@ -78,9 +78,9 @@ def rest_blockers(candidate: TeamFixture, existing: Sequence[TeamFixture], *,
            "minimum rest hours cannot be negative")
     found: list[str] = []
     candidate_day = candidate.starts_at_minutes // 1440
-    for other in existing:
-        if other.team_id != candidate.team_id or other.fixture_id == candidate.fixture_id:
-            continue
+    for other in [item for item in existing
+                  if item.team_id == candidate.team_id
+                  and item.fixture_id != candidate.fixture_id]:
         same_day = other.starts_at_minutes // 1440 == candidate_day
         if same_day and not allow_double_header:
             found.append(f"double_header:{other.fixture_id}")

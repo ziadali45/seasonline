@@ -120,10 +120,9 @@ def fixture_conflicts(
         team = teams.get(team_id)
         if team is None:
             conflicts.append(f"team {team_id} does not exist")
-            continue
-        if int(team["division_id"]) != division_id:
+        if team is not None and int(team["division_id"]) != division_id:
             conflicts.append(f"{team['name']} is not in this division")
-        if team["status"] in ("withdrawn", "archived"):
+        if team is not None and team["status"] in ("withdrawn", "archived"):
             conflicts.append(f"{team['name']} is {team['status']}")
     same_day = repo.store.query(
         "SELECT f.id, f.kickoff_at, f.venue_id, f.pitch, f.home_team_id, f.away_team_id,"
@@ -136,11 +135,13 @@ def fixture_conflicts(
         other_start, other_end = occupancy_window(
             str(other["kickoff_at"]), int(other["match_minutes"]),
             int(other["turnaround_minutes"]))
-        if not overlaps(start, end, other_start, other_end):
-            continue
-        if venue_id is not None and other["venue_id"] == venue_id and other["pitch"] == pitch:
+        if overlaps(start, end, other_start, other_end) and \
+                venue_id is not None and other["venue_id"] == venue_id \
+                and other["pitch"] == pitch:
             conflicts.append(f"venue pitch {pitch} already booked by fixture {other['id']}")
-        shared = {home_team_id, away_team_id} & {other["home_team_id"], other["away_team_id"]}
+        shared = ({home_team_id, away_team_id}
+                  & {other["home_team_id"], other["away_team_id"]}
+                  if overlaps(start, end, other_start, other_end) else set())
         for team_id in sorted(shared):
             name = teams[int(team_id)]["name"] if int(team_id) in teams else team_id
             conflicts.append(f"{name} already plays fixture {other['id']} at that time")
@@ -166,8 +167,9 @@ def fixture_conflicts(
         for other in nearby:
             gap = abs((parse_date(str(other["scheduled_on"])) - day).days)
             if gap > rest:
-                continue
-            playing = {int(other["home_team_id"]), int(other["away_team_id"])}
+                playing = set()
+            if gap <= rest:
+                playing = {int(other["home_team_id"]), int(other["away_team_id"])}
             for team_id in dict.fromkeys((home_team_id, away_team_id)):
                 if team_id in playing and team_id in teams:
                     conflicts.append(

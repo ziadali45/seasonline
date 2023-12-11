@@ -186,10 +186,11 @@ def team_form_splits(repo: Repository, team_id: int, *, as_of: str,
     division_id = int(division["id"])
     scoring = _projection_scoring(repo, division_id)
     entries: list[dict[str, object]] = []
-    for result_row in counted_results(repo, division_id, as_of=as_of):
+    for result_row in [row for row in counted_results(
+            repo, division_id, as_of=as_of)
+            if team_id in (int(row["home_team_id"]),
+                           int(row["away_team_id"]))]:
         home_id, away_id = int(result_row["home_team_id"]), int(result_row["away_team_id"])
-        if team_id not in (home_id, away_id):
-            continue
         at_home = home_id == team_id
         scored = int(result_row["home_score"] if at_home else result_row["away_score"])
         conceded = int(result_row["away_score"] if at_home else result_row["home_score"])
