@@ -17,6 +17,7 @@ from seasonline import (
     domain_results,
     domain_scheduling,
     domain_season,
+    fees_closeout,
     fees_joining,
     fees_late,
     fees_plans,
@@ -481,3 +482,10 @@ def reschedule_invoice_plan(repo: Repository, invoice: dict[str, Any],
         "new_first_due": "2026-12-01", "as_of": "2026-11-15"}
     return fees_plans.reschedule_plan(
         repo, int(invoice["id"]), **{**args, **overrides})
+
+
+def season_closeout(repo: Repository, setup: dict[str, Any],
+                    as_of: str = "2026-10-01") -> dict[str, Any]:
+    """Season fees closeout for a setup season."""
+    return fees_closeout.season_fees_closeout(
+        repo, season_id=int(setup["season"]["id"]), as_of=as_of)

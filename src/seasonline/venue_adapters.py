@@ -49,13 +49,13 @@ def venue_pitch_plan(repo: Repository, venue_id: int, *,
         pitch = int(row["pitch"])
         if pitch > pitch_count:
             issues.append(f"pitch_beyond_venue:{row['id']}:{pitch}")
-            continue
-        played_on = parse_date(str(row["scheduled_on"]),
-                               field="scheduled_on")
-        if row["status"] in ("played", "forfeited") and played_on < start:
-            wear[pitch] += int(row["occupancy"])
-        if start <= played_on < week_end:
-            weekly[pitch] += 1
+        if pitch <= pitch_count:
+            played_on = parse_date(str(row["scheduled_on"]),
+                                   field="scheduled_on")
+            if row["status"] in ("played", "forfeited") and played_on < start:
+                wear[pitch] += int(row["occupancy"])
+            if start <= played_on < week_end:
+                weekly[pitch] += 1
     plan = assign_fixtures_to_pitches(
         tuple(PitchState(pitch, wear[pitch], weekly[pitch])
               for pitch in range(1, pitch_count + 1)),

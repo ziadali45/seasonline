@@ -137,9 +137,7 @@ def reversal_patterns(rows: Sequence[object], *, window_minutes: int) -> tuple[R
     span = timedelta(minutes=window_minutes)
     pending: dict[tuple[str, int, str], list[AuditRow]] = {}
     found: list[Reversal] = []
-    for row in _rows(rows):
-        if row.entity_id is None:
-            continue
+    for row in [item for item in _rows(rows) if item.entity_id is not None]:
         key = (row.entity, row.entity_id, row.actor)
         to = row.detail.get("to")
         undoing = row.action in _UNDO_ACTIONS or (row.action == "transition" and to in _UNDO_STATES)

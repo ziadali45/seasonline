@@ -265,6 +265,10 @@ then principal oldest-first, with any overpayment left unallocated.
 balance and overdue for team invoices and player invoices separately,
 rolls player invoices up to their approved team, and keeps players
 with no approved registration in an unassigned bucket.
+`season fees --season-id N --as-of D` is the closeout view: open and
+overdue invoices, drafts, written-off totals, unallocated payments
+and the blocker list behind the lifecycle archive gate, which
+refuses while `unsettled_fees_cents` is non-zero.
 `payment record` allocates
 FIFO across open invoices or to a named invoice; overpayment stays
 unallocated, never clamped. `payment reverse`, `credit-note issue`,

@@ -63,6 +63,7 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
     S("season advance", "Advance a season one guarded phase",
          args=(req("season_id", "int"), req("as_of", "date"), A("target"), A("reason"))),
     D("season timeline", "Audited phase history of a season", args=SEASON_ONLY),
+    D("season fees", "Season fees closeout blockers", args=SEASON_AS_OF),
     S("season archive", "Archive a season when guards pass",
          args=(req("season_id", "int"), req("as_of", "date"), A("reason"))),
     S("division round-robin", "Generate a round-robin calendar",
