@@ -341,8 +341,9 @@ def seeded_playoff(repo: Repository, *, name: str = "Championship",
 def record_tie(repo: Repository, slot: dict[str, Any],
                **scores: int) -> dict[str, Any]:
     """Record a bracket tie score line with the shared actor/clock."""
+    slot_id = slot["slot_id"] if "slot_id" in slot else slot["id"]
     return playoff_ties.record_tie(
-        repo, int(slot["id"]), actor=ACTOR, at=AT, **scores)
+        repo, int(slot_id), actor=ACTOR, at=AT, **scores)
 
 
 def fee_schedule(repo: Repository, setup: dict[str, Any],
