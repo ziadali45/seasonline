@@ -268,7 +268,10 @@ with no approved registration in an unassigned bucket.
 `season fees --season-id N --as-of D` is the closeout view: open and
 overdue invoices, drafts, written-off totals, unallocated payments
 and the blocker list behind the lifecycle archive gate, which
-refuses while `unsettled_fees_cents` is non-zero.
+refuses while `unsettled_fees_cents` is non-zero. `fees ageing
+--as-of D` buckets open balances current, 1-30, 31-60, 61-90 and
+over-90 days beside the escalation stage totals, optionally filtered
+by team or season.
 `payment record` allocates
 FIFO across open invoices or to a named invoice; overpayment stays
 unallocated, never clamped. `payment reverse`, `credit-note issue`,

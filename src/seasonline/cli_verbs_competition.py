@@ -168,6 +168,8 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
     S("fees late", "Apply monthly late fees to overdue invoices", args=AS_OF),
     S("fees late-tiered", "Apply stage-tiered late fees", args=AS_OF),
     D("arrears", "Open overdue balances oldest first", args=AS_OF),
+    D("fees ageing", "Arrears ageing buckets with escalation stages",
+         args=(*AS_OF, A("team_id", "int"), A("season_id", "int"))),
     D("fees escalation", "Escalation stage per open balance", args=AS_OF),
     D("official assign", "Assign an official with conflict checks",
          args=(*FIXTURE_OFFICIAL,
