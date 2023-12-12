@@ -71,36 +71,46 @@ def import_bundle(
             writable = {item.name for item in spec.writable_fields()}
             count = 0
             for index, row in enumerate(rows):
-                if not isinstance(row, dict):
-                    failures.append({"entity": name, "index": index,
-                                     "error": "row is not an object"})
-                    continue
-                payload = {key: value for key, value in row.items() if key in writable}
-                for item in spec.fields:
-                    if item.kind == "ref" and isinstance(payload.get(item.name), int):
-                        old = payload[item.name]
-                        payload[item.name] = id_map.get(item.ref, {}).get(old, old)
-                status = row.get("status")
-                try:
-                    with repo.store.savepoint(f"import_{name.replace('-', '_')}_{index}"):
-                        created = repo.create(
-                            name, payload, actor=actor, at=at,
-                            status=str(status) if status else None,
-                        )
-                        derived = {
-                            item.name: row[item.name]
-                            for item in spec.derived_fields() if item.name in row}
-                        if derived:
-                            repo.set_derived(name, int(created["id"]), derived, at=at)
-                        if isinstance(row.get("id"), int):
-                            id_map.setdefault(name, {})[int(row["id"])] = int(created["id"])
-                    count += 1
-                except SeasonlineError as exc:
-                    failures.append({"entity": name, "index": index,
-                                     "error": exc.code, "message": exc.message})
+                count += _import_row(
+                    repo, name, index, row, spec, writable, id_map,
+                    failures, actor=actor, at=at)
             imported[name] = count
     return {"imported": imported, "failures": failures,
             "partial": bool(failures)}
+
+
+def _import_row(repo: Repository, name: str, index: int,
+                row: object, spec: Any, writable: set[str],
+                id_map: dict[str, dict[int, int]],
+                failures: list[dict[str, Any]], *, actor: str,
+                at: str) -> int:
+    """Import one bundle row under its savepoint; 1 landed, 0 failed."""
+    if not isinstance(row, dict):
+        failures.append({"entity": name, "index": index,
+                         "error": "row is not an object"})
+        return 0
+    payload = {key: value for key, value in row.items() if key in writable}
+    for item in spec.fields:
+        if item.kind == "ref" and isinstance(payload.get(item.name), int):
+            old = payload[item.name]
+            payload[item.name] = id_map.get(item.ref, {}).get(old, old)
+    status = row.get("status")
+    try:
+        with repo.store.savepoint(f"import_{name.replace('-', '_')}_{index}"):
+            created = repo.create(
+                name, payload, actor=actor, at=at,
+                status=str(status) if status else None)
+            derived = {item.name: row[item.name]
+                       for item in spec.derived_fields() if item.name in row}
+            if derived:
+                repo.set_derived(name, int(created["id"]), derived, at=at)
+            if isinstance(row.get("id"), int):
+                id_map.setdefault(name, {})[int(row["id"])] = int(created["id"])
+    except SeasonlineError as exc:
+        failures.append({"entity": name, "index": index,
+                         "error": exc.code, "message": exc.message})
+        return 0
+    return 1
 
 
 def read_bundle(path: Path) -> dict[str, Any]:

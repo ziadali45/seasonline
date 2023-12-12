@@ -186,7 +186,12 @@ never count, and teams below the division roster minimum are named.
 winner as a decided team award; it refuses while the bracket is open
 or before the season reaches the playoffs phase, and the
 playoffs-to-awards advance still refuses while any bracket is open.
-`bracket summary --bracket-id N` lists entrants, teams still alive,
+Worked example (verified in `tests/test_worked_examples.py`): a
+three-seed two-legged bracket gives seed 1 a bye; the live semi-final
+finishing 2-1 then 0-1 is decided on away goals at 2-2 aggregate, the
+final crowns the champion, and `bracket award` records it once the
+season advances to playoffs. `bracket summary --bracket-id N` lists
+entrants, teams still alive,
 eliminated teams, pending ties with their fixtures, per-round tallies
 and the champion and third-place winners once decided.
 
@@ -271,7 +276,11 @@ and the blocker list behind the lifecycle archive gate, which
 refuses while `unsettled_fees_cents` is non-zero. `fees ageing
 --as-of D` buckets open balances current, 1-30, 31-60, 61-90 and
 over-90 days beside the escalation stage totals, optionally filtered
-by team or season.
+by team or season. Worked example: joining on 2027-01-01 under a
+10001-cent schedule for the 2026-09-05 to 2027-05-29 season charges
+5581 cents (4420 elapsed); withdrawing that day from a 10001-cent
+invoice with 6000 paid and a 100-cent admin fee refunds 3238 cents
+cash and credits 2226 cents of the open balance.
 `payment record` allocates
 FIFO across open invoices or to a named invoice; overpayment stays
 unallocated, never clamped. `payment reverse`, `credit-note issue`,
