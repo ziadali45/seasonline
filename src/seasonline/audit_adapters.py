@@ -133,19 +133,22 @@ def division_calendar_audit(repo: Repository, division_id: int, *,
         kickoff = minutes_of(parse_time(str(fixture_row["kickoff_at"])))
         if home == away:
             issues.append(f"self_fixture:{fixture_id}")
-            continue
-        rounds.setdefault(int(fixture_row["round_number"]), []).append((home, away))
-        if kickoff + occupancy > 1440:
-            issues.append(f"fixture_overruns_day:{fixture_id}")
-            continue
-        candidates.append(FixtureCandidate(
-            fixture_id=fixture_id, home_team_id=home, away_team_id=away,
-            venue_id=None if fixture_row["venue_id"] is None
-            else int(fixture_row["venue_id"]),
-            pitch=int(fixture_row["pitch"]),
-            day=parse_date(str(fixture_row["scheduled_on"]), field="scheduled_on"),
-            kickoff_minutes=kickoff, duration_minutes=occupancy,
-            round_no=int(fixture_row["round_number"])))
+        if home != away:
+            rounds.setdefault(int(fixture_row["round_number"]),
+                              []).append((home, away))
+            if kickoff + occupancy > 1440:
+                issues.append(f"fixture_overruns_day:{fixture_id}")
+            if kickoff + occupancy <= 1440:
+                candidates.append(FixtureCandidate(
+                    fixture_id=fixture_id, home_team_id=home,
+                    away_team_id=away,
+                    venue_id=None if fixture_row["venue_id"] is None
+                    else int(fixture_row["venue_id"]),
+                    pitch=int(fixture_row["pitch"]),
+                    day=parse_date(str(fixture_row["scheduled_on"]),
+                                   field="scheduled_on"),
+                    kickoff_minutes=kickoff, duration_minutes=occupancy,
+                    round_no=int(fixture_row["round_number"])))
     duplicate = False
     for round_number in sorted(rounds):
         seen: set[int] = set()

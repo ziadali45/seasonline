@@ -87,19 +87,23 @@ def validate_rows(entity: str, rows: Sequence[object], fields: Sequence[FieldSpe
             problems.append(RowProblem(entity, at, field, code, message))
         if not isinstance(row, Mapping):
             add("", "row_not_object", f"{entity}[{index}] not an object")
-            continue
-        for spec in fields:
-            value = row.get(spec.name)
-            if value is None:
-                if spec.required:
-                    add(spec.name, "missing_required", f"{entity}[{index}].{spec.name} required")
-                continue
-            if not _matches(spec.kind, value):
-                add(spec.name, "wrong_type", f"{entity}[{index}].{spec.name} not {spec.kind}")
-            elif spec.kind == "str" and _blank(value):
-                add(spec.name, "blank_value", f"{entity}[{index}].{spec.name} blank")
-        for key in (sorted(set(row) - set(names), key=repr) if not allow_unknown else []):
-            add(str(key), "unknown_field", f"{entity}[{index}] undeclared {key!r}")
+        if isinstance(row, Mapping):
+            for spec in fields:
+                value = row.get(spec.name)
+                if value is None and spec.required:
+                    add(spec.name, "missing_required",
+                        f"{entity}[{index}].{spec.name} required")
+                if value is not None and not _matches(spec.kind, value):
+                    add(spec.name, "wrong_type",
+                        f"{entity}[{index}].{spec.name} not {spec.kind}")
+                if value is not None and _matches(spec.kind, value) \
+                        and spec.kind == "str" and _blank(value):
+                    add(spec.name, "blank_value",
+                        f"{entity}[{index}].{spec.name} blank")
+            for key in (sorted(set(row) - set(names), key=repr)
+                        if not allow_unknown else []):
+                add(str(key), "unknown_field",
+                    f"{entity}[{index}] undeclared {key!r}")
     return tuple(problems)
 
 def validate_bundle(tables: Mapping[str, Sequence[object]],
@@ -185,15 +189,14 @@ def rewrite_references(row: Row, references: Mapping[str, str],
         target = references[field]
         _fail(_blank(target), "reference_entity_blank", f"reference {field} blank entity")
         value = rewritten.get(field)
-        if value is None:
-            continue
-        _fail(not _int_at_least(value, -2**31), "reference_type", f"{field} id {value!r}")
-        old_id = value if type(value) is int else 0
-        mapped = remap.get(target, {}).get(old_id)
-        _fail(mapped is None and on_missing == "refuse", "reference_unmapped",
+        if value is not None:
+            _fail(not _int_at_least(value, -2**31), "reference_type", f"{field} id {value!r}")
+            old_id = value if type(value) is int else 0
+            mapped = remap.get(target, {}).get(old_id)
+            _fail(mapped is None and on_missing == "refuse", "reference_unmapped",
               f"{field}={old_id} not in {target}")
-        if mapped is not None:
-            rewritten[field] = mapped
+            if mapped is not None:
+                rewritten[field] = mapped
     return rewritten
 
 def classify_outcomes(entries: Sequence[Row]) -> ImportClassification:

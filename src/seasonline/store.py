@@ -161,9 +161,9 @@ class Store:
             raise StorageError("schema_too_new",
                 f"database schema {current} is newer than supported {versions[-1]}",
             )
-        for version, _description, sql in MIGRATIONS:
-            if version <= current:
-                continue
+        for version, _description, sql in [
+                migration for migration in MIGRATIONS
+                if migration[0] > current]:
             with self.transaction():
                 if version == 1:
                     for entity in all_entities():
