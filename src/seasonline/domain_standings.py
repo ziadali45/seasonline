@@ -84,8 +84,7 @@ def counted_results(repo: Repository, division_id: int, *,
     for views that explain forfeits or corrections.
     """
     counted_through = parse_date(as_of, field="as_of").isoformat()
-    return repo.store.query(
-        "SELECT f.id AS fixture_id, f.scheduled_on, f.home_team_id,"
+    return repo.store.query("SELECT f.id AS fixture_id, f.scheduled_on, f.home_team_id,"
         " f.away_team_id, f.status AS fixture_status, r.id AS result_id,"
         " r.home_score, r.away_score, r.status AS result_status"
         " FROM results r JOIN fixtures f ON f.id = r.fixture_id"

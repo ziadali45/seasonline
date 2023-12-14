@@ -89,14 +89,12 @@ def seed_demo(repo: Repository, *, actor: str, at: str) -> dict[str, object]:
         {"full_name": "Demo Referee", "role": "referee",
          "qualification_level": 8, "email": "referee@example.org"}, actor=actor, at=at,
     )
-    domain_season.advance_season(repo, int(season["id"]), as_of="2026-08-31",
-                                 actor=actor, at=at)
+    domain_season.advance_season(repo, int(season["id"]), as_of="2026-08-31", actor=actor, at=at)
     fixtures = domain_calendar.generate_round_robin(
         repo, division_id=int(division["id"]), first_round_on="2026-09-05",
         kickoff_at="15:00", actor=actor, at=at, venue_id=int(venue["id"]),
     )
-    domain_season.advance_season(repo, int(season["id"]), as_of="2026-09-05",
-                                 actor=actor, at=at)
+    domain_season.advance_season(repo, int(season["id"]), as_of="2026-09-05", actor=actor, at=at)
     # Play round 1 deterministically: first-listed home side wins 2-1,
     # the other draws 1-1, so the demo table has a clear leader.
     round_one = [f for f in fixtures if f["round_number"] == 1]
