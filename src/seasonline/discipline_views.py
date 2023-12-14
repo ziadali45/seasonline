@@ -27,8 +27,7 @@ def _player_team_fixtures(repo: Repository, player_id: int, *,
     Status pairs are fixed call-site literals, bound as parameters.
     """
     comparison = ">" if upcoming else "<="
-    return repo.store.query(
-        "SELECT f.id AS fixture_id, f.scheduled_on, f.division_id, f.status"
+    return repo.store.query("SELECT f.id AS fixture_id, f.scheduled_on, f.division_id, f.status"
         " FROM fixtures f JOIN registrations r"
         "   ON r.team_id IN (f.home_team_id, f.away_team_id)"
         " WHERE r.player_id = ? AND r.status = 'approved'"

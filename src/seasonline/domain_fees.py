@@ -135,8 +135,7 @@ def issue_schedule_invoice(
         if share:
             add_invoice_line(
                 repo, int(invoice["id"]), quantity=1, unit_cents=share,
-                description=f"{line_label} {index}/{len(shares)}",
-                actor=actor, at=at)
+                description=f"{line_label} {index}/{len(shares)}", actor=actor, at=at)
     return issue_invoice(repo, int(invoice["id"]), actor=actor, at=at,
                          as_of=issued_on)
 

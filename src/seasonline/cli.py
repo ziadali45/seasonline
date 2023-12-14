@@ -198,8 +198,7 @@ def _audit_list(repo: Repository, args: dict[str, Any]) -> Any:
         clauses = " WHERE actor = ?"
         params.append(args["actor_name"])
     params.append(args.get("limit") or 50)
-    return repo.store.query(
-        "SELECT id, at, actor, action, entity, entity_id, detail"
+    return repo.store.query("SELECT id, at, actor, action, entity, entity_id, detail"
         f" FROM audit_log{clauses} ORDER BY id DESC LIMIT ?", params)
 
 

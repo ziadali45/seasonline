@@ -46,8 +46,7 @@ def _team_id(row: dict[str, object]) -> int:
 
 
 def _slots_of(repo: Repository, bracket_id: int, round_name: str) -> list[Row]:
-    return repo.store.query(
-        "SELECT * FROM bracket_slots WHERE bracket_id = ? AND round_name = ?"
+    return repo.store.query("SELECT * FROM bracket_slots WHERE bracket_id = ? AND round_name = ?"
         " ORDER BY slot_number", (bracket_id, round_name))
 
 
@@ -242,8 +241,7 @@ def record_slot_winner(
 def bracket_view(repo: Repository, bracket_id: int) -> list[Row]:
     """Every slot with team names and seeds, opening round first."""
     repo.get("playoff-bracket", bracket_id)
-    return repo.store.query(
-        "SELECT s.id AS slot_id, s.round_name, s.slot_number, s.status,"
+    return repo.store.query("SELECT s.id AS slot_id, s.round_name, s.slot_number, s.status,"
         " s.home_seed, s.away_seed, s.fixture_id,"
         + BRACKET_SLOT_TEAMS +
         " WHERE s.bracket_id = ?"
