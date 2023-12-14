@@ -76,15 +76,13 @@ def reschedule_plan(
     reschedule_on = parse_date(as_of, field="as_of")
     first = parse_date(new_first_due, field="new_first_due")
     if first < reschedule_on:
-        raise RefusalError(
-            "plan_reschedule_past",
+        raise RefusalError("plan_reschedule_past",
             f"first due {new_first_due} is before as_of {as_of}")
     current = plan_status(repo, invoice_id, count=count,
                           first_due=first_due, as_of=as_of, cadence=cadence)
     balance = int(str(current["balance_cents"]))
     if balance <= 0:
-        raise RefusalError(
-            "plan_already_complete",
+        raise RefusalError("plan_already_complete",
                            "invoice balance is settled; nothing to reschedule")
     fresh = instalment_plan(balance, new_count, first, cadence=cadence)
     return {"invoice_id": invoice_id, "as_of": as_of,

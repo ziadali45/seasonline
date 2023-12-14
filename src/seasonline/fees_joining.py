@@ -28,8 +28,7 @@ def prorated_fee(amount_cents: int, *, season_starts_on: str,
     if ends < starts:
         raise InputError("proration_season", "season ends before it starts")
     if joined > ends:
-        raise RefusalError(
-            "join_after_season",
+        raise RefusalError("join_after_season",
             f"joined {joined_on} after season end {season_ends_on}")
     total_days = (ends - starts).days + 1
     elapsed_days = max(0, (joined - starts).days)
@@ -69,8 +68,7 @@ def prorate_join_fee(
         f"SELECT id FROM invoices WHERE fee_schedule_id = ? AND {column} = ?"
         " AND status != 'void'", (fee_schedule_id, party_id))
     if already is not None:
-        raise RefusalError(
-            "proration_already_invoiced",
+        raise RefusalError("proration_already_invoiced",
             f"{applies_to} already invoiced under this schedule")
     shares = split_cents(int(str(proration["due_cents"])),
                          int(join_schedule["instalments"]))

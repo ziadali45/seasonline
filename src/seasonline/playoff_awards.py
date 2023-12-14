@@ -44,16 +44,14 @@ def record_champion_award(
             f"bracket is {champion_bracket['status']}; no champion to award yet")
     champion = champion_of(repo, bracket_id)
     if champion is None:
-        raise RefusalError(
-            "bracket_no_champion", "complete bracket has no final winner")
+        raise RefusalError("bracket_no_champion", "complete bracket has no final winner")
     season_id = int(division["season_id"])
     require_phase(repo, season_id, AWARD_PHASES)
     existing = repo.store.query_one(
         "SELECT id FROM awards WHERE season_id = ? AND name = ?",
         (season_id, name))
     if existing is not None:
-        raise RefusalError(
-            "award_exists", f"award {name!r} already exists this season")
+        raise RefusalError("award_exists", f"award {name!r} already exists this season")
     award = repo.create(
         "award",
         {"season_id": season_id, "name": name, "category": "team"},
