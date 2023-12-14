@@ -152,8 +152,7 @@ def offer_waitlist_place(
         (int(entry["division_id"]), entry["joined_on"],
          entry["joined_on"], entry_id))
     if ahead is not None:
-        raise RefusalError(
-            "waitlist_out_of_order",
+        raise RefusalError("waitlist_out_of_order",
             f"{ahead['team_name']} joined earlier and is ahead in the queue")
     if division_capacity is not None:
         active = repo.store.scalar_int(

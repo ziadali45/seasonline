@@ -179,8 +179,7 @@ def seed_bracket(
     table = standings(repo, int(bracket["division_id"]), as_of=as_of)
     entrants = int(bracket["seeds"])
     if len(table) < entrants:
-        raise RefusalError(
-            "bracket_teams",
+        raise RefusalError("bracket_teams",
             f"division has {len(table)} teams, bracket needs {entrants}")
     plan = field_plan(entrants)
     slots = _slots_of(repo, bracket_id, plan.rounds[0])

@@ -156,8 +156,7 @@ def result_impact(repo: Repository, result_id: int, *, as_of: str,
                            f"result {result_id} is void and not counted")
     fixture, division = repo.fixture_and_division(int(result["fixture_id"]))
     if str(fixture["scheduled_on"]) > as_of:
-        raise RefusalError(
-            "impact_before_fixture",
+        raise RefusalError("impact_before_fixture",
             f"fixture is scheduled {fixture['scheduled_on']}, after {as_of}")
     division_id = int(division["id"])
     _division, season = division_season(repo, division_id)

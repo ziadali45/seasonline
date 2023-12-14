@@ -67,8 +67,7 @@ def charge_case(repo: Repository, case_id: int, *, actor: str, at: str,
              charged_case["player_id"], charged_case["team_id"],
              charged_case["team_id"]))
         if clash is not None:
-            raise RefusalError(
-                "hearing_conflict",
+            raise RefusalError("hearing_conflict",
                 f"subject already has a hearing on {hearing_on} "
                 f"(case {clash['id']})")
         repo.update("discipline-case", case_id, {"hearing_on": hearing_on}, actor=actor, at=at)
@@ -141,8 +140,7 @@ def lodge_appeal(
         deadline = appeal_deadline(
             parse_date(decided_on, field="decided_on"), working_days)
         if lodged > deadline:
-            raise RefusalError(
-                "appeal_late",
+            raise RefusalError("appeal_late",
                 f"appeal lodged {lodged_on} after deadline {deadline}")
     require_reason(grounds, code="grounds_required")
     appealed_case = repo.get("discipline-case", case_id)
