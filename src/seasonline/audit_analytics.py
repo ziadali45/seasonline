@@ -138,7 +138,7 @@ def reversal_patterns(rows: Sequence[object], *, window_minutes: int) -> tuple[R
     pending: dict[tuple[str, int, str], list[AuditRow]] = {}
     found: list[Reversal] = []
     for row in [item for item in _rows(rows) if item.entity_id is not None]:
-        key = (row.entity, row.entity_id, row.actor)
+        key = (row.entity, int(row.entity_id or 0), row.actor)
         to = row.detail.get("to")
         undoing = row.action in _UNDO_ACTIONS or (row.action == "transition" and to in _UNDO_STATES)
         if row.action == "create":
@@ -150,7 +150,7 @@ def reversal_patterns(rows: Sequence[object], *, window_minutes: int) -> tuple[R
             if queue:
                 created = queue.pop(0)
                 kind = row.action if row.action in _UNDO_ACTIONS else str(to)
-                found.append(Reversal(row.entity, row.entity_id, row.actor, created.row_id,
+                found.append(Reversal(row.entity, key[1], row.actor, created.row_id,
                     row.row_id, kind, int((row.at - created.at).total_seconds())))
     return tuple(found)
 
