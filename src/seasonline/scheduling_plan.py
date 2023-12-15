@@ -109,9 +109,8 @@ def unique_fixtures(fixtures: Sequence[FixtureCandidate]) -> None:
 
 def distance_between(distances: DistanceMap, origin: int, target: int) -> int | None:
     """Symmetric distance lookup; ``None`` when the pair is unrecorded."""
-    if origin == target:
-        return 0
-    found = distances.get((origin, target), distances.get((target, origin)))
+    found = (0 if origin == target else
+             distances.get((origin, target), distances.get((target, origin))))
     _plan_check(found is None or found >= 0, "plan_distance_negative",
            f"distance {origin}-{target} is negative")
     return found

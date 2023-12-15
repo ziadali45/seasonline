@@ -113,3 +113,15 @@ def test_bracket_tie_and_award_refusal_cli(
                    "--slot-id", str(semi["id"]),
                    "--winner-team-id", str(semi["home_team_id"]))
     assert winner["advanced_to"] is not None
+
+
+def test_catalogue_counts_cli(demo_db: str,
+                              capsys: pytest.CaptureFixture[str]) -> None:
+    demo_health = _verb(capsys, demo_db, "health")
+    assert demo_health["entities"]["team"] == 4
+    catalogue = _verb(capsys, demo_db, "commands")
+    names = ({row["command"] for row in catalogue}
+             if isinstance(catalogue, list) else set(catalogue))
+    assert "fees ageing" in names
+    assert "bracket summary" in names
+    assert "season fees" in names
