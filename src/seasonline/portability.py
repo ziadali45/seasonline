@@ -48,9 +48,13 @@ def write_bundle(repo: Repository, path: Path, *, exported_at: str) -> dict[str,
         "rows": sum(len(rows) for rows in bundle["tables"].values()),}
 
 
-def import_bundle(
-    repo: Repository, bundle: dict[str, Any], *, actor: str, at: str
-) -> dict[str, Any]:
+def bundle_tables(bundle: dict[str, Any]) -> dict[str, Any]:
+    """The bundle's tables object, or a typed structural refusal.
+
+    One home for the format/tables/unknown-entity shape so import,
+    validation, planning and manifest views judge the same bundle the
+    same way instead of each re-deriving the structural rules.
+    """
     if bundle.get("format") != BUNDLE_FORMAT:
         raise InputError("bundle_format", f"expected format {BUNDLE_FORMAT}")
     tables = bundle.get("tables")
@@ -59,6 +63,13 @@ def import_bundle(
     unknown = sorted(set(tables) - {spec.name for spec in all_entities()})
     if unknown:
         raise InputError("bundle_unknown_entity", f"unknown entities: {unknown}")
+    return tables
+
+
+def import_bundle(
+    repo: Repository, bundle: dict[str, Any], *, actor: str, at: str
+) -> dict[str, Any]:
+    tables = bundle_tables(bundle)
     imported: dict[str, int] = {}
     failures: list[dict[str, Any]] = []
     id_map: dict[str, dict[int, int]] = {}

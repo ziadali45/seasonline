@@ -1,0 +1,148 @@
+"""Read-only bundle inspection: validate, plan, manifest and paging.
+
+A bundle is evidence before it is state: these views judge a bundle file
+(or the live tables, for paging) without writing, so an operator can see
+every row problem, the dependency order an import would follow, and the
+exact counts a file carries before any savepoint opens.  Structural
+defects (wrong format, unknown entity, future schema) refuse typed;
+row-level defects return as data with stable codes, mirroring the
+per-row partial reporting of the import itself.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from seasonline import portability
+from seasonline.errors import refuse_input_if
+from seasonline.import_validation import (
+    FieldSpec,
+    check_bundle_compatibility,
+    duplicate_natural_keys,
+    validate_rows,
+)
+from seasonline.specs import Entity, dependency_order
+
+_KIND_MAP = {"text": "str", "choice": "str", "date": "str", "time": "str",
+             "int": "int", "cents": "int", "ref": "int", "bool": "int"}
+_ROW_META = ("id", "status", "created_at", "updated_at")
+
+
+def _field_specs(spec: Entity) -> tuple[FieldSpec, ...]:
+    """Validation shape for one entity's exported rows.
+
+    Derived totals travel in the bundle and are restored verbatim, so
+    they validate as optional integers; writable required fields must be
+    present.  Booleans are stored (and exported) as 0/1 integers.
+    """
+    declared = [FieldSpec(item.name, _KIND_MAP[item.kind],
+                          required=item.required and not item.derived)
+                for item in spec.fields]
+    meta = [FieldSpec("id", "int"), FieldSpec("status", "str"),
+            FieldSpec("created_at", "str", required=False),
+            FieldSpec("updated_at", "str", required=False)]
+    return tuple(meta + declared)
+
+
+def _row_problems(spec: Entity, rows: Sequence[object],
+                  known_ids: Mapping[str, set[int]]) -> list[dict[str, Any]]:
+    found = [{"entity": p.entity, "index": p.row_index, "field": p.field,
+              "code": p.code, "message": p.message}
+             for p in validate_rows(spec.name, rows, _field_specs(spec))]
+    seen_ids: set[int] = set()
+    for index, row in enumerate(rows):
+        if not isinstance(row, Mapping):
+            continue
+        found.extend(_semantic_problems(spec, index, row, seen_ids, known_ids))
+    for unique in spec.unique:
+        dict_rows = [row for row in rows if isinstance(row, Mapping)
+                     and all(row.get(name) is not None for name in unique)]
+        for dup in duplicate_natural_keys(spec.name, dict_rows, unique):
+            found.append({"entity": spec.name, "index": dup.indices[0],
+                          "field": ",".join(unique), "code": "duplicate_unique",
+                          "message": f"{spec.name} {unique}={dup.key} repeated"})
+    return found
+
+
+def _semantic_problems(spec: Entity, index: int, row: Mapping[str, Any],
+                       seen_ids: set[int],
+                       known_ids: Mapping[str, set[int]]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+
+    def add(field: str, code: str, message: str) -> None:
+        out.append({"entity": spec.name, "index": index, "field": field,
+                    "code": code, "message": message})
+
+    row_id = row.get("id")
+    if type(row_id) is int:
+        if row_id < 1:
+            add("id", "id_nonpositive", f"{spec.name}[{index}].id {row_id}")
+        if row_id in seen_ids:
+            add("id", "id_duplicate", f"{spec.name} id {row_id} twice")
+        seen_ids.add(row_id)
+    status = row.get("status")
+    if isinstance(status, str) and status not in spec.statuses:
+        add("status", "status_unknown",
+            f"{spec.name}[{index}] status {status!r} not in {spec.statuses}")
+    for item in spec.fields:
+        value = row.get(item.name)
+        if value is None:
+            continue
+        if item.kind == "choice" and isinstance(value, str) \
+                and value not in item.choices:
+            add(item.name, "field_choice",
+                f"{spec.name}[{index}].{item.name} {value!r} not a choice")
+        if item.kind == "bool" and type(value) is int and value not in (0, 1):
+            add(item.name, "field_bool",
+                f"{spec.name}[{index}].{item.name} {value} not 0/1")
+        if type(value) is int and item.minimum is not None and value < item.minimum:
+            add(item.name, "field_range",
+                f"{spec.name}[{index}].{item.name} below {item.minimum}")
+        if type(value) is int and item.maximum is not None and value > item.maximum:
+            add(item.name, "field_range",
+                f"{spec.name}[{index}].{item.name} above {item.maximum}")
+        if item.kind == "ref" and type(value) is int:
+            targets = known_ids.get(item.ref, set())
+            if targets and value not in targets:
+                add(item.name, "ref_dangling",
+                    f"{spec.name}[{index}].{item.name}={value} not in {item.ref}")
+    return out
+
+
+def validate_bundle_data(bundle: dict[str, Any], *, current_schema: int,
+                         existing_ids: Mapping[str, set[int]] | None = None
+                         ) -> dict[str, Any]:
+    """Judge a bundle without writing: every row problem, aggregated.
+
+    A reference is dangling only when its target is known to be absent:
+    ids carried by the bundle plus ``existing_ids`` from the live store.
+    When neither source knows the target entity, the reference is left
+    for the import savepoint to judge against the real tables.
+    """
+    tables = portability.bundle_tables(bundle)
+    compat = check_bundle_compatibility(
+        bundle.get("schema_version"), current_version=current_schema,
+        oldest_supported=1)
+    known: dict[str, set[int]] = {name: set(ids) for name, ids in
+                                  (existing_ids or {}).items()}
+    for name, rows in tables.items():
+        refuse_input_if(not isinstance(rows, list), "bundle_tables",
+                        f"bundle table {name} is not a list")
+        known.setdefault(name, set()).update(
+            int(row["id"]) for row in rows
+            if isinstance(row, Mapping) and type(row.get("id")) is int)
+    problems: list[dict[str, Any]] = []
+    counts: dict[str, int] = {}
+    for spec in dependency_order():
+        rows = tables.get(spec.name) or []
+        counts[spec.name] = len(rows)
+        problems.extend(_row_problems(spec, rows, known))
+    problems.sort(key=lambda p: (str(p["entity"]), int(p["index"]), str(p["field"])))
+    return {"ok": not problems, "format": bundle.get("format"),
+            "schema_version": compat.bundle_version,
+            "versions_behind": compat.versions_behind,
+            "verdict": compat.verdict, "entities": counts,
+            "rows": sum(counts.values()), "problems": problems,
+            "problem_count": len(problems)}
+
