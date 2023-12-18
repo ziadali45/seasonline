@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import InputError
+from seasonline.errors import refuse_input_if as _refuse
 
 
 class Leg(NamedTuple):
@@ -43,10 +43,6 @@ class ComebackRequirement(NamedTuple):
     first_leg_away_goals_opponent: int
     scenarios: tuple[tuple[int, int | None, int | None], ...]
     already_level_or_ahead: bool
-
-def _refuse(condition: bool, code: str, message: str) -> None:
-    if condition:
-        raise InputError(code, message)
 
 def _named(value: str, label: str) -> str:
     _refuse(not value.strip(), "team_blank", f"{label} must name a team")

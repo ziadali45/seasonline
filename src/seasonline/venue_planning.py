@@ -5,6 +5,7 @@ from datetime import date, datetime, time, timedelta
 from typing import NamedTuple
 
 from seasonline.errors import InputError
+from seasonline.errors import refuse_input_if as _refuse
 
 _DISCOUNT_BY_PITCHES = ((3, 1000), (2, 500))
 
@@ -51,9 +52,6 @@ class WindowVerdict(NamedTuple):
     minutes_after_close: int
     needs_floodlights: bool
     floodlight_shortfall: bool
-def _refuse(bad: bool, code: str, message: str) -> None:
-    if bad:
-        raise InputError(code, message)
 def assign_fixtures_to_pitches(pitches: tuple[PitchState, ...],
                                fixture_minutes: tuple[int, ...], weekly_cap: int) -> RotationPlan:
     """Assign fixtures minimising wear imbalance under the weekly match cap.
