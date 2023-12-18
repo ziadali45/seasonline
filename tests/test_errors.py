@@ -52,3 +52,16 @@ def test_collect_blockers_keeps_declaration_order() -> None:
     assert collect_blockers(checks) == ["first", "second", "third"]
     assert collect_blockers(()) == []
     assert collect_blockers(((False, "only"),)) == []
+
+
+def test_planning_guard_spellings_share_one_home() -> None:
+    from seasonline.errors import is_blank, is_int_at_least, refuse_input_if
+
+    refuse_input_if(False, "guard_code", "not raised")
+    with refused("guard_code", InputError, message="defect named"):
+        refuse_input_if(True, "guard_code", "defect named")
+    assert [is_blank(v) for v in (" x ", "", "  ", None, 7, b"x")] == [
+        False, True, True, True, True, True]
+    assert [is_int_at_least(v, 1) for v in (1, 0, True, "1", 1.0, None)] == [
+        True, False, False, False, False, False]
+    assert is_int_at_least(0, 0) and not is_int_at_least(-1, 0)

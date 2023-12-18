@@ -75,6 +75,27 @@ def require_input(condition: bool, code: str, message: str) -> None:
         raise InputError(code, message)
 
 
+def refuse_input_if(bad: bool, code: str, message: str) -> None:
+    """Raise a typed input error when ``bad`` holds.
+
+    The planning engines phrase guards as the defect they refuse
+    (``refuse_input_if(blank, ...)``); one home keeps that spelling from
+    being re-declared per engine module.
+    """
+    if bad:
+        raise InputError(code, message)
+
+
+def is_blank(value: object) -> bool:
+    """True unless ``value`` is a string with non-space content."""
+    return not isinstance(value, str) or not value.strip()
+
+
+def is_int_at_least(value: object, minimum: int) -> bool:
+    """True for a real ``int`` (never ``bool``) at or above ``minimum``."""
+    return type(value) is int and value >= minimum
+
+
 def require_reason(reason: str | None, code: str = "reason_required") -> str:
     """Return a stripped non-blank reason or refuse.
 
