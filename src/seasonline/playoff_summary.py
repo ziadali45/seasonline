@@ -20,8 +20,7 @@ def bracket_summary(repo: Repository, bracket_id: int) -> dict[str, object]:
     """Progression picture for one bracket, opening round to champion."""
     bracket, _division = bracket_and_division(repo, bracket_id)
     slots = repo.store.query(
-        "SELECT s.round_name, s.slot_number, s.status, s.fixture_id,"
-        + BRACKET_SLOT_TEAMS +
+        "SELECT s.round_name, s.slot_number, s.status, s.fixture_id," + BRACKET_SLOT_TEAMS +
         " WHERE s.bracket_id = ? ORDER BY s.round_name, s.slot_number",
         (bracket_id,))
     entrants: set[str] = set()

@@ -6,7 +6,7 @@ function says otherwise; bad input is refused, never clamped.
 from datetime import date, timedelta
 from typing import NamedTuple
 
-from seasonline.errors import InputError
+from seasonline.errors import require_input as _gate
 
 _REQUIRED_KINDS = {1: ("cardiac", "concussion_baseline", "musculoskeletal"),
                    2: ("cardiac", "musculoskeletal"), 3: ("cardiac",), 4: ("general",)}
@@ -56,10 +56,6 @@ class LicensingResult(NamedTuple):
     band: str
     mandatory_failures: tuple[str, ...]
     total_weight: int
-
-def _gate(ok: bool, code: str, message: str) -> None:
-    if not ok:
-        raise InputError(code=code, message=message)
 
 def document_renewal_plan(owner: str, expires_on: date, today: date) -> RenewalPlan:
     """Renewal status, owner reminder dates and escalation for a document.

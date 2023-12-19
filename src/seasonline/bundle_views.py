@@ -12,6 +12,7 @@ per-row partial reporting of the import itself.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
 from seasonline import portability
@@ -22,7 +23,8 @@ from seasonline.import_validation import (
     duplicate_natural_keys,
     validate_rows,
 )
-from seasonline.specs import Entity, dependency_order
+from seasonline.repository import Repository
+from seasonline.specs import Entity, all_entities, dependency_order
 
 _KIND_MAP = {"text": "str", "choice": "str", "date": "str", "time": "str",
              "int": "int", "cents": "int", "ref": "int", "bool": "int"}
@@ -96,12 +98,12 @@ def _semantic_problems(spec: Entity, index: int, row: Mapping[str, Any],
         if item.kind == "bool" and type(value) is int and value not in (0, 1):
             add(item.name, "field_bool",
                 f"{spec.name}[{index}].{item.name} {value} not 0/1")
-        if type(value) is int and item.minimum is not None and value < item.minimum:
+        if type(value) is int and ((item.minimum is not None and value < item.minimum)
+                                   or (item.maximum is not None
+                                       and value > item.maximum)):
             add(item.name, "field_range",
-                f"{spec.name}[{index}].{item.name} below {item.minimum}")
-        if type(value) is int and item.maximum is not None and value > item.maximum:
-            add(item.name, "field_range",
-                f"{spec.name}[{index}].{item.name} above {item.maximum}")
+                f"{spec.name}[{index}].{item.name}={value} outside "
+                f"{item.minimum}..{item.maximum}")
         if item.kind == "ref" and type(value) is int:
             targets = known_ids.get(item.ref, set())
             if targets and value not in targets:
@@ -146,3 +148,21 @@ def validate_bundle_data(bundle: dict[str, Any], *, current_schema: int,
             "rows": sum(counts.values()), "problems": problems,
             "problem_count": len(problems)}
 
+
+
+def live_ids(repo: Repository) -> dict[str, set[int]]:
+    """Every live row id per entity, one UNION ALL catalogue scan."""
+    parts = [(f"SELECT '{spec.name}' AS entity, id FROM \"{spec.table}\"", ())
+             for spec in all_entities()]
+    known: dict[str, set[int]] = {spec.name: set() for spec in all_entities()}
+    for row in repo.store.union_rows(parts):
+        known[str(row["entity"])].add(int(str(row["id"])))
+    return known
+
+
+def validate_bundle_file(repo: Repository, path: Path) -> dict[str, Any]:
+    """Validate a bundle file against specs and live reference targets."""
+    return validate_bundle_data(
+        portability.read_bundle(path),
+        current_schema=repo.store.schema_version(),
+        existing_ids=live_ids(repo))

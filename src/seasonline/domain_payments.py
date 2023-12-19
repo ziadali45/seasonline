@@ -10,9 +10,9 @@ from __future__ import annotations
 
 from seasonline.domain_fees import add_invoice_line, refresh_invoice, sync_invoice_status
 from seasonline.errors import InputError, RefusalError
-from seasonline.money import percent_cents
+from seasonline.money import percent_cents, stored_balance_cents
 from seasonline.repository import Repository, atomic
-from seasonline.sql_shapes import INVOICE_PARTY_JOIN
+from seasonline.sql_shapes import INVOICE_PARTY_JOIN, OVERDUE_INVOICE_CLAUSE
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -85,7 +85,7 @@ def allocate_payment(
         if invoice["status"] in ("void", "written-off", "draft", "paid"):
             raise RefusalError("invoice_not_allocatable",
                                f"invoice {invoice['id']} is {invoice['status']}")
-        balance = int(invoice["balance_cents"] or 0)
+        balance = stored_balance_cents(invoice)
         if balance > 0:
             amount = min(remaining, balance)
             created.append(repo.create(
@@ -210,7 +210,7 @@ def arrears(repo: Repository, *, as_of: str) -> list[Row]:
     return repo.store.query("SELECT i.id AS invoice_id, i.description, i.due_on, i.balance_cents,"
         " CAST(julianday(?) - julianday(i.due_on) AS INTEGER) AS days_overdue,"
         + INVOICE_PARTY_JOIN +
-        " AND i.balance_cents > 0 AND i.due_on < ?"
+        OVERDUE_INVOICE_CLAUSE +
         " ORDER BY i.due_on, i.id", (arrears_on, arrears_on))
 
 

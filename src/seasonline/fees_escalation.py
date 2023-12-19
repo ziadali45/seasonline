@@ -44,8 +44,8 @@ def escalation_report(repo: Repository, *, as_of: str) -> dict[str, object]:
     """Every open balance with its escalation stage at ``as_of``."""
     escalation_on = parse_date(as_of, field="as_of")
     open_rows = repo.store.query(
-        "SELECT i.id AS invoice_id, i.description, i.due_on, i.balance_cents,"
-        + INVOICE_PARTY_JOIN +
+        "SELECT i.id AS invoice_id, i.description, i.due_on,"
+        " i.balance_cents," + INVOICE_PARTY_JOIN +
         " AND i.balance_cents > 0 ORDER BY i.due_on, i.id")
     invoices: list[dict[str, object]] = []
     summary: dict[str, dict[str, int]] = {

@@ -12,7 +12,12 @@ from dataclasses import dataclass
 
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, TEAM_DIVISION_JOIN
+from seasonline.sql_shapes import (
+    FIXTURE_DIVISION_JOIN,
+    FIXTURE_LIVE_RESULT_JOIN,
+    OVERDUE_INVOICE_CLAUSE,
+    TEAM_DIVISION_JOIN,
+)
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -142,7 +147,7 @@ REPORTS: tuple[Report, ...] = (
        " SUM(i.balance_cents) AS balance_cents, MIN(i.due_on) AS oldest_due"
        " FROM invoices i JOIN teams t ON t.id = i.team_id"
        " WHERE i." + _OPEN_INVOICE +
-       " AND i.balance_cents > 0 AND i.due_on < ?"
+       OVERDUE_INVOICE_CLAUSE +
        " GROUP BY t.id ORDER BY balance_cents DESC"),
     _r("invoice-aging", "Open balances by age band on a date", ("as_of",),
        "SELECT CASE WHEN julianday(?) - julianday(due_on) <= 0 THEN 'current'"
@@ -177,16 +182,14 @@ REPORTS: tuple[Report, ...] = (
        " SUM(r.attendance) AS total_attendance,"
        " CAST(AVG(r.attendance) AS INTEGER) AS average_attendance"
        " FROM teams t JOIN fixtures f ON f.home_team_id = t.id"
-       " JOIN divisions d ON d.id = f.division_id AND d.season_id = ?"
-       " JOIN results r ON r.fixture_id = f.id AND r.status != 'void'"
+       " JOIN divisions d ON d.id = f.division_id AND d.season_id = ?" + FIXTURE_LIVE_RESULT_JOIN +
        " GROUP BY t.id ORDER BY total_attendance DESC"),
     _r("clean-sheets", "Clean sheets by team in a division", ("division_id",),
        "SELECT t.name AS team,"
        " SUM(CASE WHEN f.home_team_id = t.id THEN r.away_score = 0"
        "          ELSE r.home_score = 0 END) AS clean_sheets,"
        " COUNT(r.id) AS played FROM teams t"
-       " JOIN fixtures f ON t.id IN (f.home_team_id, f.away_team_id)"
-       " JOIN results r ON r.fixture_id = f.id AND r.status != 'void'"
+       " JOIN fixtures f ON t.id IN (f.home_team_id, f.away_team_id)" + FIXTURE_LIVE_RESULT_JOIN +
        " WHERE t.division_id = ? GROUP BY t.id"
        " ORDER BY clean_sheets DESC, t.name"),
     _r("expiring-documents", "Documents expiring on or before a date", ("as_of",),

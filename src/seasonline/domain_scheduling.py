@@ -273,8 +273,7 @@ def _official_move_blockers(repo: Repository, fixture: Row, scheduled_on: str,
         "SELECT a.official_id, f.id AS other_id, f.kickoff_at,"
         " d.match_minutes, d.turnaround_minutes"
         " FROM official_assignments a"
-        " JOIN fixtures f ON f.id = a.fixture_id"
-        + FIXTURE_DIVISION_JOIN +
+        " JOIN fixtures f ON f.id = a.fixture_id" + FIXTURE_DIVISION_JOIN +
         " WHERE f.scheduled_on = ? AND f.id != ?"
         " AND a.status IN ('offered','confirmed')"
         " AND a.official_id IN (SELECT official_id FROM official_assignments"

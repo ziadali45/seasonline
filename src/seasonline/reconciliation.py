@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from seasonline.repository import Repository, atomic
-from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN
+from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, FIXTURE_LIVE_RESULT_JOIN
 
 UNRECONCILED = (
     "sponsor.invoiced_cents (no invoice-to-sponsor link exists)",
@@ -54,8 +54,7 @@ RULES: tuple[DerivedRule, ...] = (
           " WHEN r.home_score = r.away_score THEN s.points_draw"
           " ELSE s.points_loss END), 0)"
           " FROM fixtures f JOIN divisions d ON d.id = f.division_id"
-          " JOIN seasons s ON s.id = d.season_id"
-          " JOIN results r ON r.fixture_id = f.id AND r.status != 'void'"
+          " JOIN seasons s ON s.id = d.season_id" + FIXTURE_LIVE_RESULT_JOIN +
           " WHERE x.id IN (f.home_team_id, f.away_team_id))"
           " - (SELECT COALESCE(SUM(points_deducted), 0)"
           "    FROM discipline_cases c WHERE c.team_id = x.id"

@@ -12,8 +12,9 @@ from __future__ import annotations
 from datetime import timedelta
 
 from seasonline.errors import InputError, RefusalError, require_status
-from seasonline.money import split_cents
+from seasonline.money import split_cents, stored_balance_cents
 from seasonline.repository import Repository, atomic
+from seasonline.sql_shapes import APPROVED_SEASON_REGISTRATIONS
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -49,7 +50,7 @@ def sync_invoice_status(repo: Repository, invoice_id: int, *, actor: str, at: st
     invoice = refresh_invoice(repo, invoice_id, at=at)
     if invoice["status"] in ("draft", "void", "written-off"):
         return invoice
-    balance = int(invoice["balance_cents"] or 0)
+    balance = stored_balance_cents(invoice)
     paid = int(invoice["paid_cents"] or 0) + int(invoice["credited_cents"] or 0)
     target = ("paid" if balance <= 0 else "part-paid" if paid > 0
               else "overdue" if as_of > str(invoice["due_on"]) else "issued")
@@ -152,8 +153,7 @@ _PARTIES = {
     "player": (
         "player_id",
         "SELECT DISTINCT p.id, p.full_name AS name FROM players p"
-        " JOIN registrations r ON r.player_id = p.id"
-        " WHERE r.season_id = ? AND r.status = 'approved'"
+        " JOIN registrations r ON r.player_id = p.id" + APPROVED_SEASON_REGISTRATIONS +
         " ORDER BY p.full_name",
     ),}
 

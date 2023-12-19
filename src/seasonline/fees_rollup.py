@@ -10,6 +10,10 @@ dropped, and every bucket reconciles to the season invoice totals.
 from __future__ import annotations
 
 from seasonline.repository import Repository
+from seasonline.sql_shapes import (
+    APPROVED_SEASON_REGISTRATIONS,
+    REGISTRATION_TEAM_JOIN,
+)
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -45,8 +49,8 @@ def season_fee_rollup(
         int(row["player_id"]): (int(row["team_id"]), str(row["team_name"]))
         for row in repo.store.query(
             "SELECT r.player_id, r.team_id, t.name AS team_name"
-            " FROM registrations r JOIN teams t ON t.id = r.team_id"
-            " WHERE r.season_id = ? AND r.status = 'approved'"
+            " FROM registrations r" + REGISTRATION_TEAM_JOIN
+            + APPROVED_SEASON_REGISTRATIONS +
             " ORDER BY r.id", (season_id,))}
     invoices = repo.store.query(
         "SELECT i.*, t.name AS team_name, p.full_name AS player_name"

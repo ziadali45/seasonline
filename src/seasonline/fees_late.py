@@ -14,7 +14,7 @@ from seasonline.domain_fees import add_invoice_line, sync_invoice_status
 from seasonline.fees_escalation import stage_for
 from seasonline.money import percent_cents
 from seasonline.repository import Repository, atomic
-from seasonline.sql_shapes import LATE_FEE_TOTAL
+from seasonline.sql_shapes import LATE_FEE_TOTAL, OVERDUE_INVOICE_CLAUSE
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -26,11 +26,9 @@ def apply_tiered_late_fees(
     tiered_on = parse_date(as_of, field="as_of")
     month = tiered_on.strftime("%Y-%m")
     tiered_overdue = repo.store.query(
-        "SELECT i.id, i.due_on, i.balance_cents,"
-        + LATE_FEE_TOTAL +
+        "SELECT i.id, i.due_on, i.balance_cents," + LATE_FEE_TOTAL +
         " FROM invoices i"
-        " WHERE i.status IN ('issued','part-paid','overdue')"
-        " AND i.balance_cents > 0 AND i.due_on < ?"
+        " WHERE i.status IN ('issued','part-paid','overdue')" + OVERDUE_INVOICE_CLAUSE +
         " ORDER BY i.due_on, i.id", (as_of,))
     charged: list[Row] = []
     for invoice in tiered_overdue:

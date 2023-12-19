@@ -13,7 +13,11 @@ from datetime import date
 
 from seasonline.errors import RefusalError, require_reason
 from seasonline.repository import Repository, atomic
-from seasonline.sql_shapes import REGISTRATION_PLAYER_JOIN, active_suspension_clause
+from seasonline.sql_shapes import (
+    REGISTRATION_PLAYER_JOIN,
+    REGISTRATION_TEAM_JOIN,
+    active_suspension_clause,
+)
 from seasonline.store import Row
 from seasonline.timeutil import age_on, parse_date
 
@@ -70,8 +74,7 @@ def eligibility_findings(
         block("age_above_maximum",
               f"age {age} above division maximum {division['max_age']}")
     clash = repo.store.query_one(
-        "SELECT r.id, t.name AS team_name FROM registrations r"
-        " JOIN teams t ON t.id = r.team_id"
+        "SELECT r.id, t.name AS team_name FROM registrations r" + REGISTRATION_TEAM_JOIN +
         " WHERE r.player_id = ? AND r.season_id = ? AND r.status IN ('pending','approved')"
         " AND r.team_id != ?",
         (player_id, int(season["id"]), team_id),
