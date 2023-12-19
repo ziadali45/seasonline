@@ -14,7 +14,11 @@ from datetime import datetime, time
 from seasonline.errors import RefusalError, require_status
 from seasonline.matchday_planning import ReadinessFacts, readiness_checklist
 from seasonline.repository import Repository, atomic, json_ids
-from seasonline.sql_shapes import json_in
+from seasonline.sql_shapes import (
+    APPROVED_SEASON_REGISTRATIONS,
+    REGISTRATION_COUNT,
+    json_in,
+)
 from seasonline.store import Row
 from seasonline.timeutil import parse_date, parse_time
 
@@ -76,8 +80,8 @@ def fixture_readiness(
     season_id = int(division["season_id"])
     scheduled_on = str(fixture["scheduled_on"])
     missing_clearances = repo.store.scalar_int(
-        "SELECT COUNT(*) FROM registrations r"
-        " WHERE r.season_id = ? AND r.status = 'approved'"
+        REGISTRATION_COUNT +
+        APPROVED_SEASON_REGISTRATIONS +
         " AND " + json_in("r.team_id") +
         " AND NOT EXISTS (SELECT 1 FROM medical_clearances c"
         "   WHERE c.player_id = r.player_id AND c.status = 'valid'"

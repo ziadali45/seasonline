@@ -5,7 +5,7 @@ integer cents, and stable reason codes instead of silent exclusions.
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from seasonline.errors import InputError
+from seasonline.errors import InputError, refuse_input_if
 
 _ROLE_BASE_LEVEL = {"referee": 6, "assistant": 5, "fourth_official": 4}
 _ROLE_ORDER = ("referee", "assistant", "fourth_official")
@@ -96,8 +96,7 @@ def _eligibility_reason(candidate: OfficialCandidate, fixture: FixtureNeed) -> s
         (not 1 <= candidate.level <= 10, "invalid_candidate", "level outside 1..10"),
         (candidate.travel_km < 0, "invalid_candidate", "travel_km must not be negative"))
     for failed, code, message in checks:
-        if failed:
-            raise InputError(code, message)
+        refuse_input_if(failed, code, message)
     for window_start, window_end in candidate.availability:
         if window_start >= window_end:
             raise InputError("invalid_availability", "window ends before it starts")

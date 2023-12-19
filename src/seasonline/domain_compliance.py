@@ -14,6 +14,7 @@ from datetime import timedelta
 
 from seasonline.errors import InputError, RefusalError
 from seasonline.repository import Repository, atomic
+from seasonline.sql_shapes import APPROVED_SEASON_REGISTRATIONS, REGISTRATION_TEAM_JOIN
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -114,9 +115,8 @@ def players_without_clearance(
     covering_on = parse_date(as_of, field="as_of").isoformat()
     return repo.store.query("SELECT p.id AS player_id, p.full_name, t.name AS team"
         " FROM registrations r"
-        " JOIN players p ON p.id = r.player_id"
-        " JOIN teams t ON t.id = r.team_id"
-        " WHERE r.season_id = ? AND r.status = 'approved'"
+        " JOIN players p ON p.id = r.player_id" + REGISTRATION_TEAM_JOIN +
+        APPROVED_SEASON_REGISTRATIONS +
         " AND NOT EXISTS ("
         "   SELECT 1 FROM medical_clearances m"
         "   WHERE m.player_id = p.id AND m.status = 'valid'"

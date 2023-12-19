@@ -14,6 +14,7 @@ from typing import Any
 
 from seasonline import (
     analytics_operations,
+    bundle_views,
     discipline_process,
     discipline_views,
     domain_bookings,
@@ -163,6 +164,16 @@ def _import(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
             f"imported with {len(result['failures'])} failed row(s): {result['failures']}",
         )
     return result
+
+
+def _bundle_validate(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
+    report = bundle_views.validate_bundle_file(repo, Path(a["path"]))
+    if not report["ok"]:
+        codes = sorted({str(p["code"]) for p in report["problems"]})
+        raise RefusalError("bundle_invalid",
+            f"bundle has {report['problem_count']} problem(s) {codes}: "
+            f"{report['problems'][:10]}")
+    return report
 
 
 def _suspension_refresh(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
@@ -336,5 +347,6 @@ HANDLERS: dict[str, Handler] = {
                                discipline_process.case_hearing_board),
     "report_run": _report_run,
     "report_list": _report_list,
+    "bundle_validate": _bundle_validate,
     "export": _export,
     "import": _import,}

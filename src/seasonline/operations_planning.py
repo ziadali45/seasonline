@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import NamedTuple
 
-from seasonline.errors import InputError
+from seasonline.errors import refuse_input_if as _ops_bad
 
 
 class RankedNominee(NamedTuple):
@@ -43,9 +43,6 @@ class Reminder(NamedTuple):
     send_at: datetime
     shifted_for_quiet: bool
 
-def _ops_bad(flag: bool, code: str, message: str) -> None:
-    if flag:
-        raise InputError(code, message)
 
 def weighted_total_bp(scores_bp: Mapping[str, int], weights_bp: Mapping[str, int]) -> int:
     """Weighted score in basis points, floored once at the final division.

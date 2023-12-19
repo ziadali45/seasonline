@@ -82,8 +82,7 @@ def refuse_input_if(bad: bool, code: str, message: str) -> None:
     (``refuse_input_if(blank, ...)``); one home keeps that spelling from
     being re-declared per engine module.
     """
-    if bad:
-        raise InputError(code, message)
+    require_input(not bad, code, message)
 
 
 def is_blank(value: object) -> bool:

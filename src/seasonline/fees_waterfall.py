@@ -29,8 +29,7 @@ def payment_waterfall(
     party_id = team_id if team_id is not None else player_id
     repo.get("team" if team_id is not None else "player", int(party_id or 0))
     rows = repo.store.query(
-        "SELECT i.id, i.due_on, i.balance_cents,"
-        + LATE_FEE_TOTAL +
+        "SELECT i.id, i.due_on, i.balance_cents," + LATE_FEE_TOTAL +
         f" FROM invoices i WHERE i.{column} = ?"
         " AND i.status IN ('issued','part-paid','overdue')"
         " AND i.balance_cents > 0 ORDER BY i.due_on, i.id", (party_id,))

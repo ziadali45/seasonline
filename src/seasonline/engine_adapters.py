@@ -14,6 +14,7 @@ from __future__ import annotations
 from seasonline import discipline_tariff, domain_standings
 from seasonline.errors import InputError, RefusalError
 from seasonline.fees_planning import instalment_plan
+from seasonline.money import stored_balance_cents
 from seasonline.playoff_aggregate import (
     Leg,
     aggregate_outcome,
@@ -255,7 +256,7 @@ def invoice_instalment_plan(repo: Repository, invoice_id: int, *,
     if invoice["status"] in ("void", "written-off"):
         raise RefusalError("invoice_not_open",
                            f"invoice {invoice_id} is {invoice['status']}")
-    balance = int(invoice["balance_cents"] or 0)
+    balance = stored_balance_cents(invoice)
     if balance <= 0:
         raise RefusalError("invoice_no_balance",
                            f"invoice {invoice_id} has no balance to split")

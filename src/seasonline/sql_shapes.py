@@ -21,8 +21,18 @@ SUSPENSION_CASE_JOINS = (" LEFT JOIN discipline_cases c ON c.id = s.case_id"
 # Card-points weighting shared by standings tiebreak and card totals.
 CARD_POINTS_CASE = ("CASE e.event_type WHEN 'yellow-card' THEN 1"
                     " WHEN 'red-card' THEN 3 ELSE 0 END")
+# Approved registrations of one season, alias ``r``, season id bound.
+APPROVED_SEASON_REGISTRATIONS = " WHERE r.season_id = ? AND r.status = 'approved'"
 # Registration alias ``r`` to its player alias ``p``.
 REGISTRATION_PLAYER_JOIN = " FROM registrations r JOIN players p ON p.id = r.player_id"
+# Count of registrations alias ``r``; callers add their filters.
+REGISTRATION_COUNT = "SELECT COUNT(*) FROM registrations r"
+# Registration alias ``r`` to its team alias ``t``.
+REGISTRATION_TEAM_JOIN = " JOIN teams t ON t.id = r.team_id"
+# Fixture alias ``f`` to its live (non-void) result alias ``r``.
+FIXTURE_LIVE_RESULT_JOIN = " JOIN results r ON r.fixture_id = f.id AND r.status != 'void'"
+# Open invoice alias ``i`` past due at a bound date.
+OVERDUE_INVOICE_CLAUSE = " AND i.balance_cents > 0 AND i.due_on < ?"
 # Fixture alias ``f`` to both playing teams as ``h`` (home) and ``a`` (away).
 FIXTURE_TEAMS_JOIN = (" JOIN teams h ON h.id = f.home_team_id"
                       " JOIN teams a ON a.id = f.away_team_id")

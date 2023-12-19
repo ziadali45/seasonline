@@ -11,7 +11,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from seasonline.repository import Repository
-from seasonline.sql_shapes import FIXTURE_TEAMS_JOIN, TEAM_DIVISION_JOIN
+from seasonline.sql_shapes import (
+    FIXTURE_TEAMS_JOIN,
+    REGISTRATION_COUNT,
+    TEAM_DIVISION_JOIN,
+)
 
 
 @dataclass(frozen=True)
@@ -23,7 +27,7 @@ class Check:
 
 CHECKS: tuple[Check, ...] = (
     Check("orphan-registrations", "registrations naming a missing player or team",
-          "SELECT COUNT(*) FROM registrations r"
+          REGISTRATION_COUNT +
           " LEFT JOIN players p ON p.id = r.player_id"
           " LEFT JOIN teams t ON t.id = r.team_id"
           " WHERE p.id IS NULL OR t.id IS NULL"),
@@ -87,7 +91,7 @@ CHECKS: tuple[Check, ...] = (
           " AND a.status IN ('scheduled','confirmed')"
           " AND b.status IN ('scheduled','confirmed')"),
     Check("expired-clearance-approved", "approved players whose clearance has expired",
-          "SELECT COUNT(*) FROM registrations r"
+          REGISTRATION_COUNT +
           " JOIN medical_clearances m ON m.player_id = r.player_id"
           " WHERE r.status = 'approved' AND m.status = 'valid'"
           " AND m.expires_on < r.registered_on"),

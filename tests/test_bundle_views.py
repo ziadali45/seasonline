@@ -6,14 +6,18 @@ from seasonline.repository import Repository
 from tests.factories import AT, refused
 
 
+def _validate(repo: Repository, bundle: dict) -> dict:
+    return bundle_views.validate_bundle_data(
+        bundle, current_schema=repo.store.schema_version())
+
+
 def _codes(report: dict) -> list[str]:
     return [problem["code"] for problem in report["problems"]]
 
 
 def test_validate_clean_demo_bundle(repo: Repository, demo: dict) -> None:
     bundle = portability.export_bundle(repo, exported_at=AT)
-    report = bundle_views.validate_bundle_data(
-        bundle, current_schema=repo.store.schema_version())
+    report = _validate(repo, bundle)
     assert report["ok"] is True and report["problems"] == []
     assert report["entities"]["team"] == 4 and report["rows"] > 40
     assert report["verdict"] == "current" and report["versions_behind"] == 0
@@ -27,8 +31,7 @@ def test_validate_aggregates_row_problems(repo: Repository, demo: dict) -> None:
     bundle["tables"]["team"].append(dict(team))
     bundle["tables"]["fixture"][0]["home_team_id"] = 4242
     bundle["tables"]["league"][0]["sport"] = "quidditch"
-    report = bundle_views.validate_bundle_data(
-        bundle, current_schema=repo.store.schema_version())
+    report = _validate(repo, bundle)
     assert report["ok"] is False
     assert {"status_unknown", "unknown_field", "id_duplicate",
             "duplicate_unique", "ref_dangling", "field_choice"} <= set(_codes(report))
@@ -46,3 +49,11 @@ def test_validate_refuses_structural_defects(repo: Repository) -> None:
                "tables": {"spaceship": []}}
     with refused("bundle_unknown_entity", InputError):
         bundle_views.validate_bundle_data(unknown, current_schema=schema)
+
+
+def test_validate_file_uses_live_ids(repo: Repository, tmp_path, demo: dict) -> None:
+    path = tmp_path / "bundle.json"
+    portability.write_bundle(repo, path, exported_at=AT)
+    report = bundle_views.validate_bundle_file(repo, path)
+    assert report["ok"] is True
+    assert bundle_views.live_ids(repo)["team"] == {1, 2, 3, 4}
