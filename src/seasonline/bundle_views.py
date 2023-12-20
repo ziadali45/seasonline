@@ -166,3 +166,61 @@ def validate_bundle_file(repo: Repository, path: Path) -> dict[str, Any]:
         portability.read_bundle(path),
         current_schema=repo.store.schema_version(),
         existing_ids=live_ids(repo))
+
+
+def plan_bundle_data(bundle: dict[str, Any], *, current_schema: int,
+                     existing_ids: Mapping[str, set[int]] | None = None
+                     ) -> dict[str, Any]:
+    """The import an operator would get, described before it runs.
+
+    Steps follow dependency order (parents before children); each step
+    names its row count, the id range its rows would remap into when
+    imported into an empty store, and how many references it carries
+    into each parent entity.  Validation problems ride along per step
+    so a partial import is predictable, never a surprise.
+    """
+    from seasonline.import_validation import plan_id_remap
+
+    tables = portability.bundle_tables(bundle)
+    verdict = validate_bundle_data(bundle, current_schema=current_schema,
+                                   existing_ids=existing_ids)
+    remap = plan_id_remap({name: [row for row in rows
+                                  if isinstance(row, Mapping)
+                                  and type(row.get("id")) is int]
+                           for name, rows in tables.items()
+                           if isinstance(rows, list)})
+    problem_counts: dict[str, int] = {}
+    for problem in verdict["problems"]:
+        key = str(problem["entity"])
+        problem_counts[key] = problem_counts.get(key, 0) + 1
+    steps: list[dict[str, Any]] = []
+    for position, spec in enumerate(dependency_order(), start=1):
+        rows = tables.get(spec.name) or []
+        references: dict[str, int] = {}
+        for item in spec.fields:
+            if item.kind == "ref":
+                carried = sum(1 for row in rows if isinstance(row, Mapping)
+                              and row.get(item.name) is not None)
+                if carried:
+                    references[item.ref] = references.get(item.ref, 0) + carried
+        mapped = sorted(remap.get(spec.name, {}).values())
+        steps.append({"step": position, "entity": spec.name,
+                      "rows": len(rows), "problems": problem_counts.get(spec.name, 0),
+                      "references": references,
+                      "remapped_id_range": [mapped[0], mapped[-1]] if mapped else None,
+                      "savepoints": len(rows)})
+    total_rows = sum(step["rows"] for step in steps)
+    return {"ok": verdict["ok"], "schema_version": verdict["schema_version"],
+            "verdict": verdict["verdict"], "steps": steps,
+            "entities_with_rows": sum(1 for step in steps if step["rows"]),
+            "total_rows": total_rows, "total_savepoints": total_rows,
+            "expected_audit_rows": total_rows,
+            "problem_count": verdict["problem_count"],
+            "partial_predicted": bool(verdict["problem_count"])}
+
+
+def plan_bundle_file(repo: Repository, path: Path) -> dict[str, Any]:
+    """Plan a bundle file against the live store's reference targets."""
+    return plan_bundle_data(portability.read_bundle(path),
+                            current_schema=repo.store.schema_version(),
+                            existing_ids=live_ids(repo))

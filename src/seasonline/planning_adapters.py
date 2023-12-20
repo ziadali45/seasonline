@@ -22,7 +22,7 @@ from seasonline.officials_planning import (
     recommend_appointments,
 )
 from seasonline.repository import Repository
-from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN
+from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, ClauseBuilder
 from seasonline.timeutil import parse_date, parse_time
 
 _ENGINE_ROLE = {"referee": "referee", "assistant": "assistant",
@@ -176,19 +176,17 @@ def arrears_ageing_report(repo: Repository, *, as_of: str,
     existence so a typo is a refusal, not an empty report.
     """
     assessed = parse_date(as_of, field="as_of")
-    clauses = ["status IN ('issued', 'part-paid', 'overdue')",
-               "balance_cents > 0"]
-    params: list[object] = []
+    ageing_filter = ClauseBuilder(
+        "status IN ('issued', 'part-paid', 'overdue')", "balance_cents > 0")
     if team_id is not None:
         repo.get("team", team_id)
-        clauses.append("team_id = ?")
-        params.append(team_id)
+    ageing_filter.add_if(team_id is not None, "team_id = ?", team_id)
     if season_id is not None:
         repo.get("season", season_id)
-        clauses.append("season_id = ?")
-        params.append(season_id)
-    rows = repo.store.query("SELECT id, due_on, balance_cents FROM invoices WHERE "
-        + " AND ".join(clauses) + " ORDER BY due_on, id", tuple(params))
+    ageing_filter.add_if(season_id is not None, "season_id = ?", season_id)
+    rows = repo.store.query(
+        "SELECT id, due_on, balance_cents FROM invoices"
+        + ageing_filter.where_sql + " ORDER BY due_on, id", ageing_filter.bound)
     ageing = arrears_ageing(
         [(str(row["id"]), parse_date(str(row["due_on"]), field="due_on"),
           int(row["balance_cents"])) for row in rows], as_of=assessed)

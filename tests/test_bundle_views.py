@@ -6,6 +6,15 @@ from seasonline.repository import Repository
 from tests.factories import AT, refused
 
 
+def _exported(repo: Repository) -> dict:
+    return portability.export_bundle(repo, exported_at=AT)
+
+
+def _plan(repo: Repository, bundle: dict) -> dict:
+    return bundle_views.plan_bundle_data(
+        bundle, current_schema=repo.store.schema_version())
+
+
 def _validate(repo: Repository, bundle: dict) -> dict:
     return bundle_views.validate_bundle_data(
         bundle, current_schema=repo.store.schema_version())
@@ -16,7 +25,7 @@ def _codes(report: dict) -> list[str]:
 
 
 def test_validate_clean_demo_bundle(repo: Repository, demo: dict) -> None:
-    bundle = portability.export_bundle(repo, exported_at=AT)
+    bundle = _exported(repo)
     report = _validate(repo, bundle)
     assert report["ok"] is True and report["problems"] == []
     assert report["entities"]["team"] == 4 and report["rows"] > 40
@@ -24,7 +33,7 @@ def test_validate_clean_demo_bundle(repo: Repository, demo: dict) -> None:
 
 
 def test_validate_aggregates_row_problems(repo: Repository, demo: dict) -> None:
-    bundle = portability.export_bundle(repo, exported_at=AT)
+    bundle = _exported(repo)
     team = bundle["tables"]["team"][0]
     team["status"] = "flying"
     team["mystery"] = 1
@@ -57,3 +66,24 @@ def test_validate_file_uses_live_ids(repo: Repository, tmp_path, demo: dict) -> 
     report = bundle_views.validate_bundle_file(repo, path)
     assert report["ok"] is True
     assert bundle_views.live_ids(repo)["team"] == {1, 2, 3, 4}
+
+
+def test_plan_orders_parents_before_children(repo: Repository, demo: dict) -> None:
+    bundle = _exported(repo)
+    plan = _plan(repo, bundle)
+    order = [step["entity"] for step in plan["steps"]]
+    assert order.index("league") < order.index("season") < order.index("division")
+    assert order.index("division") < order.index("team") < order.index("fixture")
+    assert plan["ok"] is True and plan["partial_predicted"] is False
+    assert plan["total_rows"] == plan["total_savepoints"] == plan["expected_audit_rows"]
+    team_step = next(step for step in plan["steps"] if step["entity"] == "team")
+    assert team_step["rows"] == 4 and team_step["remapped_id_range"] == [1, 4]
+    assert team_step["references"] == {"division": 4, "venue": 4}
+
+
+def test_plan_predicts_partial_from_problems(repo: Repository, demo: dict) -> None:
+    bundle = _exported(repo)
+    bundle["tables"]["team"][0]["status"] = "flying"
+    plan = _plan(repo, bundle)
+    assert plan["ok"] is False and plan["partial_predicted"] is True
+    assert plan["problem_count"] >= 1

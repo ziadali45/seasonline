@@ -175,11 +175,8 @@ def _metrics_serve(args: dict[str, Any], db_path: str) -> dict[str, Any]:
     sqlite connection.
     """
     def live_payload() -> dict[str, Any]:
-        fresh = Repository(Store.open(db_path))
-        try:
-            return _health_payload(fresh)
-        finally:
-            fresh.store.close()
+        with Store.open(db_path) as fresh_store:
+            return _health_payload(Repository(fresh_store))
 
     server = observability.serve_metrics(live_payload, port=args.get("port"))
     print(f"serving /healthz and /metrics on {server.server_address}",

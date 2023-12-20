@@ -87,3 +87,34 @@ def json_in(column: str) -> str:
     if column not in _JSON_ID_COLUMNS:
         raise InputError("json_in_column", f"unknown id column {column!r}")
     return f"{column} IN (SELECT value FROM json_each(?))"
+
+
+class ClauseBuilder:
+    """Accumulate fixed WHERE clauses with their bound values in step.
+
+    Clause text is always a literal or an allowlisted fragment from the
+    caller; values bind as parameters, never interpolate.  One home for
+    the clauses/params pairing so a filter cannot add its clause and
+    forget its value (or the reverse) at any call site.
+    """
+
+    def __init__(self, *initial: str) -> None:
+        self._clauses = list(initial)
+        self._values: list[object] = []
+
+    def add(self, clause: str, *values: object) -> None:
+        self._clauses.append(clause)
+        self._values.extend(values)
+
+    def add_if(self, present: bool, clause: str, value: object) -> None:
+        if present:
+            self.add(clause, value)
+
+    @property
+    def where_sql(self) -> str:
+        joined = " AND ".join(self._clauses)
+        return f" WHERE {joined}" if joined else ""
+
+    @property
+    def bound(self) -> tuple[object, ...]:
+        return tuple(self._values)
