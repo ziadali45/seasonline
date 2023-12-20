@@ -18,6 +18,7 @@ from typing import Any, ParamSpec, TypeVar
 from seasonline.errors import InputError, RefusalError, require_reason, require_status
 from seasonline.specs import Entity
 from seasonline.specs import entity as lookup
+from seasonline.sql_shapes import ClauseBuilder
 from seasonline.store import Row, Store
 from seasonline.timeutil import parse_date
 from seasonline.validation import validate_payload, validate_status
@@ -121,27 +122,23 @@ class Repository:
         order_by: str = "id",
         limit: int | None = None, ) -> list[Row]:
         spec = lookup(entity_name)
-        clauses: list[str] = []
-        params: list[object] = []
+        listing = ClauseBuilder()
         if status is not None:
             validate_status(spec, status)
-            clauses.append("status = ?")
-            params.append(status)
+        listing.add_if(status is not None, "status = ?", status)
         for name, value in (filters or {}).items():
             column, op = _filter_column(spec, name)
-            clauses.append(f'"{column}" {_FILTER_OPS[op]} ?')
-            params.append(value)
+            listing.add(f'"{column}" {_FILTER_OPS[op]} ?', value)
         order = _order_column(spec, order_by)
-        sql = f'SELECT * FROM "{spec.table}"'
-        if clauses:
-            sql += " WHERE " + " AND ".join(clauses)
+        sql = f'SELECT * FROM "{spec.table}"' + listing.where_sql
         sql += f' ORDER BY "{order}"'
+        bound = listing.bound
         if limit is not None:
             if limit <= 0:
                 raise InputError("limit_positive", "limit must be positive")
             sql += " LIMIT ?"
-            params.append(limit)
-        return self.store.query(sql, params)
+            bound = (*bound, limit)
+        return self.store.query(sql, bound)
 
     def count(self, entity_name: str, *, status: str | None = None) -> int:
         spec = lookup(entity_name)

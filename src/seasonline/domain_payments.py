@@ -12,7 +12,11 @@ from seasonline.domain_fees import add_invoice_line, refresh_invoice, sync_invoi
 from seasonline.errors import InputError, RefusalError
 from seasonline.money import percent_cents, stored_balance_cents
 from seasonline.repository import Repository, atomic
-from seasonline.sql_shapes import INVOICE_PARTY_JOIN, OVERDUE_INVOICE_CLAUSE
+from seasonline.sql_shapes import (
+    INVOICE_PARTY_JOIN,
+    OVERDUE_INVOICE_CLAUSE,
+    ClauseBuilder,
+)
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -65,19 +69,15 @@ def allocate_payment(
     if invoice_id is not None:
         targets = [repo.get("invoice", invoice_id)]
     if invoice_id is None:
-        clauses = ["status IN ('issued','part-paid','overdue')", "balance_cents > 0"]
-        params: list[object] = []
-        if payment["team_id"] is not None:
-            clauses.append("team_id = ?")
-            params.append(payment["team_id"])
-        if payment["player_id"] is not None:
-            clauses.append("player_id = ?")
-            params.append(payment["player_id"])
+        target_filter = ClauseBuilder(
+            "status IN ('issued','part-paid','overdue')", "balance_cents > 0")
+        target_filter.add_if(payment["team_id"] is not None,
+                             "team_id = ?", payment["team_id"])
+        target_filter.add_if(payment["player_id"] is not None,
+                             "player_id = ?", payment["player_id"])
         targets = repo.store.query(
-            "SELECT * FROM invoices WHERE " + " AND ".join(clauses)
-            + " ORDER BY due_on, id",
-            params,
-        )
+            "SELECT * FROM invoices" + target_filter.where_sql
+            + " ORDER BY due_on, id", target_filter.bound)
     created: list[Row] = []
     for invoice in targets:
         if remaining <= 0:

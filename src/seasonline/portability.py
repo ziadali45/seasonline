@@ -150,14 +150,12 @@ def verify_backup(path: Path) -> dict[str, Any]:
         store = Store.open(path)
     except sqlite3.Error as exc:
         raise StorageError("backup_unreadable", f"backup cannot be opened: {exc}") from None
-    try:
+    with store:
         ok, rows, head = store.verify_audit_chain()
         return { "schema_version": store.schema_version(),
             "audit_ok": ok,
             "audit_rows": rows,
             "audit_head": head,}
-    finally:
-        store.close()
 
 
 def restore_database(source: Path, destination: Path) -> dict[str, Any]:

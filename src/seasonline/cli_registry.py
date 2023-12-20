@@ -33,6 +33,8 @@ ADMIN_VERBS: tuple[Verb, ...] = (
     D("restore", "Restore a verified backup over the database", role="admin", args=(req("path"),)),
     D("bundle validate", "Validate a bundle file without importing",
       role="supervisor", args=(req("path"),)),
+    D("bundle plan", "Plan a bundle import without writing",
+      role="supervisor", args=(req("path"),)),
     D("audit verify", "Verify the audit hash chain"),
     D("audit list", "Recent audit rows", args=(A("limit", "int", default=50), A("actor_name"))),
     D("commands", "List every command leaf"),

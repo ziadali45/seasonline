@@ -25,11 +25,8 @@ def db_path(tmp_path: Path) -> Path:
 
 @pytest.fixture()
 def store(db_path: Path) -> Iterator[Store]:
-    instance = Store.open(db_path)
-    try:
+    with Store.open(db_path) as instance:
         yield instance
-    finally:
-        instance.close()
 
 
 @pytest.fixture()
