@@ -180,6 +180,10 @@ def _bundle_plan(repo: Repository, a: dict[str, Any], actor: str, at: str) -> An
     return bundle_views.plan_bundle_file(repo, Path(a["path"]))
 
 
+def _bundle_manifest(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
+    return bundle_views.manifest_bundle_file(Path(a["path"]))
+
+
 def _suspension_refresh(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
     completed = domain_discipline.refresh_suspensions(repo, as_of=a["as_of"], actor=actor, at=at)
     return {"completed": completed}
@@ -353,5 +357,6 @@ HANDLERS: dict[str, Handler] = {
     "report_list": _report_list,
     "bundle_validate": _bundle_validate,
     "bundle_plan": _bundle_plan,
+    "bundle_manifest": _bundle_manifest,
     "export": _export,
     "import": _import,}

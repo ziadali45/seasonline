@@ -224,3 +224,45 @@ def plan_bundle_file(repo: Repository, path: Path) -> dict[str, Any]:
     return plan_bundle_data(portability.read_bundle(path),
                             current_schema=repo.store.schema_version(),
                             existing_ids=live_ids(repo))
+
+
+def bundle_manifest(bundle: dict[str, Any]) -> dict[str, Any]:
+    """What a bundle file carries, entity by entity, with its digest.
+
+    Status histograms and id ranges let an operator spot a truncated
+    or wrong-season export before validating or importing it; the
+    digest is over the canonical encoding, so reformatting the file
+    does not change the manifest identity.
+    """
+    tables = portability.bundle_tables(bundle)
+    entities: dict[str, Any] = {}
+    for spec in dependency_order():
+        rows = [row for row in (tables.get(spec.name) or [])
+                if isinstance(row, Mapping)]
+        statuses: dict[str, int] = {}
+        for row in rows:
+            label = str(row.get("status"))
+            statuses[label] = statuses.get(label, 0) + 1
+        ids = sorted(int(row["id"]) for row in rows if type(row.get("id")) is int)
+        entities[spec.name] = {
+            "rows": len(tables.get(spec.name) or []),
+            "statuses": dict(sorted(statuses.items())),
+            "id_range": [ids[0], ids[-1]] if ids else None,
+            "fields": [item.name for item in spec.fields]}
+    return {"format": bundle.get("format"),
+            "exported_at": bundle.get("exported_at"),
+            "schema_version": bundle.get("schema_version"),
+            "digest": portability.bundle_digest(bundle),
+            "entities": entities,
+            "rows": sum(entry["rows"] for entry in entities.values()),
+            "entities_with_rows": sum(1 for entry in entities.values()
+                                      if entry["rows"])}
+
+
+def manifest_bundle_file(path: Path) -> dict[str, Any]:
+    """Manifest of a bundle file plus its on-disk size and mode."""
+    manifest = bundle_manifest(portability.read_bundle(path))
+    manifest["path"] = str(path)
+    manifest["bytes"] = path.stat().st_size
+    manifest["mode"] = oct(path.stat().st_mode & 0o777)
+    return manifest
