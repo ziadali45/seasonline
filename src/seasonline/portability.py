@@ -11,6 +11,7 @@ restore is allowed to replace anything.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sqlite3
@@ -38,12 +39,23 @@ def export_bundle(repo: Repository, *, exported_at: str) -> dict[str, Any]:
         "tables": tables,}
 
 
+def bundle_digest(bundle: dict[str, Any]) -> str:
+    """SHA-256 of the canonical bundle encoding (sorted keys, compact).
+
+    The digest names the exact exported state: two bundles with the
+    same digest carry the same tables, whatever their file formatting.
+    """
+    canonical = json.dumps(bundle, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 def write_bundle(repo: Repository, path: Path, *, exported_at: str) -> dict[str, Any]:
     bundle = export_bundle(repo, exported_at=exported_at)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(bundle, indent=2, sort_keys=True), encoding="utf-8")
     os.chmod(path, 0o600)
-    return { "path": str(path),
+    return { "path": str(path), "digest": bundle_digest(bundle),
+        "bytes": path.stat().st_size,
         "entities": {name: len(rows) for name, rows in bundle["tables"].items()},
         "rows": sum(len(rows) for rows in bundle["tables"].values()),}
 

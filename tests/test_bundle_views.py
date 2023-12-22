@@ -87,3 +87,25 @@ def test_plan_predicts_partial_from_problems(repo: Repository, demo: dict) -> No
     plan = _plan(repo, bundle)
     assert plan["ok"] is False and plan["partial_predicted"] is True
     assert plan["problem_count"] >= 1
+
+
+def test_manifest_digest_and_histograms(repo: Repository, tmp_path, demo: dict) -> None:
+    path = tmp_path / "manifest.json"
+    written = portability.write_bundle(repo, path, exported_at=AT)
+    manifest = bundle_views.manifest_bundle_file(path)
+    assert manifest["digest"] == written["digest"]
+    assert manifest["bytes"] == written["bytes"] and manifest["mode"] == "0o600"
+    assert manifest["entities"]["team"]["rows"] == 4
+    assert manifest["entities"]["team"]["id_range"] == [1, 4]
+    assert manifest["entities"]["fixture"]["statuses"] == {"played": 2, "scheduled": 4}
+    assert "division_id" in manifest["entities"]["team"]["fields"]
+    assert manifest["rows"] == written["rows"]
+
+
+def test_manifest_digest_ignores_formatting(repo: Repository, demo: dict) -> None:
+    bundle = _exported(repo)
+    assert portability.bundle_digest(bundle) == \
+        bundle_views.bundle_manifest(bundle)["digest"]
+    bundle["tables"]["team"][0]["name"] = "Renamed Rovers"
+    assert bundle_views.bundle_manifest(bundle)["digest"] != \
+        portability.bundle_digest(_exported(repo))
