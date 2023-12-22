@@ -358,5 +358,6 @@ HANDLERS: dict[str, Handler] = {
     "bundle_validate": _bundle_validate,
     "bundle_plan": _bundle_plan,
     "bundle_manifest": _bundle_manifest,
+    "bundle_page": bind("bundle_page", bundle_views.export_page),
     "export": _export,
     "import": _import,}

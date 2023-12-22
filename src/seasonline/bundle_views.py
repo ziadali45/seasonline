@@ -266,3 +266,59 @@ def manifest_bundle_file(path: Path) -> dict[str, Any]:
     manifest["bytes"] = path.stat().st_size
     manifest["mode"] = oct(path.stat().st_mode & 0o777)
     return manifest
+
+
+def export_page(repo: Repository, *, entity: str, limit: int = 50,
+                offset: int = 0, status: str | None = None,
+                order_by: str = "id", descending: bool = False
+                ) -> dict[str, Any]:
+    """One page of an entity's exported rows, filtered and ordered.
+
+    Ordering columns are allowlisted from the spec (never operator
+    SQL); limit/offset bind as parameters.  The page carries the
+    filtered total and the next offset, so a caller can walk a large
+    table without exporting the whole bundle to inspect a slice.
+    """
+    spec = _entity_or_refuse(entity)
+    refuse_input_if(not 1 <= limit <= 1000, "page_limit",
+                    f"limit {limit} outside 1..1000")
+    refuse_input_if(offset < 0, "page_offset", f"offset {offset} below zero")
+    orderable = {"id", "status", "created_at", "updated_at"} | {
+        item.name for item in spec.fields}
+    refuse_input_if(order_by not in orderable, "page_order",
+                    f"cannot order {entity} by {order_by!r}")
+    if status is not None:
+        refuse_input_if(status not in spec.statuses, "status_unknown",
+                        f"{entity} status {status!r} not in {spec.statuses}")
+    page_filter = _status_filter(status)
+    total = repo.store.scalar_int(
+        f'SELECT COUNT(*) FROM "{spec.table}"' + page_filter.where_sql,
+        page_filter.bound)
+    direction = "DESC" if descending else "ASC"
+    rows = repo.store.query(
+        f'SELECT * FROM "{spec.table}"' + page_filter.where_sql
+        + f' ORDER BY "{order_by}" {direction}, id ASC LIMIT ? OFFSET ?',
+        (*page_filter.bound, limit, offset))
+    next_offset = offset + len(rows) if offset + len(rows) < total else None
+    return {"entity": entity, "rows": rows, "returned": len(rows),
+            "total": total, "limit": limit, "offset": offset,
+            "status": status, "order_by": order_by,
+            "descending": descending, "next_offset": next_offset,
+            "has_more": next_offset is not None}
+
+
+def _status_filter(status: str | None) -> Any:
+    from seasonline.sql_shapes import ClauseBuilder
+
+    builder = ClauseBuilder()
+    builder.add_if(status is not None, "status = ?", status)
+    return builder
+
+
+def _entity_or_refuse(name: str) -> Entity:
+    from seasonline.errors import InputError
+    from seasonline.specs import entity as lookup
+
+    if name not in {spec.name for spec in all_entities()}:
+        raise InputError("bundle_unknown_entity", f"unknown entity: {name}")
+    return lookup(name)

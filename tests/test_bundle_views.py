@@ -109,3 +109,31 @@ def test_manifest_digest_ignores_formatting(repo: Repository, demo: dict) -> Non
     bundle["tables"]["team"][0]["name"] = "Renamed Rovers"
     assert bundle_views.bundle_manifest(bundle)["digest"] != \
         portability.bundle_digest(_exported(repo))
+
+
+def test_export_page_walks_filtered_rows(repo: Repository, demo: dict) -> None:
+    first = bundle_views.export_page(repo, entity="team", limit=3)
+    assert first["returned"] == 3 and first["total"] == 4
+    assert first["has_more"] is True and first["next_offset"] == 3
+    rest = bundle_views.export_page(repo, entity="team", limit=3, offset=3)
+    assert rest["returned"] == 1 and rest["has_more"] is False
+    assert rest["next_offset"] is None
+    played = bundle_views.export_page(repo, entity="fixture", status="played")
+    assert played["total"] == 2
+    assert all(row["status"] == "played" for row in played["rows"])
+    by_name = bundle_views.export_page(repo, entity="team", order_by="name",
+                                       descending=True)
+    names = [row["name"] for row in by_name["rows"]]
+    assert names == sorted(names, reverse=True)
+
+
+def test_export_page_refuses_bad_paging(repo: Repository, demo: dict) -> None:
+    cases = [("bundle_unknown_entity", {"entity": "spaceship"}),
+             ("page_limit", {"entity": "team", "limit": 0}),
+             ("page_limit", {"entity": "team", "limit": 1001}),
+             ("page_offset", {"entity": "team", "offset": -1}),
+             ("page_order", {"entity": "team", "order_by": "id; DROP TABLE teams"}),
+             ("status_unknown", {"entity": "team", "status": "flying"})]
+    for code, kwargs in cases:
+        with refused(code, InputError):
+            bundle_views.export_page(repo, **kwargs)
