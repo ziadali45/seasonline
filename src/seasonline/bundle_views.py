@@ -12,6 +12,7 @@ per-row partial reporting of the import itself.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -322,3 +323,33 @@ def _entity_or_refuse(name: str) -> Entity:
     if name not in {spec.name for spec in all_entities()}:
         raise InputError("bundle_unknown_entity", f"unknown entity: {name}")
     return lookup(name)
+
+
+class _DryRunRollback(Exception):
+    """Internal unwind: the dry run proved its point, write nothing."""
+
+
+def dry_run_bundle(repo: Repository, bundle: dict[str, Any], *, actor: str,
+                   at: str) -> dict[str, Any]:
+    """Import under one transaction, then roll every row back.
+
+    The real import path runs -- savepoints, reference remapping,
+    derived totals, audit rows -- so the verdict is the import's own,
+    including its partial classification and retry set; the rollback
+    guarantees the store, audit chain included, is byte-identical
+    afterwards.  A partial dry run is reported partial, never success.
+    """
+    outcome: dict[str, Any] = {}
+    with suppress(_DryRunRollback), repo.store.transaction():
+        outcome = portability.import_bundle(repo, bundle, actor=actor, at=at)
+        raise _DryRunRollback
+    outcome["dry_run"] = True
+    outcome["rolled_back"] = True
+    return outcome
+
+
+def dry_run_bundle_file(repo: Repository, path: Path, *, actor: str,
+                        at: str) -> dict[str, Any]:
+    """Dry-run a bundle file against the live store, writing nothing."""
+    return dry_run_bundle(repo, portability.read_bundle(path),
+                          actor=actor, at=at)

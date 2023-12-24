@@ -98,8 +98,38 @@ def import_bundle(
                     repo, name, index, row, spec, writable, id_map,
                     failures, actor=actor, at=at)
             imported[name] = count
+    outcome = _classify_import(tables, failures)
     return {"imported": imported, "failures": failures,
-            "partial": bool(failures)}
+            "partial": bool(failures), **outcome}
+
+
+def _classify_import(tables: dict[str, Any],
+                     failures: list[dict[str, Any]]) -> dict[str, Any]:
+    """Applied/failed classification and the retry set for a partial import.
+
+    Every bundle row is accounted exactly once: applied rows landed,
+    failed rows carry their refusal code as the reason, and the retry
+    set names precisely the failed (entity, index) pairs an operator
+    can fix and re-import without replaying the rows that landed.
+    """
+    from seasonline.import_validation import classify_outcomes, retry_set
+
+    failed_keys = {(str(f["entity"]), int(f["index"])): str(f.get("error", "failed"))
+                   for f in failures}
+    entries: list[dict[str, Any]] = []
+    for name, rows in tables.items():
+        if isinstance(rows, list):
+            for index in range(len(rows)):
+                reason = failed_keys.get((name, index))
+                entries.append({"entity": name, "index": index,
+                                "status": "failed" if reason else "applied",
+                                **({"reason": reason} if reason else {})})
+    classified = classify_outcomes(entries)
+    return {"applied_rows": len(classified.applied),
+            "failed_rows": len(classified.failed),
+            "complete": classified.complete,
+            "retry": [{"entity": entity, "index": index}
+                      for entity, index in retry_set(classified)]}
 
 
 def _import_row(repo: Repository, name: str, index: int,

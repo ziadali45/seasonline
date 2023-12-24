@@ -7,13 +7,13 @@ that the docs cannot drift from the registry unnoticed.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
 
 from seasonline.cli import run
 from seasonline.cli_registry import all_verbs
+from tests.factories import cli_json as _payload
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -39,14 +39,6 @@ def seeded_db(tmp_path: Path) -> str:
     assert run(["--db", db, "--actor", "secretary", "--role", "admin",
                 "seed-demo"]) == 0
     return db
-
-
-def _payload(capsys: pytest.CaptureFixture[str], db: str,
-             *args: str) -> dict:
-    capsys.readouterr()
-    assert run(["--db", db, "--actor", "secretary", "--role", "admin",
-                "--json", *args]) == 0, args
-    return json.loads(capsys.readouterr().out)
 
 
 def test_documented_verbs_exist_and_are_documented() -> None:
