@@ -1,39 +1,17 @@
-import json
 from pathlib import Path
 
 import pytest
 
 from seasonline.cli import run
+from tests.factories import cli_fails as _fails
+from tests.factories import cli_json as _json
+from tests.factories import cli_ok as _ok
+from tests.factories import cli_run as _run
 
 
 @pytest.fixture()
 def db(tmp_path: Path) -> str:
     return str(tmp_path / "cli.db")
-
-
-def _run(db: str, *args: str, role: str = "admin") -> int:
-    return run(["--db", db, "--actor", "secretary", "--role", role, *args])
-
-
-def _ok(capsys: pytest.CaptureFixture[str], db: str, *args: str,
-        role: str = "admin") -> str:
-    """Run a verb expecting exit 0; return only its stdout."""
-    capsys.readouterr()
-    assert _run(db, *args, role=role) == 0, args
-    return capsys.readouterr().out
-
-
-def _fails(capsys: pytest.CaptureFixture[str], db: str, code: int,
-           *args: str, role: str = "admin") -> str:
-    """Run a verb expecting a refusal exit; return only its stderr."""
-    capsys.readouterr()
-    assert _run(db, *args, role=role) == code, args
-    return capsys.readouterr().err
-
-
-def _json(capsys: pytest.CaptureFixture[str], db: str, *args: str) -> dict:
-    """Run a verb with --json and parse its payload."""
-    return json.loads(_ok(capsys, db, "--json", *args))
 
 
 @pytest.fixture()

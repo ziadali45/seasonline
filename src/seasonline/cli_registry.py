@@ -8,7 +8,7 @@ a verb cannot exist in the CLI but not the docs, or skip its role gate.
 
 from __future__ import annotations
 
-from seasonline.cli_verb_types import A, Arg, D, Verb, req
+from seasonline.cli_verb_types import A, Arg, D, S, Verb, req
 from seasonline.cli_verbs_competition import COMPETITION_VERBS
 from seasonline.cli_verbs_operations import OPERATIONS_VERBS
 from seasonline.specs import all_entities
@@ -26,22 +26,24 @@ ADMIN_VERBS: tuple[Verb, ...] = (
     D("health", "Store health and entity counts"),
     D("metrics serve", "Serve /healthz and /metrics on localhost", args=(A("port", "int"),)),
     D("seed-demo", "Seed a small demonstrable league", role="supervisor",),
-    D("export", "Export a JSON bundle", role="supervisor", args=(req("path"),)),
-    D("import", "Import a JSON bundle (per-row savepoints)",
-         role="supervisor", args=(req("path"),)),
-    D("backup", "Verified database backup", role="supervisor", args=(req("path"),)),
+    S("export", "Export a JSON bundle", args=(req("path"),)),
+    S("import", "Import a JSON bundle (per-row savepoints)",
+         args=(req("path"),)),
+    S("backup", "Verified database backup", args=(req("path"),)),
     D("restore", "Restore a verified backup over the database", role="admin", args=(req("path"),)),
-    D("bundle validate", "Validate a bundle file without importing",
-      role="supervisor", args=(req("path"),)),
-    D("bundle plan", "Plan a bundle import without writing",
-      role="supervisor", args=(req("path"),)),
-    D("bundle manifest", "Manifest of a bundle file with digest",
-      role="supervisor", args=(req("path"),)),
-    D("bundle page", "Page through exported rows of one entity",
-      role="supervisor", args=(req("entity"),
+    S("bundle validate", "Validate a bundle file without importing",
+      args=(req("path"),)),
+    S("bundle plan", "Plan a bundle import without writing",
+      args=(req("path"),)),
+    S("bundle manifest", "Manifest of a bundle file with digest",
+      args=(req("path"),)),
+    S("bundle page", "Page through exported rows of one entity",
+      args=(req("entity"),
           A("limit", "int", default=50), A("offset", "int", default=0),
           A("status"), A("order_by", default="id"),
           A("descending", "bool"))),
+    S("bundle dry-run", "Dry-run a bundle import, rolled back",
+      args=(req("path"),)),
     D("audit verify", "Verify the audit hash chain"),
     D("audit list", "Recent audit rows", args=(A("limit", "int", default=50), A("actor_name"))),
     D("commands", "List every command leaf"),

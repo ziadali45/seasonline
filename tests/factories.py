@@ -490,3 +490,32 @@ def season_closeout(repo: Repository, setup: dict[str, Any],
     """Season fees closeout for a setup season."""
     return fees_closeout.season_fees_closeout(
         repo, season_id=int(setup["season"]["id"]), as_of=as_of)
+
+
+def cli_run(db: str, *args: str, role: str = "admin") -> int:
+    """Run one CLI verb as the secretary actor; return its exit code."""
+    from seasonline.cli import run
+
+    return run(["--db", db, "--actor", ACTOR, "--role", role, *args])
+
+
+def cli_ok(capsys: Any, db: str, *args: str, role: str = "admin") -> str:
+    """Run a verb expecting exit 0; return only its stdout."""
+    capsys.readouterr()
+    assert cli_run(db, *args, role=role) == 0, args
+    return str(capsys.readouterr().out)
+
+
+def cli_fails(capsys: Any, db: str, code: int, *args: str,
+              role: str = "admin") -> str:
+    """Run a verb expecting a refusal exit; return only its stderr."""
+    capsys.readouterr()
+    assert cli_run(db, *args, role=role) == code, args
+    return str(capsys.readouterr().err)
+
+
+def cli_json(capsys: Any, db: str, *args: str) -> Any:
+    """Run a verb with --json and parse its payload."""
+    import json
+
+    return json.loads(cli_ok(capsys, db, "--json", *args))

@@ -1,5 +1,7 @@
 """Bundle validation views: aggregated row problems, no writes."""
 
+import pytest
+
 from seasonline import bundle_views, portability
 from seasonline.errors import InputError
 from seasonline.repository import Repository
@@ -8,6 +10,12 @@ from tests.factories import AT, refused
 
 def _exported(repo: Repository) -> dict:
     return portability.export_bundle(repo, exported_at=AT)
+
+
+@pytest.fixture()
+def bundle(repo: Repository, demo: dict) -> dict:
+    """The demo league exported as a bundle, fresh for mutation."""
+    return _exported(repo)
 
 
 def _plan(repo: Repository, bundle: dict) -> dict:
@@ -24,16 +32,14 @@ def _codes(report: dict) -> list[str]:
     return [problem["code"] for problem in report["problems"]]
 
 
-def test_validate_clean_demo_bundle(repo: Repository, demo: dict) -> None:
-    bundle = _exported(repo)
+def test_validate_clean_demo_bundle(repo: Repository, bundle: dict) -> None:
     report = _validate(repo, bundle)
     assert report["ok"] is True and report["problems"] == []
     assert report["entities"]["team"] == 4 and report["rows"] > 40
     assert report["verdict"] == "current" and report["versions_behind"] == 0
 
 
-def test_validate_aggregates_row_problems(repo: Repository, demo: dict) -> None:
-    bundle = _exported(repo)
+def test_validate_aggregates_row_problems(repo: Repository, bundle: dict) -> None:
     team = bundle["tables"]["team"][0]
     team["status"] = "flying"
     team["mystery"] = 1
@@ -68,8 +74,7 @@ def test_validate_file_uses_live_ids(repo: Repository, tmp_path, demo: dict) -> 
     assert bundle_views.live_ids(repo)["team"] == {1, 2, 3, 4}
 
 
-def test_plan_orders_parents_before_children(repo: Repository, demo: dict) -> None:
-    bundle = _exported(repo)
+def test_plan_orders_parents_before_children(repo: Repository, bundle: dict) -> None:
     plan = _plan(repo, bundle)
     order = [step["entity"] for step in plan["steps"]]
     assert order.index("league") < order.index("season") < order.index("division")
@@ -81,8 +86,7 @@ def test_plan_orders_parents_before_children(repo: Repository, demo: dict) -> No
     assert team_step["references"] == {"division": 4, "venue": 4}
 
 
-def test_plan_predicts_partial_from_problems(repo: Repository, demo: dict) -> None:
-    bundle = _exported(repo)
+def test_plan_predicts_partial_from_problems(repo: Repository, bundle: dict) -> None:
     bundle["tables"]["team"][0]["status"] = "flying"
     plan = _plan(repo, bundle)
     assert plan["ok"] is False and plan["partial_predicted"] is True
@@ -102,8 +106,7 @@ def test_manifest_digest_and_histograms(repo: Repository, tmp_path, demo: dict) 
     assert manifest["rows"] == written["rows"]
 
 
-def test_manifest_digest_ignores_formatting(repo: Repository, demo: dict) -> None:
-    bundle = _exported(repo)
+def test_manifest_digest_ignores_formatting(repo: Repository, bundle: dict) -> None:
     assert portability.bundle_digest(bundle) == \
         bundle_views.bundle_manifest(bundle)["digest"]
     bundle["tables"]["team"][0]["name"] = "Renamed Rovers"
@@ -137,3 +140,29 @@ def test_export_page_refuses_bad_paging(repo: Repository, demo: dict) -> None:
     for code, kwargs in cases:
         with refused(code, InputError):
             bundle_views.export_page(repo, **kwargs)
+
+
+def test_dry_run_rolls_back_everything(repo: Repository, tmp_path,
+                                   bundle: dict) -> None:
+    from seasonline.store import Store
+
+    audit_before = repo.store.scalar_int("SELECT COUNT(*) FROM audit_log")
+    with Store.open(tmp_path / "dry.db") as target_store:
+        target = Repository(target_store)
+        outcome = bundle_views.dry_run_bundle(target, bundle, actor="sec",
+                                              at=AT)
+        assert outcome["partial"] is False and outcome["complete"] is True
+        assert outcome["applied_rows"] > 40 and outcome["retry"] == []
+        assert target.count("team") == 0
+        assert target_store.scalar_int("SELECT COUNT(*) FROM audit_log") == 0
+    assert repo.store.scalar_int("SELECT COUNT(*) FROM audit_log") == audit_before
+
+
+def test_dry_run_partial_names_retry_rows(repo: Repository, bundle: dict) -> None:
+    bundle["tables"]["team"].append({
+        "id": 99, "division_id": 4242, "name": "Ghost Town",
+        "short_name": "GHO", "status": "active"})
+    outcome = bundle_views.dry_run_bundle(repo, bundle, actor="sec", at=AT)
+    assert outcome["partial"] is True and outcome["rolled_back"] is True
+    assert {"entity": "team", "index": 4} in outcome["retry"]
+    assert repo.count("team") == 4

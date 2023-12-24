@@ -1,11 +1,11 @@
 """CLI surface for the round-3 playoff and fees verbs on demo data."""
 
-import json
 from pathlib import Path
 
 import pytest
 
 from seasonline.cli import run
+from tests.factories import cli_json as _verb
 
 
 @pytest.fixture()
@@ -15,15 +15,6 @@ def demo_db(tmp_path: Path) -> str:
         assert run(["--db", path, "--actor", "secretary",
                     "--role", "admin", verb]) == 0
     return path
-
-
-def _verb(capsys: pytest.CaptureFixture[str], db: str,
-          *args: str) -> dict:
-    capsys.readouterr()
-    code = run(["--db", db, "--actor", "secretary", "--role", "admin",
-                "--json", *args])
-    assert code == 0, args
-    return json.loads(capsys.readouterr().out)
 
 
 def test_fees_verbs_on_demo(demo_db: str,
