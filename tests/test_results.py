@@ -10,6 +10,7 @@ from tests.factories import (
     record_result,
     refused,
     register_approved,
+    table_for,
 )
 
 
@@ -21,9 +22,7 @@ def test_record_result_updates_fixture_and_table(repo: Repository, setup: dict,
     updated = repo.get("fixture", int(fixture["id"]))
     assert updated["status"] == "played"
     assert (updated["home_score"], updated["away_score"]) == (3, 1)
-    table = domain_standings.standings(
-        repo, int(setup["division"]["id"]), as_of="2026-09-06"
-    )
+    table = table_for(repo, setup)
     assert table[0]["team"] == "Alpha" and table[0]["points"] == 3
     assert table[0]["form"] == "W" and table[1]["form"] == "L"
 
@@ -55,9 +54,7 @@ def test_verify_dispute_void_replay(repo: Repository, setup: dict, fixture: dict
     replay = repo.get("fixture", int(fixture["id"]))
     assert replay["status"] == "scheduled"
     assert replay["home_score"] is None and replay["away_score"] is None
-    table = domain_standings.standings(
-        repo, int(setup["division"]["id"]), as_of="2026-09-06"
-    )
+    table = table_for(repo, setup)
     assert all(row["played"] == 0 for row in table)
 
 
@@ -72,9 +69,7 @@ def test_forfeit_uses_season_scores(repo: Repository, setup: dict, fixture: dict
     assert (result["home_score"], result["away_score"]) == (3, 0)
     assert result["status"] == "verified"
     assert repo.get("fixture", int(fixture["id"]))["status"] == "forfeited"
-    table = domain_standings.standings(
-        repo, int(setup["division"]["id"]), as_of="2026-09-06"
-    )
+    table = table_for(repo, setup)
     assert table[0]["team"] == "Alpha" and table[0]["points"] == 3
 
 
@@ -130,9 +125,7 @@ def test_disputed_result_still_counts_in_table_and_form(
     domain_results.dispute_result(
         repo, int(result["id"]), actor=ACTOR, at=AT, reason="away goal disputed"
     )
-    table = domain_standings.standings(
-        repo, int(setup["division"]["id"]), as_of="2026-09-06"
-    )
+    table = table_for(repo, setup)
     assert table[0]["team"] == "Alpha" and table[0]["points"] == 3
     assert table[0]["played"] == 1 and table[1]["played"] == 1
     form = domain_standings.team_form(

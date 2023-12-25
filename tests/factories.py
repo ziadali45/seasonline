@@ -528,3 +528,11 @@ def cli_json(capsys: Any, db: str, *args: str) -> Any:
     import json
 
     return json.loads(cli_ok(capsys, db, "--json", *args))
+
+
+def table_for(repo: Repository, setup: dict[str, Any],
+              as_of: str = "2026-09-06") -> list[dict[str, Any]]:
+    """Standings table for a setup division at an explicit date."""
+    from seasonline import domain_standings
+
+    return domain_standings.standings(repo, division_id(setup), as_of=as_of)

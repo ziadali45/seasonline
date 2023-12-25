@@ -78,3 +78,38 @@ def _table_counts(store: Store, present: set[str]) -> dict[str, int]:
              for spec in all_entities() if spec.table in present]
     return {str(row["entity"]): int(str(row["rows"]))
             for row in store.union_rows(parts)}
+
+
+def restore_proof(repo: Any, path: Path) -> dict[str, Any]:
+    """What restoring ``path`` over the live store would gain and lose.
+
+    The backup must pass every inspection leg; beyond that, the proof
+    compares row counts entity by entity and locates the backup's
+    audit head inside the live chain, so an operator can see whether
+    the backup is an ancestor of live history (a rollback) or a
+    divergent history (a different database entirely) before the
+    admin restore verb replaces anything.
+    """
+    report = inspect_backup(path)
+    live_counts = {spec.name: repo.count(spec.name) for spec in all_entities()}
+    deltas = {name: live_counts[name] - report["entities"].get(name, 0)
+              for name in live_counts}
+    head = report["audit_head"]
+    ancestor = bool(head) and repo.store.scalar_int(
+        "SELECT COUNT(*) FROM audit_log WHERE hash = ?", (head,)) > 0
+    live_ok, live_rows, live_head = repo.store.verify_audit_chain()
+    return {"path": str(path), "backup_ok": report["ok"],
+            "failed_legs": report["failed_legs"],
+            "schema_version": report["schema_version"],
+            "live_schema_version": repo.store.schema_version(),
+            "backup_audit_rows": report["audit_rows"],
+            "live_audit_rows": live_rows, "live_audit_ok": live_ok,
+            "backup_head_in_live_chain": ancestor,
+            "same_head": head == live_head,
+            "would_lose": {name: delta for name, delta in deltas.items()
+                           if delta > 0},
+            "would_gain": {name: -delta for name, delta in deltas.items()
+                           if delta < 0},
+            "rows_lost": sum(delta for delta in deltas.values() if delta > 0),
+            "rows_gained": sum(-delta for delta in deltas.values() if delta < 0),
+            "restore_safe": report["ok"] and ancestor}
