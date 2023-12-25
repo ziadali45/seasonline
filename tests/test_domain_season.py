@@ -68,16 +68,15 @@ def test_season_statuses_cover_every_phase() -> None:
 
 
 
-def _draft_season(repo: Repository) -> tuple[dict, dict]:
+def _draft_season(repo: Repository) -> tuple[dict, dict, int]:
     league = make_league(repo)
     season = make_season(repo, int(league["id"]), status="draft")
     division = make_division(repo, int(season["id"]), status="forming")
-    return season, division
+    return season, division, int(season["id"])
 
 
 def test_advance_walks_setup_to_fixtures_with_guards(repo: Repository) -> None:
-    season, division = _draft_season(repo)
-    season_id = int(season["id"])
+    _season, division, season_id = _draft_season(repo)
     opened = _advance(repo, season_id, "2026-07-01")
     assert opened["phase"] == "registration"
     with refused("season_phase_blocked", message="divisions_short_of_teams:1"):
@@ -91,8 +90,7 @@ def test_advance_walks_setup_to_fixtures_with_guards(repo: Repository) -> None:
 
 
 def test_advance_refuses_skip_regress_and_same(repo: Repository) -> None:
-    season, _division = _draft_season(repo)
-    season_id = int(season["id"])
+    _season, _division, season_id = _draft_season(repo)
     cases = [("season_phase_skip", "play"), ("season_phase_same", "setup")]
     for code, target in cases:
         with refused(code, RefusalError):
@@ -103,8 +101,7 @@ def test_advance_refuses_skip_regress_and_same(repo: Repository) -> None:
 
 
 def test_early_archive_and_terminal_refusal(repo: Repository) -> None:
-    season, _division = _draft_season(repo)
-    season_id = int(season["id"])
+    _season, _division, season_id = _draft_season(repo)
     archived = domain_season.archive_season(
         repo, season_id, as_of="2026-07-01", actor=ACTOR, at=AT,
         reason="league folded")
@@ -116,7 +113,7 @@ def test_early_archive_and_terminal_refusal(repo: Repository) -> None:
 def test_scheduling_refused_before_fixtures_phase(repo: Repository) -> None:
     from seasonline import domain_scheduling
 
-    season, division = _draft_season(repo)
+    season, division, _season_id = _draft_season(repo)
     alpha = make_team(repo, int(division["id"]), "Alpha")
     beta = make_team(repo, int(division["id"]), "Beta")
     conflicts = domain_scheduling.fixture_conflicts(
@@ -129,8 +126,7 @@ def test_scheduling_refused_before_fixtures_phase(repo: Repository) -> None:
 
 
 def test_timeline_records_phase_moves_with_actor(repo: Repository) -> None:
-    season, division = _draft_season(repo)
-    season_id = int(season["id"])
+    _season, division, season_id = _draft_season(repo)
     make_team(repo, int(division["id"]), "Alpha")
     make_team(repo, int(division["id"]), "Beta")
     _advance(repo, season_id, "2026-07-01")

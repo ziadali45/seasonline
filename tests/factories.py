@@ -197,6 +197,15 @@ def register_for(repo: Repository, player: dict[str, Any],
     return register_approved(repo, int(player["id"]), int(team["id"]), **kwargs)
 
 
+def make_registered_player(repo: Repository, name: str,
+                           team: dict[str, Any],
+                           **overrides: Any) -> dict[str, Any]:
+    """A player created and approved for ``team`` in one call."""
+    player = make_player(repo, name, **overrides)
+    register_for(repo, player, team)
+    return player
+
+
 def league_setup(
     repo: Repository, team_names: tuple[str, ...] = ("Alpha", "Beta")
 ) -> dict[str, Any]:

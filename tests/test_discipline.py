@@ -8,9 +8,9 @@ from tests.factories import (
     charge_case,
     league_setup,
     make_player,
+    make_registered_player,
     record_result,
     refused,
-    register_for,
     round_robin,
 )
 
@@ -121,8 +121,7 @@ def test_appeal_rejected_keeps_sanctions(repo: Repository) -> None:
 
 def test_card_totals_weighted(repo: Repository, setup: dict, fixture: dict, alpha: dict) -> None:
 
-    player = make_player(repo, "Hot Head")
-    register_for(repo, player, alpha)
+    player = make_registered_player(repo, "Hot Head", alpha)
     for event_type, minute in (("yellow-card", 10), ("yellow-card", 55),
                                ("red-card", 56)):
         from tests.factories import record_event
@@ -138,10 +137,8 @@ def test_card_totals_weighted(repo: Repository, setup: dict, fixture: dict, alph
 
 def test_refresh_suspensions_marks_served(repo: Repository, setup: dict, alpha: dict) -> None:
     from seasonline import domain_scheduling
-    from tests.factories import make_player
 
-    player = make_player(repo, "Hot Head")
-    register_for(repo, player, alpha)
+    player = make_registered_player(repo, "Hot Head", alpha)
     from tests.factories import make_suspension
 
     suspension = make_suspension(repo, player)

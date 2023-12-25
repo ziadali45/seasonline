@@ -19,8 +19,7 @@ def test_required_level_by_tier() -> None:
 
 
 def test_assign_respond_complete_fee_and_travel(repo: Repository, setup: dict,
-        fixture: dict) -> None:
-    official = make_official(repo)
+        fixture: dict, official: dict) -> None:
     assignment = assign_official(repo, fixture, official, fee_cents=6000,
                                  travel_km=20)
     assert assignment["status"] == "offered"
@@ -59,13 +58,13 @@ def test_qualification_and_affiliation_conflicts(repo: Repository, setup: dict,
         assign_official(repo, fixture, junior)
 
 
-def test_double_booking_and_role_taken(repo: Repository, setup4: dict) -> None:
+def test_double_booking_and_role_taken(repo: Repository, setup4: dict,
+                                       official: dict) -> None:
     first = make_fixture(repo, setup4)
     second = make_fixture(
         repo, setup4, home_team_id=int(setup4["teams"][2]["id"]),
         away_team_id=int(setup4["teams"][3]["id"]), pitch=2, kickoff_at="16:00",
     )
-    official = make_official(repo)
     assign_official(repo, first, official)
     conflicts = domain_officials.assignment_conflicts(
         repo, fixture_id=int(second["id"]), official_id=int(official["id"]),
@@ -80,12 +79,12 @@ def test_double_booking_and_role_taken(repo: Repository, setup4: dict) -> None:
     assert conflicts == ["referee already assigned on this fixture"]
 
 
-def test_decline_no_show_and_unassigned(repo: Repository, setup: dict, fixture: dict) -> None:
+def test_decline_no_show_and_unassigned(repo: Repository, setup: dict,
+                                       fixture: dict, official: dict) -> None:
     rows = domain_officials.unassigned_fixtures(
         repo, division_id=int(setup["division"]["id"]), as_of="2026-09-01"
     )
     assert [row["fixture_id"] for row in rows] == [fixture["id"]]
-    official = make_official(repo)
     assignment = assign_official(repo, fixture, official, fee_cents=6000)
     declined = domain_officials.respond_assignment(
         repo, int(assignment["id"]), accept=False, actor=ACTOR, at=AT,
@@ -101,12 +100,12 @@ def test_decline_no_show_and_unassigned(repo: Repository, setup: dict, fixture: 
     assert outcome["assignment"]["status"] == "no-show"
 
 
-def test_official_statement_exact_totals(repo: Repository, setup: dict) -> None:
+def test_official_statement_exact_totals(repo: Repository, setup: dict,
+                                         official: dict) -> None:
     first = make_fixture(repo, setup)
     second = make_fixture(
         repo, setup, round_number=2, scheduled_on="2026-09-12", pitch=2,
     )
-    official = make_official(repo)
     for fixture, fee, km in ((first, 6000, 20), (second, 6000, 10)):
         assignment = assign_official(repo, fixture, official, fee_cents=fee,
                                      travel_km=km)

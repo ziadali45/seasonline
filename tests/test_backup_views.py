@@ -1,0 +1,49 @@
+"""Backup inspection: read-only verification legs, tamper detection."""
+
+import hashlib
+from pathlib import Path
+
+from seasonline import backup_views, portability
+from seasonline.errors import InputError, StorageError
+from seasonline.repository import Repository
+from seasonline.store import Store
+from tests.factories import refused
+
+
+def _digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_inspect_clean_backup(repo: Repository, store: Store,
+                              tmp_path: Path, demo: dict) -> None:
+    backup = tmp_path / "clean.db"
+    portability.backup_database(store, backup)
+    before = _digest(backup)
+    report = backup_views.inspect_backup(backup)
+    assert report["ok"] is True and report["failed_legs"] == []
+    assert report["entities"]["team"] == 4 and report["rows"] > 40
+    assert report["audit_ok"] is True and report["integrity"] == ["ok"]
+    assert report["missing_tables"] == [] and report["mode"] == "0o600"
+    assert _digest(backup) == before  # verification never mutates evidence
+
+
+def test_inspect_tampered_audit_fails_one_leg(repo: Repository, store: Store,
+                                              tmp_path: Path,
+                                              demo: dict) -> None:
+    backup = tmp_path / "tampered.db"
+    portability.backup_database(store, backup)
+    with Store.open(backup) as tamper:
+        tamper.execute("UPDATE audit_log SET actor = 'mallory' WHERE id = 1")
+    report = backup_views.inspect_backup(backup)
+    assert report["ok"] is False
+    assert report["failed_legs"] == ["audit_chain"]
+    assert report["legs"]["integrity"] is True
+
+
+def test_inspect_missing_and_unreadable(tmp_path: Path) -> None:
+    with refused("backup_missing", InputError):
+        backup_views.inspect_backup(tmp_path / "nope.db")
+    junk = tmp_path / "junk.db"
+    junk.write_bytes(b"not a database at all")
+    with refused("backup_unreadable", StorageError):
+        backup_views.inspect_backup(junk)
