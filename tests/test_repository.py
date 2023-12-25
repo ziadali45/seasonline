@@ -3,8 +3,7 @@ from seasonline.repository import Repository
 from tests.factories import ACTOR, AT, league_setup, make_league, make_team, refused
 
 
-def test_create_get_list_round_trip(repo: Repository) -> None:
-    league = make_league(repo)
+def test_create_get_list_round_trip(repo: Repository, league: dict) -> None:
     assert league["status"] == "active"
     assert repo.get("league", int(league["id"]))["code"] == league["code"]
     assert repo.count("league") == 1
@@ -37,8 +36,7 @@ def test_unique_violation_is_typed(repo: Repository) -> None:
         make_league(repo, name="Other", code=first["code"])
 
 
-def test_transition_lifecycle_and_domain_managed(repo: Repository) -> None:
-    league = make_league(repo)
+def test_transition_lifecycle_and_domain_managed(repo: Repository, league: dict) -> None:
     updated = repo.transition("league", int(league["id"]), "suspended", actor=ACTOR, at=AT)
     assert updated["status"] == "suspended"
     with refused("transition_same"):
@@ -72,8 +70,7 @@ def test_get_many_batches(repo: Repository, setup3: dict) -> None:
     assert repo.get_many("team", []) == {}
 
 
-def test_mutations_are_audited(repo: Repository) -> None:
-    league = make_league(repo)
+def test_mutations_are_audited(repo: Repository, league: dict) -> None:
     repo.update("league", int(league["id"]), {"country": "Exampleland"}, actor=ACTOR, at=AT)
     rows = repo.store.query("SELECT action, actor FROM audit_log ORDER BY id")
     assert [(row["action"], row["actor"]) for row in rows] == [

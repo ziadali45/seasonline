@@ -22,6 +22,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from types import TracebackType
 from typing import Any
+from urllib.parse import quote
 
 from seasonline.errors import StorageError, require_actor
 from seasonline.specs import Entity, Field, all_entities
@@ -141,6 +142,21 @@ class Store:
                  exc: BaseException | None,
                  traceback: TracebackType | None) -> None:
         self.close()
+
+    @classmethod
+    def open_readonly(cls, path: Path | str) -> Store:
+        """Open an existing database without migrating or chmodding it.
+
+        Backup verification must never mutate the evidence it judges:
+        a read-only connection cannot apply migrations, checkpoint a
+        WAL into the file, or repair anything silently.
+        """
+        db_path = Path(path)
+        uri = "file:" + quote(str(db_path)) + "?mode=ro"
+        conn = sqlite3.connect(uri, uri=True, isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        return cls(conn, db_path)
 
     def close(self) -> None:
         if not self._closed:

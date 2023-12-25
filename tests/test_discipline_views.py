@@ -18,10 +18,10 @@ from tests.factories import (
     make_case,
     make_division,
     make_player,
+    make_registered_player,
     make_team,
     record_event,
     record_result,
-    register_for,
 )
 
 
@@ -37,8 +37,7 @@ def test_suspension_scope_counts_only_case_division(repo: Repository,
                                                     setup: dict,
                                                     alpha: dict,
                                                     beta: dict) -> None:
-    player = make_player(repo, "Scoped Player")
-    register_for(repo, player, alpha)
+    player = make_registered_player(repo, "Scoped Player", alpha)
     first = _fixture(repo, setup, division_id(setup),
                      int(alpha["id"]), int(beta["id"]), "2026-09-05", 1)
     record_result(repo, first, 1, 0)
@@ -145,8 +144,7 @@ def test_card_accumulation_preview_apply_idempotent(repo: Repository,
     from seasonline.errors import InputError
     from tests.factories import refused
 
-    player = make_player(repo, "Card Magnet")
-    register_for(repo, player, alpha)
+    player = make_registered_player(repo, "Card Magnet", alpha)
     season_id = int(setup["season"]["id"])
     for index, on in enumerate(
             ("2026-09-05", "2026-09-12", "2026-09-19", "2026-09-26")):

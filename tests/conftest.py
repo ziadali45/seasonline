@@ -15,7 +15,17 @@ os.environ.setdefault("SEASONLINE_LOG_LEVEL", "warning")
 from seasonline import seed
 from seasonline.repository import Repository
 from seasonline.store import Store
-from tests.factories import ACTOR, AT, league_setup, make_fixture, make_player
+from tests.factories import (
+    ACTOR,
+    AT,
+    league_setup,
+    make_fixture,
+    make_league,
+    make_official,
+    make_player,
+    played_division,
+    register_for,
+)
 
 
 @pytest.fixture()
@@ -81,3 +91,27 @@ def fixture(repo: Repository, setup: dict) -> dict:
 def demo(repo: Repository) -> dict:
     """The deterministic demo seed, applied once per test."""
     return seed.seed_demo(repo, actor=ACTOR, at=AT)
+
+
+@pytest.fixture()
+def alpha_registration(repo: Repository, player: dict, alpha: dict) -> dict:
+    """The default player approved for Alpha; ``player`` is the same row."""
+    return register_for(repo, player, alpha)
+
+
+@pytest.fixture()
+def league(repo: Repository) -> dict:
+    """One fresh league row for repository-level tests."""
+    return make_league(repo)
+
+
+@pytest.fixture()
+def official(repo: Repository) -> dict:
+    """The default active level-6 official (Ref One)."""
+    return make_official(repo)
+
+
+@pytest.fixture()
+def played(repo: Repository) -> dict:
+    """Four-team division with a completed round-robin (Alpha top)."""
+    return played_division(repo)

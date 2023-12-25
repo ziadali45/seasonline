@@ -189,7 +189,7 @@ def verify_backup(path: Path) -> dict[str, Any]:
     if not path.exists():
         raise InputError("backup_missing", f"no backup at {path}")
     try:
-        store = Store.open(path)
+        store = Store.open_readonly(path)
     except sqlite3.Error as exc:
         raise StorageError("backup_unreadable", f"backup cannot be opened: {exc}") from None
     with store:

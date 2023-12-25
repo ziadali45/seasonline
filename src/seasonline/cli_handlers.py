@@ -14,6 +14,7 @@ from typing import Any
 
 from seasonline import (
     analytics_operations,
+    backup_views,
     bundle_views,
     discipline_process,
     discipline_views,
@@ -194,6 +195,14 @@ def _bundle_dry_run(repo: Repository, a: dict[str, Any], actor: str, at: str) ->
     return outcome
 
 
+def _backup_verify(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
+    report = backup_views.inspect_backup(Path(a["path"]))
+    if not report["ok"]:
+        raise RefusalError("backup_invalid",
+            f"backup fails {report['failed_legs']}: {report}")
+    return report
+
+
 def _suspension_refresh(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
     completed = domain_discipline.refresh_suspensions(repo, as_of=a["as_of"], actor=actor, at=at)
     return {"completed": completed}
@@ -370,5 +379,6 @@ HANDLERS: dict[str, Handler] = {
     "bundle_manifest": _bundle_manifest,
     "bundle_page": bind("bundle_page", bundle_views.export_page),
     "bundle_dry_run": _bundle_dry_run,
+    "backup_verify": _backup_verify,
     "export": _export,
     "import": _import,}

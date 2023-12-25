@@ -7,7 +7,6 @@ from tests.factories import (
     assert_refusals,
     bracket_rows,
     make_bracket,
-    played_division,
     refused,
     seed_bracket,
     slot_winner,
@@ -23,8 +22,8 @@ def test_seed_order_fold() -> None:
                     InputError)
 
 
-def test_bracket_seeding_from_standings(repo: Repository) -> None:
-    setup = played_division(repo)
+def test_bracket_seeding_from_standings(repo: Repository, played: dict) -> None:
+    setup = played
     bracket = make_bracket(repo, setup)
     assert bracket["slots_total"] == 3
     assert len(seed_bracket(repo, bracket)) == 2
@@ -33,8 +32,8 @@ def test_bracket_seeding_from_standings(repo: Repository) -> None:
         ("Alpha", "Delta"), ("Beta", "Gamma")]
 
 
-def test_winner_advances_to_champion(repo: Repository) -> None:
-    setup = played_division(repo)
+def test_winner_advances_to_champion(repo: Repository, played: dict) -> None:
+    setup = played
     bracket = make_bracket(repo, setup)
     filled = seed_bracket(repo, bracket)
     alpha, beta = setup["teams"][0], setup["teams"][1]
@@ -48,8 +47,8 @@ def test_winner_advances_to_champion(repo: Repository) -> None:
     assert repo.get("playoff-bracket", int(bracket["id"]))["status"] == "complete"
 
 
-def test_slot_winner_refusals(repo: Repository) -> None:
-    setup = played_division(repo)
+def test_slot_winner_refusals(repo: Repository, played: dict) -> None:
+    setup = played
     bracket = make_bracket(repo, setup, name="Cup")
     filled = seed_bracket(repo, bracket)
     with refused("slot_winner"):

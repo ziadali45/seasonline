@@ -44,6 +44,8 @@ ADMIN_VERBS: tuple[Verb, ...] = (
           A("descending", "bool"))),
     S("bundle dry-run", "Dry-run a bundle import, rolled back",
       args=(req("path"),)),
+    D("backup-verify", "Verify a backup file read-only",
+      role="supervisor", args=(req("path"),)),
     D("audit verify", "Verify the audit hash chain"),
     D("audit list", "Recent audit rows", args=(A("limit", "int", default=50), A("actor_name"))),
     D("commands", "List every command leaf"),
