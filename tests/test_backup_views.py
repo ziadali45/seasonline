@@ -47,3 +47,20 @@ def test_inspect_missing_and_unreadable(tmp_path: Path) -> None:
     junk.write_bytes(b"not a database at all")
     with refused("backup_unreadable", StorageError):
         backup_views.inspect_backup(junk)
+
+
+def test_restore_proof_ancestor_and_loss(repo: Repository, store: Store,
+                                         tmp_path: Path, demo: dict) -> None:
+    backup = tmp_path / "ancestor.db"
+    portability.backup_database(store, backup)
+    proof = backup_views.restore_proof(repo, backup)
+    assert proof["backup_ok"] is True and proof["restore_safe"] is True
+    assert proof["same_head"] is True and proof["rows_lost"] == 0
+    repo.create("venue", {"name": "New Arena", "city": "Example City",
+                          "pitches": 1}, actor="sec",
+                at="2026-09-01T09:00:00Z")
+    later = backup_views.restore_proof(repo, backup)
+    assert later["backup_head_in_live_chain"] is True
+    assert later["same_head"] is False
+    assert later["would_lose"] == {"venue": 1} and later["rows_lost"] == 1
+    assert later["live_audit_rows"] == later["backup_audit_rows"] + 1

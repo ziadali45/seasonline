@@ -203,6 +203,15 @@ def _backup_verify(repo: Repository, a: dict[str, Any], actor: str, at: str) -> 
     return report
 
 
+def _backup_restore_proof(repo: Repository, a: dict[str, Any], actor: str,
+                          at: str) -> Any:
+    proof = backup_views.restore_proof(repo, Path(a["path"]))
+    if not proof["backup_ok"]:
+        raise RefusalError("backup_invalid",
+            f"backup fails {proof['failed_legs']}; restore would be unsafe")
+    return proof
+
+
 def _suspension_refresh(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
     completed = domain_discipline.refresh_suspensions(repo, as_of=a["as_of"], actor=actor, at=at)
     return {"completed": completed}
@@ -380,5 +389,6 @@ HANDLERS: dict[str, Handler] = {
     "bundle_page": bind("bundle_page", bundle_views.export_page),
     "bundle_dry_run": _bundle_dry_run,
     "backup_verify": _backup_verify,
+    "backup_restore_proof": _backup_restore_proof,
     "export": _export,
     "import": _import,}
