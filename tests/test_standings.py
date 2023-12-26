@@ -71,19 +71,18 @@ def test_season_outcomes_provisional_then_complete() -> None:
     from seasonline import domain_results, domain_standings
     from seasonline.repository import Repository
     from seasonline.store import Store
-    from tests.factories import ACTOR, AT, league_setup, round_robin
+    from tests.factories import ACTOR, AT, division_id, league_setup, round_robin
 
-    store = Store.open(":memory:")
-    try:
+    with Store.open(":memory:") as store:
         repo = Repository(store)
         setup = league_setup(repo, ("Alpha", "Beta", "Gamma", "Delta"))
         repo.update(
-            "division", int(setup["division"]["id"]),
+            "division", division_id(setup),
             {"promotion_places": 1, "relegation_places": 1}, actor=ACTOR, at=AT,
         )
         fixtures = round_robin(repo, setup)
         outcomes = domain_standings.season_outcomes(
-            repo, int(setup["division"]["id"]), as_of="2026-09-01"
+            repo, division_id(setup), as_of="2026-09-01"
         )
         assert outcomes["complete"] is False
         assert outcomes["champion"] is None
@@ -98,43 +97,42 @@ def test_season_outcomes_provisional_then_complete() -> None:
                 recorded_on=str(calendar_fixture["scheduled_on"]), actor=ACTOR, at=AT,
             )
         outcomes = domain_standings.season_outcomes(
-            repo, int(setup["division"]["id"]), as_of="2026-10-01"
+            repo, division_id(setup), as_of="2026-10-01"
         )
         assert outcomes["complete"] is True
         assert outcomes["champion"] == "Alpha"
         assert outcomes["promoted"] == ["Alpha"]
         assert outcomes["relegated"] == ["Delta"]
         assert outcomes["fixtures_played"] == 6
-    finally:
-        store.close()
 
 
 def test_counted_results_excludes_void_and_future(repo, setup, fixture) -> None:
     from seasonline import domain_results, domain_standings
-    from tests.factories import ACTOR, AT, record_result
+    from tests.factories import ACTOR, AT, division_id, record_result
 
-    division_id = int(setup["division"]["id"])
-    assert domain_standings.counted_results(repo, division_id, as_of="2026-09-04") == []
+    division = division_id(setup)
+    assert domain_standings.counted_results(repo, division, as_of="2026-09-04") == []
     result = record_result(repo, fixture, 2, 1)
-    rows = domain_standings.counted_results(repo, division_id, as_of="2026-09-05")
+    rows = domain_standings.counted_results(repo, division, as_of="2026-09-05")
     assert [(row["fixture_id"], row["result_status"], row["fixture_status"])
             for row in rows] == [(fixture["id"], "recorded", "played")]
     assert domain_standings.result_tuples(rows) == [
         (int(fixture["home_team_id"]), int(fixture["away_team_id"]), 2, 1)]
     domain_results.dispute_result(repo, int(result["id"]), actor=ACTOR, at=AT,
                                   reason="score queried by away captain")
-    disputed = domain_standings.counted_results(repo, division_id, as_of="2026-09-05")
+    disputed = domain_standings.counted_results(repo, division, as_of="2026-09-05")
     assert [row["result_status"] for row in disputed] == ["disputed"]
     domain_results.void_result(repo, int(result["id"]), actor=ACTOR, at=AT,
                                reason="fixture was a friendly, not league")
-    assert domain_standings.counted_results(repo, division_id, as_of="2026-09-05") == []
+    assert domain_standings.counted_results(repo, division, as_of="2026-09-05") == []
 
 
 def test_scoring_of_and_table_cell_refusals(repo, setup) -> None:
     from seasonline import domain_standings
+    from tests.factories import division_id
 
     division, season = domain_standings.division_season(
-        repo, int(setup["division"]["id"]))
+        repo, division_id(setup))
     assert division["name"] == "Premier" and season["name"] == "2026-27"
     assert domain_standings.scoring_of(season) == Scoring(win=3, draw=1, loss=0)
     assert domain_standings.table_cell({"points": 7}, "points") == 7

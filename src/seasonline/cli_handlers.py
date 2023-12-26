@@ -14,6 +14,7 @@ from typing import Any
 
 from seasonline import (
     analytics_operations,
+    audit_views,
     backup_views,
     bundle_views,
     discipline_process,
@@ -390,5 +391,6 @@ HANDLERS: dict[str, Handler] = {
     "bundle_dry_run": _bundle_dry_run,
     "backup_verify": _backup_verify,
     "backup_restore_proof": _backup_restore_proof,
+    "audit_trail": bind("audit_trail", audit_views.audit_trail),
     "export": _export,
     "import": _import,}
