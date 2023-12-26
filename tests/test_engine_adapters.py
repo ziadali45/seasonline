@@ -5,7 +5,12 @@ from __future__ import annotations
 from seasonline import domain_payments, engine_adapters
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, refused
+from tests.factories import ACTOR, AT, assert_refusals, refused
+
+
+def _aggregate(repo: Repository, team_a: str = "Alpha",
+               team_b: str = "Beta", **scores: int) -> dict:
+    return engine_adapters.bracket_aggregate(repo, team_a, team_b, **scores)
 
 
 def _team(projection: dict, name: str) -> dict:
@@ -86,12 +91,12 @@ def test_division_projection_zone_verdicts_when_zones_defined(
 
 
 def test_division_projection_refusals(repo: Repository, demo: dict) -> None:
-    with refused("proj_top_n_range", InputError):
-        engine_adapters.division_projection(repo, 1, as_of="2026-09-30",
-                                            top_n=5)
-    with refused("date_format", InputError):
-        engine_adapters.division_projection(repo, 1, as_of="30/09/2026",
-                                            top_n=1)
+    assert_refusals([
+        ("proj_top_n_range", lambda: engine_adapters.division_projection(
+            repo, 1, as_of="2026-09-30", top_n=5)),
+        ("date_format", lambda: engine_adapters.division_projection(
+            repo, 1, as_of="30/09/2026", top_n=1)),
+    ], InputError)
     empty = repo.create("division", {"season_id": demo["season_id"],
                                      "name": "Empty Division", "tier": 2}, actor=ACTOR, at=AT)
     with refused("projection_no_teams"):
@@ -135,35 +140,30 @@ def test_case_tariff_refusals(repo: Repository) -> None:
 
 
 def test_bracket_aggregate_away_goals_and_ladder(repo: Repository) -> None:
-    away = engine_adapters.bracket_aggregate(
-        repo, "Alpha", "Beta", first_leg_a_goals=1, first_leg_b_goals=0,
+    away = _aggregate(repo, first_leg_a_goals=1, first_leg_b_goals=0,
         second_leg_a_goals=1, second_leg_b_goals=2)
     assert (away["winner"], away["decided_by"]) == ("Alpha", "away_goals")
     assert (away["team_a_goals"], away["team_b_goals"]) == (2, 2)
     assert (away["away_goals_a"], away["away_goals_b"]) == (1, 0)
     assert away["comeback"] is None
-    extra = engine_adapters.bracket_aggregate(
-        repo, "Alpha", "Beta", first_leg_a_goals=1, first_leg_b_goals=0,
+    extra = _aggregate(repo, first_leg_a_goals=1, first_leg_b_goals=0,
         second_leg_a_goals=0, second_leg_b_goals=1,
         extra_time_a_goals=1, extra_time_b_goals=1)
     assert extra["winner"] == "Alpha"
     assert extra["decided_by"] == "away_goals_after_extra_time"
-    shootout = engine_adapters.bracket_aggregate(
-        repo, "Alpha", "Beta", first_leg_a_goals=0, first_leg_b_goals=0,
+    shootout = _aggregate(repo, first_leg_a_goals=0, first_leg_b_goals=0,
         second_leg_a_goals=0, second_leg_b_goals=0,
         extra_time_a_goals=0, extra_time_b_goals=0,
         penalties_a_goals=4, penalties_b_goals=2)
     assert (shootout["winner"], shootout["decided_by"]) == ("Alpha",
                                                             "penalties")
-    single = engine_adapters.bracket_aggregate(
-        repo, "Alpha", "Beta", first_leg_a_goals=2, first_leg_b_goals=2)
+    single = _aggregate(repo, first_leg_a_goals=2, first_leg_b_goals=2)
     assert single["winner"] is None
     assert single["next_step"] == "extra_time"
 
 
 def test_bracket_aggregate_comeback_table(repo: Repository) -> None:
-    verdict = engine_adapters.bracket_aggregate(
-        repo, "Alpha", "Beta", first_leg_a_goals=0, first_leg_b_goals=2)
+    verdict = _aggregate(repo, first_leg_a_goals=0, first_leg_b_goals=2)
     comeback = verdict["comeback"]
     assert comeback["team"] == "Alpha"
     assert comeback["aggregate_deficit"] == 2
@@ -181,21 +181,17 @@ def test_bracket_aggregate_comeback_table(repo: Repository) -> None:
 
 def test_bracket_aggregate_refusals(repo: Repository) -> None:
     with refused("second_leg_pair", InputError):
-        engine_adapters.bracket_aggregate(
-            repo, "Alpha", "Beta", first_leg_a_goals=1, first_leg_b_goals=0,
+        _aggregate(repo, first_leg_a_goals=1, first_leg_b_goals=0,
             second_leg_a_goals=1)
     with refused("extra_time_pair", InputError):
-        engine_adapters.bracket_aggregate(
-            repo, "Alpha", "Beta", first_leg_a_goals=0, first_leg_b_goals=0,
+        _aggregate(repo, first_leg_a_goals=0, first_leg_b_goals=0,
             extra_time_b_goals=1)
     with refused("tiebreak_not_needed", InputError):
-        engine_adapters.bracket_aggregate(
-            repo, "Alpha", "Beta", first_leg_a_goals=3, first_leg_b_goals=0,
+        _aggregate(repo, first_leg_a_goals=3, first_leg_b_goals=0,
             penalties_a_goals=4, penalties_b_goals=2)
     with refused("tie_same_team", InputError):
-        engine_adapters.bracket_aggregate(
-            repo, "Alpha", "Alpha", first_leg_a_goals=1,
-            first_leg_b_goals=1)
+        _aggregate(repo, "Alpha", "Alpha", first_leg_a_goals=1,
+                   first_leg_b_goals=1)
 
 
 def test_invoice_instalment_plan_on_demo(repo: Repository, demo: dict) -> None:
@@ -224,12 +220,12 @@ def test_invoice_instalment_plan_refusals(repo: Repository, demo: dict) -> None:
     with refused("not_found"):
         engine_adapters.invoice_instalment_plan(repo, 999, count=2,
                                                 first_due="2026-09-15")
-    with refused("plan_count", InputError):
-        engine_adapters.invoice_instalment_plan(repo, 1, count=0,
-                                                first_due="2026-09-15")
-    with refused("date_format", InputError):
-        engine_adapters.invoice_instalment_plan(repo, 1, count=2,
-                                                first_due="15/09/2026")
+    assert_refusals([
+        ("plan_count", lambda: engine_adapters.invoice_instalment_plan(
+            repo, 1, count=0, first_due="2026-09-15")),
+        ("date_format", lambda: engine_adapters.invoice_instalment_plan(
+            repo, 1, count=2, first_due="15/09/2026")),
+    ], InputError)
     domain_payments.void_invoice(repo, 2, actor=ACTOR, at=AT,
                                  reason="issued in error")
     with refused("invoice_not_open"):
