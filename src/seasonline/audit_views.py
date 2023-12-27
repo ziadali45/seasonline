@@ -50,3 +50,54 @@ def audit_trail(repo: Repository, *, actor_name: str | None = None,
                            and not report["reversals"]
                            and not report["bursts"])
     return report
+
+
+def audit_segment(repo: Repository, *, from_id: int, to_id: int) -> dict[str, Any]:
+    """Verify one contiguous segment of the audit chain, link by link.
+
+    The segment anchors on the hash of the row before ``from_id``
+    (genesis at the start of the log), recomputes every digest with
+    the store's one recipe, and names missing ids inside the range.
+    A segment can prove its own links; only ``audit verify`` over the
+    whole log proves nothing before the segment was removed.
+    """
+    import json
+    from collections import Counter
+
+    from seasonline.store import GENESIS_HASH, Store
+
+    refuse_input_if(from_id < 1, "audit_segment_range",
+                    f"from_id {from_id} below one")
+    refuse_input_if(to_id < from_id, "audit_segment_range",
+                    f"to_id {to_id} before from_id {from_id}")
+    anchor = repo.store.query_one(
+        "SELECT hash FROM audit_log WHERE id < ? ORDER BY id DESC LIMIT 1",
+        (from_id,))
+    prev = str(anchor["hash"]) if anchor else GENESIS_HASH
+    rows = repo.store.query(
+        "SELECT * FROM audit_log WHERE id BETWEEN ? AND ? ORDER BY id",
+        (from_id, to_id))
+    present = {int(row["id"]) for row in rows}
+    missing = [row_id for row_id in range(from_id, to_id + 1)
+               if row_id not in present]
+    broken: list[dict[str, Any]] = []
+    for row in rows:
+        expected = Store.audit_digest(
+            at=str(row["at"]), actor=str(row["actor"]),
+            action=str(row["action"]), entity=str(row["entity"]),
+            entity_id=row["entity_id"],
+            detail=json.loads(str(row["detail"])), prev=prev)
+        if row["prev_hash"] != prev or expected != row["hash"]:
+            broken.append({"audit_id": int(row["id"]),
+                           "prev_matches": row["prev_hash"] == prev,
+                           "digest_matches": expected == row["hash"]})
+        prev = str(row["hash"])
+    return {"from_id": from_id, "to_id": to_id, "rows": len(rows),
+            "missing_ids": missing, "broken": broken,
+            "ok": not missing and not broken,
+            "anchor_hash": str(anchor["hash"]) if anchor else GENESIS_HASH,
+            "head_hash": prev if rows else None,
+            "actors": dict(sorted(Counter(
+                str(row["actor"]) for row in rows).items())),
+            "actions": dict(sorted(Counter(
+                str(row["action"]) for row in rows).items()))}

@@ -55,6 +55,8 @@ ADMIN_VERBS: tuple[Verb, ...] = (
           A("burst_window_minutes", "int", default=60),
           A("day_start", default="07:00"),
           A("day_end", default="19:00"))),
+    D("audit segment", "Verify one audit chain segment",
+      args=(req("from_id", "int"), req("to_id", "int"))),
     D("audit verify", "Verify the audit hash chain"),
     D("audit list", "Recent audit rows", args=(A("limit", "int", default=50), A("actor_name"))),
     D("commands", "List every command leaf"),

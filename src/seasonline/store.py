@@ -279,18 +279,25 @@ class Store:
         return self.query(sql, params)
 
     # -- audit ----------------------------------------------------------
+    @staticmethod
+    def audit_digest(*, at: str, actor: str, action: str, entity: str,
+                     entity_id: int | None, detail: Any, prev: str) -> str:
+        """The one digest recipe every audit row is chained with."""
+        payload = json.dumps(
+            {"at": at, "actor": actor, "action": action, "entity": entity,
+             "entity_id": entity_id, "detail": detail, "prev": prev},
+            sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
     def audit(self, *, actor: str, action: str, entity: str,
               entity_id: int | None, detail: dict[str, Any], at: str) -> str:
         """Append one hash-chained audit row; returns the new head hash."""
         actor = require_actor(actor)
         last = self.query_one("SELECT hash FROM audit_log ORDER BY id DESC LIMIT 1")
         prev = str(last["hash"]) if last else GENESIS_HASH
-        payload = json.dumps(
-            {"at": at, "actor": actor, "action": action, "entity": entity,
-             "entity_id": entity_id, "detail": detail, "prev": prev},
-            sort_keys=True, separators=(",", ":"),
-        )
-        digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+        digest = self.audit_digest(at=at, actor=actor, action=action,
+                                   entity=entity, entity_id=entity_id,
+                                   detail=detail, prev=prev)
         self.execute(
             "INSERT INTO audit_log(at, actor, action, entity, entity_id, detail,"
             " prev_hash, hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -306,13 +313,11 @@ class Store:
         for audit_row in rows:
             if audit_row["prev_hash"] != prev:
                 return False, int(audit_row["id"]), prev
-            payload = json.dumps(
-                {"at": audit_row["at"], "actor": audit_row["actor"], "action": audit_row["action"],
-                 "entity": audit_row["entity"], "entity_id": audit_row["entity_id"],
-                 "detail": json.loads(audit_row["detail"]), "prev": prev},
-                sort_keys=True, separators=(",", ":"),
-            )
-            digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+            digest = self.audit_digest(
+                at=str(audit_row["at"]), actor=str(audit_row["actor"]),
+                action=str(audit_row["action"]), entity=str(audit_row["entity"]),
+                entity_id=audit_row["entity_id"],
+                detail=json.loads(str(audit_row["detail"])), prev=prev)
             if digest != audit_row["hash"]:
                 return False, int(audit_row["id"]), prev
             prev = digest
