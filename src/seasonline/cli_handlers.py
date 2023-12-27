@@ -213,6 +213,16 @@ def _backup_restore_proof(repo: Repository, a: dict[str, Any], actor: str,
     return proof
 
 
+def _audit_segment(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
+    segment = audit_views.audit_segment(repo, from_id=a["from_id"],
+                                        to_id=a["to_id"])
+    if not segment["ok"]:
+        raise RefusalError("audit_segment_broken",
+            f"segment {a['from_id']}..{a['to_id']} missing "
+            f"{segment['missing_ids']} broken {segment['broken']}")
+    return segment
+
+
 def _suspension_refresh(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
     completed = domain_discipline.refresh_suspensions(repo, as_of=a["as_of"], actor=actor, at=at)
     return {"completed": completed}
@@ -392,5 +402,6 @@ HANDLERS: dict[str, Handler] = {
     "backup_verify": _backup_verify,
     "backup_restore_proof": _backup_restore_proof,
     "audit_trail": bind("audit_trail", audit_views.audit_trail),
+    "audit_segment": _audit_segment,
     "export": _export,
     "import": _import,}

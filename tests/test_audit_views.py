@@ -32,3 +32,28 @@ def test_trail_refuses_bad_parameters(repo: Repository, demo: dict) -> None:
         audit_views.audit_trail(repo, burst_window_minutes=0)
     with refused("audit_window", InputError):
         audit_views.audit_trail(repo, reversal_window_minutes=-1)
+
+
+def test_segment_verifies_anchor_and_links(repo: Repository, demo: dict) -> None:
+    total = repo.store.scalar_int("SELECT COUNT(*) FROM audit_log")
+    whole = audit_views.audit_segment(repo, from_id=1, to_id=total)
+    assert whole["ok"] is True and whole["rows"] == total
+    middle = audit_views.audit_segment(repo, from_id=5, to_id=12)
+    assert middle["ok"] is True and middle["rows"] == 8
+    assert middle["actors"] == {ACTOR: 8}
+    beyond = audit_views.audit_segment(repo, from_id=total, to_id=total + 2)
+    assert beyond["ok"] is False
+    assert beyond["missing_ids"] == [total + 1, total + 2]
+
+
+def test_segment_refuses_bad_range_and_tamper(repo: Repository,
+                                              demo: dict) -> None:
+    with refused("audit_segment_range", InputError):
+        audit_views.audit_segment(repo, from_id=0, to_id=3)
+    with refused("audit_segment_range", InputError):
+        audit_views.audit_segment(repo, from_id=9, to_id=3)
+    repo.store.execute("UPDATE audit_log SET actor = 'mallory' WHERE id = 7")
+    segment = audit_views.audit_segment(repo, from_id=5, to_id=12)
+    assert segment["ok"] is False
+    assert segment["broken"][0]["audit_id"] == 7
+    assert segment["broken"][0]["digest_matches"] is False
