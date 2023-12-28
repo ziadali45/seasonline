@@ -13,6 +13,7 @@ from tests.factories import (
     division_id,
     make_player,
     make_suspension,
+    offer_waitlist,
     refused,
     register_for,
     set_division_fields,
@@ -104,7 +105,6 @@ def test_registration_window_counts_live_rows(repo: Repository, setup: dict,
 
 def test_waitlist_order_and_offer_cannot_skip_queue(repo: Repository,
                                                     setup: dict) -> None:
-    from seasonline import domain_operations
 
     def join(name: str, joined_on: str) -> dict:
         return repo.create("waitlist-entry", {
@@ -123,10 +123,8 @@ def test_waitlist_order_and_offer_cannot_skip_queue(repo: Repository,
     assert (view["next_to_offer"], view["active_teams"],
             view["places_free"]) == (first["id"], 2, 2)
     with refused("waitlist_out_of_order", message="First Town joined earlier"):
-        domain_operations.offer_waitlist_place(
-            repo, int(second["id"]), offered_on="2026-08-20", actor=ACTOR, at=AT)
-    domain_operations.offer_waitlist_place(
-        repo, int(first["id"]), offered_on="2026-08-20", actor=ACTOR, at=AT,
+        offer_waitlist(repo, second, "2026-08-20",)
+    offer_waitlist(repo, first, "2026-08-20",
         offer_days=7)
     after = eligibility_audit.division_waitlist_order(
         repo, division_id(setup), as_of="2026-08-28")

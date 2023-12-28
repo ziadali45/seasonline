@@ -403,5 +403,6 @@ HANDLERS: dict[str, Handler] = {
     "backup_restore_proof": _backup_restore_proof,
     "audit_trail": bind("audit_trail", audit_views.audit_trail),
     "audit_segment": _audit_segment,
+    "audit_entity": bind("audit_entity", audit_views.audit_entity),
     "export": _export,
     "import": _import,}

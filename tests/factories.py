@@ -536,3 +536,13 @@ def table_for(repo: Repository, setup: dict[str, Any],
     from seasonline import domain_standings
 
     return domain_standings.standings(repo, division_id(setup), as_of=as_of)
+
+
+def offer_waitlist(repo: Repository, entry: dict[str, Any], offered_on: str,
+                   **kwargs: Any) -> dict[str, Any]:
+    """Offer a waitlist entry its place as the secretary actor."""
+    from seasonline import domain_operations
+
+    return domain_operations.offer_waitlist_place(
+        repo, int(entry["id"]), offered_on=offered_on, actor=ACTOR, at=AT,
+        **kwargs)

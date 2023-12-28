@@ -5,6 +5,7 @@ from tests.factories import (
     ACTOR,
     AT,
     league_setup,
+    offer_waitlist,
     refused,
 )
 
@@ -89,8 +90,7 @@ def _waitlist(repo: Repository, setup: dict, name: str = "Newtown") -> dict:
 
 def test_waitlist_offer_accept_creates_forming_team(repo: Repository, setup: dict) -> None:
     entry = _waitlist(repo, setup)
-    offered = domain_operations.offer_waitlist_place(
-        repo, int(entry["id"]), offered_on="2026-08-10", actor=ACTOR, at=AT,
+    offered = offer_waitlist(repo, entry, "2026-08-10",
         offer_days=7, division_capacity=4,
     )
     assert offered["status"] == "offered"
@@ -105,8 +105,7 @@ def test_waitlist_offer_accept_creates_forming_team(repo: Repository, setup: dic
 
 def test_waitlist_offer_expiry_is_recorded(repo: Repository, setup: dict) -> None:
     entry = _waitlist(repo, setup)
-    domain_operations.offer_waitlist_place(
-        repo, int(entry["id"]), offered_on="2026-08-10", actor=ACTOR, at=AT,
+    offer_waitlist(repo, entry, "2026-08-10",
         offer_days=7,
     )
     with refused("offer_expired"):
@@ -120,7 +119,4 @@ def test_waitlist_division_full_refused(repo: Repository) -> None:
     setup = league_setup(repo)  # two active teams
     entry = _waitlist(repo, setup)
     with refused("division_full"):
-        domain_operations.offer_waitlist_place(
-            repo, int(entry["id"]), offered_on="2026-08-10", actor=ACTOR,
-            at=AT, division_capacity=2,
-        )
+        offer_waitlist(repo, entry, "2026-08-10", division_capacity=2)
