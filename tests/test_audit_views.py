@@ -57,3 +57,22 @@ def test_segment_refuses_bad_range_and_tamper(repo: Repository,
     assert segment["ok"] is False
     assert segment["broken"][0]["audit_id"] == 7
     assert segment["broken"][0]["digest_matches"] is False
+
+
+def test_entity_history_replays_status(repo: Repository, demo: dict) -> None:
+    history = audit_views.audit_entity(repo, entity="team", entity_id=1)
+    assert history["exists"] is True
+    assert history["current_status"] == "active"
+    assert history["entry_count"] >= 1
+    assert history["entries"][0]["action"] == "create"
+    assert history["continuous"] is True
+    assert history["actors"] == [ACTOR]
+    ghost = audit_views.audit_entity(repo, entity="team", entity_id=999)
+    assert ghost["exists"] is False and ghost["entries"] == []
+
+
+def test_entity_history_refuses_unknown(repo: Repository, demo: dict) -> None:
+    with refused("audit_entity_unknown", InputError):
+        audit_views.audit_entity(repo, entity="spaceship", entity_id=1)
+    with refused("audit_entity_id", InputError):
+        audit_views.audit_entity(repo, entity="team", entity_id=0)

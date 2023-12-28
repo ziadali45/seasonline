@@ -101,3 +101,43 @@ def audit_segment(repo: Repository, *, from_id: int, to_id: int) -> dict[str, An
                 str(row["actor"]) for row in rows).items())),
             "actions": dict(sorted(Counter(
                 str(row["action"]) for row in rows).items()))}
+
+
+def audit_entity(repo: Repository, *, entity: str,
+                 entity_id: int) -> dict[str, Any]:
+    """One row's audited history with status continuity judged.
+
+    Entries replay create/transition detail in log order; a transition
+    whose recorded origin disagrees with the previous entry's outcome
+    is flagged discontinuous, which is how a hand-edited status shows
+    up even when the hash chain itself was recomputed.  An entity with
+    no audit rows is an empty history, not a refusal -- the current
+    row (when it exists) is reported beside it either way.
+    """
+    from seasonline.audit_analytics import entity_history
+    from seasonline.specs import all_entities
+
+    refuse_input_if(entity not in {spec.name for spec in all_entities()},
+                    "audit_entity_unknown", f"unknown entity: {entity}")
+    refuse_input_if(entity_id < 1, "audit_entity_id",
+                    f"entity_id {entity_id} below one")
+    rows = repo.store.query(
+        "SELECT id, at, actor, action, entity, entity_id, detail,"
+        " prev_hash, hash FROM audit_log"
+        " WHERE entity = ? AND entity_id = ? ORDER BY id",
+        (entity, entity_id))
+    entries = entity_history(rows, entity, entity_id)
+    current = repo.find(entity, entity_id)
+    return {"entity": entity, "entity_id": entity_id,
+            "exists": current is not None,
+            "current_status": current["status"] if current else None,
+            "entries": [{"audit_id": entry.audit_id, "at": entry.at,
+                         "action": entry.action,
+                         "status_before": entry.status_before,
+                         "status_after": entry.status_after,
+                         "reason": entry.reason,
+                         "continuous": entry.continuous}
+                        for entry in entries],
+            "entry_count": len(entries),
+            "continuous": all(entry.continuous for entry in entries),
+            "actors": sorted({str(row["actor"]) for row in rows})}
