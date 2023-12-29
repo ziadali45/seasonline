@@ -10,7 +10,7 @@ use the season's configured forfeit score, never an operator-typed one.
 from __future__ import annotations
 
 from seasonline import domain_season
-from seasonline.errors import InputError, RefusalError, require_status
+from seasonline.errors import InputError, RefusalError
 from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
@@ -87,15 +87,15 @@ def record_event(
 
 @atomic("verify_result")
 def verify_result(repo: Repository, result_id: int, *, actor: str, at: str) -> Row:
-    result = repo.get("result", result_id)
-    require_status(result, ("recorded", "disputed"), "result_not_verifiable", "result")
+    repo.row_in_status("result", result_id, ("recorded", "disputed"),
+                       "result_not_verifiable")
     return repo.domain_transition("result", result_id, "verified", actor, at)
 
 
 @atomic("dispute_result", reason=True)
 def dispute_result(repo: Repository, result_id: int, *, actor: str, at: str, reason: str) -> Row:
-    result = repo.get("result", result_id)
-    require_status(result, ("recorded", "verified"), "result_not_disputable", "result")
+    repo.row_in_status("result", result_id, ("recorded", "verified"),
+                       "result_not_disputable")
     return repo.domain_transition("result", result_id, "disputed", actor, at, reason=reason)
 
 

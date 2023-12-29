@@ -91,6 +91,13 @@ class Repository:
         division, season = self.division_and_season(int(team["division_id"]))
         return team, division, season
 
+    def row_in_status(self, entity_name: str, row_id: int,
+                      allowed: tuple[str, ...], code: str) -> Row:
+        """Fetch a row and refuse unless its status allows the verb."""
+        row = self.get(entity_name, row_id)
+        require_status(row, allowed, code, entity_name)
+        return row
+
     def fixture_in_status(self, fixture_id: int, allowed: tuple[str, ...],
                           code: str) -> Row:
         """Fetch a fixture and refuse unless its status allows the verb."""

@@ -48,6 +48,7 @@ from seasonline import (
     fees_refunds,
     fees_rollup,
     fees_waterfall,
+    integrity_proofs,
     playoff_awards,
     playoff_eligibility,
     playoff_scheduling,
@@ -221,6 +222,14 @@ def _audit_segment(repo: Repository, a: dict[str, Any], actor: str, at: str) -> 
             f"segment {a['from_id']}..{a['to_id']} missing "
             f"{segment['missing_ids']} broken {segment['broken']}")
     return segment
+
+
+def _integrity_proof(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
+    proof = integrity_proofs.check_proof(repo, check=a.get("check"))
+    if not proof["clean"]:
+        raise RefusalError("integrity_violations",
+            f"{proof['violations']} violation(s) in {proof['failing']}")
+    return proof
 
 
 def _suspension_refresh(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
@@ -404,5 +413,6 @@ HANDLERS: dict[str, Handler] = {
     "audit_trail": bind("audit_trail", audit_views.audit_trail),
     "audit_segment": _audit_segment,
     "audit_entity": bind("audit_entity", audit_views.audit_entity),
+    "integrity_proof": _integrity_proof,
     "export": _export,
     "import": _import,}
