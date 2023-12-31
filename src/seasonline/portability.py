@@ -27,16 +27,18 @@ from seasonline.store import Store
 BUNDLE_FORMAT = "seasonline-bundle/1"
 
 
+def all_tables(repo: Repository) -> dict[str, list[dict[str, Any]]]:
+    """Every spec table's rows in id order: the one catalogue scan."""
+    return {spec.name: repo.store.query(
+        f'SELECT * FROM "{spec.table}" ORDER BY id')
+        for spec in all_entities()}
+
+
 def export_bundle(repo: Repository, *, exported_at: str) -> dict[str, Any]:
-    tables: dict[str, list[dict[str, Any]]] = {}
-    for spec in all_entities():
-        tables[spec.name] = repo.store.query(
-            f'SELECT * FROM "{spec.table}" ORDER BY id'
-        )
     return { "format": BUNDLE_FORMAT,
         "exported_at": exported_at,
         "schema_version": repo.store.schema_version(),
-        "tables": tables,}
+        "tables": all_tables(repo),}
 
 
 def bundle_digest(bundle: dict[str, Any]) -> str:

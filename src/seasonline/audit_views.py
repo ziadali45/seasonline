@@ -74,14 +74,14 @@ def audit_segment(repo: Repository, *, from_id: int, to_id: int) -> dict[str, An
         "SELECT hash FROM audit_log WHERE id < ? ORDER BY id DESC LIMIT 1",
         (from_id,))
     prev = str(anchor["hash"]) if anchor else GENESIS_HASH
-    rows = repo.store.query(
+    segment_rows = repo.store.query(
         "SELECT * FROM audit_log WHERE id BETWEEN ? AND ? ORDER BY id",
         (from_id, to_id))
-    present = {int(row["id"]) for row in rows}
+    present = {int(row["id"]) for row in segment_rows}
     missing = [row_id for row_id in range(from_id, to_id + 1)
                if row_id not in present]
     broken: list[dict[str, Any]] = []
-    for row in rows:
+    for row in segment_rows:
         expected = Store.audit_digest(
             at=str(row["at"]), actor=str(row["actor"]),
             action=str(row["action"]), entity=str(row["entity"]),
@@ -92,15 +92,15 @@ def audit_segment(repo: Repository, *, from_id: int, to_id: int) -> dict[str, An
                            "prev_matches": row["prev_hash"] == prev,
                            "digest_matches": expected == row["hash"]})
         prev = str(row["hash"])
-    return {"from_id": from_id, "to_id": to_id, "rows": len(rows),
+    return {"from_id": from_id, "to_id": to_id, "rows": len(segment_rows),
             "missing_ids": missing, "broken": broken,
             "ok": not missing and not broken,
             "anchor_hash": str(anchor["hash"]) if anchor else GENESIS_HASH,
-            "head_hash": prev if rows else None,
+            "head_hash": prev if segment_rows else None,
             "actors": dict(sorted(Counter(
-                str(row["actor"]) for row in rows).items())),
+                str(row["actor"]) for row in segment_rows).items())),
             "actions": dict(sorted(Counter(
-                str(row["action"]) for row in rows).items()))}
+                str(row["action"]) for row in segment_rows).items()))}
 
 
 def audit_entity(repo: Repository, *, entity: str,
@@ -121,12 +121,12 @@ def audit_entity(repo: Repository, *, entity: str,
                     "audit_entity_unknown", f"unknown entity: {entity}")
     refuse_input_if(entity_id < 1, "audit_entity_id",
                     f"entity_id {entity_id} below one")
-    rows = repo.store.query(
+    history_rows = repo.store.query(
         "SELECT id, at, actor, action, entity, entity_id, detail,"
         " prev_hash, hash FROM audit_log"
         " WHERE entity = ? AND entity_id = ? ORDER BY id",
         (entity, entity_id))
-    entries = entity_history(rows, entity, entity_id)
+    entries = entity_history(history_rows, entity, entity_id)
     current = repo.find(entity, entity_id)
     return {"entity": entity, "entity_id": entity_id,
             "exists": current is not None,
@@ -140,4 +140,4 @@ def audit_entity(repo: Repository, *, entity: str,
                         for entry in entries],
             "entry_count": len(entries),
             "continuous": all(entry.continuous for entry in entries),
-            "actors": sorted({str(row["actor"]) for row in rows})}
+            "actors": sorted({str(row["actor"]) for row in history_rows})}
