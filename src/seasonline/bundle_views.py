@@ -50,22 +50,22 @@ def _field_specs(spec: Entity) -> tuple[FieldSpec, ...]:
 
 def _row_problems(spec: Entity, rows: Sequence[object],
                   known_ids: Mapping[str, set[int]]) -> list[dict[str, Any]]:
-    found = [{"entity": p.entity, "index": p.row_index, "field": p.field,
+    problems = [{"entity": p.entity, "index": p.row_index, "field": p.field,
               "code": p.code, "message": p.message}
              for p in validate_rows(spec.name, rows, _field_specs(spec))]
     seen_ids: set[int] = set()
     for index, row in enumerate(rows):
         if not isinstance(row, Mapping):
             continue
-        found.extend(_semantic_problems(spec, index, row, seen_ids, known_ids))
+        problems.extend(_semantic_problems(spec, index, row, seen_ids, known_ids))
     for unique in spec.unique:
         dict_rows = [row for row in rows if isinstance(row, Mapping)
                      and all(row.get(name) is not None for name in unique)]
         for dup in duplicate_natural_keys(spec.name, dict_rows, unique):
-            found.append({"entity": spec.name, "index": dup.indices[0],
+            problems.append({"entity": spec.name, "index": dup.indices[0],
                           "field": ",".join(unique), "code": "duplicate_unique",
                           "message": f"{spec.name} {unique}={dup.key} repeated"})
-    return found
+    return problems
 
 
 def _semantic_problems(spec: Entity, index: int, row: Mapping[str, Any],

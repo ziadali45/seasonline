@@ -16,11 +16,6 @@ from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
 
-def _season_for_fixture(repo: Repository, fixture: Row) -> Row:
-    _fixture, division = repo.fixture_and_division(int(fixture["id"]))
-    return repo.get("season", int(division["season_id"]))
-
-
 @atomic("record_result")
 def record_result(
     repo: Repository, fixture_id: int, *, home_score: int, away_score: int,
@@ -133,7 +128,7 @@ def forfeit_fixture(
         domain_season.PLAYING_PHASES)
     if forfeiting_team_id not in (fixture["home_team_id"], fixture["away_team_id"]):
         raise RefusalError("forfeit_team", "forfeiting team is not in this fixture")
-    season = _season_for_fixture(repo, fixture)
+    season = repo.fixture_season(int(fixture["id"]))
     home_forfeits = forfeiting_team_id == fixture["home_team_id"]
     home_score = int(season["forfeit_home_score"] if home_forfeits
                      else season["forfeit_away_score"])

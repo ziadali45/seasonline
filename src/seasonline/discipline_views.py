@@ -55,7 +55,7 @@ def player_suspension_scope(repo: Repository, player_id: int, *,
     that disagrees with the recomputed served count.
     """
     scope_day = parse_date(on, field="on")
-    player = repo.get("player", player_id)
+    suspended_player = repo.get("player", player_id)
     suspensions = repo.store.query(
         "SELECT s.id AS suspension_id, s.case_id, s.starts_on, s.ends_on,"
         " s.matches_banned, s.matches_served, s.reason,"
@@ -114,7 +114,7 @@ def player_suspension_scope(repo: Repository, player_id: int, *,
             "return_date_known": projected_served_on is not None,
             "served_fixtures": served_fixtures,
             "next_counting_fixture": next_fixture})
-    return {"player_id": player_id, "player": player["full_name"], "on": on,
+    return {"player_id": player_id, "player": suspended_player["full_name"], "on": on,
             "banned": bool(details), "active_suspensions": details,
             "total_remaining": total_remaining}
 

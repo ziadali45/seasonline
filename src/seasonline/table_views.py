@@ -8,6 +8,7 @@ voided result moves these views exactly as it moves the standings.
 from __future__ import annotations
 
 from collections.abc import Callable
+from itertools import takewhile
 
 from seasonline.domain_standings import (
     counted_results,
@@ -149,20 +150,12 @@ def _streaks(letters: list[str]) -> dict[str, object]:
     if letters:
         last = letters[-1]
         current_kind = {"W": "winning", "D": "drawing", "L": "losing"}[last]
-        for letter in reversed(letters):
-            if letter != last:
-                break
-            current_length += 1
-    unbeaten = 0
-    for letter in reversed(letters):
-        if letter == "L":
-            break
-        unbeaten += 1
-    winless = 0
-    for letter in reversed(letters):
-        if letter == "W":
-            break
-        winless += 1
+        current_length = sum(1 for _ in takewhile(
+            lambda letter: letter == last, reversed(letters)))
+    unbeaten = sum(1 for _ in takewhile(
+        lambda letter: letter != "L", reversed(letters)))
+    winless = sum(1 for _ in takewhile(
+        lambda letter: letter != "W", reversed(letters)))
     return {"current_kind": current_kind, "current_length": current_length,
             "current_unbeaten": unbeaten, "current_winless": winless,
             "longest_winning": longest(lambda letter: letter == "W"),

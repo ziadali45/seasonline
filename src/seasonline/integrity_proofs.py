@@ -14,7 +14,7 @@ import hashlib
 import re
 from typing import Any
 
-from seasonline import domain_integrity
+from seasonline import domain_integrity, reconciliation
 from seasonline.errors import InputError
 from seasonline.repository import Repository
 
@@ -44,3 +44,29 @@ def check_proof(repo: Repository, *, check: str | None = None) -> dict[str, Any]
             "failing": failing, "violations": sum(
                 int(proof["violations"]) for proof in proofs),
             "clean": not failing}
+
+
+def repair_proof(repo: Repository) -> dict[str, Any]:
+    """Preview the derived-total repair, grouped, writing nothing.
+
+    Drift rows group by entity row with stored/computed/delta per
+    field -- exactly the writes ``integrity reconcile --repair``
+    would make, in the order it would make them -- plus the totals
+    that have no source of truth and therefore cannot be repaired.
+    A clean store proofs as zero writes, not as an error.
+    """
+    drift = reconciliation.derived_drift(repo)
+    grouped: dict[tuple[str, int], list[dict[str, Any]]] = {}
+    for row in drift:
+        key = (str(row["entity"]), int(str(row["entity_id"])))
+        grouped.setdefault(key, []).append(
+            {"field": row["field"], "stored": row["stored"],
+             "computed": row["computed"], "delta": row["delta"]})
+    writes = [{"entity": entity, "entity_id": entity_id,
+               "fields": sorted(fields, key=lambda item: str(item["field"]))}
+              for (entity, entity_id), fields in sorted(grouped.items())]
+    return {"drift_rows": len(drift), "entity_rows": len(writes),
+            "writes": writes, "clean": not drift,
+            "entities_touched": sorted({entity for entity, _ in grouped}),
+            "unreconciled": list(reconciliation.UNRECONCILED),
+            "repair_verb": "integrity reconcile --repair"}
