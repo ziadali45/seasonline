@@ -546,3 +546,10 @@ def offer_waitlist(repo: Repository, entry: dict[str, Any], offered_on: str,
     return domain_operations.offer_waitlist_place(
         repo, int(entry["id"]), offered_on=offered_on, actor=ACTOR, at=AT,
         **kwargs)
+
+
+def reconcile_demo(repo: Repository) -> dict[str, Any]:
+    """Repair derived totals as the secretary actor."""
+    from seasonline.reconciliation import repair_derived
+
+    return repair_derived(repo, actor=ACTOR, at=AT)

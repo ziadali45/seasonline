@@ -113,7 +113,7 @@ def team_season_summary(repo: Repository, team_id: int, *,
 def player_season_summary(repo: Repository, player_id: int, *,
                           season_id: int, as_of: str) -> dict[str, object]:
     """Events, discipline, clearance and money picture for one player."""
-    player = repo.get("player", player_id)
+    summary_player = repo.get("player", player_id)
     repo.get("season", season_id)
     events = _aggregate(repo, """
         SELECT SUM(e.event_type IN ('goal', 'penalty')) AS goals,
@@ -151,7 +151,7 @@ def player_season_summary(repo: Repository, player_id: int, *,
         FROM invoices WHERE player_id = ? AND season_id = ?
           AND status != 'void'""", (player_id, season_id))
     clearance_expires = standing.get("clearance_expires_on")
-    return { "player_id": player_id, "player": player["full_name"],
+    return { "player_id": player_id, "player": summary_player["full_name"],
         "season_id": season_id, "as_of": as_of,
         "goals": int(events.get("goals") or 0),
         "own_goals": int(events.get("own_goals") or 0),

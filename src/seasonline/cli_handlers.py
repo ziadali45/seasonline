@@ -414,5 +414,6 @@ HANDLERS: dict[str, Handler] = {
     "audit_segment": _audit_segment,
     "audit_entity": bind("audit_entity", audit_views.audit_entity),
     "integrity_proof": _integrity_proof,
+    "integrity_repair_proof": bind("integrity_repair_proof", integrity_proofs.repair_proof),
     "export": _export,
     "import": _import,}

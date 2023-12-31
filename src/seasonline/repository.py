@@ -79,6 +79,11 @@ class Repository:
         fixture = self.get("fixture", fixture_id)
         return fixture, self.get("division", int(fixture["division_id"]))
 
+    def fixture_season(self, fixture_id: int) -> Row:
+        """The season a fixture belongs to, via its division."""
+        _fixture, division = self.fixture_and_division(fixture_id)
+        return self.get("season", int(division["season_id"]))
+
     def division_and_season(self, division_id: int) -> tuple[Row, Row]:
         """Division plus its season: scoring, windows and age bands live
         on those two rows, so views fetch the pair in one spelling."""
@@ -106,8 +111,8 @@ class Repository:
         return fixture
 
     def find(self, entity_name: str, row_id: int) -> Row | None:
-        spec = lookup(entity_name)
-        return self.store.query_one(f'SELECT * FROM "{spec.table}" WHERE id = ?', (row_id,))
+        table = lookup(entity_name).table
+        return self.store.query_one(f'SELECT * FROM "{table}" WHERE id = ?', (row_id,))
 
     def get_many(self, entity_name: str, row_ids: Sequence[int]) -> dict[int, Row]:
         """Batch fetch by id in one query (json_each IN-list, no N+1)."""

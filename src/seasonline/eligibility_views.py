@@ -179,7 +179,7 @@ def player_transfer_check(repo: Repository, player_id: int, *,
     act that replaces that registration.
     """
     transfer_day = parse_date(on, field="on")
-    player = repo.get("player", player_id)
+    transferring_player = repo.get("player", player_id)
     destination, division, season = repo.team_context(to_team_id)
     transfer_season_id = int(season["id"])
     current = repo.store.query_one(
@@ -211,7 +211,7 @@ def player_transfer_check(repo: Repository, player_id: int, *,
         if finding["code"] != "already_registered"]
     reasons = [*verdict.reasons,
                *(str(finding["code"]) for finding in findings)]
-    return {"player_id": player_id, "player": player["full_name"],
+    return {"player_id": player_id, "player": transferring_player["full_name"],
             "from_team": from_name or None, "to_team_id": to_team_id,
             "to_team": destination["name"], "division_id": division["id"],
             "season_id": transfer_season_id, "on": on, "window_phase": verdict.phase,

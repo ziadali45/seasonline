@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from seasonline.reconciliation import derived_drift, drift_summary, repair_derived
+from seasonline.reconciliation import derived_drift, drift_summary
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT
+from tests.factories import ACTOR, AT, reconcile_demo
 
 
 def _drift_map(repo: Repository) -> dict[tuple[str, int, str], dict[str, object]]:
@@ -31,7 +31,7 @@ def test_seeded_drift_names_unmaintained_totals(repo: Repository, demo: dict) ->
 
 def test_repair_writes_computed_values_and_audits(repo: Repository, demo: dict) -> None:
     before = len(derived_drift(repo))
-    result = repair_derived(repo, actor=ACTOR, at=AT)
+    result = reconcile_demo(repo)
     assert result["repaired"] == before and result["remaining_drift"] == 0
     assert repo.get("venue", 1)["fixtures_hosted"] == 2
     assert repo.get("season", 1)["fixtures_total"] == 6
@@ -40,12 +40,12 @@ def test_repair_writes_computed_values_and_audits(repo: Repository, demo: dict) 
     audit = repo.store.query(
         "SELECT action, actor FROM audit_log WHERE action = 'reconcile'")
     assert len(audit) == 1 and audit[0]["actor"] == ACTOR
-    again = repair_derived(repo, actor=ACTOR, at=AT)
+    again = reconcile_demo(repo)
     assert again["repaired"] == 0 and again["remaining_drift"] == 0
 
 
 def test_corrupted_totals_are_detected_with_delta(repo: Repository, demo: dict) -> None:
-    repair_derived(repo, actor=ACTOR, at=AT)
+    reconcile_demo(repo)
     repo.set_derived("invoice", 1, {"balance_cents": 49999}, at=AT)
     repo.set_derived("team", 2, {"registered_players": 99}, at=AT)
     repo.set_derived("fixture", 5, {"home_score": 7}, at=AT)
@@ -55,6 +55,6 @@ def test_corrupted_totals_are_detected_with_delta(repo: Repository, demo: dict) 
     stale = drift[("fixture", 5, "home_score")]
     assert stale["stored"] == 7 and stale["computed"] is None
     assert stale["delta"] is None
-    repair_derived(repo, actor=ACTOR, at=AT)
+    reconcile_demo(repo)
     assert derived_drift(repo) == []
     assert repo.get("fixture", 5)["home_score"] is None
