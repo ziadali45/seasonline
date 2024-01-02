@@ -21,6 +21,7 @@ import, validation, planning and manifest read it unchanged.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from seasonline import portability
@@ -100,3 +101,12 @@ def season_bundle(repo: Repository, season_id: int, *,
             "schema_version": repo.store.schema_version(),
             "scope": {"kind": "season", **summary},
             "tables": scoped}
+
+
+
+def write_season_bundle(repo: Repository, season_id: int, path: Path, *,
+                        exported_at: str) -> dict[str, Any]:
+    """Write the season archive bundle; report scope beside digest."""
+    bundle = season_bundle(repo, season_id, exported_at=exported_at)
+    written = portability.write_bundle_data(bundle, path)
+    return {**written, "season_id": season_id, "scope": bundle["scope"]}

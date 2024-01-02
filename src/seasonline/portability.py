@@ -51,8 +51,12 @@ def bundle_digest(bundle: dict[str, Any]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def write_bundle(repo: Repository, path: Path, *, exported_at: str) -> dict[str, Any]:
-    bundle = export_bundle(repo, exported_at=exported_at)
+def write_bundle_data(bundle: dict[str, Any], path: Path) -> dict[str, Any]:
+    """Write one bundle at 0600 and report its digest and shape.
+
+    Full and season-scoped exports share this so file mode, encoding
+    and the reported digest cannot drift between the two verbs.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(bundle, indent=2, sort_keys=True), encoding="utf-8")
     os.chmod(path, 0o600)
@@ -60,6 +64,10 @@ def write_bundle(repo: Repository, path: Path, *, exported_at: str) -> dict[str,
         "bytes": path.stat().st_size,
         "entities": {name: len(rows) for name, rows in bundle["tables"].items()},
         "rows": sum(len(rows) for rows in bundle["tables"].values()),}
+
+
+def write_bundle(repo: Repository, path: Path, *, exported_at: str) -> dict[str, Any]:
+    return write_bundle_data(export_bundle(repo, exported_at=exported_at), path)
 
 
 def bundle_tables(bundle: dict[str, Any]) -> dict[str, Any]:
