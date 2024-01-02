@@ -35,3 +35,22 @@ def test_scope_refuses_unknown_season(repo: Repository, demo: dict) -> None:
         season_bundle.season_scope(repo, 999)
     with refused("season_id_invalid", InputError):
         season_bundle.season_scope(repo, 0)
+
+
+def test_write_season_bundle_mode_and_digest(repo: Repository, demo: dict,
+                                             tmp_path) -> None:
+    import stat
+
+    from seasonline import portability
+
+    target = tmp_path / "season-1.json"
+    written = season_bundle.write_season_bundle(
+        repo, int(demo["season_id"]), target,
+        exported_at="2026-12-26T00:00:00Z")
+    assert stat.S_IMODE(target.stat().st_mode) == 0o600
+    assert written["season_id"] == demo["season_id"]
+    assert written["rows"] == written["scope"]["rows"]
+    reread = portability.read_bundle(target)
+    assert portability.bundle_digest(reread) == written["digest"]
+    assert written["entities"]["team"] == 4
+    assert written["bytes"] == target.stat().st_size

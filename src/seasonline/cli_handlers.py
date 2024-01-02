@@ -58,6 +58,7 @@ from seasonline import (
     reconciliation,
     reports,
     season_analytics,
+    season_bundle,
     table_audit,
     table_views,
 )
@@ -156,6 +157,11 @@ def _integrity(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
 
 def _export(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
     return portability.write_bundle(repo, Path(a["path"]), exported_at=at)
+
+
+def _season_export(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
+    return season_bundle.write_season_bundle(
+        repo, int(a["season_id"]), Path(a["path"]), exported_at=at)
 
 
 def _import(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
@@ -415,5 +421,6 @@ HANDLERS: dict[str, Handler] = {
     "audit_entity": bind("audit_entity", audit_views.audit_entity),
     "integrity_proof": _integrity_proof,
     "integrity_repair_proof": bind("integrity_repair_proof", integrity_proofs.repair_proof),
+    "season_export": _season_export,
     "export": _export,
     "import": _import,}
