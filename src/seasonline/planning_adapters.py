@@ -184,18 +184,18 @@ def arrears_ageing_report(repo: Repository, *, as_of: str,
     if season_id is not None:
         repo.get("season", season_id)
     ageing_filter.add_if(season_id is not None, "season_id = ?", season_id)
-    rows = repo.store.query(
+    arrears_rows = repo.store.query(
         "SELECT id, due_on, balance_cents FROM invoices"
         + ageing_filter.where_sql + " ORDER BY due_on, id", ageing_filter.bound)
     ageing = arrears_ageing(
         [(str(row["id"]), parse_date(str(row["due_on"]), field="due_on"),
-          int(row["balance_cents"])) for row in rows], as_of=assessed)
+          int(row["balance_cents"])) for row in arrears_rows], as_of=assessed)
     amounts = (ageing.current_cents, ageing.days_1_30_cents,
                ageing.days_31_60_cents, ageing.days_61_90_cents,
                ageing.over_90_cents)
     return {"as_of": as_of, "team_id": team_id, "season_id": season_id,
-            "invoice_count": len(rows),
-            "oldest_due_on": rows[0]["due_on"] if rows else None,
+            "invoice_count": len(arrears_rows),
+            "oldest_due_on": arrears_rows[0]["due_on"] if arrears_rows else None,
             "total_cents": ageing.total_cents,
             "buckets": [{"label": label, "cents": cents, "count": count}
                         for label, cents, count in zip(

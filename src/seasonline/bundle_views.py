@@ -123,13 +123,13 @@ def validate_bundle_data(bundle: dict[str, Any], *, current_schema: int,
     When neither source knows the target entity, the reference is left
     for the import savepoint to judge against the real tables.
     """
-    tables = portability.bundle_tables(bundle)
+    validated_tables = portability.bundle_tables(bundle)
     compat = check_bundle_compatibility(
         bundle.get("schema_version"), current_version=current_schema,
         oldest_supported=1)
     known: dict[str, set[int]] = {name: set(ids) for name, ids in
                                   (existing_ids or {}).items()}
-    for name, rows in tables.items():
+    for name, rows in validated_tables.items():
         refuse_input_if(not isinstance(rows, list), "bundle_tables",
                         f"bundle table {name} is not a list")
         known.setdefault(name, set()).update(
@@ -138,7 +138,7 @@ def validate_bundle_data(bundle: dict[str, Any], *, current_schema: int,
     problems: list[dict[str, Any]] = []
     counts: dict[str, int] = {}
     for spec in dependency_order():
-        rows = tables.get(spec.name) or []
+        rows = validated_tables.get(spec.name) or []
         counts[spec.name] = len(rows)
         problems.extend(_row_problems(spec, rows, known))
     problems.sort(key=lambda p: (str(p["entity"]), int(p["index"]), str(p["field"])))
@@ -182,13 +182,13 @@ def plan_bundle_data(bundle: dict[str, Any], *, current_schema: int,
     """
     from seasonline.import_validation import plan_id_remap
 
-    tables = portability.bundle_tables(bundle)
+    planned_tables = portability.bundle_tables(bundle)
     verdict = validate_bundle_data(bundle, current_schema=current_schema,
                                    existing_ids=existing_ids)
     remap = plan_id_remap({name: [row for row in rows
                                   if isinstance(row, Mapping)
                                   and type(row.get("id")) is int]
-                           for name, rows in tables.items()
+                           for name, rows in planned_tables.items()
                            if isinstance(rows, list)})
     problem_counts: dict[str, int] = {}
     for problem in verdict["problems"]:
@@ -196,7 +196,7 @@ def plan_bundle_data(bundle: dict[str, Any], *, current_schema: int,
         problem_counts[key] = problem_counts.get(key, 0) + 1
     steps: list[dict[str, Any]] = []
     for position, spec in enumerate(dependency_order(), start=1):
-        rows = tables.get(spec.name) or []
+        rows = planned_tables.get(spec.name) or []
         references: dict[str, int] = {}
         for item in spec.fields:
             if item.kind == "ref":
@@ -235,10 +235,10 @@ def bundle_manifest(bundle: dict[str, Any]) -> dict[str, Any]:
     digest is over the canonical encoding, so reformatting the file
     does not change the manifest identity.
     """
-    tables = portability.bundle_tables(bundle)
+    manifest_tables = portability.bundle_tables(bundle)
     entities: dict[str, Any] = {}
     for spec in dependency_order():
-        rows = [row for row in (tables.get(spec.name) or [])
+        rows = [row for row in (manifest_tables.get(spec.name) or [])
                 if isinstance(row, Mapping)]
         statuses: dict[str, int] = {}
         for row in rows:
@@ -246,7 +246,7 @@ def bundle_manifest(bundle: dict[str, Any]) -> dict[str, Any]:
             statuses[label] = statuses.get(label, 0) + 1
         ids = sorted(int(row["id"]) for row in rows if type(row.get("id")) is int)
         entities[spec.name] = {
-            "rows": len(tables.get(spec.name) or []),
+            "rows": len(manifest_tables.get(spec.name) or []),
             "statuses": dict(sorted(statuses.items())),
             "id_range": [ids[0], ids[-1]] if ids else None,
             "fields": [item.name for item in spec.fields]}
@@ -296,12 +296,12 @@ def export_page(repo: Repository, *, entity: str, limit: int = 50,
         f'SELECT COUNT(*) FROM "{spec.table}"' + page_filter.where_sql,
         page_filter.bound)
     direction = "DESC" if descending else "ASC"
-    rows = repo.store.query(
+    page_rows = repo.store.query(
         f'SELECT * FROM "{spec.table}"' + page_filter.where_sql
         + f' ORDER BY "{order_by}" {direction}, id ASC LIMIT ? OFFSET ?',
         (*page_filter.bound, limit, offset))
-    next_offset = offset + len(rows) if offset + len(rows) < total else None
-    return {"entity": entity, "rows": rows, "returned": len(rows),
+    next_offset = offset + len(page_rows) if offset + len(page_rows) < total else None
+    return {"entity": entity, "rows": page_rows, "returned": len(page_rows),
             "total": total, "limit": limit, "offset": offset,
             "status": status, "order_by": order_by,
             "descending": descending, "next_offset": next_offset,

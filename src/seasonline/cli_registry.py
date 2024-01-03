@@ -64,6 +64,8 @@ ADMIN_VERBS: tuple[Verb, ...] = (
       role="supervisor", args=()),
     D("season export", "Export one season archive bundle",
       role="supervisor", args=(req("season_id", "int"), req("path"))),
+    D("season verify-bundle", "Verify a season archive bundle",
+      role="supervisor", args=(req("season_id", "int"), req("path"))),
     D("audit verify", "Verify the audit hash chain"),
     D("audit list", "Recent audit rows", args=(A("limit", "int", default=50), A("actor_name"))),
     D("commands", "List every command leaf"),

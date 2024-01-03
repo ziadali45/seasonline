@@ -35,7 +35,7 @@ def venue_pitch_plan(repo: Repository, venue_id: int, *,
     start = parse_date(week_start, field="week_start")
     week_end = start + timedelta(days=7)
     pitch_count = int(availability_venue["pitches"])
-    rows = repo.store.query("SELECT f.id, f.pitch, f.scheduled_on, f.status,"
+    pitch_rows = repo.store.query("SELECT f.id, f.pitch, f.scheduled_on, f.status,"
         " d.match_minutes + d.turnaround_minutes AS occupancy"
         " FROM fixtures f JOIN divisions d ON d.id = f.division_id"
         " WHERE f.venue_id = ?"
@@ -45,7 +45,7 @@ def venue_pitch_plan(repo: Repository, venue_id: int, *,
     wear = {pitch: 0 for pitch in range(1, pitch_count + 1)}
     weekly = {pitch: 0 for pitch in range(1, pitch_count + 1)}
     issues: list[str] = []
-    for row in rows:
+    for row in pitch_rows:
         pitch = int(row["pitch"])
         if pitch > pitch_count:
             issues.append(f"pitch_beyond_venue:{row['id']}:{pitch}")

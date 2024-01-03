@@ -71,14 +71,14 @@ def division_waitlist_order(
     """
     waitlist_day = parse_date(as_of, field="as_of")
     division, _season = repo.division_and_season(division_id)
-    rows = repo.store.query(
+    waitlist_rows = repo.store.query(
         "SELECT id, team_name, joined_on, status, offered_on,"
         " offer_expires_on FROM waitlist_entries WHERE division_id = ?"
         " AND status IN ('waiting','offered')"
         " ORDER BY joined_on, id", (division_id,))
     waiting: list[dict[str, object]] = []
     offered: list[dict[str, object]] = []
-    for entry_row in rows:
+    for entry_row in waitlist_rows:
         joined = parse_date(str(entry_row["joined_on"]))
         entry = {"entry_id": entry_row["id"],
                  "team_name": entry_row["team_name"],
