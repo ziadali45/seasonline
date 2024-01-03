@@ -205,6 +205,10 @@ def _bundle_manifest(repo: Repository, a: dict[str, Any], actor: str, at: str) -
     return bundle_views.manifest_bundle_file(Path(a["path"]))
 
 
+def _bundle_compare(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
+    return bundle_views.compare_bundle_files(Path(a["left"]), Path(a["right"]))
+
+
 def _bundle_dry_run(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
     outcome = bundle_views.dry_run_bundle_file(repo, Path(a["path"]),
                                                actor=actor, at=at)
@@ -435,5 +439,6 @@ HANDLERS: dict[str, Handler] = {
     "integrity_repair_proof": bind("integrity_repair_proof", integrity_proofs.repair_proof),
     "season_export": _season_export,
     "season_verify_bundle": _season_verify_bundle,
+    "bundle_compare": _bundle_compare,
     "export": _export,
     "import": _import,}
