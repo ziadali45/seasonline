@@ -353,3 +353,44 @@ def dry_run_bundle_file(repo: Repository, path: Path, *, actor: str,
     """Dry-run a bundle file against the live store, writing nothing."""
     return dry_run_bundle(repo, portability.read_bundle(path),
                           actor=actor, at=at)
+
+
+def _rows_by_id(bundle: dict[str, Any], entity: str) -> dict[int, Any]:
+    carried = portability.bundle_tables(bundle).get(entity) or []
+    return {int(row["id"]): row for row in carried
+            if isinstance(row, Mapping) and type(row.get("id")) is int}
+
+
+def compare_bundles(left: dict[str, Any], right: dict[str, Any]) -> dict[str, Any]:
+    """Row-level difference between two bundles, entity by entity.
+
+    ``added`` ids exist only on the right, ``removed`` only on the
+    left, ``changed`` on both with different row content.  Digests
+    name each side exactly; scope blocks ride along so a season
+    archive compared with a full export explains itself.
+    """
+    differences: dict[str, Any] = {}
+    for spec in all_entities():
+        left_rows = _rows_by_id(left, spec.name)
+        right_rows = _rows_by_id(right, spec.name)
+        added = sorted(right_rows.keys() - left_rows.keys())
+        removed = sorted(left_rows.keys() - right_rows.keys())
+        changed = sorted(row_id for row_id in left_rows.keys() & right_rows.keys()
+                         if left_rows[row_id] != right_rows[row_id])
+        if added or removed or changed:
+            differences[spec.name] = {"added": added, "removed": removed,
+                                      "changed": changed}
+    totals = {kind: sum(len(entry[kind]) for entry in differences.values())
+              for kind in ("added", "removed", "changed")}
+    return {"left_digest": portability.bundle_digest(left),
+            "right_digest": portability.bundle_digest(right),
+            "left_scope": left.get("scope"), "right_scope": right.get("scope"),
+            "differences": differences, "totals": totals,
+            "identical": not differences}
+
+
+def compare_bundle_files(left: Path, right: Path) -> dict[str, Any]:
+    """Compare two bundle files; paths named beside the digests."""
+    compared = compare_bundles(portability.read_bundle(left),
+                               portability.read_bundle(right))
+    return {"left_path": str(left), "right_path": str(right), **compared}

@@ -166,3 +166,30 @@ def test_dry_run_partial_names_retry_rows(repo: Repository, bundle: dict) -> Non
     assert outcome["partial"] is True and outcome["rolled_back"] is True
     assert {"entity": "team", "index": 4} in outcome["retry"]
     assert repo.count("team") == 4
+
+
+def test_compare_identical_bundles(repo: Repository, bundle: dict) -> None:
+    import copy
+
+    compared = bundle_views.compare_bundles(bundle, copy.deepcopy(bundle))
+    assert compared["identical"] is True
+    assert compared["differences"] == {}
+    assert compared["left_digest"] == compared["right_digest"]
+    assert compared["totals"] == {"added": 0, "removed": 0, "changed": 0}
+
+
+def test_compare_names_added_removed_changed(repo: Repository,
+                                             bundle: dict) -> None:
+    import copy
+
+    other = copy.deepcopy(bundle)
+    other["tables"]["team"][0]["name"] = "Renamed Rovers"
+    dropped = other["tables"]["fixture"].pop()
+    other["tables"]["sponsor"].append(
+        {"id": 77, "status": "active", "name": "New Sponsor"})
+    compared = bundle_views.compare_bundles(bundle, other)
+    assert compared["identical"] is False
+    assert compared["differences"]["team"]["changed"] == [1]
+    assert compared["differences"]["fixture"]["removed"] == [dropped["id"]]
+    assert compared["differences"]["sponsor"]["added"] == [77]
+    assert compared["totals"] == {"added": 1, "removed": 1, "changed": 1}
