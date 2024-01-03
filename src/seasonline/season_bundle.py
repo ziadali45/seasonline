@@ -71,15 +71,20 @@ def _closure(tables: dict[str, list[dict[str, Any]]],
                                            scoped=False) or changed
     return included
 
-def season_scope(repo: Repository, season_id: int) -> dict[str, Any]:
-    """Counts and exclusions for one season's archive scope."""
+
+def _expected(repo: Repository, season_id: int
+              ) -> tuple[dict[str, list[dict[str, Any]]], dict[str, set[int]]]:
+    """Live tables plus the season closure, refusing unknown seasons."""
     refuse_input_if(season_id < 1, "season_id_invalid",
                     f"season_id {season_id} below one")
     if repo.find("season", season_id) is None:
         raise RefusalError("season_not_found",
                            f"season {season_id} does not exist")
-    tables = portability.all_tables(repo)
-    included = _closure(tables, season_id)
+    live_tables = portability.all_tables(repo)
+    return live_tables, _closure(live_tables, season_id)
+
+
+def _summary(season_id: int, included: dict[str, set[int]]) -> dict[str, Any]:
     counts = {name: len(ids) for name, ids in sorted(included.items())}
     return {"season_id": season_id, "counts": counts,
             "rows": sum(counts.values()),
@@ -88,20 +93,24 @@ def season_scope(repo: Repository, season_id: int) -> dict[str, Any]:
             "reference_entities": sorted(REFERENCE_ENTITIES)}
 
 
+def season_scope(repo: Repository, season_id: int) -> dict[str, Any]:
+    """Counts and exclusions for one season's archive scope."""
+    _live, included = _expected(repo, season_id)
+    return _summary(season_id, included)
+
+
 def season_bundle(repo: Repository, season_id: int, *,
                   exported_at: str) -> dict[str, Any]:
     """The season's rows as an ordinary bundle plus its scope block."""
-    summary = season_scope(repo, season_id)
-    tables = portability.all_tables(repo)
-    included = _closure(tables, season_id)
-    scoped = {name: [row for row in rows if int(row["id"]) in included[name]]
-              for name, rows in sorted(tables.items())}
+    live_tables, included = _expected(repo, season_id)
+    scoped = {name: [row for row in entity_rows
+                     if int(row["id"]) in included[name]]
+              for name, entity_rows in sorted(live_tables.items())}
     return {"format": portability.BUNDLE_FORMAT,
             "exported_at": exported_at,
             "schema_version": repo.store.schema_version(),
-            "scope": {"kind": "season", **summary},
+            "scope": {"kind": "season", **_summary(season_id, included)},
             "tables": scoped}
-
 
 
 def write_season_bundle(repo: Repository, season_id: int, path: Path, *,
@@ -110,3 +119,44 @@ def write_season_bundle(repo: Repository, season_id: int, path: Path, *,
     bundle = season_bundle(repo, season_id, exported_at=exported_at)
     written = portability.write_bundle_data(bundle, path)
     return {**written, "season_id": season_id, "scope": bundle["scope"]}
+
+
+def verify_season_bundle(repo: Repository, season_id: int,
+                         path: Path) -> dict[str, Any]:
+    """Judge a season bundle against the live season it claims to archive.
+
+    Three independent legs: the scope block names this season, every
+    row validates against the specs, and the carried id sets equal
+    the live closure exactly -- a missing row is an incomplete
+    archive, an extra row is somebody else's season leaking in.
+    """
+    from seasonline import bundle_views
+
+    bundle = portability.read_bundle(path)
+    carried_tables = portability.bundle_tables(bundle)
+    scope_block = bundle.get("scope")
+    claimed = scope_block.get("season_id") if isinstance(scope_block, dict) else None
+    scope_ok = (isinstance(scope_block, dict)
+                and scope_block.get("kind") == "season"
+                and claimed == season_id)
+    _live, expected = _expected(repo, season_id)
+    missing: dict[str, list[int]] = {}
+    extra: dict[str, list[int]] = {}
+    for name, expected_ids in sorted(expected.items()):
+        carried = {int(row["id"]) for row in carried_tables.get(name) or []
+                   if isinstance(row, dict) and type(row.get("id")) is int}
+        if expected_ids - carried:
+            missing[name] = sorted(expected_ids - carried)
+        if carried - expected_ids:
+            extra[name] = sorted(carried - expected_ids)
+    verdict = bundle_views.validate_bundle_data(
+        bundle, current_schema=repo.store.schema_version(),
+        existing_ids=bundle_views.live_ids(repo))
+    return {"season_id": season_id, "path": str(path),
+            "digest": portability.bundle_digest(bundle),
+            "scope_ok": scope_ok, "claimed_season_id": claimed,
+            "validation_ok": verdict["ok"],
+            "problem_count": verdict["problem_count"],
+            "missing": missing, "extra": extra,
+            "expected_rows": sum(len(ids) for ids in expected.values()),
+            "ok": scope_ok and verdict["ok"] and not missing and not extra}

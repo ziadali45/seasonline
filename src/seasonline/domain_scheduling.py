@@ -64,7 +64,7 @@ def _rest_blockers(repo: Repository, division: Row, team_ids: tuple[int, int],
                    allow_double_header: bool) -> list[str]:
     """Same-day and rest-hours blockers from each side's nearby fixtures."""
     span = max(2, min_rest_hours // 24 + 2)
-    rows = repo.store.query(
+    rest_rows = repo.store.query(
         "SELECT f.id, f.scheduled_on, f.kickoff_at, f.home_team_id,"
         " f.away_team_id, d.match_minutes, d.turnaround_minutes"
         " FROM fixtures f" + FIXTURE_DIVISION_JOIN +
@@ -81,7 +81,7 @@ def _rest_blockers(repo: Repository, division: Row, team_ids: tuple[int, int],
         candidate = TeamFixture(0, side, absolute_minutes(day, start),
                                 absolute_minutes(day, end))
         existing = []
-        for fixture_row in [row for row in rows if side in (
+        for fixture_row in [row for row in rest_rows if side in (
                 row["home_team_id"], row["away_team_id"])]:
             other_day = parse_date(str(fixture_row["scheduled_on"]))
             other_start = absolute_minutes(
@@ -269,7 +269,7 @@ def _official_move_blockers(repo: Repository, fixture: Row, scheduled_on: str,
     division = repo.get("division", int(fixture["division_id"]))
     start, end = occupancy_window(kickoff_at, int(division["match_minutes"]),
                                   int(division["turnaround_minutes"]))
-    rows = repo.store.query(
+    move_rows = repo.store.query(
         "SELECT a.official_id, f.id AS other_id, f.kickoff_at,"
         " d.match_minutes, d.turnaround_minutes"
         " FROM official_assignments a"
@@ -282,7 +282,7 @@ def _official_move_blockers(repo: Repository, fixture: Row, scheduled_on: str,
         (scheduled_on, int(fixture["id"]), int(fixture["id"])))
     found: list[str] = []
     per_official: dict[int, int] = {}
-    for official_row in rows:
+    for official_row in move_rows:
         official_id = int(official_row["official_id"])
         per_official[official_id] = per_official.get(official_id, 0) + 1
         other_start, other_end = occupancy_window(

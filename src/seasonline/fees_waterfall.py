@@ -28,13 +28,13 @@ def payment_waterfall(
     column = "team_id" if team_id is not None else "player_id"
     party_id = team_id if team_id is not None else player_id
     repo.get("team" if team_id is not None else "player", int(party_id or 0))
-    rows = repo.store.query(
+    waterfall_rows = repo.store.query(
         "SELECT i.id, i.due_on, i.balance_cents," + LATE_FEE_TOTAL +
         f" FROM invoices i WHERE i.{column} = ?"
         " AND i.status IN ('issued','part-paid','overdue')"
         " AND i.balance_cents > 0 ORDER BY i.due_on, i.id", (party_id,))
     components: list[Component] = []
-    for row in rows:
+    for row in waterfall_rows:
         balance = int(row["balance_cents"])
         late = min(balance, max(0, int(row["late_fee_cents"] or 0)))
         due = parse_date(str(row["due_on"]))

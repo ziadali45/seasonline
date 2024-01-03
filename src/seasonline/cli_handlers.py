@@ -164,6 +164,18 @@ def _season_export(repo: Repository, a: dict[str, Any], actor: str, at: str) -> 
         repo, int(a["season_id"]), Path(a["path"]), exported_at=at)
 
 
+def _season_verify_bundle(repo: Repository, a: dict[str, Any], actor: str,
+                          at: str) -> Any:
+    archive_report = season_bundle.verify_season_bundle(
+        repo, int(a["season_id"]), Path(a["path"]))
+    if not archive_report["ok"]:
+        raise RefusalError("season_bundle_mismatch",
+            f"scope_ok={archive_report['scope_ok']} "
+            f"validation_ok={archive_report['validation_ok']} "
+            f"missing={archive_report['missing']} extra={archive_report['extra']}")
+    return archive_report
+
+
 def _import(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
     result = portability.import_bundle(
         repo, portability.read_bundle(Path(a["path"])), actor=actor, at=at
@@ -176,13 +188,13 @@ def _import(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
 
 
 def _bundle_validate(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
-    report = bundle_views.validate_bundle_file(repo, Path(a["path"]))
-    if not report["ok"]:
-        codes = sorted({str(p["code"]) for p in report["problems"]})
+    validation_report = bundle_views.validate_bundle_file(repo, Path(a["path"]))
+    if not validation_report["ok"]:
+        codes = sorted({str(p["code"]) for p in validation_report["problems"]})
         raise RefusalError("bundle_invalid",
-            f"bundle has {report['problem_count']} problem(s) {codes}: "
-            f"{report['problems'][:10]}")
-    return report
+            f"bundle has {validation_report['problem_count']} problem(s) {codes}: "
+            f"{validation_report['problems'][:10]}")
+    return validation_report
 
 
 def _bundle_plan(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
@@ -204,11 +216,11 @@ def _bundle_dry_run(repo: Repository, a: dict[str, Any], actor: str, at: str) ->
 
 
 def _backup_verify(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
-    report = backup_views.inspect_backup(Path(a["path"]))
-    if not report["ok"]:
+    backup_report = backup_views.inspect_backup(Path(a["path"]))
+    if not backup_report["ok"]:
         raise RefusalError("backup_invalid",
-            f"backup fails {report['failed_legs']}: {report}")
-    return report
+            f"backup fails {backup_report['failed_legs']}: {backup_report}")
+    return backup_report
 
 
 def _backup_restore_proof(repo: Repository, a: dict[str, Any], actor: str,
@@ -422,5 +434,6 @@ HANDLERS: dict[str, Handler] = {
     "integrity_proof": _integrity_proof,
     "integrity_repair_proof": bind("integrity_repair_proof", integrity_proofs.repair_proof),
     "season_export": _season_export,
+    "season_verify_bundle": _season_verify_bundle,
     "export": _export,
     "import": _import,}

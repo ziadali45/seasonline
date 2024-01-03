@@ -71,7 +71,7 @@ def _day_load(repo: Repository, fixture: Row, division: Row,
     start, end = occupancy_window(str(fixture["kickoff_at"]),
                                   int(division["match_minutes"]),
                                   int(division["turnaround_minutes"]))
-    rows = repo.store.query(
+    load_rows = repo.store.query(
         "SELECT a.official_id, a.fixture_id, f.kickoff_at, d.match_minutes,"
         " d.turnaround_minutes FROM official_assignments a"
         " JOIN fixtures f ON f.id = a.fixture_id" + FIXTURE_DIVISION_JOIN +
@@ -82,7 +82,7 @@ def _day_load(repo: Repository, fixture: Row, division: Row,
         + ((official_id,) if official_id is not None else ()))
     held: dict[int, int] = {}
     overlapping: dict[int, list[int]] = {}
-    for assignment_row in rows:
+    for assignment_row in load_rows:
         holder = int(assignment_row["official_id"])
         held[holder] = held.get(holder, 0) + 1
         other_start, other_end = occupancy_window(
@@ -220,7 +220,7 @@ def official_statement(
     no-show and declined assignments earn nothing and are counted apart.
     """
     official = repo.get("official", official_id)
-    rows = repo.store.query("SELECT a.assignment_role, a.status, COUNT(*) AS assignments,"
+    statement_rows = repo.store.query("SELECT a.assignment_role, a.status, COUNT(*) AS assignments,"
         " COALESCE(SUM(a.fee_cents), 0) AS fees_cents,"
         " COALESCE(SUM(a.travel_km), 0) AS travel_km"
         " FROM official_assignments a"
@@ -230,7 +230,7 @@ def official_statement(
         " ORDER BY a.assignment_role, a.status",
         (official_id, season_id),
     )
-    completed = [row for row in rows if row["status"] == "completed"]
+    completed = [row for row in statement_rows if row["status"] == "completed"]
     fees = sum(int(row["fees_cents"]) for row in completed)
     travel_km = sum(int(row["travel_km"]) for row in completed)
     return { "official_id": official_id,
@@ -246,7 +246,7 @@ def official_statement(
                 "status": row["status"],
                 "assignments": row["assignments"],
                 "fees_cents": row["fees_cents"] if row["status"] == "completed" else 0,}
-            for row in rows
+            for row in statement_rows
         ],}
 
 
