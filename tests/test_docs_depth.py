@@ -11,7 +11,6 @@ from pathlib import Path
 
 import pytest
 
-from seasonline.cli import run
 from seasonline.cli_registry import all_verbs
 from tests.factories import cli_json as _payload
 
@@ -31,14 +30,6 @@ DISCIPLINE_VERBS = (
 )
 
 
-@pytest.fixture()
-def seeded_db(tmp_path: Path) -> str:
-    db = str(tmp_path / "docs.db")
-    assert run(["--db", db, "--actor", "secretary", "--role", "admin",
-                "init"]) == 0
-    assert run(["--db", db, "--actor", "secretary", "--role", "admin",
-                "seed-demo"]) == 0
-    return db
 
 
 def test_documented_verbs_exist_and_are_documented() -> None:
@@ -53,19 +44,19 @@ def test_documented_verbs_exist_and_are_documented() -> None:
 
 
 def test_standings_views_on_seeded_demo(
-        seeded_db: str, capsys: pytest.CaptureFixture[str]) -> None:
-    tied = _payload(capsys, seeded_db, "division", "tied-groups",
+        demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
+    tied = _payload(capsys, demo_db, "division", "tied-groups",
                     "--division-id", "1", "--as-of", "2026-09-30")
     assert tied["division"] == "Premier Division"
-    form = _payload(capsys, seeded_db, "team", "form-splits",
+    form = _payload(capsys, demo_db, "team", "form-splits",
                     "--team-id", "1", "--as-of", "2026-09-30",
                     "--window", "3")
     assert [row["split"] for row in form["splits"]] == [
         "all", "home", "away", "last_3"]
-    audit = _payload(capsys, seeded_db, "division", "table-audit",
+    audit = _payload(capsys, demo_db, "division", "table-audit",
                      "--division-id", "1", "--as-of", "2026-09-30")
     assert audit["deductions_reconcile_with_table"] is True
-    projection = _payload(capsys, seeded_db, "division", "projection",
+    projection = _payload(capsys, demo_db, "division", "projection",
                           "--division-id", "1", "--as-of", "2026-09-30",
                           "--top-n", "1")
     leader = projection["teams"][0]
@@ -81,45 +72,45 @@ def test_standings_views_on_seeded_demo(
 
 
 def test_eligibility_views_on_seeded_demo(
-        seeded_db: str, capsys: pytest.CaptureFixture[str]) -> None:
-    window = _payload(capsys, seeded_db, "season", "registration-window",
+        demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
+    window = _payload(capsys, demo_db, "season", "registration-window",
                       "--season-id", "1", "--on", "2026-08-15",
                       "--grace-days", "7", "--base-fee", "100.00")
     assert window["phase"] == "open" and window["fee_cents"] == 10000
-    audit = _payload(capsys, seeded_db, "registration", "audit",
+    audit = _payload(capsys, demo_db, "registration", "audit",
                      "--division-id", "1", "--on", "2026-09-15")
     assert audit["registrations_checked"] > 0
-    readiness = _payload(capsys, seeded_db, "team", "squad-readiness",
+    readiness = _payload(capsys, demo_db, "team", "squad-readiness",
                          "--team-id", "1", "--as-of", "2026-09-15",
                          "--squad-size", "2")
     assert readiness["approved"] >= readiness["available"]
-    waitlist = _payload(capsys, seeded_db, "division", "waitlist-order",
+    waitlist = _payload(capsys, demo_db, "division", "waitlist-order",
                         "--division-id", "1", "--as-of", "2026-09-15")
     assert waitlist["waiting"] == [] and waitlist["next_to_offer"] is None
 
 
 def test_discipline_views_on_seeded_demo(
-        seeded_db: str, capsys: pytest.CaptureFixture[str]) -> None:
-    board = _payload(capsys, seeded_db, "case", "hearing-board",
+        demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
+    board = _payload(capsys, demo_db, "case", "hearing-board",
                      "--on", "2026-09-10")
     assert board["hearing_count"] == 0 and board["ready_count"] == 0
-    scope = _payload(capsys, seeded_db, "player", "suspension-scope",
+    scope = _payload(capsys, demo_db, "player", "suspension-scope",
                      "--player-id", "1", "--on", "2026-09-10")
     assert scope["banned"] is False and scope["total_remaining"] == 0
-    cards = _payload(capsys, seeded_db, "player", "card-accumulation",
+    cards = _payload(capsys, demo_db, "player", "card-accumulation",
                      "--player-id", "1", "--season-id", "1")
     assert cards["applied"] is False
     assert cards["yellow_bans_outstanding"] == 0
-    reported = _payload(capsys, seeded_db, "case", "report",
+    reported = _payload(capsys, demo_db, "case", "report",
                         "--offence", "dissent", "--reported-on", "2026-09-06",
                         "--player-id", "1", "--team-id", "1")
-    preview = _payload(capsys, seeded_db, "case", "sanction-preview",
+    preview = _payload(capsys, demo_db, "case", "sanction-preview",
                        "--case-id", str(reported["id"]),
                        "--plea-stage", "at_charge")
     assert preview["offence"] == "dissent"
     assert preview["prior_count"] == 0
     assert preview["tariff_available"] is True
-    window = _payload(capsys, seeded_db, "case", "appeal-window",
+    window = _payload(capsys, demo_db, "case", "appeal-window",
                       "--case-id", str(reported["id"]),
                       "--decided-on", "2026-09-11", "--as-of", "2026-09-14")
     assert window["appeal_deadline"] == "2026-09-18"

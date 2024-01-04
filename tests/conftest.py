@@ -18,6 +18,7 @@ from seasonline.store import Store
 from tests.factories import (
     ACTOR,
     AT,
+    cli_run,
     league_setup,
     make_fixture,
     make_league,
@@ -115,3 +116,12 @@ def official(repo: Repository) -> dict:
 def played(repo: Repository) -> dict:
     """Four-team division with a completed round-robin (Alpha top)."""
     return played_division(repo)
+
+
+@pytest.fixture()
+def demo_db(tmp_path: Path) -> str:
+    """A demo-seeded database file, for CLI-surface suites."""
+    path = str(tmp_path / "demo.db")
+    for verb in ("init", "seed-demo"):
+        assert cli_run(path, verb) == 0
+    return path
