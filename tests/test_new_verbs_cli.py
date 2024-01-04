@@ -1,20 +1,10 @@
 """CLI surface for the round-3 playoff and fees verbs on demo data."""
 
-from pathlib import Path
 
 import pytest
 
 from seasonline.cli import run
 from tests.factories import cli_json as _verb
-
-
-@pytest.fixture()
-def demo_db(tmp_path: Path) -> str:
-    path = str(tmp_path / "verbs.db")
-    for verb in ("init", "seed-demo"):
-        assert run(["--db", path, "--actor", "secretary",
-                    "--role", "admin", verb]) == 0
-    return path
 
 
 def test_fees_verbs_on_demo(demo_db: str,
