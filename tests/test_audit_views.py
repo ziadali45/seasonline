@@ -76,3 +76,24 @@ def test_entity_history_refuses_unknown(repo: Repository, demo: dict) -> None:
         audit_views.audit_entity(repo, entity="spaceship", entity_id=1)
     with refused("audit_entity_id", InputError):
         audit_views.audit_entity(repo, entity="team", entity_id=0)
+
+
+def test_actor_activity_demo_footprint(repo: Repository, demo: dict) -> None:
+    activity = audit_views.actor_activity(repo, ACTOR)
+    total = repo.store.scalar_int("SELECT COUNT(*) FROM audit_log")
+    assert activity["rows"] == total and activity["whole_log_rows"] == total
+    assert activity["share_basis_points"] == 10000
+    assert activity["first_audit_id"] == 1
+    assert activity["last_audit_id"] == total
+    assert activity["by_action"]["create"] > 40
+    assert activity["by_entity"]["team"] >= 4
+    assert activity["entities_touched"] == len(activity["by_entity"])
+    assert sum(activity["by_day"].values()) == total
+
+
+def test_actor_activity_empty_and_blank(repo: Repository, demo: dict) -> None:
+    ghost = audit_views.actor_activity(repo, "ghost")
+    assert ghost["rows"] == 0 and ghost["share_basis_points"] == 0
+    assert ghost["by_action"] == {} and ghost["first_audit_id"] is None
+    with refused("audit_actor_blank", InputError):
+        audit_views.actor_activity(repo, "  ")

@@ -141,3 +141,44 @@ def audit_entity(repo: Repository, *, entity: str,
             "entry_count": len(entries),
             "continuous": all(entry.continuous for entry in entries),
             "actors": sorted({str(row["actor"]) for row in history_rows})}
+
+
+def _activity_counts(repo: Repository, actor_name: str, column: str) -> dict[str, int]:
+    """Counts grouped by one allowlisted audit column for one actor."""
+    grouped = repo.store.query(
+        f"SELECT {column} AS label, COUNT(*) AS n FROM audit_log"
+        " WHERE actor = ? GROUP BY label ORDER BY n DESC, label",
+        (actor_name,))
+    return {str(entry["label"]): int(entry["n"]) for entry in grouped}
+
+
+def actor_activity(repo: Repository, actor_name: str) -> dict[str, Any]:
+    """One actor's footprint in the log, with whole-log share.
+
+    Counts by action, entity and day come from set-based aggregates;
+    the share is basis points floored from exact counts returned
+    beside it.  An actor with no rows is an explicit empty footprint,
+    not a refusal -- only a blank name is unusable input.  This is a
+    library view for embedding; the trail verb remains the operator
+    surface for bursts and reversals.
+    """
+    refuse_input_if(not actor_name.strip(), "audit_actor_blank",
+                    "actor name must not be blank")
+    totals = repo.store.query_one(
+        "SELECT COUNT(*) AS actor_rows, MIN(id) AS first_id, MAX(id) AS last_id,"
+        " MIN(at) AS first_at, MAX(at) AS last_at FROM audit_log WHERE actor = ?",
+        (actor_name,)) or {}
+    whole_log = repo.store.scalar_int("SELECT COUNT(*) FROM audit_log")
+    actor_rows = int(totals.get("actor_rows") or 0)
+    by_entity = _activity_counts(repo, actor_name, "entity")
+    return {"actor": actor_name, "rows": actor_rows,
+            "whole_log_rows": whole_log,
+            "share_basis_points": (actor_rows * 10000 // whole_log
+                                   if whole_log else 0),
+            "first_audit_id": totals.get("first_id"),
+            "last_audit_id": totals.get("last_id"),
+            "first_at": totals.get("first_at"), "last_at": totals.get("last_at"),
+            "by_action": _activity_counts(repo, actor_name, "action"),
+            "by_entity": by_entity,
+            "entities_touched": len(by_entity),
+            "by_day": _activity_counts(repo, actor_name, "substr(at, 1, 10)")}
