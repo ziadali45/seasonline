@@ -196,6 +196,28 @@ and `--json` for machine-readable output. Environment variables:
 Secrets belong in the environment only, never in the repository or the
 database. See `.env.example` for the annotated list.
 
+## Portability, backups and audit evidence
+
+State moves as JSON bundles and SQLite backups, and every move can be
+judged before it lands. `bundle validate` aggregates row problems,
+`bundle plan` previews the import order and id remapping, `bundle
+manifest` fingerprints a bundle by canonical digest, `bundle page`
+pages exported rows, `bundle compare` diffs two bundles row by row
+and `bundle dry-run` runs the real import rolled back; a partial
+import exits 1 with the exact retry set. `backup-verify` checks a
+backup read-only (audit chain, integrity, foreign keys, tables,
+schema) and `backup-restore-proof` shows what a restore would lose
+and gain before `restore` is allowed to overwrite. `audit trail`,
+`audit segment` and `audit entity` analyse the hash-chained log
+without trusting it, `integrity proof` fingerprints each check query
+behind its verdict, and `integrity repair-proof` previews derived-
+total repair writes. `season export` archives one season's subtree
+as an import-compatible bundle and `season verify-bundle` proves the
+archive complete against the live season. Bundle, backup and archive
+verbs are supervisor-gated; restore is admin. Worked examples and
+exit-code semantics live in
+[docs/operations.md](docs/operations.md#reports-integrity-portability).
+
 ## Data and migrations
 
 The schema is declared once per entity in the spec modules; DDL, validation,

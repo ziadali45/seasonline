@@ -291,12 +291,149 @@ amounts parse as exact decimals and fractional cents refuse.
 ## Reports, integrity, portability
 
 `report list` / `report run --name ...` run the declared report catalogue
-with explicit parameters. `integrity check` runs the drift checks and
-reports violations without auto-repair. `export` / `import` move a JSON
-bundle (per-row savepoints; partial import exits 1). `backup` writes a
-verified 0600 copy; `restore` refuses a backup whose audit chain does not
-verify. `audit verify` checks the chain in place. `health` reports store
-state; `metrics serve` exposes `/healthz` and `/metrics` on localhost.
+with explicit parameters. `health` reports store state; `metrics serve`
+exposes `/healthz` and `/metrics` on localhost. The rest of this section
+is the evidence tooling: bundles, backups, the audit log and integrity
+proofs. Roles are asserted, not authenticated (see SECURITY.md):
+bundle, backup and season-archive verbs need `--role supervisor`,
+`restore` needs `--role admin`, and audit/integrity reads run as
+operator. Exit code 0 means the question was answered cleanly, 1 a
+negative or partial verdict, 2 unusable input; a partial result is
+never dressed as success.
+
+### Bundles: validate, plan, manifest, page, dry-run, compare
+
+`export --path bundle.json` writes every spec table as one JSON bundle
+(mode 0600, audit log excluded: it is evidence, not portable state)
+and reports a SHA-256 digest over the canonical encoding, so two
+exports with the same digest carry the same state whatever their file
+formatting. Before importing somebody else's bundle, judge it:
+
+```sh
+seasonline --role supervisor bundle validate --path bundle.json
+seasonline --role supervisor bundle plan --path bundle.json
+seasonline --role supervisor bundle manifest --path bundle.json
+seasonline --role supervisor bundle page --entity team --limit 2 --offset 2
+seasonline --role supervisor bundle compare --left old.json --right bundle.json
+seasonline --role supervisor bundle dry-run --path bundle.json
+```
+
+`bundle validate` aggregates every row problem without writing:
+unknown fields or entities, missing required values, wrong types,
+bad statuses/choices, out-of-range numbers, duplicate ids, duplicate
+unique keys and references that dangle against bundle plus live ids.
+`bundle plan` previews the import itself: dependency-order steps, row
+and reference counts, the id ranges that will be remapped, savepoints
+and expected audit rows. `bundle manifest` is the identity card --
+digest, schema version, per-entity row counts, status histograms and
+id ranges -- for spotting a truncated or wrong-season export.
+`bundle page` pages live exported rows of one entity with a validated
+status filter and allowlisted ordering. `bundle compare` diffs two
+bundle files row by row (added, removed, changed ids per entity);
+differing is the answer, so it exits 0 and reports `identical` false.
+`bundle dry-run` runs the real import inside one transaction and
+rolls it back: the verdict is exact, including which rows would fail
+and the retry set, and nothing lands. Dry-running a bundle into the
+database it came from is partial by construction (unique league and
+venue rows collide) and exits 1 with `import_partial`.
+
+`import --path bundle.json` then lands rows parents-first, one
+savepoint per row inside a single transaction: a bad row is reported
+with its refusal code and skipped, good rows land, references are
+remapped to the new ids, and the result classifies every bundle row
+as applied or failed with a retry list naming precisely the failed
+(entity, index) pairs. Fix those rows and re-import only them;
+replaying landed rows is how duplicates happen.
+
+### Backups: verify read-only, prove the restore
+
+```sh
+seasonline --role supervisor backup --path backup.db
+seasonline --role supervisor backup-verify --path backup.db
+seasonline --role supervisor backup-restore-proof --path backup.db
+seasonline --role admin restore --path backup.db
+```
+
+`backup` writes a verified 0600 copy through the SQLite backup API.
+`backup-verify` judges a backup file read-only -- it never migrates,
+chmods or repairs the file it is checking -- and reports independent
+legs: audit chain, SQLite integrity, foreign keys, expected tables
+present and schema supported, beside per-entity row counts. A junk
+file refuses as `backup_unreadable`; any failed leg exits 1.
+`backup-restore-proof` compares the backup with the live store before
+anybody overwrites anything: whether the backup audit head is an
+ancestor of the live chain, and the per-entity rows a restore would
+lose and gain. `restore_safe` is true only when the backup verifies
+and its head is in the live chain; restoring an older backup is a
+deliberate rollback, and the proof says exactly what it costs.
+`restore` itself refuses a backup whose audit chain does not verify.
+
+### Audit: trail, segment, entity
+
+```sh
+seasonline audit verify
+seasonline audit trail --burst-threshold 50 --day-start 07:00 --day-end 19:00
+seasonline audit segment --from-id 1 --to-id 100
+seasonline audit entity --entity team --entity-id 1
+```
+
+`audit verify` recomputes the whole hash chain from genesis.
+`audit trail` adds analytics over the stored log: activity by actor,
+action, entity and day, create-then-cancel reversals inside a window,
+velocity bursts and off-hours rows against an explicit working
+window, with a single `clean` verdict. `audit segment` verifies one
+contiguous id range link by link, anchored on the hash before the
+range, naming missing ids and the first broken link; a segment proves
+its own links, only the whole-log verify proves nothing before it was
+removed. `audit entity` replays one row's audited history with status
+continuity judged entry by entry, so a hand-edited status shows as a
+discontinuous transition even if the chain was recomputed. An entity
+with no audit rows is an empty history, not an error; an unknown
+entity name refuses with exit 2.
+
+### Integrity: proof and repair-proof
+
+```sh
+seasonline integrity check
+seasonline integrity proof --check fixture-self-play
+seasonline --role supervisor integrity repair-proof
+```
+
+`integrity check` runs the declared drift checks and reports
+violations without auto-repair. `integrity proof` shows why a verdict
+should be believed: per check, the description, violation count, the
+tables the query reads and a SHA-256 fingerprint of the exact query,
+so a failing check can be reproduced by hand and a passing one cannot
+quietly be a different query than the operator thinks ran. An unknown
+`--check` name refuses listing the known checks. `integrity repair-proof` previews the derived-total repair grouped by entity
+row -- stored, computed and delta per field, exactly the writes
+`integrity reconcile --repair` would make, in order -- while writing
+nothing, and names the totals that have no source of truth and so
+cannot be repaired. See "Reconciling derived totals" below.
+
+### Season archives
+
+```sh
+seasonline --role supervisor season export --season-id 1 --path season-1.json
+seasonline --role supervisor season verify-bundle --season-id 1 --path season-1.json
+```
+
+`season export` writes one season's subtree as an ordinary bundle
+plus a scope block, so validation, planning, manifest, compare and
+import read it unchanged. The scope is a closure over the declared
+reference graph: children join when a reference points at an in-scope
+row, except references to reference data (league, player, venue,
+official, sponsor), so a player in this season does not drag in their
+other seasons; parents of included rows always join reference-only,
+so every reference resolves inside the bundle. Player-global rows
+with no season link (medical clearances) and unlinked reference rows
+(sponsors, documents) stay out and are named as excluded in the
+scope summary rather than silently dropped. `season verify-bundle`
+judges an archive against the live season in three legs: the scope
+block names this season, every row validates, and the carried id
+sets equal the live closure exactly -- missing rows are an incomplete
+archive, extra rows are somebody else's season leaking in. Any failed
+leg exits 1 with the missing and extra ids named.
 
 ## Analytics and league health
 

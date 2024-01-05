@@ -115,3 +115,26 @@ def test_discipline_views_on_seeded_demo(
                       "--decided-on", "2026-09-11", "--as-of", "2026-09-14")
     assert window["appeal_deadline"] == "2026-09-18"
     assert window["open"] is True and window["days_remaining"] == 4
+
+
+PORTABILITY_VERBS = (
+    "bundle validate", "bundle plan", "bundle manifest", "bundle page",
+    "bundle dry-run", "bundle compare", "backup-verify",
+    "backup-restore-proof", "audit trail", "audit segment",
+    "audit entity", "integrity proof", "integrity repair-proof",
+    "season export", "season verify-bundle",
+)
+
+
+def test_portability_verbs_documented() -> None:
+    registered = {verb.name for verb in all_verbs()}
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    operations = (ROOT / "docs" / "operations.md").read_text(encoding="utf-8")
+    architecture = (ROOT / "docs" / "architecture.md").read_text(encoding="utf-8")
+    for verb in PORTABILITY_VERBS:
+        assert verb in registered, verb
+        assert f"`{verb}" in operations, verb
+    for module in ("bundle_views.py", "backup_views.py", "audit_views.py",
+                   "integrity_proofs.py", "season_bundle.py"):
+        assert module in architecture, module
+    assert "Portability, backups and audit evidence" in readme
