@@ -78,14 +78,14 @@ def validate_rows(entity: str, rows: Sequence[object], fields: Sequence[FieldSpe
     unknown = sorted({spec.kind for spec in fields} - {"str", "int", "bool", "number"})
     _fail(bool(unknown), "field_kind_unknown", f"{entity} kinds {unknown}")
     problems: list[RowProblem] = []
-    for index, row in enumerate(rows):
+    for index, candidate_row in enumerate(rows):
         def add(field: str, code: str, message: str, at: int = index) -> None:
             problems.append(RowProblem(entity, at, field, code, message))
-        if not isinstance(row, Mapping):
+        if not isinstance(candidate_row, Mapping):
             add("", "row_not_object", f"{entity}[{index}] not an object")
-        if isinstance(row, Mapping):
+        if isinstance(candidate_row, Mapping):
             for spec in fields:
-                value = row.get(spec.name)
+                value = candidate_row.get(spec.name)
                 if value is None and spec.required:
                     add(spec.name, "missing_required",
                         f"{entity}[{index}].{spec.name} required")
@@ -96,7 +96,7 @@ def validate_rows(entity: str, rows: Sequence[object], fields: Sequence[FieldSpe
                         and spec.kind == "str" and _blank(value):
                     add(spec.name, "blank_value",
                         f"{entity}[{index}].{spec.name} blank")
-            for key in (sorted(set(row) - set(names), key=repr)
+            for key in (sorted(set(candidate_row) - set(names), key=repr)
                         if not allow_unknown else []):
                 add(str(key), "unknown_field",
                     f"{entity}[{index}] undeclared {key!r}")
@@ -125,8 +125,8 @@ def duplicate_natural_keys(entity: str, rows: Sequence[Row], key_fields: Sequenc
         except TypeError:
             raise InputError("natural_key_existing_unhashable", f"{entity} {key!r}") from None
     groups: dict[tuple[tuple[str, object], ...], tuple[tuple[object, ...], list[int]]] = {}
-    for index, row in enumerate(rows):
-        key = tuple(row.get(field) for field in key_fields)
+    for index, keyed_row in enumerate(rows):
+        key = tuple(keyed_row.get(field) for field in key_fields)
         _fail(any(part is None for part in key), "natural_key_missing", f"{entity}[{index}]")
         _fail(any(isinstance(p, str) and _blank(p) for p in key), "natural_key_blank", f"[{index}]")
         try:

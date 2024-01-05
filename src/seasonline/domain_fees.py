@@ -47,16 +47,16 @@ def refresh_invoice(repo: Repository, invoice_id: int, *, at: str) -> Row:
 
 def sync_invoice_status(repo: Repository, invoice_id: int, *, actor: str, at: str,
                          as_of: str) -> Row:
-    invoice = refresh_invoice(repo, invoice_id, at=at)
-    if invoice["status"] in ("draft", "void", "written-off"):
-        return invoice
-    balance = stored_balance_cents(invoice)
-    paid = int(invoice["paid_cents"] or 0) + int(invoice["credited_cents"] or 0)
+    synced_invoice = refresh_invoice(repo, invoice_id, at=at)
+    if synced_invoice["status"] in ("draft", "void", "written-off"):
+        return synced_invoice
+    balance = stored_balance_cents(synced_invoice)
+    paid = int(synced_invoice["paid_cents"] or 0) + int(synced_invoice["credited_cents"] or 0)
     target = ("paid" if balance <= 0 else "part-paid" if paid > 0
-              else "overdue" if as_of > str(invoice["due_on"]) else "issued")
-    if target != invoice["status"]:
+              else "overdue" if as_of > str(synced_invoice["due_on"]) else "issued")
+    if target != synced_invoice["status"]:
         return repo.domain_transition("invoice", invoice_id, target, actor, at)
-    return invoice
+    return synced_invoice
 
 
 def create_invoice(
@@ -109,9 +109,9 @@ def add_invoice_line(
 
 @atomic("issue_invoice", as_of=True)
 def issue_invoice(repo: Repository, invoice_id: int, *, actor: str, at: str, as_of: str) -> Row:
-    invoice = refresh_invoice(repo, invoice_id, at=at)
-    require_status(invoice, ("draft",), "invoice_not_draft", "invoice")
-    if int(invoice["total_cents"] or 0) <= 0:
+    issued_invoice = refresh_invoice(repo, invoice_id, at=at)
+    require_status(issued_invoice, ("draft",), "invoice_not_draft", "invoice")
+    if int(issued_invoice["total_cents"] or 0) <= 0:
         raise RefusalError("invoice_empty", "cannot issue an invoice with no value")
     repo.domain_transition("invoice", invoice_id, "issued", actor, at)
     return sync_invoice_status(repo, invoice_id, actor=actor, at=at, as_of=as_of)

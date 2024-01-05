@@ -152,9 +152,9 @@ def crew_completeness(division_tier: int, assigned_roles: tuple[str, ...]) -> Cr
     basis points of required posts filled.
     """
     required = crew_requirements(division_tier)
-    unknown = sorted({role for role in assigned_roles if role not in _ROLE_BASE_LEVEL})
-    if unknown:
-        raise InputError("unknown_role", f"unknown officiating role {unknown[0]!r}")
+    unknown_roles = sorted({role for role in assigned_roles if role not in _ROLE_BASE_LEVEL})
+    if unknown_roles:
+        raise InputError("unknown_role", f"unknown officiating role {unknown_roles[0]!r}")
     counts = {role: assigned_roles.count(role) for role in _ROLE_ORDER}
     required_map = dict(required)
     missing = tuple((r, n - counts[r]) for r, n in required if counts[r] < n)

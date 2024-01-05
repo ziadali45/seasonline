@@ -82,9 +82,9 @@ def bundle_tables(bundle: dict[str, Any]) -> dict[str, Any]:
     tables = bundle.get("tables")
     if not isinstance(tables, dict):
         raise InputError("bundle_tables", "bundle has no tables object")
-    unknown = sorted(set(tables) - {spec.name for spec in all_entities()})
-    if unknown:
-        raise InputError("bundle_unknown_entity", f"unknown entities: {unknown}")
+    unknown_entities = sorted(set(tables) - {spec.name for spec in all_entities()})
+    if unknown_entities:
+        raise InputError("bundle_unknown_entity", f"unknown entities: {unknown_entities}")
     return tables
 
 

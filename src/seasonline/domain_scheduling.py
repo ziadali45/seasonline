@@ -187,15 +187,15 @@ def schedule_fixture(
     allow_double_header: bool = False, ) -> Row:
     parse_date(scheduled_on, field="scheduled_on")
     parse_time(kickoff_at, field="kickoff_at")
-    conflicts = fixture_conflicts(
+    schedule_conflicts = fixture_conflicts(
         repo, division_id=division_id, home_team_id=home_team_id,
         away_team_id=away_team_id, venue_id=venue_id, pitch=pitch,
         scheduled_on=scheduled_on, kickoff_at=kickoff_at,
         min_rest_hours=min_rest_hours,
         allow_double_header=allow_double_header,
     )
-    if conflicts:
-        raise RefusalError("fixture_conflict", "; ".join(conflicts))
+    if schedule_conflicts:
+        raise RefusalError("fixture_conflict", "; ".join(schedule_conflicts))
     return repo.create("fixture",
         { "division_id": division_id, "home_team_id": home_team_id,
             "away_team_id": away_team_id, "venue_id": venue_id,
@@ -229,7 +229,7 @@ def reschedule_fixture(
         "fixture_not_reschedulable")
     new_venue = venue_id if venue_id is not None else fixture["venue_id"]
     new_pitch = pitch if pitch is not None else int(fixture["pitch"])
-    conflicts = fixture_conflicts(
+    reschedule_conflicts = fixture_conflicts(
         repo, division_id=int(fixture["division_id"]),
         home_team_id=int(fixture["home_team_id"]),
         away_team_id=int(fixture["away_team_id"]),
@@ -238,10 +238,10 @@ def reschedule_fixture(
         min_rest_hours=min_rest_hours,
         allow_double_header=allow_double_header,
     )
-    conflicts.extend(_official_move_blockers(
+    reschedule_conflicts.extend(_official_move_blockers(
         repo, fixture, scheduled_on, kickoff_at))
-    if conflicts:
-        raise RefusalError("fixture_conflict", "; ".join(conflicts))
+    if reschedule_conflicts:
+        raise RefusalError("fixture_conflict", "; ".join(reschedule_conflicts))
     repo.update("fixture", fixture_id,
                 {"scheduled_on": scheduled_on, "kickoff_at": kickoff_at,
                  "venue_id": new_venue, "pitch": new_pitch}, actor=actor, at=at)

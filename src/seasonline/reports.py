@@ -241,9 +241,9 @@ def run_report(repo: Repository, name: str, params: dict[str, object]) -> list[R
     validated against the SQL at declaration time.
     """
     report = get_report(name)
-    unknown = sorted(set(params) - set(_PARAM_NAMES))
-    if unknown:
-        raise InputError("report_param_unknown", f"unknown report parameter(s): {unknown}")
+    unknown_params = sorted(set(params) - set(_PARAM_NAMES))
+    if unknown_params:
+        raise InputError("report_param_unknown", f"unknown report parameter(s): {unknown_params}")
     missing = [param for param in report.params if params.get(param) is None]
     if missing:
         raise InputError("report_param_missing",

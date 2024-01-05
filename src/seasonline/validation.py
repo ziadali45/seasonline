@@ -85,10 +85,10 @@ def validate_payload(
     still refuses unknown or derived fields that are present.
     """
     fields = entity.field_map()
-    unknown = sorted(set(payload) - set(fields))
-    if unknown:
+    unknown_fields = sorted(set(payload) - set(fields))
+    if unknown_fields:
         raise InputError("unknown_field",
-            f"{entity.name} has no field(s): {', '.join(unknown)}",
+            f"{entity.name} has no field(s): {', '.join(unknown_fields)}",
         )
     derived = sorted(name for name in payload if fields[name].derived)
     if derived:
