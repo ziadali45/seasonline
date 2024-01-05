@@ -394,3 +394,44 @@ def compare_bundle_files(left: Path, right: Path) -> dict[str, Any]:
     compared = compare_bundles(portability.read_bundle(left),
                                portability.read_bundle(right))
     return {"left_path": str(left), "right_path": str(right), **compared}
+
+
+def retry_bundle(bundle: dict[str, Any],
+                 retry: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """The sub-bundle carrying only a partial import's failed rows.
+
+    Re-importing a whole bundle after a partial import replays landed
+    rows into unique constraints; the retry bundle carries exactly the
+    failed (entity, index) rows, in dependency order, with the parent
+    bundle's format, schema and scope, so the operator fixes those
+    rows and imports only them.  A retry entry naming an unknown
+    entity or an index the bundle does not carry refuses typed --
+    silently dropping it would lose a row the import already failed.
+    """
+    carried_tables = portability.bundle_tables(bundle)
+    wanted: dict[str, list[int]] = {}
+    for entry in retry:
+        entity_name = entry.get("entity")
+        index = entry.get("index")
+        refuse_input_if(entity_name not in carried_tables,
+                        "retry_entity_unknown",
+                        f"retry entity {entity_name!r} not in bundle")
+        rows_for_entity = carried_tables[str(entity_name)]
+        refuse_input_if(type(index) is not int or not isinstance(rows_for_entity, list)
+                        or not 0 <= int(index) < len(rows_for_entity),
+                        "retry_index_invalid",
+                        f"retry index {index!r} for {entity_name}")
+        wanted.setdefault(str(entity_name), []).append(int(index))
+    tables: dict[str, list[Any]] = {}
+    for spec in dependency_order():
+        source_rows = carried_tables.get(spec.name) or []
+        tables[spec.name] = [source_rows[i] for i in sorted(wanted.get(spec.name, []))]
+    extracted = {"format": bundle.get("format"),
+                 "exported_at": bundle.get("exported_at"),
+                 "schema_version": bundle.get("schema_version"),
+                 "tables": tables}
+    if isinstance(bundle.get("scope"), Mapping):
+        extracted["scope"] = dict(bundle["scope"])
+    extracted["retry_of"] = portability.bundle_digest(bundle)
+    extracted["retry_rows"] = sum(len(rows) for rows in tables.values())
+    return extracted

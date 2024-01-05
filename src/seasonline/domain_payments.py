@@ -133,10 +133,10 @@ def issue_credit_note(
     parse_date(issued_on, field="issued_on")
     if amount_cents <= 0:
         raise InputError("credit_amount", "credit amount must be positive")
-    invoice = refresh_invoice(repo, invoice_id, at=at)
-    if invoice["status"] in ("void", "written-off", "draft"):
-        raise RefusalError("invoice_not_creditable", f"invoice is {invoice['status']}")
-    if amount_cents > int(invoice["balance_cents"] or 0):
+    credited_invoice = refresh_invoice(repo, invoice_id, at=at)
+    if credited_invoice["status"] in ("void", "written-off", "draft"):
+        raise RefusalError("invoice_not_creditable", f"invoice is {credited_invoice['status']}")
+    if amount_cents > int(credited_invoice["balance_cents"] or 0):
         raise RefusalError("credit_exceeds_balance",
                            "credit exceeds the invoice balance")
     note = repo.create(
@@ -154,10 +154,10 @@ def issue_credit_note(
 
 @atomic("void_invoice", reason=True)
 def void_invoice(repo: Repository, invoice_id: int, *, actor: str, at: str, reason: str) -> Row:
-    invoice = refresh_invoice(repo, invoice_id, at=at)
-    if invoice["status"] in ("void", "written-off"):
-        raise RefusalError("invoice_closed", f"invoice is {invoice['status']}")
-    if int(invoice["paid_cents"] or 0) > 0:
+    voided_invoice = refresh_invoice(repo, invoice_id, at=at)
+    if voided_invoice["status"] in ("void", "written-off"):
+        raise RefusalError("invoice_closed", f"invoice is {voided_invoice['status']}")
+    if int(voided_invoice["paid_cents"] or 0) > 0:
         raise RefusalError("invoice_has_payments",
                            "reverse payments before voiding this invoice")
     return repo.domain_transition("invoice", invoice_id, "void", actor, at, reason=reason)

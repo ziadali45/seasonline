@@ -135,13 +135,13 @@ def assign_official(
     max_matches_per_day: int = 2, ) -> Row:
     if fee_cents < 0 or travel_km < 0:
         raise InputError("assignment_negative", "fee and travel must not be negative")
-    conflicts = assignment_conflicts(
+    official_conflicts = assignment_conflicts(
         repo, fixture_id=fixture_id, official_id=official_id,
         assignment_role=assignment_role,
         max_matches_per_day=max_matches_per_day,
     )
-    if conflicts:
-        raise RefusalError("assignment_conflict", "; ".join(conflicts))
+    if official_conflicts:
+        raise RefusalError("assignment_conflict", "; ".join(official_conflicts))
     return repo.create("official-assignment",
         { "fixture_id": fixture_id, "official_id": official_id,
             "assignment_role": assignment_role, "fee_cents": fee_cents,

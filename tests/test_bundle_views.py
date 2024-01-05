@@ -193,3 +193,26 @@ def test_compare_names_added_removed_changed(repo: Repository,
     assert compared["differences"]["fixture"]["removed"] == [dropped["id"]]
     assert compared["differences"]["sponsor"]["added"] == [77]
     assert compared["totals"] == {"added": 1, "removed": 1, "changed": 1}
+
+
+def test_retry_bundle_carries_only_failed_rows(repo: Repository,
+                                               bundle: dict) -> None:
+    bundle["tables"]["team"].append(
+        {**bundle["tables"]["team"][0], "id": 99, "name": "Copycats",
+         "short_name": "COP", "division_id": 9999})
+    outcome = bundle_views.dry_run_bundle(repo, bundle, actor="secretary", at=AT)
+    assert outcome["partial"] is True
+    extracted = bundle_views.retry_bundle(bundle, outcome["retry"])
+    assert extracted["retry_rows"] == outcome["failed_rows"]
+    assert [row["id"] for row in extracted["tables"]["team"]] == [99]
+    assert [row["id"] for row in extracted["tables"]["league"]] == [1]
+    assert len(extracted["retry_of"]) == 64
+
+
+def test_retry_bundle_refuses_unknown_entries(bundle: dict) -> None:
+    with refused("retry_entity_unknown", InputError):
+        bundle_views.retry_bundle(bundle, [{"entity": "spaceship", "index": 0}])
+    with refused("retry_index_invalid", InputError):
+        bundle_views.retry_bundle(bundle, [{"entity": "team", "index": 99}])
+    with refused("retry_index_invalid", InputError):
+        bundle_views.retry_bundle(bundle, [{"entity": "team", "index": "0"}])

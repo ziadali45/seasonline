@@ -95,12 +95,12 @@ def request_booking(
     _window(starts_at, ends_at)
     if cost_cents < 0:
         raise InputError("booking_cost", "booking cost must not be negative")
-    conflicts = booking_conflicts(
+    requested_conflicts = booking_conflicts(
         repo, venue_id=venue_id, pitch=pitch, booked_on=booked_on,
         starts_at=starts_at, ends_at=ends_at,
     )
-    if conflicts:
-        raise RefusalError("booking_conflict", "; ".join(conflicts))
+    if requested_conflicts:
+        raise RefusalError("booking_conflict", "; ".join(requested_conflicts))
     return repo.create("venue-booking",
         { "venue_id": venue_id, "fixture_id": fixture_id,
             "booked_on": booked_on, "starts_at": starts_at,
@@ -118,14 +118,14 @@ def confirm_booking(repo: Repository, booking_id: int, *, actor: str, at: str) -
     if booking["status"] != "requested":
         raise RefusalError("booking_not_requested", f"booking is {booking['status']}"
         )
-    conflicts = booking_conflicts(
+    confirm_conflicts = booking_conflicts(
         repo, venue_id=int(booking["venue_id"]),
         pitch=int(booking["pitch"]), booked_on=str(booking["booked_on"]),
         starts_at=str(booking["starts_at"]), ends_at=str(booking["ends_at"]),
         exclude_booking_id=booking_id,
     )
-    if conflicts:
-        raise RefusalError("booking_conflict", "; ".join(conflicts))
+    if confirm_conflicts:
+        raise RefusalError("booking_conflict", "; ".join(confirm_conflicts))
     return repo.domain_transition("venue-booking", booking_id, "confirmed", actor, at)
 
 

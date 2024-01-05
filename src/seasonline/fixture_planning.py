@@ -133,7 +133,7 @@ def mirror_errors(plan: Sequence[PlannedFixture]) -> tuple[str, ...]:
                 f"{original.home_team_id} v {original.away_team_id}")
         if mirror.scheduled_on <= original.scheduled_on:
             errors.append(f"round {mirror.round_number} not after its first leg")
-    unknown = sorted({row.leg for row in plan} - {1, 2})
-    if unknown:
-        errors.append(f"unknown leg numbers {unknown}")
+    unknown_mirrors = sorted({row.leg for row in plan} - {1, 2})
+    if unknown_mirrors:
+        errors.append(f"unknown leg numbers {unknown_mirrors}")
     return tuple(errors)
