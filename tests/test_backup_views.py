@@ -64,3 +64,34 @@ def test_restore_proof_ancestor_and_loss(repo: Repository, store: Store,
     assert later["same_head"] is False
     assert later["would_lose"] == {"venue": 1} and later["rows_lost"] == 1
     assert later["live_audit_rows"] == later["backup_audit_rows"] + 1
+
+
+def test_compare_identical_backups(repo: Repository, store: Store,
+                                   tmp_path: Path, demo: dict) -> None:
+    first = tmp_path / "first.db"
+    second = tmp_path / "second.db"
+    portability.backup_database(store, first)
+    portability.backup_database(store, second)
+    compared = backup_views.compare_backups(first, second)
+    assert compared["relationship"] == "identical_head"
+    assert compared["entity_deltas"] == {} and compared["rows_delta"] == 0
+    assert compared["audit_rows_delta"] == 0 and compared["both_ok"] is True
+
+
+def test_compare_ancestor_backup(repo: Repository, store: Store,
+                                 tmp_path: Path, demo: dict) -> None:
+    older = tmp_path / "older.db"
+    newer = tmp_path / "newer.db"
+    portability.backup_database(store, older)
+    repo.create("venue", {"name": "Later Arena", "city": "Example City",
+                          "pitches": 1}, actor="sec",
+                at="2026-08-02T09:00:00Z")
+    portability.backup_database(store, newer)
+    compared = backup_views.compare_backups(older, newer)
+    assert compared["relationship"] == "left_ancestor_of_right"
+    assert compared["entity_deltas"] == {"venue": 1}
+    assert compared["rows_delta"] == 1
+    assert compared["audit_rows_delta"] == 1
+    reversed_compare = backup_views.compare_backups(newer, older)
+    assert reversed_compare["relationship"] == "right_ancestor_of_left"
+    assert reversed_compare["entity_deltas"] == {"venue": -1}

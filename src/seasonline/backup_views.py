@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from seasonline.errors import InputError, StorageError
+from seasonline.repository import Repository
 from seasonline.specs import all_entities
 from seasonline.store import MIGRATIONS, Store
 
@@ -80,7 +81,7 @@ def _table_counts(store: Store, present: set[str]) -> dict[str, int]:
             for row in store.union_rows(parts)}
 
 
-def restore_proof(repo: Any, path: Path) -> dict[str, Any]:
+def restore_proof(repo: Repository, path: Path) -> dict[str, Any]:
     """What restoring ``path`` over the live store would gain and lose.
 
     The backup must pass every inspection leg; beyond that, the proof
@@ -113,3 +114,66 @@ def restore_proof(repo: Any, path: Path) -> dict[str, Any]:
             "rows_lost": sum(delta for delta in deltas.values() if delta > 0),
             "rows_gained": sum(-delta for delta in deltas.values() if delta < 0),
             "restore_safe": report["ok"] and ancestor}
+
+
+def _audit_hashes(path: Path) -> set[str]:
+    """Every audit hash in a backup, read-only; empty when no log."""
+    with _open_backup(path) as store:
+        present = {str(row["name"]) for row in store.query(
+            "SELECT name FROM sqlite_master WHERE type = 'table'")}
+        if "audit_log" not in present:
+            return set()
+        return {str(row["hash"]) for row in store.query(
+            "SELECT hash FROM audit_log")}
+
+
+def _backup_summary(report: dict[str, Any]) -> dict[str, Any]:
+    return {"path": report["path"], "ok": report["ok"],
+            "failed_legs": report["failed_legs"],
+            "schema_version": report["schema_version"],
+            "audit_rows": report["audit_rows"],
+            "audit_head": report["audit_head"],
+            "rows": report["rows"], "bytes": report["bytes"]}
+
+
+def compare_backups(left: Path, right: Path) -> dict[str, Any]:
+    """Two backups compared: counts, audit ancestry, verification legs.
+
+    Entity deltas are right minus left.  Ancestry is judged by audit
+    heads: a head present in the other chain makes that backup an
+    ancestor of the other (a rollback point), equal heads are the
+    same history point, and neither head in the other chain means
+    divergent histories that no restore should silently merge.
+    """
+    left_report = inspect_backup(left)
+    right_report = inspect_backup(right)
+    deltas = {name: right_report["entities"].get(name, 0)
+              - left_report["entities"].get(name, 0)
+              for name in sorted({*left_report["entities"],
+                                  *right_report["entities"]})}
+    left_in_right = bool(left_report["audit_head"]) and \
+        left_report["audit_head"] in _audit_hashes(right)
+    right_in_left = bool(right_report["audit_head"]) and \
+        right_report["audit_head"] in _audit_hashes(left)
+    if left_report["audit_head"] == right_report["audit_head"] \
+            and left_report["audit_head"]:
+        relationship = "identical_head"
+    elif left_in_right and not right_in_left:
+        relationship = "left_ancestor_of_right"
+    elif right_in_left and not left_in_right:
+        relationship = "right_ancestor_of_left"
+    elif left_report["audit_head"] and right_report["audit_head"]:
+        relationship = "divergent"
+    else:
+        relationship = "unknown"
+    return {"left": _backup_summary(left_report),
+            "right": _backup_summary(right_report),
+            "entity_deltas": {name: delta for name, delta in deltas.items()
+                              if delta},
+            "rows_delta": right_report["rows"] - left_report["rows"],
+            "audit_rows_delta": (right_report["audit_rows"]
+                                 - left_report["audit_rows"]),
+            "left_head_in_right": left_in_right,
+            "right_head_in_left": right_in_left,
+            "relationship": relationship,
+            "both_ok": left_report["ok"] and right_report["ok"]}
