@@ -160,7 +160,7 @@ fractional cents are refused.
 | `seasonline integrity check` | operator | Run all integrity checks | - |
 | `seasonline integrity proof` | operator | Proof behind integrity check verdicts | `--check` (optional) |
 | `seasonline integrity reconcile` | supervisor | Derived-total drift report, optional repair | `--repair` (optional) |
-| `seasonline integrity repair-proof` | supervisor | Preview derived-total repair writes | - |
+| `seasonline integrity repair-proof` | supervisor | Preview derived-total repair writes | `--entity` (optional) |
 | `seasonline invoice add` | operator | Create a invoice | - |
 | `seasonline invoice add-line` | operator | Add a line to a draft/issued invoice | `--invoice-id`, `--description`, `--quantity`, `--unit` |
 | `seasonline invoice create` | operator | Create a draft invoice | `--season-id`, `--issued-on`, `--description`, `--team-id` (optional), `--player-id` (optional), `--due-on` (optional), `--fee-schedule-id` (optional) |

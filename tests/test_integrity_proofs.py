@@ -53,3 +53,25 @@ def test_repair_proof_groups_drift_without_writing(repo: Repository,
                   if field["field"] == "points")
     assert points["delta"] == -7
     assert repo.get("team", 1)["points"] == points["stored"]  # unwritten
+
+
+def test_proof_groups_checks_by_table(repo: Repository, demo: dict) -> None:
+    proof = integrity_proofs.check_proof(repo)
+    assert "fixtures" in proof["tables_read"]
+    fixture_bucket = proof["by_table"]["fixtures"]
+    assert "fixture-self-play" in fixture_bucket["checks"]
+    assert fixture_bucket["violations"] == 0
+    assert fixture_bucket["failing"] == []
+    single = integrity_proofs.check_proof(repo, check="fixture-self-play")
+    assert single["tables_read"] == ["fixtures"]
+
+
+def test_repair_proof_entity_filter(repo: Repository, demo: dict) -> None:
+    proof = integrity_proofs.repair_proof(repo, entity="team")
+    assert proof["entity_filter"] == "team"
+    assert proof["total_drift_rows"] > proof["drift_rows"] > 0
+    assert proof["entities_touched"] == ["team"]
+    assert all(write["entity"] == "team" for write in proof["writes"])
+    assert proof["overall_clean"] is False
+    with refused("integrity_entity_unknown", InputError):
+        integrity_proofs.repair_proof(repo, entity="spaceship")
