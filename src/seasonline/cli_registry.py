@@ -61,7 +61,7 @@ ADMIN_VERBS: tuple[Verb, ...] = (
       args=(req("entity"), req("entity_id", "int"))),
     D("integrity proof", "Proof behind integrity check verdicts", args=(A("check"),)),
     D("integrity repair-proof", "Preview derived-total repair writes",
-      role="supervisor", args=()),
+      role="supervisor", args=(A("entity"),)),
     D("season export", "Export one season archive bundle",
       role="supervisor", args=(req("season_id", "int"), req("path"))),
     D("season verify-bundle", "Verify a season archive bundle",
