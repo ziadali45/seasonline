@@ -29,11 +29,11 @@ def record_result(
         raise InputError("half_score", "half-time score cannot exceed full-time score")
     if away_half_score is not None and away_half_score > away_score:
         raise InputError("half_score", "half-time score cannot exceed full-time score")
-    fixture, division = repo.fixture_and_division(fixture_id)
+    fixture, result_division = repo.fixture_and_division(fixture_id)
     if fixture["status"] not in ("scheduled", "confirmed"):
         raise RefusalError("fixture_not_playable",
                            f"fixture is {fixture['status']}, result cannot be recorded")
-    domain_season.require_phase(repo, int(division["season_id"]),
+    domain_season.require_phase(repo, int(result_division["season_id"]),
                                 domain_season.PLAYING_PHASES)
     if recorded_on < str(fixture["scheduled_on"]):
         raise RefusalError("result_before_fixture",

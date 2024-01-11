@@ -53,11 +53,11 @@ def official_recommendations(
     adapter reason codes before scoring.  Division tiers above six
     have no published crew shape and refuse in the engine.
     """
-    fixture, division = repo.fixture_and_division(fixture_id)
+    fixture, official_division = repo.fixture_and_division(fixture_id)
     kickoff = _kickoff_moment(fixture)
-    duration = int(division["match_minutes"])
+    duration = int(official_division["match_minutes"])
     window_end = kickoff + timedelta(
-        minutes=duration + int(division["turnaround_minutes"]))
+        minutes=duration + int(official_division["turnaround_minutes"]))
     assignments = repo.store.query(
         "SELECT a.official_id, a.fixture_id, a.assignment_role, a.status,"
         " f.scheduled_on, f.kickoff_at, d.match_minutes,"
@@ -126,7 +126,7 @@ def official_recommendations(
                     (day_start, day_start + timedelta(days=1)),),
                 last_assignment_end=last_end.get(official_id),
                 status=str(official["status"])))
-    need = FixtureNeed(division_tier=int(division["tier"]),
+    need = FixtureNeed(division_tier=int(official_division["tier"]),
                        home_team_id=int(fixture["home_team_id"]),
                        away_team_id=int(fixture["away_team_id"]),
                        kickoff=kickoff,
@@ -135,10 +135,10 @@ def official_recommendations(
     recommendation = recommend_appointments(tuple(candidates), need,
                                             limit=limit)
     refused.extend(recommendation.refused)
-    crew = crew_completeness(int(division["tier"]), tuple(crew_roles))
+    crew = crew_completeness(int(official_division["tier"]), tuple(crew_roles))
     return {
         "fixture_id": fixture_id, "role": role,
-        "division_tier": int(division["tier"]),
+        "division_tier": int(official_division["tier"]),
         "ranked": [{"official_id": score.official_id,
                     "official": names[score.official_id],
                     "total": score.total,

@@ -435,3 +435,38 @@ def retry_bundle(bundle: dict[str, Any],
     extracted["retry_of"] = portability.bundle_digest(bundle)
     extracted["retry_rows"] = sum(len(rows) for rows in tables.values())
     return extracted
+
+
+def import_readiness(repo: Repository, path: Path, *, actor: str,
+                     at: str) -> dict[str, Any]:
+    """One readiness verdict for importing a bundle into this store.
+
+    The four judgement legs an operator otherwise runs separately --
+    manifest identity, row validation, import plan and rolled-back
+    dry run -- composed into a single answer with named blockers.
+    ``ready`` is true only when validation is clean and the dry run
+    completes; a bundle that validates but collides with live unique
+    rows is not ready, and the retry set says which rows collide.
+    Nothing writes: the dry run rolls back, the other legs only read.
+    """
+    manifest = manifest_bundle_file(path)
+    validation = validate_bundle_file(repo, path)
+    plan = plan_bundle_file(repo, path)
+    dry = dry_run_bundle_file(repo, path, actor=actor, at=at)
+    blockers: list[str] = []
+    if not validation["ok"]:
+        blockers.append(f"validation_problems:{validation['problem_count']}")
+    if not dry["complete"]:
+        blockers.append(f"dry_run_partial:{dry['failed_rows']}")
+    return {"path": str(path), "digest": manifest["digest"],
+            "ready": not blockers, "blockers": blockers,
+            "rows": manifest["rows"],
+            "entities_with_rows": manifest["entities_with_rows"],
+            "validation_ok": validation["ok"],
+            "problem_count": validation["problem_count"],
+            "planned_rows": plan["total_rows"],
+            "planned_savepoints": plan["total_savepoints"],
+            "dry_run_complete": dry["complete"],
+            "applied_rows": dry["applied_rows"],
+            "failed_rows": dry["failed_rows"],
+            "retry": dry["retry"]}

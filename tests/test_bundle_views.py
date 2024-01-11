@@ -216,3 +216,34 @@ def test_retry_bundle_refuses_unknown_entries(bundle: dict) -> None:
         bundle_views.retry_bundle(bundle, [{"entity": "team", "index": 99}])
     with refused("retry_index_invalid", InputError):
         bundle_views.retry_bundle(bundle, [{"entity": "team", "index": "0"}])
+
+
+def test_import_readiness_ready_into_empty_store(repo: Repository,
+                                                 bundle: dict,
+                                                 tmp_path) -> None:
+    from seasonline.store import Store
+
+    target = tmp_path / "ready.json"
+    portability.write_bundle_data(bundle, target)
+    with Store.open(tmp_path / "empty.db") as empty_store:
+        readiness = bundle_views.import_readiness(
+            Repository(empty_store), target, actor="secretary", at=AT)
+    assert readiness["ready"] is True and readiness["blockers"] == []
+    assert readiness["validation_ok"] is True
+    assert readiness["dry_run_complete"] is True
+    assert readiness["applied_rows"] == readiness["rows"]
+    assert len(readiness["digest"]) == 64
+
+
+def test_import_readiness_blocked_by_live_collisions(repo: Repository,
+                                                     bundle: dict,
+                                                     tmp_path) -> None:
+    target = tmp_path / "colliding.json"
+    portability.write_bundle_data(bundle, target)
+    readiness = bundle_views.import_readiness(
+        repo, target, actor="secretary", at=AT)
+    assert readiness["ready"] is False
+    assert readiness["validation_ok"] is True
+    assert readiness["dry_run_complete"] is False
+    assert readiness["failed_rows"] > 0 and readiness["retry"]
+    assert readiness["blockers"][0].startswith("dry_run_partial:")
