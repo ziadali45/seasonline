@@ -182,3 +182,39 @@ def actor_activity(repo: Repository, actor_name: str) -> dict[str, Any]:
             "by_entity": by_entity,
             "entities_touched": len(by_entity),
             "by_day": _activity_counts(repo, actor_name, "substr(at, 1, 10)")}
+
+
+def chain_head(repo: Repository, *, tail: int = 100) -> dict[str, Any]:
+    """The audit chain's head, with its tail segment re-verified.
+
+    Whole-chain verification answers "is the log intact"; this view
+    additionally names the head row an operator would quote in a
+    handover -- id, hash, actor, action, timestamp -- and proves the
+    last ``tail`` links segment by segment, so a quoted head can be
+    checked against a backup or archive without replaying the log.
+    An empty log reports the genesis hash with no head row.
+    """
+    from seasonline.store import GENESIS_HASH
+
+    refuse_input_if(tail < 1, "audit_tail",
+                    f"tail {tail} below one")
+    total = repo.store.scalar_int("SELECT COUNT(*) FROM audit_log")
+    head_row = repo.store.query_one(
+        "SELECT id, at, actor, action, entity, entity_id, hash"
+        " FROM audit_log ORDER BY id DESC LIMIT 1")
+    chain_ok, verified_rows, verified_head = repo.store.verify_audit_chain()
+    tail_from = max(1, total - tail + 1) if total else 1
+    tail_segment = (audit_segment(repo, from_id=tail_from, to_id=total)
+                    if total else None)
+    return {"rows": total, "genesis_hash": GENESIS_HASH,
+            "head": ({"audit_id": int(head_row["id"]), "at": head_row["at"],
+                      "actor": head_row["actor"], "action": head_row["action"],
+                      "entity": head_row["entity"],
+                      "entity_id": head_row["entity_id"],
+                      "hash": head_row["hash"]} if head_row else None),
+            "head_hash": head_row["hash"] if head_row else GENESIS_HASH,
+            "chain_ok": chain_ok, "verified_rows": verified_rows,
+            "verified_head": verified_head,
+            "tail_from_id": tail_from if total else None,
+            "tail_ok": tail_segment["ok"] if tail_segment else True,
+            "tail_rows": tail_segment["rows"] if tail_segment else 0}
