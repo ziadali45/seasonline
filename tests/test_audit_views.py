@@ -97,3 +97,24 @@ def test_actor_activity_empty_and_blank(repo: Repository, demo: dict) -> None:
     assert ghost["by_action"] == {} and ghost["first_audit_id"] is None
     with refused("audit_actor_blank", InputError):
         audit_views.actor_activity(repo, "  ")
+
+
+def test_chain_head_names_handover_row(repo: Repository, demo: dict) -> None:
+    head = audit_views.chain_head(repo, tail=10)
+    total = repo.store.scalar_int("SELECT COUNT(*) FROM audit_log")
+    assert head["rows"] == total and head["chain_ok"] is True
+    assert head["head"]["audit_id"] == total
+    assert head["head"]["actor"] == ACTOR
+    assert head["head_hash"] == head["verified_head"]
+    assert head["tail_from_id"] == total - 9
+    assert head["tail_ok"] is True and head["tail_rows"] == 10
+    assert len(head["genesis_hash"]) == 64
+
+
+def test_chain_head_empty_log_and_bad_tail(repo: Repository) -> None:
+    head = audit_views.chain_head(repo)
+    assert head["rows"] == 0 and head["head"] is None
+    assert head["head_hash"] == head["genesis_hash"]
+    assert head["tail_ok"] is True and head["tail_rows"] == 0
+    with refused("audit_tail", InputError):
+        audit_views.chain_head(repo, tail=0)
