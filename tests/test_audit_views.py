@@ -35,15 +35,15 @@ def test_trail_refuses_bad_parameters(repo: Repository, demo: dict) -> None:
 
 
 def test_segment_verifies_anchor_and_links(repo: Repository, demo: dict) -> None:
-    total = repo.store.scalar_int("SELECT COUNT(*) FROM audit_log")
-    whole = audit_views.audit_segment(repo, from_id=1, to_id=total)
-    assert whole["ok"] is True and whole["rows"] == total
+    segment_total = repo.store.scalar_int("SELECT COUNT(*) FROM audit_log")
+    whole = audit_views.audit_segment(repo, from_id=1, to_id=segment_total)
+    assert whole["ok"] is True and whole["rows"] == segment_total
     middle = audit_views.audit_segment(repo, from_id=5, to_id=12)
     assert middle["ok"] is True and middle["rows"] == 8
     assert middle["actors"] == {ACTOR: 8}
-    beyond = audit_views.audit_segment(repo, from_id=total, to_id=total + 2)
+    beyond = audit_views.audit_segment(repo, from_id=segment_total, to_id=segment_total + 2)
     assert beyond["ok"] is False
-    assert beyond["missing_ids"] == [total + 1, total + 2]
+    assert beyond["missing_ids"] == [segment_total + 1, segment_total + 2]
 
 
 def test_segment_refuses_bad_range_and_tamper(repo: Repository,
@@ -80,15 +80,15 @@ def test_entity_history_refuses_unknown(repo: Repository, demo: dict) -> None:
 
 def test_actor_activity_demo_footprint(repo: Repository, demo: dict) -> None:
     activity = audit_views.actor_activity(repo, ACTOR)
-    total = repo.store.scalar_int("SELECT COUNT(*) FROM audit_log")
-    assert activity["rows"] == total and activity["whole_log_rows"] == total
+    activity_total = repo.store.scalar_int("SELECT COUNT(*) FROM audit_log")
+    assert activity["rows"] == activity_total and activity["whole_log_rows"] == activity_total
     assert activity["share_basis_points"] == 10000
     assert activity["first_audit_id"] == 1
-    assert activity["last_audit_id"] == total
+    assert activity["last_audit_id"] == activity_total
     assert activity["by_action"]["create"] > 40
     assert activity["by_entity"]["team"] >= 4
     assert activity["entities_touched"] == len(activity["by_entity"])
-    assert sum(activity["by_day"].values()) == total
+    assert sum(activity["by_day"].values()) == activity_total
 
 
 def test_actor_activity_empty_and_blank(repo: Repository, demo: dict) -> None:
@@ -101,12 +101,12 @@ def test_actor_activity_empty_and_blank(repo: Repository, demo: dict) -> None:
 
 def test_chain_head_names_handover_row(repo: Repository, demo: dict) -> None:
     head = audit_views.chain_head(repo, tail=10)
-    total = repo.store.scalar_int("SELECT COUNT(*) FROM audit_log")
-    assert head["rows"] == total and head["chain_ok"] is True
-    assert head["head"]["audit_id"] == total
+    head_total = repo.store.scalar_int("SELECT COUNT(*) FROM audit_log")
+    assert head["rows"] == head_total and head["chain_ok"] is True
+    assert head["head"]["audit_id"] == head_total
     assert head["head"]["actor"] == ACTOR
     assert head["head_hash"] == head["verified_head"]
-    assert head["tail_from_id"] == total - 9
+    assert head["tail_from_id"] == head_total - 9
     assert head["tail_ok"] is True and head["tail_rows"] == 10
     assert len(head["genesis_hash"]) == 64
 

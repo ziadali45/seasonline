@@ -307,7 +307,7 @@ def reschedule_plan(repo: Repository, fixture_id: int, *, scheduled_on: str,
     Nothing is written; the plan is the audited output an operator
     reviews before running ``fixture reschedule`` for real.
     """
-    fixture, division = repo.fixture_and_division(fixture_id)
+    fixture, reschedule_division = repo.fixture_and_division(fixture_id)
     new_venue = venue_id if venue_id is not None else fixture["venue_id"]
     new_pitch = pitch if pitch is not None else int(fixture["pitch"])
     calendar_rows = repo.list_rows(
@@ -334,7 +334,8 @@ def reschedule_plan(repo: Repository, fixture_id: int, *, scheduled_on: str,
                        tuple(officials.get(int(row["id"]), ())))
         for row in live)
     moving = next(row for row in calendar if row.fixture_id == fixture_id)
-    duration = int(division["match_minutes"]) + int(division["turnaround_minutes"])
+    duration = (int(reschedule_division["match_minutes"])
+                + int(reschedule_division["turnaround_minutes"]))
     plan = reschedule_cascade(
         moving, new_day=parse_date(scheduled_on, field="scheduled_on"),
         new_kickoff_minutes=minutes_of(parse_time(kickoff_at)),

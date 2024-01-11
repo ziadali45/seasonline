@@ -198,15 +198,15 @@ def chain_head(repo: Repository, *, tail: int = 100) -> dict[str, Any]:
 
     refuse_input_if(tail < 1, "audit_tail",
                     f"tail {tail} below one")
-    total = repo.store.scalar_int("SELECT COUNT(*) FROM audit_log")
+    log_rows = repo.store.scalar_int("SELECT COUNT(*) FROM audit_log")
     head_row = repo.store.query_one(
         "SELECT id, at, actor, action, entity, entity_id, hash"
         " FROM audit_log ORDER BY id DESC LIMIT 1")
     chain_ok, verified_rows, verified_head = repo.store.verify_audit_chain()
-    tail_from = max(1, total - tail + 1) if total else 1
-    tail_segment = (audit_segment(repo, from_id=tail_from, to_id=total)
-                    if total else None)
-    return {"rows": total, "genesis_hash": GENESIS_HASH,
+    tail_from = max(1, log_rows - tail + 1) if log_rows else 1
+    tail_segment = (audit_segment(repo, from_id=tail_from, to_id=log_rows)
+                    if log_rows else None)
+    return {"rows": log_rows, "genesis_hash": GENESIS_HASH,
             "head": ({"audit_id": int(head_row["id"]), "at": head_row["at"],
                       "actor": head_row["actor"], "action": head_row["action"],
                       "entity": head_row["entity"],
@@ -215,6 +215,6 @@ def chain_head(repo: Repository, *, tail: int = 100) -> dict[str, Any]:
             "head_hash": head_row["hash"] if head_row else GENESIS_HASH,
             "chain_ok": chain_ok, "verified_rows": verified_rows,
             "verified_head": verified_head,
-            "tail_from_id": tail_from if total else None,
+            "tail_from_id": tail_from if log_rows else None,
             "tail_ok": tail_segment["ok"] if tail_segment else True,
             "tail_rows": tail_segment["rows"] if tail_segment else 0}
