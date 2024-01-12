@@ -177,3 +177,33 @@ def compare_backups(left: Path, right: Path) -> dict[str, Any]:
             "right_head_in_left": right_in_left,
             "relationship": relationship,
             "both_ok": left_report["ok"] and right_report["ok"]}
+
+
+def restore_readiness(repo: Repository, path: Path) -> dict[str, Any]:
+    """One readiness verdict for restoring a backup over the live store.
+
+    Composes the inspection legs and the restore proof into named
+    blockers: a backup that fails a leg, or whose audit head is not
+    in the live chain (divergent history), is not ready; a verified
+    ancestor is ready with its rollback cost stated in rows lost and
+    gained.  Library view for embedding; the admin ``restore`` verb
+    remains the only write.
+    """
+    inspection = inspect_backup(path)
+    proof = restore_proof(repo, path)
+    blockers: list[str] = []
+    if not inspection["ok"]:
+        blockers.append("backup_legs_failed:" + ",".join(inspection["failed_legs"]))
+    if not proof["backup_head_in_live_chain"]:
+        blockers.append("audit_head_not_in_live_chain")
+    if not proof["live_audit_ok"]:
+        blockers.append("live_audit_chain_broken")
+    return {"path": str(path), "ready": not blockers, "blockers": blockers,
+            "backup_ok": inspection["ok"],
+            "failed_legs": inspection["failed_legs"],
+            "same_head": proof["same_head"],
+            "backup_head_in_live_chain": proof["backup_head_in_live_chain"],
+            "rows_lost": proof["rows_lost"], "rows_gained": proof["rows_gained"],
+            "would_lose": proof["would_lose"], "would_gain": proof["would_gain"],
+            "backup_audit_rows": proof["backup_audit_rows"],
+            "live_audit_rows": proof["live_audit_rows"]}

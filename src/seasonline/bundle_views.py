@@ -339,13 +339,13 @@ def dry_run_bundle(repo: Repository, bundle: dict[str, Any], *, actor: str,
     guarantees the store, audit chain included, is byte-identical
     afterwards.  A partial dry run is reported partial, never success.
     """
-    outcome: dict[str, Any] = {}
+    dry_run_outcome: dict[str, Any] = {}
     with suppress(_DryRunRollback), repo.store.transaction():
-        outcome = portability.import_bundle(repo, bundle, actor=actor, at=at)
+        dry_run_outcome = portability.import_bundle(repo, bundle, actor=actor, at=at)
         raise _DryRunRollback
-    outcome["dry_run"] = True
-    outcome["rolled_back"] = True
-    return outcome
+    dry_run_outcome["dry_run"] = True
+    dry_run_outcome["rolled_back"] = True
+    return dry_run_outcome
 
 
 def dry_run_bundle_file(repo: Repository, path: Path, *, actor: str,

@@ -177,14 +177,15 @@ def _season_verify_bundle(repo: Repository, a: dict[str, Any], actor: str,
 
 
 def _import(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
-    result = portability.import_bundle(
+    import_result = portability.import_bundle(
         repo, portability.read_bundle(Path(a["path"])), actor=actor, at=at
     )
-    if result["partial"]:
+    if import_result["partial"]:
         raise RefusalError("import_partial",
-            f"imported with {len(result['failures'])} failed row(s): {result['failures']}",
+            f"imported with {len(import_result['failures'])} failed row(s): "
+            f"{import_result['failures']}",
         )
-    return result
+    return import_result
 
 
 def _bundle_validate(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
@@ -210,13 +211,13 @@ def _bundle_compare(repo: Repository, a: dict[str, Any], actor: str, at: str) ->
 
 
 def _bundle_dry_run(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
-    outcome = bundle_views.dry_run_bundle_file(repo, Path(a["path"]),
+    dry_outcome = bundle_views.dry_run_bundle_file(repo, Path(a["path"]),
                                                actor=actor, at=at)
-    if outcome["partial"]:
+    if dry_outcome["partial"]:
         raise RefusalError("import_partial",
-            f"dry run would import partially, retry {outcome['retry']}: "
-            f"{outcome['failures']}")
-    return outcome
+            f"dry run would import partially, retry {dry_outcome['retry']}: "
+            f"{dry_outcome['failures']}")
+    return dry_outcome
 
 
 def _backup_verify(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
@@ -229,11 +230,11 @@ def _backup_verify(repo: Repository, a: dict[str, Any], actor: str, at: str) -> 
 
 def _backup_restore_proof(repo: Repository, a: dict[str, Any], actor: str,
                           at: str) -> Any:
-    proof = backup_views.restore_proof(repo, Path(a["path"]))
-    if not proof["backup_ok"]:
+    restore_proof_result = backup_views.restore_proof(repo, Path(a["path"]))
+    if not restore_proof_result["backup_ok"]:
         raise RefusalError("backup_invalid",
-            f"backup fails {proof['failed_legs']}; restore would be unsafe")
-    return proof
+            f"backup fails {restore_proof_result['failed_legs']}; restore would be unsafe")
+    return restore_proof_result
 
 
 def _audit_segment(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
@@ -247,11 +248,11 @@ def _audit_segment(repo: Repository, a: dict[str, Any], actor: str, at: str) -> 
 
 
 def _integrity_proof(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
-    proof = integrity_proofs.check_proof(repo, check=a.get("check"))
-    if not proof["clean"]:
+    check_proof_result = integrity_proofs.check_proof(repo, check=a.get("check"))
+    if not check_proof_result["clean"]:
         raise RefusalError("integrity_violations",
-            f"{proof['violations']} violation(s) in {proof['failing']}")
-    return proof
+            f"{check_proof_result['violations']} violation(s) in {check_proof_result['failing']}")
+    return check_proof_result
 
 
 def _suspension_refresh(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
