@@ -75,7 +75,7 @@ def venue_season_summary(repo: Repository, venue_id: int, *,
                          season_id: int) -> dict[str, object]:
     """Hosting load, pitch use and booking income for one venue-season."""
     venue = repo.get("venue", venue_id)
-    repo.get("season", season_id)
+    _team_season = repo.get("season", season_id)
     hosting = _aggregate(repo, """
         SELECT COUNT(f.id) AS fixtures,
           SUM(f.status = 'played') AS played,

@@ -177,8 +177,8 @@ def release_player(
 
 def squad(repo: Repository, team_id: int, *, season_id: int) -> list[Row]:
     """Approved squad with ages on the season start date, shirt order."""
-    season = repo.get("season", season_id)
-    starts = parse_date(str(season["starts_on"]))
+    squad_season = repo.get("season", season_id)
+    starts = parse_date(str(squad_season["starts_on"]))
     squad_rows = repo.store.query("SELECT r.id AS registration_id, r.shirt_number, r.status,"
         " p.id AS player_id, p.full_name, p.date_of_birth, p.position" + REGISTRATION_PLAYER_JOIN +
         " WHERE r.team_id = ? AND r.season_id = ? AND r.status = 'approved'"

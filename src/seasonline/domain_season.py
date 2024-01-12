@@ -33,7 +33,7 @@ def _fixture_count(condition: str) -> str:
 
 def season_facts(repo: Repository, season_id: int) -> life.SeasonFacts:
     """Every guard count for one season, gathered in a single query."""
-    repo.get("season", season_id)
+    _phase_season = repo.get("season", season_id)
     counts = (
         ("divisions", "(SELECT COUNT(*) FROM divisions WHERE season_id = ?)"),
         ("short_divisions",
@@ -96,8 +96,8 @@ PLAYING_PHASES = life.PLAYING_PHASES
 
 def _season_and_phase(repo: Repository, season_id: int) -> tuple[Row, str]:
     """Season row plus its phase name, the pair every verb here needs."""
-    season = repo.get("season", season_id)
-    return season, life.phase_of_status(str(season["status"]))
+    advance_season = repo.get("season", season_id)
+    return advance_season, life.phase_of_status(str(advance_season["status"]))
 
 
 def _dates(season: Row) -> life.SeasonDates:

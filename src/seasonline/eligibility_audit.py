@@ -36,8 +36,8 @@ def season_registration_window(
     fee at all rather than a number nobody may pay.
     """
     window_day = parse_date(on, field="on")
-    season = repo.get("season", season_id)
-    opens, closes = registration_window_dates(season)
+    window_season = repo.get("season", season_id)
+    opens, closes = registration_window_dates(window_season)
     quote = registration_quote(opens, closes, grace_days, base_fee_cents, window_day)
     deadline = deadline_status(closes, window_day)
     counts = repo.store.query_one(
@@ -45,7 +45,7 @@ def season_registration_window(
         " SUM(status = 'approved') AS approved,"
         " SUM(status = 'rejected') AS rejected FROM registrations"
         " WHERE season_id = ?", (season_id,)) or {}
-    return {"season_id": season_id, "season": season["name"], "on": on,
+    return {"season_id": season_id, "season": window_season["name"], "on": on,
             "opens_on": opens.isoformat(), "closes_on": closes.isoformat(),
             "phase": quote.phase, "fee_cents": quote.fee_cents,
             "base_fee_cents": base_fee_cents, "grace_days": grace_days,

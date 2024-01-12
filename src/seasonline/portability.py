@@ -29,9 +29,9 @@ BUNDLE_FORMAT = "seasonline-bundle/1"
 
 def all_tables(repo: Repository) -> dict[str, list[dict[str, Any]]]:
     """Every spec table's rows in id order: the one catalogue scan."""
-    return {spec.name: repo.store.query(
-        f'SELECT * FROM "{spec.table}" ORDER BY id')
-        for spec in all_entities()}
+    return {table_spec.name: repo.store.query(
+        f'SELECT * FROM "{table_spec.table}" ORDER BY id')
+        for table_spec in all_entities()}
 
 
 def export_bundle(repo: Repository, *, exported_at: str) -> dict[str, Any]:

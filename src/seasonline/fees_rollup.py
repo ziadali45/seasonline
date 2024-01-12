@@ -44,7 +44,7 @@ def season_fee_rollup(
     repo: Repository, *, season_id: int, as_of: str) -> dict[str, object]:
     """Billed, paid, credited, balance and overdue by party kind."""
     parse_date(as_of, field="as_of")
-    repo.get("season", season_id)
+    _rollup_season = repo.get("season", season_id)
     player_team = {
         int(row["player_id"]): (int(row["team_id"]), str(row["team_name"]))
         for row in repo.store.query(

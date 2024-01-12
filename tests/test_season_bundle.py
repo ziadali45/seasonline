@@ -86,3 +86,30 @@ def test_verify_names_missing_and_wrong_scope(repo: Repository, demo: dict,
     assert report["ok"] is False and report["scope_ok"] is False
     assert report["claimed_season_id"] == 999
     assert report["missing"]["fixture"] == [dropped["id"]]
+
+
+def test_archive_summary_consistent(repo: Repository, demo: dict,
+                                    tmp_path) -> None:
+    target = _exported(repo, demo, tmp_path)
+    summary = season_bundle.archive_summary(target)
+    assert summary["consistent"] is True
+    assert summary["scope_kind"] == "season"
+    assert summary["season_id"] == demo["season_id"]
+    assert summary["season_present"] is True
+    assert summary["counts"]["team"] == 4
+    assert summary["count_mismatches"] == {}
+    assert "sponsor" in summary["excluded_entities"]
+    assert len(summary["digest"]) == 64
+
+
+def test_archive_summary_names_count_mismatch(repo: Repository, demo: dict,
+                                              tmp_path) -> None:
+    import json
+
+    target = _exported(repo, demo, tmp_path)
+    bundle = json.loads(target.read_text(encoding="utf-8"))
+    bundle["tables"]["team"].pop()
+    target.write_text(json.dumps(bundle), encoding="utf-8")
+    summary = season_bundle.archive_summary(target)
+    assert summary["consistent"] is False
+    assert summary["count_mismatches"]["team"] == {"claimed": 4, "actual": 3}

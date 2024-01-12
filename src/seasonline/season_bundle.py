@@ -160,3 +160,47 @@ def verify_season_bundle(repo: Repository, season_id: int,
             "missing": missing, "extra": extra,
             "expected_rows": sum(len(ids) for ids in expected.values()),
             "ok": scope_ok and verdict["ok"] and not missing and not extra}
+
+
+def archive_summary(path: Path) -> dict[str, Any]:
+    """Judge a season archive file on its own, without the live store.
+
+    The scope block is a claim; this view checks the claim against
+    the tables actually carried -- per-entity counts equal to the
+    scope counts, excluded entities truly empty, the season row
+    itself present -- and reports the digest an operator quotes.
+    ``verify_season_bundle`` remains the stronger judgement against
+    the live season; this one works on a handed-over file alone.
+    """
+    bundle = portability.read_bundle(path)
+    carried_tables = portability.bundle_tables(bundle)
+    scope_block = bundle.get("scope")
+    claimed_counts: dict[str, Any] = {}
+    if isinstance(scope_block, dict) and isinstance(scope_block.get("counts"), dict):
+        claimed_counts = scope_block["counts"]
+    actual_counts = {name: len(rows) if isinstance(rows, list) else -1
+                     for name, rows in sorted(carried_tables.items())}
+    count_mismatches = {
+        name: {"claimed": claimed_counts.get(name), "actual": actual}
+        for name, actual in actual_counts.items()
+        if claimed_counts.get(name) != actual}
+    season_rows = carried_tables.get("season") or []
+    claimed_season = (scope_block.get("season_id")
+                      if isinstance(scope_block, dict) else None)
+    season_present = any(isinstance(row, dict) and row.get("id") == claimed_season
+                         for row in season_rows)
+    return {"path": str(path), "digest": portability.bundle_digest(bundle),
+            "format": bundle.get("format"),
+            "schema_version": bundle.get("schema_version"),
+            "exported_at": bundle.get("exported_at"),
+            "scope_kind": (scope_block.get("kind")
+                           if isinstance(scope_block, dict) else None),
+            "season_id": claimed_season, "season_present": season_present,
+            "counts": actual_counts, "rows": sum(
+                count for count in actual_counts.values() if count > 0),
+            "count_mismatches": count_mismatches,
+            "excluded_entities": [name for name, count in actual_counts.items()
+                                  if count == 0],
+            "consistent": (isinstance(scope_block, dict)
+                           and scope_block.get("kind") == "season"
+                           and season_present and not count_mismatches)}

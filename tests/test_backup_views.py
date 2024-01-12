@@ -16,25 +16,25 @@ def _digest(path: Path) -> str:
 
 def test_inspect_clean_backup(repo: Repository, store: Store,
                               tmp_path: Path, demo: dict) -> None:
-    backup = tmp_path / "clean.db"
-    portability.backup_database(store, backup)
-    before = _digest(backup)
-    report = backup_views.inspect_backup(backup)
+    clean_backup = tmp_path / "clean.db"
+    portability.backup_database(store, clean_backup)
+    before = _digest(clean_backup)
+    report = backup_views.inspect_backup(clean_backup)
     assert report["ok"] is True and report["failed_legs"] == []
     assert report["entities"]["team"] == 4 and report["rows"] > 40
     assert report["audit_ok"] is True and report["integrity"] == ["ok"]
     assert report["missing_tables"] == [] and report["mode"] == "0o600"
-    assert _digest(backup) == before  # verification never mutates evidence
+    assert _digest(clean_backup) == before  # verification never mutates evidence
 
 
 def test_inspect_tampered_audit_fails_one_leg(repo: Repository, store: Store,
                                               tmp_path: Path,
                                               demo: dict) -> None:
-    backup = tmp_path / "tampered.db"
-    portability.backup_database(store, backup)
-    with Store.open(backup) as tamper:
+    tampered_backup = tmp_path / "tampered.db"
+    portability.backup_database(store, tampered_backup)
+    with Store.open(tampered_backup) as tamper:
         tamper.execute("UPDATE audit_log SET actor = 'mallory' WHERE id = 1")
-    report = backup_views.inspect_backup(backup)
+    report = backup_views.inspect_backup(tampered_backup)
     assert report["ok"] is False
     assert report["failed_legs"] == ["audit_chain"]
     assert report["legs"]["integrity"] is True
@@ -51,15 +51,15 @@ def test_inspect_missing_and_unreadable(tmp_path: Path) -> None:
 
 def test_restore_proof_ancestor_and_loss(repo: Repository, store: Store,
                                          tmp_path: Path, demo: dict) -> None:
-    backup = tmp_path / "ancestor.db"
-    portability.backup_database(store, backup)
-    proof = backup_views.restore_proof(repo, backup)
+    ancestor_backup = tmp_path / "ancestor.db"
+    portability.backup_database(store, ancestor_backup)
+    proof = backup_views.restore_proof(repo, ancestor_backup)
     assert proof["backup_ok"] is True and proof["restore_safe"] is True
     assert proof["same_head"] is True and proof["rows_lost"] == 0
     repo.create("venue", {"name": "New Arena", "city": "Example City",
                           "pitches": 1}, actor="sec",
                 at="2026-09-01T09:00:00Z")
-    later = backup_views.restore_proof(repo, backup)
+    later = backup_views.restore_proof(repo, ancestor_backup)
     assert later["backup_head_in_live_chain"] is True
     assert later["same_head"] is False
     assert later["would_lose"] == {"venue": 1} and later["rows_lost"] == 1
