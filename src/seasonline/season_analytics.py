@@ -27,7 +27,7 @@ def team_season_summary(repo: Repository, team_id: int, *,
                         season_id: int) -> dict[str, object]:
     """Playing, discipline, squad and money picture for one team-season."""
     team = repo.get("team", team_id)
-    repo.get("season", season_id)
+    _division_season = repo.get("season", season_id)
     playing = _aggregate(repo, """
         SELECT COUNT(*) AS played,
           SUM(CASE WHEN (f.home_team_id = ? AND r.home_score > r.away_score)
@@ -114,7 +114,7 @@ def player_season_summary(repo: Repository, player_id: int, *,
                           season_id: int, as_of: str) -> dict[str, object]:
     """Events, discipline, clearance and money picture for one player."""
     summary_player = repo.get("player", player_id)
-    repo.get("season", season_id)
+    _player_season = repo.get("season", season_id)
     events = _aggregate(repo, """
         SELECT SUM(e.event_type IN ('goal', 'penalty')) AS goals,
           SUM(e.event_type = 'own-goal') AS own_goals,

@@ -57,7 +57,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="verb", required=True)
     groups: dict[str, Any] = {}
 
-    entity_names = {spec.name for spec in all_entities()}
+    entity_names = {entity_spec.name for entity_spec in all_entities()}
     for verb in all_verbs():
         parts = verb.name.split(" ")
         generic = len(parts) > 1 and parts[0] in entity_names \
@@ -71,28 +71,28 @@ def build_parser() -> argparse.ArgumentParser:
             for arg in verb.args:
                 _add_arg(leaf, arg)
 
-    for spec in all_entities():
-        group = _group_parser(sub, groups, spec.name)
-        add = group.add_parser("add", help=f"Create a {spec.name}")
-        add.set_defaults(verb_name=f"{spec.name} add")
-        for item in spec.writable_fields():
+    for entity_spec in all_entities():
+        group = _group_parser(sub, groups, entity_spec.name)
+        add = group.add_parser("add", help=f"Create a {entity_spec.name}")
+        add.set_defaults(verb_name=f"{entity_spec.name} add")
+        for item in entity_spec.writable_fields():
             _add_arg(add, Arg(item.name, kind=_flag_kind(item.kind),
                               required=item.required, default=None))
-        listing = group.add_parser("list", help=f"List {spec.name} rows")
-        listing.set_defaults(verb_name=f"{spec.name} list")
+        listing = group.add_parser("list", help=f"List {entity_spec.name} rows")
+        listing.set_defaults(verb_name=f"{entity_spec.name} list")
         listing.add_argument("--status")
         listing.add_argument("--limit", type=int)
-        show = group.add_parser("show", help=f"Show one {spec.name}")
-        show.set_defaults(verb_name=f"{spec.name} show")
+        show = group.add_parser("show", help=f"Show one {entity_spec.name}")
+        show.set_defaults(verb_name=f"{entity_spec.name} show")
         show.add_argument("id", type=int)
-        update = group.add_parser("update", help=f"Update a {spec.name}")
-        update.set_defaults(verb_name=f"{spec.name} update")
+        update = group.add_parser("update", help=f"Update a {entity_spec.name}")
+        update.set_defaults(verb_name=f"{entity_spec.name} update")
         update.add_argument("id", type=int)
-        for item in spec.writable_fields():
+        for item in entity_spec.writable_fields():
             _add_arg(update, Arg(item.name, kind=_flag_kind(item.kind)))
         transition = group.add_parser("transition",
-                                      help=f"Move a {spec.name} through its lifecycle")
-        transition.set_defaults(verb_name=f"{spec.name} transition")
+                                      help=f"Move a {entity_spec.name} through its lifecycle")
+        transition.set_defaults(verb_name=f"{entity_spec.name} transition")
         transition.add_argument("id", type=int)
         transition.add_argument("--to", required=True, dest="to_status")
         transition.add_argument("--reason", default="")

@@ -182,7 +182,7 @@ def arrears_ageing_report(repo: Repository, *, as_of: str,
         repo.get("team", team_id)
     ageing_filter.add_if(team_id is not None, "team_id = ?", team_id)
     if season_id is not None:
-        repo.get("season", season_id)
+        _arrears_season = repo.get("season", season_id)
     ageing_filter.add_if(season_id is not None, "season_id = ?", season_id)
     arrears_rows = repo.store.query(
         "SELECT id, due_on, balance_cents FROM invoices"

@@ -370,15 +370,15 @@ def compare_bundles(left: dict[str, Any], right: dict[str, Any]) -> dict[str, An
     archive compared with a full export explains itself.
     """
     differences: dict[str, Any] = {}
-    for spec in all_entities():
-        left_rows = _rows_by_id(left, spec.name)
-        right_rows = _rows_by_id(right, spec.name)
+    for compared_spec in all_entities():
+        left_rows = _rows_by_id(left, compared_spec.name)
+        right_rows = _rows_by_id(right, compared_spec.name)
         added = sorted(right_rows.keys() - left_rows.keys())
         removed = sorted(left_rows.keys() - right_rows.keys())
         changed = sorted(row_id for row_id in left_rows.keys() & right_rows.keys()
                          if left_rows[row_id] != right_rows[row_id])
         if added or removed or changed:
-            differences[spec.name] = {"added": added, "removed": removed,
+            differences[compared_spec.name] = {"added": added, "removed": removed,
                                       "changed": changed}
     totals = {kind: sum(len(entry[kind]) for entry in differences.values())
               for kind in ("added", "removed", "changed")}

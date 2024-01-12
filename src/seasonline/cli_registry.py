@@ -76,13 +76,13 @@ ADMIN_VERBS: tuple[Verb, ...] = (
 
 def generic_verbs() -> tuple[Verb, ...]:
     verbs: list[Verb] = []
-    for spec in all_entities():
-        verbs.append(Verb(f"{spec.name} add", f"Create a {spec.name}"))
-        verbs.append(Verb(f"{spec.name} list", f"List {spec.name} rows"))
-        verbs.append(Verb(f"{spec.name} show", f"Show one {spec.name}"))
-        verbs.append(Verb(f"{spec.name} update", f"Update a {spec.name}"))
-        verbs.append(Verb(f"{spec.name} transition",
-                          f"Move a {spec.name} through its lifecycle"))
+    for verb_spec in all_entities():
+        verbs.append(Verb(f"{verb_spec.name} add", f"Create a {verb_spec.name}"))
+        verbs.append(Verb(f"{verb_spec.name} list", f"List {verb_spec.name} rows"))
+        verbs.append(Verb(f"{verb_spec.name} show", f"Show one {verb_spec.name}"))
+        verbs.append(Verb(f"{verb_spec.name} update", f"Update a {verb_spec.name}"))
+        verbs.append(Verb(f"{verb_spec.name} transition",
+                          f"Move a {verb_spec.name} through its lifecycle"))
     return tuple(verbs)
 
 
