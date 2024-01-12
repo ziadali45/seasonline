@@ -33,23 +33,23 @@ def audit_trail(repo: Repository, *, actor_name: str | None = None,
                     f"burst threshold {burst_threshold} below one")
     refuse_input_if(burst_window_minutes < 1, "audit_window",
                     f"burst window {burst_window_minutes} below one minute")
-    report = trail_report.audit_trail_report(
+    trail = trail_report.audit_trail_report(
         repo, actor=actor_name,
         reversal_window_minutes=reversal_window_minutes,
         burst_threshold=burst_threshold,
         burst_window_minutes=burst_window_minutes,
         day_start=day_start, day_end=day_end)
-    report["parameters"] = {
+    trail["parameters"] = {
         "actor": actor_name,
         "reversal_window_minutes": reversal_window_minutes,
         "burst_threshold": burst_threshold,
         "burst_window_minutes": burst_window_minutes,
         "day_start": day_start, "day_end": day_end}
-    report["clean"] = bool(report["chain"]["ok"]
-                           and report["chain"]["verified_ok"]
-                           and not report["reversals"]
-                           and not report["bursts"])
-    return report
+    trail["clean"] = bool(trail["chain"]["ok"]
+                           and trail["chain"]["verified_ok"]
+                           and not trail["reversals"]
+                           and not trail["bursts"])
+    return trail
 
 
 def audit_segment(repo: Repository, *, from_id: int, to_id: int) -> dict[str, Any]:

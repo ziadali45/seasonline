@@ -38,7 +38,7 @@ def record_result(
     if recorded_on < str(fixture["scheduled_on"]):
         raise RefusalError("result_before_fixture",
                            "result recorded before the fixture date")
-    result = repo.create(
+    recorded_result = repo.create(
         "result",
         { "fixture_id": fixture_id, "home_score": home_score,
             "away_score": away_score, "home_half_score": home_half_score,
@@ -50,7 +50,7 @@ def record_result(
     repo.set_derived("fixture", fixture_id,
                      {"home_score": home_score, "away_score": away_score}, at=at)
     repo.domain_transition("fixture", fixture_id, "played", actor, at)
-    return result
+    return recorded_result
 
 
 @atomic("record_event")
@@ -134,7 +134,7 @@ def forfeit_fixture(
                      else season["forfeit_away_score"])
     away_score = int(season["forfeit_away_score"] if home_forfeits
                      else season["forfeit_home_score"])
-    result = repo.create(
+    forfeit_result = repo.create(
         "result",
         { "fixture_id": fixture_id, "home_score": home_score,
             "away_score": away_score, "recorded_on": recorded_on,
@@ -145,7 +145,7 @@ def forfeit_fixture(
     repo.set_derived("fixture", fixture_id,
                      {"home_score": home_score, "away_score": away_score}, at=at)
     repo.domain_transition("fixture", fixture_id, "forfeited", actor, at, reason=reason)
-    return result
+    return forfeit_result
 
 
 @atomic("abandon_fixture", reason=True)
