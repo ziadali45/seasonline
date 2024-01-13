@@ -204,3 +204,40 @@ def archive_summary(path: Path) -> dict[str, Any]:
             "consistent": (isinstance(scope_block, dict)
                            and scope_block.get("kind") == "season"
                            and season_present and not count_mismatches)}
+
+
+def archive_readiness(repo: Repository, season_id: int,
+                      path: Path) -> dict[str, Any]:
+    """One readiness verdict for a season archive against the live season.
+
+    Composes the file-only summary (scope claim versus carried
+    tables) with the live verification (scope, validation and exact
+    id closure) into named blockers, so a handover check is one
+    answer instead of two reports reconciled by eye.  Ready means
+    the archive is internally consistent and complete for this
+    season; anything else names the failing leg.
+    """
+    archive_claim = archive_summary(path)
+    live_verification = verify_season_bundle(repo, season_id, path)
+    blockers: list[str] = []
+    if not archive_claim["consistent"]:
+        blockers.append("archive_inconsistent")
+    if not live_verification["scope_ok"]:
+        blockers.append("scope_mismatch")
+    if not live_verification["validation_ok"]:
+        blockers.append(f"validation_problems:{live_verification['problem_count']}")
+    if live_verification["missing"]:
+        blockers.append("missing_rows:" + ",".join(sorted(live_verification["missing"])))
+    if live_verification["extra"]:
+        blockers.append("extra_rows:" + ",".join(sorted(live_verification["extra"])))
+    return {"season_id": season_id, "path": str(path),
+            "digest": archive_claim["digest"], "ready": not blockers,
+            "blockers": blockers, "rows": archive_claim["rows"],
+            "expected_rows": live_verification["expected_rows"],
+            "consistent": archive_claim["consistent"],
+            "scope_ok": live_verification["scope_ok"],
+            "validation_ok": live_verification["validation_ok"],
+            "missing": live_verification["missing"],
+            "extra": live_verification["extra"],
+            "count_mismatches": archive_claim["count_mismatches"],
+            "excluded_entities": archive_claim["excluded_entities"]}

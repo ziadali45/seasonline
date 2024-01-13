@@ -411,6 +411,17 @@ row -- stored, computed and delta per field, exactly the writes
 nothing, and names the totals that have no source of truth and so
 cannot be repaired. See "Reconciling derived totals" below.
 
+Library readiness views compose these legs for embedding:
+`bundle_views.import_readiness` (manifest, validation, plan and
+rolled-back dry run), `backup_views.restore_readiness` (inspection
+legs plus restore proof), `backup_views.compare_backups` (count
+deltas and audit ancestry between two backups),
+`bundle_views.retry_bundle` (the sub-bundle carrying only a partial
+import's failed rows), `audit_views.actor_activity` (one actor's
+footprint with whole-log share) and `audit_views.chain_head` (the
+handover head row with its tail segment re-verified). Each returns
+named blockers instead of a bare boolean, and none of them writes.
+
 ### Season archives
 
 ```sh
@@ -434,6 +445,10 @@ block names this season, every row validates, and the carried id
 sets equal the live closure exactly -- missing rows are an incomplete
 archive, extra rows are somebody else's season leaking in. Any failed
 leg exits 1 with the missing and extra ids named.
+`season_bundle.archive_summary` judges an archive file on its own
+(scope claim versus carried tables) and
+`season_bundle.archive_readiness` composes that with the live
+verification into one readiness verdict with named blockers.
 
 ## Analytics and league health
 

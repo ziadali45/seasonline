@@ -101,10 +101,10 @@ def test_restore_readiness_ready_ancestor(repo: Repository, store: Store,
                                           tmp_path: Path, demo: dict) -> None:
     ready_backup = tmp_path / "ready.db"
     portability.backup_database(store, ready_backup)
-    readiness = backup_views.restore_readiness(repo, ready_backup)
-    assert readiness["ready"] is True and readiness["blockers"] == []
-    assert readiness["same_head"] is True
-    assert readiness["rows_lost"] == 0 and readiness["rows_gained"] == 0
+    restore_ready = backup_views.restore_readiness(repo, ready_backup)
+    assert restore_ready["ready"] is True and restore_ready["blockers"] == []
+    assert restore_ready["same_head"] is True
+    assert restore_ready["rows_lost"] == 0 and restore_ready["rows_gained"] == 0
 
 
 def test_restore_readiness_blocked_tampered(repo: Repository, store: Store,
@@ -113,7 +113,7 @@ def test_restore_readiness_blocked_tampered(repo: Repository, store: Store,
     portability.backup_database(store, blocked_backup)
     with Store.open(blocked_backup) as tamper:
         tamper.execute("UPDATE audit_log SET actor = 'mallory' WHERE id = 1")
-    readiness = backup_views.restore_readiness(repo, blocked_backup)
-    assert readiness["ready"] is False
-    assert readiness["backup_ok"] is False
-    assert readiness["blockers"][0].startswith("backup_legs_failed:")
+    restore_blocked = backup_views.restore_readiness(repo, blocked_backup)
+    assert restore_blocked["ready"] is False
+    assert restore_blocked["backup_ok"] is False
+    assert restore_blocked["blockers"][0].startswith("backup_legs_failed:")

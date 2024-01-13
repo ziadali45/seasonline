@@ -76,13 +76,13 @@ def test_verify_names_missing_and_wrong_scope(repo: Repository, demo: dict,
                                               tmp_path) -> None:
     import json
 
-    target = _exported(repo, demo, tmp_path)
-    bundle = json.loads(target.read_text(encoding="utf-8"))
+    clean_archive = _exported(repo, demo, tmp_path)
+    bundle = json.loads(clean_archive.read_text(encoding="utf-8"))
     dropped = bundle["tables"]["fixture"].pop()
     bundle["scope"]["season_id"] = 999
-    target.write_text(json.dumps(bundle), encoding="utf-8")
+    clean_archive.write_text(json.dumps(bundle), encoding="utf-8")
     report = season_bundle.verify_season_bundle(
-        repo, int(demo["season_id"]), target)
+        repo, int(demo["season_id"]), clean_archive)
     assert report["ok"] is False and report["scope_ok"] is False
     assert report["claimed_season_id"] == 999
     assert report["missing"]["fixture"] == [dropped["id"]]
@@ -90,26 +90,76 @@ def test_verify_names_missing_and_wrong_scope(repo: Repository, demo: dict,
 
 def test_archive_summary_consistent(repo: Repository, demo: dict,
                                     tmp_path) -> None:
-    target = _exported(repo, demo, tmp_path)
-    summary = season_bundle.archive_summary(target)
-    assert summary["consistent"] is True
-    assert summary["scope_kind"] == "season"
-    assert summary["season_id"] == demo["season_id"]
-    assert summary["season_present"] is True
-    assert summary["counts"]["team"] == 4
-    assert summary["count_mismatches"] == {}
-    assert "sponsor" in summary["excluded_entities"]
-    assert len(summary["digest"]) == 64
+    tampered_archive = _exported(repo, demo, tmp_path)
+    consistent_summary = season_bundle.archive_summary(tampered_archive)
+    assert consistent_summary["consistent"] is True
+    assert consistent_summary["scope_kind"] == "season"
+    assert consistent_summary["season_id"] == demo["season_id"]
+    assert consistent_summary["season_present"] is True
+    assert consistent_summary["counts"]["team"] == 4
+    assert consistent_summary["count_mismatches"] == {}
+    assert "sponsor" in consistent_summary["excluded_entities"]
+    assert len(consistent_summary["digest"]) == 64
 
 
 def test_archive_summary_names_count_mismatch(repo: Repository, demo: dict,
                                               tmp_path) -> None:
     import json
 
-    target = _exported(repo, demo, tmp_path)
-    bundle = json.loads(target.read_text(encoding="utf-8"))
+    summary_archive = _exported(repo, demo, tmp_path)
+    bundle = json.loads(summary_archive.read_text(encoding="utf-8"))
     bundle["tables"]["team"].pop()
-    target.write_text(json.dumps(bundle), encoding="utf-8")
-    summary = season_bundle.archive_summary(target)
-    assert summary["consistent"] is False
-    assert summary["count_mismatches"]["team"] == {"claimed": 4, "actual": 3}
+    summary_archive.write_text(json.dumps(bundle), encoding="utf-8")
+    mismatch_summary = season_bundle.archive_summary(summary_archive)
+    assert mismatch_summary["consistent"] is False
+    assert mismatch_summary["count_mismatches"]["team"] == {"claimed": 4, "actual": 3}
+
+
+def test_archive_readiness_ready(repo: Repository, demo: dict, tmp_path) -> None:
+    mismatch_archive = _exported(repo, demo, tmp_path)
+    archive_ready = season_bundle.archive_readiness(
+        repo, int(demo["season_id"]), mismatch_archive)
+    assert archive_ready["ready"] is True and archive_ready["blockers"] == []
+    assert archive_ready["rows"] == archive_ready["expected_rows"]
+    assert archive_ready["consistent"] is True and archive_ready["scope_ok"] is True
+    assert len(archive_ready["digest"]) == 64
+    assert archive_ready["count_mismatches"] == {}
+    assert "sponsor" in archive_ready["excluded_entities"]
+
+
+def test_archive_readiness_blocked_missing(repo: Repository, demo: dict,
+                                           tmp_path) -> None:
+    import json
+
+    blocked_archive = _exported(repo, demo, tmp_path)
+    bundle = json.loads(blocked_archive.read_text(encoding="utf-8"))
+    bundle["tables"]["fixture"].pop()
+    blocked_archive.write_text(json.dumps(bundle), encoding="utf-8")
+    archive_blocked = season_bundle.archive_readiness(
+        repo, int(demo["season_id"]), blocked_archive)
+    assert archive_blocked["ready"] is False
+    assert "archive_inconsistent" in archive_blocked["blockers"]
+    assert "missing_rows:fixture" in archive_blocked["blockers"]
+    assert archive_blocked["missing"]["fixture"]
+
+
+def test_archive_readiness_unknown_season_refuses(repo: Repository,
+                                                  demo: dict, tmp_path) -> None:
+    archive_path = _exported(repo, demo, tmp_path)
+    with refused("season_not_found", RefusalError):
+        season_bundle.archive_readiness(repo, 999, archive_path)
+
+
+def test_archive_readiness_scope_mismatch_blocked(repo: Repository,
+                                                  demo: dict, tmp_path) -> None:
+    import json
+
+    scoped_archive = _exported(repo, demo, tmp_path)
+    payload = json.loads(scoped_archive.read_text(encoding="utf-8"))
+    payload["scope"]["season_id"] = 999
+    scoped_archive.write_text(json.dumps(payload), encoding="utf-8")
+    mismatch = season_bundle.archive_readiness(
+        repo, int(demo["season_id"]), scoped_archive)
+    assert mismatch["ready"] is False
+    assert mismatch["scope_ok"] is False
+    assert "scope_mismatch" in mismatch["blockers"]

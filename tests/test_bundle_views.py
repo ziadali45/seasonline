@@ -226,13 +226,13 @@ def test_import_readiness_ready_into_empty_store(repo: Repository,
     target = tmp_path / "ready.json"
     portability.write_bundle_data(bundle, target)
     with Store.open(tmp_path / "empty.db") as empty_store:
-        readiness = bundle_views.import_readiness(
+        import_ready = bundle_views.import_readiness(
             Repository(empty_store), target, actor="secretary", at=AT)
-    assert readiness["ready"] is True and readiness["blockers"] == []
-    assert readiness["validation_ok"] is True
-    assert readiness["dry_run_complete"] is True
-    assert readiness["applied_rows"] == readiness["rows"]
-    assert len(readiness["digest"]) == 64
+    assert import_ready["ready"] is True and import_ready["blockers"] == []
+    assert import_ready["validation_ok"] is True
+    assert import_ready["dry_run_complete"] is True
+    assert import_ready["applied_rows"] == import_ready["rows"]
+    assert len(import_ready["digest"]) == 64
 
 
 def test_import_readiness_blocked_by_live_collisions(repo: Repository,
@@ -240,10 +240,10 @@ def test_import_readiness_blocked_by_live_collisions(repo: Repository,
                                                      tmp_path) -> None:
     target = tmp_path / "colliding.json"
     portability.write_bundle_data(bundle, target)
-    readiness = bundle_views.import_readiness(
+    import_blocked = bundle_views.import_readiness(
         repo, target, actor="secretary", at=AT)
-    assert readiness["ready"] is False
-    assert readiness["validation_ok"] is True
-    assert readiness["dry_run_complete"] is False
-    assert readiness["failed_rows"] > 0 and readiness["retry"]
-    assert readiness["blockers"][0].startswith("dry_run_partial:")
+    assert import_blocked["ready"] is False
+    assert import_blocked["validation_ok"] is True
+    assert import_blocked["dry_run_complete"] is False
+    assert import_blocked["failed_rows"] > 0 and import_blocked["retry"]
+    assert import_blocked["blockers"][0].startswith("dry_run_partial:")
