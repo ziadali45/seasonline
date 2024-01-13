@@ -24,9 +24,9 @@ def test_seeded_drift_names_unmaintained_totals(repo: Repository, demo: dict) ->
     # Maintained totals do not drift: invoices, fixture scores, squad counts.
     assert not [key for key in drift if key[0] in ("invoice", "fixture")]
     assert ("team", 2, "registered_players") not in drift
-    summary = drift_summary(repo)
-    assert summary["drift_rows"] == len(drift)
-    assert "sponsor.invoiced_cents" in str(summary["unreconciled"])
+    drift_totals = drift_summary(repo)
+    assert drift_totals["drift_rows"] == len(drift)
+    assert "sponsor.invoiced_cents" in str(drift_totals["unreconciled"])
 
 
 def test_repair_writes_computed_values_and_audits(repo: Repository, demo: dict) -> None:

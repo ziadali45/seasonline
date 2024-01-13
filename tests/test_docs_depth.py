@@ -138,3 +138,20 @@ def test_portability_verbs_documented() -> None:
                    "integrity_proofs.py", "season_bundle.py"):
         assert module in architecture, module
     assert "Portability, backups and audit evidence" in readme
+
+
+LIBRARY_VIEWS = (
+    "bundle_views.import_readiness", "backup_views.restore_readiness",
+    "backup_views.compare_backups", "bundle_views.retry_bundle",
+    "audit_views.actor_activity", "audit_views.chain_head",
+    "season_bundle.archive_summary", "season_bundle.archive_readiness",
+)
+
+
+def test_library_readiness_views_documented() -> None:
+    operations = (ROOT / "docs" / "operations.md").read_text(encoding="utf-8")
+    for view in LIBRARY_VIEWS:
+        assert f"`{view}`" in operations, view
+        module_name, _, function_name = view.partition(".")
+        module = __import__(f"seasonline.{module_name}", fromlist=[function_name])
+        assert callable(getattr(module, function_name)), view
