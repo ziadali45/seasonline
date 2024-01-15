@@ -95,6 +95,89 @@ def _rest_blockers(repo: Repository, division: Row, team_ids: tuple[int, int],
     return found
 
 
+def _team_blockers(repo: Repository, division_id: int,
+                   home_team_id: int, away_team_id: int,
+                   ) -> tuple[dict[int, Row], list[str]]:
+    """Existence, division and status blockers for the two teams."""
+    teams = repo.get_many("team", [home_team_id, away_team_id])
+    team_issue_list: list[str] = []
+    for team_id in dict.fromkeys((home_team_id, away_team_id)):
+        team = teams.get(team_id)
+        if team is None:
+            team_issue_list.append(f"team {team_id} does not exist")
+        if team is not None and int(team["division_id"]) != division_id:
+            team_issue_list.append(f"{team['name']} is not in this division")
+        if team is not None and team["status"] in ("withdrawn", "archived"):
+            team_issue_list.append(f"{team['name']} is {team['status']}")
+    return teams, team_issue_list
+
+
+def _same_day_blockers(repo: Repository, *, teams: dict[int, Row],
+                       home_team_id: int, away_team_id: int,
+                       venue_id: int | None, pitch: int, scheduled_on: str,
+                       start: int, end: int,
+                       exclude_fixture_id: int | None) -> list[str]:
+    """Pitch and team clashes with fixtures overlapping the window."""
+    same_day = repo.store.query(
+        "SELECT f.id, f.kickoff_at, f.venue_id, f.pitch, f.home_team_id, f.away_team_id,"
+        " d.match_minutes, d.turnaround_minutes FROM fixtures f" + FIXTURE_DIVISION_JOIN +
+        " WHERE f.scheduled_on = ? AND f.status IN ('scheduled','confirmed','played')"
+        " AND (? IS NULL OR f.id != ?)",
+        (scheduled_on, exclude_fixture_id, exclude_fixture_id),
+    )
+    same_day_issue_list: list[str] = []
+    for other in same_day:
+        other_start, other_end = occupancy_window(
+            str(other["kickoff_at"]), int(other["match_minutes"]),
+            int(other["turnaround_minutes"]))
+        if overlaps(start, end, other_start, other_end) and \
+                venue_id is not None and other["venue_id"] == venue_id \
+                and other["pitch"] == pitch:
+            same_day_issue_list.append(
+                f"venue pitch {pitch} already booked by fixture {other['id']}")
+        shared = ({home_team_id, away_team_id}
+                  & {other["home_team_id"], other["away_team_id"]}
+                  if overlaps(start, end, other_start, other_end) else set())
+        for team_id in sorted(shared):
+            name = teams[int(team_id)]["name"] if int(team_id) in teams else team_id
+            same_day_issue_list.append(f"{name} already plays fixture {other['id']} at that time")
+    return same_day_issue_list
+
+
+def _rest_day_blockers(repo: Repository, *, division: Row,
+                       teams: dict[int, Row], home_team_id: int,
+                       away_team_id: int, scheduled_on: str, day: date,
+                       exclude_fixture_id: int | None) -> list[str]:
+    """Division rest-day blockers from nearby fixtures of either team."""
+    rest = int(division["rest_days"])
+    if not rest:
+        return []
+    nearby = repo.store.query(
+        "SELECT id, scheduled_on, home_team_id, away_team_id FROM fixtures"
+        " WHERE (home_team_id IN (SELECT value FROM json_each(?))"
+        "        OR away_team_id IN (SELECT value FROM json_each(?)))"
+        " AND status IN ('scheduled','confirmed','played','forfeited')"
+        " AND scheduled_on != ? AND (? IS NULL OR id != ?)"
+        " AND scheduled_on BETWEEN ? AND ? ORDER BY scheduled_on, id",
+        (json_ids((home_team_id, away_team_id)),
+         json_ids((home_team_id, away_team_id)),
+         scheduled_on, exclude_fixture_id, exclude_fixture_id,
+         (day - timedelta(days=rest)).isoformat(),
+         (day + timedelta(days=rest)).isoformat()),
+    )
+    rest_day_issue_list: list[str] = []
+    for other in nearby:
+        gap = abs((parse_date(str(other["scheduled_on"])) - day).days)
+        playing = ({int(other["home_team_id"]), int(other["away_team_id"])}
+                   if gap <= rest else set())
+        for team_id in dict.fromkeys((home_team_id, away_team_id)):
+            if team_id in playing and team_id in teams:
+                rest_day_issue_list.append(
+                    f"{teams[team_id]['name']} plays fixture {other['id']}"
+                    f" {gap} day(s) away; division needs {rest} rest day(s)")
+    return rest_day_issue_list
+
+
 def fixture_conflicts(
     repo: Repository, *, division_id: int, home_team_id: int, away_team_id: int,
     venue_id: int | None, pitch: int, scheduled_on: str, kickoff_at: str,
@@ -115,69 +198,22 @@ def fixture_conflicts(
     if venue_id is not None:
         conflicts.extend(_venue_blockers(repo, venue_id, pitch, scheduled_on,
                                          start, end))
-    teams = repo.get_many("team", [home_team_id, away_team_id])
-    for team_id in dict.fromkeys((home_team_id, away_team_id)):
-        team = teams.get(team_id)
-        if team is None:
-            conflicts.append(f"team {team_id} does not exist")
-        if team is not None and int(team["division_id"]) != division_id:
-            conflicts.append(f"{team['name']} is not in this division")
-        if team is not None and team["status"] in ("withdrawn", "archived"):
-            conflicts.append(f"{team['name']} is {team['status']}")
-    same_day = repo.store.query(
-        "SELECT f.id, f.kickoff_at, f.venue_id, f.pitch, f.home_team_id, f.away_team_id,"
-        " d.match_minutes, d.turnaround_minutes FROM fixtures f" + FIXTURE_DIVISION_JOIN +
-        " WHERE f.scheduled_on = ? AND f.status IN ('scheduled','confirmed','played')"
-        " AND (? IS NULL OR f.id != ?)",
-        (scheduled_on, exclude_fixture_id, exclude_fixture_id),
-    )
-    for other in same_day:
-        other_start, other_end = occupancy_window(
-            str(other["kickoff_at"]), int(other["match_minutes"]),
-            int(other["turnaround_minutes"]))
-        if overlaps(start, end, other_start, other_end) and \
-                venue_id is not None and other["venue_id"] == venue_id \
-                and other["pitch"] == pitch:
-            conflicts.append(f"venue pitch {pitch} already booked by fixture {other['id']}")
-        shared = ({home_team_id, away_team_id}
-                  & {other["home_team_id"], other["away_team_id"]}
-                  if overlaps(start, end, other_start, other_end) else set())
-        for team_id in sorted(shared):
-            name = teams[int(team_id)]["name"] if int(team_id) in teams else team_id
-            conflicts.append(f"{name} already plays fixture {other['id']} at that time")
+    teams, team_blockers = _team_blockers(repo, division_id,
+                                          home_team_id, away_team_id)
+    conflicts.extend(team_blockers)
+    conflicts.extend(_same_day_blockers(
+        repo, teams=teams, home_team_id=home_team_id, away_team_id=away_team_id,
+        venue_id=venue_id, pitch=pitch, scheduled_on=scheduled_on,
+        start=start, end=end, exclude_fixture_id=exclude_fixture_id))
     if min_rest_hours or not allow_double_header:
         conflicts.extend(_rest_blockers(
             repo, division, (home_team_id, away_team_id), day, start, end,
             exclude_fixture_id, min_rest_hours, allow_double_header))
-    rest = int(division["rest_days"])
-    if rest:
-        nearby = repo.store.query(
-            "SELECT id, scheduled_on, home_team_id, away_team_id FROM fixtures"
-            " WHERE (home_team_id IN (SELECT value FROM json_each(?))"
-            "        OR away_team_id IN (SELECT value FROM json_each(?)))"
-            " AND status IN ('scheduled','confirmed','played','forfeited')"
-            " AND scheduled_on != ? AND (? IS NULL OR id != ?)"
-            " AND scheduled_on BETWEEN ? AND ? ORDER BY scheduled_on, id",
-            (json_ids((home_team_id, away_team_id)),
-             json_ids((home_team_id, away_team_id)),
-             scheduled_on, exclude_fixture_id, exclude_fixture_id,
-             (day - timedelta(days=rest)).isoformat(),
-             (day + timedelta(days=rest)).isoformat()),
-        )
-        for other in nearby:
-            gap = abs((parse_date(str(other["scheduled_on"])) - day).days)
-            if gap > rest:
-                playing = set()
-            if gap <= rest:
-                playing = {int(other["home_team_id"]), int(other["away_team_id"])}
-            for team_id in dict.fromkeys((home_team_id, away_team_id)):
-                if team_id in playing and team_id in teams:
-                    conflicts.append(
-                        f"{teams[team_id]['name']} plays fixture {other['id']}"
-                        f" {gap} day(s) away; division needs {rest} rest day(s)"
-                    )
+    conflicts.extend(_rest_day_blockers(
+        repo, division=division, teams=teams, home_team_id=home_team_id,
+        away_team_id=away_team_id, scheduled_on=scheduled_on, day=day,
+        exclude_fixture_id=exclude_fixture_id))
     return conflicts
-
 
 @atomic("schedule_fixture")
 def schedule_fixture(
