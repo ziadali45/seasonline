@@ -5,7 +5,7 @@ from __future__ import annotations
 import inspect
 
 from seasonline.cli_handlers import BOUND, HANDLERS, bind
-from seasonline.cli_registry import DOMAIN_VERBS
+from seasonline.cli_registry import ADMIN_VERBS, DOMAIN_VERBS
 
 ALIASES = {"amount_cents": "amount", "base_fee_cents": "base_fee",
            "cost_cents": "cost", "fee_cents": "fee",
@@ -13,7 +13,8 @@ ALIASES = {"amount_cents": "amount", "base_fee_cents": "base_fee",
 
 
 def test_every_bound_parameter_is_a_declared_flag() -> None:
-    verbs = {verb.handler: verb for verb in DOMAIN_VERBS if verb.handler}
+    verbs = {verb.handler: verb
+             for verb in DOMAIN_VERBS + ADMIN_VERBS if verb.handler}
     for name, func in BOUND.items():
         flags = {arg.name for arg in verbs[name].args}
         params = [p for p in inspect.signature(func).parameters.values()
@@ -27,12 +28,21 @@ def test_every_bound_parameter_is_a_declared_flag() -> None:
 
 
 def test_bound_handlers_cover_domain_verbs() -> None:
+    # Hand-written handlers: result-wrapping domain verbs plus the
+    # admin/portability verbs dispatched outside the binding table.
     special = {"player_eligibility", "fixture_conflicts", "suspension_refresh",
                "player_banned", "integrity_check", "integrity_reconcile",
-               "report_run", "report_list"}
-    declared = {verb.handler for verb in DOMAIN_VERBS if verb.handler}
+               "report_run", "report_list", "audit_list", "audit_segment",
+               "audit_verify", "backup", "backup_restore_proof",
+               "backup_verify", "bundle_compare", "bundle_dry_run",
+               "bundle_manifest", "bundle_plan", "bundle_validate",
+               "commands", "export", "health", "import", "init",
+               "integrity_proof", "metrics_serve", "restore",
+               "season_export", "season_verify_bundle", "seed_demo"}
+    declared = {verb.handler for verb in DOMAIN_VERBS + ADMIN_VERBS
+                if verb.handler}
     assert declared == set(BOUND) | special
-    assert declared <= set(HANDLERS)
+    assert set(BOUND) <= set(HANDLERS)
 
 
 def test_bind_alias_defaults_and_falsy_fallback() -> None:
