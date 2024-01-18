@@ -11,7 +11,8 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import NamedTuple
 
-from seasonline.playoff_aggregate import _named, _refuse
+from seasonline.errors import refuse_input_if as _refuse
+from seasonline.playoff_aggregate import _named
 
 _STAGE_DEPTH = {"round_of_16": 0, "quarter": 1, "semi": 2, "final": 3}
 _PLACEMENT = {"semi": ("3rd place", 2), "quarter": ("5th-8th", 4),

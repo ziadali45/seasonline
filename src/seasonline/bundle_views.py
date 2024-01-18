@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from seasonline import portability
-from seasonline.errors import refuse_input_if
+from seasonline.errors import InputError, refuse_input_if
 from seasonline.import_validation import (
     FieldSpec,
     check_bundle_compatibility,
@@ -317,7 +317,6 @@ def _status_filter(status: str | None) -> Any:
 
 
 def _entity_or_refuse(name: str) -> Entity:
-    from seasonline.errors import InputError
     from seasonline.specs import entity as lookup
 
     if name not in {spec.name for spec in all_entities()}:
@@ -417,11 +416,12 @@ def retry_bundle(bundle: dict[str, Any],
                         "retry_entity_unknown",
                         f"retry entity {entity_name!r} not in bundle")
         rows_for_entity = carried_tables[str(entity_name)]
-        refuse_input_if(type(index) is not int or not isinstance(rows_for_entity, list)
-                        or not 0 <= int(index) < len(rows_for_entity),
-                        "retry_index_invalid",
-                        f"retry index {index!r} for {entity_name}")
-        wanted.setdefault(str(entity_name), []).append(int(index))
+        if (not isinstance(index, int) or isinstance(index, bool)
+                or not isinstance(rows_for_entity, list)
+                or not 0 <= index < len(rows_for_entity)):
+            raise InputError("retry_index_invalid",
+                             f"retry index {index!r} for {entity_name}")
+        wanted.setdefault(str(entity_name), []).append(index)
     tables: dict[str, list[Any]] = {}
     for spec in dependency_order():
         source_rows = carried_tables.get(spec.name) or []

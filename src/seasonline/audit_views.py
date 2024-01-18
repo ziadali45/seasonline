@@ -33,7 +33,7 @@ def audit_trail(repo: Repository, *, actor_name: str | None = None,
                     f"burst threshold {burst_threshold} below one")
     refuse_input_if(burst_window_minutes < 1, "audit_window",
                     f"burst window {burst_window_minutes} below one minute")
-    trail = trail_report.audit_trail_report(
+    trail: dict[str, Any] = trail_report.audit_trail_report(
         repo, actor=actor_name,
         reversal_window_minutes=reversal_window_minutes,
         burst_threshold=burst_threshold,
