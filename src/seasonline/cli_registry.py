@@ -8,7 +8,7 @@ a verb cannot exist in the CLI but not the docs, or skip its role gate.
 
 from __future__ import annotations
 
-from seasonline.cli_verb_types import A, Arg, D, S, Verb, req
+from seasonline.cli_verb_types import A, Arg, D, P, S, Verb, req
 from seasonline.cli_verbs_competition import COMPETITION_VERBS
 from seasonline.cli_verbs_operations import OPERATIONS_VERBS
 from seasonline.specs import all_entities
@@ -26,28 +26,21 @@ ADMIN_VERBS: tuple[Verb, ...] = (
     D("health", "Store health and entity counts"),
     D("metrics serve", "Serve /healthz and /metrics on localhost", args=(A("port", "int"),)),
     D("seed-demo", "Seed a small demonstrable league", role="supervisor",),
-    S("export", "Export a JSON bundle", args=(req("path"),)),
-    S("import", "Import a JSON bundle (per-row savepoints)",
-         args=(req("path"),)),
-    S("backup", "Verified database backup", args=(req("path"),)),
-    D("restore", "Restore a verified backup over the database", role="admin", args=(req("path"),)),
-    S("bundle validate", "Validate a bundle file without importing",
-      args=(req("path"),)),
-    S("bundle plan", "Plan a bundle import without writing",
-      args=(req("path"),)),
-    S("bundle manifest", "Manifest of a bundle file with digest",
-      args=(req("path"),)),
+    P("export", "Export a JSON bundle", role="supervisor"),
+    P("import", "Import a JSON bundle (per-row savepoints)", role="supervisor"),
+    P("backup", "Verified database backup", role="supervisor"),
+    P("restore", "Restore a verified backup over the database", role="admin"),
+    P("bundle validate", "Validate a bundle file without importing", role="supervisor"),
+    P("bundle plan", "Plan a bundle import without writing", role="supervisor"),
+    P("bundle manifest", "Manifest of a bundle file with digest", role="supervisor"),
     S("bundle page", "Page through exported rows of one entity",
       args=(req("entity"),
           A("limit", "int", default=50), A("offset", "int", default=0),
           A("status"), A("order_by", default="id"),
           A("descending", "bool"))),
-    S("bundle dry-run", "Dry-run a bundle import, rolled back",
-      args=(req("path"),)),
-    D("backup-verify", "Verify a backup file read-only",
-      role="supervisor", args=(req("path"),)),
-    D("backup-restore-proof", "Prove what a restore would gain and lose",
-      role="supervisor", args=(req("path"),)),
+    P("bundle dry-run", "Dry-run a bundle import, rolled back", role="supervisor"),
+    P("backup-verify", "Verify a backup file read-only", role="supervisor"),
+    P("backup-restore-proof", "Prove what a restore would gain and lose", role="supervisor"),
     D("audit trail", "Audit trail analytics over the stored log",
       args=(A("actor_name"),
           A("reversal_window_minutes", "int", default=1440),

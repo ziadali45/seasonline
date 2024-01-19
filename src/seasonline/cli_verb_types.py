@@ -56,6 +56,16 @@ def S(name: str, summary: str, *, args: tuple[Arg, ...] = (),
     return D(name, summary, role="supervisor", args=args, handler=handler)
 
 
+def P(name: str, summary: str, *, role: str = "operator") -> Verb:
+    """File-path verb: one required ``--path`` argument, nothing else.
+
+    Export/import/backup/bundle leaves all take exactly that shape; one
+    builder keeps the flag spelling (and its requiredness) from drifting
+    between the admin table rows that declare them.
+    """
+    return D(name, summary, role=role, args=(req("path"),))
+
+
 # Argument shapes shared verbatim by several leaves.
 DIVISION_AS_OF = (req("division_id", "int"), req("as_of", "date"))
 SEASON_AS_OF = (req("season_id", "int"), req("as_of", "date"))
