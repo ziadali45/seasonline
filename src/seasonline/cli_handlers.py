@@ -155,104 +155,36 @@ def _integrity(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
     return {"summary": summary, "checks": rows}
 
 
-def _export(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
-    return portability.write_bundle(repo, Path(a["path"]), exported_at=at)
+def _guarded(produce: Callable[..., Any], verdict: str, code: str,
+             detail: Callable[[dict[str, Any], dict[str, Any]], str],
+             *, refuse_when: bool = False) -> Handler:
+    """Handler for report verbs that refuse on a negative verdict.
+
+    ``produce(repo, args, actor, at)`` returns the report dict; the verb
+    refuses with ``code`` when ``report[verdict]`` is falsy (or truthy
+    with ``refuse_when``, for partial-import outcomes), spelling the
+    refusal from the report via ``detail``.  One home for the
+    produce-check-refuse shape the bundle, backup, audit-segment and
+    integrity-proof verbs share, so exit behaviour cannot drift per verb.
+    """
+    def handler(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
+        report = produce(repo, a, actor, at)
+        failed = bool(report[verdict]) is refuse_when
+        if failed:
+            raise RefusalError(code, detail(a, report))
+        return report
+
+    return handler
 
 
-def _season_export(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
-    return season_bundle.write_season_bundle(
-        repo, int(a["season_id"]), Path(a["path"]), exported_at=at)
+def _path_only(func: Callable[..., Any]) -> Handler:
+    """Adapt a ``func(Path)`` view (no repository) to a handler."""
+    return lambda repo, a, actor, at: func(Path(a["path"]))
 
 
-def _season_verify_bundle(repo: Repository, a: dict[str, Any], actor: str,
-                          at: str) -> Any:
-    archive_report = season_bundle.verify_season_bundle(
-        repo, int(a["season_id"]), Path(a["path"]))
-    if not archive_report["ok"]:
-        raise RefusalError("season_bundle_mismatch",
-            f"scope_ok={archive_report['scope_ok']} "
-            f"validation_ok={archive_report['validation_ok']} "
-            f"missing={archive_report['missing']} extra={archive_report['extra']}")
-    return archive_report
-
-
-def _import(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
-    import_result = portability.import_bundle(
-        repo, portability.read_bundle(Path(a["path"])), actor=actor, at=at
-    )
-    if import_result["partial"]:
-        raise RefusalError("import_partial",
-            f"imported with {len(import_result['failures'])} failed row(s): "
-            f"{import_result['failures']}",
-        )
-    return import_result
-
-
-def _bundle_validate(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
-    validation_report = bundle_views.validate_bundle_file(repo, Path(a["path"]))
-    if not validation_report["ok"]:
-        codes = sorted({str(p["code"]) for p in validation_report["problems"]})
-        raise RefusalError("bundle_invalid",
-            f"bundle has {validation_report['problem_count']} problem(s) {codes}: "
-            f"{validation_report['problems'][:10]}")
-    return validation_report
-
-
-def _bundle_plan(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
-    return bundle_views.plan_bundle_file(repo, Path(a["path"]))
-
-
-def _bundle_manifest(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
-    return bundle_views.manifest_bundle_file(Path(a["path"]))
-
-
-def _bundle_compare(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
-    return bundle_views.compare_bundle_files(Path(a["left"]), Path(a["right"]))
-
-
-def _bundle_dry_run(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
-    dry_outcome = bundle_views.dry_run_bundle_file(repo, Path(a["path"]),
-                                               actor=actor, at=at)
-    if dry_outcome["partial"]:
-        raise RefusalError("import_partial",
-            f"dry run would import partially, retry {dry_outcome['retry']}: "
-            f"{dry_outcome['failures']}")
-    return dry_outcome
-
-
-def _backup_verify(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
-    backup_report = backup_views.inspect_backup(Path(a["path"]))
-    if not backup_report["ok"]:
-        raise RefusalError("backup_invalid",
-            f"backup fails {backup_report['failed_legs']}: {backup_report}")
-    return backup_report
-
-
-def _backup_restore_proof(repo: Repository, a: dict[str, Any], actor: str,
-                          at: str) -> Any:
-    restore_proof_result = backup_views.restore_proof(repo, Path(a["path"]))
-    if not restore_proof_result["backup_ok"]:
-        raise RefusalError("backup_invalid",
-            f"backup fails {restore_proof_result['failed_legs']}; restore would be unsafe")
-    return restore_proof_result
-
-
-def _audit_segment(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
-    segment = audit_views.audit_segment(repo, from_id=a["from_id"],
-                                        to_id=a["to_id"])
-    if not segment["ok"]:
-        raise RefusalError("audit_segment_broken",
-            f"segment {a['from_id']}..{a['to_id']} missing "
-            f"{segment['missing_ids']} broken {segment['broken']}")
-    return segment
-
-
-def _integrity_proof(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
-    check_proof_result = integrity_proofs.check_proof(repo, check=a.get("check"))
-    if not check_proof_result["clean"]:
-        raise RefusalError("integrity_violations",
-            f"{check_proof_result['violations']} violation(s) in {check_proof_result['failing']}")
-    return check_proof_result
+def _repo_path(func: Callable[..., Any]) -> Handler:
+    """Adapt a ``func(repo, Path)`` view to a handler."""
+    return lambda repo, a, actor, at: func(repo, Path(a["path"]))
 
 
 def _suspension_refresh(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
@@ -426,20 +358,56 @@ HANDLERS: dict[str, Handler] = {
                                discipline_process.case_hearing_board),
     "report_run": _report_run,
     "report_list": _report_list,
-    "bundle_validate": _bundle_validate,
-    "bundle_plan": _bundle_plan,
-    "bundle_manifest": _bundle_manifest,
+    "bundle_validate": _guarded(
+        lambda repo, a, actor, at: bundle_views.validate_bundle_file(repo, Path(a["path"])),
+        "ok", "bundle_invalid",
+        lambda a, r: f"bundle has {r['problem_count']} problem(s) "
+        f"{sorted({str(p['code']) for p in r['problems']})}: {r['problems'][:10]}"),
+    "bundle_plan": _repo_path(bundle_views.plan_bundle_file),
+    "bundle_manifest": _path_only(bundle_views.manifest_bundle_file),
     "bundle_page": bind("bundle_page", bundle_views.export_page),
-    "bundle_dry_run": _bundle_dry_run,
-    "backup_verify": _backup_verify,
-    "backup_restore_proof": _backup_restore_proof,
+    "bundle_dry_run": _guarded(
+        lambda repo, a, actor, at: bundle_views.dry_run_bundle_file(
+            repo, Path(a["path"]), actor=actor, at=at),
+        "partial", "import_partial",
+        lambda a, r: f"dry run would import partially, retry {r['retry']}: {r['failures']}",
+        refuse_when=True),
+    "backup_verify": _guarded(
+        lambda repo, a, actor, at: backup_views.inspect_backup(Path(a["path"])),
+        "ok", "backup_invalid",
+        lambda a, r: f"backup fails {r['failed_legs']}: {r}"),
+    "backup_restore_proof": _guarded(
+        lambda repo, a, actor, at: backup_views.restore_proof(repo, Path(a["path"])),
+        "backup_ok", "backup_invalid",
+        lambda a, r: f"backup fails {r['failed_legs']}; restore would be unsafe"),
     "audit_trail": bind("audit_trail", audit_views.audit_trail),
-    "audit_segment": _audit_segment,
+    "audit_segment": _guarded(
+        lambda repo, a, actor, at: audit_views.audit_segment(
+            repo, from_id=a["from_id"], to_id=a["to_id"]),
+        "ok", "audit_segment_broken",
+        lambda a, r: f"segment {a['from_id']}..{a['to_id']} missing "
+        f"{r['missing_ids']} broken {r['broken']}"),
     "audit_entity": bind("audit_entity", audit_views.audit_entity),
-    "integrity_proof": _integrity_proof,
+    "integrity_proof": _guarded(
+        lambda repo, a, actor, at: integrity_proofs.check_proof(repo, check=a.get("check")),
+        "clean", "integrity_violations",
+        lambda a, r: f"{r['violations']} violation(s) in {r['failing']}"),
     "integrity_repair_proof": bind("integrity_repair_proof", integrity_proofs.repair_proof),
-    "season_export": _season_export,
-    "season_verify_bundle": _season_verify_bundle,
-    "bundle_compare": _bundle_compare,
-    "export": _export,
-    "import": _import,}
+    "season_export": lambda repo, a, actor, at: season_bundle.write_season_bundle(
+        repo, int(a["season_id"]), Path(a["path"]), exported_at=at),
+    "season_verify_bundle": _guarded(
+        lambda repo, a, actor, at: season_bundle.verify_season_bundle(
+            repo, int(a["season_id"]), Path(a["path"])),
+        "ok", "season_bundle_mismatch",
+        lambda a, r: f"scope_ok={r['scope_ok']} validation_ok={r['validation_ok']} "
+        f"missing={r['missing']} extra={r['extra']}"),
+    "bundle_compare": lambda repo, a, actor, at: bundle_views.compare_bundle_files(
+        Path(a["left"]), Path(a["right"])),
+    "export": lambda repo, a, actor, at: portability.write_bundle(
+        repo, Path(a["path"]), exported_at=at),
+    "import": _guarded(
+        lambda repo, a, actor, at: portability.import_bundle(
+            repo, portability.read_bundle(Path(a["path"])), actor=actor, at=at),
+        "partial", "import_partial",
+        lambda a, r: f"imported with {len(r['failures'])} failed row(s): {r['failures']}",
+        refuse_when=True),}
