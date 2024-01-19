@@ -38,10 +38,10 @@ def _add_arg(parser: argparse.ArgumentParser, arg: Arg) -> None:
     if arg.kind == "bool":
         parser.add_argument(flag, dest=arg.name, action=argparse.BooleanOptionalAction,
                             default=arg.default, help=arg.help)
-    elif arg.kind == "int":
+    if arg.kind == "int":
         parser.add_argument(flag, dest=arg.name, type=int, required=arg.required,
                             default=arg.default, help=arg.help)
-    else:
+    if arg.kind not in ("bool", "int"):
         parser.add_argument(flag, dest=arg.name, required=arg.required,
                             default=arg.default, help=arg.help)
 
@@ -57,44 +57,42 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="verb", required=True)
     groups: dict[str, Any] = {}
 
+    entity_names = {entity_spec.name for entity_spec in all_entities()}
     for verb in all_verbs():
         parts = verb.name.split(" ")
-        if len(parts) == 1:
-            leaf = sub.add_parser(parts[0], help=verb.summary)
-            leaf.set_defaults(verb_name=verb.name)
-            for arg in verb.args:
-                _add_arg(leaf, arg)
-        elif parts[0] in {spec.name for spec in all_entities()} and not verb.handler:
-            continue  # generic entity verbs built below, grouped per entity
-        else:
-            group = _group_parser(sub, groups, parts[0])
-            leaf = group.add_parser(" ".join(parts[1:]), help=verb.summary)
+        generic = len(parts) > 1 and parts[0] in entity_names \
+            and not verb.handler
+        if not generic:
+            leaf = (sub.add_parser(parts[0], help=verb.summary)
+                    if len(parts) == 1 else
+                    _group_parser(sub, groups, parts[0]).add_parser(
+                        " ".join(parts[1:]), help=verb.summary))
             leaf.set_defaults(verb_name=verb.name)
             for arg in verb.args:
                 _add_arg(leaf, arg)
 
-    for spec in all_entities():
-        group = _group_parser(sub, groups, spec.name)
-        add = group.add_parser("add", help=f"Create a {spec.name}")
-        add.set_defaults(verb_name=f"{spec.name} add")
-        for item in spec.writable_fields():
+    for entity_spec in all_entities():
+        group = _group_parser(sub, groups, entity_spec.name)
+        add = group.add_parser("add", help=f"Create a {entity_spec.name}")
+        add.set_defaults(verb_name=f"{entity_spec.name} add")
+        for item in entity_spec.writable_fields():
             _add_arg(add, Arg(item.name, kind=_flag_kind(item.kind),
                               required=item.required, default=None))
-        listing = group.add_parser("list", help=f"List {spec.name} rows")
-        listing.set_defaults(verb_name=f"{spec.name} list")
+        listing = group.add_parser("list", help=f"List {entity_spec.name} rows")
+        listing.set_defaults(verb_name=f"{entity_spec.name} list")
         listing.add_argument("--status")
         listing.add_argument("--limit", type=int)
-        show = group.add_parser("show", help=f"Show one {spec.name}")
-        show.set_defaults(verb_name=f"{spec.name} show")
+        show = group.add_parser("show", help=f"Show one {entity_spec.name}")
+        show.set_defaults(verb_name=f"{entity_spec.name} show")
         show.add_argument("id", type=int)
-        update = group.add_parser("update", help=f"Update a {spec.name}")
-        update.set_defaults(verb_name=f"{spec.name} update")
+        update = group.add_parser("update", help=f"Update a {entity_spec.name}")
+        update.set_defaults(verb_name=f"{entity_spec.name} update")
         update.add_argument("id", type=int)
-        for item in spec.writable_fields():
+        for item in entity_spec.writable_fields():
             _add_arg(update, Arg(item.name, kind=_flag_kind(item.kind)))
         transition = group.add_parser("transition",
-                                      help=f"Move a {spec.name} through its lifecycle")
-        transition.set_defaults(verb_name=f"{spec.name} transition")
+                                      help=f"Move a {entity_spec.name} through its lifecycle")
+        transition.set_defaults(verb_name=f"{entity_spec.name} transition")
         transition.add_argument("id", type=int)
         transition.add_argument("--to", required=True, dest="to_status")
         transition.add_argument("--reason", default="")
@@ -177,11 +175,8 @@ def _metrics_serve(args: dict[str, Any], db_path: str) -> dict[str, Any]:
     sqlite connection.
     """
     def live_payload() -> dict[str, Any]:
-        fresh = Repository(Store.open(db_path))
-        try:
-            return _health_payload(fresh)
-        finally:
-            fresh.store.close()
+        with Store.open(db_path) as fresh_store:
+            return _health_payload(Repository(fresh_store))
 
     server = observability.serve_metrics(live_payload, port=args.get("port"))
     print(f"serving /healthz and /metrics on {server.server_address}",
@@ -200,8 +195,7 @@ def _audit_list(repo: Repository, args: dict[str, Any]) -> Any:
         clauses = " WHERE actor = ?"
         params.append(args["actor_name"])
     params.append(args.get("limit") or 50)
-    return repo.store.query(
-        "SELECT id, at, actor, action, entity, entity_id, detail"
+    return repo.store.query("SELECT id, at, actor, action, entity, entity_id, detail"
         f" FROM audit_log{clauses} ORDER BY id DESC LIMIT ?", params)
 
 
@@ -258,10 +252,10 @@ def run(argv: list[str] | None = None) -> int:
             result = HANDLERS[verb.handler](
                 repo, _convert_args(verb, namespace), actor, at
             )
-        elif verb.handler:
+        if verb.handler and verb.handler not in HANDLERS:
             result = _admin(repo, verb, _convert_args(verb, namespace),
                             actor, at, namespace.db)
-        else:
+        if not verb.handler:
             result = _generic(repo, verb.name, namespace, actor, at)
     except SeasonlineError as exc:
         observability.record_command(verb.name, "refused", time_module.monotonic() - started)

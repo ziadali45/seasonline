@@ -10,8 +10,13 @@ from __future__ import annotations
 
 from seasonline.domain_fees import add_invoice_line, refresh_invoice, sync_invoice_status
 from seasonline.errors import InputError, RefusalError
-from seasonline.money import percent_cents
+from seasonline.money import percent_cents, stored_balance_cents
 from seasonline.repository import Repository, atomic
+from seasonline.sql_shapes import (
+    INVOICE_PARTY_JOIN,
+    OVERDUE_INVOICE_CLAUSE,
+    ClauseBuilder,
+)
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -63,20 +68,16 @@ def allocate_payment(
         raise RefusalError("payment_fully_allocated", "payment has nothing left")
     if invoice_id is not None:
         targets = [repo.get("invoice", invoice_id)]
-    else:
-        clauses = ["status IN ('issued','part-paid','overdue')", "balance_cents > 0"]
-        params: list[object] = []
-        if payment["team_id"] is not None:
-            clauses.append("team_id = ?")
-            params.append(payment["team_id"])
-        if payment["player_id"] is not None:
-            clauses.append("player_id = ?")
-            params.append(payment["player_id"])
+    if invoice_id is None:
+        target_filter = ClauseBuilder(
+            "status IN ('issued','part-paid','overdue')", "balance_cents > 0")
+        target_filter.add_if(payment["team_id"] is not None,
+                             "team_id = ?", payment["team_id"])
+        target_filter.add_if(payment["player_id"] is not None,
+                             "player_id = ?", payment["player_id"])
         targets = repo.store.query(
-            "SELECT * FROM invoices WHERE " + " AND ".join(clauses)
-            + " ORDER BY due_on, id",
-            params,
-        )
+            "SELECT * FROM invoices" + target_filter.where_sql
+            + " ORDER BY due_on, id", target_filter.bound)
     created: list[Row] = []
     for invoice in targets:
         if remaining <= 0:
@@ -84,18 +85,17 @@ def allocate_payment(
         if invoice["status"] in ("void", "written-off", "draft", "paid"):
             raise RefusalError("invoice_not_allocatable",
                                f"invoice {invoice['id']} is {invoice['status']}")
-        balance = int(invoice["balance_cents"] or 0)
-        if balance <= 0:
-            continue
-        amount = min(remaining, balance)
-        created.append(repo.create(
-            "allocation",
-            {"payment_id": payment_id, "invoice_id": int(invoice["id"]),
-             "amount_cents": amount, "allocated_on": as_of}, actor=actor, at=at, status="active",
-        ))
-        remaining -= amount
-        sync_invoice_status(repo, int(invoice["id"]),
-                             actor=actor, at=at, as_of=as_of)
+        balance = stored_balance_cents(invoice)
+        if balance > 0:
+            amount = min(remaining, balance)
+            created.append(repo.create(
+                "allocation",
+                {"payment_id": payment_id, "invoice_id": int(invoice["id"]),
+                 "amount_cents": amount, "allocated_on": as_of},
+                actor=actor, at=at, status="active"))
+            remaining -= amount
+            sync_invoice_status(repo, int(invoice["id"]),
+                                 actor=actor, at=at, as_of=as_of)
     total_allocated = int(payment["amount_cents"]) - remaining
     repo.set_derived("payment", payment_id,
                      {"allocated_cents": total_allocated,
@@ -133,10 +133,10 @@ def issue_credit_note(
     parse_date(issued_on, field="issued_on")
     if amount_cents <= 0:
         raise InputError("credit_amount", "credit amount must be positive")
-    invoice = refresh_invoice(repo, invoice_id, at=at)
-    if invoice["status"] in ("void", "written-off", "draft"):
-        raise RefusalError("invoice_not_creditable", f"invoice is {invoice['status']}")
-    if amount_cents > int(invoice["balance_cents"] or 0):
+    credited_invoice = refresh_invoice(repo, invoice_id, at=at)
+    if credited_invoice["status"] in ("void", "written-off", "draft"):
+        raise RefusalError("invoice_not_creditable", f"invoice is {credited_invoice['status']}")
+    if amount_cents > int(credited_invoice["balance_cents"] or 0):
         raise RefusalError("credit_exceeds_balance",
                            "credit exceeds the invoice balance")
     note = repo.create(
@@ -154,10 +154,10 @@ def issue_credit_note(
 
 @atomic("void_invoice", reason=True)
 def void_invoice(repo: Repository, invoice_id: int, *, actor: str, at: str, reason: str) -> Row:
-    invoice = refresh_invoice(repo, invoice_id, at=at)
-    if invoice["status"] in ("void", "written-off"):
-        raise RefusalError("invoice_closed", f"invoice is {invoice['status']}")
-    if int(invoice["paid_cents"] or 0) > 0:
+    voided_invoice = refresh_invoice(repo, invoice_id, at=at)
+    if voided_invoice["status"] in ("void", "written-off"):
+        raise RefusalError("invoice_closed", f"invoice is {voided_invoice['status']}")
+    if int(voided_invoice["paid_cents"] or 0) > 0:
         raise RefusalError("invoice_has_payments",
                            "reverse payments before voiding this invoice")
     return repo.domain_transition("invoice", invoice_id, "void", actor, at, reason=reason)
@@ -171,8 +171,8 @@ def apply_late_fees(
     Idempotent per invoice per as_of month: a second run in the same month
     finds its own line and skips, rather than stacking fees silently.
     """
-    parse_date(as_of, field="as_of")
-    month = as_of[:7]
+    assessed_on = parse_date(as_of, field="as_of")
+    month = assessed_on.strftime("%Y-%m")
     created: list[Row] = []
     with repo.store.transaction():
         overdue = repo.store.query(
@@ -180,7 +180,7 @@ def apply_late_fees(
             " JOIN fee_schedules s ON s.id = i.fee_schedule_id"
             " WHERE i.status IN ('issued','part-paid','overdue') AND i.due_on < ?"
             " AND i.balance_cents > 0 AND s.late_fee_basis_points > 0 ORDER BY i.id",
-            (as_of,),
+            (assessed_on.isoformat(),),
         )
         marker = f"Late fee {month}"
         already = {
@@ -189,34 +189,29 @@ def apply_late_fees(
                 " WHERE description = ? AND status = 'active'",
                 (marker,),
             )}
-        for invoice in overdue:
-            if int(invoice["id"]) in already:
-                continue
+        for invoice in [row for row in overdue
+                        if int(row["id"]) not in already]:
             fee = percent_cents(int(invoice["balance_cents"]),
                                 int(invoice["late_fee_basis_points"]))
             if fee <= 0:
-                continue
+                continue  # a zero-cent fee line would only add noise
             line = add_invoice_line(repo, int(invoice["id"]), description=marker,
                                     quantity=1, unit_cents=fee, actor=actor, at=at)
             sync_invoice_status(repo, int(invoice["id"]),
-                                 actor=actor, at=at, as_of=as_of)
+                                 actor=actor, at=at,
+                                 as_of=assessed_on.isoformat())
             created.append(line)
     return created
 
 
 def arrears(repo: Repository, *, as_of: str) -> list[Row]:
     """Open balances past due, oldest first, with days overdue."""
-    parse_date(as_of, field="as_of")
+    arrears_on = parse_date(as_of, field="as_of").isoformat()
     return repo.store.query("SELECT i.id AS invoice_id, i.description, i.due_on, i.balance_cents,"
         " CAST(julianday(?) - julianday(i.due_on) AS INTEGER) AS days_overdue,"
-        " t.name AS team_name, p.full_name AS player_name"
-        " FROM invoices i LEFT JOIN teams t ON t.id = i.team_id"
-        " LEFT JOIN players p ON p.id = i.player_id"
-        " WHERE i.status IN ('issued','part-paid','overdue')"
-        " AND i.balance_cents > 0 AND i.due_on < ?"
-        " ORDER BY i.due_on, i.id",
-        (as_of, as_of),
-    )
+        + INVOICE_PARTY_JOIN +
+        OVERDUE_INVOICE_CLAUSE +
+        " ORDER BY i.due_on, i.id", (arrears_on, arrears_on))
 
 
 def team_statement(
@@ -226,7 +221,7 @@ def team_statement(
     Totals come from invoice derived columns in one aggregate query, so the
     statement reconciles with the invoices it summarises by construction.
     """
-    parse_date(as_of, field="as_of")
+    statement_on = parse_date(as_of, field="as_of").isoformat()
     team = repo.get("team", team_id)
     totals = repo.store.query_one(
         "SELECT COUNT(*) AS invoices,"
@@ -239,7 +234,7 @@ def team_statement(
         "              THEN 1 ELSE 0 END), 0) AS overdue_invoices"
         " FROM invoices WHERE team_id = ? AND season_id = ?"
         " AND status != 'void'",
-        (as_of, as_of, team_id, season_id),
+        (statement_on, statement_on, team_id, season_id),
     ) or {}
     unallocated = repo.store.scalar_int(
         "SELECT COALESCE(SUM(unallocated_cents), 0) FROM payments"
@@ -249,7 +244,7 @@ def team_statement(
     return { "team_id": team_id,
         "team": team["name"],
         "season_id": season_id,
-        "as_of": as_of,
+        "as_of": statement_on,
         "invoices": totals.get("invoices", 0),
         "billed_cents": totals.get("billed_cents", 0),
         "paid_cents": totals.get("paid_cents", 0),

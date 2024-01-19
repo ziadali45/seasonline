@@ -14,7 +14,13 @@ from __future__ import annotations
 from seasonline import discipline_tariff, domain_standings
 from seasonline.errors import InputError, RefusalError
 from seasonline.fees_planning import instalment_plan
-from seasonline.playoff_aggregate import Leg, aggregate_outcome, comeback_requirement
+from seasonline.money import stored_balance_cents
+from seasonline.playoff_aggregate import (
+    Leg,
+    aggregate_outcome,
+    comeback_requirement,
+    score_pair,
+)
 from seasonline.repository import Repository
 from seasonline.standings_outlook import (
     magic_number,
@@ -26,18 +32,10 @@ from seasonline.standings_projection import (
     ProjectionRow,
     ProjectionScoring,
     projection_table,
+    rank_bounds,
     top_n_status,
 )
 from seasonline.timeutil import parse_date
-
-
-def _cell(row: dict[str, object], key: str) -> int:
-    """Integer cell of a standings row, refusing a malformed table."""
-    value = row[key]
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise RefusalError("projection_row_type",
-                           f"standings {key} is not an integer: {value!r}")
-    return value
 
 
 def division_projection(repo: Repository, division_id: int, *, as_of: str,
@@ -49,23 +47,29 @@ def division_projection(repo: Repository, division_id: int, *, as_of: str,
     voided result or a points deduction moves the projection exactly as
     it moves the table.  Certainty is conservative (see the engine):
     clinched means sealed under every completion, not merely likely.
+    The ``summary`` roll-up counts clinched, eliminated, still-alive
+    and position-locked teams and names the title-race state, so a
+    reader need not recount the team rows to see whether the race is
+    sealed, open, or mathematically down to the current leader.
+    Zone certainty counts ride along only when promotion and
+    relegation zones are both defined; otherwise they are ``None``,
+    never a zero that would read as "nobody is safe" by accident.
     """
     table = domain_standings.standings(repo, division_id, as_of=as_of)
     if not table:
         raise RefusalError("projection_no_teams",
                            f"division {division_id} has no teams to project")
-    division = repo.get("division", division_id)
-    season = repo.get("season", int(division["season_id"]))
-    scoring = ProjectionScoring(win=int(season["points_win"]),
-                                draw=int(season["points_draw"]),
-                                loss=int(season["points_loss"]))
-    rows = [ProjectionRow(team_id=_cell(row, "team_id"),
+    division, season = domain_standings.division_season(repo, division_id)
+    season_scoring = domain_standings.scoring_of(season)
+    scoring = ProjectionScoring(win=season_scoring.win, draw=season_scoring.draw,
+                                loss=season_scoring.loss)
+    rows = [ProjectionRow(team_id=domain_standings.table_cell(row, "team_id"),
                           name=str(row["team"]),
-                          points=_cell(row, "points"),
-                          played=_cell(row, "played"),
-                          difference=_cell(row, "difference"),
-                          scored=_cell(row, "score_for"),
-                          disciplinary=_cell(row, "disciplinary"))
+                          points=domain_standings.table_cell(row, "points"),
+                          played=domain_standings.table_cell(row, "played"),
+                          difference=domain_standings.table_cell(row, "difference"),
+                          scored=domain_standings.table_cell(row, "score_for"),
+                          disciplinary=domain_standings.table_cell(row, "disciplinary"))
             for row in table]
     pairs = [(int(row["home_team_id"]), int(row["away_team_id"]))
              for row in repo.store.query("SELECT home_team_id, away_team_id FROM fixtures"
@@ -82,8 +86,9 @@ def division_projection(repo: Repository, division_id: int, *, as_of: str,
     names = {row.team_id: row.name for row in rows}
     teams: list[dict[str, object]] = []
     for row in table:
-        team_id = _cell(row, "team_id")
+        team_id = domain_standings.table_cell(row, "team_id")
         status = top_n_status(rows, counts, team_id, top_n, scoring)
+        bounds = rank_bounds(rows, counts, team_id, scoring)
         magic = magic_number(rows, counts, team_id, top_n, scoring)
         strength = strength_of_schedule(rows, pairs, team_id)
         zone = zone_certainty(rows, counts, team_id,
@@ -96,6 +101,9 @@ def division_projection(repo: Repository, division_id: int, *, as_of: str,
             "team": row["team"], "points": row["points"],
             "played": row["played"], "remaining": counts[team_id],
             "minimum_points": span.minimum, "maximum_points": span.maximum,
+            "best_possible_position": bounds.best_position,
+            "worst_possible_position": bounds.worst_position,
+            "position_locked": bounds.position_locked,
             "clinched_top_n": status.clinched,
             "eliminated_top_n": status.eliminated,
             "threats": [names[threat] for threat in status.threats],
@@ -113,9 +121,42 @@ def division_projection(repo: Repository, division_id: int, *, as_of: str,
             "hardest_opponent": names.get(strength.hardest_opponent_id or -1),
             "easiest_opponent": names.get(strength.easiest_opponent_id or -1),
         })
+    clinched = [team for team in teams if team["clinched_top_n"]]
+    eliminated = [team for team in teams if team["eliminated_top_n"]]
+    alive = [team for team in teams
+             if not team["clinched_top_n"] and not team["eliminated_top_n"]]
+    locked = [team for team in teams if team["position_locked"]]
+    title_race = ("sealed" if clinched else "leader_only"
+                  if len(alive) == 1 else "complete" if not pairs else "open")
+    summary = {
+        "teams": len(teams),
+        "clinched_top_n": len(clinched),
+        "eliminated_top_n": len(eliminated),
+        "alive_for_top_n": len(alive),
+        "alive_teams": [team["team"] for team in alive],
+        "positions_locked": len(locked),
+        "locked_teams": [team["team"] for team in locked],
+        "title_race": title_race,
+        "magic_numbers_achievable": sum(
+            1 for team in teams if team["magic_achievable"]),
+        "zones_defined": zones_defined,
+        "promotion_clinched": (
+            sum(1 for team in teams if team["promotion_clinched"])
+            if zones_defined else None),
+        "promotion_eliminated": (
+            sum(1 for team in teams if team["promotion_eliminated"])
+            if zones_defined else None),
+        "relegation_certain": (
+            sum(1 for team in teams if team["relegation_certain"])
+            if zones_defined else None),
+        "relegation_avoided": (
+            sum(1 for team in teams if team["relegation_avoided"])
+            if zones_defined else None),
+    }
     return {"division_id": division_id, "as_of": as_of, "top_n": top_n,
             "promotion_places": promotion, "relegation_places": relegation,
-            "fixtures_remaining": len(pairs), "teams": teams}
+            "fixtures_remaining": len(pairs), "summary": summary,
+            "teams": teams}
 
 
 def case_tariff(repo: Repository, offence: str, *, prior_count: int = 0,
@@ -148,15 +189,6 @@ def case_tariff(repo: Repository, offence: str, *, prior_count: int = 0,
         "known_offences": list(discipline_tariff.known_offences()),}
 
 
-def _goal_pair(first: int | None, second: int | None,
-               label: str) -> tuple[int, int] | None:
-    """Both scores of a pair or neither; a half-recorded leg refuses."""
-    if (first is None) != (second is None):
-        raise InputError(f"{label}_pair",
-                         f"{label} needs both team scores or neither")
-    return None if first is None or second is None else (first, second)
-
-
 def bracket_aggregate(repo: Repository, team_a: str, team_b: str, *,
                       first_leg_a_goals: int, first_leg_b_goals: int,
                       second_leg_a_goals: int | None = None,
@@ -175,14 +207,14 @@ def bracket_aggregate(repo: Repository, team_a: str, team_b: str, *,
     """
     del repo  # a tie verdict over named scores reads no stored rows
     legs = [Leg(team_a, team_b, first_leg_a_goals, first_leg_b_goals)]
-    second = _goal_pair(second_leg_a_goals, second_leg_b_goals, "second_leg")
+    second = score_pair(second_leg_a_goals, second_leg_b_goals, "second_leg")
     if second is not None:
         legs.append(Leg(team_b, team_a, second[1], second[0]))
     outcome = aggregate_outcome(
         team_a, team_b, legs, away_goals_rule=away_goals,
-        extra_time=_goal_pair(extra_time_a_goals, extra_time_b_goals,
+        extra_time=score_pair(extra_time_a_goals, extra_time_b_goals,
                               "extra_time"),
-        penalties=_goal_pair(penalties_a_goals, penalties_b_goals,
+        penalties=score_pair(penalties_a_goals, penalties_b_goals,
                              "penalties"))
     comeback: dict[str, object] | None = None
     if second is None:
@@ -224,7 +256,7 @@ def invoice_instalment_plan(repo: Repository, invoice_id: int, *,
     if invoice["status"] in ("void", "written-off"):
         raise RefusalError("invoice_not_open",
                            f"invoice {invoice_id} is {invoice['status']}")
-    balance = int(invoice["balance_cents"] or 0)
+    balance = stored_balance_cents(invoice)
     if balance <= 0:
         raise RefusalError("invoice_no_balance",
                            f"invoice {invoice_id} has no balance to split")

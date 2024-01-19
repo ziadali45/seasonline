@@ -5,27 +5,18 @@ from __future__ import annotations
 from seasonline import domain_officials, planning_adapters
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, make_player, refused
-
-
-def _official(repo: Repository, name: str, **overrides: object) -> dict:
-    fields: dict[str, object] = {"full_name": name, "role": "referee",
-                                 "qualification_level": 6}
-    status = str(overrides.pop("status", "active"))
-    fields.update(overrides)
-    return repo.create("official", fields, actor=ACTOR, at=AT,
-                       status=status)
+from tests.factories import ACTOR, AT, make_official, refused
 
 
 def test_official_recommendations_rank_and_explain(
         repo: Repository, setup: dict, fixture: dict) -> None:
-    senior = _official(repo, "Senior Ref", max_travel_km=50)
-    junior = _official(repo, "Junior Ref", qualification_level=2)
-    affiliated = _official(
+    senior = make_official(repo, "Senior Ref", max_travel_km=50)
+    junior = make_official(repo, "Junior Ref", qualification_level=2)
+    affiliated = make_official(
         repo, "Club Ref", affiliated_team_id=setup["teams"][0]["id"])
-    suspended = _official(repo, "Banned Ref", status="suspended")
-    distant = _official(repo, "Far Ref", max_travel_km=20)
-    unknown = _official(repo, "Mystery Ref")
+    suspended = make_official(repo, "Banned Ref", status="suspended")
+    distant = make_official(repo, "Far Ref", max_travel_km=20)
+    unknown = make_official(repo, "Mystery Ref")
     result = planning_adapters.official_recommendations(
         repo, int(fixture["id"]),
         travel_km={int(senior["id"]): 10, int(junior["id"]): 5,
@@ -55,7 +46,7 @@ def test_official_recommendations_rank_and_explain(
 
 def test_official_recommendations_after_assignment(
         repo: Repository, setup: dict, fixture: dict) -> None:
-    senior = _official(repo, "Senior Ref")
+    senior = make_official(repo, "Senior Ref")
     domain_officials.assign_official(
         repo, fixture_id=int(fixture["id"]),
         official_id=int(senior["id"]), assignment_role="referee",
@@ -103,7 +94,8 @@ def test_arrears_ageing_report_buckets_demo_invoices( repo: Repository, demo: di
             repo, as_of="2026-10-01", team_id=999999)
 
 
-def test_expiry_report_merges_documents_and_clearances( repo: Repository, setup: dict) -> None:
+def test_expiry_report_merges_documents_and_clearances( repo: Repository, setup: dict,
+        player: dict) -> None:
     league_id = int(setup["league"]["id"])
     soon = repo.create("document", {
         "owner_type": "league", "owner_id": league_id,
@@ -115,7 +107,6 @@ def test_expiry_report_merges_documents_and_clearances( repo: Repository, setup:
         "title": "Old licence", "document_type": "licence",
         "issued_on": "2025-01-01", "expires_on": "2026-08-01",
     }, actor=ACTOR, at=AT, status="superseded")
-    player = make_player(repo, "Alex Star")
     clearance = repo.create("medical-clearance", {
         "player_id": player["id"], "cleared_on": "2026-08-01",
         "expires_on": "2026-09-20", "provider": "Clinic",

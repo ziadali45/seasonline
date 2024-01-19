@@ -9,10 +9,11 @@ Requested bookings hold nothing -- only confirmed ones block.
 
 from __future__ import annotations
 
-from seasonline.errors import InputError, RefusalError
+from seasonline.errors import InputError, RefusalError, collect_blockers
 from seasonline.repository import Repository, atomic
+from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, FIXTURE_TEAMS_JOIN
 from seasonline.store import Row
-from seasonline.timeutil import minutes_of, overlaps, parse_date, parse_time
+from seasonline.timeutil import minutes_of, occupancy_window, overlaps, parse_date, parse_time
 
 
 def _window(starts_at: str, ends_at: str) -> tuple[int, int]:
@@ -23,18 +24,32 @@ def _window(starts_at: str, ends_at: str) -> tuple[int, int]:
     return start, end
 
 
+def venue_gate_blockers(repo: Repository, venue_id: int, pitch: int,
+                        start: int, end: int) -> list[str]:
+    """Venue status, pitch existence and opening-window blockers."""
+    venue = repo.find("venue", venue_id)
+    if venue is None:
+        return [f"venue {venue_id} does not exist"]
+    opens = venue["opens_at"]
+    closes = venue["closes_at"]
+    return collect_blockers((
+        (venue["status"] != "active", f"venue is {venue['status']}"),
+        (pitch > int(venue["pitches"]),
+         f"venue has {venue['pitches']} pitches, pitch {pitch} does not exist"),
+        (bool(opens) and start < minutes_of(parse_time(str(opens))),
+         f"kickoff before venue opens {opens}"),
+        (bool(closes) and end > minutes_of(parse_time(str(closes))),
+         f"window ends after venue closes {closes}"),
+    ))
+
+
 def booking_conflicts(
     repo: Repository, *, venue_id: int, pitch: int, booked_on: str,
     starts_at: str, ends_at: str, exclude_booking_id: int | None = None, ) -> list[str]:
     """All reasons this pitch window is unavailable, empty when free."""
     parse_date(booked_on, field="booked_on")
     start, end = _window(starts_at, ends_at)
-    venue = repo.get("venue", venue_id)
-    conflicts: list[str] = []
-    if pitch > int(venue["pitches"]):
-        conflicts.append(
-            f"venue has {venue['pitches']} pitches, pitch {pitch} does not exist"
-        )
+    conflicts = venue_gate_blockers(repo, venue_id, pitch, start, end)
     bookings = repo.store.query(
         "SELECT id, starts_at, ends_at, purpose FROM venue_bookings"
         " WHERE venue_id = ? AND pitch = ? AND booked_on = ?"
@@ -53,22 +68,20 @@ def booking_conflicts(
     fixtures = repo.store.query(
         "SELECT f.id, f.kickoff_at, d.match_minutes, d.turnaround_minutes,"
         " h.name AS home_team, a.name AS away_team FROM fixtures f"
-        " JOIN divisions d ON d.id = f.division_id"
-        " JOIN teams h ON h.id = f.home_team_id"
-        " JOIN teams a ON a.id = f.away_team_id"
+        + FIXTURE_DIVISION_JOIN + FIXTURE_TEAMS_JOIN +
         " WHERE f.venue_id = ? AND f.pitch = ? AND f.scheduled_on = ?"
         " AND f.status IN ('scheduled','confirmed','played')"
         " ORDER BY f.kickoff_at",
         (venue_id, pitch, booked_on),
     )
-    for fixture in fixtures:
-        kickoff = minutes_of(parse_time(str(fixture["kickoff_at"])))
-        fixture_end = kickoff + int(fixture["match_minutes"]) \
-            + int(fixture["turnaround_minutes"])
+    for booked_fixture in fixtures:
+        kickoff, fixture_end = occupancy_window(
+            str(booked_fixture["kickoff_at"]), int(booked_fixture["match_minutes"]),
+            int(booked_fixture["turnaround_minutes"]))
         if overlaps(start, end, kickoff, fixture_end):
             conflicts.append(
-                f"pitch {pitch} hosts {fixture['home_team']} v"
-                f" {fixture['away_team']} at {fixture['kickoff_at']}"
+                f"pitch {pitch} hosts {booked_fixture['home_team']} v"
+                f" {booked_fixture['away_team']} at {booked_fixture['kickoff_at']}"
             )
     return conflicts
 
@@ -82,12 +95,12 @@ def request_booking(
     _window(starts_at, ends_at)
     if cost_cents < 0:
         raise InputError("booking_cost", "booking cost must not be negative")
-    conflicts = booking_conflicts(
+    requested_conflicts = booking_conflicts(
         repo, venue_id=venue_id, pitch=pitch, booked_on=booked_on,
         starts_at=starts_at, ends_at=ends_at,
     )
-    if conflicts:
-        raise RefusalError("booking_conflict", "; ".join(conflicts))
+    if requested_conflicts:
+        raise RefusalError("booking_conflict", "; ".join(requested_conflicts))
     return repo.create("venue-booking",
         { "venue_id": venue_id, "fixture_id": fixture_id,
             "booked_on": booked_on, "starts_at": starts_at,
@@ -105,14 +118,14 @@ def confirm_booking(repo: Repository, booking_id: int, *, actor: str, at: str) -
     if booking["status"] != "requested":
         raise RefusalError("booking_not_requested", f"booking is {booking['status']}"
         )
-    conflicts = booking_conflicts(
+    confirm_conflicts = booking_conflicts(
         repo, venue_id=int(booking["venue_id"]),
         pitch=int(booking["pitch"]), booked_on=str(booking["booked_on"]),
         starts_at=str(booking["starts_at"]), ends_at=str(booking["ends_at"]),
         exclude_booking_id=booking_id,
     )
-    if conflicts:
-        raise RefusalError("booking_conflict", "; ".join(conflicts))
+    if confirm_conflicts:
+        raise RefusalError("booking_conflict", "; ".join(confirm_conflicts))
     return repo.domain_transition("venue-booking", booking_id, "confirmed", actor, at)
 
 
@@ -124,3 +137,35 @@ def cancel_booking(repo: Repository, booking_id: int, *, actor: str, at: str, re
         )
     return repo.domain_transition("venue-booking", booking_id, "cancelled",
         actor, at, reason=reason)
+
+
+def venue_availability(repo: Repository, venue_id: int, *, on: str,
+                       kickoff_at: str, minutes: int = 120,
+                       pitch: int = 1) -> dict[str, object]:
+    """Whether a venue pitch can host a fixture window, with blockers.
+
+    Confirmed bookings and fixtures already placed are blackouts; venue
+    status and opening hours gate the window before either is consulted.
+    """
+    availability_day = parse_date(on, field="on").isoformat()
+    ends_at = _plus_minutes(kickoff_at, minutes)
+    start, end = _window(kickoff_at, ends_at)
+    venue = repo.get("venue", venue_id)
+    blockers = venue_gate_blockers(repo, venue_id, pitch, start, end)
+    blockers.extend(booking_conflicts(
+        repo, venue_id=venue_id, pitch=pitch, booked_on=availability_day,
+        starts_at=kickoff_at, ends_at=ends_at))
+    unique = list(dict.fromkeys(blockers))
+    return {"venue_id": venue_id, "venue": venue["name"],
+            "on": availability_day,
+            "kickoff_at": kickoff_at, "minutes": minutes, "pitch": pitch,
+            "available": not unique, "blockers": unique}
+
+
+def _plus_minutes(clock: str, minutes: int) -> str:
+    """Clock text ``minutes`` after ``clock``; refuses crossing midnight."""
+    total = minutes_of(parse_time(clock, field="kickoff_at")) + minutes
+    if minutes <= 0 or total >= 1440:
+        raise InputError("availability_window",
+                         "window must fit inside the day")
+    return f"{total // 60:02d}:{total % 60:02d}"

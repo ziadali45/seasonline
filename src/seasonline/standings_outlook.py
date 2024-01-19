@@ -170,20 +170,19 @@ def head_to_head_order(rows: Sequence[ProjectionRow],
         _outlook_check(home_score >= 0 and away_score >= 0, "proj_score_negative",
                f"score {home_score}-{away_score} cannot be negative")
         _require_pair(home_id, away_id, "head-to-head")
-        if home_id not in tally or away_id not in tally:
-            continue
-        home, away = tally[home_id], tally[away_id]
-        home[0] += 1
-        away[0] += 1
-        home[4] += home_score
-        home[5] += away_score
-        away[4] += away_score
-        away[5] += home_score
-        outcome = (home_score > away_score) - (home_score < away_score)
-        home[1 if outcome > 0 else 3 if outcome < 0 else 2] += 1
-        away[3 if outcome > 0 else 1 if outcome < 0 else 2] += 1
-        home[6] += scoring.win if outcome > 0 else scoring.loss if outcome < 0 else scoring.draw
-        away[6] += scoring.loss if outcome > 0 else scoring.win if outcome < 0 else scoring.draw
+        if home_id in tally and away_id in tally:
+            home, away = tally[home_id], tally[away_id]
+            home[0] += 1
+            away[0] += 1
+            home[4] += home_score
+            home[5] += away_score
+            away[4] += away_score
+            away[5] += home_score
+            outcome = (home_score > away_score) - (home_score < away_score)
+            home[1 if outcome > 0 else 3 if outcome < 0 else 2] += 1
+            away[3 if outcome > 0 else 1 if outcome < 0 else 2] += 1
+            home[6] += scoring.win if outcome > 0 else scoring.loss if outcome < 0 else scoring.draw
+            away[6] += scoring.loss if outcome > 0 else scoring.win if outcome < 0 else scoring.draw
     lines = [MiniLine(t, c[0], c[1], c[2], c[3], c[4], c[5], c[6]) for t, c in tally.items()]
     return tuple(sorted(lines, key=lambda line: (
         -line.points, -line.difference, -line.scored, -group[line.team_id].difference,

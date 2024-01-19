@@ -9,15 +9,11 @@ use the season's configured forfeit score, never an operator-typed one.
 
 from __future__ import annotations
 
-from seasonline.errors import InputError, RefusalError, require_status
+from seasonline import domain_season
+from seasonline.errors import InputError, RefusalError
 from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
-
-
-def _season_for_fixture(repo: Repository, fixture: Row) -> Row:
-    division = repo.get("division", int(fixture["division_id"]))
-    return repo.get("season", int(division["season_id"]))
 
 
 @atomic("record_result")
@@ -33,14 +29,16 @@ def record_result(
         raise InputError("half_score", "half-time score cannot exceed full-time score")
     if away_half_score is not None and away_half_score > away_score:
         raise InputError("half_score", "half-time score cannot exceed full-time score")
-    fixture = repo.get("fixture", fixture_id)
+    fixture, result_division = repo.fixture_and_division(fixture_id)
     if fixture["status"] not in ("scheduled", "confirmed"):
         raise RefusalError("fixture_not_playable",
                            f"fixture is {fixture['status']}, result cannot be recorded")
+    domain_season.require_phase(repo, int(result_division["season_id"]),
+                                domain_season.PLAYING_PHASES)
     if recorded_on < str(fixture["scheduled_on"]):
         raise RefusalError("result_before_fixture",
                            "result recorded before the fixture date")
-    result = repo.create(
+    recorded_result = repo.create(
         "result",
         { "fixture_id": fixture_id, "home_score": home_score,
             "away_score": away_score, "home_half_score": home_half_score,
@@ -52,16 +50,16 @@ def record_result(
     repo.set_derived("fixture", fixture_id,
                      {"home_score": home_score, "away_score": away_score}, at=at)
     repo.domain_transition("fixture", fixture_id, "played", actor, at)
-    return result
+    return recorded_result
 
 
 @atomic("record_event")
 def record_event(
     repo: Repository, fixture_id: int, *, team_id: int, event_type: str, minute: int,
     actor: str, at: str, player_id: int | None = None, detail: str = "", ) -> Row:
-    fixture = repo.get("fixture", fixture_id)
-    require_status(fixture, ("scheduled", "confirmed", "played"), "fixture_no_events",
-        "fixture")
+    fixture = repo.fixture_in_status(fixture_id,
+                                 ("scheduled", "confirmed", "played"),
+                                 "fixture_no_events")
     if team_id not in (fixture["home_team_id"], fixture["away_team_id"]):
         raise RefusalError("event_team", "event team is not playing this fixture")
     if player_id is not None:
@@ -84,15 +82,15 @@ def record_event(
 
 @atomic("verify_result")
 def verify_result(repo: Repository, result_id: int, *, actor: str, at: str) -> Row:
-    result = repo.get("result", result_id)
-    require_status(result, ("recorded", "disputed"), "result_not_verifiable", "result")
+    repo.row_in_status("result", result_id, ("recorded", "disputed"),
+                       "result_not_verifiable")
     return repo.domain_transition("result", result_id, "verified", actor, at)
 
 
 @atomic("dispute_result", reason=True)
 def dispute_result(repo: Repository, result_id: int, *, actor: str, at: str, reason: str) -> Row:
-    result = repo.get("result", result_id)
-    require_status(result, ("recorded", "verified"), "result_not_disputable", "result")
+    repo.row_in_status("result", result_id, ("recorded", "verified"),
+                       "result_not_disputable")
     return repo.domain_transition("result", result_id, "disputed", actor, at, reason=reason)
 
 
@@ -123,17 +121,20 @@ def forfeit_fixture(
     repo: Repository, fixture_id: int, *, forfeiting_team_id: int,
     recorded_on: str, actor: str, at: str, reason: str, ) -> Row:
     parse_date(recorded_on, field="recorded_on")
-    fixture = repo.get("fixture", fixture_id)
-    require_status(fixture, ("scheduled", "confirmed"), "fixture_not_forfeitable", "fixture")
+    fixture = repo.fixture_in_status(fixture_id, ("scheduled", "confirmed"),
+                                 "fixture_not_forfeitable")
+    domain_season.require_phase(
+        repo, int(repo.get("division", int(fixture["division_id"]))["season_id"]),
+        domain_season.PLAYING_PHASES)
     if forfeiting_team_id not in (fixture["home_team_id"], fixture["away_team_id"]):
         raise RefusalError("forfeit_team", "forfeiting team is not in this fixture")
-    season = _season_for_fixture(repo, fixture)
+    season = repo.fixture_season(int(fixture["id"]))
     home_forfeits = forfeiting_team_id == fixture["home_team_id"]
     home_score = int(season["forfeit_home_score"] if home_forfeits
                      else season["forfeit_away_score"])
     away_score = int(season["forfeit_away_score"] if home_forfeits
                      else season["forfeit_home_score"])
-    result = repo.create(
+    forfeit_result = repo.create(
         "result",
         { "fixture_id": fixture_id, "home_score": home_score,
             "away_score": away_score, "recorded_on": recorded_on,
@@ -144,11 +145,11 @@ def forfeit_fixture(
     repo.set_derived("fixture", fixture_id,
                      {"home_score": home_score, "away_score": away_score}, at=at)
     repo.domain_transition("fixture", fixture_id, "forfeited", actor, at, reason=reason)
-    return result
+    return forfeit_result
 
 
 @atomic("abandon_fixture", reason=True)
 def abandon_fixture(repo: Repository, fixture_id: int, *, actor: str, at: str, reason: str) -> Row:
-    fixture = repo.get("fixture", fixture_id)
-    require_status(fixture, ("scheduled", "confirmed"), "fixture_not_abandonable", "fixture")
+    repo.fixture_in_status(fixture_id, ("scheduled", "confirmed"),
+                                 "fixture_not_abandonable")
     return repo.domain_transition("fixture", fixture_id, "abandoned", actor, at, reason=reason)

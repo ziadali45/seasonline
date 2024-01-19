@@ -20,7 +20,9 @@ import sqlite3
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
+from types import TracebackType
 from typing import Any
+from urllib.parse import quote
 
 from seasonline.errors import StorageError, require_actor
 from seasonline.specs import Entity, Field, all_entities
@@ -133,6 +135,29 @@ class Store:
             os.chmod(db_path, 0o600)
         return store
 
+    def __enter__(self) -> Store:
+        return self
+
+    def __exit__(self, exc_type: type[BaseException] | None,
+                 exc: BaseException | None,
+                 traceback: TracebackType | None) -> None:
+        self.close()
+
+    @classmethod
+    def open_readonly(cls, path: Path | str) -> Store:
+        """Open an existing database without migrating or chmodding it.
+
+        Backup verification must never mutate the evidence it judges:
+        a read-only connection cannot apply migrations, checkpoint a
+        WAL into the file, or repair anything silently.
+        """
+        db_path = Path(path)
+        uri = "file:" + quote(str(db_path)) + "?mode=ro"
+        conn = sqlite3.connect(uri, uri=True, isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        return cls(conn, db_path)
+
     def close(self) -> None:
         if not self._closed:
             self._conn.close()
@@ -161,9 +186,9 @@ class Store:
             raise StorageError("schema_too_new",
                 f"database schema {current} is newer than supported {versions[-1]}",
             )
-        for version, _description, sql in MIGRATIONS:
-            if version <= current:
-                continue
+        for version, _description, sql in [
+                migration for migration in MIGRATIONS
+                if migration[0] > current]:
             with self.transaction():
                 if version == 1:
                     for entity in all_entities():
@@ -254,18 +279,25 @@ class Store:
         return self.query(sql, params)
 
     # -- audit ----------------------------------------------------------
+    @staticmethod
+    def audit_digest(*, at: str, actor: str, action: str, entity: str,
+                     entity_id: int | None, detail: Any, prev: str) -> str:
+        """The one digest recipe every audit row is chained with."""
+        payload = json.dumps(
+            {"at": at, "actor": actor, "action": action, "entity": entity,
+             "entity_id": entity_id, "detail": detail, "prev": prev},
+            sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
     def audit(self, *, actor: str, action: str, entity: str,
               entity_id: int | None, detail: dict[str, Any], at: str) -> str:
         """Append one hash-chained audit row; returns the new head hash."""
         actor = require_actor(actor)
         last = self.query_one("SELECT hash FROM audit_log ORDER BY id DESC LIMIT 1")
         prev = str(last["hash"]) if last else GENESIS_HASH
-        payload = json.dumps(
-            {"at": at, "actor": actor, "action": action, "entity": entity,
-             "entity_id": entity_id, "detail": detail, "prev": prev},
-            sort_keys=True, separators=(",", ":"),
-        )
-        digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+        digest = self.audit_digest(at=at, actor=actor, action=action,
+                                   entity=entity, entity_id=entity_id,
+                                   detail=detail, prev=prev)
         self.execute(
             "INSERT INTO audit_log(at, actor, action, entity, entity_id, detail,"
             " prev_hash, hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -278,17 +310,15 @@ class Store:
         """Recompute the chain; returns (ok, rows_checked, head_hash)."""
         rows = self.query("SELECT * FROM audit_log ORDER BY id")
         prev = GENESIS_HASH
-        for row in rows:
-            if row["prev_hash"] != prev:
-                return False, int(row["id"]), prev
-            payload = json.dumps(
-                {"at": row["at"], "actor": row["actor"], "action": row["action"],
-                 "entity": row["entity"], "entity_id": row["entity_id"],
-                 "detail": json.loads(row["detail"]), "prev": prev},
-                sort_keys=True, separators=(",", ":"),
-            )
-            digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
-            if digest != row["hash"]:
-                return False, int(row["id"]), prev
+        for audit_row in rows:
+            if audit_row["prev_hash"] != prev:
+                return False, int(audit_row["id"]), prev
+            digest = self.audit_digest(
+                at=str(audit_row["at"]), actor=str(audit_row["actor"]),
+                action=str(audit_row["action"]), entity=str(audit_row["entity"]),
+                entity_id=audit_row["entity_id"],
+                detail=json.loads(str(audit_row["detail"])), prev=prev)
+            if digest != audit_row["hash"]:
+                return False, int(audit_row["id"]), prev
             prev = digest
         return True, len(rows), prev

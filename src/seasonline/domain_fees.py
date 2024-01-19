@@ -12,8 +12,9 @@ from __future__ import annotations
 from datetime import timedelta
 
 from seasonline.errors import InputError, RefusalError, require_status
-from seasonline.money import split_cents
+from seasonline.money import split_cents, stored_balance_cents
 from seasonline.repository import Repository, atomic
+from seasonline.sql_shapes import APPROVED_SEASON_REGISTRATIONS
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -46,22 +47,16 @@ def refresh_invoice(repo: Repository, invoice_id: int, *, at: str) -> Row:
 
 def sync_invoice_status(repo: Repository, invoice_id: int, *, actor: str, at: str,
                          as_of: str) -> Row:
-    invoice = refresh_invoice(repo, invoice_id, at=at)
-    if invoice["status"] in ("draft", "void", "written-off"):
-        return invoice
-    balance = int(invoice["balance_cents"] or 0)
-    paid = int(invoice["paid_cents"] or 0) + int(invoice["credited_cents"] or 0)
-    if balance <= 0:
-        target = "paid"
-    elif paid > 0:
-        target = "part-paid"
-    elif as_of > str(invoice["due_on"]):
-        target = "overdue"
-    else:
-        target = "issued"
-    if target != invoice["status"]:
+    synced_invoice = refresh_invoice(repo, invoice_id, at=at)
+    if synced_invoice["status"] in ("draft", "void", "written-off"):
+        return synced_invoice
+    balance = stored_balance_cents(synced_invoice)
+    paid = int(synced_invoice["paid_cents"] or 0) + int(synced_invoice["credited_cents"] or 0)
+    target = ("paid" if balance <= 0 else "part-paid" if paid > 0
+              else "overdue" if as_of > str(synced_invoice["due_on"]) else "issued")
+    if target != synced_invoice["status"]:
         return repo.domain_transition("invoice", invoice_id, target, actor, at)
-    return invoice
+    return synced_invoice
 
 
 def create_invoice(
@@ -114,12 +109,36 @@ def add_invoice_line(
 
 @atomic("issue_invoice", as_of=True)
 def issue_invoice(repo: Repository, invoice_id: int, *, actor: str, at: str, as_of: str) -> Row:
-    invoice = refresh_invoice(repo, invoice_id, at=at)
-    require_status(invoice, ("draft",), "invoice_not_draft", "invoice")
-    if int(invoice["total_cents"] or 0) <= 0:
+    issued_invoice = refresh_invoice(repo, invoice_id, at=at)
+    require_status(issued_invoice, ("draft",), "invoice_not_draft", "invoice")
+    if int(issued_invoice["total_cents"] or 0) <= 0:
         raise RefusalError("invoice_empty", "cannot issue an invoice with no value")
     repo.domain_transition("invoice", invoice_id, "issued", actor, at)
     return sync_invoice_status(repo, invoice_id, actor=actor, at=at, as_of=as_of)
+
+
+
+def issue_schedule_invoice(
+    repo: Repository, schedule: Row, *, party_name: str, shares: list[int],
+    description: str, line_label: str, issued_on: str, actor: str, at: str,
+    team_id: int | None = None, player_id: int | None = None) -> Row:
+    """Create, line and issue one schedule invoice from exact shares.
+
+    Shared by the full fee run and mid-season proration so instalment
+    lines, zero-share skipping and issuing cannot drift apart.
+    """
+    invoice = create_invoice(
+        repo, season_id=int(schedule["season_id"]),
+        fee_schedule_id=int(schedule["id"]), issued_on=issued_on,
+        description=f"{description} - {party_name}", actor=actor, at=at,
+        team_id=team_id, player_id=player_id)
+    for index, share in enumerate(shares, start=1):
+        if share:
+            add_invoice_line(
+                repo, int(invoice["id"]), quantity=1, unit_cents=share,
+                description=f"{line_label} {index}/{len(shares)}", actor=actor, at=at)
+    return issue_invoice(repo, int(invoice["id"]), actor=actor, at=at,
+                         as_of=issued_on)
 
 
 # Party kind -> (invoice column, party query).  Team and player fee runs
@@ -134,8 +153,7 @@ _PARTIES = {
     "player": (
         "player_id",
         "SELECT DISTINCT p.id, p.full_name AS name FROM players p"
-        " JOIN registrations r ON r.player_id = p.id"
-        " WHERE r.season_id = ? AND r.status = 'approved'"
+        " JOIN registrations r ON r.player_id = p.id" + APPROVED_SEASON_REGISTRATIONS +
         " ORDER BY p.full_name",
     ),}
 
@@ -169,28 +187,15 @@ def _generate_fees(
         )}
     shares = split_cents(int(schedule["amount_cents"]),
                          int(schedule["instalments"]))
-    created: list[Row] = []
-    for party in parties:
-        if int(party["id"]) in invoiced:
-            continue
-        invoice = create_invoice(
-            repo, season_id=season_id,
-            fee_schedule_id=fee_schedule_id, issued_on=issued_on,
-            description=f"{schedule['name']} - {party['name']}", actor=actor, at=at,
+    return [
+        issue_schedule_invoice(
+            repo, schedule, party_name=str(party["name"]), shares=shares,
+            description=str(schedule["name"]),
+            line_label=f"{schedule['name']} instalment",
+            issued_on=issued_on, actor=actor, at=at,
             team_id=int(party["id"]) if column == "team_id" else None,
-            player_id=int(party["id"]) if column == "player_id" else None,
-        )
-        for index, share in enumerate(shares, start=1):
-            add_invoice_line(
-                repo, int(invoice["id"]),
-                description=(
-                    f"{schedule['name']} instalment {index}/{len(shares)}"
-                ),
-                quantity=1, unit_cents=share, actor=actor, at=at,
-            )
-        created.append(issue_invoice(repo, int(invoice["id"]), actor=actor, at=at,
-                                     as_of=issued_on))
-    return created
+            player_id=int(party["id"]) if column == "player_id" else None)
+        for party in parties if int(party["id"]) not in invoiced]
 
 
 def generate_team_fees(

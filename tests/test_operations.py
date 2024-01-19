@@ -5,9 +5,8 @@ from tests.factories import (
     ACTOR,
     AT,
     league_setup,
-    make_player,
+    offer_waitlist,
     refused,
-    register_approved,
 )
 
 
@@ -18,44 +17,44 @@ def _communication(repo: Repository, **payload: object) -> dict:
     return repo.create("communication", base, actor=ACTOR, at=AT, status="draft")
 
 
+def _send(repo: Repository, comm: dict, sent_on: str = "2026-08-25") -> dict:
+    return domain_operations.send_communication(
+        repo, int(comm["id"]), sent_on=sent_on, actor=ACTOR, at=AT)
+
+
+def _transfer(repo: Repository, player: dict, beta: dict,
+              **overrides: object) -> dict:
+    args: dict = {"player_id": int(player["id"]), "to_team_id": int(beta["id"]),
+                  "requested_on": "2026-10-01", "actor": ACTOR, "at": AT}
+    return domain_operations.request_transfer(repo, **{**args, **overrides})
+
+
 def test_send_communication_counts_recipients(repo: Repository) -> None:
     league_setup(repo, ("Alpha", "Beta", "Gamma"))
     comm = _communication(repo)
-    sent = domain_operations.send_communication(
-        repo, int(comm["id"]), sent_on="2026-08-25", actor=ACTOR, at=AT
-    )
+    sent = _send(repo, comm)
     assert sent["status"] == "sent"
     assert sent["recipients"] == 3
     assert sent["sent_on"] == "2026-08-25"
     with refused("communication_not_sendable"):
-        domain_operations.send_communication(
-            repo, int(comm["id"]), sent_on="2026-08-26", actor=ACTOR, at=AT
-        )
+        _send(repo, comm, "2026-08-26")
 
 
 def test_send_to_empty_audience_refused(repo: Repository) -> None:
     league_setup(repo)
     comm = _communication(repo, audience="officials")
     with refused("audience_empty"):
-        domain_operations.send_communication(
-            repo, int(comm["id"]), sent_on="2026-08-25", actor=ACTOR, at=AT
-        )
+        _send(repo, comm)
 
 
-def test_transfer_moves_registration_atomically(repo: Repository, setup: dict) -> None:
-    alpha, beta = setup["teams"]
-    player = make_player(repo, "Alex Star")
-    original = register_approved(repo, int(player["id"]), int(alpha["id"]))
-    transfer = domain_operations.request_transfer(
-        repo, player_id=int(player["id"]), to_team_id=int(beta["id"]),
-        requested_on="2026-10-01", actor=ACTOR, at=AT, fee_cents=25000,
-    )
+def test_transfer_moves_registration_atomically(repo: Repository, setup: dict,
+        alpha: dict, beta: dict, player: dict,
+        alpha_registration: dict) -> None:
+    original = alpha_registration
+    transfer = _transfer(repo, player, beta, fee_cents=25000)
     assert transfer["from_team_id"] == alpha["id"]
     with refused("transfer_open"):
-        domain_operations.request_transfer(
-            repo, player_id=int(player["id"]), to_team_id=int(beta["id"]),
-            requested_on="2026-10-02", actor=ACTOR, at=AT,
-        )
+        _transfer(repo, player, beta, requested_on="2026-10-02")
     outcome = domain_operations.decide_transfer(
         repo, int(transfer["id"]), approve=True, actor=ACTOR, at=AT,
         effective_on="2026-10-05",
@@ -67,14 +66,11 @@ def test_transfer_moves_registration_atomically(repo: Repository, setup: dict) -
     assert repo.get("registration", int(original["id"]))["status"] == "transferred"
 
 
-def test_transfer_rejected_keeps_registration(repo: Repository, setup: dict) -> None:
-    alpha, beta = setup["teams"]
-    player = make_player(repo, "Alex Star")
-    original = register_approved(repo, int(player["id"]), int(alpha["id"]))
-    transfer = domain_operations.request_transfer(
-        repo, player_id=int(player["id"]), to_team_id=int(beta["id"]),
-        requested_on="2026-10-01", actor=ACTOR, at=AT,
-    )
+def test_transfer_rejected_keeps_registration(repo: Repository, setup: dict,
+        alpha: dict, beta: dict, player: dict,
+        alpha_registration: dict) -> None:
+    original = alpha_registration
+    transfer = _transfer(repo, player, beta)
     outcome = domain_operations.decide_transfer(
         repo, int(transfer["id"]), approve=False, actor=ACTOR, at=AT,
         reason="registration window closed",
@@ -94,8 +90,7 @@ def _waitlist(repo: Repository, setup: dict, name: str = "Newtown") -> dict:
 
 def test_waitlist_offer_accept_creates_forming_team(repo: Repository, setup: dict) -> None:
     entry = _waitlist(repo, setup)
-    offered = domain_operations.offer_waitlist_place(
-        repo, int(entry["id"]), offered_on="2026-08-10", actor=ACTOR, at=AT,
+    offered = offer_waitlist(repo, entry, "2026-08-10",
         offer_days=7, division_capacity=4,
     )
     assert offered["status"] == "offered"
@@ -110,8 +105,7 @@ def test_waitlist_offer_accept_creates_forming_team(repo: Repository, setup: dic
 
 def test_waitlist_offer_expiry_is_recorded(repo: Repository, setup: dict) -> None:
     entry = _waitlist(repo, setup)
-    domain_operations.offer_waitlist_place(
-        repo, int(entry["id"]), offered_on="2026-08-10", actor=ACTOR, at=AT,
+    offer_waitlist(repo, entry, "2026-08-10",
         offer_days=7,
     )
     with refused("offer_expired"):
@@ -125,7 +119,4 @@ def test_waitlist_division_full_refused(repo: Repository) -> None:
     setup = league_setup(repo)  # two active teams
     entry = _waitlist(repo, setup)
     with refused("division_full"):
-        domain_operations.offer_waitlist_place(
-            repo, int(entry["id"]), offered_on="2026-08-10", actor=ACTOR,
-            at=AT, division_capacity=2,
-        )
+        offer_waitlist(repo, entry, "2026-08-10", division_capacity=2)

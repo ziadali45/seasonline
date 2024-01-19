@@ -12,7 +12,7 @@ declare("league", (
         F("notes"),
     ),
     statuses=("active", "suspended", "archived"),
-    unique=(("code",),),
+    unique=(("code",),), domain_managed=False
 )
 
 declare("season", (
@@ -26,11 +26,12 @@ declare("season", (
         F("forfeit_away_score", "int", default=3, minimum=0), derived("fixtures_played"),
         derived("fixtures_total"),
     ),
-    statuses=("draft", "registration", "active", "playoffs", "complete", "archived"),
-    transitions={"draft": ("registration", "archived"), "registration": ("active", "archived"),
-        "active": ("playoffs", "complete"), "playoffs": ("complete",), "complete": ("archived",),
-        "archived": (),},
-    label_field="name",
+    statuses=("draft", "registration", "fixtures", "active", "playoffs", "awards",
+              "complete", "archived"),
+    transitions={"draft": ("registration", "archived"),
+        "registration": ("fixtures", "archived"), "fixtures": ("active",),
+        "active": ("playoffs", "awards"), "playoffs": ("awards",),
+        "awards": ("complete",), "complete": ("archived",), "archived": (),}, label_field="name",
 )
 
 declare("division", (
@@ -48,7 +49,7 @@ declare("division", (
     statuses=("forming", "active", "complete", "archived"),
     transitions={"forming": ("active", "archived"), "active": ("complete",), "complete":
         ("archived",), "archived": (),},
-    unique=(("season_id", "name"),),
+    unique=(("season_id", "name"),), domain_managed=False
 )
 
 declare("team", (
@@ -62,7 +63,7 @@ declare("team", (
     transitions={"forming": ("active", "withdrawn"), "active": ("suspended", "withdrawn",
         "archived"), "suspended": ("active", "withdrawn"), "withdrawn": ("archived",), "archived":
         (),},
-    unique=(("division_id", "name"), ("division_id", "short_name")),
+    unique=(("division_id", "name"), ("division_id", "short_name")), domain_managed=False
 )
 
 declare("venue", (
@@ -74,7 +75,7 @@ declare("venue", (
     statuses=("active", "maintenance", "closed", "archived"),
     transitions={"active": ("maintenance", "closed", "archived"), "maintenance": ("active",
         "closed"), "closed": ("active", "archived"), "archived": (),},
-    unique=(("name", "city"),),
+    unique=(("name", "city"),), domain_managed=False
 )
 
 declare("fixture", (
@@ -88,8 +89,7 @@ declare("fixture", (
     statuses=(
         "scheduled", "confirmed", "played", "postponed",
         "forfeited", "cancelled", "abandoned",
-    ), domain_managed=True,
-    label_field="scheduled_on",
+    ), label_field="scheduled_on",
 )
 
 declare("result", (
@@ -100,9 +100,8 @@ declare("result", (
         F("away_half_score", "int", minimum=0, maximum=999), F("attendance", "int", minimum=0),
         F("recorded_on", "date", required=True), F("notes"),
     ),
-    statuses=("recorded", "verified", "disputed", "void"), domain_managed=True,
-    unique=(("fixture_id",),),
-    label_field="recorded_on",
+    statuses=("recorded", "verified", "disputed", "void"),
+    unique=(("fixture_id",),), label_field="recorded_on",
 )
 
 declare("match-event", (
@@ -112,8 +111,7 @@ declare("match-event", (
                               "red-card", "substitution", "injury"), required=True),
         req("minute", "int", minimum=0, maximum=300), F("detail"),
     ),
-    statuses=("recorded", "corrected", "void"), domain_managed=True,
-    label_field="event_type",
+    statuses=("recorded", "corrected", "void"), label_field="event_type",
 )
 
 declare("playoff-bracket", (
@@ -123,7 +121,7 @@ declare("playoff-bracket", (
         F("away_goals_rule", "bool", default=False), derived("slots_filled"),
         derived("slots_total"),
     ),
-    statuses=("draft", "seeded", "active", "complete", "archived"), domain_managed=True,
+    statuses=("draft", "seeded", "active", "complete", "archived"),
     unique=(("division_id", "name"),),
 )
 
@@ -134,7 +132,6 @@ declare("bracket-slot", (
         ref("home_team_id", "team"), ref("away_team_id", "team"), ref("fixture_id", "fixture"),
         ref("winner_team_id", "team"),
     ),
-    statuses=("empty", "seeded", "scheduled", "decided", "bye"), domain_managed=True,
-    unique=(("bracket_id", "round_name", "slot_number"),),
-    label_field="round_name",
+    statuses=("empty", "seeded", "scheduled", "decided", "bye"),
+    unique=(("bracket_id", "round_name", "slot_number"),), label_field="round_name",
 )

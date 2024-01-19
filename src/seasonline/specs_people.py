@@ -14,7 +14,7 @@ declare("player", (
     transitions={"active": ("inactive", "suspended", "retired"), "inactive": ("active", "retired",
         "archived"), "suspended": ("active", "inactive"), "retired": ("archived",), "archived":
         (),},
-    label_field="full_name",
+    label_field="full_name", domain_managed=False
 )
 
 declare("registration", (
@@ -26,9 +26,7 @@ declare("registration", (
         F("notes"),
     ),
     statuses=("pending", "approved", "rejected", "transferred", "released", "expired"),
-    domain_managed=True,
-    unique=(("player_id", "season_id", "team_id"),),
-    label_field="registered_on",
+    unique=(("player_id", "season_id", "team_id"),), label_field="registered_on",
 )
 
 declare("official", (
@@ -40,7 +38,7 @@ declare("official", (
         derived("fixtures_officiated"), derived("assessments"),
     ),
     statuses=("active", "unavailable", "suspended", "retired", "archived"),
-    label_field="full_name",
+    label_field="full_name", domain_managed=False
 )
 
 declare("official-assignment", (
@@ -50,7 +48,7 @@ declare("official-assignment", (
         F("fee_cents", "cents", default=0, minimum=0), F("travel_km", "int", default=0, minimum=0),
         F("confirmed_on", "date"), F("decline_reason"),
     ),
-    statuses=("offered", "confirmed", "declined", "completed", "no-show"), domain_managed=True,
+    statuses=("offered", "confirmed", "declined", "completed", "no-show"),
     label_field="assignment_role",
 )
 
@@ -65,7 +63,6 @@ declare("discipline-case", (
         F("fine_cents", "cents", default=0, minimum=0), F("decision_notes"),
     ),
     statuses=("reported", "charged", "hearing", "decided", "appealed", "dismissed"),
-    domain_managed=True,
     label_field="offence",
 )
 
@@ -75,16 +72,14 @@ declare("suspension", (
         F("matches_banned", "int", default=1, minimum=0, maximum=100), derived("matches_served"),
         F("reason"),
     ),
-    statuses=("active", "served", "lifted", "expired"), domain_managed=True,
-    label_field="starts_on",
+    statuses=("active", "served", "lifted", "expired"), label_field="starts_on",
 )
 
 declare("appeal", (
         ref("case_id", "discipline-case", required=True), req("lodged_on", "date"), req("grounds"),
         F("hearing_on", "date"), F("outcome_notes"), F("fee_cents", "cents", default=0, minimum=0),
     ),
-    statuses=("lodged", "hearing", "upheld", "rejected", "withdrawn"), domain_managed=True,
-    label_field="lodged_on",
+    statuses=("lodged", "hearing", "upheld", "rejected", "withdrawn"), label_field="lodged_on",
 )
 
 declare("medical-clearance", (
@@ -94,8 +89,7 @@ declare("medical-clearance", (
                default="full"),
         F("restrictions"),
     ),
-    statuses=("valid", "expired", "revoked"), domain_managed=True,
-    label_field="cleared_on",
+    statuses=("valid", "expired", "revoked"), label_field="cleared_on",
 )
 
 declare("transfer", (
@@ -104,6 +98,6 @@ declare("transfer", (
         req("requested_on", "date"), F("effective_on", "date"),
         F("fee_cents", "cents", default=0, minimum=0), F("reason"),
     ),
-    statuses=("requested", "approved", "rejected", "completed", "cancelled"), domain_managed=True,
+    statuses=("requested", "approved", "rejected", "completed", "cancelled"),
     label_field="requested_on",
 )

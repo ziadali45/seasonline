@@ -106,6 +106,33 @@ primitives themselves. Sweeps give each row its own boundary so one bad
 row cannot roll back a whole batch; the waitlist expiry commits before
 raising because the expiry is a fact that must persist.
 
+## Season lifecycle and scheduling depth
+
+`season_lifecycle.py` is the pure phase machine: setup, registration,
+fixtures, play, playoffs, awards, complete, archive, mapped onto stored
+statuses, with guard blockers computed from a `SeasonFacts` snapshot.
+`domain_season.py` gathers those facts in one set-based query of scalar
+subqueries, applies moves through the audited domain-transition path,
+and exposes the phase gate other domains check before scheduling
+fixtures, seeding brackets or settling results. Phase moves are
+one-step; the only branch is play straight to awards for a season
+without playoffs, plus early archive from setup or registration.
+
+Fixture depth splits the same way. `fixture_planning.py` builds
+calendars — circle-method rounds, mirrored second legs with venue
+swap, pairing and home-balance certification — while
+`fixture_constraints.py` holds the refusal rules as pure functions:
+venue blackouts, rest hours and double-headers, official grade,
+affiliation and daily caps, and the reschedule cascade (blockers at the
+new slot, downstream fixtures, notification audience).
+`domain_calendar.py` generates and previews calendars;
+`domain_scheduling.py` owns single-fixture moves and conflict checks,
+sharing the venue gate in `domain_bookings.py` so booking blackouts,
+opening hours and pitch existence mean the same thing everywhere.
+Previews (`calendar-plan`, `reschedule-plan`, `venue availability`,
+`official eligibility`, `season phase`) run the same checks as the
+writes they preview, so a clean preview is a promise the write keeps.
+
 ## Planning engines and analytics
 
 Pure engines (`*_plan.py`, `*_planning.py`, `*_rules.py`, `*_tariff.py`,
@@ -120,3 +147,30 @@ for team, player, division, venue and league-wide summaries, returning
 raw counts beside every basis-point rate so a rate is never read without
 its denominator. Unknown ids refuse with `not_found` rather than
 returning a plausible zero row.
+
+## Portability and evidence views
+
+Export, import, backup and restore live in `portability.py`; the
+judgement views around them are separate modules so the write paths
+stay small. `bundle_views.py` validates, plans, manifests, pages,
+compares and dry-runs bundles without importing: validation derives
+its field rules from the specs, planning walks the same dependency
+order the import uses, and the dry run is the real import inside a
+transaction that is rolled back, so its verdict cannot drift from
+the import it predicts. `backup_views.py` opens backups read-only
+(SQLite URI `mode=ro`, no migration, chmod or repair) and proves a
+restore by comparing audit heads and per-entity row sets against the
+live store. `audit_views.py` layers trail analytics, segment
+verification and per-entity history over the one digest recipe in
+`store.py`, shared by writing and verifying so the two cannot
+disagree about what a link means. `integrity_proofs.py` fingerprints
+each integrity check query and groups derived-total drift into the
+exact writes a repair would make. `season_bundle.py` computes a
+season archive scope as a closure over the spec reference graph --
+children through non-reference refs, parents reference-only -- rather
+than a hand-maintained entity list, so a new entity joins the archive
+by declaring its refs. Clause construction for dynamic filters goes
+through `sql_shapes.ClauseBuilder`, which pairs each clause with its
+bound values at construction; identifiers are allowlisted from specs,
+values are always bound, and id lists travel as `json_each` through
+`json_ids`, never interpolated.

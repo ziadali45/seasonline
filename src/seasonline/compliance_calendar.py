@@ -6,7 +6,7 @@ function says otherwise; bad input is refused, never clamped.
 from datetime import date, timedelta
 from typing import NamedTuple
 
-from seasonline.errors import InputError
+from seasonline.errors import require_input as _gate
 
 _REQUIRED_KINDS = {1: ("cardiac", "concussion_baseline", "musculoskeletal"),
                    2: ("cardiac", "musculoskeletal"), 3: ("cardiac",), 4: ("general",)}
@@ -56,10 +56,6 @@ class LicensingResult(NamedTuple):
     band: str
     mandatory_failures: tuple[str, ...]
     total_weight: int
-
-def _gate(ok: bool, code: str, message: str) -> None:
-    if not ok:
-        raise InputError(code=code, message=message)
 
 def document_renewal_plan(owner: str, expires_on: date, today: date) -> RenewalPlan:
     """Renewal status, owner reminder dates and escalation for a document.
@@ -116,7 +112,7 @@ def clearance_verdict(tier: int, clearances: tuple[ClearanceRecord, ...], match_
             incompatible.append(kind)
         elif records:
             lapsed.append(kind)
-        else:
+        if not records:
             missing.append(kind)
     eligible = not (missing or lapsed or incompatible)
     return ClearanceVerdict(eligible, required, tuple(missing), tuple(lapsed),
@@ -140,7 +136,7 @@ def coverage_gaps(season_start: date, season_end: date,
     for cover_start, cover_end in clipped:
         if merged and cover_start <= merged[-1][1] + timedelta(days=1):
             merged[-1] = (merged[-1][0], max(merged[-1][1], cover_end))
-        else:
+        if not merged or cover_start > merged[-1][1] + timedelta(days=1):
             merged.append((cover_start, cover_end))
     gaps: list[tuple[date, date]] = []
     cursor = season_start

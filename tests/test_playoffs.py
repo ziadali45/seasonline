@@ -1,98 +1,57 @@
-from seasonline import domain_playoffs, domain_scheduling
+"""Bracket seeding and winner advancement over a played division."""
+
+from seasonline import domain_playoffs
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, league_setup, record_result, refused
+from tests.factories import (
+    assert_refusals,
+    bracket_rows,
+    make_bracket,
+    refused,
+    seed_bracket,
+    slot_winner,
+)
 
 
 def test_seed_order_fold() -> None:
     assert domain_playoffs.seed_order(2) == [1, 2]
     assert domain_playoffs.seed_order(4) == [1, 4, 2, 3]
     assert domain_playoffs.seed_order(8) == [1, 8, 4, 5, 2, 7, 3, 6]
-    with refused("bracket_size", InputError):
-        domain_playoffs.seed_order(6)
-    with refused("bracket_size", InputError):
-        domain_playoffs.seed_order(1)
+    assert_refusals([("bracket_size", lambda: domain_playoffs.seed_order(6)),
+                     ("bracket_size", lambda: domain_playoffs.seed_order(1))],
+                    InputError)
 
 
-def _played_division(repo: Repository) -> dict:
-    """Four teams, Alpha top, then Beta, Gamma, Delta by construction."""
-    setup = league_setup(repo, ("Alpha", "Beta", "Gamma", "Delta"))
-    fixtures = domain_scheduling.generate_round_robin(
-        repo, division_id=int(setup["division"]["id"]),
-        first_round_on="2026-09-05", kickoff_at="15:00", actor=ACTOR, at=AT,
-        venue_id=int(setup["venue"]["id"]),
-    )
-    strength = {int(team["id"]): 4 - index
-                for index, team in enumerate(setup["teams"])}
-    for fixture in fixtures:
-        home = strength[int(fixture["home_team_id"])]
-        away = strength[int(fixture["away_team_id"])]
-        record_result(repo, fixture, home, away, recorded_on=str(fixture["scheduled_on"]))
-    return setup
-
-
-def test_bracket_seeding_from_standings(repo: Repository) -> None:
-    setup = _played_division(repo)
-    bracket = domain_playoffs.create_bracket(
-        repo, division_id=int(setup["division"]["id"]), name="Championship",
-        seeds=4, actor=ACTOR, at=AT,
-    )
+def test_bracket_seeding_from_standings(repo: Repository, played: dict) -> None:
+    setup = played
+    bracket = make_bracket(repo, setup)
     assert bracket["slots_total"] == 3
-    filled = domain_playoffs.seed_bracket(
-        repo, int(bracket["id"]), as_of="2026-10-01", actor=ACTOR, at=AT
-    )
-    assert len(filled) == 2
-    view = domain_playoffs.bracket_view(repo, int(bracket["id"]))
-    semis = [row for row in view if row["round_name"] == "semi-final"]
+    assert len(seed_bracket(repo, bracket)) == 2
+    semis = bracket_rows(repo, bracket, round_name="semi-final")
     assert [(row["home_team"], row["away_team"]) for row in semis] == [
-        ("Alpha", "Delta"), ("Beta", "Gamma"),
-    ]
+        ("Alpha", "Delta"), ("Beta", "Gamma")]
 
 
-def test_winner_advances_to_champion(repo: Repository) -> None:
-    setup = _played_division(repo)
-    bracket = domain_playoffs.create_bracket(
-        repo, division_id=int(setup["division"]["id"]), name="Championship",
-        seeds=4, actor=ACTOR, at=AT,
-    )
-    filled = domain_playoffs.seed_bracket(
-        repo, int(bracket["id"]), as_of="2026-10-01", actor=ACTOR, at=AT
-    )
+def test_winner_advances_to_champion(repo: Repository, played: dict) -> None:
+    setup = played
+    bracket = make_bracket(repo, setup)
+    filled = seed_bracket(repo, bracket)
     alpha, beta = setup["teams"][0], setup["teams"][1]
-    first = domain_playoffs.record_slot_winner(
-        repo, int(filled[0]["id"]), winner_team_id=int(alpha["id"]), actor=ACTOR, at=AT,
-    )
+    first = slot_winner(repo, filled[0], alpha)
     assert first["champion_team_id"] is None
     assert first["advanced_to"]["home_team_id"] == alpha["id"]
-    second = domain_playoffs.record_slot_winner(
-        repo, int(filled[1]["id"]), winner_team_id=int(beta["id"]), actor=ACTOR, at=AT,
-    )
-    final = second["advanced_to"]
-    assert final["status"] == "seeded"
-    assert final["away_team_id"] == beta["id"]
-    outcome = domain_playoffs.record_slot_winner(
-        repo, int(final["id"]), winner_team_id=int(alpha["id"]), actor=ACTOR, at=AT,
-    )
+    final = slot_winner(repo, filled[1], beta)["advanced_to"]
+    assert final["status"] == "seeded" and final["away_team_id"] == beta["id"]
+    outcome = slot_winner(repo, final, alpha)
     assert outcome["champion_team_id"] == alpha["id"]
     assert repo.get("playoff-bracket", int(bracket["id"]))["status"] == "complete"
 
 
-def test_slot_winner_refusals(repo: Repository) -> None:
-    setup = _played_division(repo)
-    bracket = domain_playoffs.create_bracket(
-        repo, division_id=int(setup["division"]["id"]), name="Cup",
-        seeds=4, actor=ACTOR, at=AT,
-    )
-    filled = domain_playoffs.seed_bracket(
-        repo, int(bracket["id"]), as_of="2026-10-01", actor=ACTOR, at=AT
-    )
-    gamma = setup["teams"][2]
+def test_slot_winner_refusals(repo: Repository, played: dict) -> None:
+    setup = played
+    bracket = make_bracket(repo, setup, name="Cup")
+    filled = seed_bracket(repo, bracket)
     with refused("slot_winner"):
-        domain_playoffs.record_slot_winner(
-            repo, int(filled[0]["id"]), winner_team_id=int(gamma["id"]), actor=ACTOR, at=AT,
-        )
-    with refused("bracket_size", InputError):
-        domain_playoffs.create_bracket(
-            repo, division_id=int(setup["division"]["id"]), name="Bad",
-            seeds=6, actor=ACTOR, at=AT,
-        )
+        slot_winner(repo, filled[0], setup["teams"][2])
+    with refused("bracket_entrants", InputError):
+        make_bracket(repo, setup, name="Bad", seeds=1)

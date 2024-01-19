@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import InputError
+from seasonline.errors import refuse_input_if as _refuse
 
 
 class Leg(NamedTuple):
@@ -44,13 +44,17 @@ class ComebackRequirement(NamedTuple):
     scenarios: tuple[tuple[int, int | None, int | None], ...]
     already_level_or_ahead: bool
 
-def _refuse(condition: bool, code: str, message: str) -> None:
-    if condition:
-        raise InputError(code, message)
-
 def _named(value: str, label: str) -> str:
     _refuse(not value.strip(), "team_blank", f"{label} must name a team")
     return value.strip()
+
+def score_pair(first: int | None, second: int | None,
+               label: str) -> tuple[int, int] | None:
+    """Both scores of a pair or neither; a half-recorded leg refuses."""
+    _refuse((first is None) != (second is None), f"{label}_pair",
+            f"{label} needs both team scores or neither")
+    return None if first is None or second is None else (first, second)
+
 
 def _outcome(winner: str | None, tallies: tuple[int, int, int, int],
              decided: str, nxt: str | None) -> AggregateOutcome:

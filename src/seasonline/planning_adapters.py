@@ -22,6 +22,7 @@ from seasonline.officials_planning import (
     recommend_appointments,
 )
 from seasonline.repository import Repository
+from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, ClauseBuilder
 from seasonline.timeutil import parse_date, parse_time
 
 _ENGINE_ROLE = {"referee": "referee", "assistant": "assistant",
@@ -52,18 +53,16 @@ def official_recommendations(
     adapter reason codes before scoring.  Division tiers above six
     have no published crew shape and refuse in the engine.
     """
-    fixture = repo.get("fixture", fixture_id)
-    division = repo.get("division", int(fixture["division_id"]))
+    fixture, official_division = repo.fixture_and_division(fixture_id)
     kickoff = _kickoff_moment(fixture)
-    duration = int(division["match_minutes"])
+    duration = int(official_division["match_minutes"])
     window_end = kickoff + timedelta(
-        minutes=duration + int(division["turnaround_minutes"]))
+        minutes=duration + int(official_division["turnaround_minutes"]))
     assignments = repo.store.query(
         "SELECT a.official_id, a.fixture_id, a.assignment_role, a.status,"
         " f.scheduled_on, f.kickoff_at, d.match_minutes,"
         " d.turnaround_minutes FROM official_assignments a"
-        " JOIN fixtures f ON f.id = a.fixture_id"
-        " JOIN divisions d ON d.id = f.division_id"
+        " JOIN fixtures f ON f.id = a.fixture_id" + FIXTURE_DIVISION_JOIN +
         " WHERE a.status IN ('offered', 'confirmed', 'completed')"
         " ORDER BY a.official_id, f.scheduled_on, f.kickoff_at, a.id")
     familiar: dict[int, set[int]] = {}
@@ -84,14 +83,15 @@ def official_recommendations(
             mapped = _ENGINE_ROLE.get(str(row["assignment_role"]))
             if mapped is None:
                 assessors += 1
-            else:
+            if mapped is not None:
                 crew_roles.append(mapped)
-            continue
-        if start < window_end and kickoff < end:
-            busy.add(official_id)
-        if (row["status"] in ("confirmed", "completed") and end <= kickoff
-                and end > last_end.get(official_id, datetime.min)):
-            last_end[official_id] = end
+        if int(row["fixture_id"]) != fixture_id:
+            if start < window_end and kickoff < end:
+                busy.add(official_id)
+            if (row["status"] in ("confirmed", "completed")
+                    and end <= kickoff
+                    and end > last_end.get(official_id, datetime.min)):
+                last_end[official_id] = end
     for row in repo.store.query("SELECT a.official_id, f.home_team_id, f.away_team_id"
             " FROM official_assignments a"
             " JOIN fixtures f ON f.id = a.fixture_id"
@@ -105,29 +105,28 @@ def official_recommendations(
     day_start = datetime.combine(kickoff.date(), time.min)
     for official in officials:
         official_id = int(official["id"])
-        if official_id in already:
-            refused.append((official_id, "already_assigned"))
-            continue
         distance = travel_km.get(official_id)
-        if distance is None:
-            refused.append((official_id, "travel_unknown"))
-            continue
         cap = official["max_travel_km"]
-        if cap is not None and distance > int(cap):
-            refused.append((official_id, "travel_over_max"))
-            continue
-        affiliated = official["affiliated_team_id"]
-        candidates.append(OfficialCandidate(
-            official_id=official_id,
-            level=int(official["qualification_level"]),
-            travel_km=distance,
-            affiliated_team_id=None if affiliated is None else int(affiliated),
-            familiar_team_ids=frozenset(familiar.get(official_id, ())),
-            availability=() if official_id in busy else (
-                (day_start, day_start + timedelta(days=1)),),
-            last_assignment_end=last_end.get(official_id),
-            status=str(official["status"])))
-    need = FixtureNeed(division_tier=int(division["tier"]),
+        refusal = ("already_assigned" if official_id in already else
+                   "travel_unknown" if distance is None else
+                   "travel_over_max"
+                   if cap is not None and distance > int(cap) else None)
+        if refusal is not None:
+            refused.append((official_id, refusal))
+        if refusal is None and distance is not None:
+            affiliated = official["affiliated_team_id"]
+            candidates.append(OfficialCandidate(
+                official_id=official_id,
+                level=int(official["qualification_level"]),
+                travel_km=distance,
+                affiliated_team_id=(None if affiliated is None
+                                    else int(affiliated)),
+                familiar_team_ids=frozenset(familiar.get(official_id, ())),
+                availability=() if official_id in busy else (
+                    (day_start, day_start + timedelta(days=1)),),
+                last_assignment_end=last_end.get(official_id),
+                status=str(official["status"])))
+    need = FixtureNeed(division_tier=int(official_division["tier"]),
                        home_team_id=int(fixture["home_team_id"]),
                        away_team_id=int(fixture["away_team_id"]),
                        kickoff=kickoff,
@@ -136,10 +135,10 @@ def official_recommendations(
     recommendation = recommend_appointments(tuple(candidates), need,
                                             limit=limit)
     refused.extend(recommendation.refused)
-    crew = crew_completeness(int(division["tier"]), tuple(crew_roles))
+    crew = crew_completeness(int(official_division["tier"]), tuple(crew_roles))
     return {
         "fixture_id": fixture_id, "role": role,
-        "division_tier": int(division["tier"]),
+        "division_tier": int(official_division["tier"]),
         "ranked": [{"official_id": score.official_id,
                     "official": names[score.official_id],
                     "total": score.total,
@@ -177,28 +176,26 @@ def arrears_ageing_report(repo: Repository, *, as_of: str,
     existence so a typo is a refusal, not an empty report.
     """
     assessed = parse_date(as_of, field="as_of")
-    clauses = ["status IN ('issued', 'part-paid', 'overdue')",
-               "balance_cents > 0"]
-    params: list[object] = []
+    ageing_filter = ClauseBuilder(
+        "status IN ('issued', 'part-paid', 'overdue')", "balance_cents > 0")
     if team_id is not None:
         repo.get("team", team_id)
-        clauses.append("team_id = ?")
-        params.append(team_id)
+    ageing_filter.add_if(team_id is not None, "team_id = ?", team_id)
     if season_id is not None:
-        repo.get("season", season_id)
-        clauses.append("season_id = ?")
-        params.append(season_id)
-    rows = repo.store.query("SELECT id, due_on, balance_cents FROM invoices WHERE "
-        + " AND ".join(clauses) + " ORDER BY due_on, id", tuple(params))
+        _arrears_season = repo.get("season", season_id)
+    ageing_filter.add_if(season_id is not None, "season_id = ?", season_id)
+    arrears_rows = repo.store.query(
+        "SELECT id, due_on, balance_cents FROM invoices"
+        + ageing_filter.where_sql + " ORDER BY due_on, id", ageing_filter.bound)
     ageing = arrears_ageing(
         [(str(row["id"]), parse_date(str(row["due_on"]), field="due_on"),
-          int(row["balance_cents"])) for row in rows], as_of=assessed)
+          int(row["balance_cents"])) for row in arrears_rows], as_of=assessed)
     amounts = (ageing.current_cents, ageing.days_1_30_cents,
                ageing.days_31_60_cents, ageing.days_61_90_cents,
                ageing.over_90_cents)
     return {"as_of": as_of, "team_id": team_id, "season_id": season_id,
-            "invoice_count": len(rows),
-            "oldest_due_on": rows[0]["due_on"] if rows else None,
+            "invoice_count": len(arrears_rows),
+            "oldest_due_on": arrears_rows[0]["due_on"] if arrears_rows else None,
             "total_cents": ageing.total_cents,
             "buckets": [{"label": label, "cents": cents, "count": count}
                         for label, cents, count in zip(

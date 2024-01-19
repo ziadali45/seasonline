@@ -3,20 +3,18 @@ from seasonline.repository import Repository
 from tests.factories import ACTOR, AT, league_setup, make_league, make_team, refused
 
 
-def test_create_get_list_round_trip(repo: Repository) -> None:
-    league = make_league(repo)
+def test_create_get_list_round_trip(repo: Repository, league: dict) -> None:
     assert league["status"] == "active"
     assert repo.get("league", int(league["id"]))["code"] == league["code"]
     assert repo.count("league") == 1
     assert [row["code"] for row in repo.list_rows("league")] == [league["code"]]
 
 
-def test_unknown_and_derived_fields_refused(repo: Repository, setup: dict) -> None:
+def test_unknown_and_derived_fields_refused(repo: Repository, setup: dict, alpha: dict) -> None:
     with refused("unknown_field", InputError):
         repo.create("league", {"name": "X", "code": "X", "nope": 1}, actor=ACTOR, at=AT)
-    team = setup["teams"][0]
     with refused("derived_field", InputError):
-        repo.update("team", int(team["id"]), {"points": 99}, actor=ACTOR, at=AT)
+        repo.update("team", int(alpha["id"]), {"points": 99}, actor=ACTOR, at=AT)
 
 
 def test_required_choice_range_and_ref_validation(repo: Repository) -> None:
@@ -38,8 +36,7 @@ def test_unique_violation_is_typed(repo: Repository) -> None:
         make_league(repo, name="Other", code=first["code"])
 
 
-def test_transition_lifecycle_and_domain_managed(repo: Repository) -> None:
-    league = make_league(repo)
+def test_transition_lifecycle_and_domain_managed(repo: Repository, league: dict) -> None:
     updated = repo.transition("league", int(league["id"]), "suspended", actor=ACTOR, at=AT)
     assert updated["status"] == "suspended"
     with refused("transition_same"):
@@ -55,9 +52,8 @@ def test_transition_lifecycle_and_domain_managed(repo: Repository) -> None:
         repo.transition("fixture", int(fixture["id"]), "played", actor=ACTOR, at=AT)
 
 
-def test_list_filters_allowlisted(repo: Repository) -> None:
-    setup = league_setup(repo, ("Alpha", "Beta", "Gamma"))
-    division_id = int(setup["division"]["id"])
+def test_list_filters_allowlisted(repo: Repository, setup3: dict) -> None:
+    division_id = int(setup3["division"]["id"])
     rows = repo.list_rows("team", filters={"division_id": division_id,
                                            "name__gt": "Alpha"}, order_by="name")
     assert [row["name"] for row in rows] == ["Beta", "Gamma"]
@@ -67,16 +63,14 @@ def test_list_filters_allowlisted(repo: Repository) -> None:
         repo.list_rows("team", order_by="name; DROP TABLE teams")
 
 
-def test_get_many_batches(repo: Repository) -> None:
-    setup = league_setup(repo, ("Alpha", "Beta", "Gamma"))
-    ids = [int(team["id"]) for team in setup["teams"]]
+def test_get_many_batches(repo: Repository, setup3: dict) -> None:
+    ids = [int(team["id"]) for team in setup3["teams"]]
     found = repo.get_many("team", ids)
     assert sorted(found) == sorted(ids)
     assert repo.get_many("team", []) == {}
 
 
-def test_mutations_are_audited(repo: Repository) -> None:
-    league = make_league(repo)
+def test_mutations_are_audited(repo: Repository, league: dict) -> None:
     repo.update("league", int(league["id"]), {"country": "Exampleland"}, actor=ACTOR, at=AT)
     rows = repo.store.query("SELECT action, actor FROM audit_log ORDER BY id")
     assert [(row["action"], row["actor"]) for row in rows] == [
@@ -99,12 +93,11 @@ def test_team_defaults_applied(repo: Repository, setup: dict) -> None:
     assert team["registered_players"] is None
 
 
-def test_transition_same_and_invalid_refused(repo: Repository, setup: dict) -> None:
-    team = setup["teams"][0]
+def test_transition_same_and_invalid_refused(repo: Repository, setup: dict, alpha: dict) -> None:
     with refused("transition_same"):
-        repo.transition("team", int(team["id"]), "active", actor=ACTOR, at=AT)
+        repo.transition("team", int(alpha["id"]), "active", actor=ACTOR, at=AT)
     with refused("status_unknown", InputError):
-        repo.transition("team", int(team["id"]), "banana", actor=ACTOR, at=AT)
+        repo.transition("team", int(alpha["id"]), "banana", actor=ACTOR, at=AT)
 
 
 def test_domain_managed_transition_refused_generically(
@@ -136,8 +129,7 @@ def test_list_filters_order_and_limit(repo: Repository) -> None:
     assert repo.count("team", status="archived") == 0
 
 
-def test_find_by_id_and_missing(repo: Repository, setup: dict) -> None:
-    alpha = setup["teams"][0]
+def test_find_by_id_and_missing(repo: Repository, setup: dict, alpha: dict) -> None:
     found = repo.find("team", int(alpha["id"]))
     assert found is not None and found["name"] == "Alpha"
     assert repo.find("team", 4242) is None

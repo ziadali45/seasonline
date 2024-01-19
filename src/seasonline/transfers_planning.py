@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from datetime import date
 from typing import NamedTuple
 
-from seasonline.errors import InputError
+from seasonline.errors import refuse_input_if as _tr_bad
 
 
 class TransferPackage(NamedTuple):
@@ -53,9 +53,6 @@ class RegistrationImpact(NamedTuple):
     compliant_before: bool
     compliant_after: bool
 
-def _tr_bad(flag: bool, code: str, message: str) -> None:
-    if flag:
-        raise InputError(code, message)
 
 def _months_later(anchor: date, months: int) -> date:
     """Anchor-day month addition, shortening only inside a shorter month.

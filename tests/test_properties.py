@@ -13,11 +13,17 @@ from collections import Counter
 import pytest
 
 from seasonline.domain_playoffs import seed_order
-from seasonline.domain_scheduling import round_robin_rounds
 from seasonline.domain_standings import Scoring, compute_table
 from seasonline.errors import InputError
+from seasonline.fixture_planning import (
+    home_counts,
+    mirror_errors,
+    mirrored_calendar,
+    pairing_counts,
+    round_robin_rounds,
+)
 from seasonline.money import allocate_cents, format_cents, parse_cents, percent_cents, split_cents
-from tests.factories import refused
+from tests.factories import assert_refusals, refused
 
 
 @pytest.mark.parametrize("total", [-10001, -999, -1, 0, 1, 7, 100, 9999, 123456])
@@ -41,14 +47,10 @@ def test_allocate_cents_exact_and_weight_fair(weights: list[int], total: int) ->
 
 
 def test_allocate_cents_refuses_degenerate_weights() -> None:
-    with refused("allocate_weights", InputError):
-        allocate_cents(100, [])
-    with refused("allocate_weights", InputError):
-        allocate_cents(100, [0, 0, 0])
-    with refused("allocate_weights", InputError):
-        allocate_cents(100, [3, -1, 2])
-    with refused("split_parts", InputError):
-        split_cents(100, 0)
+    assert_refusals([("allocate_weights", lambda: allocate_cents(100, [])),
+                     ("allocate_weights", lambda: allocate_cents(100, [0, 0, 0])),
+                     ("allocate_weights", lambda: allocate_cents(100, [3, -1, 2])),
+                     ("split_parts", lambda: split_cents(100, 0))], InputError)
 
 
 @pytest.mark.parametrize("cents", [-123456, -100, -99, -1, 0, 1, 5, 50, 99, 100,
@@ -155,3 +157,28 @@ def test_seed_order_is_fair_permutation(size: int) -> None:
 def test_seed_order_refuses_non_powers_of_two(size: int) -> None:
     with refused("bracket_size", InputError):
         seed_order(size)
+
+
+@pytest.mark.parametrize("team_count", [2, 3, 4, 5, 6, 7, 8])
+def test_mirrored_calendar_invariants(team_count: int) -> None:
+    from datetime import date
+
+    team_ids = list(range(1, team_count + 1))
+    venues = {team: 100 + team for team in team_ids}
+    rows = mirrored_calendar(team_ids, venues, first_round_on=date(2026, 9, 5),
+                             kickoff_minutes=900, round_gap_days=7)
+    assert mirror_errors(rows) == ()
+    assert set(pairing_counts(rows).values()) == {2}
+    expected_home = team_count - 1
+    assert set(home_counts(rows).values()) == {expected_home}
+    for calendar_row in rows:
+        assert calendar_row.venue_id == venues[calendar_row.home_team_id]
+        assert calendar_row.home_team_id != calendar_row.away_team_id
+    rounds = sorted({row.round_number for row in rows})
+    assert rounds == list(range(1, len(rounds) + 1))
+    by_round: dict[int, list[int]] = {}
+    for round_row in rows:
+        by_round.setdefault(round_row.round_number, []).extend(
+            [round_row.home_team_id, round_row.away_team_id])
+    for playing in by_round.values():
+        assert len(playing) == len(set(playing))

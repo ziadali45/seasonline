@@ -6,7 +6,26 @@ from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
-from seasonline import domain_eligibility, domain_results, domain_scheduling
+from seasonline import (
+    domain_calendar,
+    domain_discipline,
+    domain_eligibility,
+    domain_fees,
+    domain_officials,
+    domain_payments,
+    domain_playoffs,
+    domain_results,
+    domain_scheduling,
+    domain_season,
+    fees_closeout,
+    fees_joining,
+    fees_late,
+    fees_plans,
+    fees_refunds,
+    playoff_awards,
+    playoff_summary,
+    playoff_ties,
+)
 from seasonline.errors import InputError, RefusalError, SeasonlineError
 from seasonline.repository import Repository
 from seasonline.timeutil import parse_date
@@ -50,60 +69,113 @@ def _unique(prefix: str) -> str:
     return f"{prefix}{_counter}"
 
 
+def _create(repo: Repository, entity: str, payload: dict[str, Any],
+            overrides: dict[str, Any], default_status: str | None) -> dict[str, Any]:
+    """One factory write path: merge overrides, lift status, create audited."""
+    merged = {**payload, **overrides}
+    if default_status is None:
+        return repo.create(entity, merged, actor=ACTOR, at=AT)
+    return repo.create(entity, merged, actor=ACTOR, at=AT,
+                       status=merged.pop("status", default_status))
+
+
 def make_league(repo: Repository, **overrides: Any) -> dict[str, Any]:
-    payload = {"name": "Test League", "code": _unique("TL"), "sport": "football"}
-    payload.update(overrides)
-    return repo.create("league", payload, actor=ACTOR, at=AT)
+    return _create(repo, "league", {"name": "Test League", "code": _unique("TL"),
+                                    "sport": "football"}, overrides, None)
 
 
 def make_season(repo: Repository, league_id: int, **overrides: Any) -> dict[str, Any]:
-    payload: dict[str, Any] = {
-        "league_id": league_id, "name": "2026-27",
-        "starts_on": "2026-09-05", "ends_on": "2027-05-29",
-        "registration_opens_on": "2026-07-01",
-        "registration_closes_on": "2026-09-30",
-    }
-    payload.update(overrides)
-    status = payload.pop("status", "active")
-    return repo.create("season", payload, actor=ACTOR, at=AT, status=status)
+    return _create(repo, "season", {
+        "league_id": league_id, "name": "2026-27", "starts_on": "2026-09-05",
+        "ends_on": "2027-05-29", "registration_opens_on": "2026-07-01",
+        "registration_closes_on": "2026-09-30"}, overrides, "active")
 
 
 def make_division(repo: Repository, season_id: int, **overrides: Any) -> dict[str, Any]:
-    payload: dict[str, Any] = {
-        "season_id": season_id, "name": "Premier", "tier": 1,
-        "roster_min": 2, "roster_max": 4, "match_minutes": 90,
-        "turnaround_minutes": 30, "rest_days": 2,
-    }
-    payload.update(overrides)
-    status = payload.pop("status", "active")
-    return repo.create("division", payload, actor=ACTOR, at=AT, status=status)
+    return _create(repo, "division", {
+        "season_id": season_id, "name": "Premier", "tier": 1, "roster_min": 2,
+        "roster_max": 4, "match_minutes": 90, "turnaround_minutes": 30,
+        "rest_days": 2}, overrides, "active")
 
 
 def make_team(repo: Repository, division_id: int, name: str, **overrides: Any) -> dict[str, Any]:
-    payload: dict[str, Any] = {
-        "division_id": division_id, "name": name,
-        "short_name": name[:3].upper(),
-        "contact_email": f"{name.split()[0].lower()}@example.org",
-    }
-    payload.update(overrides)
-    status = payload.pop("status", "active")
-    return repo.create("team", payload, actor=ACTOR, at=AT, status=status)
+    return _create(repo, "team", {
+        "division_id": division_id, "name": name, "short_name": name[:3].upper(),
+        "contact_email": f"{name.split()[0].lower()}@example.org"}, overrides, "active")
 
 
 def make_player(repo: Repository, name: str, **overrides: Any) -> dict[str, Any]:
-    payload: dict[str, Any] = {
+    return _create(repo, "player", {
         "full_name": name, "date_of_birth": "2004-03-10",
-        "email": f"{name.split()[0].lower()}@example.org",
-    }
-    payload.update(overrides)
-    status = payload.pop("status", "active")
-    return repo.create("player", payload, actor=ACTOR, at=AT, status=status)
+        "email": f"{name.split()[0].lower()}@example.org"}, overrides, "active")
 
 
 def make_venue(repo: Repository, name: str = "Arena", **overrides: Any) -> dict[str, Any]:
-    payload: dict[str, Any] = {"name": _unique(name + " "), "city": "Example City", "pitches": 2}
-    payload.update(overrides)
-    return repo.create("venue", payload, actor=ACTOR, at=AT)
+    return _create(repo, "venue", {"name": _unique(name + " "),
+                                   "city": "Example City", "pitches": 2}, overrides, None)
+
+
+def set_division_fields(repo: Repository, setup: dict[str, Any],
+                        **fields: Any) -> dict[str, Any]:
+    """Update the setup division in one call (age band, zones, limits)."""
+    return repo.update("division", int(setup["division"]["id"]), fields,
+                       actor=ACTOR, at=AT)
+
+
+def make_suspension(repo: Repository, player: dict[str, Any],
+                    **overrides: Any) -> dict[str, Any]:
+    """Active suspension for a player from 2026-09-01, two matches."""
+    return _create(repo, "suspension", {
+        "player_id": player["id"], "starts_on": "2026-09-01",
+        "matches_banned": 2, "reason": "violent conduct"},
+        overrides, "active")
+
+
+def make_case(repo: Repository, player: dict[str, Any], team: dict[str, Any],
+              offence: str = "dissent", reported_on: str = "2026-09-06",
+              **kwargs: Any) -> dict[str, Any]:
+    """Reported discipline case for a player/team with shared actor."""
+    return domain_discipline.report_case(
+        repo, offence=offence, reported_on=reported_on, actor=ACTOR, at=AT,
+        player_id=int(player["id"]), team_id=int(team["id"]), **kwargs)
+
+
+def charge_case(repo: Repository, case: dict[str, Any],
+                hearing_on: str = "2026-09-10") -> dict[str, Any]:
+    """Charge a case for a hearing with the shared actor/clock."""
+    return domain_discipline.charge_case(
+        repo, int(case["id"]), actor=ACTOR, at=AT, hearing_on=hearing_on)
+
+
+def decide_case(repo: Repository, case: dict[str, Any],
+                **overrides: Any) -> dict[str, Any]:
+    """Decide a case on 2026-09-10 unless overridden, shared actor."""
+    return domain_discipline.decide_case(
+        repo, int(case["id"]),
+        **{"actor": ACTOR, "at": AT, "decided_on": "2026-09-10", **overrides})
+
+
+def division_id(setup: dict[str, Any]) -> int:
+    """The setup division's id, spelled once for view tests."""
+    return int(setup["division"]["id"])
+
+
+def setup_ids(setup: dict[str, Any]) -> dict[str, int]:
+    """Named ids of a league_setup, so tests stop re-spelling int(row["id"])."""
+    return {key: int(setup[key]["id"])
+            for key in ("league", "season", "division", "venue")}
+
+
+def team_ids(setup: dict[str, Any]) -> list[int]:
+    return [int(team["id"]) for team in setup["teams"]]
+
+
+def register_pending(repo: Repository, player: dict[str, Any],
+                     team: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
+    """Register a player for a team, left pending for the test to decide."""
+    return domain_eligibility.register_player(
+        repo, player_id=int(player["id"]), team_id=int(team["id"]),
+        **{"registered_on": "2026-08-15", "actor": ACTOR, "at": AT, **kwargs})
 
 
 def register_approved(
@@ -117,6 +189,21 @@ def register_approved(
     return domain_eligibility.decide_registration(
         repo, int(registration["id"]), approve=True, actor=ACTOR, at=AT
     )
+
+
+def register_for(repo: Repository, player: dict[str, Any],
+                 team: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
+    """Approved registration from player/team rows, ids spelled once."""
+    return register_approved(repo, int(player["id"]), int(team["id"]), **kwargs)
+
+
+def make_registered_player(repo: Repository, name: str,
+                           team: dict[str, Any],
+                           **overrides: Any) -> dict[str, Any]:
+    """A player created and approved for ``team`` in one call."""
+    player = make_player(repo, name, **overrides)
+    register_for(repo, player, team)
+    return player
 
 
 def league_setup(
@@ -144,8 +231,33 @@ def make_fixture(repo: Repository, setup: dict[str, Any], **overrides: Any) -> d
         "actor": ACTOR, "at": AT,
         "venue_id": int(setup["venue"]["id"]), "pitch": 1,
     }
-    args.update(overrides)
-    return domain_scheduling.schedule_fixture(repo, **args)
+    return domain_scheduling.schedule_fixture(repo, **{**args, **overrides})
+
+
+def round_robin(repo: Repository, setup: dict[str, Any],
+                **overrides: Any) -> list[dict[str, Any]]:
+    """Generate the setup division calendar at its venue, 2026-09-05 15:00."""
+    args: dict[str, Any] = {
+        "division_id": int(setup["division"]["id"]),
+        "first_round_on": "2026-09-05", "kickoff_at": "15:00",
+        "actor": ACTOR, "at": AT, "venue_id": int(setup["venue"]["id"])}
+    return domain_calendar.generate_round_robin(repo, **{**args, **overrides})
+
+
+def calendar_preview(repo: Repository, setup: dict[str, Any]) -> dict[str, Any]:
+    """Mirrored calendar preview for the setup division, 2026-09-05 15:00."""
+    return domain_calendar.calendar_plan(
+        repo, division_id=int(setup["division"]["id"]),
+        first_round_on="2026-09-05", kickoff_at="15:00")
+
+
+def assign_official(repo: Repository, fixture: dict[str, Any],
+                    official: dict[str, Any], **overrides: Any) -> dict[str, Any]:
+    """Assign an official as referee with the shared actor/clock."""
+    args: dict[str, Any] = {
+        "fixture_id": int(fixture["id"]), "official_id": int(official["id"]),
+        "assignment_role": "referee", "actor": ACTOR, "at": AT}
+    return domain_officials.assign_official(repo, **{**args, **overrides})
 
 
 def record_result(repo: Repository, fixture: dict[str, Any], home_score: int,
@@ -158,9 +270,286 @@ def record_result(repo: Repository, fixture: dict[str, Any], home_score: int,
         **overrides)
 
 
+def record_event(repo: Repository, fixture: dict[str, Any],
+                 team: dict[str, Any], event_type: str, minute: int,
+                 player: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Record a match event with the shared actor/clock."""
+    return domain_results.record_event(
+        repo, int(fixture["id"]), team_id=int(team["id"]),
+        event_type=event_type, minute=minute, actor=ACTOR, at=AT,
+        player_id=int(player["id"]) if player is not None else None)
+
+
 def eligibility_reasons(repo: Repository, player: dict[str, Any],
                         team: dict[str, Any], on: str) -> list[str]:
     """Eligibility blockers for player/team rows at an ISO date."""
     return domain_eligibility.eligibility_reasons(
         repo, player_id=int(player["id"]), team_id=int(team["id"]),
         on=parse_date(on))
+
+
+def played_division(repo: Repository,
+                    team_names: tuple[str, ...] = ("Alpha", "Beta", "Gamma",
+                                                   "Delta")) -> dict[str, Any]:
+    """Round-robin division where earlier-named teams beat later ones."""
+    setup = league_setup(repo, team_names)
+    strength = {int(team["id"]): len(team_names) - index
+                for index, team in enumerate(setup["teams"])}
+    for played_fixture in round_robin(repo, setup):
+        record_result(repo, played_fixture,
+                      strength[int(played_fixture["home_team_id"])],
+                      strength[int(played_fixture["away_team_id"])],
+                      recorded_on=str(played_fixture["scheduled_on"]))
+    return setup
+
+
+def make_bracket(repo: Repository, setup: dict[str, Any], *,
+                 name: str = "Championship", seeds: int = 4,
+                 **overrides: Any) -> dict[str, Any]:
+    """Playoff bracket over the setup division, shared actor/clock."""
+    return domain_playoffs.create_bracket(
+        repo, division_id=int(setup["division"]["id"]), name=name,
+        seeds=seeds, actor=ACTOR, at=AT, **overrides)
+
+
+def seed_bracket(repo: Repository, bracket: dict[str, Any],
+                 as_of: str = "2026-10-01") -> list[dict[str, Any]]:
+    """Seed a bracket from standings at ``as_of``, shared actor/clock."""
+    return domain_playoffs.seed_bracket(
+        repo, int(bracket["id"]), as_of=as_of, actor=ACTOR, at=AT)
+
+
+def bracket_rows(repo: Repository, bracket: dict[str, Any], *,
+                 round_name: str | None = None,
+                 status: str | None = None) -> list[dict[str, Any]]:
+    """Bracket view rows, optionally narrowed to one round or status."""
+    rows = domain_playoffs.bracket_view(repo, int(bracket["id"]))
+    return [row for row in rows
+            if (round_name is None or row["round_name"] == round_name)
+            and (status is None or row["status"] == status)]
+
+
+def slot_winner(repo: Repository, slot: dict[str, Any],
+                team: dict[str, Any]) -> dict[str, Any]:
+    """Decide a bracket slot for ``team`` with the shared actor/clock."""
+    return domain_playoffs.record_slot_winner(
+        repo, int(slot["id"] if "id" in slot else slot["slot_id"]),
+        winner_team_id=int(team["id"]), actor=ACTOR, at=AT)
+
+
+def seeded_playoff(repo: Repository, *, name: str = "Championship",
+                   **bracket_overrides: Any) -> tuple[dict[str, Any],
+                                                       dict[str, Any],
+                                                       list[dict[str, Any]]]:
+    """Played division plus seeded bracket and its first-round slots."""
+    setup = played_division(repo)
+    bracket = make_bracket(repo, setup, name=name, **bracket_overrides)
+    return setup, bracket, seed_bracket(repo, bracket)
+
+
+def record_tie(repo: Repository, slot: dict[str, Any],
+               **scores: int) -> dict[str, Any]:
+    """Record a bracket tie score line with the shared actor/clock."""
+    slot_id = slot["slot_id"] if "slot_id" in slot else slot["id"]
+    return playoff_ties.record_tie(
+        repo, int(slot_id), actor=ACTOR, at=AT, **scores)
+
+
+def fee_schedule(repo: Repository, setup: dict[str, Any],
+                 **overrides: Any) -> dict[str, Any]:
+    """Active team fee schedule: 100.01 over 3 instalments, 5% late fee."""
+    payload: dict[str, Any] = {
+        "season_id": setup["season"]["id"], "name": "Team entry",
+        "amount_cents": 10001, "due_days": 14, "instalments": 3,
+        "late_fee_basis_points": 500}
+    return repo.create("fee-schedule", {**payload, **overrides},
+                       actor=ACTOR, at=AT, status="active")
+
+
+def team_fees(repo: Repository, schedule: dict[str, Any],
+              issued_on: str = "2026-08-01") -> list[dict[str, Any]]:
+    """Generate team fee invoices with the shared actor/clock."""
+    return domain_fees.generate_team_fees(
+        repo, fee_schedule_id=int(schedule["id"]), issued_on=issued_on,
+        actor=ACTOR, at=AT)
+
+
+def player_fees(repo: Repository, schedule: dict[str, Any],
+                issued_on: str = "2026-08-01") -> list[dict[str, Any]]:
+    """Generate player fee invoices with the shared actor/clock."""
+    return domain_fees.generate_player_fees(
+        repo, fee_schedule_id=int(schedule["id"]), issued_on=issued_on,
+        actor=ACTOR, at=AT)
+
+
+def issued_invoice(repo: Repository, setup: dict[str, Any], amount: int,
+                   due: str, **overrides: Any) -> dict[str, Any]:
+    """Issued Alpha invoice for ``amount`` cents due on ``due``."""
+    args: dict[str, Any] = {
+        "season_id": int(setup["season"]["id"]),
+        "team_id": int(setup["teams"][0]["id"]), "issued_on": "2026-08-01",
+        "due_on": due, "description": f"Invoice {amount}",
+        "actor": ACTOR, "at": AT}
+    invoice = domain_fees.create_invoice(repo, **{**args, **overrides})
+    domain_fees.add_invoice_line(
+        repo, int(invoice["id"]), description="Fee", quantity=1,
+        unit_cents=amount, actor=ACTOR, at=AT)
+    return domain_fees.issue_invoice(
+        repo, int(invoice["id"]), actor=ACTOR, at=AT, as_of="2026-08-01")
+
+
+def team_payment(repo: Repository, setup: dict[str, Any], amount: int,
+                 **overrides: Any) -> dict[str, Any]:
+    """Record an Alpha payment on 2026-08-10, shared actor/clock."""
+    args: dict[str, Any] = {"received_on": "2026-08-10",
+                            "amount_cents": amount,
+                            "team_id": int(setup["teams"][0]["id"]),
+                            "actor": ACTOR, "at": AT}
+    return domain_payments.record_payment(repo, **{**args, **overrides})
+
+
+def late_fees(repo: Repository, as_of: str) -> list[dict[str, Any]]:
+    """Apply monthly late fees at ``as_of``, shared actor/clock."""
+    return domain_payments.apply_late_fees(
+        repo, as_of=as_of, actor=ACTOR, at=AT)
+
+
+def make_official(repo: Repository, name: str = "Ref One",
+                  **overrides: Any) -> dict[str, Any]:
+    """Active level-6 official unless overridden (status lifts out)."""
+    payload: dict[str, Any] = {"full_name": name, "qualification_level": 6,
+                               **overrides}
+    return repo.create("official", payload, actor=ACTOR, at=AT,
+                       status=payload.pop("status", "active"))
+
+
+def complete_playoff(repo: Repository, *, name: str = "Championship",
+                     winner_index: int = 0,
+                     **bracket_overrides: Any) -> tuple[dict[str, Any],
+                                                         dict[str, Any]]:
+    """Seeded four-team bracket played out to a champion."""
+    setup, bracket, semis = seeded_playoff(repo, name=name,
+                                           **bracket_overrides)
+    slot_winner(repo, semis[0], setup["teams"][0])
+    final = slot_winner(repo, semis[1], setup["teams"][1])["advanced_to"]
+    slot_winner(repo, final, setup["teams"][winner_index])
+    return setup, bracket
+
+
+def champion_award(repo: Repository, bracket: dict[str, Any],
+                   awarded_on: str = "2026-10-20",
+                   **overrides: Any) -> dict[str, Any]:
+    """Record the champion award with the shared actor/clock."""
+    return playoff_awards.record_champion_award(
+        repo, int(bracket["id"]), awarded_on=awarded_on,
+        actor=ACTOR, at=AT, **overrides)
+
+
+def advance_season(repo: Repository, setup: dict[str, Any],
+                   as_of: str) -> dict[str, Any]:
+    """Advance the setup season one phase at ``as_of``."""
+    return domain_season.advance_season(
+        repo, int(setup["season"]["id"]), as_of=as_of, actor=ACTOR, at=AT)
+
+
+def bracket_summary(repo: Repository, bracket: dict[str, Any]) -> dict[str, Any]:
+    """Summary view for a bracket row."""
+    return playoff_summary.bracket_summary(repo, int(bracket["id"]))
+
+
+def prorated_join(repo: Repository, schedule: dict[str, Any], *,
+                  joined_on: str = "2027-01-01",
+                  issued_on: str = "2027-01-02",
+                  **party: Any) -> dict[str, Any]:
+    """Prorate one joiner under a schedule with shared actor/clock."""
+    return fees_joining.prorate_join_fee(
+        repo, fee_schedule_id=int(schedule["id"]), joined_on=joined_on,
+        issued_on=issued_on, actor=ACTOR, at=AT, **party)
+
+
+def withdrawal_refund(repo: Repository, invoice: dict[str, Any], *,
+                      withdrawn_on: str = "2027-01-01",
+                      refund_deadline_on: str = "2027-02-01",
+                      **overrides: Any) -> dict[str, Any]:
+    """Refund an invoice on withdrawal with shared actor/clock."""
+    return fees_refunds.refund_withdrawal(
+        repo, int(invoice["id"]), withdrawn_on=withdrawn_on,
+        refund_deadline_on=refund_deadline_on, actor=ACTOR, at=AT,
+        **overrides)
+
+
+def tiered_late_fees(repo: Repository, as_of: str) -> list[dict[str, Any]]:
+    """Apply tiered late fees at ``as_of`` with shared actor/clock."""
+    return fees_late.apply_tiered_late_fees(
+        repo, as_of=as_of, actor=ACTOR, at=AT)
+
+
+def reschedule_invoice_plan(repo: Repository, invoice: dict[str, Any],
+                            **overrides: Any) -> dict[str, Any]:
+    """Reschedule a 3-instalment plan from 2026-09-01, shared defaults."""
+    args: dict[str, Any] = {
+        "count": 3, "first_due": "2026-09-01", "new_count": 4,
+        "new_first_due": "2026-12-01", "as_of": "2026-11-15"}
+    return fees_plans.reschedule_plan(
+        repo, int(invoice["id"]), **{**args, **overrides})
+
+
+def season_closeout(repo: Repository, setup: dict[str, Any],
+                    as_of: str = "2026-10-01") -> dict[str, Any]:
+    """Season fees closeout for a setup season."""
+    return fees_closeout.season_fees_closeout(
+        repo, season_id=int(setup["season"]["id"]), as_of=as_of)
+
+
+def cli_run(db: str, *args: str, role: str = "admin") -> int:
+    """Run one CLI verb as the secretary actor; return its exit code."""
+    from seasonline.cli import run
+
+    return run(["--db", db, "--actor", ACTOR, "--role", role, *args])
+
+
+def cli_ok(capsys: Any, db: str, *args: str, role: str = "admin") -> str:
+    """Run a verb expecting exit 0; return only its stdout."""
+    capsys.readouterr()
+    assert cli_run(db, *args, role=role) == 0, args
+    return str(capsys.readouterr().out)
+
+
+def cli_fails(capsys: Any, db: str, code: int, *args: str,
+              role: str = "admin") -> str:
+    """Run a verb expecting a refusal exit; return only its stderr."""
+    capsys.readouterr()
+    assert cli_run(db, *args, role=role) == code, args
+    return str(capsys.readouterr().err)
+
+
+def cli_json(capsys: Any, db: str, *args: str) -> Any:
+    """Run a verb with --json and parse its payload."""
+    import json
+
+    return json.loads(cli_ok(capsys, db, "--json", *args))
+
+
+def table_for(repo: Repository, setup: dict[str, Any],
+              as_of: str = "2026-09-06") -> list[dict[str, Any]]:
+    """Standings table for a setup division at an explicit date."""
+    from seasonline import domain_standings
+
+    return domain_standings.standings(repo, division_id(setup), as_of=as_of)
+
+
+def offer_waitlist(repo: Repository, entry: dict[str, Any], offered_on: str,
+                   **kwargs: Any) -> dict[str, Any]:
+    """Offer a waitlist entry its place as the secretary actor."""
+    from seasonline import domain_operations
+
+    return domain_operations.offer_waitlist_place(
+        repo, int(entry["id"]), offered_on=offered_on, actor=ACTOR, at=AT,
+        **kwargs)
+
+
+def reconcile_demo(repo: Repository) -> dict[str, Any]:
+    """Repair derived totals as the secretary actor."""
+    from seasonline.reconciliation import repair_derived
+
+    return repair_derived(repo, actor=ACTOR, at=AT)

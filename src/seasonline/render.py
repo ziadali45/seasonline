@@ -23,9 +23,9 @@ def render_rows(rows: list[dict[str, Any]]) -> str:
         for column in columns}
     header = "  ".join(column.ljust(widths[column]) for column in columns)
     lines = [header, "  ".join("-" * widths[column] for column in columns)]
-    for row in rows:
+    for table_row in rows:
         lines.append(
-            "  ".join(render_value(row.get(column)).ljust(widths[column])
+            "  ".join(render_value(table_row.get(column)).ljust(widths[column])
                       for column in columns)
         )
     return "\n".join(lines)

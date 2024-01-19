@@ -1,34 +1,17 @@
-import json
 from pathlib import Path
 
 import pytest
 
 from seasonline.cli import run
+from tests.factories import cli_fails as _fails
+from tests.factories import cli_json as _json
+from tests.factories import cli_ok as _ok
+from tests.factories import cli_run as _run
 
 
 @pytest.fixture()
 def db(tmp_path: Path) -> str:
     return str(tmp_path / "cli.db")
-
-
-def _run(db: str, *args: str, role: str = "admin") -> int:
-    return run(["--db", db, "--actor", "secretary", "--role", role, *args])
-
-
-def _ok(capsys: pytest.CaptureFixture[str], db: str, *args: str,
-        role: str = "admin") -> str:
-    """Run a verb expecting exit 0; return only its stdout."""
-    capsys.readouterr()
-    assert _run(db, *args, role=role) == 0, args
-    return capsys.readouterr().out
-
-
-def _fails(capsys: pytest.CaptureFixture[str], db: str, code: int,
-           *args: str, role: str = "admin") -> str:
-    """Run a verb expecting a refusal exit; return only its stderr."""
-    capsys.readouterr()
-    assert _run(db, *args, role=role) == code, args
-    return capsys.readouterr().err
 
 
 @pytest.fixture()
@@ -39,8 +22,8 @@ def seeded(db: str) -> str:
 
 
 def test_standings_flow_on_seeded_demo( seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
-    payload = json.loads(_ok(capsys, seeded, "--json", "standings",
-                             "--division-id", "1", "--as-of", "2026-09-30"))
+    payload = _json(capsys, seeded, "standings",
+                             "--division-id", "1", "--as-of", "2026-09-30")
     rows = payload if isinstance(payload, list) else payload["rows"]
     assert rows[0]["team"] == "Eastvale Rovers"
     assert rows[0]["points"] == 3
@@ -61,7 +44,7 @@ def test_generic_entity_crud(db: str, capsys: pytest.CaptureFixture[str]) -> Non
     _ok(capsys, db, "init")
     _ok(capsys, db, "league", "add", "--name", "City League",
         "--code", "CL", "--sport", "football")
-    payload = json.loads(_ok(capsys, db, "--json", "league", "list"))
+    payload = _json(capsys, db, "league", "list")
     rows = payload if isinstance(payload, list) else payload["rows"]
     assert [row["code"] for row in rows] == ["CL"]
     assert "City League" in _ok(capsys, db, "league", "show", "1")
@@ -77,7 +60,7 @@ def test_commands_health_audit_report( seeded: str, capsys: pytest.CaptureFixtur
     commands = _ok(capsys, seeded, "commands")
     assert "booking request" in commands
     assert "standings" in commands
-    health = json.loads(_ok(capsys, seeded, "--json", "health"))
+    health = _json(capsys, seeded, "health")
     assert health["status"] == "ok"
     assert health["entities"]["team"] == 4
     audit_out = _ok(capsys, seeded, "audit", "verify")
@@ -131,9 +114,9 @@ def test_cli_money_flow(seeded: str, capsys: pytest.CaptureFixture[str]) -> None
                "--team-id", "1")
     assert "allocated" in paid
     _ok(capsys, seeded, "fees", "late", "--as-of", "2026-12-01")
-    statement = json.loads(_ok(capsys, seeded, "--json", "team", "statement",
+    statement = _json(capsys, seeded, "team", "statement",
                                "--team-id", "1", "--season-id", "1",
-                               "--as-of", "2026-12-31"))
+                               "--as-of", "2026-12-31")
     assert statement["paid_cents"] == 2500
     assert statement["balance_cents"] == statement["billed_cents"] - 2500
 
@@ -226,42 +209,120 @@ def test_metrics_serve_through_cli_run(
 def test_integrity_reconcile_verb_reports_then_repairs(
         seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
     _fails(capsys, seeded, 1, "integrity", "reconcile", role="operator")
-    report = json.loads(_ok(capsys, seeded, "--json", "integrity",
-                            "reconcile"))
+    report = _json(capsys, seeded, "integrity",
+                            "reconcile")
     assert report["drift_rows"] > 0 and report["by_entity"]["venue"] == 1
-    repaired = json.loads(_ok(capsys, seeded, "--json", "integrity",
-                              "reconcile", "--repair"))
+    repaired = _json(capsys, seeded, "integrity",
+                              "reconcile", "--repair")
     assert repaired["repaired"] == report["drift_rows"]
     assert repaired["remaining_drift"] == 0
-    final = json.loads(_ok(capsys, seeded, "--json", "integrity",
-                           "reconcile"))
+    final = _json(capsys, seeded, "integrity",
+                           "reconcile")
     assert final["drift_rows"] == 0
 
 
 def test_engine_verbs_on_demo(seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
-    projection = json.loads(_ok(capsys, seeded, "--json", "division",
+    projection = _json(capsys, seeded, "division",
                                 "projection", "--division-id", "1",
-                                "--as-of", "2026-09-30", "--top-n", "1"))
+                                "--as-of", "2026-09-30", "--top-n", "1")
     assert projection["fixtures_remaining"] == 4
     assert projection["teams"][0]["team"] == "Eastvale Rovers"
     assert projection["teams"][0]["magic_number"] == 5
-    tariff = json.loads(_ok(capsys, seeded, "--json", "case", "tariff",
+    tariff = _json(capsys, seeded, "case", "tariff",
                             "--offence", "violent-conduct",
-                            "--prior-count", "1"))
+                            "--prior-count", "1")
     assert tariff["adjusted"]["fine_cents"] == 22500
-    tie = json.loads(_ok(capsys, seeded, "--json", "bracket", "aggregate",
+    tie = _json(capsys, seeded, "bracket", "aggregate",
                          "--team-a", "Alpha", "--team-b", "Beta",
                          "--first-leg-a-goals", "1",
                          "--first-leg-b-goals", "0",
                          "--second-leg-a-goals", "1",
-                         "--second-leg-b-goals", "2"))
+                         "--second-leg-b-goals", "2")
     assert (tie["winner"], tie["decided_by"]) == ("Alpha", "away_goals")
-    plan = json.loads(_ok(capsys, seeded, "--json", "invoice",
+    plan = _json(capsys, seeded, "invoice",
                           "instalment-plan", "--invoice-id", "1",
                           "--count", "4", "--first-due", "2026-09-15",
-                          "--first-uplift", "50.00"))
+                          "--first-uplift", "50.00")
     assert plan["total_cents"] == 50000
     assert plan["instalments"][0]["amount_cents"] == 17500
     err = _fails(capsys, seeded, 2, "case", "tariff",
                  "--offence", "time-wasting")
     assert "unknown_offence" in err
+
+
+def test_season_phase_advance_archive_verbs(
+        seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
+    payload = _json(capsys, seeded, "season", "phase",
+                             "--season-id", "1", "--as-of", "2026-09-06")
+    assert payload["phase"] == "play"
+    err = _fails(capsys, seeded, 1, "season", "advance", "--season-id", "1",
+                 "--as-of", "2026-09-06", "--target", "archive")
+    assert "season_phase_skip" in err
+    err = _fails(capsys, seeded, 1, "season", "archive", "--season-id", "1",
+                 "--as-of", "2026-09-06")
+    assert "season_phase_skip" in err
+
+
+def test_calendar_plan_verb_certifies_mirror(
+        seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
+    payload = _json(capsys, seeded, "division", "calendar-plan",
+                    "--division-id", "1", "--first-round-on", "2026-10-03",
+                    "--kickoff-at", "15:00")
+    assert payload["fixtures"] == 12
+    assert payload["rounds"] == 6
+    assert payload["meetings_per_pairing"] == [2]
+    assert payload["mirror_errors"] == []
+    assert payload["conflicted_rows"] == 0
+    assert set(payload["home_counts"].values()) == {3}
+    first, mirror = payload["rows"][0], payload["rows"][6]
+    assert mirror["leg"] == 2
+    assert mirror["home_team"] == first["away_team"]
+    assert mirror["away_team"] == first["home_team"]
+
+
+def test_officials_plan_and_eligibility_verbs(
+        seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
+    payload = _json(capsys, seeded, "fixture", "officials-plan",
+                    "--fixture-id", "3")
+    referee = payload["roles"]["referee"]
+    assert referee["required_level"] == 5
+    assert [row["name"] for row in referee["candidates"]] == ["Demo Referee"]
+    assert payload["roles"]["assistant-1"]["required_level"] == 4
+    verdict = _json(capsys, seeded, "official", "eligibility",
+                    "--fixture-id", "3", "--official-id", "1",
+                    "--assignment-role", "referee")
+    assert verdict["eligible"] is True
+    assert verdict["conflicts"] == []
+
+
+def test_venue_availability_and_timeline_verbs(
+        seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
+    payload = _json(capsys, seeded, "venue", "availability",
+                    "--venue-id", "1", "--on", "2026-09-12",
+                    "--kickoff-at", "15:00")
+    assert payload["venue_id"] == 1
+    assert payload["available"] is False
+    assert payload["blockers"] == [
+        "pitch 1 hosts Southport Athletic v Eastvale Rovers at 15:00"]
+    timeline = _json(capsys, seeded, "season", "timeline",
+                     "--season-id", "1")
+    assert timeline["phase"] == "play"
+    moves = [event for event in timeline["events"]
+             if event["action"] == "transition"]
+    assert [(move["from_phase"], move["phase"]) for move in moves] == [
+        ("registration", "fixtures"), ("fixtures", "play")]
+    assert all(move["actor"] == "secretary" for move in moves)
+
+
+def test_reschedule_plan_verb_reports_audience(
+        seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
+    payload = _json(capsys, seeded, "fixture", "reschedule-plan",
+                    "--fixture-id", "3", "--scheduled-on", "2026-09-20",
+                    "--kickoff-at", "15:00")
+    assert payload["fixture_id"] == 3
+    assert payload["feasible"] is False
+    assert len(payload["blockers"]) == 2
+    assert all("rest day" in blocker for blocker in payload["blockers"])
+    assert payload["notify_team_ids"] == [1, 2, 3, 4]
+    assert payload["notify_venue_ids"] == [1]
+    assert [row["fixture_id"] for row in payload["affected"]] == [5, 6]
