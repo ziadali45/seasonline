@@ -4,6 +4,48 @@ All notable changes to Seasonline are recorded here. Versions follow
 semantic versioning; the version in `pyproject.toml` and
 `seasonline.__version__` move together with release tags.
 
+## 0.3.0 — 2026-12-26
+
+Season lifecycle, fixture-generation and portability depth (327
+commands; catalogue otherwise unchanged at 35 entities, 23 reports,
+20 checks).
+
+- Guarded season phases — setup, registration, fixtures, play,
+  playoffs, awards, complete, archive — with `season phase`,
+  `season advance`, `season archive` and `season timeline` verbs,
+  blocker lists as stable `code:count` rows, audited moves, and
+  phase-gated scheduling, bracket seeding and result recording.
+- Mirrored round-robin second legs with venue swap and a
+  `division calendar-plan` preview certifying pairings and home
+  balance; venue blackouts and opening hours in fixture conflicts
+  with a `venue availability` verb.
+- Rest-hour and double-header rules, official grade floors per role
+  and division tier with affiliation and daily-cap checks
+  (`official eligibility`), and `fixture reschedule-plan` cascade
+  previews whose checks the real reschedule enforces, including
+  appointed officials.
+- Bundle judgement without importing: `bundle validate`, `bundle
+  plan`, `bundle manifest`, `bundle page`, `bundle dry-run` (real
+  import rolled back) and `bundle compare`, with partial-import
+  classification, retry sets and a retry-bundle extraction view;
+  import readiness composes the legs into one verdict.
+- Backup evidence: `backup-verify` judges a backup read-only by
+  independent legs, `backup-restore-proof` shows restore gain/loss
+  and audit ancestry, and library views compare backups and judge
+  restore readiness with named blockers.
+- Audit evidence: `audit trail` analytics, `audit segment` link
+  verification, `audit entity` status-continuity history, plus
+  actor-activity and chain-head library views over the one digest
+  recipe shared by writing and verifying.
+- Integrity proofs: `integrity proof` fingerprints each check query
+  and groups verdicts by table; `integrity repair-proof` previews
+  grouped derived-total repair writes, optionally per entity.
+- Season archives: `season export` writes one season's subtree as an
+  import-compatible bundle scoped by closure over the declared
+  reference graph, and `season verify-bundle` proves completeness
+  against the live season; archive summary/readiness views judge
+  the scope claim and compose the handover verdict.
+
 ## 0.2.0 — 2026-12-26
 
 Depth over the foundation catalogue (35 entities, 23 reports, 20 checks,

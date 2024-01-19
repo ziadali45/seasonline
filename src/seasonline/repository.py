@@ -15,9 +15,10 @@ import sqlite3
 from collections.abc import Callable, Sequence
 from typing import Any, ParamSpec, TypeVar
 
-from seasonline.errors import InputError, RefusalError, require_reason
+from seasonline.errors import InputError, RefusalError, require_reason, require_status
 from seasonline.specs import Entity
 from seasonline.specs import entity as lookup
+from seasonline.sql_shapes import ClauseBuilder
 from seasonline.store import Row, Store
 from seasonline.timeutil import parse_date
 from seasonline.validation import validate_payload, validate_status
@@ -68,23 +69,58 @@ class Repository:
 
     # -- reads ----------------------------------------------------------
     def get(self, entity_name: str, row_id: int) -> Row:
-        spec = lookup(entity_name)
-        row = self.store.query_one(f'SELECT * FROM "{spec.table}" WHERE id = ?', (row_id,))
+        row = self.find(entity_name, row_id)
         if row is None:
             raise RefusalError("not_found", f"{entity_name} {row_id} does not exist")
         return row
 
+    def fixture_and_division(self, fixture_id: int) -> tuple[Row, Row]:
+        """Fixture plus its division: the pair scheduling rules reason over."""
+        fixture = self.get("fixture", fixture_id)
+        return fixture, self.get("division", int(fixture["division_id"]))
+
+    def fixture_season(self, fixture_id: int) -> Row:
+        """The season a fixture belongs to, via its division."""
+        _fixture, division = self.fixture_and_division(fixture_id)
+        return self.get("season", int(division["season_id"]))
+
+    def division_and_season(self, division_id: int) -> tuple[Row, Row]:
+        """Division plus its season: scoring, windows and age bands live
+        on those two rows, so views fetch the pair in one spelling."""
+        division = self.get("division", division_id)
+        return division, self.get("season", int(division["season_id"]))
+
+    def team_context(self, team_id: int) -> tuple[Row, Row, Row]:
+        """Team, its division and that division's season, in that order."""
+        team = self.get("team", team_id)
+        division, season = self.division_and_season(int(team["division_id"]))
+        return team, division, season
+
+    def row_in_status(self, entity_name: str, row_id: int,
+                      allowed: tuple[str, ...], code: str) -> Row:
+        """Fetch a row and refuse unless its status allows the verb."""
+        row = self.get(entity_name, row_id)
+        require_status(row, allowed, code, entity_name)
+        return row
+
+    def fixture_in_status(self, fixture_id: int, allowed: tuple[str, ...],
+                          code: str) -> Row:
+        """Fetch a fixture and refuse unless its status allows the verb."""
+        fixture = self.get("fixture", fixture_id)
+        require_status(fixture, allowed, code, "fixture")
+        return fixture
+
     def find(self, entity_name: str, row_id: int) -> Row | None:
-        spec = lookup(entity_name)
-        return self.store.query_one(f'SELECT * FROM "{spec.table}" WHERE id = ?', (row_id,))
+        table = lookup(entity_name).table
+        return self.store.query_one(f'SELECT * FROM "{table}" WHERE id = ?', (row_id,))
 
     def get_many(self, entity_name: str, row_ids: Sequence[int]) -> dict[int, Row]:
         """Batch fetch by id in one query (json_each IN-list, no N+1)."""
-        spec = lookup(entity_name)
         if not row_ids:
             return {}
         rows = self.store.query(
-            f'SELECT * FROM "{spec.table}" WHERE id IN (SELECT value FROM json_each(?))',
+            f'SELECT * FROM "{lookup(entity_name).table}"'
+            " WHERE id IN (SELECT value FROM json_each(?))",
             (json_ids(row_ids),),
         )
         return {int(row["id"]): row for row in rows}
@@ -98,38 +134,32 @@ class Repository:
         order_by: str = "id",
         limit: int | None = None, ) -> list[Row]:
         spec = lookup(entity_name)
-        clauses: list[str] = []
-        params: list[object] = []
+        listing = ClauseBuilder()
         if status is not None:
             validate_status(spec, status)
-            clauses.append("status = ?")
-            params.append(status)
+        listing.add_if(status is not None, "status = ?", status)
         for name, value in (filters or {}).items():
             column, op = _filter_column(spec, name)
-            clauses.append(f'"{column}" {_FILTER_OPS[op]} ?')
-            params.append(value)
+            listing.add(f'"{column}" {_FILTER_OPS[op]} ?', value)
         order = _order_column(spec, order_by)
-        sql = f'SELECT * FROM "{spec.table}"'
-        if clauses:
-            sql += " WHERE " + " AND ".join(clauses)
+        sql = f'SELECT * FROM "{spec.table}"' + listing.where_sql
         sql += f' ORDER BY "{order}"'
+        bound = listing.bound
         if limit is not None:
             if limit <= 0:
                 raise InputError("limit_positive", "limit must be positive")
             sql += " LIMIT ?"
-            params.append(limit)
-        return self.store.query(sql, params)
+            bound = (*bound, limit)
+        return self.store.query(sql, bound)
 
     def count(self, entity_name: str, *, status: str | None = None) -> int:
         spec = lookup(entity_name)
-        if status is None:
-            value = self.store.scalar_int(f'SELECT COUNT(*) FROM "{spec.table}"')
-        else:
+        if status is not None:
             validate_status(spec, status)
-            value = self.store.scalar_int(
-                f'SELECT COUNT(*) FROM "{spec.table}" WHERE status = ?', (status,)
-            )
-        return value
+        clause = " WHERE status = ?" if status is not None else ""
+        return self.store.scalar_int(
+            f'SELECT COUNT(*) FROM "{spec.table}"{clause}',
+            (status,) if status is not None else ())
 
     # -- writes ---------------------------------------------------------
     def create(

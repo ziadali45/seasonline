@@ -5,10 +5,10 @@ from tests.factories import ACTOR, AT, refused
 
 
 def test_seeded_demo_is_clean(repo: Repository, demo: dict) -> None:
-    summary = domain_integrity.check_summary(repo)
-    assert summary["checks"] == 20
-    assert summary["failing"] == 0
-    assert summary["violations"] == 0
+    check_summary_row = domain_integrity.check_summary(repo)
+    assert check_summary_row["checks"] == 20
+    assert check_summary_row["failing"] == 0
+    assert check_summary_row["violations"] == 0
 
 
 def test_seed_refuses_second_run(repo: Repository, demo: dict) -> None:
@@ -39,8 +39,8 @@ def test_planted_self_play_detected(repo: Repository, setup: dict, fixture: dict
     rows = {row["check"]: row["violations"]
             for row in domain_integrity.run_checks(repo)}
     assert rows["fixture-self-play"] == 1
-    summary = domain_integrity.check_summary(repo)
-    assert "fixture-self-play" in summary["failing_checks"]
+    drift_check_summary = domain_integrity.check_summary(repo)
+    assert "fixture-self-play" in drift_check_summary["failing_checks"]
 
 
 def test_planted_invoice_drift_detected(repo: Repository, demo: dict) -> None:

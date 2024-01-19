@@ -13,6 +13,9 @@ from collections.abc import Iterable, Mapping, Sequence
 from typing import NamedTuple
 
 from seasonline.errors import InputError
+from seasonline.errors import is_blank as _blank
+from seasonline.errors import is_int_at_least as _int_at_least
+from seasonline.errors import refuse_input_if as _fail
 
 Row = Mapping[str, object]
 Problems = tuple["RowProblem", ...]
@@ -43,13 +46,6 @@ class ImportClassification(NamedTuple):
     partial: bool
 
 
-def _fail(condition: bool, code: str, message: str) -> None:
-    if condition:
-        raise InputError(code, message)
-def _blank(value: object) -> bool:
-    return not isinstance(value, str) or not value.strip()
-def _int_at_least(value: object, minimum: int) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool) and value >= minimum
 
 def check_bundle_compatibility(bundle_version: object, *, current_version: int,
                                oldest_supported: int) -> Compatibility:
@@ -82,24 +78,28 @@ def validate_rows(entity: str, rows: Sequence[object], fields: Sequence[FieldSpe
     unknown = sorted({spec.kind for spec in fields} - {"str", "int", "bool", "number"})
     _fail(bool(unknown), "field_kind_unknown", f"{entity} kinds {unknown}")
     problems: list[RowProblem] = []
-    for index, row in enumerate(rows):
+    for index, candidate_row in enumerate(rows):
         def add(field: str, code: str, message: str, at: int = index) -> None:
             problems.append(RowProblem(entity, at, field, code, message))
-        if not isinstance(row, Mapping):
+        if not isinstance(candidate_row, Mapping):
             add("", "row_not_object", f"{entity}[{index}] not an object")
-            continue
-        for spec in fields:
-            value = row.get(spec.name)
-            if value is None:
-                if spec.required:
-                    add(spec.name, "missing_required", f"{entity}[{index}].{spec.name} required")
-                continue
-            if not _matches(spec.kind, value):
-                add(spec.name, "wrong_type", f"{entity}[{index}].{spec.name} not {spec.kind}")
-            elif spec.kind == "str" and _blank(value):
-                add(spec.name, "blank_value", f"{entity}[{index}].{spec.name} blank")
-        for key in (sorted(set(row) - set(names), key=repr) if not allow_unknown else []):
-            add(str(key), "unknown_field", f"{entity}[{index}] undeclared {key!r}")
+        if isinstance(candidate_row, Mapping):
+            for spec in fields:
+                value = candidate_row.get(spec.name)
+                if value is None and spec.required:
+                    add(spec.name, "missing_required",
+                        f"{entity}[{index}].{spec.name} required")
+                if value is not None and not _matches(spec.kind, value):
+                    add(spec.name, "wrong_type",
+                        f"{entity}[{index}].{spec.name} not {spec.kind}")
+                if value is not None and _matches(spec.kind, value) \
+                        and spec.kind == "str" and _blank(value):
+                    add(spec.name, "blank_value",
+                        f"{entity}[{index}].{spec.name} blank")
+            for key in (sorted(set(candidate_row) - set(names), key=repr)
+                        if not allow_unknown else []):
+                add(str(key), "unknown_field",
+                    f"{entity}[{index}] undeclared {key!r}")
     return tuple(problems)
 
 def validate_bundle(tables: Mapping[str, Sequence[object]],
@@ -125,8 +125,8 @@ def duplicate_natural_keys(entity: str, rows: Sequence[Row], key_fields: Sequenc
         except TypeError:
             raise InputError("natural_key_existing_unhashable", f"{entity} {key!r}") from None
     groups: dict[tuple[tuple[str, object], ...], tuple[tuple[object, ...], list[int]]] = {}
-    for index, row in enumerate(rows):
-        key = tuple(row.get(field) for field in key_fields)
+    for index, keyed_row in enumerate(rows):
+        key = tuple(keyed_row.get(field) for field in key_fields)
         _fail(any(part is None for part in key), "natural_key_missing", f"{entity}[{index}]")
         _fail(any(isinstance(p, str) and _blank(p) for p in key), "natural_key_blank", f"[{index}]")
         try:
@@ -185,15 +185,14 @@ def rewrite_references(row: Row, references: Mapping[str, str],
         target = references[field]
         _fail(_blank(target), "reference_entity_blank", f"reference {field} blank entity")
         value = rewritten.get(field)
-        if value is None:
-            continue
-        _fail(not _int_at_least(value, -2**31), "reference_type", f"{field} id {value!r}")
-        old_id = value if type(value) is int else 0
-        mapped = remap.get(target, {}).get(old_id)
-        _fail(mapped is None and on_missing == "refuse", "reference_unmapped",
+        if value is not None:
+            _fail(not _int_at_least(value, -2**31), "reference_type", f"{field} id {value!r}")
+            old_id = value if type(value) is int else 0
+            mapped = remap.get(target, {}).get(old_id)
+            _fail(mapped is None and on_missing == "refuse", "reference_unmapped",
               f"{field}={old_id} not in {target}")
-        if mapped is not None:
-            rewritten[field] = mapped
+            if mapped is not None:
+                rewritten[field] = mapped
     return rewritten
 
 def classify_outcomes(entries: Sequence[Row]) -> ImportClassification:
@@ -217,7 +216,7 @@ def classify_outcomes(entries: Sequence[Row]) -> ImportClassification:
         _fail(state != "applied" and not text, "outcome_reason_required", f"{name}[{at}]")
         if state == "applied":
             applied.append((name, at))
-        else:
+        if state != "applied":
             (skipped if state == "skipped" else failed).append((name, at, text))
     return ImportClassification(tuple(sorted(applied)), tuple(sorted(skipped)),
                                 tuple(sorted(failed)), not skipped and not failed,

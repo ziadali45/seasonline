@@ -16,6 +16,8 @@ from itertools import groupby
 from typing import NamedTuple
 
 from seasonline.errors import InputError
+from seasonline.errors import is_int_at_least as _positive
+from seasonline.errors import refuse_input_if as _refuse
 
 _FIELDS = ("id", "at", "actor", "action", "entity", "entity_id", "detail", "prev_hash", "hash")
 _UNDO_ACTIONS = frozenset({"void", "cancel", "reverse", "voided", "cancelled", "reversed"})
@@ -69,11 +71,6 @@ class ChainReport(NamedTuple):
     gaps: tuple[ChainGap, ...]
     duplicate_hashes: tuple[tuple[str, tuple[int, ...]], ...]
     head_hash: str | None
-def _refuse(bad: bool, code: str, detail: str) -> None:
-    if bad:
-        raise InputError(code, detail)
-def _positive(value: object, minimum: int = 1) -> bool:
-    return type(value) is int and value >= minimum
 def _text(value: object, code: str, label: str) -> str:
     _refuse(not isinstance(value, str) or not value.strip(), code, f"{label} {value!r}")
     return value.strip() if isinstance(value, str) else ""
@@ -103,13 +100,15 @@ def _coerce(row: object) -> AuditRow:
         missing = [field for field in _FIELDS if field not in row]
         _refuse(bool(missing), "audit_field_missing", f"missing {missing}")
         values = tuple(row[field] for field in _FIELDS)
-    elif isinstance(row, tuple) and len(row) == len(_FIELDS):
+    if isinstance(row, tuple) and len(row) == len(_FIELDS):
         values = row
-    else:
+    if not isinstance(row, (Mapping, tuple)) or (
+            isinstance(row, tuple) and len(row) != len(_FIELDS)):
         raise InputError("audit_row_shape", f"not a mapping or 9-tuple: {row!r}")
     row_id, at, actor, action, entity, target, detail, prev, digest = values
-    _refuse(not _positive(row_id), "audit_id_invalid", f"id {row_id!r}")
-    _refuse(target is not None and not _positive(target), "audit_entity_id_invalid", f"{target!r}")
+    _refuse(not _positive(row_id, 1), "audit_id_invalid", f"id {row_id!r}")
+    _refuse(target is not None and not _positive(target, 1),
+            "audit_entity_id_invalid", f"{target!r}")
     _refuse(not isinstance(prev, str) or not prev.strip(), "audit_prev_hash_invalid", f"{prev!r}")
     _refuse(not isinstance(digest, str) or not digest.strip(), "audit_hash_invalid", f"{digest!r}")
     return AuditRow(row_id if type(row_id) is int else 0, _moment(at),
@@ -136,10 +135,8 @@ def reversal_patterns(rows: Sequence[object], *, window_minutes: int) -> tuple[R
     span = timedelta(minutes=window_minutes)
     pending: dict[tuple[str, int, str], list[AuditRow]] = {}
     found: list[Reversal] = []
-    for row in _rows(rows):
-        if row.entity_id is None:
-            continue
-        key = (row.entity, row.entity_id, row.actor)
+    for row in [item for item in _rows(rows) if item.entity_id is not None]:
+        key = (row.entity, int(row.entity_id or 0), row.actor)
         to = row.detail.get("to")
         undoing = row.action in _UNDO_ACTIONS or (row.action == "transition" and to in _UNDO_STATES)
         if row.action == "create":
@@ -151,7 +148,7 @@ def reversal_patterns(rows: Sequence[object], *, window_minutes: int) -> tuple[R
             if queue:
                 created = queue.pop(0)
                 kind = row.action if row.action in _UNDO_ACTIONS else str(to)
-                found.append(Reversal(row.entity, row.entity_id, row.actor, created.row_id,
+                found.append(Reversal(row.entity, key[1], row.actor, created.row_id,
                     row.row_id, kind, int((row.at - created.at).total_seconds())))
     return tuple(found)
 
@@ -172,8 +169,9 @@ def off_hours(rows: Sequence[object], *, day_start: time, day_end: time,
 
 def velocity_bursts(rows: Sequence[object], *, threshold: int,
                     window_minutes: int = 60) -> tuple[Burst, ...]:
-    _refuse(not _positive(threshold), "velocity_threshold_invalid", f"threshold {threshold!r}")
-    _refuse(not _positive(window_minutes), "velocity_window_invalid", f"window {window_minutes!r}")
+    _refuse(not _positive(threshold, 1), "velocity_threshold_invalid", f"threshold {threshold!r}")
+    _refuse(not _positive(window_minutes, 1), "velocity_window_invalid",
+            f"window {window_minutes!r}")
     window = timedelta(minutes=window_minutes)
     ordered = sorted(_rows(rows), key=lambda r: (r.actor, r.at, r.row_id))
     bursts: list[Burst] = []
@@ -193,7 +191,7 @@ def velocity_bursts(rows: Sequence[object], *, threshold: int,
 def entity_history(rows: Sequence[object], entity: str,
                    entity_id: int) -> tuple[HistoryEntry, ...]:
     entity = _text(entity, "history_entity_blank", "entity")
-    _refuse(not _positive(entity_id), "history_entity_id_invalid", f"entity_id {entity_id!r}")
+    _refuse(not _positive(entity_id, 1), "history_entity_id_invalid", f"entity_id {entity_id!r}")
     entries: list[HistoryEntry] = []
     current: str | None = None
     mine = (r for r in _rows(rows) if r.entity == entity and r.entity_id == entity_id)

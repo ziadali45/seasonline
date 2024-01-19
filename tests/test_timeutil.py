@@ -10,6 +10,7 @@ from seasonline.timeutil import (
     overlaps,
     parse_date,
     parse_time,
+    time_of,
 )
 from tests.factories import refused
 
@@ -69,3 +70,17 @@ def test_days_between_signed() -> None:
     assert days_between(date(2026, 9, 1), date(2026, 9, 30)) == 29
     assert days_between(date(2026, 9, 30), date(2026, 9, 1)) == -29
     assert days_between(date(2026, 9, 1), date(2026, 9, 1)) == 0
+
+
+@pytest.mark.parametrize(("minutes", "expected"), [
+    (0, "00:00"), (65, "01:05"), (900, "15:00"), (1439, "23:59"),
+    (1440, "24:00"),
+])
+def test_time_of_formats_minutes(minutes: int, expected: str) -> None:
+    assert time_of(minutes) == expected
+
+
+@pytest.mark.parametrize("minutes", [-1, 1441, 10000])
+def test_time_of_refuses_past_midnight(minutes: int) -> None:
+    with refused("time_range", InputError):
+        time_of(minutes)

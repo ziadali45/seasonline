@@ -21,24 +21,98 @@ seasonline --db league.db --actor secretary division add \
 For a worked example instead: `seed-demo` (admin) builds a four-team league
 with played fixtures and issued fee invoices.
 
+## Season phases
+
+A season is always in one phase: setup, registration, fixtures, play,
+playoffs, awards, complete, archive. Stored statuses keep their older
+names (`draft` is setup, `active` is play, `archived` is archive); the
+phase vocabulary is the operator-facing one.
+
+```sh
+seasonline --db league.db --actor secretary season phase \
+  --season-id 1 --as-of 2026-08-01
+seasonline --db league.db --actor secretary --role supervisor season advance \
+  --season-id 1 --as-of 2026-08-01
+seasonline --db league.db --actor secretary season timeline --season-id 1
+```
+
+`season phase` lists each reachable target with its blockers as stable
+`code:count` rows — divisions short of two active teams, pending
+registrations, divisions without fixtures, fixtures without a venue,
+unsettled fixtures, open brackets, undecided awards. `season advance`
+moves one phase when the guard passes; naming a non-adjacent `--target`
+refuses as a skip or regression. A season without playoffs may go from
+play straight to awards. `season archive` works from complete, or early
+from setup/registration for a season that never ran, and refuses while
+discipline cases are open, invoice balances are unsettled, suspensions
+are active, registrations are pending or fixtures are unplayed. Every
+move writes an audit row naming the actor, the as-of date and any
+`--reason`; `season timeline` replays those rows in order.
+
+Fixture creation is gated to the fixtures, play and playoffs phases, so
+a calendar cannot be built while registration is still open, and
+bracket seeding is gated to play and playoffs.
+
 ## Registrations and eligibility
 
 `player register` checks the registration window, division age band on the
 season start date, roster maximum, double registration and active
 suspensions, and refuses listing every blocker. `registration decide`
 approves or rejects; youth divisions require recorded consent.
-`player eligibility` reports blockers without writing. Medical clearances
-are recorded with `clearance record`; `clearance missing` lists approved
-players without covering clearance at a date.
+`player eligibility` reports blockers without writing, each with a stable
+code beside the message. Boundary questions have exact answers:
+`player age-band --player-id N --team-id N` judges age on the season start
+(turning the minimum that day is in band; turning maximum-plus-one that
+day is too old) and prints the turning and last-in-band dates.
+`season registration-window --season-id N --on D --grace-days G
+--base-fee C` reports before/open/grace/closed with the stepped
+25/50/100 percent grace surcharge; a closed window quotes no fee.
+`team squad-readiness --team-id N --as-of D --squad-size S` counts approved
+and available (not suspended that day) players against roster minimum,
+maximum and the matchday squad size, with coded shortfalls; a squad
+with no available goalkeeper is never ready, and the view says whether
+promoting pending registrations alone would fill the squad gap.
+`player transfer-check` applies the destination season's window, the
+one-transfer and clearance-certificate rules, and reports cup-tied
+separately: appearances for another team that season lock cup selection
+without blocking the league move. `registration audit --division-id N
+--on D` batch re-checks every pending/approved registration in four
+queries, catching drift such as a tightened age band, duplicate shirts
+or missing youth consent, with a per-team roll-up of checked, clean
+and flagged registrations beside the division-wide code counts. Waitlist promotion is first-come by joined
+date: `division waitlist-order` shows the queue and places free, and
+`waitlist offer` refuses to skip the head of it
+(`waitlist_out_of_order`). Medical clearances are recorded with
+`clearance record`; `clearance missing` lists approved players without
+covering clearance at a date.
 
 ## Fixtures
 
 `division round-robin` generates a circle-method calendar in one
 transaction: any venue/team/rest-day conflict rolls the whole generation
-back. `fixture schedule` places one fixture with the same conflict checks;
-`fixture postpone`, `fixture reschedule` and `fixture cancel` move it.
+back. With `--mirror-venues` the second leg mirrors the first — home and
+away swap and the return fixture sits at the other side's home venue,
+pitches numbered per venue within each round. Preview first with
+`division calendar-plan`, which reports pairing counts, home balance and
+mirror errors without writing.
+
+`fixture schedule` places one fixture with the full conflict checks:
+season phase, venue status and opening hours, pitch existence,
+confirmed-booking blackouts on that pitch, venue and team overlaps,
+division rest days, and — with `--min-rest-hours` — whole hours of rest
+between a side's fixtures. A second fixture for a side on the same day
+is a double-header and refuses unless `--allow-double-header` is given.
+`fixture conflicts` lists the same blockers before you commit, and
+`venue availability --venue-id N --on D --kickoff-at T` answers for one
+pitch window. `fixture postpone`, `fixture reschedule` and
+`fixture cancel` move fixtures; `fixture reschedule-plan` previews a
+move with blockers, downstream fixtures sharing a team, official or
+venue day, and the teams, officials and venues to notify. The real
+reschedule rechecks appointed officials against the new slot, including
+the daily cap, so a move cannot silently double-book an official.
 Venue pitch reservations use `booking request` / `booking confirm`;
-confirmation re-checks against fixtures and confirmed bookings.
+confirmation re-checks against fixtures and confirmed bookings, and a
+confirmed booking blackouts its pitch for fixture scheduling.
 
 Before matchday, `fixture readiness` lists hard blockers (venue, confirmed
 referee, roster minimums, suspensions) and `fixture confirm` refuses until
@@ -47,7 +121,7 @@ the list is empty. The same report carries a wider checklist score out of
 communications, with severity-ordered scored blockers and minutes to
 kickoff; the score is advisory and never widens or narrows the hard gate.
 Assessing after kickoff returns a null score with the reason, not a
-clamped one. Officials are assigned with `assignment assign` —
+clamped one. Officials are assigned with `official assign` —
 affiliation, qualification level, role-taken and double-booking conflicts
 refuse — then `assignment respond` and `assignment complete` (fee plus
 travel at 45 cents/km).
@@ -55,29 +129,159 @@ travel at 45 cents/km).
 ## Results and standings
 
 `result record` writes the score, derives the fixture score and marks it
-played in one transaction. `event record` requires the player to hold an
+played in one transaction. `match-event record` requires the player to hold an
 approved registration with that team. `standings --division-id N --as-of D`
 computes the table live: points, head-to-head points, head-to-head
 difference, overall difference, scores for, disciplinary points, name.
-Points deductions from decided discipline cases apply automatically.
-`result void` returns the fixture to scheduled for replay; `fixture
-forfeit` applies the season's configured forfeit score.
+Points deductions from decided discipline cases apply automatically;
+an appealed deduction is suspended from the table until the appeal
+resolves. `result void` returns the fixture to scheduled for replay;
+`fixture forfeit` applies the season's configured forfeit score.
+`division tied-groups --division-id N --as-of D` exposes every
+points-tied group's head-to-head mini-table (fixtures against teams
+outside the group never count) with the first tiebreak key separating
+each adjacent pair. `team form-splits --team-id N --as-of D --window W`
+splits form home/away/last-W with clean sheets, failed-to-score counts
+and current/longest winning, unbeaten and winless streaks.
+`division projection` adds best/worst attainable final positions to the
+points ranges and certainty verdicts; certainty is conservative, so a
+locked position holds under every completion. Its summary roll-up
+counts clinched, eliminated, still-alive and position-locked teams
+and names the title-race state (`open`, `sealed`, `leader_only` or
+`complete`) so the race can be read without recounting team rows. `division table-audit`
+reconciles applied deductions with the table and proves the points
+arithmetic end to end (gross points from counted results, disputed
+ones included and void ones excluded, minus applied deductions equals
+the net points standing in the table), checks forfeit scores
+against the season configuration in either orientation (mismatches are
+flagged, never reinterpreted) and lists void results excluded.
+`result impact --result-id N --as-of D` previews a correction
+(`--home-score`/`--away-score`) or `--void` with before/after positions
+and points, writing nothing.
 
-Playoffs: `bracket create`, `bracket seed` from live standings (standard
-fold), `bracket winner` advances winners to a champion.
+Playoffs: `bracket create --seeds N` accepts any field of 2–64 entrants
+(the bracket sizes up to the next power of two), `bracket seed` folds the
+live standings in standard order and gives the highest seeds byes when
+the field is short — bye slots are decided at seeding and their winners
+advanced at once — and `bracket winner` advances winners to a champion.
+`--legs 2 --away-goals` records the tie format on the bracket, and
+`bracket tie --slot-id N --first-home-goals H --first-away-goals A`
+(with `--second-*`, `--extra-time-*` and `--penalties-*` scores named
+by slot side, not venue) decides the slot through that ladder; a level
+tie refuses as `tie_undecided` naming the next step and writes nothing.
+`bracket schedule --slot-id N --scheduled-on D --kickoff-at T` books the
+slot through the ordinary fixture conflict checks (venue pitch, team
+overlap, rest days, season phase), optionally assigns `--official-id`
+in the same transaction, and for two-legged brackets requires
+`--return-on`/`--return-kickoff-at` for the swapped return fixture.
+`bracket create --third-place` (fields of four or more) adds a
+consolation slot: each semi-final loser drops into it as the semi is
+decided, and deciding it records third place without completing the
+bracket — only the final crowns the champion.
+`bracket eligibility --bracket-id N --lock-on D` freezes playoff squads
+at the lock date: approved registrations in place by then are eligible,
+players registered after it are `locked_out`, pending registrations
+never count, and teams below the division roster minimum are named.
+`bracket award --bracket-id N --awarded-on D` records the final's
+winner as a decided team award; it refuses while the bracket is open
+or before the season reaches the playoffs phase, and the
+playoffs-to-awards advance still refuses while any bracket is open.
+Worked example (verified in `tests/test_worked_examples.py`): a
+three-seed two-legged bracket gives seed 1 a bye; the live semi-final
+finishing 2-1 then 0-1 is decided on away goals at 2-2 aggregate, the
+final crowns the champion, and `bracket award` records it once the
+season advances to playoffs. `bracket summary --bracket-id N` lists
+entrants, teams still alive,
+eliminated teams, pending ties with their fixtures, per-round tallies
+and the champion and third-place winners once decided.
 
 ## Discipline
 
 `case report`, `case charge`, `case decide` (default ban by offence, fine,
 points deduction), `appeal lodge`, `appeal decide` — an upheld appeal lifts
 suspensions, waives fines and zeroes the deduction. `suspension refresh`
-marks bans served by played fixtures.
+marks bans served by played fixtures only: postponed or scheduled fixtures
+never decrement a ban, and a ban arising from a case tied to a fixture
+serves only in that fixture's division, while a case with no fixture
+counts in every competition. `player suspension-scope --player-id N
+--on D` shows that scope per active ban with served and upcoming fixtures
+and the remaining count, projects the completion date from scheduled
+counting fixtures in scope (or reports it unknown when the calendar
+holds too few), and flags a stored served counter that has drifted
+from the recomputed count.
+
+`case sanction-preview --case-id N --plea-stage at_charge|before_hearing|at_hearing|after_evidence`
+prices the offence tariff, escalates it for prior decided cases against
+the same player (else team), then applies the plea discount; offences
+with no published tariff (`other`, `second-yellow`,
+`denying-goal-chance`) return `tariff_available: false` and the domain
+default ban instead of an invented fine. It writes nothing: `case decide`
+still records the imposed sanction. `player card-accumulation
+--player-id N --season-id N` previews yellow-card bans (one match per
+threshold, default five); `--apply --on D` creates the decided case and
+active suspension, and applying again for the same cards creates
+nothing, because issued accumulation bans subtract from those earned.
+Red-card bans are reported, never re-applied.
+
+`case hearing-board --on D --min-notice-days N` lists case and appeal
+hearings that day, flagging notice shorter than the minimum from the
+reported date and subjects double-booked across hearings; `case charge`
+refuses `hearing_conflict` when the same player or team already has a
+hearing that day. `case appeal-window --case-id N --decided-on D
+--as-of D` counts the appeal deadline in working days after the decision
+(decision day excluded, weekends skipped, deadline day inclusive) and
+lists the suspensions, fines and deduction an upheld appeal would lift,
+with ``if_upheld``/``if_rejected`` outcome summaries in the same units;
+pass the same `--decided-on` to `appeal lodge` and a late lodge refuses
+`appeal_late` instead of being silently accepted.
 
 ## Money
 
 Fee schedules (`fee-schedule add`) generate invoices per team
 (`fees generate`) or per approved player (`fees generate-players`),
-idempotently, split into exact instalments. `payment record` allocates
+idempotently, split into exact instalments. A mid-season joiner is
+charged with `fees prorate --fee-schedule-id N --issued-on D
+--joined-on D --team-id N` (or `--player-id`): the fee splits between
+elapsed and remaining season days by largest remainder, so prorated
+due plus elapsed share equals the schedule amount to the cent, and
+joining after the season end refuses. Withdrawal refunds use
+`invoice refund --invoice-id N --withdrawn-on D --refund-deadline-on D
+--admin-fee-cents C`: after the deadline it refuses; otherwise the
+unused fraction of cash paid is refunded (admin fee deducted, never
+clamped) and the unused fraction of the open balance is credited, so
+only the elapsed share remains owed. `fees escalation --as-of D`
+stages every open balance current, reminder (1-7 days overdue),
+warning (8-30), final-notice (31-60) or suspension-referral (61+),
+with the next stage date and late-fee tier for each invoice.
+`fees late-tiered --as-of D` charges that tier (warning 2.5%,
+final-notice 5%, suspension-referral 10%) on the principal balance
+only, marked per stage and month so a rerun adds nothing.
+`invoice plan-status --invoice-id N --count C --first-due D --as-of D`
+allocates paid plus credited oldest-first across the exact instalment
+split, naming missed instalments and the catch-up amount; the plan is
+complete only when every instalment is covered.
+`invoice plan-reschedule` with the same arguments respreads the
+remaining balance (missed catch-up included, named separately) into a
+fresh exact plan from a first due date not before `as_of`; a settled
+invoice refuses. `payment waterfall --amount C --team-id N`
+previews allocation across open invoices: late-fee components first,
+then principal oldest-first, with any overpayment left unallocated.
+`fees rollup --season-id N --as-of D` totals billed, paid, credited,
+balance and overdue for team invoices and player invoices separately,
+rolls player invoices up to their approved team, and keeps players
+with no approved registration in an unassigned bucket.
+`season fees --season-id N --as-of D` is the closeout view: open and
+overdue invoices, drafts, written-off totals, unallocated payments
+and the blocker list behind the lifecycle archive gate, which
+refuses while `unsettled_fees_cents` is non-zero. `fees ageing
+--as-of D` buckets open balances current, 1-30, 31-60, 61-90 and
+over-90 days beside the escalation stage totals, optionally filtered
+by team or season. Worked example: joining on 2027-01-01 under a
+10001-cent schedule for the 2026-09-05 to 2027-05-29 season charges
+5581 cents (4420 elapsed); withdrawing that day from a 10001-cent
+invoice with 6000 paid and a 100-cent admin fee refunds 3238 cents
+cash and credits 2226 cents of the open balance.
+`payment record` allocates
 FIFO across open invoices or to a named invoice; overpayment stays
 unallocated, never clamped. `payment reverse`, `credit-note issue`,
 `invoice void` (refused with payments), `fees late` (monthly, idempotent)
@@ -87,12 +291,164 @@ amounts parse as exact decimals and fractional cents refuse.
 ## Reports, integrity, portability
 
 `report list` / `report run --name ...` run the declared report catalogue
-with explicit parameters. `integrity check` runs the drift checks and
-reports violations without auto-repair. `export` / `import` move a JSON
-bundle (per-row savepoints; partial import exits 1). `backup` writes a
-verified 0600 copy; `restore` refuses a backup whose audit chain does not
-verify. `audit verify` checks the chain in place. `health` reports store
-state; `metrics serve` exposes `/healthz` and `/metrics` on localhost.
+with explicit parameters. `health` reports store state; `metrics serve`
+exposes `/healthz` and `/metrics` on localhost. The rest of this section
+is the evidence tooling: bundles, backups, the audit log and integrity
+proofs. Roles are asserted, not authenticated (see SECURITY.md):
+bundle, backup and season-archive verbs need `--role supervisor`,
+`restore` needs `--role admin`, and audit/integrity reads run as
+operator. Exit code 0 means the question was answered cleanly, 1 a
+negative or partial verdict, 2 unusable input; a partial result is
+never dressed as success.
+
+### Bundles: validate, plan, manifest, page, dry-run, compare
+
+`export --path bundle.json` writes every spec table as one JSON bundle
+(mode 0600, audit log excluded: it is evidence, not portable state)
+and reports a SHA-256 digest over the canonical encoding, so two
+exports with the same digest carry the same state whatever their file
+formatting. Before importing somebody else's bundle, judge it:
+
+```sh
+seasonline --role supervisor bundle validate --path bundle.json
+seasonline --role supervisor bundle plan --path bundle.json
+seasonline --role supervisor bundle manifest --path bundle.json
+seasonline --role supervisor bundle page --entity team --limit 2 --offset 2
+seasonline --role supervisor bundle compare --left old.json --right bundle.json
+seasonline --role supervisor bundle dry-run --path bundle.json
+```
+
+`bundle validate` aggregates every row problem without writing:
+unknown fields or entities, missing required values, wrong types,
+bad statuses/choices, out-of-range numbers, duplicate ids, duplicate
+unique keys and references that dangle against bundle plus live ids.
+`bundle plan` previews the import itself: dependency-order steps, row
+and reference counts, the id ranges that will be remapped, savepoints
+and expected audit rows. `bundle manifest` is the identity card --
+digest, schema version, per-entity row counts, status histograms and
+id ranges -- for spotting a truncated or wrong-season export.
+`bundle page` pages live exported rows of one entity with a validated
+status filter and allowlisted ordering. `bundle compare` diffs two
+bundle files row by row (added, removed, changed ids per entity);
+differing is the answer, so it exits 0 and reports `identical` false.
+`bundle dry-run` runs the real import inside one transaction and
+rolls it back: the verdict is exact, including which rows would fail
+and the retry set, and nothing lands. Dry-running a bundle into the
+database it came from is partial by construction (unique league and
+venue rows collide) and exits 1 with `import_partial`.
+
+`import --path bundle.json` then lands rows parents-first, one
+savepoint per row inside a single transaction: a bad row is reported
+with its refusal code and skipped, good rows land, references are
+remapped to the new ids, and the result classifies every bundle row
+as applied or failed with a retry list naming precisely the failed
+(entity, index) pairs. Fix those rows and re-import only them;
+replaying landed rows is how duplicates happen.
+
+### Backups: verify read-only, prove the restore
+
+```sh
+seasonline --role supervisor backup --path backup.db
+seasonline --role supervisor backup-verify --path backup.db
+seasonline --role supervisor backup-restore-proof --path backup.db
+seasonline --role admin restore --path backup.db
+```
+
+`backup` writes a verified 0600 copy through the SQLite backup API.
+`backup-verify` judges a backup file read-only -- it never migrates,
+chmods or repairs the file it is checking -- and reports independent
+legs: audit chain, SQLite integrity, foreign keys, expected tables
+present and schema supported, beside per-entity row counts. A junk
+file refuses as `backup_unreadable`; any failed leg exits 1.
+`backup-restore-proof` compares the backup with the live store before
+anybody overwrites anything: whether the backup audit head is an
+ancestor of the live chain, and the per-entity rows a restore would
+lose and gain. `restore_safe` is true only when the backup verifies
+and its head is in the live chain; restoring an older backup is a
+deliberate rollback, and the proof says exactly what it costs.
+`restore` itself refuses a backup whose audit chain does not verify.
+
+### Audit: trail, segment, entity
+
+```sh
+seasonline audit verify
+seasonline audit trail --burst-threshold 50 --day-start 07:00 --day-end 19:00
+seasonline audit segment --from-id 1 --to-id 100
+seasonline audit entity --entity team --entity-id 1
+```
+
+`audit verify` recomputes the whole hash chain from genesis.
+`audit trail` adds analytics over the stored log: activity by actor,
+action, entity and day, create-then-cancel reversals inside a window,
+velocity bursts and off-hours rows against an explicit working
+window, with a single `clean` verdict. `audit segment` verifies one
+contiguous id range link by link, anchored on the hash before the
+range, naming missing ids and the first broken link; a segment proves
+its own links, only the whole-log verify proves nothing before it was
+removed. `audit entity` replays one row's audited history with status
+continuity judged entry by entry, so a hand-edited status shows as a
+discontinuous transition even if the chain was recomputed. An entity
+with no audit rows is an empty history, not an error; an unknown
+entity name refuses with exit 2.
+
+### Integrity: proof and repair-proof
+
+```sh
+seasonline integrity check
+seasonline integrity proof --check fixture-self-play
+seasonline --role supervisor integrity repair-proof
+```
+
+`integrity check` runs the declared drift checks and reports
+violations without auto-repair. `integrity proof` shows why a verdict
+should be believed: per check, the description, violation count, the
+tables the query reads and a SHA-256 fingerprint of the exact query,
+so a failing check can be reproduced by hand and a passing one cannot
+quietly be a different query than the operator thinks ran. An unknown
+`--check` name refuses listing the known checks. `integrity repair-proof` previews the derived-total repair grouped by entity
+row -- stored, computed and delta per field, exactly the writes
+`integrity reconcile --repair` would make, in order -- while writing
+nothing, and names the totals that have no source of truth and so
+cannot be repaired. See "Reconciling derived totals" below.
+
+Library readiness views compose these legs for embedding:
+`bundle_views.import_readiness` (manifest, validation, plan and
+rolled-back dry run), `backup_views.restore_readiness` (inspection
+legs plus restore proof), `backup_views.compare_backups` (count
+deltas and audit ancestry between two backups),
+`bundle_views.retry_bundle` (the sub-bundle carrying only a partial
+import's failed rows), `audit_views.actor_activity` (one actor's
+footprint with whole-log share) and `audit_views.chain_head` (the
+handover head row with its tail segment re-verified). Each returns
+named blockers instead of a bare boolean, and none of them writes.
+
+### Season archives
+
+```sh
+seasonline --role supervisor season export --season-id 1 --path season-1.json
+seasonline --role supervisor season verify-bundle --season-id 1 --path season-1.json
+```
+
+`season export` writes one season's subtree as an ordinary bundle
+plus a scope block, so validation, planning, manifest, compare and
+import read it unchanged. The scope is a closure over the declared
+reference graph: children join when a reference points at an in-scope
+row, except references to reference data (league, player, venue,
+official, sponsor), so a player in this season does not drag in their
+other seasons; parents of included rows always join reference-only,
+so every reference resolves inside the bundle. Player-global rows
+with no season link (medical clearances) and unlinked reference rows
+(sponsors, documents) stay out and are named as excluded in the
+scope summary rather than silently dropped. `season verify-bundle`
+judges an archive against the live season in three legs: the scope
+block names this season, every row validates, and the carried id
+sets equal the live closure exactly -- missing rows are an incomplete
+archive, extra rows are somebody else's season leaking in. Any failed
+leg exits 1 with the missing and extra ids named.
+`season_bundle.archive_summary` judges an archive file on its own
+(scope claim versus carried tables) and
+`season_bundle.archive_readiness` composes that with the live
+verification into one readiness verdict with named blockers.
 
 ## Analytics and league health
 

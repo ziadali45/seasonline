@@ -75,6 +75,26 @@ def require_input(condition: bool, code: str, message: str) -> None:
         raise InputError(code, message)
 
 
+def refuse_input_if(bad: bool, code: str, message: str) -> None:
+    """Raise a typed input error when ``bad`` holds.
+
+    The planning engines phrase guards as the defect they refuse
+    (``refuse_input_if(blank, ...)``); one home keeps that spelling from
+    being re-declared per engine module.
+    """
+    require_input(not bad, code, message)
+
+
+def is_blank(value: object) -> bool:
+    """True unless ``value`` is a string with non-space content."""
+    return not isinstance(value, str) or not value.strip()
+
+
+def is_int_at_least(value: object, minimum: int) -> bool:
+    """True for a real ``int`` (never ``bool``) at or above ``minimum``."""
+    return type(value) is int and value >= minimum
+
+
 def require_reason(reason: str | None, code: str = "reason_required") -> str:
     """Return a stripped non-blank reason or refuse.
 
@@ -93,3 +113,12 @@ def require_actor(actor: str | None) -> str:
     if not text:
         raise InputError("actor_required", "a non-blank --actor is required")
     return text
+
+
+def collect_blockers(checks: tuple[tuple[bool, str], ...]) -> list[str]:
+    """Messages of every failed check, in declaration order.
+
+    Guard functions declare their rules as (failed, message) rows instead
+    of repeating append shapes; blockers accumulate, never fail fast.
+    """
+    return [message for failed, message in checks if failed]

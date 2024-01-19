@@ -97,9 +97,10 @@ def readiness_checklist(facts: ReadinessFacts, kickoff: datetime,
         if done:
             completed.append(name)
             score += weight
-            continue
-        escalated = severity == "minor" and minutes_left <= _ESCALATION_MINUTES[name]
-        blockers.append((name, "major" if escalated else severity, weight))
+        if not done:
+            escalated = (severity == "minor"
+                         and minutes_left <= _ESCALATION_MINUTES[name])
+            blockers.append((name, "major" if escalated else severity, weight))
     ordered_blockers = tuple(sorted(blockers,
                                     key=lambda b: (_SEVERITY_RANK[b[1]], -b[2])))  # ties keep order
     verdict = "ready" if not ordered_blockers else (

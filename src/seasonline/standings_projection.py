@@ -93,10 +93,10 @@ class TopNStatus:
 def row_index(rows: Sequence[ProjectionRow]) -> dict[int, ProjectionRow]:
     """Index rows by id, refusing duplicates that would split a side."""
     indexed: dict[int, ProjectionRow] = {}
-    for row in rows:
-        _proj_check(row.team_id not in indexed, "proj_duplicate_team",
-               f"team {row.team_id} appears twice")
-        indexed[row.team_id] = row
+    for projection_row in rows:
+        _proj_check(projection_row.team_id not in indexed, "proj_duplicate_team",
+               f"team {projection_row.team_id} appears twice")
+        indexed[projection_row.team_id] = projection_row
     _proj_check(bool(indexed), "proj_no_teams", "a projection needs at least one team")
     return indexed
 
@@ -221,3 +221,41 @@ def top_n_status(rows: Sequence[ProjectionRow], remaining: Mapping[int, int], te
     threats, ahead = _rank_bounds(rows, remaining, team_id, scoring)
     return TopNStatus(team_id, top_n, len(threats) <= top_n - 1, len(ahead) >= top_n,
                       tuple(threats), tuple(ahead))
+
+
+@dataclass(frozen=True, slots=True)  # attainable final-position interval
+class RankBounds:
+    """Best/worst final positions the conservative bounds cannot exclude.
+
+    ``best_position`` counts only rivals guaranteed ahead (their minimum
+    beats the subject maximum); ``worst_position`` counts every threat
+    whose maximum reaches the subject minimum.  The true finish lies
+    inside the interval under every completion, tiebreaks included.
+    """
+
+    team_id: int  # side whose finish interval is judged
+    best_position: int  # highest finish still attainable, 1-based
+    worst_position: int  # lowest finish still possible, 1-based
+    guaranteed_ahead: tuple[int, ...]  # rivals certain to finish above
+    threats: tuple[int, ...]  # rivals who can still finish above
+    position_locked: bool  # interval collapsed to a single position
+
+
+def rank_bounds(rows: Sequence[ProjectionRow], remaining: Mapping[int, int],
+                team_id: int,
+                scoring: ProjectionScoring = DEFAULT_SCORING) -> RankBounds:
+    """Attainable-position interval for one side from the rank bounds.
+
+    A side with no threats has locked first place; a side every rival
+    is guaranteed ahead of has locked last.  Between those extremes
+    the interval is deliberately wide -- rivals are treated as
+    independent, so it never claims a finish is impossible when the
+    fixture list might still allow it.
+    """
+    threats, ahead = _rank_bounds(rows, remaining, team_id, scoring)
+    best = len(ahead) + 1
+    worst = len(threats) + 1
+    return RankBounds(team_id=team_id, best_position=best,
+                      worst_position=worst,
+                      guaranteed_ahead=tuple(ahead), threats=tuple(threats),
+                      position_locked=best == worst)

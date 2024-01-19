@@ -11,6 +11,7 @@ restore is allowed to replace anything.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sqlite3
@@ -26,39 +27,71 @@ from seasonline.store import Store
 BUNDLE_FORMAT = "seasonline-bundle/1"
 
 
+def all_tables(repo: Repository) -> dict[str, list[dict[str, Any]]]:
+    """Every spec table's rows in id order: the one catalogue scan."""
+    return {table_spec.name: repo.store.query(
+        f'SELECT * FROM "{table_spec.table}" ORDER BY id')
+        for table_spec in all_entities()}
+
+
 def export_bundle(repo: Repository, *, exported_at: str) -> dict[str, Any]:
-    tables: dict[str, list[dict[str, Any]]] = {}
-    for spec in all_entities():
-        tables[spec.name] = repo.store.query(
-            f'SELECT * FROM "{spec.table}" ORDER BY id'
-        )
     return { "format": BUNDLE_FORMAT,
         "exported_at": exported_at,
         "schema_version": repo.store.schema_version(),
-        "tables": tables,}
+        "tables": all_tables(repo),}
 
 
-def write_bundle(repo: Repository, path: Path, *, exported_at: str) -> dict[str, Any]:
-    bundle = export_bundle(repo, exported_at=exported_at)
+def bundle_digest(bundle: dict[str, Any]) -> str:
+    """SHA-256 of the canonical bundle encoding (sorted keys, compact).
+
+    The digest names the exact exported state: two bundles with the
+    same digest carry the same tables, whatever their file formatting.
+    """
+    canonical = json.dumps(bundle, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def write_bundle_data(bundle: dict[str, Any], path: Path) -> dict[str, Any]:
+    """Write one bundle at 0600 and report its digest and shape.
+
+    Full and season-scoped exports share this so file mode, encoding
+    and the reported digest cannot drift between the two verbs.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(bundle, indent=2, sort_keys=True), encoding="utf-8")
     os.chmod(path, 0o600)
-    return { "path": str(path),
+    return { "path": str(path), "digest": bundle_digest(bundle),
+        "bytes": path.stat().st_size,
         "entities": {name: len(rows) for name, rows in bundle["tables"].items()},
         "rows": sum(len(rows) for rows in bundle["tables"].values()),}
 
 
-def import_bundle(
-    repo: Repository, bundle: dict[str, Any], *, actor: str, at: str
-) -> dict[str, Any]:
+def write_bundle(repo: Repository, path: Path, *, exported_at: str) -> dict[str, Any]:
+    return write_bundle_data(export_bundle(repo, exported_at=exported_at), path)
+
+
+def bundle_tables(bundle: dict[str, Any]) -> dict[str, Any]:
+    """The bundle's tables object, or a typed structural refusal.
+
+    One home for the format/tables/unknown-entity shape so import,
+    validation, planning and manifest views judge the same bundle the
+    same way instead of each re-deriving the structural rules.
+    """
     if bundle.get("format") != BUNDLE_FORMAT:
         raise InputError("bundle_format", f"expected format {BUNDLE_FORMAT}")
     tables = bundle.get("tables")
     if not isinstance(tables, dict):
         raise InputError("bundle_tables", "bundle has no tables object")
-    unknown = sorted(set(tables) - {spec.name for spec in all_entities()})
-    if unknown:
-        raise InputError("bundle_unknown_entity", f"unknown entities: {unknown}")
+    unknown_entities = sorted(set(tables) - {spec.name for spec in all_entities()})
+    if unknown_entities:
+        raise InputError("bundle_unknown_entity", f"unknown entities: {unknown_entities}")
+    return tables
+
+
+def import_bundle(
+    repo: Repository, bundle: dict[str, Any], *, actor: str, at: str
+) -> dict[str, Any]:
+    tables = bundle_tables(bundle)
     imported: dict[str, int] = {}
     failures: list[dict[str, Any]] = []
     id_map: dict[str, dict[int, int]] = {}
@@ -71,36 +104,76 @@ def import_bundle(
             writable = {item.name for item in spec.writable_fields()}
             count = 0
             for index, row in enumerate(rows):
-                if not isinstance(row, dict):
-                    failures.append({"entity": name, "index": index,
-                                     "error": "row is not an object"})
-                    continue
-                payload = {key: value for key, value in row.items() if key in writable}
-                for item in spec.fields:
-                    if item.kind == "ref" and isinstance(payload.get(item.name), int):
-                        old = payload[item.name]
-                        payload[item.name] = id_map.get(item.ref, {}).get(old, old)
-                status = row.get("status")
-                try:
-                    with repo.store.savepoint(f"import_{name.replace('-', '_')}_{index}"):
-                        created = repo.create(
-                            name, payload, actor=actor, at=at,
-                            status=str(status) if status else None,
-                        )
-                        derived = {
-                            item.name: row[item.name]
-                            for item in spec.derived_fields() if item.name in row}
-                        if derived:
-                            repo.set_derived(name, int(created["id"]), derived, at=at)
-                        if isinstance(row.get("id"), int):
-                            id_map.setdefault(name, {})[int(row["id"])] = int(created["id"])
-                    count += 1
-                except SeasonlineError as exc:
-                    failures.append({"entity": name, "index": index,
-                                     "error": exc.code, "message": exc.message})
+                count += _import_row(
+                    repo, name, index, row, spec, writable, id_map,
+                    failures, actor=actor, at=at)
             imported[name] = count
+    outcome = _classify_import(tables, failures)
     return {"imported": imported, "failures": failures,
-            "partial": bool(failures)}
+            "partial": bool(failures), **outcome}
+
+
+def _classify_import(tables: dict[str, Any],
+                     failures: list[dict[str, Any]]) -> dict[str, Any]:
+    """Applied/failed classification and the retry set for a partial import.
+
+    Every bundle row is accounted exactly once: applied rows landed,
+    failed rows carry their refusal code as the reason, and the retry
+    set names precisely the failed (entity, index) pairs an operator
+    can fix and re-import without replaying the rows that landed.
+    """
+    from seasonline.import_validation import classify_outcomes, retry_set
+
+    failed_keys = {(str(f["entity"]), int(f["index"])): str(f.get("error", "failed"))
+                   for f in failures}
+    entries: list[dict[str, Any]] = []
+    for name, rows in tables.items():
+        if isinstance(rows, list):
+            for index in range(len(rows)):
+                reason = failed_keys.get((name, index))
+                entries.append({"entity": name, "index": index,
+                                "status": "failed" if reason else "applied",
+                                **({"reason": reason} if reason else {})})
+    classified = classify_outcomes(entries)
+    return {"applied_rows": len(classified.applied),
+            "failed_rows": len(classified.failed),
+            "complete": classified.complete,
+            "retry": [{"entity": entity, "index": index}
+                      for entity, index in retry_set(classified)]}
+
+
+def _import_row(repo: Repository, name: str, index: int,
+                row: object, spec: Any, writable: set[str],
+                id_map: dict[str, dict[int, int]],
+                failures: list[dict[str, Any]], *, actor: str,
+                at: str) -> int:
+    """Import one bundle row under its savepoint; 1 landed, 0 failed."""
+    if not isinstance(row, dict):
+        failures.append({"entity": name, "index": index,
+                         "error": "row is not an object"})
+        return 0
+    payload = {key: value for key, value in row.items() if key in writable}
+    for item in spec.fields:
+        if item.kind == "ref" and isinstance(payload.get(item.name), int):
+            old = payload[item.name]
+            payload[item.name] = id_map.get(item.ref, {}).get(old, old)
+    status = row.get("status")
+    try:
+        with repo.store.savepoint(f"import_{name.replace('-', '_')}_{index}"):
+            created = repo.create(
+                name, payload, actor=actor, at=at,
+                status=str(status) if status else None)
+            derived = {item.name: row[item.name]
+                       for item in spec.derived_fields() if item.name in row}
+            if derived:
+                repo.set_derived(name, int(created["id"]), derived, at=at)
+            if isinstance(row.get("id"), int):
+                id_map.setdefault(name, {})[int(row["id"])] = int(created["id"])
+    except SeasonlineError as exc:
+        failures.append({"entity": name, "index": index,
+                         "error": exc.code, "message": exc.message})
+        return 0
+    return 1
 
 
 def read_bundle(path: Path) -> dict[str, Any]:
@@ -126,17 +199,15 @@ def verify_backup(path: Path) -> dict[str, Any]:
     if not path.exists():
         raise InputError("backup_missing", f"no backup at {path}")
     try:
-        store = Store.open(path)
+        store = Store.open_readonly(path)
     except sqlite3.Error as exc:
         raise StorageError("backup_unreadable", f"backup cannot be opened: {exc}") from None
-    try:
+    with store:
         ok, rows, head = store.verify_audit_chain()
         return { "schema_version": store.schema_version(),
             "audit_ok": ok,
             "audit_rows": rows,
             "audit_head": head,}
-    finally:
-        store.close()
 
 
 def restore_database(source: Path, destination: Path) -> dict[str, Any]:

@@ -1,0 +1,120 @@
+"""Shared SQL join shapes: one home per recurring table relationship.
+
+Domain queries bind every value as a parameter; these constants carry only
+fixed join text between spec tables, so a schema rename touches one line
+instead of every query that walks fixtures up to their division or season.
+Callers concatenate a shape into their own SELECT and keep their filters,
+ordering and placeholders local and explicit.
+"""
+
+from __future__ import annotations
+
+from seasonline.errors import InputError
+
+# Fixture alias ``f`` up to its division alias ``d``.
+FIXTURE_DIVISION_JOIN = " JOIN divisions d ON d.id = f.division_id"
+# Team alias ``t`` up to its division alias ``d``.
+TEAM_DIVISION_JOIN = " JOIN divisions d ON d.id = t.division_id"
+# Suspension alias ``s`` to its originating case fixture ``cf`` (scope).
+SUSPENSION_CASE_JOINS = (" LEFT JOIN discipline_cases c ON c.id = s.case_id"
+                         " LEFT JOIN fixtures cf ON cf.id = c.fixture_id")
+# Card-points weighting shared by standings tiebreak and card totals.
+CARD_POINTS_CASE = ("CASE e.event_type WHEN 'yellow-card' THEN 1"
+                    " WHEN 'red-card' THEN 3 ELSE 0 END")
+# Approved registrations of one season, alias ``r``, season id bound.
+APPROVED_SEASON_REGISTRATIONS = " WHERE r.season_id = ? AND r.status = 'approved'"
+# Registration alias ``r`` to its player alias ``p``.
+REGISTRATION_PLAYER_JOIN = " FROM registrations r JOIN players p ON p.id = r.player_id"
+# Count of registrations alias ``r``; callers add their filters.
+REGISTRATION_COUNT = "SELECT COUNT(*) FROM registrations r"
+# Registration alias ``r`` to its team alias ``t``.
+REGISTRATION_TEAM_JOIN = " JOIN teams t ON t.id = r.team_id"
+# Fixture alias ``f`` to its live (non-void) result alias ``r``.
+FIXTURE_LIVE_RESULT_JOIN = " JOIN results r ON r.fixture_id = f.id AND r.status != 'void'"
+# Open invoice alias ``i`` past due at a bound date.
+OVERDUE_INVOICE_CLAUSE = " AND i.balance_cents > 0 AND i.due_on < ?"
+# Fixture alias ``f`` to both playing teams as ``h`` (home) and ``a`` (away).
+FIXTURE_TEAMS_JOIN = (" JOIN teams h ON h.id = f.home_team_id"
+                      " JOIN teams a ON a.id = f.away_team_id")
+# Late-fee line total for invoice alias ``i`` (monthly + tiered markers).
+LATE_FEE_TOTAL = (
+    " COALESCE((SELECT SUM(amount_cents) FROM invoice_lines"
+    "   WHERE invoice_id = i.id AND status = 'active'"
+    "   AND (description LIKE 'Late fee %'"
+    "        OR description LIKE 'Tiered late fee %')), 0)"
+    "   AS late_fee_cents")
+# Invoice alias ``i`` to its team ``t`` and player ``p`` names.
+INVOICE_PARTY_JOIN = (
+    " t.name AS team_name, p.full_name AS player_name"
+    " FROM invoices i LEFT JOIN teams t ON t.id = i.team_id"
+    " LEFT JOIN players p ON p.id = i.player_id"
+    " WHERE i.status IN ('issued','part-paid','overdue')")
+# Bracket slot alias ``s`` to home/away/winner team names h/a/w.
+BRACKET_SLOT_TEAMS = (
+    " h.name AS home_team, a.name AS away_team, w.name AS winner"
+    " FROM bracket_slots s"
+    " LEFT JOIN teams h ON h.id = s.home_team_id"
+    " LEFT JOIN teams a ON a.id = s.away_team_id"
+    " LEFT JOIN teams w ON w.id = s.winner_team_id")
+
+
+def active_suspension_clause(alias: str = "") -> str:
+    """WHERE fragment for a suspension active on a bound date.
+
+    ``alias`` is an allowlisted table alias (``""`` or ``"s"``); the
+    two date placeholders bind the same day twice.  One home for the
+    active-on-date definition so eligibility, matchday and audit
+    queries cannot drift on inclusive end dates.
+    """
+    if alias not in ("", "s"):
+        raise InputError("suspension_alias", f"unknown alias {alias!r}")
+    prefix = f"{alias}." if alias else ""
+    return (f"{prefix}status = 'active' AND {prefix}starts_on <= ?"
+            f" AND ({prefix}ends_on IS NULL OR {prefix}ends_on >= ?)")
+
+
+_JSON_ID_COLUMNS = ("team_id", "r.team_id", "fixture_id", "id",
+                    "home_team_id", "away_team_id",
+                    "f.home_team_id", "f.away_team_id")
+
+
+def json_in(column: str) -> str:
+    """``column IN (json_each)`` fragment for a bound id list.
+
+    ``column`` is allowlisted, never operator input; the ids themselves
+    bind as one JSON parameter via ``repository.json_ids``.
+    """
+    if column not in _JSON_ID_COLUMNS:
+        raise InputError("json_in_column", f"unknown id column {column!r}")
+    return f"{column} IN (SELECT value FROM json_each(?))"
+
+
+class ClauseBuilder:
+    """Accumulate fixed WHERE clauses with their bound values in step.
+
+    Clause text is always a literal or an allowlisted fragment from the
+    caller; values bind as parameters, never interpolate.  One home for
+    the clauses/params pairing so a filter cannot add its clause and
+    forget its value (or the reverse) at any call site.
+    """
+
+    def __init__(self, *initial: str) -> None:
+        self._clauses = list(initial)
+        self._values: list[object] = []
+
+    def add(self, clause: str, *values: object) -> None:
+        self._clauses.append(clause)
+        self._values.extend(values)
+
+    def add_if(self, present: bool, clause: str, value: object) -> None:
+        if present:
+            self.add(clause, value)
+
+    @property
+    def where_sql(self) -> str:
+        joined = " AND ".join(self._clauses)
+        return f" WHERE {joined}" if joined else ""
+
+    @property
+    def bound(self) -> tuple[object, ...]:
+        return tuple(self._values)

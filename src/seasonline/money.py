@@ -8,6 +8,7 @@ a fractional cent -- rounding somebody's money silently is how ledgers drift.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from decimal import Decimal, InvalidOperation
 
 from seasonline.errors import InputError
@@ -98,3 +99,14 @@ def allocate_cents(total_cents: int, weights: list[int]) -> list[int]:
     for index in order[:leftover]:
         floors[index] += 1
     return floors
+
+
+def stored_balance_cents(invoice: Mapping[str, object]) -> int:
+    """An invoice row's derived balance; a draft's NULL balance is zero owed.
+
+    One home for reading the derived column so allocation, refund and
+    planning views agree that an unissued invoice owes nothing yet --
+    issued invoices always carry the recomputed integer.
+    """
+    value = invoice.get("balance_cents")
+    return value if type(value) is int else 0

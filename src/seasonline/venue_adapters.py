@@ -31,11 +31,11 @@ def venue_pitch_plan(repo: Repository, venue_id: int, *,
     silently widening the venue.  The rotation engine refuses when
     the weekly cap leaves too few slots.
     """
-    venue = repo.get("venue", venue_id)
+    availability_venue = repo.get("venue", venue_id)
     start = parse_date(week_start, field="week_start")
     week_end = start + timedelta(days=7)
-    pitch_count = int(venue["pitches"])
-    rows = repo.store.query("SELECT f.id, f.pitch, f.scheduled_on, f.status,"
+    pitch_count = int(availability_venue["pitches"])
+    pitch_rows = repo.store.query("SELECT f.id, f.pitch, f.scheduled_on, f.status,"
         " d.match_minutes + d.turnaround_minutes AS occupancy"
         " FROM fixtures f JOIN divisions d ON d.id = f.division_id"
         " WHERE f.venue_id = ?"
@@ -45,22 +45,22 @@ def venue_pitch_plan(repo: Repository, venue_id: int, *,
     wear = {pitch: 0 for pitch in range(1, pitch_count + 1)}
     weekly = {pitch: 0 for pitch in range(1, pitch_count + 1)}
     issues: list[str] = []
-    for row in rows:
+    for row in pitch_rows:
         pitch = int(row["pitch"])
         if pitch > pitch_count:
             issues.append(f"pitch_beyond_venue:{row['id']}:{pitch}")
-            continue
-        played_on = parse_date(str(row["scheduled_on"]),
-                               field="scheduled_on")
-        if row["status"] in ("played", "forfeited") and played_on < start:
-            wear[pitch] += int(row["occupancy"])
-        if start <= played_on < week_end:
-            weekly[pitch] += 1
+        if pitch <= pitch_count:
+            played_on = parse_date(str(row["scheduled_on"]),
+                                   field="scheduled_on")
+            if row["status"] in ("played", "forfeited") and played_on < start:
+                wear[pitch] += int(row["occupancy"])
+            if start <= played_on < week_end:
+                weekly[pitch] += 1
     plan = assign_fixtures_to_pitches(
         tuple(PitchState(pitch, wear[pitch], weekly[pitch])
               for pitch in range(1, pitch_count + 1)),
         fixture_minutes, weekly_cap)
-    return {"venue_id": venue_id, "venue": venue["name"],
+    return {"venue_id": venue_id, "venue": availability_venue["name"],
             "week_start": week_start, "weekly_cap": weekly_cap,
             "issues": issues,
             "pitches": [{"pitch": pitch, "wear_minutes": wear[pitch],
@@ -90,10 +90,10 @@ def venue_booking_quote(repo: Repository, venue_id: int, *,
     lacks, refuses instead of pricing a fantasy booking.  Peak and
     floodlight blocks follow the planning engine's published windows.
     """
-    venue = repo.get("venue", venue_id)
-    if pitch_count > int(venue["pitches"]):
+    load_venue = repo.get("venue", venue_id)
+    if pitch_count > int(load_venue["pitches"]):
         raise RefusalError("pitch_count_exceeds_venue",
-            f"venue has {venue['pitches']} pitches, "
+            f"venue has {load_venue['pitches']} pitches, "
             f"quote asks for {pitch_count}")
     starts = datetime.combine(
         parse_date(starts_on, field="starts_on"),
@@ -102,8 +102,8 @@ def venue_booking_quote(repo: Repository, venue_id: int, *,
         starts, minutes, pitch_count, base_hourly_cents,
         peak_hourly_cents, floodlight_hourly_cents,
         floodlights_requested=floodlights_requested,
-        floodlights_available=bool(venue["floodlights"]))
-    return {"venue_id": venue_id, "venue": venue["name"],
+        floodlights_available=bool(load_venue["floodlights"]))
+    return {"venue_id": venue_id, "venue": load_venue["name"],
             "starts_on": starts_on, "starts_at": starts_at,
             "minutes": minutes, "pitch_count": pitch_count,
             "peak_blocks": price.peak_blocks,
@@ -128,17 +128,17 @@ def venue_capacity_plan(repo: Repository, venue_id: int, *,
     engine's published order so places sum exactly.  An expected
     attendance beyond sellable places refuses with the overage.
     """
-    venue = repo.get("venue", venue_id)
-    capacity = venue["capacity"]
+    audit_venue = repo.get("venue", venue_id)
+    capacity = audit_venue["capacity"]
     if capacity is None:
         raise RefusalError("capacity_unknown",
-                           f"venue {venue['name']} has no capacity")
+                           f"venue {audit_venue['name']} has no capacity")
     split = segregation_split(int(capacity), safety_bp, standing_bp,
                               buffer_bp, away_bp)
     headroom = None
     if expected_attendance is not None:
         headroom = check_attendance(expected_attendance, split)
-    return {"venue_id": venue_id, "venue": venue["name"],
+    return {"venue_id": venue_id, "venue": audit_venue["name"],
             "capacity": int(capacity),
             "safe_capacity": split.safe_capacity,
             "standing_places": split.standing_places,

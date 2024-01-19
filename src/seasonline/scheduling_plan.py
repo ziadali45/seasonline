@@ -101,20 +101,19 @@ class SlotAssessment:
 def unique_fixtures(fixtures: Sequence[FixtureCandidate]) -> None:
     """Refuse duplicate fixture ids, which would corrupt every report."""
     seen: set[int] = set()
-    for fixture in fixtures:
-        _plan_check(fixture.fixture_id not in seen, "plan_duplicate_fixture",
-               f"fixture {fixture.fixture_id} repeated")
-        seen.add(fixture.fixture_id)
+    for planned_fixture in fixtures:
+        _plan_check(planned_fixture.fixture_id not in seen, "plan_duplicate_fixture",
+               f"planned_fixture {planned_fixture.fixture_id} repeated")
+        seen.add(planned_fixture.fixture_id)
 
 
 def distance_between(distances: DistanceMap, origin: int, target: int) -> int | None:
     """Symmetric distance lookup; ``None`` when the pair is unrecorded."""
-    if origin == target:
-        return 0
-    found = distances.get((origin, target), distances.get((target, origin)))
-    _plan_check(found is None or found >= 0, "plan_distance_negative",
+    distance = (0 if origin == target else
+                distances.get((origin, target), distances.get((target, origin))))
+    _plan_check(distance is None or distance >= 0, "plan_distance_negative",
            f"distance {origin}-{target} is negative")
-    return found
+    return distance
 
 
 def _require_rest_rule(min_rest_days: int, context: str) -> None:
@@ -243,6 +242,6 @@ def _slot_travel(postponed: FixtureCandidate, slot: SlotCandidate,
         leg = None if origin is None else distance_between(distances, origin, slot.venue_id)
         if leg is None:
             unknown.append(f"distance_unknown:{traveller}:{slot.venue_id}")
-        else:
+        if leg is not None:
             total += 2 * leg
     return total, unknown

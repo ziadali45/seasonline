@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
+from seasonline.sql_shapes import CARD_POINTS_CASE
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -61,6 +62,57 @@ class Scoring:
     draw: int = 1
     loss: int = 0
 
+def scoring_of(season: Row) -> Scoring:
+    """Season scoring rules as the value object ``compute_table`` consumes."""
+    return Scoring(win=int(season["points_win"]), draw=int(season["points_draw"]),
+                   loss=int(season["points_loss"]))
+
+
+def division_season(repo: Repository, division_id: int) -> tuple[Row, Row]:
+    """Division plus its season: the pair every table view reasons over."""
+    return repo.division_and_season(division_id)
+
+
+def counted_results(repo: Repository, division_id: int, *,
+                    as_of: str) -> list[Row]:
+    """Results the table counts at ``as_of``, in played order.
+
+    One home for the counted-result definition -- non-void results on
+    fixtures scheduled on or before ``as_of`` (disputed results count
+    until voided) -- so standings, form and audit views cannot drift
+    apart on which results exist.  Fixture/result statuses ride along
+    for views that explain forfeits or corrections.
+    """
+    counted_through = parse_date(as_of, field="as_of").isoformat()
+    return repo.store.query("SELECT f.id AS fixture_id, f.scheduled_on, f.home_team_id,"
+        " f.away_team_id, f.status AS fixture_status, r.id AS result_id,"
+        " r.home_score, r.away_score, r.status AS result_status"
+        " FROM results r JOIN fixtures f ON f.id = r.fixture_id"
+        " WHERE f.division_id = ? AND r.status != 'void'"
+        " AND f.scheduled_on <= ? ORDER BY f.scheduled_on, f.kickoff_at, f.id",
+        (division_id, counted_through))
+
+
+def result_tuples(rows: list[Row]) -> list[tuple[int, int, int, int]]:
+    """Counted-result rows as the (home, away, home score, away score)
+    tuples ``compute_table`` and the head-to-head engine consume."""
+    return [(int(row["home_team_id"]), int(row["away_team_id"]),
+             int(row["home_score"]), int(row["away_score"])) for row in rows]
+
+
+def table_cell(row: dict[str, object], key: str) -> int:
+    """Integer cell of a standings row, refusing a malformed table.
+
+    Booleans are refused explicitly: ``True`` is an ``int`` in Python
+    but never a points total, and silently reading it as one would
+    fabricate a table.
+    """
+    value = row[key]
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise RefusalError("standings_row_type",
+                           f"standings {key} is not an integer: {value!r}")
+    return value
+
 
 def compute_table(
     teams: list[tuple[int, str]],
@@ -103,7 +155,7 @@ def compute_table(
             home.points += scoring.loss
             home.form.append("L")
             away.form.append("W")
-        else:
+        if home_score == away_score:
             home.drawn += 1
             away.drawn += 1
             home.points += scoring.draw
@@ -140,9 +192,9 @@ def _break_tie(
     ids = {line.team_id for line in group}
     mini_points = dict.fromkeys(ids, 0)
     mini_diff = dict.fromkeys(ids, 0)
-    for home_id, away_id, home_score, away_score in results:
-        if home_id not in ids or away_id not in ids:
-            continue
+    for home_id, away_id, home_score, away_score in [
+            result for result in results
+            if result[0] in ids and result[1] in ids]:
         mini_diff[home_id] += home_score - away_score
         mini_diff[away_id] += away_score - home_score
         if home_score > away_score:
@@ -151,7 +203,7 @@ def _break_tie(
         elif home_score < away_score:
             mini_points[away_id] += scoring.win
             mini_points[home_id] += scoring.loss
-        else:
+        if home_score - away_score == 0:
             mini_points[home_id] += scoring.draw
             mini_points[away_id] += scoring.draw
     return sorted(
@@ -167,56 +219,46 @@ def _break_tie(
     )
 
 
+def deduction_totals(repo: Repository, division_id: int) -> dict[int, int]:
+    """Applied points deductions per team: decided cases only.
+
+    An appealed case is not decided, so its deduction is suspended
+    from the table until the appeal resolves -- the audit view shows
+    it as recorded-but-not-applied in the meantime.
+    """
+    return {int(row["team_id"]): int(row["total"]) for row in repo.store.query(
+        "SELECT c.team_id, SUM(c.points_deducted) AS total"
+        " FROM discipline_cases c JOIN teams t ON t.id = c.team_id"
+        " WHERE t.division_id = ? AND c.status = 'decided'"
+        " AND c.team_id IS NOT NULL GROUP BY c.team_id", (division_id,))}
+
+
+def disciplinary_totals(repo: Repository, division_id: int) -> dict[int, int]:
+    """Card points per team (yellow 1, red 3) for the tiebreak chain."""
+    return {int(row["team_id"]): int(row["total"]) for row in repo.store.query(
+        "SELECT e.team_id, SUM(" + CARD_POINTS_CASE + ") AS total"
+        " FROM match_events e"
+        " JOIN fixtures f ON f.id = e.fixture_id WHERE f.division_id = ?"
+        " AND e.event_type IN ('yellow-card','red-card')"
+        " AND e.status != 'void' GROUP BY e.team_id", (division_id,))}
+
+
+def division_teams(repo: Repository, division_id: int) -> list[tuple[int, str]]:
+    """Non-archived division teams as (id, name), name order."""
+    return [(int(row["id"]), str(row["name"])) for row in repo.store.query(
+        "SELECT id, name FROM teams WHERE division_id = ?"
+        " AND status != 'archived' ORDER BY name", (division_id,))]
+
+
 def standings(repo: Repository, division_id: int, *, as_of: str) -> list[dict[str, object]]:
     """Live table for a division counting verified/recorded results to as_of."""
-    parse_date(as_of, field="as_of")
-    division = repo.get("division", division_id)
-    season = repo.get("season", int(division["season_id"]))
-    teams = repo.store.query(
-        "SELECT id, name FROM teams WHERE division_id = ? AND status != 'archived'"
-        " ORDER BY name",
-        (division_id,),
-    )
-    result_rows = repo.store.query(
-        "SELECT f.home_team_id, f.away_team_id, r.home_score, r.away_score"
-        " FROM results r JOIN fixtures f ON f.id = r.fixture_id"
-        " WHERE f.division_id = ? AND r.status != 'void'"
-        " AND f.scheduled_on <= ? ORDER BY f.scheduled_on, f.kickoff_at, f.id",
-        (division_id, as_of),
-    )
-    deductions = {
-        int(row["team_id"]): int(row["total"])
-        for row in repo.store.query(
-            "SELECT c.team_id, SUM(c.points_deducted) AS total FROM discipline_cases c"
-            " JOIN teams t ON t.id = c.team_id"
-            " WHERE t.division_id = ? AND c.status = 'decided' AND c.team_id IS NOT NULL"
-            " GROUP BY c.team_id",
-            (division_id,),
-        )}
-    disciplinary = {
-        int(row["team_id"]): int(row["total"])
-        for row in repo.store.query(
-            "SELECT e.team_id, SUM(CASE e.event_type WHEN 'yellow-card' THEN 1"
-            " WHEN 'red-card' THEN 3 ELSE 0 END) AS total FROM match_events e"
-            " JOIN fixtures f ON f.id = e.fixture_id"
-            " WHERE f.division_id = ?"
-            " AND e.event_type IN ('yellow-card','red-card')"
-            " AND e.status != 'void' GROUP BY e.team_id",
-            (division_id,),
-        )}
+    division, season = division_season(repo, division_id)
     table = compute_table(
-        [(int(team["id"]), str(team["name"])) for team in teams],
-        [
-            (int(row["home_team_id"]), int(row["away_team_id"]),
-             int(row["home_score"]), int(row["away_score"]))
-            for row in result_rows
-        ],
-        scoring=Scoring(
-            win=int(season["points_win"]), draw=int(season["points_draw"]),
-            loss=int(season["points_loss"]),
-        ),
-        deductions=deductions,
-        disciplinary=disciplinary,
+        division_teams(repo, division_id),
+        result_tuples(counted_results(repo, division_id, as_of=as_of)),
+        scoring=scoring_of(season),
+        deductions=deduction_totals(repo, division_id),
+        disciplinary=disciplinary_totals(repo, division_id),
     )
     promotion = int(division["promotion_places"])
     relegation = int(division["relegation_places"])
@@ -230,9 +272,8 @@ def standings(repo: Repository, division_id: int, *, as_of: str) -> list[dict[st
         rows.append(line.as_row(position, zone))
     return rows
 
-
 def team_form(repo: Repository, team_id: int, *, as_of: str, limit: int = 5) -> list[Row]:
-    parse_date(as_of, field="as_of")
+    form_through = parse_date(as_of, field="as_of").isoformat()
     return repo.store.query("SELECT f.id AS fixture_id, f.scheduled_on,"
         " CASE WHEN f.home_team_id = ? THEN 'home' ELSE 'away' END AS venue,"
         " CASE WHEN f.home_team_id = ? THEN r.home_score ELSE r.away_score END AS scored,"
@@ -241,7 +282,7 @@ def team_form(repo: Repository, team_id: int, *, as_of: str, limit: int = 5) -> 
         " WHERE (f.home_team_id = ? OR f.away_team_id = ?)"
         " AND r.status != 'void' AND f.scheduled_on <= ?"
         " ORDER BY f.scheduled_on DESC, f.id DESC LIMIT ?",
-        (team_id, team_id, team_id, team_id, team_id, as_of, limit),
+        (team_id, team_id, team_id, team_id, team_id, form_through, limit),
     )
 
 

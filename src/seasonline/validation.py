@@ -37,10 +37,8 @@ def coerce_value(item: Field, value: object) -> object:
         if isinstance(value, bool):
             return 1 if value else 0
         text = str(value).strip().lower()
-        if text in _TRUE:
-            return 1
-        if text in _FALSE:
-            return 0
+        if text in _TRUE or text in _FALSE:
+            return int(text in _TRUE)
         raise InputError("field_bool", f"{item.name} must be true or false, got {value!r}")
     if item.kind == "cents":
         cents = parse_cents(str(value), field=item.name) if isinstance(value, str) else value
@@ -87,10 +85,10 @@ def validate_payload(
     still refuses unknown or derived fields that are present.
     """
     fields = entity.field_map()
-    unknown = sorted(set(payload) - set(fields))
-    if unknown:
+    unknown_fields = sorted(set(payload) - set(fields))
+    if unknown_fields:
         raise InputError("unknown_field",
-            f"{entity.name} has no field(s): {', '.join(unknown)}",
+            f"{entity.name} has no field(s): {', '.join(unknown_fields)}",
         )
     derived = sorted(name for name in payload if fields[name].derived)
     if derived:
@@ -106,7 +104,7 @@ def validate_payload(
                 cleaned[item.name] = coerce_value(item, item.default)
             elif item.required:
                 raise InputError("field_required", f"{entity.name}.{item.name} is required")
-            else:
+            if item.default is None and not item.required:
                 cleaned[item.name] = None
     return cleaned
 

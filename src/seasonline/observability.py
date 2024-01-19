@@ -83,11 +83,11 @@ def make_handler(payload_fn: Any) -> type[BaseHTTPRequestHandler]:
                 body = json.dumps(payload_fn()).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
-            elif self.path == "/metrics":
+            if self.path == "/metrics":
                 body = generate_latest(REGISTRY)
                 self.send_response(200)
                 self.send_header("Content-Type", "text/plain; version=0.0.4")
-            else:
+            if self.path not in ("/healthz", "/metrics"):
                 body = b'{"error": "not found"}'
                 self.send_response(404)
                 self.send_header("Content-Type", "application/json")

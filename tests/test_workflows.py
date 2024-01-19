@@ -1,41 +1,48 @@
 from seasonline import domain_workflows
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, make_player, refused
+from tests.factories import ACTOR, AT, refused
 
 
-def test_award_category_winner_validation(repo: Repository, setup: dict) -> None:
-    award = repo.create("award", {
-        "season_id": setup["season"]["id"], "name": "Player of the Season",
-        "category": "player",
+def _award(repo: Repository, setup: dict, name: str, category: str) -> dict:
+    return repo.create("award", {
+        "season_id": setup["season"]["id"], "name": name,
+        "category": category,
     }, actor=ACTOR, at=AT, status="nominated")
+
+
+def _decide(repo: Repository, award: dict, **overrides: object) -> dict:
+    args: dict = {"awarded_on": "2027-05-30", "actor": ACTOR, "at": AT}
+    return domain_workflows.decide_award(
+        repo, int(award["id"]), **{**args, **overrides})
+
+
+def _kit(repo: Repository, setup: dict, description: str,
+         item_type: str, quantity: int) -> dict:
+    return repo.create("kit-item", {
+        "team_id": setup["teams"][0]["id"], "description": description,
+        "item_type": item_type, "quantity": quantity,
+    }, actor=ACTOR, at=AT, status="in-stock")
+
+
+def test_award_category_winner_validation(repo: Repository, setup: dict, player: dict) -> None:
+    award = _award(repo, setup, "Player of the Season", "player")
     with refused("award_winner", InputError):
-        domain_workflows.decide_award(
-            repo, int(award["id"]), awarded_on="2027-05-30",
-            actor=ACTOR, at=AT, team_id=int(setup["teams"][0]["id"]),
-        )
-    player = make_player(repo, "Alex Star")
+        _decide(repo, award, team_id=int(setup["teams"][0]["id"]))
     domain_workflows.shortlist_award(
         repo, int(award["id"]), actor=ACTOR, at=AT
     )
-    decided = domain_workflows.decide_award(
-        repo, int(award["id"]), awarded_on="2027-05-30", actor=ACTOR, at=AT,
-        player_id=int(player["id"]), citation="18 goals",
-    )
+    decided = _decide(repo, award, player_id=int(player["id"]),
+                      citation="18 goals")
     assert decided["status"] == "awarded"
     assert decided["player_id"] == player["id"]
     with refused("award_not_open"):
-        domain_workflows.decide_award(
-            repo, int(award["id"]), awarded_on="2027-05-31",
-            actor=ACTOR, at=AT, player_id=int(player["id"]),
-        )
+        _decide(repo, award, awarded_on="2027-05-31",
+                player_id=int(player["id"]))
 
 
 def test_kit_issue_return_stock(repo: Repository, setup: dict) -> None:
-    item = repo.create("kit-item", {
-        "team_id": setup["teams"][0]["id"], "description": "Home shirts",
-        "item_type": "shirts", "quantity": 15,
-    }, actor=ACTOR, at=AT, status="in-stock")
+    item = _kit(repo, setup, "Home shirts", "shirts", 15)
     with refused("kit_insufficient"):
         domain_workflows.issue_kit(
             repo, int(item["id"]), quantity=16, actor=ACTOR, at=AT
@@ -86,19 +93,11 @@ def test_task_overdue_and_complete(repo: Repository) -> None:
 
 
 def test_team_award_and_withdrawn_paths(repo: Repository, setup: dict) -> None:
-    award = repo.create("award", {
-        "season_id": setup["season"]["id"], "name": "Fair Play Award",
-        "category": "team",
-    }, actor=ACTOR, at=AT, status="nominated")
+    award = _award(repo, setup, "Fair Play Award", "team")
     with refused("award_winner", InputError):
-        domain_workflows.decide_award(
-            repo, int(award["id"]), awarded_on="2027-05-30", actor=ACTOR, at=AT,
-        )
-    decided = domain_workflows.decide_award(
-        repo, int(award["id"]), awarded_on="2027-05-30", actor=ACTOR,
-        at=AT, team_id=int(setup["teams"][1]["id"]),
-        citation="fewest disciplinary points",
-    )
+        _decide(repo, award)
+    decided = _decide(repo, award, team_id=int(setup["teams"][1]["id"]),
+                      citation="fewest disciplinary points")
     assert decided["team_id"] == setup["teams"][1]["id"]
     with refused("award_not_nominated"):
         domain_workflows.shortlist_award(
@@ -107,10 +106,7 @@ def test_team_award_and_withdrawn_paths(repo: Repository, setup: dict) -> None:
 
 
 def test_kit_damaged_and_retired_refusals(repo: Repository, setup: dict) -> None:
-    item = repo.create("kit-item", {
-        "team_id": setup["teams"][0]["id"], "description": "Balls",
-        "item_type": "balls", "quantity": 5,
-    }, actor=ACTOR, at=AT, status="in-stock")
+    item = _kit(repo, setup, "Balls", "balls", 5)
     with refused("kit_quantity", InputError):
         domain_workflows.return_kit(
             repo, int(item["id"]), quantity=3, actor=ACTOR, at=AT, damaged=4

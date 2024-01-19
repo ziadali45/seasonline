@@ -12,6 +12,12 @@ from dataclasses import dataclass
 
 from seasonline.errors import InputError
 from seasonline.repository import Repository
+from seasonline.sql_shapes import (
+    FIXTURE_DIVISION_JOIN,
+    FIXTURE_LIVE_RESULT_JOIN,
+    OVERDUE_INVOICE_CLAUSE,
+    TEAM_DIVISION_JOIN,
+)
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -50,14 +56,12 @@ _FIXTURE_TEAMS = (" FROM fixtures f JOIN teams h ON h.id = f.home_team_id"
                   " JOIN teams a ON a.id = f.away_team_id")
 _EVENT_SEASON = (" FROM match_events e JOIN players p ON p.id = e.player_id"
                  " JOIN teams t ON t.id = e.team_id"
-                 " JOIN fixtures f ON f.id = e.fixture_id"
-                 " JOIN divisions d ON d.id = f.division_id")
+                 " JOIN fixtures f ON f.id = e.fixture_id" + FIXTURE_DIVISION_JOIN)
 _OPEN_INVOICE = "status IN ('issued','part-paid','overdue')"
 
 
 REPORTS: tuple[Report, ...] = (
-    _r("fixtures-by-round", "Fixtures in a division by round and date",
-       ("division_id",),
+    _r("fixtures-by-round", "Fixtures in a division by round and date", ("division_id",),
        "SELECT f.round_number, f.scheduled_on, f.kickoff_at, f.status,"
        " h.name AS home_team, a.name AS away_team, f.home_score, f.away_score"
        + _FIXTURE_TEAMS + " WHERE f.division_id = ?"
@@ -110,8 +114,7 @@ REPORTS: tuple[Report, ...] = (
     _r("roster-gaps", "Teams below roster minimum in a division",
        ("season_id", "division_id"),
        "SELECT t.name AS team, d.roster_min,"
-       " SUM(r.status = 'approved') AS approved FROM teams t"
-       " JOIN divisions d ON d.id = t.division_id"
+       " SUM(r.status = 'approved') AS approved FROM teams t" + TEAM_DIVISION_JOIN +
        " LEFT JOIN registrations r ON r.team_id = t.id AND r.season_id = ?"
        " WHERE t.division_id = ? AND t.status = 'active'"
        " GROUP BY t.id HAVING approved < d.roster_min ORDER BY t.name"),
@@ -144,7 +147,7 @@ REPORTS: tuple[Report, ...] = (
        " SUM(i.balance_cents) AS balance_cents, MIN(i.due_on) AS oldest_due"
        " FROM invoices i JOIN teams t ON t.id = i.team_id"
        " WHERE i." + _OPEN_INVOICE +
-       " AND i.balance_cents > 0 AND i.due_on < ?"
+       OVERDUE_INVOICE_CLAUSE +
        " GROUP BY t.id ORDER BY balance_cents DESC"),
     _r("invoice-aging", "Open balances by age band on a date", ("as_of",),
        "SELECT CASE WHEN julianday(?) - julianday(due_on) <= 0 THEN 'current'"
@@ -168,8 +171,7 @@ REPORTS: tuple[Report, ...] = (
        " SUM(i.balance_cents) AS balance_cents FROM fee_schedules s"
        " LEFT JOIN invoices i ON i.fee_schedule_id = s.id AND i.status != 'void'"
        " WHERE s.season_id = ? GROUP BY s.id ORDER BY s.name"),
-    _r("postponements", "Postponed and abandoned fixtures in a division",
-       ("division_id",),
+    _r("postponements", "Postponed and abandoned fixtures in a division", ("division_id",),
        "SELECT f.id AS fixture_id, f.scheduled_on, f.originally_on, f.status,"
        " f.postponed_reason, h.name AS home_team, a.name AS away_team"
        + _FIXTURE_TEAMS
@@ -180,25 +182,21 @@ REPORTS: tuple[Report, ...] = (
        " SUM(r.attendance) AS total_attendance,"
        " CAST(AVG(r.attendance) AS INTEGER) AS average_attendance"
        " FROM teams t JOIN fixtures f ON f.home_team_id = t.id"
-       " JOIN divisions d ON d.id = f.division_id AND d.season_id = ?"
-       " JOIN results r ON r.fixture_id = f.id AND r.status != 'void'"
+       " JOIN divisions d ON d.id = f.division_id AND d.season_id = ?" + FIXTURE_LIVE_RESULT_JOIN +
        " GROUP BY t.id ORDER BY total_attendance DESC"),
-    _r("clean-sheets", "Clean sheets by team in a division",
-       ("division_id",),
+    _r("clean-sheets", "Clean sheets by team in a division", ("division_id",),
        "SELECT t.name AS team,"
        " SUM(CASE WHEN f.home_team_id = t.id THEN r.away_score = 0"
        "          ELSE r.home_score = 0 END) AS clean_sheets,"
        " COUNT(r.id) AS played FROM teams t"
-       " JOIN fixtures f ON t.id IN (f.home_team_id, f.away_team_id)"
-       " JOIN results r ON r.fixture_id = f.id AND r.status != 'void'"
+       " JOIN fixtures f ON t.id IN (f.home_team_id, f.away_team_id)" + FIXTURE_LIVE_RESULT_JOIN +
        " WHERE t.division_id = ? GROUP BY t.id"
        " ORDER BY clean_sheets DESC, t.name"),
     _r("expiring-documents", "Documents expiring on or before a date", ("as_of",),
        "SELECT owner_type, owner_id, title, document_type, expires_on, status"
        " FROM documents WHERE expires_on IS NOT NULL AND expires_on <= ?"
        " AND status IN ('valid','expiring') ORDER BY expires_on, title"),
-    _r("waitlist", "Waitlist order for a division",
-       ("division_id",),
+    _r("waitlist", "Waitlist order for a division", ("division_id",),
        "SELECT team_name, contact_name, joined_on, status, offer_expires_on"
        " FROM waitlist_entries WHERE division_id = ?"
        " AND status IN ('waiting','offered') ORDER BY joined_on, id"),
@@ -243,9 +241,9 @@ def run_report(repo: Repository, name: str, params: dict[str, object]) -> list[R
     validated against the SQL at declaration time.
     """
     report = get_report(name)
-    unknown = sorted(set(params) - set(_PARAM_NAMES))
-    if unknown:
-        raise InputError("report_param_unknown", f"unknown report parameter(s): {unknown}")
+    unknown_params = sorted(set(params) - set(_PARAM_NAMES))
+    if unknown_params:
+        raise InputError("report_param_unknown", f"unknown report parameter(s): {unknown_params}")
     missing = [param for param in report.params if params.get(param) is None]
     if missing:
         raise InputError("report_param_missing",

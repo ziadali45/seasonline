@@ -34,12 +34,12 @@ def test_tracked_tree_hygiene() -> None:
         check=True,
     ).stdout.splitlines()
     assert tracked, "git ls-files returned nothing"
-    offenders = [
+    tracked_offenders = [
         path for path in tracked
         if path != ".env.example"
         and any(pattern.search(path) for pattern in FORBIDDEN_TRACKED)
     ]
-    assert offenders == []
+    assert tracked_offenders == []
 
 
 def test_module_sizes() -> None:
@@ -57,30 +57,30 @@ def test_module_sizes() -> None:
 
 
 def test_no_assert_or_type_ignore_in_src() -> None:
-    offenders = []
+    assert_offenders = []
     for path in sorted(SRC.glob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Assert):
-                offenders.append(f"{path.name}:{node.lineno} assert")
+                assert_offenders.append(f"{path.name}:{node.lineno} assert")
         if "type: ignore" in path.read_text(encoding="utf-8"):
-            offenders.append(f"{path.name} type: ignore")
-    assert offenders == []
+            assert_offenders.append(f"{path.name} type: ignore")
+    assert assert_offenders == []
 
 
 WALL_CLOCK = ("datetime.now", "date.today", "time.time", "utcnow")
 
 
 def test_domain_never_reads_wall_clock() -> None:
-    offenders = []
+    clock_offenders = []
     for path in sorted(SRC.glob("*.py")):
         if path.name in ("cli.py", "observability.py"):
             continue  # CLI timestamps audit rows; logs timestamp themselves
         text = path.read_text(encoding="utf-8")
         for needle in WALL_CLOCK:
             if needle in text:
-                offenders.append(f"{path.name}: {needle}")
-    assert offenders == []
+                clock_offenders.append(f"{path.name}: {needle}")
+    assert clock_offenders == []
 
 
 def test_readme_catalogue_counts_match_registries() -> None:
@@ -115,7 +115,7 @@ def test_no_queries_in_loops() -> None:
     The iterable expression itself may query once; reads per iteration may
     not.  Writes in loops (transitions with per-row audit) are allowed.
     """
-    offenders = []
+    loop_offenders = []
     # Portability export iterates the fixed entity catalogue (one query per
     # table by construction), not data rows, so it is out of scope here.
     modules = [*sorted(SRC.glob("domain_*.py")),
@@ -139,10 +139,10 @@ def test_no_queries_in_loops() -> None:
                         and _is_store_receiver(sub.func.value)
                         and id(sub) not in header_calls
                     ):
-                        offenders.append(
+                        loop_offenders.append(
                             f"{path.name}:{sub.lineno} {sub.func.attr} in loop"
                         )
-    assert offenders == []
+    assert loop_offenders == []
 
 
 def test_verb_registry_roles_and_handlers() -> None:
@@ -219,5 +219,20 @@ def test_atomic_actions_registered_and_unique() -> None:
     assert explicit == {
         "domain_compliance.py": 1, "domain_discipline.py": 1,
         "domain_operations.py": 2, "domain_payments.py": 1,
-        "domain_scheduling.py": 1, "portability.py": 1, "repository.py": 1,
+        "domain_calendar.py": 1, "portability.py": 1, "repository.py": 1,
     }
+
+
+def test_duplication_filter_skips_parenthesized_imports(tmp_path: Path) -> None:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "check_duplication", ROOT / "scripts" / "check_duplication.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    sample = tmp_path / "sample.py"
+    sample.write_text(
+        "from pkg import (\n    ACTOR,\n    AT,\n)\nvalue = ACTOR\n",
+        encoding="utf-8")
+    assert module.filtered_lines(sample) == ["value = ACTOR"]
