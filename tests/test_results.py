@@ -5,12 +5,17 @@ from seasonline.repository import Repository
 from tests.factories import (
     ACTOR,
     AT,
+    abandon_fixture,
+    dispute_result,
+    forfeit_fixture,
     make_fixture,
     make_player,
     record_result,
     refused,
     register_approved,
     table_for,
+    verify_result,
+    void_result,
 )
 
 
@@ -41,15 +46,11 @@ def test_result_refusals(repo: Repository, setup: dict, fixture: dict) -> None:
 
 def test_verify_dispute_void_replay(repo: Repository, setup: dict, fixture: dict) -> None:
     result = record_result(repo, fixture, 2, 2)
-    verified = domain_results.verify_result(repo, int(result["id"]), actor=ACTOR, at=AT)
+    verified = verify_result(repo, result)
     assert verified["status"] == "verified"
-    disputed = domain_results.dispute_result(
-        repo, int(result["id"]), actor=ACTOR, at=AT, reason="score disputed"
-    )
+    disputed = dispute_result(repo, result, "score disputed")
     assert disputed["status"] == "disputed"
-    voided = domain_results.void_result(
-        repo, int(result["id"]), actor=ACTOR, at=AT, reason="match to be replayed"
-    )
+    voided = void_result(repo, result, "match to be replayed")
     assert voided["status"] == "void"
     replay = repo.get("fixture", int(fixture["id"]))
     assert replay["status"] == "scheduled"
@@ -59,12 +60,8 @@ def test_verify_dispute_void_replay(repo: Repository, setup: dict, fixture: dict
 
 
 def test_forfeit_uses_season_scores(repo: Repository, setup: dict, fixture: dict) -> None:
-    result = domain_results.forfeit_fixture(
-        repo, int(fixture["id"]),
-        forfeiting_team_id=int(setup["teams"][1]["id"]),
-        recorded_on="2026-09-05", actor=ACTOR, at=AT,
-        reason="Beta failed to field a team",
-    )
+    result = forfeit_fixture(repo, fixture, setup["teams"][1],
+                             reason="Beta failed to field a team")
     # Season defaults: forfeit win 3-0 to the non-forfeiting team.
     assert (result["home_score"], result["away_score"]) == (3, 0)
     assert result["status"] == "verified"
@@ -76,22 +73,14 @@ def test_forfeit_uses_season_scores(repo: Repository, setup: dict, fixture: dict
 def test_forfeit_refuses_outside_team(repo: Repository, setup3: dict) -> None:
     fixture = make_fixture(repo, setup3)
     with refused("forfeit_team"):
-        domain_results.forfeit_fixture(
-            repo, int(fixture["id"]),
-            forfeiting_team_id=int(setup3["teams"][2]["id"]),
-            recorded_on="2026-09-05", actor=ACTOR, at=AT, reason="no show",
-        )
+        forfeit_fixture(repo, fixture, setup3["teams"][2], reason="no show")
 
 
 def test_abandon_fixture(repo: Repository, setup: dict, fixture: dict) -> None:
-    abandoned = domain_results.abandon_fixture(
-        repo, int(fixture["id"]), actor=ACTOR, at=AT, reason="floodlight failure"
-    )
+    abandoned = abandon_fixture(repo, fixture, "floodlight failure")
     assert abandoned["status"] == "abandoned"
     with refused("fixture_not_abandonable"):
-        domain_results.abandon_fixture(
-            repo, int(fixture["id"]), actor=ACTOR, at=AT, reason="again"
-        )
+        abandon_fixture(repo, fixture, "again")
 
 
 def test_match_event_requires_registered_player(repo: Repository, setup: dict,
@@ -122,9 +111,7 @@ def test_match_event_requires_registered_player(repo: Repository, setup: dict,
 def test_disputed_result_still_counts_in_table_and_form(
         repo: Repository, setup: dict, fixture: dict) -> None:
     result = record_result(repo, fixture, 3, 1)
-    domain_results.dispute_result(
-        repo, int(result["id"]), actor=ACTOR, at=AT, reason="away goal disputed"
-    )
+    dispute_result(repo, result, "away goal disputed")
     table = table_for(repo, setup)
     assert table[0]["team"] == "Alpha" and table[0]["points"] == 3
     assert table[0]["played"] == 1 and table[1]["played"] == 1
@@ -132,3 +119,22 @@ def test_disputed_result_still_counts_in_table_and_form(
         repo, int(setup["teams"][0]["id"]), as_of="2026-09-06"
     )
     assert len(form) == 1 and form[0]["scored"] == 3
+
+
+
+def test_transition_from_guard_codes_are_the_verb_codes(
+        repo: Repository, setup: dict, fixture: dict) -> None:
+    result = record_result(repo, fixture, 4, 2)
+    assert verify_result(repo, result)["status"] == "verified"
+    # A verified result may still be disputed, exactly once.
+    disputed = dispute_result(repo, result, "captain query 7")
+    assert disputed["status"] == "disputed"
+    with refused("result_not_disputable"):
+        dispute_result(repo, result, "second query")
+    assert verify_result(repo, disputed)["status"] == "verified"
+    with refused("fixture_not_abandonable"):
+        abandon_fixture(repo, fixture, "already played")
+    audit = repo.store.query(
+        "SELECT action FROM audit_log WHERE entity = 'result' ORDER BY id")
+    assert [row["action"] for row in audit] == [
+        "create", "transition", "transition", "transition"]

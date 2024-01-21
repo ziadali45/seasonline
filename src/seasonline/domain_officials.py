@@ -93,6 +93,21 @@ def _day_load(repo: Repository, fixture: Row, division: Row,
     return held, overlapping
 
 
+def _official_facts(official: Row, held: dict[int, int]) -> OfficialFacts:
+    """Planning facts for one official row plus its day load.
+
+    Single-eligibility and crew-plan paths judge the same official the
+    same way; one builder keeps status, grade, affiliation and load
+    from being spelled (and drifting) at both call sites.
+    """
+    official_id = int(official["id"])
+    return OfficialFacts(
+        official_id=official_id, status=str(official["status"]),
+        qualification_level=int(official["qualification_level"]),
+        affiliated_team_id=official.get("affiliated_team_id"),
+        assignments_that_day=held.get(official_id, 0))
+
+
 def assignment_conflicts(
     repo: Repository, *, fixture_id: int, official_id: int, assignment_role: str,
     max_matches_per_day: int = 2,
@@ -104,11 +119,7 @@ def assignment_conflicts(
     if assignment_fixture["status"] in ("played", "forfeited", "cancelled", "abandoned"):
         conflicts.append(f"fixture is {assignment_fixture['status']}")
     held, overlapping = _day_load(repo, assignment_fixture, assignment_division, official_id)
-    facts = OfficialFacts(
-        official_id=official_id, status=str(official["status"]),
-        qualification_level=int(official["qualification_level"]),
-        affiliated_team_id=official.get("affiliated_team_id"),
-        assignments_that_day=held.get(official_id, 0))
+    facts = _official_facts(official, held)
     for blocker in official_blockers(
             facts, division_tier=int(assignment_division["tier"]),
             assignment_role=assignment_role,
@@ -289,11 +300,7 @@ def officials_plan(repo: Repository, *, fixture_id: int,
         candidates: list[dict[str, Any]] = []
         for official in panel:
             official_id = int(official["id"])
-            facts = OfficialFacts(
-                official_id=official_id, status=str(official["status"]),
-                qualification_level=int(official["qualification_level"]),
-                affiliated_team_id=official.get("affiliated_team_id"),
-                assignments_that_day=held.get(official_id, 0))
+            facts = _official_facts(official, held)
             blockers = official_blockers(
                 facts, division_tier=int(officials_division["tier"]),
                 assignment_role=role,

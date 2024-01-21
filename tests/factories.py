@@ -280,6 +280,45 @@ def record_event(repo: Repository, fixture: dict[str, Any],
         player_id=int(player["id"]) if player is not None else None)
 
 
+def _row_id(row_or_id: dict[str, Any] | int) -> int:
+    return int(row_or_id["id"]) if isinstance(row_or_id, dict) else row_or_id
+
+
+def verify_result(repo: Repository, result: dict[str, Any] | int) -> dict[str, Any]:
+    """Verify a recorded/disputed result with the shared actor/clock."""
+    return domain_results.verify_result(repo, _row_id(result), actor=ACTOR, at=AT)
+
+
+def dispute_result(repo: Repository, result: dict[str, Any] | int,
+                   reason: str) -> dict[str, Any]:
+    """Dispute a result for ``reason`` with the shared actor/clock."""
+    return domain_results.dispute_result(
+        repo, _row_id(result), actor=ACTOR, at=AT, reason=reason)
+
+
+def void_result(repo: Repository, result: dict[str, Any] | int,
+                reason: str) -> dict[str, Any]:
+    """Void a result for ``reason``; fixture returns to scheduled."""
+    return domain_results.void_result(
+        repo, _row_id(result), actor=ACTOR, at=AT, reason=reason)
+
+
+def forfeit_fixture(repo: Repository, fixture: dict[str, Any],
+                    team: dict[str, Any], *, recorded_on: str = "2026-09-05",
+                    reason: str = "failed to field a team") -> dict[str, Any]:
+    """Forfeit ``fixture`` by ``team`` at the season forfeit score."""
+    return domain_results.forfeit_fixture(
+        repo, int(fixture["id"]), forfeiting_team_id=int(team["id"]),
+        recorded_on=recorded_on, actor=ACTOR, at=AT, reason=reason)
+
+
+def abandon_fixture(repo: Repository, fixture: dict[str, Any],
+                    reason: str) -> dict[str, Any]:
+    """Abandon a fixture for ``reason`` with the shared actor/clock."""
+    return domain_results.abandon_fixture(
+        repo, int(fixture["id"]), actor=ACTOR, at=AT, reason=reason)
+
+
 def eligibility_reasons(repo: Repository, player: dict[str, Any],
                         team: dict[str, Any], on: str) -> list[str]:
     """Eligibility blockers for player/team rows at an ISO date."""

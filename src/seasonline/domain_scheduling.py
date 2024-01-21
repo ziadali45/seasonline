@@ -288,10 +288,10 @@ def reschedule_fixture(
 
 @atomic("cancel_fixture", reason=True)
 def cancel_fixture(repo: Repository, fixture_id: int, *, actor: str, at: str, reason: str) -> Row:
-    repo.fixture_in_status(
-        fixture_id, ("scheduled", "confirmed", "postponed", "abandoned"),
-        "fixture_not_cancellable")
-    return repo.domain_transition("fixture", fixture_id, "cancelled", actor, at, reason=reason)
+    return repo.transition_from(
+        "fixture", fixture_id,
+        ("scheduled", "confirmed", "postponed", "abandoned"),
+        "fixture_not_cancellable", "cancelled", actor, at, reason=reason)
 
 
 def _official_move_blockers(repo: Repository, fixture: Row, scheduled_on: str,

@@ -215,6 +215,21 @@ class Repository:
             actor=actor, at=at, reason=reason, domain=True,
         )
 
+    def transition_from(
+        self, entity_name: str, row_id: int, allowed: tuple[str, ...],
+        code: str, to_status: str, actor: str, at: str,
+        reason: str = "") -> Row:
+        """Guarded domain transition in one call.
+
+        Refuses with the verb's own ``code`` unless the row currently sits
+        in ``allowed``, then moves it to ``to_status`` -- the
+        check-then-transition shape result, fixture and task verbs share,
+        spelled once so the guard cannot be forgotten or reordered.
+        """
+        self.row_in_status(entity_name, row_id, allowed, code)
+        return self.domain_transition(entity_name, row_id, to_status,
+                                      actor, at, reason=reason)
+
     def transition(
         self, entity_name: str, row_id: int, to_status: str, *, actor: str, at: str,
         reason: str = "", domain: bool = False, ) -> Row:

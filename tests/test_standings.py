@@ -1,6 +1,6 @@
 
 from seasonline.domain_standings import Scoring, compute_table
-from tests.factories import refused
+from tests.factories import dispute_result, refused, void_result
 
 TEAMS = [(1, "Alpha"), (2, "Beta"), (3, "Gamma"), (4, "Delta")]
 
@@ -107,8 +107,8 @@ def test_season_outcomes_provisional_then_complete() -> None:
 
 
 def test_counted_results_excludes_void_and_future(repo, setup, fixture) -> None:
-    from seasonline import domain_results, domain_standings
-    from tests.factories import ACTOR, AT, division_id, record_result
+    from seasonline import domain_standings
+    from tests.factories import division_id, record_result
 
     division = division_id(setup)
     assert domain_standings.counted_results(repo, division, as_of="2026-09-04") == []
@@ -118,12 +118,10 @@ def test_counted_results_excludes_void_and_future(repo, setup, fixture) -> None:
             for row in rows] == [(fixture["id"], "recorded", "played")]
     assert domain_standings.result_tuples(rows) == [
         (int(fixture["home_team_id"]), int(fixture["away_team_id"]), 2, 1)]
-    domain_results.dispute_result(repo, int(result["id"]), actor=ACTOR, at=AT,
-                                  reason="score queried by away captain")
+    dispute_result(repo, result, "score queried by away captain")
     disputed = domain_standings.counted_results(repo, division, as_of="2026-09-05")
     assert [row["result_status"] for row in disputed] == ["disputed"]
-    domain_results.void_result(repo, int(result["id"]), actor=ACTOR, at=AT,
-                               reason="fixture was a friendly, not league")
+    void_result(repo, result, "fixture was a friendly, not league")
     assert domain_standings.counted_results(repo, division, as_of="2026-09-05") == []
 
 
