@@ -82,16 +82,15 @@ def record_event(
 
 @atomic("verify_result")
 def verify_result(repo: Repository, result_id: int, *, actor: str, at: str) -> Row:
-    repo.row_in_status("result", result_id, ("recorded", "disputed"),
-                       "result_not_verifiable")
-    return repo.domain_transition("result", result_id, "verified", actor, at)
+    return repo.transition_from("result", result_id, ("recorded", "disputed"),
+                                "result_not_verifiable", "verified", actor, at)
 
 
 @atomic("dispute_result", reason=True)
 def dispute_result(repo: Repository, result_id: int, *, actor: str, at: str, reason: str) -> Row:
-    repo.row_in_status("result", result_id, ("recorded", "verified"),
-                       "result_not_disputable")
-    return repo.domain_transition("result", result_id, "disputed", actor, at, reason=reason)
+    return repo.transition_from("result", result_id, ("recorded", "verified"),
+                                "result_not_disputable", "disputed", actor, at,
+                                reason=reason)
 
 
 @atomic("void_result", reason=True)
@@ -150,6 +149,7 @@ def forfeit_fixture(
 
 @atomic("abandon_fixture", reason=True)
 def abandon_fixture(repo: Repository, fixture_id: int, *, actor: str, at: str, reason: str) -> Row:
-    repo.fixture_in_status(fixture_id, ("scheduled", "confirmed"),
-                                 "fixture_not_abandonable")
-    return repo.domain_transition("fixture", fixture_id, "abandoned", actor, at, reason=reason)
+    return repo.transition_from("fixture", fixture_id,
+                                ("scheduled", "confirmed"),
+                                "fixture_not_abandonable", "abandoned", actor, at,
+                                reason=reason)

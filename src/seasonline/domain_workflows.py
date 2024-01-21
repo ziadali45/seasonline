@@ -107,9 +107,8 @@ def resolve_incident(
 
 @atomic("complete_task")
 def complete_task(repo: Repository, task_id: int, *, actor: str, at: str) -> Row:
-    task = repo.get("task", task_id)
-    require_status(task, ("open", "in-progress"), "task_not_open", "task")
-    return repo.domain_transition("task", task_id, "done", actor, at)
+    return repo.transition_from("task", task_id, ("open", "in-progress"),
+                                "task_not_open", "done", actor, at)
 
 
 def overdue_tasks(repo: Repository, *, as_of: str) -> list[Row]:

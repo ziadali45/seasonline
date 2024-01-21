@@ -4,7 +4,16 @@ from __future__ import annotations
 
 from seasonline import domain_scheduling, table_audit, table_views
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, division_id, record_result, refused
+from tests.factories import (
+    ACTOR,
+    AT,
+    dispute_result,
+    division_id,
+    forfeit_fixture,
+    record_result,
+    refused,
+    void_result,
+)
 
 
 def _play(repo: Repository, setup: dict, home: int, away: int,
@@ -94,25 +103,21 @@ def test_form_splits_home_away_window_and_streaks(repo: Repository,
 
 def test_table_audit_deductions_forfeit_and_void(repo: Repository,
                                                  setup4: dict) -> None:
-    from seasonline import domain_discipline, domain_results
+    from seasonline import domain_discipline
 
     _play(repo, setup4, 0, 1, 2, 0, "2026-09-05", 1)
     alpha_result = int(repo.store.scalar_int(
         "SELECT id FROM results ORDER BY id LIMIT 1"))
-    domain_results.dispute_result(
-        repo, alpha_result, actor=ACTOR, at=AT,
-        reason="Beta claim the second goal was offside")
+    dispute_result(repo, alpha_result, "Beta claim the second goal was offside")
     # Beta forfeits away at Gamma: season forfeit score 0-3 flipped.
-    forfeit_fixture = domain_scheduling.schedule_fixture(
+    forfeited_fixture = domain_scheduling.schedule_fixture(
         repo, division_id=division_id(setup4),
         home_team_id=int(setup4["teams"][2]["id"]),
         away_team_id=int(setup4["teams"][1]["id"]), round_number=2,
         scheduled_on="2026-09-12", kickoff_at="15:00", actor=ACTOR, at=AT,
         venue_id=int(setup4["venue"]["id"]), pitch=1)
-    domain_results.forfeit_fixture(
-        repo, int(forfeit_fixture["id"]),
-        forfeiting_team_id=int(setup4["teams"][1]["id"]),
-        recorded_on="2026-09-12", actor=ACTOR, at=AT, reason="no transport")
+    forfeit_fixture(repo, forfeited_fixture, setup4["teams"][1],
+                    recorded_on="2026-09-12", reason="no transport")
     # A voided Delta result is excluded and listed.
     void_fixture = domain_scheduling.schedule_fixture(
         repo, division_id=division_id(setup4),
@@ -121,8 +126,7 @@ def test_table_audit_deductions_forfeit_and_void(repo: Repository,
         scheduled_on="2026-09-19", kickoff_at="15:00", actor=ACTOR, at=AT,
         venue_id=int(setup4["venue"]["id"]), pitch=1)
     voided = record_result(repo, void_fixture, 1, 0, recorded_on="2026-09-19")
-    domain_results.void_result(repo, int(voided["id"]), actor=ACTOR, at=AT,
-                               reason="ineligible scorer, replay ordered")
+    void_result(repo, voided, "ineligible scorer, replay ordered")
     # Alpha loses 2 points by decided case; Gamma's 3 are under appeal.
     for team_index, points, appeal in ((0, 2, False), (2, 3, True)):
         case = domain_discipline.report_case(
