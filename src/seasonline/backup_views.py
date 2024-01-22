@@ -13,20 +13,17 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from seasonline.errors import InputError, StorageError
+from seasonline import portability
+from seasonline.errors import StorageError
 from seasonline.repository import Repository
 from seasonline.specs import all_entities
 from seasonline.store import MIGRATIONS, Store
 
 
-def _open_backup(path: Path) -> Store:
-    if not path.exists():
-        raise InputError("backup_missing", f"no backup at {path}")
-    try:
-        return Store.open_readonly(path)
-    except sqlite3.Error as exc:
-        raise StorageError("backup_unreadable",
-                           f"backup cannot be opened: {exc}") from None
+def _present_tables(store: Store) -> set[str]:
+    """Table names physically present in an opened backup file."""
+    return {str(row["name"]) for row in store.query(
+        "SELECT name FROM sqlite_master WHERE type = 'table'")}
 
 
 def inspect_backup(path: Path) -> dict[str, Any]:
@@ -39,9 +36,8 @@ def inspect_backup(path: Path) -> dict[str, Any]:
 
 
 def _inspect_open(path: Path) -> dict[str, Any]:
-    with _open_backup(path) as store:
-        present = {str(row["name"]) for row in store.query(
-            "SELECT name FROM sqlite_master WHERE type = 'table'")}
+    with portability.open_backup_readonly(path) as store:
+        present = _present_tables(store)
         expected = {spec.table for spec in all_entities()} | {
             "audit_log", "schema_meta"}
         missing = sorted(expected - present)
@@ -118,9 +114,8 @@ def restore_proof(repo: Repository, path: Path) -> dict[str, Any]:
 
 def _audit_hashes(path: Path) -> set[str]:
     """Every audit hash in a backup, read-only; empty when no log."""
-    with _open_backup(path) as store:
-        present = {str(row["name"]) for row in store.query(
-            "SELECT name FROM sqlite_master WHERE type = 'table'")}
+    with portability.open_backup_readonly(path) as store:
+        present = _present_tables(store)
         if "audit_log" not in present:
             return set()
         return {str(row["hash"]) for row in store.query(

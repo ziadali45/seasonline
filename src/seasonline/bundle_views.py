@@ -250,10 +250,7 @@ def bundle_manifest(bundle: dict[str, Any]) -> dict[str, Any]:
             "statuses": dict(sorted(statuses.items())),
             "id_range": [ids[0], ids[-1]] if ids else None,
             "fields": [item.name for item in spec.fields]}
-    return {"format": bundle.get("format"),
-            "exported_at": bundle.get("exported_at"),
-            "schema_version": bundle.get("schema_version"),
-            "digest": portability.bundle_digest(bundle),
+    return {**portability.bundle_header(bundle),
             "entities": entities,
             "rows": sum(entry["rows"] for entry in entities.values()),
             "entities_with_rows": sum(1 for entry in entities.values()
@@ -426,9 +423,10 @@ def retry_bundle(bundle: dict[str, Any],
     for spec in dependency_order():
         source_rows = carried_tables.get(spec.name) or []
         tables[spec.name] = [source_rows[i] for i in sorted(wanted.get(spec.name, []))]
-    extracted = {"format": bundle.get("format"),
-                 "exported_at": bundle.get("exported_at"),
-                 "schema_version": bundle.get("schema_version"),
+    header = portability.bundle_header(bundle)
+    extracted = {"format": header["format"],
+                 "exported_at": header["exported_at"],
+                 "schema_version": header["schema_version"],
                  "tables": tables}
     if isinstance(bundle.get("scope"), Mapping):
         extracted["scope"] = dict(bundle["scope"])

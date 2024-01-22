@@ -51,6 +51,32 @@ def bundle_digest(bundle: dict[str, Any]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def bundle_header(bundle: dict[str, Any]) -> dict[str, Any]:
+    """Identity block every bundle view reports: format, export moment,
+    schema version and digest, spelled once so manifest, retry and
+    archive views cannot disagree about which bundle they judged."""
+    return {"format": bundle.get("format"),
+            "exported_at": bundle.get("exported_at"),
+            "schema_version": bundle.get("schema_version"),
+            "digest": bundle_digest(bundle)}
+
+
+def open_backup_readonly(path: Path) -> Store:
+    """Open a backup file read-only, or refuse typed.
+
+    Missing file is operator input (``backup_missing``); an unreadable
+    one is storage (``backup_unreadable``).  Verification and restore
+    share this so the two judgements of the same file cannot diverge.
+    """
+    if not path.exists():
+        raise InputError("backup_missing", f"no backup at {path}")
+    try:
+        return Store.open_readonly(path)
+    except sqlite3.Error as exc:
+        raise StorageError("backup_unreadable",
+                           f"backup cannot be opened: {exc}") from None
+
+
 def write_bundle_data(bundle: dict[str, Any], path: Path) -> dict[str, Any]:
     """Write one bundle at 0600 and report its digest and shape.
 
@@ -196,13 +222,7 @@ def backup_database(store: Store, destination: Path) -> dict[str, Any]:
 
 
 def verify_backup(path: Path) -> dict[str, Any]:
-    if not path.exists():
-        raise InputError("backup_missing", f"no backup at {path}")
-    try:
-        store = Store.open_readonly(path)
-    except sqlite3.Error as exc:
-        raise StorageError("backup_unreadable", f"backup cannot be opened: {exc}") from None
-    with store:
+    with open_backup_readonly(path) as store:
         ok, rows, head = store.verify_audit_chain()
         return { "schema_version": store.schema_version(),
             "audit_ok": ok,
