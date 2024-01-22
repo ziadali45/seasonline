@@ -189,10 +189,7 @@ def archive_summary(path: Path) -> dict[str, Any]:
                       if isinstance(scope_block, dict) else None)
     season_present = any(isinstance(row, dict) and row.get("id") == claimed_season
                          for row in season_rows)
-    return {"path": str(path), "digest": portability.bundle_digest(bundle),
-            "format": bundle.get("format"),
-            "schema_version": bundle.get("schema_version"),
-            "exported_at": bundle.get("exported_at"),
+    return {"path": str(path), **portability.bundle_header(bundle),
             "scope_kind": (scope_block.get("kind")
                            if isinstance(scope_block, dict) else None),
             "season_id": claimed_season, "season_present": season_present,

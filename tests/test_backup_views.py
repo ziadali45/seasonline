@@ -117,3 +117,29 @@ def test_restore_readiness_blocked_tampered(repo: Repository, store: Store,
     assert restore_blocked["ready"] is False
     assert restore_blocked["backup_ok"] is False
     assert restore_blocked["blockers"][0].startswith("backup_legs_failed:")
+
+
+def test_bundle_header_is_the_one_identity_block(repo: Repository,
+                                                  demo: dict) -> None:
+    bundle = portability.export_bundle(repo, exported_at="2026-09-03T08:00:00Z")
+    header = portability.bundle_header(bundle)
+    assert header["format"] == "seasonline-bundle/1"
+    assert header["exported_at"] == "2026-09-03T08:00:00Z"
+    assert header["schema_version"] == repo.store.schema_version()
+    assert header["digest"] == portability.bundle_digest(bundle)
+    assert len(header["digest"]) == 64
+    sparse = portability.bundle_header({"tables": {}})
+    assert sparse["format"] is None and sparse["exported_at"] is None
+    assert sparse["schema_version"] is None
+
+
+def test_open_backup_readonly_refusals_match_verify(tmp_path: Path) -> None:
+    missing = tmp_path / "absent-zz.db"
+    with refused("backup_missing", InputError, "absent-zz.db"):
+        portability.open_backup_readonly(missing)
+    with refused("backup_missing", InputError, "absent-zz.db"):
+        portability.verify_backup(missing)
+    junk = tmp_path / "junk-zz.db"
+    junk.write_bytes(b"definitely not sqlite")
+    with refused("backup_unreadable", StorageError):
+        backup_views.inspect_backup(junk)
