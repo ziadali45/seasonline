@@ -38,6 +38,18 @@ from seasonline.standings_projection import (
 from seasonline.timeutil import parse_date
 
 
+def _zone_count(teams: list[dict[str, object]], key: str,
+                zones_defined: bool) -> int | None:
+    """How many teams carry a zone verdict, or None when zones are off.
+
+    Undefined zones report null, never zero: zero would claim the zone
+    exists and nobody clinched it, which the division never declared.
+    """
+    if not zones_defined:
+        return None
+    return sum(1 for team in teams if team[key])
+
+
 def division_projection(repo: Repository, division_id: int, *, as_of: str,
                         top_n: int) -> dict[str, object]:
     """Points ranges, top-N certainty and magic numbers for a division.
@@ -140,18 +152,9 @@ def division_projection(repo: Repository, division_id: int, *, as_of: str,
         "magic_numbers_achievable": sum(
             1 for team in teams if team["magic_achievable"]),
         "zones_defined": zones_defined,
-        "promotion_clinched": (
-            sum(1 for team in teams if team["promotion_clinched"])
-            if zones_defined else None),
-        "promotion_eliminated": (
-            sum(1 for team in teams if team["promotion_eliminated"])
-            if zones_defined else None),
-        "relegation_certain": (
-            sum(1 for team in teams if team["relegation_certain"])
-            if zones_defined else None),
-        "relegation_avoided": (
-            sum(1 for team in teams if team["relegation_avoided"])
-            if zones_defined else None),
+        **{key: _zone_count(teams, key, zones_defined) for key in (
+            "promotion_clinched", "promotion_eliminated",
+            "relegation_certain", "relegation_avoided")},
     }
     return {"division_id": division_id, "as_of": as_of, "top_n": top_n,
             "promotion_places": promotion, "relegation_places": relegation,
@@ -181,11 +184,7 @@ def case_tariff(repo: Repository, offence: str, *, prior_count: int = 0,
         "adjustment": "repeat_escalation" if prior_count else "factors",
         "base": {"matches": base.matches, "fine_cents": base.fine_cents,
                  "points": base.points},
-        "adjusted": {"matches": priced.matches,
-                     "fine_cents": priced.fine_cents,
-                     "points": priced.points,
-                     "multiplier_bp": priced.multiplier_bp,
-                     "prior_count": priced.prior_count},
+        "adjusted": discipline_tariff.priced_sanction_row(priced),
         "known_offences": list(discipline_tariff.known_offences()),}
 
 

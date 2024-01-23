@@ -236,3 +236,14 @@ def test_invoice_instalment_plan_refusals(repo: Repository, demo: dict) -> None:
     with refused("invoice_no_balance"):
         engine_adapters.invoice_instalment_plan(repo, 1, count=2,
                                                 first_due="2026-09-15")
+
+
+def test_zone_counts_are_null_when_zones_undefined(repo, setup4) -> None:
+    from tests.factories import division_id
+
+    projection = engine_adapters.division_projection(
+        repo, division_id=division_id(setup4), as_of="2026-09-06", top_n=2)
+    summary = projection["summary"]
+    assert summary["zones_defined"] is False
+    assert summary["promotion_clinched"] is None
+    assert summary["relegation_avoided"] is None

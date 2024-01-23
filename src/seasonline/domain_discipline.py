@@ -13,7 +13,7 @@ from seasonline.discipline_appeals import appeal_deadline
 from seasonline.errors import InputError, RefusalError, require_reason, require_status
 from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import (
-    CARD_POINTS_CASE,
+    CARD_TOTALS_COLUMNS,
     FIXTURE_DIVISION_JOIN,
     SUSPENSION_CASE_JOINS,
     active_suspension_clause,
@@ -240,10 +240,8 @@ def refresh_suspensions(repo: Repository, *, as_of: str, actor: str, at: str) ->
 
 def card_totals(repo: Repository, *, season_id: int) -> list[Row]:
     """Yellow/red counts per player in a season, worst first."""
-    return repo.store.query("SELECT p.id AS player_id, p.full_name,"
-        " SUM(e.event_type = 'yellow-card') AS yellows,"
-        " SUM(e.event_type = 'red-card') AS reds,"
-        " SUM(" + CARD_POINTS_CASE + ") AS points"
+    return repo.store.query("SELECT p.id AS player_id, p.full_name"
+        + CARD_TOTALS_COLUMNS +
         " FROM match_events e"
         " JOIN players p ON p.id = e.player_id"
         " JOIN fixtures f ON f.id = e.fixture_id" + FIXTURE_DIVISION_JOIN +
