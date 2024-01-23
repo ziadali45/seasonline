@@ -21,6 +21,12 @@ SUSPENSION_CASE_JOINS = (" LEFT JOIN discipline_cases c ON c.id = s.case_id"
 # Card-points weighting shared by standings tiebreak and card totals.
 CARD_POINTS_CASE = ("CASE e.event_type WHEN 'yellow-card' THEN 1"
                     " WHEN 'red-card' THEN 3 ELSE 0 END")
+# Card totals per player (event alias ``e``): yellows, reds, weighted
+# points.  Card-totals verb and discipline report share the columns so
+# the weighting cannot drift between the two readings.
+CARD_TOTALS_COLUMNS = (" SUM(e.event_type = 'yellow-card') AS yellows,"
+                       " SUM(e.event_type = 'red-card') AS reds,"
+                       " SUM(" + CARD_POINTS_CASE + ") AS points")
 # Approved registrations of one season, alias ``r``, season id bound.
 APPROVED_SEASON_REGISTRATIONS = " WHERE r.season_id = ? AND r.status = 'approved'"
 # Registration alias ``r`` to its player alias ``p``.

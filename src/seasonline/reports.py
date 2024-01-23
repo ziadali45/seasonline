@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from seasonline.errors import InputError
 from seasonline.repository import Repository
 from seasonline.sql_shapes import (
+    CARD_TOTALS_COLUMNS,
     FIXTURE_DIVISION_JOIN,
     FIXTURE_LIVE_RESULT_JOIN,
     OVERDUE_INVOICE_CLAUSE,
@@ -88,11 +89,8 @@ REPORTS: tuple[Report, ...] = (
        " WHERE d.season_id = ? AND e.event_type IN ('goal','penalty')"
        " AND e.status != 'void' GROUP BY p.id ORDER BY goals DESC, p.full_name"),
     _r("discipline-table", "Card points by player in a season", ("season_id",),
-       "SELECT p.full_name, t.name AS team,"
-       " SUM(e.event_type = 'yellow-card') AS yellows,"
-       " SUM(e.event_type = 'red-card') AS reds,"
-       " SUM(CASE e.event_type WHEN 'yellow-card' THEN 1 WHEN 'red-card' THEN 3"
-       " ELSE 0 END) AS points" + _EVENT_SEASON +
+       "SELECT p.full_name, t.name AS team," + CARD_TOTALS_COLUMNS
+       + _EVENT_SEASON +
        " WHERE d.season_id = ? AND e.status != 'void'"
        " AND e.event_type IN ('yellow-card','red-card')"
        " GROUP BY p.id ORDER BY points DESC, p.full_name"),

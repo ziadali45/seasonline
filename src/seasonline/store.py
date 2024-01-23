@@ -178,10 +178,7 @@ class Store:
         if versions != list(range(1, len(versions) + 1)):
             raise StorageError("migration_gap", "migration versions must be contiguous from 1")
         self._conn.execute(META_DDL)
-        row = self._conn.execute(
-            "SELECT value FROM schema_meta WHERE key = 'schema_version'"
-        ).fetchone()
-        current = int(row[0]) if row else 0
+        current = self._schema_version_value()
         if current > versions[-1]:
             raise StorageError("schema_too_new",
                 f"database schema {current} is newer than supported {versions[-1]}",
@@ -202,11 +199,15 @@ class Store:
                     (str(version),),
                 )
 
-    def schema_version(self) -> int:
+    def _schema_version_value(self) -> int:
+        """Stored schema version, 0 before the first migration stamps it."""
         row = self._conn.execute(
             "SELECT value FROM schema_meta WHERE key = 'schema_version'"
         ).fetchone()
         return int(row[0]) if row else 0
+
+    def schema_version(self) -> int:
+        return self._schema_version_value()
 
     # -- transactions ---------------------------------------------------
     @contextmanager

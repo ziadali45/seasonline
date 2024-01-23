@@ -157,11 +157,7 @@ def case_sanction_preview(repo: Repository, case_id: int, *,
         outcome = plea_discount(priced.fine_cents, priced.matches, plea_stage)
         base = {"matches": tariff.matches, "fine_cents": tariff.fine_cents,
                 "points": tariff.points}
-        escalated = {"matches": priced.matches,
-                     "fine_cents": priced.fine_cents,
-                     "points": priced.points,
-                     "multiplier_bp": priced.multiplier_bp,
-                     "prior_count": priced.prior_count}
+        escalated = discipline_tariff.priced_sanction_row(priced)
         plea = {"stage": outcome.stage, "discount_bp": outcome.discount_bp,
                 "fine_payable_cents": outcome.fine_payable_cents,
                 "matches_after_plea": outcome.matches_after_plea}

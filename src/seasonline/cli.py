@@ -133,26 +133,32 @@ def _convert_args(verb: Verb, namespace: argparse.Namespace) -> dict[str, Any]:
     return args
 
 
+def _namespace_payload(namespace: argparse.Namespace, spec: Any) -> dict[str, Any]:
+    """Writable fields the operator actually supplied, as a payload.
+
+    Generic add and update read the same namespace the same way: a flag
+    left unset (None) is absent, never a null write, so defaults and
+    existing values survive untouched.
+    """
+    return {item.name: getattr(namespace, item.name)
+            for item in spec.writable_fields()
+            if getattr(namespace, item.name, None) is not None}
+
+
 def _generic(repo: Repository, verb_name: str, namespace: argparse.Namespace,
              actor: str, at: str) -> Any:
     entity_name, action = verb_name.rsplit(" ", 1)
     spec = lookup(entity_name)
     if action == "add":
-        payload = {
-            item.name: getattr(namespace, item.name)
-            for item in spec.writable_fields()
-            if getattr(namespace, item.name, None) is not None}
-        return repo.create(entity_name, payload, actor=actor, at=at)
+        return repo.create(entity_name, _namespace_payload(namespace, spec),
+                           actor=actor, at=at)
     if action == "list":
         return repo.list_rows(entity_name, status=namespace.status,
                               limit=namespace.limit)
     if action == "show":
         return repo.get(entity_name, namespace.id)
     if action == "update":
-        payload = {
-            item.name: getattr(namespace, item.name)
-            for item in spec.writable_fields()
-            if getattr(namespace, item.name, None) is not None}
+        payload = _namespace_payload(namespace, spec)
         if not payload:
             raise InputError("update_empty", "no fields given to update")
         return repo.update(entity_name, namespace.id, payload, actor=actor, at=at)

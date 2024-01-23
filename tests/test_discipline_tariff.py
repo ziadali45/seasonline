@@ -194,3 +194,15 @@ def test_summarise_sanctions_refuses_bad_records(record: SanctionRecord, code: s
     with raises(TariffRefused) as refusal:
         summarise_sanctions((record,))
     assert refusal.value.code == code
+
+
+def test_priced_sanction_row_renders_every_field_exactly() -> None:
+    from seasonline.discipline_tariff import PricedSanction, priced_sanction_row
+
+    row = priced_sanction_row(PricedSanction(
+        offence="violent-conduct", matches=4, fine_cents=37_501, points=2,
+        multiplier_bp=15_000, prior_count=3))
+    assert row == {"matches": 4, "fine_cents": 37_501, "points": 2,
+                   "multiplier_bp": 15_000, "prior_count": 3}
+    assert list(row) == ["matches", "fine_cents", "points",
+                         "multiplier_bp", "prior_count"]
