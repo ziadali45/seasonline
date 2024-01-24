@@ -25,7 +25,10 @@ from seasonline.fixture_constraints import (
     rest_blockers,
 )
 from seasonline.repository import Repository, atomic, json_ids
-from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN
+from seasonline.sql_shapes import (
+    FIXTURE_DIVISION_JOIN,
+    assignment_fixture_join,
+)
 from seasonline.store import Row
 from seasonline.timeutil import (
     minutes_of,
@@ -308,9 +311,7 @@ def _official_move_blockers(repo: Repository, fixture: Row, scheduled_on: str,
     move_rows = repo.store.query(
         "SELECT a.official_id, f.id AS other_id, f.kickoff_at,"
         " d.match_minutes, d.turnaround_minutes"
-        " FROM official_assignments a"
-        " JOIN fixtures f ON f.id = a.fixture_id" + FIXTURE_DIVISION_JOIN +
-        " WHERE f.scheduled_on = ? AND f.id != ?"
+        + assignment_fixture_join("f.scheduled_on = ? AND f.id != ?") +
         " AND a.status IN ('offered','confirmed')"
         " AND a.official_id IN (SELECT official_id FROM official_assignments"
         "   WHERE fixture_id = ? AND status IN ('offered','confirmed'))"

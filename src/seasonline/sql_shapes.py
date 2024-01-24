@@ -64,6 +64,30 @@ BRACKET_SLOT_TEAMS = (
     " LEFT JOIN teams w ON w.id = s.winner_team_id")
 
 
+def assignment_fixture_join(where: str) -> str:
+    """Assignments (``a``) up through fixture (``f``) to division (``d``),
+    with the caller's first WHERE condition attached.
+
+    Day-load, statement, move-check and familiarity queries all walk
+    this relationship; one spelling keeps the aliases they select from
+    (kickoff, match and turnaround minutes) identical everywhere.
+    """
+    return (" FROM official_assignments a"
+            " JOIN fixtures f ON f.id = a.fixture_id"
+            + FIXTURE_DIVISION_JOIN + " WHERE " + where)
+
+
+# Full audit row selection; callers add their filter/order.  Chain
+# verification needs every column, so the list is spelled once.
+AUDIT_SELECT = ("SELECT id, at, actor, action, entity, entity_id, detail,"
+                " prev_hash, hash FROM audit_log")
+
+# Unallocated payment money still held, optionally scoped by the caller.
+UNALLOCATED_PAYMENTS = ("SELECT COALESCE(SUM(unallocated_cents), 0)"
+                        " FROM payments"
+                        " WHERE status IN ('received','part-allocated')")
+
+
 def active_suspension_clause(alias: str = "") -> str:
     """WHERE fragment for a suspension active on a bound date.
 

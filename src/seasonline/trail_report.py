@@ -17,6 +17,7 @@ from seasonline.audit_analytics import (
     velocity_bursts,
 )
 from seasonline.repository import Repository
+from seasonline.sql_shapes import AUDIT_SELECT
 from seasonline.store import GENESIS_HASH
 from seasonline.timeutil import parse_time
 
@@ -42,8 +43,7 @@ def audit_trail_report(repo: Repository, *, actor: str | None = None,
     report, not a refusal -- the chain verdict still covers everyone.
     """
     rows = [dict(row) for row in repo.store.query(
-        "SELECT id, at, actor, action, entity, entity_id, detail,"
-        " prev_hash, hash FROM audit_log ORDER BY id")]
+        AUDIT_SELECT + " ORDER BY id")]
     mine = [row for row in rows
             if actor is None or row["actor"] == actor]
     summary = activity_summary(mine)

@@ -99,12 +99,13 @@ def decide_case(
     )
     decided = repo.domain_transition("discipline-case", case_id, "decided", actor, at)
     suspension = None
+    case_reason = f"{decided_case['offence']} case {case_id}"
     if ban:
         suspension = repo.create(
             "suspension",
             { "player_id": int(decided_case["player_id"]), "case_id": case_id,
                 "starts_on": decided_on, "matches_banned": ban,
-                "reason": f"{decided_case['offence']} case {case_id}",
+                "reason": case_reason,
             }, actor=actor, at=at, status="active",
         )
     fine = None
@@ -114,7 +115,7 @@ def decide_case(
             { "team_id": decided_case["team_id"], "player_id": decided_case["player_id"],
                 "case_id": case_id, "imposed_on": decided_on,
                 "amount_cents": fine_cents,
-                "reason": f"{decided_case['offence']} case {case_id}",
+                "reason": case_reason,
             },
             actor=actor, at=at, status="imposed",
         )

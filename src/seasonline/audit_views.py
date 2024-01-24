@@ -14,6 +14,7 @@ from typing import Any
 from seasonline import trail_report
 from seasonline.errors import refuse_input_if
 from seasonline.repository import Repository
+from seasonline.sql_shapes import AUDIT_SELECT
 
 
 def audit_trail(repo: Repository, *, actor_name: str | None = None,
@@ -122,9 +123,7 @@ def audit_entity(repo: Repository, *, entity: str,
     refuse_input_if(entity_id < 1, "audit_entity_id",
                     f"entity_id {entity_id} below one")
     history_rows = repo.store.query(
-        "SELECT id, at, actor, action, entity, entity_id, detail,"
-        " prev_hash, hash FROM audit_log"
-        " WHERE entity = ? AND entity_id = ? ORDER BY id",
+        AUDIT_SELECT + " WHERE entity = ? AND entity_id = ? ORDER BY id",
         (entity, entity_id))
     entries = entity_history(history_rows, entity, entity_id)
     current = repo.find(entity, entity_id)
