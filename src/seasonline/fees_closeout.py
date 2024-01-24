@@ -11,6 +11,7 @@ from __future__ import annotations
 from seasonline.domain_season import season_facts
 from seasonline.fees_rollup import season_fee_rollup
 from seasonline.repository import Repository
+from seasonline.sql_shapes import UNALLOCATED_PAYMENTS
 from seasonline.timeutil import parse_date
 
 
@@ -31,8 +32,7 @@ def season_fees_closeout(
         "              THEN total_cents ELSE 0 END), 0) AS written_off_cents"
         " FROM invoices WHERE season_id = ?", (as_of, season_id)) or {}
     unallocated = repo.store.scalar_int(
-        "SELECT COALESCE(SUM(unallocated_cents), 0) FROM payments"
-        " WHERE status IN ('received','part-allocated')"
+        UNALLOCATED_PAYMENTS +
         " AND (invoice_id IN (SELECT id FROM invoices WHERE season_id = ?)"
         "      OR team_id IN (SELECT t.id FROM teams t"
         "                     JOIN divisions d ON d.id = t.division_id"

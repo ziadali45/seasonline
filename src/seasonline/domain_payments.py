@@ -15,6 +15,7 @@ from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import (
     INVOICE_PARTY_JOIN,
     OVERDUE_INVOICE_CLAUSE,
+    UNALLOCATED_PAYMENTS,
     ClauseBuilder,
 )
 from seasonline.store import Row
@@ -237,8 +238,7 @@ def team_statement(
         (statement_on, statement_on, team_id, season_id),
     ) or {}
     unallocated = repo.store.scalar_int(
-        "SELECT COALESCE(SUM(unallocated_cents), 0) FROM payments"
-        " WHERE team_id = ? AND status IN ('received','part-allocated')",
+        UNALLOCATED_PAYMENTS + " AND team_id = ?",
         (team_id,),
     )
     return { "team_id": team_id,

@@ -17,7 +17,10 @@ from seasonline.fixture_constraints import (
     required_official_level,
 )
 from seasonline.repository import Repository, atomic
-from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, FIXTURE_TEAMS_JOIN
+from seasonline.sql_shapes import (
+    FIXTURE_TEAMS_JOIN,
+    assignment_fixture_join,
+)
 from seasonline.store import Row
 from seasonline.timeutil import occupancy_window, overlaps, parse_date
 
@@ -73,9 +76,8 @@ def _day_load(repo: Repository, fixture: Row, division: Row,
                                   int(division["turnaround_minutes"]))
     load_rows = repo.store.query(
         "SELECT a.official_id, a.fixture_id, f.kickoff_at, d.match_minutes,"
-        " d.turnaround_minutes FROM official_assignments a"
-        " JOIN fixtures f ON f.id = a.fixture_id" + FIXTURE_DIVISION_JOIN +
-        " WHERE f.scheduled_on = ?"
+        " d.turnaround_minutes"
+        + assignment_fixture_join("f.scheduled_on = ?") +
         " AND a.status IN ('offered','confirmed','completed') AND f.id != ?"
         + (" AND a.official_id = ?" if official_id is not None else ""),
         (fixture["scheduled_on"], fixture["id"])
@@ -234,9 +236,7 @@ def official_statement(
     statement_rows = repo.store.query("SELECT a.assignment_role, a.status, COUNT(*) AS assignments,"
         " COALESCE(SUM(a.fee_cents), 0) AS fees_cents,"
         " COALESCE(SUM(a.travel_km), 0) AS travel_km"
-        " FROM official_assignments a"
-        " JOIN fixtures f ON f.id = a.fixture_id" + FIXTURE_DIVISION_JOIN +
-        " WHERE a.official_id = ? AND d.season_id = ?"
+        + assignment_fixture_join("a.official_id = ? AND d.season_id = ?") +
         " GROUP BY a.assignment_role, a.status"
         " ORDER BY a.assignment_role, a.status",
         (official_id, season_id),

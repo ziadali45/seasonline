@@ -22,7 +22,10 @@ from seasonline.officials_planning import (
     recommend_appointments,
 )
 from seasonline.repository import Repository
-from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, ClauseBuilder
+from seasonline.sql_shapes import (
+    ClauseBuilder,
+    assignment_fixture_join,
+)
 from seasonline.timeutil import parse_date, parse_time
 
 _ENGINE_ROLE = {"referee": "referee", "assistant": "assistant",
@@ -61,9 +64,9 @@ def official_recommendations(
     assignments = repo.store.query(
         "SELECT a.official_id, a.fixture_id, a.assignment_role, a.status,"
         " f.scheduled_on, f.kickoff_at, d.match_minutes,"
-        " d.turnaround_minutes FROM official_assignments a"
-        " JOIN fixtures f ON f.id = a.fixture_id" + FIXTURE_DIVISION_JOIN +
-        " WHERE a.status IN ('offered', 'confirmed', 'completed')"
+        " d.turnaround_minutes"
+        + assignment_fixture_join(
+            "a.status IN ('offered', 'confirmed', 'completed')") +
         " ORDER BY a.official_id, f.scheduled_on, f.kickoff_at, a.id")
     familiar: dict[int, set[int]] = {}
     last_end: dict[int, datetime] = {}
