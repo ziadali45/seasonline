@@ -114,6 +114,18 @@ declare("match-event", (
     statuses=("recorded", "corrected", "void"), label_field="event_type",
 )
 
+declare("team-sheet", (
+        ref("fixture_id", "fixture", required=True), ref("team_id", "team", required=True),
+        req("submitted_on", "date"), F("formation"),
+        ref("captain_player_id", "player"),
+        req("starters"), F("substitutes"), F("notes"),
+    ),
+    statuses=("submitted", "locked", "withdrawn"),
+    transitions={"submitted": ("locked", "withdrawn"),
+                 "locked": ("withdrawn",), "withdrawn": ()},
+    unique=(("fixture_id", "team_id"),), label_field="submitted_on",
+)
+
 declare("playoff-bracket", (
         ref("division_id", "division", required=True), req("name"),
         F("seeds", "int", default=8, minimum=2, maximum=64),
