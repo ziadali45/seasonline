@@ -50,6 +50,17 @@ MIGRATIONS: tuple[tuple[int, str, str], ...] = (
      "CREATE INDEX IF NOT EXISTS registrations_season_idx ON registrations(season_id, status)"),
     (5, "invoice team due index",
      "CREATE INDEX IF NOT EXISTS invoices_team_due_idx ON invoices(team_id, due_on)"),
+    (6, "team sheet table",
+     'CREATE TABLE IF NOT EXISTS "team_sheets" ('
+     '"id" INTEGER PRIMARY KEY AUTOINCREMENT, '
+     '"status" TEXT NOT NULL, "created_at" TEXT NOT NULL, '
+     '"updated_at" TEXT NOT NULL, '
+     '"fixture_id" INTEGER NOT NULL REFERENCES "fixtures"(id), '
+     '"team_id" INTEGER NOT NULL REFERENCES "teams"(id), '
+     '"submitted_on" TEXT NOT NULL, "formation" TEXT, '
+     '"captain_player_id" INTEGER REFERENCES "players"(id), '
+     '"starters" TEXT NOT NULL, "substitutes" TEXT, "notes" TEXT, '
+     'UNIQUE ("fixture_id", "team_id"))'),
 )
 
 GENESIS_HASH = "0" * 64
