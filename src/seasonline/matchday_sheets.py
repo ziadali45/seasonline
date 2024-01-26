@@ -122,3 +122,66 @@ def validate_sheet_shape(starters: tuple[int, ...],
     return SheetShape(starters, substitutes, captain_id,
                       formation.strip() if formation else None,
                       tuple(blockers))
+
+
+@_sheet_dc(frozen=True, slots=True)
+class PlayerKickoffFacts:
+    player_id: int
+    player_status: str  # active / inactive / suspended / retired / archived
+    registration_status: str | None  # approved / pending / None when absent
+    eligible_from: str | None  # ISO date the registration takes effect
+    eligible_until: str | None  # ISO date it lapses, inclusive
+    suspended_on: bool  # active suspension covering the fixture date
+    clearance_valid: bool  # medical clearance covering the fixture date
+
+
+@_sheet_dc(slots=True, frozen=True)
+class LineupVerdict:
+    fixture_on: str
+    eligible_ids: tuple[int, ...]
+    blockers: tuple[tuple[int, str], ...]  # (player_id, stable code)
+
+    @property
+    def ok(self) -> bool:
+        return not self.blockers
+
+    def codes_for(self, player_id: int) -> tuple[str, ...]:
+        return tuple(code for pid, code in self.blockers if pid == player_id)
+
+
+def lineup_eligibility(facts: tuple[PlayerKickoffFacts, ...],
+                       fixture_on: str) -> LineupVerdict:
+    """Kickoff eligibility for every named player, blockers accumulated.
+
+    A player may play when the player record is active, an approved
+    registration covers the fixture date inside its eligibility
+    window, no suspension covers that date, and a medical clearance
+    does.  Each failure is its own stable code so a sheet can be
+    corrected player by player; dates compare as ISO strings, which
+    order chronologically, and window ends are inclusive.
+    """
+    _sheet_refuse(len(fixture_on) != 10 or fixture_on[4] != "-",
+                  "sheet_fixture_date_invalid",
+                  f"fixture date {fixture_on!r} is not an ISO date")
+    eligible: list[int] = []
+    blockers: list[tuple[int, str]] = []
+    for fact in facts:
+        codes: list[str] = []
+        if fact.player_status != "active":
+            codes.append(f"player_not_active:{fact.player_status}")
+        if fact.registration_status != "approved":
+            codes.append(
+                f"registration_not_approved:{fact.registration_status}")
+        if fact.eligible_from is not None and fixture_on < fact.eligible_from:
+            codes.append(f"eligibility_not_started:{fact.eligible_from}")
+        if fact.eligible_until is not None and fixture_on > fact.eligible_until:
+            codes.append(f"eligibility_lapsed:{fact.eligible_until}")
+        if fact.suspended_on:
+            codes.append("suspended_on_fixture_date")
+        if not fact.clearance_valid:
+            codes.append("clearance_not_valid")
+        if codes:
+            blockers.extend((fact.player_id, code) for code in codes)
+        else:
+            eligible.append(fact.player_id)
+    return LineupVerdict(fixture_on, tuple(eligible), tuple(blockers))

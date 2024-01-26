@@ -95,3 +95,69 @@ def test_small_sided_sheet_at_exact_limits() -> None:
     shape = validate_sheet_shape((31, 32, 33, 34, 35), (36, 37, 38),
                                  31, "2-2", five_a_side)
     assert shape.ok is True and shape.squad_size == 8
+
+
+def _facts(player_id: int, **overrides) -> object:
+    from seasonline.matchday_sheets import PlayerKickoffFacts
+
+    base = {"player_id": player_id, "player_status": "active",
+            "registration_status": "approved", "eligible_from": "2026-08-15",
+            "eligible_until": None, "suspended_on": False,
+            "clearance_valid": True}
+    return PlayerKickoffFacts(**{**base, **overrides})
+
+
+def test_lineup_all_clear_at_kickoff() -> None:
+    from seasonline.matchday_sheets import lineup_eligibility
+
+    verdict = lineup_eligibility((_facts(1), _facts(2), _facts(3)),
+                                 "2026-09-05")
+    assert verdict.ok is True
+    assert verdict.eligible_ids == (1, 2, 3)
+    assert verdict.blockers == ()
+
+
+@pytest.mark.parametrize(("overrides", "code"), [
+    ({"player_status": "retired"}, "player_not_active:retired"),
+    ({"registration_status": "pending"}, "registration_not_approved:pending"),
+    ({"registration_status": None}, "registration_not_approved:None"),
+    ({"eligible_from": "2026-09-06"}, "eligibility_not_started:2026-09-06"),
+    ({"eligible_until": "2026-09-04"}, "eligibility_lapsed:2026-09-04"),
+    ({"suspended_on": True}, "suspended_on_fixture_date"),
+    ({"clearance_valid": False}, "clearance_not_valid"),
+])
+def test_lineup_blocker_per_defect(overrides, code: str) -> None:
+    from seasonline.matchday_sheets import lineup_eligibility
+
+    verdict = lineup_eligibility((_facts(7, **overrides),), "2026-09-05")
+    assert verdict.ok is False
+    assert verdict.eligible_ids == ()
+    assert verdict.codes_for(7) == (code,)
+
+
+def test_lineup_window_ends_are_inclusive() -> None:
+    from seasonline.matchday_sheets import lineup_eligibility
+
+    opening = _facts(11, eligible_from="2026-09-05")
+    closing = _facts(12, eligible_until="2026-09-05")
+    verdict = lineup_eligibility((opening, closing), "2026-09-05")
+    assert verdict.eligible_ids == (11, 12)
+
+
+def test_lineup_accumulates_every_blocker_in_order() -> None:
+    from seasonline.matchday_sheets import lineup_eligibility
+
+    banned = _facts(21, suspended_on=True, clearance_valid=False)
+    pending = _facts(22, registration_status="pending")
+    verdict = lineup_eligibility((banned, _facts(23), pending), "2026-09-05")
+    assert verdict.eligible_ids == (23,)
+    assert verdict.blockers == (
+        (21, "suspended_on_fixture_date"), (21, "clearance_not_valid"),
+        (22, "registration_not_approved:pending"))
+
+
+def test_lineup_refuses_non_iso_fixture_date() -> None:
+    from seasonline.matchday_sheets import lineup_eligibility
+
+    assert_refusals([("sheet_fixture_date_invalid",
+                      lambda: lineup_eligibility((), "05/09/2026"))])
