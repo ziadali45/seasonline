@@ -5,6 +5,7 @@ from tests.factories import (
     ACTOR,
     AT,
     calendar_preview,
+    fixture_conflicts,
     league_setup,
     make_fixture,
     make_venue,
@@ -50,26 +51,15 @@ def test_schedule_fixture_happy_path(repo: Repository, setup: dict, fixture: dic
 def test_venue_and_team_overlap_conflicts(repo: Repository, setup4: dict) -> None:
     make_fixture(repo, setup4)
     gamma, delta = setup4["teams"][2], setup4["teams"][3]
-    venue_and_conflicts = domain_scheduling.fixture_conflicts(
-        repo, division_id=int(setup4["division"]["id"]),
-        home_team_id=int(gamma["id"]), away_team_id=int(delta["id"]),
-        venue_id=int(setup4["venue"]["id"]), pitch=1,
-        scheduled_on="2026-09-05", kickoff_at="15:30",
-    )
+    venue_and_conflicts = fixture_conflicts(
+        repo, setup4, gamma, delta, kickoff_at="15:30")
     assert any("venue pitch 1" in conflict for conflict in venue_and_conflicts)
     # Same time, other pitch: clear.
-    assert domain_scheduling.fixture_conflicts( repo, division_id=int(setup4["division"]["id"]),
-        home_team_id=int(gamma["id"]), away_team_id=int(delta["id"]),
-        venue_id=int(setup4["venue"]["id"]), pitch=2,
-        scheduled_on="2026-09-05", kickoff_at="15:30",
-    ) == []
+    assert fixture_conflicts(repo, setup4, gamma, delta, pitch=2,
+                             kickoff_at="15:30") == []
     # Alpha again at an overlapping time on a free pitch: team clash.
-    venue_and_conflicts = domain_scheduling.fixture_conflicts(
-        repo, division_id=int(setup4["division"]["id"]),
-        home_team_id=int(setup4["teams"][0]["id"]), away_team_id=int(gamma["id"]),
-        venue_id=int(setup4["venue"]["id"]), pitch=2,
-        scheduled_on="2026-09-05", kickoff_at="16:00",
-    )
+    venue_and_conflicts = fixture_conflicts(
+        repo, setup4, setup4["teams"][0], gamma, pitch=2, kickoff_at="16:00")
     assert any("Alpha already plays" in conflict for conflict in venue_and_conflicts)
 
 
@@ -144,11 +134,8 @@ def test_cancel_fixture_requires_reason_and_state(repo: Repository, setup: dict,
 
 
 def test_self_play_and_cross_division_conflicts(repo: Repository, setup: dict, alpha: dict) -> None:
-    self_play_conflicts = domain_scheduling.fixture_conflicts(
-        repo, division_id=int(setup["division"]["id"]),
-        home_team_id=int(alpha["id"]), away_team_id=int(alpha["id"]),
-        venue_id=None, pitch=1, scheduled_on="2026-09-05", kickoff_at="15:00",
-    )
+    self_play_conflicts = fixture_conflicts(repo, setup, alpha, alpha,
+                                            venue_id=None)
     assert "a team cannot play itself" in self_play_conflicts
 
 
@@ -194,40 +181,28 @@ def test_venue_blackout_and_opening_window_block_fixture(
         starts_at="14:00", ends_at="18:00", actor=ACTOR, at=AT, pitch=1,
         purpose="school fair")
     domain_bookings.confirm_booking(repo, int(booking["id"]), actor=ACTOR, at=AT)
-    venue_blackout_conflicts = domain_scheduling.fixture_conflicts(
-        repo, division_id=venue_blackout_ids["division"], home_team_id=int(alpha["id"]),
-        away_team_id=int(beta["id"]), venue_id=venue_blackout_ids["venue"], pitch=1,
-        scheduled_on="2026-09-12", kickoff_at="15:00")
+    venue_blackout_conflicts = fixture_conflicts(
+        repo, setup, alpha, beta, scheduled_on="2026-09-12")
     assert venue_blackout_conflicts == ["venue_blackout:school fair:840-1080"]
     repo.update("venue", venue_blackout_ids["venue"], {"opens_at": "16:00", "closes_at": "16:30"},
                 actor=ACTOR, at=AT)
-    early = domain_scheduling.fixture_conflicts(
-        repo, division_id=venue_blackout_ids["division"], home_team_id=int(alpha["id"]),
-        away_team_id=int(beta["id"]), venue_id=venue_blackout_ids["venue"], pitch=2,
-        scheduled_on="2026-09-19", kickoff_at="15:00")
+    early = fixture_conflicts(repo, setup, alpha, beta, pitch=2,
+                              scheduled_on="2026-09-19")
     assert early == ["kickoff before venue opens 16:00",
                      "window ends after venue closes 16:30"]
 
 
 def test_double_header_and_rest_hours_gate(repo: Repository, setup: dict,
                                            fixture: dict) -> None:
-    double_header_ids = setup_ids(setup)
     alpha_id, beta_id = team_ids(setup)
-    same_day = domain_scheduling.fixture_conflicts(
-        repo, division_id=double_header_ids["division"], home_team_id=beta_id,
-        away_team_id=alpha_id, venue_id=double_header_ids["venue"], pitch=2,
-        scheduled_on="2026-09-05", kickoff_at="20:00")
+    same_day = fixture_conflicts(repo, setup, beta_id, alpha_id, pitch=2,
+                                 kickoff_at="20:00")
     assert any("double_header" in conflict for conflict in same_day)
-    allowed = domain_scheduling.fixture_conflicts(
-        repo, division_id=double_header_ids["division"], home_team_id=beta_id,
-        away_team_id=alpha_id, venue_id=double_header_ids["venue"], pitch=2,
-        scheduled_on="2026-09-05", kickoff_at="20:00",
-        allow_double_header=True)
+    allowed = fixture_conflicts(repo, setup, beta_id, alpha_id, pitch=2,
+                                kickoff_at="20:00", allow_double_header=True)
     assert allowed == []
-    rested = domain_scheduling.fixture_conflicts(
-        repo, division_id=double_header_ids["division"], home_team_id=beta_id,
-        away_team_id=alpha_id, venue_id=double_header_ids["venue"], pitch=1,
-        scheduled_on="2026-09-08", kickoff_at="15:00", min_rest_hours=96)
+    rested = fixture_conflicts(repo, setup, beta_id, alpha_id,
+                               scheduled_on="2026-09-08", min_rest_hours=96)
     assert any("rest_shortfall_hours" in conflict for conflict in rested)
 
 
@@ -345,3 +320,20 @@ def test_calendar_plan_odd_teams_byes(repo: Repository, setup3: dict) -> None:
     dates = sorted({row["scheduled_on"] for row in preview["rows"]})
     assert dates[0] == "2026-09-05"
     assert dates[-1] == "2026-10-10"
+
+
+def test_fixture_conflicts_factory_defaults_mirror_make_fixture(
+        repo: Repository, setup: dict, alpha: dict, beta: dict) -> None:
+    # No fixture yet: the default proposal is clear.
+    assert fixture_conflicts(repo, setup, alpha, beta) == []
+    make_fixture(repo, setup)
+    # The identical proposal now clashes with the fixture just made.
+    clashes = fixture_conflicts(repo, setup, alpha, beta)
+    assert any("venue pitch 1" in clash for clash in clashes)
+    assert any("Alpha already plays" in clash for clash in clashes)
+    # Ids and rows are interchangeable for the two team arguments.
+    by_id = fixture_conflicts(repo, setup, int(alpha["id"]), int(beta["id"]))
+    assert by_id == clashes
+    # A week later on the same pitch the proposal is clear again.
+    assert fixture_conflicts(repo, setup, alpha, beta,
+                             scheduled_on="2026-09-12") == []

@@ -319,6 +319,24 @@ def abandon_fixture(repo: Repository, fixture: dict[str, Any],
         repo, int(fixture["id"]), actor=ACTOR, at=AT, reason=reason)
 
 
+def fixture_conflicts(repo: Repository, setup: dict[str, Any],
+                      home: dict[str, Any] | int,
+                      away: dict[str, Any] | int,
+                      **overrides: Any) -> list[str]:
+    """Conflict list for a proposed fixture in the setup division.
+
+    Defaults mirror ``make_fixture`` (setup venue, pitch 1, 2026-09-05
+    15:00) so a test names only the dimension it is probing -- pitch,
+    kickoff, rest hours -- instead of re-spelling the whole proposal.
+    """
+    args: dict[str, Any] = {
+        "division_id": int(setup["division"]["id"]),
+        "home_team_id": _row_id(home), "away_team_id": _row_id(away),
+        "venue_id": int(setup["venue"]["id"]), "pitch": 1,
+        "scheduled_on": "2026-09-05", "kickoff_at": "15:00"}
+    return domain_scheduling.fixture_conflicts(repo, **{**args, **overrides})
+
+
 def eligibility_reasons(repo: Repository, player: dict[str, Any],
                         team: dict[str, Any], on: str) -> list[str]:
     """Eligibility blockers for player/team rows at an ISO date."""
