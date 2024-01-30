@@ -104,6 +104,7 @@ def active_suspension_clause(alias: str = "") -> str:
 
 
 _JSON_ID_COLUMNS = ("team_id", "r.team_id", "fixture_id", "id",
+                    "player_id",
                     "home_team_id", "away_team_id",
                     "f.home_team_id", "f.away_team_id")
 
