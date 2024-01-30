@@ -21,17 +21,23 @@ class SheetLimits:
     max_bench: int  # substitutes named, zero allowed
 
 
+class _BlockerVerdict:
+    """Shared verdict surface: ok exactly when no blocker was recorded."""
+
+    blockers: tuple
+
+    @property
+    def ok(self) -> bool:
+        return not self.blockers
+
+
 @_sheet_dc(slots=True, frozen=True)
-class SheetShape:
+class SheetShape(_BlockerVerdict):
     starters: tuple[int, ...]
     substitutes: tuple[int, ...]
     captain_id: int | None
     formation: str | None
     blockers: tuple[str, ...]  # stable codes, declaration order
-
-    @property
-    def ok(self) -> bool:
-        return not self.blockers
 
     @property
     def squad_size(self) -> int:
@@ -136,14 +142,10 @@ class PlayerKickoffFacts:
 
 
 @_sheet_dc(slots=True, frozen=True)
-class LineupVerdict:
+class LineupVerdict(_BlockerVerdict):
     fixture_on: str
     eligible_ids: tuple[int, ...]
     blockers: tuple[tuple[int, str], ...]  # (player_id, stable code)
-
-    @property
-    def ok(self) -> bool:
-        return not self.blockers
 
     def codes_for(self, player_id: int) -> tuple[str, ...]:
         return tuple(code for pid, code in self.blockers if pid == player_id)
