@@ -11,8 +11,10 @@ from __future__ import annotations
 
 from seasonline.errors import RefusalError
 from seasonline.matchday_sheets import (
+    PlayerKickoffFacts,
     SheetLimits,
     format_player_ids,
+    lineup_eligibility,
     parse_player_ids,
     validate_sheet_shape,
 )
@@ -87,3 +89,97 @@ def submit_team_sheet(
          "substitutes": format_player_ids(bench_ids) or None,
          "notes": notes or None},
         actor=actor, at=at, status="submitted")
+
+
+def sheet_for(repo: Repository, fixture_id: int, team_id: int) -> Row | None:
+    """The sheet one team lodged for a fixture, if any."""
+    return repo.store.query_one(
+        "SELECT * FROM team_sheets WHERE fixture_id = ? AND team_id = ?",
+        (fixture_id, team_id))
+
+
+def _kickoff_facts(repo: Repository, player_ids: tuple[int, ...], *,
+                   team_id: int, season_id: int,
+                   fixture_on: str) -> tuple[PlayerKickoffFacts, ...]:
+    """Registration, suspension and clearance facts for named players.
+
+    Four set-based reads (players, registrations, suspensions,
+    clearances) keyed by json_each id lists -- never a query per
+    player, however large the sheet.
+    """
+    from seasonline.repository import json_ids
+    from seasonline.sql_shapes import json_in
+
+    bound_ids = json_ids(player_ids)
+    players = {int(row["id"]): row for row in repo.store.query(
+        "SELECT id, status FROM players WHERE " + json_in("id"),
+        (bound_ids,))}
+    registrations = {int(row["player_id"]): row for row in repo.store.query(
+        "SELECT player_id, status, eligible_from, eligible_until"
+        " FROM registrations WHERE team_id = ? AND season_id = ? AND "
+        + json_in("player_id"), (team_id, season_id, bound_ids))}
+    suspended = _covering_ids(
+        repo, "SELECT player_id FROM suspensions WHERE status = 'active'"
+        " AND starts_on <= ? AND (ends_on IS NULL OR ends_on >= ?) AND ",
+        fixture_on, bound_ids)
+    cleared = _covering_ids(
+        repo, "SELECT player_id FROM medical_clearances"
+        " WHERE status = 'valid' AND cleared_on <= ?"
+        " AND expires_on >= ? AND ", fixture_on, bound_ids)
+    facts: list[PlayerKickoffFacts] = []
+    for player_id in player_ids:
+        player = players.get(player_id)
+        registration = registrations.get(player_id) or {}
+        facts.append(PlayerKickoffFacts(
+            player_id=player_id,
+            player_status=str(player["status"]) if player else "missing",
+            registration_status=registration.get("status"),
+            eligible_from=registration.get("eligible_from"),
+            eligible_until=registration.get("eligible_until"),
+            suspended_on=player_id in suspended,
+            clearance_valid=player_id in cleared))
+    return tuple(facts)
+
+
+def _covering_ids(repo: Repository, select_covering: str, fixture_on: str,
+                  bound_ids: str) -> set[int]:
+    """Player ids whose dated record covers the fixture date.
+
+    The caller spells the fixed table/status/window fragment; the date
+    binds twice (window start and end) and the id list binds as one
+    json_each parameter, identically for suspensions and clearances.
+    """
+    from seasonline.sql_shapes import json_in
+
+    rows = repo.store.query(
+        select_covering + json_in("player_id"),
+        (fixture_on, fixture_on, bound_ids))
+    return {int(row["player_id"]) for row in rows}
+
+
+def lineup_check(repo: Repository, fixture_id: int, *,
+                 team_id: int) -> dict[str, object]:
+    """Kickoff eligibility verdict for one team's sheet on a fixture."""
+    fixture, division = repo.fixture_and_division(fixture_id)
+    require_playing_team(fixture, team_id, "sheet_team_not_playing")
+    fixture_on = str(fixture["scheduled_on"])
+    sheet = sheet_for(repo, fixture_id, team_id)
+    if sheet is None:
+        return {"fixture_id": fixture_id, "team_id": team_id,
+                "fixture_on": fixture_on, "sheet_status": None,
+                "ok": False, "eligible_ids": [],
+                "blockers": [{"player_id": None, "code": "sheet_missing"}]}
+    starter_ids = parse_player_ids(str(sheet["starters"]), field="starters")
+    bench_ids = parse_player_ids(sheet["substitutes"], field="substitutes")
+    verdict = lineup_eligibility(
+        _kickoff_facts(repo, starter_ids + bench_ids, team_id=team_id,
+                       season_id=int(division["season_id"]),
+                       fixture_on=fixture_on),
+        fixture_on)
+    return {"fixture_id": fixture_id, "team_id": team_id,
+            "fixture_on": fixture_on, "sheet_status": sheet["status"],
+            "sheet_id": int(sheet["id"]), "ok": verdict.ok,
+            "starters": list(starter_ids), "substitutes": list(bench_ids),
+            "eligible_ids": list(verdict.eligible_ids),
+            "blockers": [{"player_id": pid, "code": code}
+                         for pid, code in verdict.blockers]}
