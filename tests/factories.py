@@ -17,6 +17,7 @@ from seasonline import (
     domain_results,
     domain_scheduling,
     domain_season,
+    domain_sheets,
     fees_closeout,
     fees_joining,
     fees_late,
@@ -335,6 +336,20 @@ def fixture_conflicts(repo: Repository, setup: dict[str, Any],
         "venue_id": int(setup["venue"]["id"]), "pitch": 1,
         "scheduled_on": "2026-09-05", "kickoff_at": "15:00"}
     return domain_scheduling.fixture_conflicts(repo, **{**args, **overrides})
+
+
+def submit_sheet(repo: Repository, fixture: dict[str, Any],
+                 team: dict[str, Any], starters: list[dict[str, Any]],
+                 bench: list[dict[str, Any]] | None = None,
+                 **overrides: Any) -> dict[str, Any]:
+    """Submit a team sheet naming player rows, shared actor/clock."""
+    args: dict[str, Any] = {
+        "team_id": int(team["id"]),
+        "starters": ",".join(str(int(p["id"])) for p in starters),
+        "substitutes": ",".join(str(int(p["id"])) for p in (bench or [])),
+        "submitted_on": "2026-09-04", "actor": ACTOR, "at": AT}
+    return domain_sheets.submit_team_sheet(
+        repo, int(fixture["id"]), **{**args, **overrides})
 
 
 def eligibility_reasons(repo: Repository, player: dict[str, Any],

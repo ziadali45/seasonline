@@ -75,3 +75,53 @@ def test_team_sheet_generic_transition_is_domain_managed(
     with refused("domain_managed_transition"):
         repo.transition("team-sheet", int(sheet["id"]), "locked",
                         actor=ACTOR, at=AT)
+
+
+def _squad(repo: Repository, team: dict, names: tuple[str, ...]) -> list:
+    from tests.factories import make_registered_player
+
+    return [make_registered_player(repo, name, team) for name in names]
+
+
+def test_submit_sheet_stores_canonical_ids(
+        repo: Repository, setup: dict, fixture: dict, alpha: dict) -> None:
+    from tests.factories import submit_sheet
+
+    players = _squad(repo, alpha, ("Ana Keeper", "Ben Back", "Cid Wing"))
+    sheet = submit_sheet(repo, fixture, alpha, players[:2], players[2:],
+                         captain_player_id=int(players[0]["id"]))
+    assert sheet["status"] == "submitted"
+    assert sheet["starters"] == f"{players[0]['id']},{players[1]['id']}"
+    assert sheet["substitutes"] == str(players[2]["id"])
+    assert sheet["submitted_on"] == "2026-09-04"
+
+
+def test_submit_sheet_refusals_are_typed(
+        repo: Repository, setup: dict, fixture: dict, alpha: dict,
+        beta: dict) -> None:
+    from tests.factories import make_team, submit_sheet
+
+    players = _squad(repo, alpha, ("Dee Mid", "Eli Mid"))
+    outsider = make_team(repo, int(setup["division"]["id"]), "Outsiders")
+    with refused("sheet_team_not_playing"):
+        submit_sheet(repo, fixture, outsider, players)
+    with refused("sheet_submitted_late"):
+        submit_sheet(repo, fixture, alpha, players,
+                     submitted_on="2026-09-06")
+    with refused("sheet_shape_invalid", message="starters_short:1<2"):
+        submit_sheet(repo, fixture, alpha, players[:1])
+    with refused("sheet_shape_invalid", message="duplicate_player:"):
+        submit_sheet(repo, fixture, alpha, players, players[:1])
+    with refused("sheet_shape_invalid", message="captain_not_starting:"):
+        submit_sheet(repo, fixture, alpha, players,
+                     captain_player_id=int(players[0]["id"]) + 500)
+
+
+def test_submit_sheet_squad_capped_by_roster_max(
+        repo: Repository, setup: dict, fixture: dict, beta: dict) -> None:
+    from tests.factories import make_player, submit_sheet
+
+    five = [make_player(repo, name) for name in
+            ("Fay One", "Gil Two", "Hal Three", "Ivy Four", "Jay Five")]
+    with refused("sheet_squad_over_roster", message="squad 5 over roster_max 4"):
+        submit_sheet(repo, fixture, beta, five[:2], five[2:])
