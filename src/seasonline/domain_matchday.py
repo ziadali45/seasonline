@@ -27,8 +27,8 @@ def fixture_readiness(
     repo: Repository, fixture_id: int, *, as_of: str) -> dict[str, object]:
     assessed_on = parse_date(as_of, field="as_of")
     fixture, matchday_division = repo.fixture_and_division(fixture_id)
-    team_ids = json_ids((int(fixture["home_team_id"]),
-                         int(fixture["away_team_id"])))
+    playing_ids = Repository.fixture_team_ids(fixture)
+    team_ids = json_ids(playing_ids)
     blockers: list[str] = []
     if fixture["status"] not in ("scheduled", "confirmed"):
         blockers.append(f"fixture is {fixture['status']}")
@@ -41,9 +41,7 @@ def fixture_readiness(
     )
     if referee is None:
         blockers.append("no confirmed referee")
-    teams = repo.get_many(
-        "team", [int(fixture["home_team_id"]), int(fixture["away_team_id"])]
-    )
+    teams = repo.get_many("team", playing_ids)
     counts = {
         int(row["team_id"]): int(row["approved"])
         for row in repo.store.query("SELECT team_id, COUNT(*) AS approved FROM registrations"
@@ -53,7 +51,7 @@ def fixture_readiness(
             (int(matchday_division["season_id"]), team_ids),
         )}
     minimum = int(matchday_division["roster_min"])
-    for team_id in (int(fixture["home_team_id"]), int(fixture["away_team_id"])):
+    for team_id in playing_ids:
         approved = counts.get(team_id, 0)
         if approved < minimum:
             name = teams[team_id]["name"] if team_id in teams else team_id
@@ -102,8 +100,7 @@ def fixture_readiness(
         officials_confirmed=referee is not None,
         squads_registered=all(
             counts.get(team_id, 0) >= minimum
-            for team_id in (int(fixture["home_team_id"]),
-                            int(fixture["away_team_id"]))),
+            for team_id in playing_ids),
         clearances_valid=missing_clearances == 0 and not suspended,
         kit_issued=kit_teams == 2,
         communications_sent=communications_sent > 0)

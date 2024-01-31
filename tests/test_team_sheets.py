@@ -137,15 +137,15 @@ def _clear(repo: Repository, player: dict, expires: str = "2027-06-30") -> None:
 
 def test_lineup_check_clear_when_registered_and_cleared(
         repo: Repository, setup: dict, fixture: dict, alpha: dict) -> None:
-    from seasonline import domain_sheets
     from tests.factories import submit_sheet
 
     pair = _squad(repo, alpha, ("Kim Safe", "Lou Safe"))
     for player in pair:
         _clear(repo, player)
     submit_sheet(repo, fixture, alpha, pair)
-    verdict = domain_sheets.lineup_check(
-        repo, int(fixture["id"]), team_id=int(alpha["id"]))
+    from tests.factories import lineup_check
+
+    verdict = lineup_check(repo, fixture, alpha)
     assert verdict["ok"] is True
     assert verdict["eligible_ids"] == [int(pair[0]["id"]), int(pair[1]["id"])]
     assert verdict["sheet_status"] == "submitted"
@@ -154,15 +154,15 @@ def test_lineup_check_clear_when_registered_and_cleared(
 
 def test_lineup_check_names_suspended_and_uncleared(
         repo: Repository, setup: dict, fixture: dict, beta: dict) -> None:
-    from seasonline import domain_sheets
     from tests.factories import make_suspension, submit_sheet
 
     pair = _squad(repo, beta, ("Mel Banned", "Ned Noclear"))
     _clear(repo, pair[0])
     make_suspension(repo, pair[0])
     submit_sheet(repo, fixture, beta, pair)
-    verdict = domain_sheets.lineup_check(
-        repo, int(fixture["id"]), team_id=int(beta["id"]))
+    from tests.factories import lineup_check
+
+    verdict = lineup_check(repo, fixture, beta)
     assert verdict["ok"] is False
     assert verdict["blockers"] == [
         {"player_id": int(pair[0]["id"]),
@@ -170,16 +170,35 @@ def test_lineup_check_names_suspended_and_uncleared(
         {"player_id": int(pair[1]["id"]), "code": "clearance_not_valid"}]
 
 
-def test_lineup_check_missing_sheet_and_wrong_team(
-        repo: Repository, setup: dict, fixture: dict, alpha: dict) -> None:
-    from seasonline import domain_sheets
-    from tests.factories import make_team
 
-    verdict = domain_sheets.lineup_check(
-        repo, int(fixture["id"]), team_id=int(alpha["id"]))
-    assert verdict["ok"] is False
-    assert verdict["blockers"] == [{"player_id": None, "code": "sheet_missing"}]
+def test_sheet_lock_and_withdraw_lifecycle(
+        repo: Repository, setup: dict, fixture: dict, alpha: dict,
+        beta: dict) -> None:
+    from seasonline import domain_sheets
+    from tests.factories import lineup_check, lock_sheet, make_team, submit_sheet
+
+    missing = lineup_check(repo, fixture, alpha)
+    assert missing["blockers"] == [{"player_id": None, "code": "sheet_missing"}]
     outsider = make_team(repo, int(setup["division"]["id"]), "Gatecrashers")
     with refused("sheet_team_not_playing"):
         domain_sheets.lineup_check(repo, int(fixture["id"]),
                                    team_id=int(outsider["id"]))
+    alpha_pair = _squad(repo, alpha, ("Ola Ready", "Pam Ready"))
+    alpha_sheet = submit_sheet(repo, fixture, alpha, alpha_pair)
+    with refused("sheet_lineup_ineligible", message="clearance_not_valid"):
+        lock_sheet(repo, alpha_sheet)
+    assert repo.get("team-sheet", int(alpha_sheet["id"]))["status"] == "submitted"
+    for player in alpha_pair:
+        _clear(repo, player)
+    assert lock_sheet(repo, alpha_sheet)["status"] == "locked"
+    with refused("sheet_not_lockable"):
+        lock_sheet(repo, alpha_sheet)
+    beta_pair = _squad(repo, beta, ("Quin Sub", "Rae Sub"))
+    beta_sheet = submit_sheet(repo, fixture, beta, beta_pair)
+    withdrawn = domain_sheets.withdraw_team_sheet(
+        repo, int(beta_sheet["id"]), actor=ACTOR, at=AT,
+        reason="wrong formation lodged")
+    assert withdrawn["status"] == "withdrawn"
+    with refused("sheet_not_withdrawable"):
+        domain_sheets.withdraw_team_sheet(
+            repo, int(beta_sheet["id"]), actor=ACTOR, at=AT, reason="again")

@@ -352,6 +352,19 @@ def submit_sheet(repo: Repository, fixture: dict[str, Any],
         repo, int(fixture["id"]), **{**args, **overrides})
 
 
+def lineup_check(repo: Repository, fixture: dict[str, Any],
+                 team: dict[str, Any]) -> dict[str, Any]:
+    """Kickoff lineup verdict for a team's sheet on a fixture."""
+    return domain_sheets.lineup_check(repo, int(fixture["id"]),
+                                      team_id=int(team["id"]))
+
+
+def lock_sheet(repo: Repository, sheet: dict[str, Any]) -> dict[str, Any]:
+    """Lock a submitted sheet with the shared actor/clock."""
+    return domain_sheets.lock_team_sheet(repo, int(sheet["id"]),
+                                         actor=ACTOR, at=AT)
+
+
 def eligibility_reasons(repo: Repository, player: dict[str, Any],
                         team: dict[str, Any], on: str) -> list[str]:
     """Eligibility blockers for player/team rows at an ISO date."""
