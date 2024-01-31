@@ -79,6 +79,11 @@ class Repository:
         fixture = self.get("fixture", fixture_id)
         return fixture, self.get("division", int(fixture["division_id"]))
 
+    @staticmethod
+    def fixture_team_ids(fixture: Row) -> tuple[int, int]:
+        """(home, away) team ids of a fixture row, in that order."""
+        return int(fixture["home_team_id"]), int(fixture["away_team_id"])
+
     def fixture_season(self, fixture_id: int) -> Row:
         """The season a fixture belongs to, via its division."""
         _fixture, division = self.fixture_and_division(fixture_id)

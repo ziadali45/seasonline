@@ -9,7 +9,7 @@ locked sheet is the record the substitution rules reason over.
 
 from __future__ import annotations
 
-from seasonline.errors import RefusalError
+from seasonline.errors import RefusalError, require_status
 from seasonline.matchday_sheets import (
     PlayerKickoffFacts,
     SheetLimits,
@@ -39,14 +39,9 @@ def sheet_limits(division: Row) -> SheetLimits:
                        max_bench=MAX_BENCH_NAMED)
 
 
-def fixture_team_ids(fixture: Row) -> tuple[int, int]:
-    """(home, away) team ids of a fixture row, in that order."""
-    return int(fixture["home_team_id"]), int(fixture["away_team_id"])
-
-
 def require_playing_team(fixture: Row, team_id: int, code: str) -> None:
     """Refuse unless ``team_id`` is one of the fixture's two teams."""
-    if team_id not in fixture_team_ids(fixture):
+    if team_id not in Repository.fixture_team_ids(fixture):
         raise RefusalError(code, f"team {team_id} is not playing this fixture")
 
 
@@ -164,10 +159,11 @@ def lineup_check(repo: Repository, fixture_id: int, *,
     require_playing_team(fixture, team_id, "sheet_team_not_playing")
     fixture_on = str(fixture["scheduled_on"])
     sheet = sheet_for(repo, fixture_id, team_id)
+    base: dict[str, object] = {"fixture_id": fixture_id, "team_id": team_id,
+                               "fixture_on": fixture_on}
     if sheet is None:
-        return {"fixture_id": fixture_id, "team_id": team_id,
-                "fixture_on": fixture_on, "sheet_status": None,
-                "ok": False, "eligible_ids": [],
+        return {**base, "sheet_status": None, "ok": False,
+                "eligible_ids": [],
                 "blockers": [{"player_id": None, "code": "sheet_missing"}]}
     starter_ids = parse_player_ids(str(sheet["starters"]), field="starters")
     bench_ids = parse_player_ids(sheet["substitutes"], field="substitutes")
@@ -176,10 +172,48 @@ def lineup_check(repo: Repository, fixture_id: int, *,
                        season_id=int(division["season_id"]),
                        fixture_on=fixture_on),
         fixture_on)
-    return {"fixture_id": fixture_id, "team_id": team_id,
-            "fixture_on": fixture_on, "sheet_status": sheet["status"],
+    return {**base, "sheet_status": sheet["status"],
             "sheet_id": int(sheet["id"]), "ok": verdict.ok,
             "starters": list(starter_ids), "substitutes": list(bench_ids),
             "eligible_ids": list(verdict.eligible_ids),
             "blockers": [{"player_id": pid, "code": code}
                          for pid, code in verdict.blockers]}
+
+
+@atomic("lock_team_sheet")
+def lock_team_sheet(repo: Repository, sheet_id: int, *, actor: str,
+                    at: str) -> Row:
+    """Lock a submitted sheet once every named player may play.
+
+    Locking is the point of no return for the lineup: eligibility is
+    judged at the fixture date, and any blocker refuses the lock with
+    the player codes spelled out, leaving the sheet submitted so it
+    can be withdrawn and resubmitted corrected.
+    """
+    sheet = repo.get("team-sheet", sheet_id)
+    require_status(sheet, ("submitted",), "sheet_not_lockable", "team-sheet")
+    verdict = lineup_check(repo, int(sheet["fixture_id"]),
+                           team_id=int(sheet["team_id"]))
+    if not verdict["ok"]:
+        blockers = verdict["blockers"]
+        detail = "; ".join(
+            f"{entry['player_id']}:{entry['code']}"
+            for entry in blockers if isinstance(entry, dict))
+        raise RefusalError("sheet_lineup_ineligible", detail)
+    return repo.transition_from("team-sheet", sheet_id, ("submitted",),
+                                "sheet_not_lockable", "locked", actor, at)
+
+
+@atomic("withdraw_team_sheet", reason=True)
+def withdraw_team_sheet(repo: Repository, sheet_id: int, *, actor: str,
+                        at: str, reason: str) -> Row:
+    """Withdraw a submitted or locked sheet, reason recorded.
+
+    Withdrawal frees the fixture/team pair only in the audit sense --
+    the unique row remains, so a corrected sheet is a new submission
+    after the operator voids this one through the same verb trail.
+    """
+    return repo.transition_from("team-sheet", sheet_id,
+                                ("submitted", "locked"),
+                                "sheet_not_withdrawable", "withdrawn",
+                                actor, at, reason=reason)

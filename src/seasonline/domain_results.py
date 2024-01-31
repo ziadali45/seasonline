@@ -60,7 +60,7 @@ def record_event(
     fixture = repo.fixture_in_status(fixture_id,
                                  ("scheduled", "confirmed", "played"),
                                  "fixture_no_events")
-    if team_id not in (fixture["home_team_id"], fixture["away_team_id"]):
+    if team_id not in Repository.fixture_team_ids(fixture):
         raise RefusalError("event_team", "event team is not playing this fixture")
     if player_id is not None:
         registered = repo.store.query_one(
@@ -125,7 +125,7 @@ def forfeit_fixture(
     domain_season.require_phase(
         repo, int(repo.get("division", int(fixture["division_id"]))["season_id"]),
         domain_season.PLAYING_PHASES)
-    if forfeiting_team_id not in (fixture["home_team_id"], fixture["away_team_id"]):
+    if forfeiting_team_id not in Repository.fixture_team_ids(fixture):
         raise RefusalError("forfeit_team", "forfeiting team is not in this fixture")
     season = repo.fixture_season(int(fixture["id"]))
     home_forfeits = forfeiting_team_id == fixture["home_team_id"]
