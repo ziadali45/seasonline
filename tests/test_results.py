@@ -10,6 +10,7 @@ from tests.factories import (
     forfeit_fixture,
     make_fixture,
     make_player,
+    record_event,
     record_result,
     refused,
     register_approved,
@@ -87,19 +88,11 @@ def test_match_event_requires_registered_player(repo: Repository, setup: dict,
         fixture: dict, alpha: dict) -> None:
     scorer = make_player(repo, "Alex Star")
     register_approved(repo, int(scorer["id"]), int(alpha["id"]))
-    event = domain_results.record_event(
-        repo, int(fixture["id"]), team_id=int(alpha["id"]),
-        event_type="goal", minute=23, actor=ACTOR, at=AT,
-        player_id=int(scorer["id"]),
-    )
+    event = record_event(repo, fixture, alpha, "goal", 23, scorer)
     assert event["minute"] == 23
     stranger = make_player(repo, "Unregistered Player")
     with refused("event_player_unregistered"):
-        domain_results.record_event(
-            repo, int(fixture["id"]), team_id=int(alpha["id"]),
-            event_type="goal", minute=40, actor=ACTOR, at=AT,
-            player_id=int(stranger["id"]),
-        )
+        record_event(repo, fixture, alpha, "goal", 40, stranger)
     with refused("event_team"):
         domain_results.record_event(
             repo, int(fixture["id"]),

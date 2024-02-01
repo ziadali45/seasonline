@@ -6,7 +6,11 @@ from tests.factories import (
     ACTOR,
     AT,
     charge_case,
+    decide_appeal,
+    decide_case,
     league_setup,
+    lodge_appeal,
+    make_case,
     make_player,
     make_registered_player,
     record_result,
@@ -18,17 +22,9 @@ from tests.factories import (
 def _case(repo: Repository, offence: str = "violent-conduct") -> tuple[dict, dict]:
     setup = league_setup(repo)
     player = make_player(repo, "Hot Head")
-    case = domain_discipline.report_case(
-        repo, offence=offence, reported_on="2026-09-06", actor=ACTOR, at=AT,
-        player_id=int(player["id"]), team_id=int(setup["teams"][0]["id"]),
-    )
+    case = make_case(repo, player, setup["teams"][0], offence=offence)
     return setup, case | {"player_id": player["id"]}
 
-
-def _decide(repo: Repository, case: dict, **overrides: object) -> dict:
-    from tests.factories import decide_case
-
-    return decide_case(repo, case, **overrides)
 
 
 def _banned(repo: Repository, case: dict, on: str) -> dict | None:
@@ -46,7 +42,7 @@ def test_report_needs_subject(repo: Repository) -> None:
 def test_decide_applies_default_ban_and_fine(repo: Repository) -> None:
     _setup, case = _case(repo)
     charge_case(repo, case)
-    outcome = _decide(repo, case, fine_cents=5000)
+    outcome = decide_case(repo, case, fine_cents=5000)
     assert outcome["matches_banned"] == 3  # violent-conduct default
     suspension = outcome["suspension"]
     assert suspension is not None and suspension["status"] == "active"
@@ -61,7 +57,7 @@ def test_decide_applies_default_ban_and_fine(repo: Repository) -> None:
 
 def test_decide_explicit_ban_and_deduction(repo: Repository) -> None:
     setup, case = _case(repo, offence="ineligible-player")
-    outcome = _decide(repo, case, matches_banned=0, points_deducted=3)
+    outcome = decide_case(repo, case, matches_banned=0, points_deducted=3)
     assert outcome["suspension"] is None
     decided = repo.get("discipline-case", int(case["id"]))
     assert decided["points_deducted"] == 3
@@ -75,29 +71,22 @@ def test_dismiss_and_closed_case_refusals(repo: Repository) -> None:
     )
     assert dismissed["status"] == "dismissed"
     with refused("case_not_decidable"):
-        _decide(repo, case)
+        decide_case(repo, case)
 
 
 def _decided_with_sanctions(repo: Repository) -> dict:
     _setup, case = _case(repo)
-    _decide(repo, case, fine_cents=5000, points_deducted=2)
+    decide_case(repo, case, fine_cents=5000, points_deducted=2)
     return case
 
 
 def test_appeal_upheld_lifts_and_waives(repo: Repository) -> None:
     case = _decided_with_sanctions(repo)
-    appeal = domain_discipline.lodge_appeal(
-        repo, int(case["id"]), lodged_on="2026-09-12",
-        grounds="video shows no contact", actor=ACTOR, at=AT, fee_cents=1000,
-    )
+    appeal = lodge_appeal(repo, case, fee_cents=1000)
     with refused("appeal_needs_decision"):
-        domain_discipline.lodge_appeal(
-            repo, int(case["id"]), lodged_on="2026-09-13",
-            grounds="second appeal", actor=ACTOR, at=AT,
-        )
-    outcome = domain_discipline.decide_appeal(
-        repo, int(appeal["id"]), uphold=True, actor=ACTOR, at=AT
-    )
+        lodge_appeal(repo, case, lodged_on="2026-09-13",
+                     grounds="second appeal")
+    outcome = decide_appeal(repo, appeal, uphold=True)
     assert outcome["suspensions_lifted"] == 1
     assert outcome["fines_waived"] == 1
     decided = repo.get("discipline-case", int(case["id"]))
@@ -107,13 +96,8 @@ def test_appeal_upheld_lifts_and_waives(repo: Repository) -> None:
 
 def test_appeal_rejected_keeps_sanctions(repo: Repository) -> None:
     case = _decided_with_sanctions(repo)
-    appeal = domain_discipline.lodge_appeal(
-        repo, int(case["id"]), lodged_on="2026-09-12",
-        grounds="please reconsider", actor=ACTOR, at=AT,
-    )
-    outcome = domain_discipline.decide_appeal(
-        repo, int(appeal["id"]), uphold=False, actor=ACTOR, at=AT
-    )
+    appeal = lodge_appeal(repo, case, grounds="please reconsider")
+    outcome = decide_appeal(repo, appeal, uphold=False)
     assert outcome["suspensions_lifted"] == 0
     assert outcome["fines_waived"] == 0
     assert _banned(repo, case, "2026-09-12") is not None

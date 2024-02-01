@@ -156,6 +156,23 @@ def decide_case(repo: Repository, case: dict[str, Any],
         **{"actor": ACTOR, "at": AT, "decided_on": "2026-09-10", **overrides})
 
 
+def lodge_appeal(repo: Repository, case: dict[str, Any], *,
+                 lodged_on: str = "2026-09-12",
+                 grounds: str = "video shows no contact",
+                 **kwargs: Any) -> dict[str, Any]:
+    """Lodge an appeal against a decided case, shared actor/clock."""
+    return domain_discipline.lodge_appeal(
+        repo, int(case["id"]), lodged_on=lodged_on, grounds=grounds,
+        actor=ACTOR, at=AT, **kwargs)
+
+
+def decide_appeal(repo: Repository, appeal: dict[str, Any], *,
+                  uphold: bool = True) -> dict[str, Any]:
+    """Decide a lodged appeal with the shared actor/clock."""
+    return domain_discipline.decide_appeal(
+        repo, int(appeal["id"]), uphold=uphold, actor=ACTOR, at=AT)
+
+
 def division_id(setup: dict[str, Any]) -> int:
     """The setup division's id, spelled once for view tests."""
     return int(setup["division"]["id"])
