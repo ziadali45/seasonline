@@ -7,9 +7,11 @@ from seasonline.repository import Repository
 from tests.factories import (
     ACTOR,
     AT,
+    decide_case,
     dispute_result,
     division_id,
     forfeit_fixture,
+    lodge_appeal,
     record_result,
     refused,
     void_result,
@@ -132,13 +134,11 @@ def test_table_audit_deductions_forfeit_and_void(repo: Repository,
         case = domain_discipline.report_case(
             repo, offence="ineligible-player", reported_on="2026-09-20",
             actor=ACTOR, at=AT, team_id=int(setup4["teams"][team_index]["id"]))
-        domain_discipline.decide_case(
-            repo, int(case["id"]), actor=ACTOR, at=AT, decided_on="2026-09-21",
-            matches_banned=0, points_deducted=points)
+        decide_case(repo, case, decided_on="2026-09-21",
+                    matches_banned=0, points_deducted=points)
         if appeal:
-            domain_discipline.lodge_appeal(
-                repo, int(case["id"]), lodged_on="2026-09-22",
-                grounds="player was registered", actor=ACTOR, at=AT)
+            lodge_appeal(repo, case, lodged_on="2026-09-22",
+                         grounds="player was registered")
     audit = table_audit.division_table_audit(
         repo, division_id(setup4), as_of="2026-09-30")
     assert [(item["team"], item["points_deducted"], item["status"],

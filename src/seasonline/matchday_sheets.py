@@ -21,7 +21,7 @@ class SheetLimits:
     max_bench: int  # substitutes named, zero allowed
 
 
-class _BlockerVerdict:
+class BlockerVerdict:
     """Shared verdict surface: ok exactly when no blocker was recorded."""
 
     blockers: tuple
@@ -32,7 +32,7 @@ class _BlockerVerdict:
 
 
 @_sheet_dc(slots=True, frozen=True)
-class SheetShape(_BlockerVerdict):
+class SheetShape(BlockerVerdict):
     starters: tuple[int, ...]
     substitutes: tuple[int, ...]
     captain_id: int | None
@@ -142,7 +142,7 @@ class PlayerKickoffFacts:
 
 
 @_sheet_dc(slots=True, frozen=True)
-class LineupVerdict(_BlockerVerdict):
+class LineupVerdict(BlockerVerdict):
     fixture_on: str
     eligible_ids: tuple[int, ...]
     blockers: tuple[tuple[int, str], ...]  # (player_id, stable code)

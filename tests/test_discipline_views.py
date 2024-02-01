@@ -15,6 +15,7 @@ from tests.factories import (
     charge_case,
     decide_case,
     division_id,
+    lodge_appeal,
     make_case,
     make_division,
     make_player,
@@ -209,14 +210,12 @@ def test_appeal_window_deadline_and_late_lodge(repo: Repository,
         repo, int(case["id"]), decided_on="2026-09-11", as_of="2026-09-19")
     assert (closed["open"], closed["days_remaining"]) == (False, -1)
     with refused("appeal_late", message="after deadline 2026-09-18"):
-        domain_discipline.lodge_appeal(
-            repo, int(case["id"]), lodged_on="2026-09-19",
-            grounds="new video evidence", actor=ACTOR, at=AT,
-            decided_on="2026-09-11")
-    appeal = domain_discipline.lodge_appeal(
-        repo, int(case["id"]), lodged_on="2026-09-18",
-        grounds="new video evidence", actor=ACTOR, at=AT,
-        decided_on="2026-09-11", fee_cents=1000)
+        lodge_appeal(repo, case, lodged_on="2026-09-19",
+                     grounds="new video evidence",
+                     decided_on="2026-09-11")
+    appeal = lodge_appeal(repo, case, lodged_on="2026-09-18",
+                          grounds="new video evidence",
+                          decided_on="2026-09-11", fee_cents=1000)
     assert appeal["status"] == "lodged"
     reopened = discipline_process.case_appeal_window(
         repo, int(case["id"]), decided_on="2026-09-11", as_of="2026-09-18")
