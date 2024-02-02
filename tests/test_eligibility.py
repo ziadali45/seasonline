@@ -4,6 +4,7 @@ from seasonline.repository import Repository
 from tests.factories import (
     ACTOR,
     AT,
+    decide_registration,
     eligibility_reasons,
     make_player,
     refused,
@@ -17,9 +18,7 @@ def test_register_and_approve_updates_squad(repo: Repository, setup: dict, playe
         alpha: dict) -> None:
     registration = register_pending(repo, player, alpha, shirt_number=9)
     assert registration["status"] == "pending"
-    approved = domain_eligibility.decide_registration(
-        repo, int(registration["id"]), approve=True, actor=ACTOR, at=AT
-    )
+    approved = decide_registration(repo, registration, approve=True)
     assert approved["status"] == "approved"
     squad = domain_eligibility.squad(
         repo, int(alpha["id"]), season_id=int(setup["season"]["id"])
@@ -77,18 +76,14 @@ def test_youth_consent_required_to_approve(repo: Repository, setup: dict) -> Non
     registration = register_pending(repo, young, setup["teams"][0],
                                     consent_recorded=False)
     with refused("consent_missing"):
-        domain_eligibility.decide_registration(
-            repo, int(registration["id"]), approve=True, actor=ACTOR, at=AT
-        )
+        decide_registration(repo, registration, approve=True)
 
 
 def test_reject_and_release_paths(repo: Repository, setup: dict, alpha: dict) -> None:
     first = make_player(repo, "First Choice")
     registration = register_pending(repo, first, alpha)
-    rejected = domain_eligibility.decide_registration(
-        repo, int(registration["id"]), approve=False, actor=ACTOR, at=AT,
-        reason="incomplete paperwork",
-    )
+    rejected = decide_registration(repo, registration, approve=False,
+                                   reason="incomplete paperwork")
     assert rejected["status"] == "rejected"
     second = make_player(repo, "Second Choice")
     approved = register_approved(repo, int(second["id"]), int(alpha["id"]))

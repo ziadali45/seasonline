@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from typing import Any
 
 from seasonline import (
+    domain_bookings,
     domain_calendar,
     domain_discipline,
     domain_eligibility,
@@ -18,6 +19,7 @@ from seasonline import (
     domain_scheduling,
     domain_season,
     domain_sheets,
+    domain_workflows,
     fees_closeout,
     fees_joining,
     fees_late,
@@ -380,6 +382,79 @@ def lock_sheet(repo: Repository, sheet: dict[str, Any]) -> dict[str, Any]:
     """Lock a submitted sheet with the shared actor/clock."""
     return domain_sheets.lock_team_sheet(repo, int(sheet["id"]),
                                          actor=ACTOR, at=AT)
+
+
+def issue_kit(repo: Repository, item: dict[str, Any],
+              quantity: int) -> dict[str, Any]:
+    """Issue kit stock with the shared actor/clock."""
+    return domain_workflows.issue_kit(
+        repo, int(item["id"]), quantity=quantity, actor=ACTOR, at=AT)
+
+
+def return_kit(repo: Repository, item: dict[str, Any], quantity: int,
+               damaged: int = 0) -> dict[str, Any]:
+    """Return kit stock, noting damaged units, shared actor/clock."""
+    return domain_workflows.return_kit(
+        repo, int(item["id"]), quantity=quantity, actor=ACTOR, at=AT,
+        damaged=damaged)
+
+
+def request_booking(repo: Repository, setup: dict[str, Any],
+                    **overrides: Any) -> dict[str, Any]:
+    """Request the setup venue pitch 1, 2026-09-06 10:00-12:00."""
+    args: dict[str, Any] = {
+        "venue_id": int(setup["venue"]["id"]), "booked_on": "2026-09-06",
+        "starts_at": "10:00", "ends_at": "12:00", "actor": ACTOR, "at": AT,
+        "pitch": 1, "purpose": "training"}
+    return domain_bookings.request_booking(repo, **{**args, **overrides})
+
+
+def confirm_booking(repo: Repository,
+                    booking: dict[str, Any]) -> dict[str, Any]:
+    """Confirm a requested booking with the shared actor/clock."""
+    return domain_bookings.confirm_booking(
+        repo, int(booking["id"]), actor=ACTOR, at=AT)
+
+
+def cancel_booking(repo: Repository, booking: dict[str, Any],
+                   reason: str) -> dict[str, Any]:
+    """Cancel a booking for ``reason`` with the shared actor/clock."""
+    return domain_bookings.cancel_booking(
+        repo, int(booking["id"]), actor=ACTOR, at=AT, reason=reason)
+
+
+def record_substitution(repo: Repository, fixture: dict[str, Any],
+                        team: dict[str, Any], off: dict[str, Any],
+                        on: dict[str, Any], minute: int,
+                        **kwargs: Any) -> dict[str, Any]:
+    """Record a substitution between player rows, shared actor/clock."""
+    return domain_sheets.record_substitution(
+        repo, int(fixture["id"]), team_id=int(team["id"]),
+        off_player_id=int(off["id"]), on_player_id=int(on["id"]),
+        minute=minute, actor=ACTOR, at=AT, **kwargs)
+
+
+def withdraw_sheet(repo: Repository, sheet: dict[str, Any],
+                   reason: str) -> dict[str, Any]:
+    """Withdraw a sheet for ``reason`` with the shared actor/clock."""
+    return domain_sheets.withdraw_team_sheet(
+        repo, int(sheet["id"]), actor=ACTOR, at=AT, reason=reason)
+
+
+def void_invoice(repo: Repository, invoice: dict[str, Any],
+                 reason: str) -> dict[str, Any]:
+    """Void an invoice for ``reason`` with the shared actor/clock."""
+    return domain_payments.void_invoice(
+        repo, int(invoice["id"]), actor=ACTOR, at=AT, reason=reason)
+
+
+def decide_registration(repo: Repository, registration: dict[str, Any], *,
+                        approve: bool = True,
+                        reason: str = "") -> dict[str, Any]:
+    """Decide a pending registration with the shared actor/clock."""
+    return domain_eligibility.decide_registration(
+        repo, int(registration["id"]), approve=approve, actor=ACTOR,
+        at=AT, reason=reason)
 
 
 def eligibility_reasons(repo: Repository, player: dict[str, Any],

@@ -4,6 +4,7 @@ from seasonline.repository import Repository
 from tests.factories import (
     ACTOR,
     AT,
+    assign_official,
     calendar_preview,
     fixture_conflicts,
     league_setup,
@@ -235,15 +236,12 @@ def test_mirrored_generation_swaps_venues(repo: Repository, setup4: dict) -> Non
 
 
 def test_reschedule_plan_and_official_recheck(repo: Repository, setup4: dict) -> None:
-    from seasonline import domain_officials
 
     ids = setup_ids(setup4)
     fixtures = round_robin(repo, setup4)
     official = repo.create(
         "official", {"full_name": "Busy Ref", "qualification_level": 8}, actor=ACTOR, at=AT)
-    domain_officials.assign_official(
-        repo, fixture_id=int(fixtures[0]["id"]),
-        official_id=int(official["id"]), assignment_role="referee", actor=ACTOR, at=AT)
+    assign_official(repo, fixtures[0], official)
     plan = domain_scheduling.reschedule_plan(
         repo, int(fixtures[0]["id"]), scheduled_on="2026-09-26",
         kickoff_at="15:00")
@@ -252,9 +250,7 @@ def test_reschedule_plan_and_official_recheck(repo: Repository, setup4: dict) ->
     assert ids["venue"] in plan["notify_venue_ids"]
     assert plan["affected"]
     # Moving onto the official's other fixture that day refuses.
-    domain_officials.assign_official(
-        repo, fixture_id=int(fixtures[2]["id"]),
-        official_id=int(official["id"]), assignment_role="referee", actor=ACTOR, at=AT)
+    assign_official(repo, fixtures[2], official)
     clash = domain_scheduling.reschedule_plan(
         repo, int(fixtures[0]["id"]),
         scheduled_on=str(fixtures[2]["scheduled_on"]),
