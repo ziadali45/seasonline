@@ -122,7 +122,7 @@ declare("team-sheet", (
     ),
     statuses=("submitted", "locked", "withdrawn"),
     transitions={"submitted": ("locked", "withdrawn"),
-                 "locked": ("withdrawn",), "withdrawn": ()},
+                 "locked": ("withdrawn",), "withdrawn": ("submitted",)},
     unique=(("fixture_id", "team_id"),), label_field="submitted_on",
 )
 

@@ -11,6 +11,7 @@ from tests.factories import (
     refused,
     team_fees,
     team_payment,
+    void_invoice,
 )
 
 
@@ -58,9 +59,7 @@ def test_void_invoice_with_payments_refused(repo: Repository, setup: dict) -> No
     team_payment(repo, setup, 5000, invoice_id=int(paid_invoice["id"]),
                  team_id=None)
     with refused("invoice_has_payments"):
-        domain_payments.void_invoice(
-            repo, int(paid_invoice["id"]), actor=ACTOR, at=AT,
-            reason="duplicate")
+        void_invoice(repo, paid_invoice, "duplicate")
 
 
 def test_credit_note_capped_at_balance(repo: Repository, setup: dict) -> None:
@@ -158,14 +157,10 @@ def test_allocate_remaining_after_new_invoice(repo: Repository, setup: dict) -> 
 
 def test_void_unpaid_invoice_and_payment_input_refusals(repo: Repository, setup: dict) -> None:
     invoice = issued_invoice(repo, setup, 7000, "2026-08-15")
-    voided = domain_payments.void_invoice(
-        repo, int(invoice["id"]), actor=ACTOR, at=AT, reason="issued in error"
-    )
+    voided = void_invoice(repo, invoice, "issued in error")
     assert voided["status"] == "void"
     with refused("invoice_closed"):
-        domain_payments.void_invoice(
-            repo, int(invoice["id"]), actor=ACTOR, at=AT, reason="again"
-        )
+        void_invoice(repo, invoice, "again")
 
     with refused("payment_amount", InputError):
         team_payment(repo, setup, 0)

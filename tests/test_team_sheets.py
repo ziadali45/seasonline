@@ -23,7 +23,7 @@ def test_team_sheet_spec_declares_matchday_shape() -> None:
     assert fields["submitted_on"].kind == "date"
     assert spec.allowed_transitions("submitted") == ("locked", "withdrawn")
     assert spec.allowed_transitions("locked") == ("withdrawn",)
-    assert spec.allowed_transitions("withdrawn") == ()
+    assert spec.allowed_transitions("withdrawn") == ("submitted",)
 
 
 def test_team_sheet_generic_verbs_exist_once() -> None:
@@ -63,17 +63,8 @@ def test_team_sheet_unique_per_fixture_and_team(
     with refused("unique_violation"):
         repo.create("team-sheet", payload, actor=ACTOR, at=AT,
                     status="submitted")
-
-
-def test_team_sheet_generic_transition_is_domain_managed(
-        repo: Repository, setup: dict, fixture: dict, alpha: dict) -> None:
-    sheet = repo.create(
-        "team-sheet",
-        {"fixture_id": int(fixture["id"]), "team_id": int(alpha["id"]),
-         "submitted_on": "2026-09-04", "starters": "21,22"},
-        actor=ACTOR, at=AT, status="submitted")
     with refused("domain_managed_transition"):
-        repo.transition("team-sheet", int(sheet["id"]), "locked",
+        repo.transition("team-sheet", int(created["id"]), "locked",
                         actor=ACTOR, at=AT)
 
 
@@ -84,7 +75,8 @@ def _squad(repo: Repository, team: dict, names: tuple[str, ...]) -> list:
 
 
 def test_submit_sheet_stores_canonical_ids(
-        repo: Repository, setup: dict, fixture: dict, alpha: dict) -> None:
+        repo: Repository, setup: dict, fixture: dict, alpha: dict,
+        beta: dict) -> None:
     from tests.factories import submit_sheet
 
     players = _squad(repo, alpha, ("Ana Keeper", "Ben Back", "Cid Wing"))
@@ -96,12 +88,9 @@ def test_submit_sheet_stores_canonical_ids(
     assert sheet["submitted_on"] == "2026-09-04"
 
 
-def test_submit_sheet_refusals_are_typed(
-        repo: Repository, setup: dict, fixture: dict, alpha: dict,
-        beta: dict) -> None:
-    from tests.factories import make_team, submit_sheet
+    from tests.factories import make_player, make_team
 
-    players = _squad(repo, alpha, ("Dee Mid", "Eli Mid"))
+    players = [make_player(repo, "Dee Mid"), make_player(repo, "Eli Mid")]
     outsider = make_team(repo, int(setup["division"]["id"]), "Outsiders")
     with refused("sheet_team_not_playing"):
         submit_sheet(repo, fixture, outsider, players)
@@ -116,10 +105,7 @@ def test_submit_sheet_refusals_are_typed(
         submit_sheet(repo, fixture, alpha, players,
                      captain_player_id=int(players[0]["id"]) + 500)
 
-
-def test_submit_sheet_squad_capped_by_roster_max(
-        repo: Repository, setup: dict, fixture: dict, beta: dict) -> None:
-    from tests.factories import make_player, submit_sheet
+    from tests.factories import submit_sheet
 
     five = [make_player(repo, name) for name in
             ("Fay One", "Gil Two", "Hal Three", "Ivy Four", "Jay Five")]
@@ -136,7 +122,8 @@ def _clear(repo: Repository, player: dict, expires: str = "2027-06-30") -> None:
 
 
 def test_lineup_check_clear_when_registered_and_cleared(
-        repo: Repository, setup: dict, fixture: dict, alpha: dict) -> None:
+        repo: Repository, setup: dict, fixture: dict, alpha: dict,
+        beta: dict) -> None:
     from tests.factories import submit_sheet
 
     pair = _squad(repo, alpha, ("Kim Safe", "Lou Safe"))
@@ -152,8 +139,6 @@ def test_lineup_check_clear_when_registered_and_cleared(
     assert verdict["fixture_on"] == "2026-09-05"
 
 
-def test_lineup_check_names_suspended_and_uncleared(
-        repo: Repository, setup: dict, fixture: dict, beta: dict) -> None:
     from tests.factories import make_suspension, submit_sheet
 
     pair = _squad(repo, beta, ("Mel Banned", "Ned Noclear"))
@@ -168,7 +153,6 @@ def test_lineup_check_names_suspended_and_uncleared(
         {"player_id": int(pair[0]["id"]),
          "code": "suspended_on_fixture_date"},
         {"player_id": int(pair[1]["id"]), "code": "clearance_not_valid"}]
-
 
 
 def test_sheet_lock_and_withdraw_lifecycle(
@@ -195,10 +179,56 @@ def test_sheet_lock_and_withdraw_lifecycle(
         lock_sheet(repo, alpha_sheet)
     beta_pair = _squad(repo, beta, ("Quin Sub", "Rae Sub"))
     beta_sheet = submit_sheet(repo, fixture, beta, beta_pair)
-    withdrawn = domain_sheets.withdraw_team_sheet(
-        repo, int(beta_sheet["id"]), actor=ACTOR, at=AT,
-        reason="wrong formation lodged")
+    from tests.factories import withdraw_sheet
+
+    withdrawn = withdraw_sheet(repo, beta_sheet, "wrong formation lodged")
     assert withdrawn["status"] == "withdrawn"
     with refused("sheet_not_withdrawable"):
-        domain_sheets.withdraw_team_sheet(
-            repo, int(beta_sheet["id"]), actor=ACTOR, at=AT, reason="again")
+        withdraw_sheet(repo, beta_sheet, "again")
+
+
+def _locked_alpha_sheet(repo: Repository, fixture: dict, alpha: dict) -> tuple:
+    from tests.factories import lock_sheet, submit_sheet
+
+    squad = _squad(repo, alpha, ("Sam Start", "Tom Start",
+                                 "Uma Bench", "Val Bench"))
+    for player in squad:
+        _clear(repo, player)
+    sheet = submit_sheet(repo, fixture, alpha, squad[:2], squad[2:])
+    lock_sheet(repo, sheet)
+    repo.domain_transition("fixture", int(fixture["id"]), "confirmed",
+                           ACTOR, AT)
+    return squad, sheet
+
+
+def test_record_substitution_against_locked_sheet(
+        repo: Repository, setup: dict, fixture: dict, alpha: dict,
+        beta: dict) -> None:
+
+    squad, _sheet = _locked_alpha_sheet(repo, fixture, alpha)
+    from tests.factories import record_substitution
+
+    event = record_substitution(repo, fixture, alpha, squad[0], squad[2], 63)
+    assert event["event_type"] == "substitution"
+    assert event["detail"] == f"off={squad[0]['id']} on={squad[2]['id']}"
+    with refused("substitution_not_legal", message="return_not_allowed:"):
+        record_substitution(repo, fixture, alpha, squad[1], squad[0], 70)
+    rolled = record_substitution(repo, fixture, alpha, squad[1], squad[0],
+                                 71, rolling=True)
+    assert rolled["minute"] == 71
+
+
+    from tests.factories import submit_sheet, withdraw_sheet
+
+    pair = _squad(repo, beta, ("Wes One", "Xiu Two"))
+    sheet = submit_sheet(repo, fixture, beta, pair)
+    with refused("sheet_already_submitted"):
+        submit_sheet(repo, fixture, beta, pair)
+    withdraw_sheet(repo, sheet, "correction")
+    resubmitted = submit_sheet(repo, fixture, beta, pair)
+    assert resubmitted["id"] == sheet["id"]
+    assert resubmitted["status"] == "submitted"
+    with refused("sheet_not_locked"):
+        from tests.factories import record_substitution
+
+        record_substitution(repo, fixture, beta, pair[0], pair[1], 50)

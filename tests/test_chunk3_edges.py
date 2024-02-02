@@ -1,7 +1,6 @@
 """Edge cases across the round-3 playoff and fees depth."""
 
 from seasonline import (
-    domain_payments,
     fees_ageing,
     fees_plans,
     fees_waterfall,
@@ -10,8 +9,6 @@ from seasonline import (
 from seasonline.errors import InputError
 from seasonline.repository import Repository
 from tests.factories import (
-    ACTOR,
-    AT,
     bracket_summary,
     complete_playoff,
     issued_invoice,
@@ -20,6 +17,7 @@ from tests.factories import (
     refused,
     season_closeout,
     team_payment,
+    void_invoice,
 )
 
 
@@ -78,9 +76,7 @@ def test_closeout_void_invoice_settles(repo: Repository) -> None:
     writeoff_setup = league_setup(repo)
     writeoff_invoice = issued_invoice(repo, writeoff_setup, 7000,
                                       "2026-09-01")
-    domain_payments.void_invoice(
-        repo, int(writeoff_invoice["id"]), actor=ACTOR, at=AT,
-        reason="duplicate")
+    void_invoice(repo, writeoff_invoice, "duplicate")
     outcome = season_closeout(repo, writeoff_setup)
     assert outcome["open_invoices"] == 0
     assert outcome["fees_settled"] is True

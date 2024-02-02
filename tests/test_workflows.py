@@ -1,7 +1,7 @@
 from seasonline import domain_workflows
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, refused
+from tests.factories import ACTOR, AT, issue_kit, refused, return_kit
 
 
 def _award(repo: Repository, setup: dict, name: str, category: str) -> dict:
@@ -44,16 +44,10 @@ def test_award_category_winner_validation(repo: Repository, setup: dict, player:
 def test_kit_issue_return_stock(repo: Repository, setup: dict) -> None:
     item = _kit(repo, setup, "Home shirts", "shirts", 15)
     with refused("kit_insufficient"):
-        domain_workflows.issue_kit(
-            repo, int(item["id"]), quantity=16, actor=ACTOR, at=AT
-        )
-    issued = domain_workflows.issue_kit(
-        repo, int(item["id"]), quantity=15, actor=ACTOR, at=AT
-    )
+        issue_kit(repo, item, 16)
+    issued = issue_kit(repo, item, 15)
     assert issued["quantity"] == 0 and issued["status"] == "issued"
-    returned = domain_workflows.return_kit(
-        repo, int(item["id"]), quantity=15, actor=ACTOR, at=AT, damaged=2
-    )
+    returned = return_kit(repo, item, 15, damaged=2)
     assert returned["quantity"] == 13 and returned["status"] == "in-stock"
 
 
@@ -108,22 +102,14 @@ def test_team_award_and_withdrawn_paths(repo: Repository, setup: dict) -> None:
 def test_kit_damaged_and_retired_refusals(repo: Repository, setup: dict) -> None:
     item = _kit(repo, setup, "Balls", "balls", 5)
     with refused("kit_quantity", InputError):
-        domain_workflows.return_kit(
-            repo, int(item["id"]), quantity=3, actor=ACTOR, at=AT, damaged=4
-        )
+        return_kit(repo, item, 3, damaged=4)
     with refused("kit_quantity", InputError):
-        domain_workflows.issue_kit(
-            repo, int(item["id"]), quantity=0, actor=ACTOR, at=AT
-        )
+        issue_kit(repo, item, 0)
     repo.domain_transition("kit-item", int(item["id"]), "retired", ACTOR, AT)
     with refused("kit_not_issuable"):
-        domain_workflows.issue_kit(
-            repo, int(item["id"]), quantity=1, actor=ACTOR, at=AT
-        )
+        issue_kit(repo, item, 1)
     with refused("kit_retired"):
-        domain_workflows.return_kit(
-            repo, int(item["id"]), quantity=1, actor=ACTOR, at=AT
-        )
+        return_kit(repo, item, 1)
 
 
 def test_task_complete_twice_refused(repo: Repository) -> None:

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from seasonline import domain_officials, planning_adapters
+from seasonline import planning_adapters
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, make_official, refused
+from tests.factories import ACTOR, AT, assign_official, make_official, refused
 
 
 def test_official_recommendations_rank_and_explain(
@@ -47,10 +47,7 @@ def test_official_recommendations_rank_and_explain(
 def test_official_recommendations_after_assignment(
         repo: Repository, setup: dict, fixture: dict) -> None:
     senior = make_official(repo, "Senior Ref")
-    domain_officials.assign_official(
-        repo, fixture_id=int(fixture["id"]),
-        official_id=int(senior["id"]), assignment_role="referee",
-        actor=ACTOR, at=AT, fee_cents=5000, travel_km=10)
+    assign_official(repo, fixture, senior, fee_cents=5000, travel_km=10)
     result = planning_adapters.official_recommendations(
         repo, int(fixture["id"]), travel_km={int(senior["id"]): 10})
     assert result["ranked"] == []
