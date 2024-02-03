@@ -1,7 +1,7 @@
 from seasonline import domain_workflows
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, issue_kit, refused, return_kit
+from tests.factories import ACTOR, AT, issue_kit, refused, resolve_incident, return_kit
 
 
 def _award(repo: Repository, setup: dict, name: str, category: str) -> dict:
@@ -57,12 +57,8 @@ def test_incident_resolution_required(repo: Repository) -> None:
         "description": "Floodlight failure",
     }, actor=ACTOR, at=AT, status="reported")
     with refused("resolution_required", InputError):
-        domain_workflows.resolve_incident(
-            repo, int(incident["id"]), resolution="  ", actor=ACTOR, at=AT
-        )
-    resolved = domain_workflows.resolve_incident(
-        repo, int(incident["id"]), resolution="Generator replaced", actor=ACTOR, at=AT,
-    )
+        resolve_incident(repo, incident, "  ")
+    resolved = resolve_incident(repo, incident, "Generator replaced")
     assert resolved["status"] == "resolved"
     assert resolved["resolution"] == "Generator replaced"
 

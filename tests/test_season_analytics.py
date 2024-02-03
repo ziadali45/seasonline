@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from seasonline import domain_compliance, domain_payments, domain_results
+from seasonline import domain_payments, domain_results
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
 from seasonline.season_analytics import player_season_summary, team_season_summary
-from tests.factories import ACTOR, AT, assert_refusals
+from tests.factories import ACTOR, AT, assert_refusals, record_clearance
 
 
 def test_team_summary_seeded_leader(repo: Repository, demo: dict) -> None:
@@ -57,8 +57,7 @@ def test_player_summary_events_clearance_and_registration(repo: Repository, demo
     domain_results.record_event(repo, int(fixture["id"]), team_id=2,
                                 event_type="penalty", minute=80, actor=ACTOR,
                                 at=AT, player_id=7)
-    domain_compliance.record_clearance(
-        repo, player_id=7, cleared_on="2026-08-01", expires_on="2027-01-01", actor=ACTOR, at=AT)
+    record_clearance(repo, 7, expires_on="2027-01-01")
     summary = player_season_summary(repo, 7, season_id=1, as_of="2026-09-06")
     assert (summary["goals"], summary["fixtures_with_events"],
             summary["approved_registrations"]) == (1, 1, 1)

@@ -11,8 +11,12 @@ from __future__ import annotations
 
 from datetime import datetime, time
 
-from seasonline.errors import RefusalError, require_status
-from seasonline.matchday_planning import ReadinessFacts, readiness_checklist
+from seasonline.errors import InputError, RefusalError, require_status
+from seasonline.matchday_planning import (
+    ReadinessFacts,
+    incident_follow_up,
+    readiness_checklist,
+)
 from seasonline.repository import Repository, atomic, json_ids
 from seasonline.sql_shapes import (
     APPROVED_SEASON_REGISTRATIONS,
@@ -20,7 +24,7 @@ from seasonline.sql_shapes import (
     json_in,
 )
 from seasonline.store import Row
-from seasonline.timeutil import parse_date, parse_time
+from seasonline.timeutil import parse_date, parse_moment, parse_time
 
 
 def fixture_readiness(
@@ -144,3 +148,52 @@ def confirm_fixture(repo: Repository, fixture_id: int, *, as_of: str, actor: str
         )
     return repo.domain_transition("fixture", fixture_id, "confirmed", actor, at
     )
+
+
+@atomic("report_incident")
+def report_incident(
+    repo: Repository, fixture_id: int | None = None, *, severity: str,
+    description: str, reported_by: str, occurred_on: str, reported_at: str,
+    actor: str, at: str, safeguarding: bool = False,
+    match_stopped: bool = False, venue_id: int | None = None,
+) -> dict[str, object]:
+    """Record a matchday incident and return it with its triage deadlines.
+
+    The venue defaults to the fixture venue; naming a different venue for
+    a fixture incident refuses, as does an occurrence after the report.
+    """
+    if not description.strip():
+        raise InputError("incident_description_required",
+                         "incident description must not be blank")
+    if not reported_by.strip():
+        raise InputError("incident_reporter_required",
+                         "incident reported_by must not be blank")
+    occurred = parse_date(occurred_on, field="occurred_on")
+    reported = parse_moment(reported_at, field="reported_at")
+    if occurred > reported.date():
+        raise RefusalError("incident_occurred_after_report",
+                           f"occurred {occurred} after report {reported.date()}")
+    follow_up = incident_follow_up(severity, reported,
+                                   safeguarding=safeguarding,
+                                   match_stopped=match_stopped)
+    if fixture_id is not None:
+        fixture = repo.get("fixture", fixture_id)
+        fixture_venue = fixture["venue_id"]
+        if venue_id is not None and fixture_venue is not None \
+                and venue_id != int(fixture_venue):
+            raise RefusalError("incident_venue_mismatch",
+                               "incident venue is not the fixture venue")
+        if venue_id is None and fixture_venue is not None:
+            venue_id = int(fixture_venue)
+    incident = repo.create("incident", {
+        "fixture_id": fixture_id, "venue_id": venue_id,
+        "occurred_on": occurred.isoformat(), "severity": severity,
+        "description": description.strip(),
+        "reported_by": reported_by.strip(),
+    }, actor=actor, at=at, status="reported")
+    triage = follow_up.triage
+    return {**incident, "effective_severity": triage.severity,
+            "acknowledge_by": triage.acknowledge_by.isoformat(),
+            "resolve_by": triage.resolve_by.isoformat(),
+            "escalate_to": triage.escalate_to,
+            "follow_up_actions": list(follow_up.actions)}

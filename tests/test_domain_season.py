@@ -8,6 +8,8 @@ from seasonline.specs import entity
 from tests.factories import (
     ACTOR,
     AT,
+    advance_season,
+    archive_season,
     make_division,
     make_fixture,
     make_league,
@@ -16,13 +18,6 @@ from tests.factories import (
     refused,
     setup_ids,
 )
-
-
-def _advance(repo: Repository, season_id: int, as_of: str,
-             **overrides: object) -> dict:
-    """Advance a season with the shared actor/clock defaults."""
-    args: dict = {"as_of": as_of, "actor": ACTOR, "at": AT}
-    return domain_season.advance_season(repo, season_id, **{**args, **overrides})
 
 
 def test_facts_count_divisions_teams_and_fixtures(
@@ -77,16 +72,16 @@ def _draft_season(repo: Repository) -> tuple[dict, dict, int]:
 
 def test_advance_walks_setup_to_fixtures_with_guards(repo: Repository) -> None:
     _season, division, season_id = _draft_season(repo)
-    opened = _advance(repo, season_id, "2026-07-01")
+    opened = advance_season(repo, season_id, "2026-07-01")
     assert opened["phase"] == "registration"
     with refused("season_phase_blocked", message="divisions_short_of_teams:1"):
-        _advance(repo, season_id, "2026-08-01")
+        advance_season(repo, season_id, "2026-08-01")
     make_team(repo, int(division["id"]), "Alpha")
     make_team(repo, int(division["id"]), "Beta")
-    closed = _advance(repo, season_id, "2026-08-31")
+    closed = advance_season(repo, season_id, "2026-08-31")
     assert (closed["from_phase"], closed["phase"]) == ("registration", "fixtures")
     with refused("season_phase_blocked", message="no_fixtures_published"):
-        _advance(repo, season_id, "2026-09-05")
+        advance_season(repo, season_id, "2026-09-05")
 
 
 def test_advance_refuses_skip_regress_and_same(repo: Repository) -> None:
@@ -94,20 +89,18 @@ def test_advance_refuses_skip_regress_and_same(repo: Repository) -> None:
     cases = [("season_phase_skip", "play"), ("season_phase_same", "setup")]
     for code, target in cases:
         with refused(code, RefusalError):
-            _advance(repo, season_id, "2026-07-01", target=target)
-    _advance(repo, season_id, "2026-07-01")
+            advance_season(repo, season_id, "2026-07-01", target=target)
+    advance_season(repo, season_id, "2026-07-01")
     with refused("season_phase_regress"):
-        _advance(repo, season_id, "2026-07-02", target="setup")
+        advance_season(repo, season_id, "2026-07-02", target="setup")
 
 
 def test_early_archive_and_terminal_refusal(repo: Repository) -> None:
     _season, _division, season_id = _draft_season(repo)
-    archived = domain_season.archive_season(
-        repo, season_id, as_of="2026-07-01", actor=ACTOR, at=AT,
-        reason="league folded")
+    archived = archive_season(repo, season_id, "2026-07-01", reason="league folded")
     assert archived["phase"] == "archive"
     with refused("season_phase_terminal"):
-        _advance(repo, season_id, "2026-07-02")
+        advance_season(repo, season_id, "2026-07-02")
 
 
 def test_scheduling_refused_before_fixtures_phase(repo: Repository) -> None:
@@ -129,7 +122,7 @@ def test_timeline_records_phase_moves_with_actor(repo: Repository) -> None:
     _season, division, season_id = _draft_season(repo)
     make_team(repo, int(division["id"]), "Alpha")
     make_team(repo, int(division["id"]), "Beta")
-    _advance(repo, season_id, "2026-07-01")
+    advance_season(repo, season_id, "2026-07-01")
     domain_season.advance_season(repo, season_id, as_of="2026-08-31",
                                  actor="registrar", at=AT, reason="entries closed")
     timeline = domain_season.season_timeline(repo, season_id)
@@ -159,14 +152,12 @@ def test_archive_blocked_by_open_case_and_unsettled_fees(
                      {"balance_cents": 12500, "total_cents": 12500}, at=AT)
     with refused("season_phase_blocked",
                  message="open_discipline_cases:1; unsettled_fees_cents:12500"):
-        domain_season.archive_season(repo, archive_blocked_ids["season"], as_of="2027-06-01",
-                                     actor=ACTOR, at=AT)
+        archive_season(repo, archive_blocked_ids["season"], "2027-06-01")
     repo.domain_transition("discipline-case", int(case["id"]), "dismissed",
                            ACTOR, AT, reason="no case to answer")
     repo.set_derived("invoice", int(invoice["id"]),
                      {"balance_cents": 0, "paid_cents": 12500}, at=AT)
-    archived = domain_season.archive_season(
-        repo, archive_blocked_ids["season"], as_of="2027-06-02", actor=ACTOR, at=AT)
+    archived = archive_season(repo, archive_blocked_ids["season"], "2027-06-02")
     assert archived["phase"] == "archive"
     assert repo.get("season", archive_blocked_ids["season"])["status"] == "archived"
 
@@ -177,28 +168,27 @@ def test_full_walk_playoffs_awards_complete_archive(
     bracket = domain_playoffs.create_bracket(
         repo, division_id=full_walk_ids["division"], name="Cup", seeds=2, actor=ACTOR, at=AT)
     with refused("season_phase_blocked", message="unsettled_fixtures:1"):
-        _advance(repo, full_walk_ids["season"], "2027-05-01", target="playoffs")
+        advance_season(repo, full_walk_ids["season"], "2027-05-01", target="playoffs")
     domain_results.record_result(
         repo, int(fixture["id"]), home_score=2, away_score=0,
         recorded_on="2026-09-05", actor=ACTOR, at=AT)
-    playoffs = _advance(repo, full_walk_ids["season"], "2027-05-01")
+    playoffs = advance_season(repo, full_walk_ids["season"], "2027-05-01")
     assert playoffs["phase"] == "playoffs"
     with refused("season_phase_blocked", message="open_brackets:1"):
-        _advance(repo, full_walk_ids["season"], "2027-05-10", target="awards")
+        advance_season(repo, full_walk_ids["season"], "2027-05-10", target="awards")
     repo.domain_transition("playoff-bracket", int(bracket["id"]), "complete",
                            ACTOR, AT)
     award = repo.create("award", {"season_id": full_walk_ids["season"],
                                   "name": "Player of the season"},
                         actor=ACTOR, at=AT, status="nominated")
-    awards = _advance(repo, full_walk_ids["season"], "2027-05-20")
+    awards = advance_season(repo, full_walk_ids["season"], "2027-05-20")
     assert awards["phase"] == "awards"
     with refused("season_phase_blocked", message="undecided_awards:1"):
-        _advance(repo, full_walk_ids["season"], "2027-05-25", target="complete")
+        advance_season(repo, full_walk_ids["season"], "2027-05-25", target="complete")
     repo.domain_transition("award", int(award["id"]), "awarded", ACTOR, AT)
-    complete = _advance(repo, full_walk_ids["season"], "2027-05-25")
+    complete = advance_season(repo, full_walk_ids["season"], "2027-05-25")
     assert complete["phase"] == "complete"
-    archived = domain_season.archive_season(
-        repo, full_walk_ids["season"], as_of="2027-06-01", actor=ACTOR, at=AT)
+    archived = archive_season(repo, full_walk_ids["season"], "2027-06-01")
     assert archived["phase"] == "archive"
 
 
