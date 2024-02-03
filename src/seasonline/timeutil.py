@@ -9,7 +9,7 @@ parsing and arithmetic on ISO dates/times.
 from __future__ import annotations
 
 import re
-from datetime import date, time
+from datetime import date, datetime, time
 
 from seasonline.errors import InputError
 
@@ -37,6 +37,25 @@ def parse_time(text: str, *, field: str = "time") -> time:
     if hour > 23 or minute > 59:
         raise InputError("time_invalid", f"{field} {text!r} is not a real time of day")
     return time(hour, minute)
+
+
+def parse_moment(text: str, *, field: str = "moment") -> datetime:
+    """Parse ``YYYY-MM-DDTHH:MM:SS`` (optional trailing Z) exactly.
+
+    Naive local moments only: an explicit offset is refused rather than
+    silently converted, because deadlines are compared in league time.
+    """
+    raw = text.strip()
+    core = raw[:-1] if raw.endswith(("Z", "z")) else raw
+    if len(core) != 19 or core[10] != "T":
+        raise InputError("moment_format",
+                         f"{field} {text!r} must be YYYY-MM-DDTHH:MM:SS")
+    day = parse_date(core[:10], field=field)
+    clock = parse_time(core[11:16], field=field)
+    if core[16] != ":" or not core[17:].isdigit() or int(core[17:]) > 59:
+        raise InputError("moment_invalid",
+                         f"{field} {text!r} has no real seconds value")
+    return datetime.combine(day, clock).replace(second=int(core[17:]))
 
 
 def minutes_of(value: time) -> int:

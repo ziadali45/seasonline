@@ -114,11 +114,9 @@ def test_submit_sheet_stores_canonical_ids(
 
 
 def _clear(repo: Repository, player: dict, expires: str = "2027-06-30") -> None:
-    from seasonline import domain_compliance
+    from tests.factories import record_clearance
 
-    domain_compliance.record_clearance(
-        repo, player_id=int(player["id"]), cleared_on="2026-08-01",
-        expires_on=expires, actor=ACTOR, at=AT, provider="Club Medic")
+    record_clearance(repo, player, expires_on=expires, provider="Club Medic")
 
 
 def test_lineup_check_clear_when_registered_and_cleared(

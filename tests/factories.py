@@ -9,10 +9,13 @@ from typing import Any
 from seasonline import (
     domain_bookings,
     domain_calendar,
+    domain_compliance,
     domain_discipline,
     domain_eligibility,
     domain_fees,
+    domain_matchday,
     domain_officials,
+    domain_operations,
     domain_payments,
     domain_playoffs,
     domain_results,
@@ -457,6 +460,104 @@ def decide_registration(repo: Repository, registration: dict[str, Any], *,
         at=AT, reason=reason)
 
 
+def send_communication(repo: Repository, comm: dict[str, Any],
+                       sent_on: str = "2026-08-25") -> dict[str, Any]:
+    """Send a draft communication on ``sent_on``, shared actor/clock."""
+    return domain_operations.send_communication(
+        repo, int(comm["id"]), sent_on=sent_on, actor=ACTOR, at=AT)
+
+
+def request_transfer(repo: Repository, player: dict[str, Any],
+                     to_team: dict[str, Any],
+                     **overrides: Any) -> dict[str, Any]:
+    """Request a transfer dated 2026-10-01 unless overridden."""
+    args: dict[str, Any] = {"player_id": int(player["id"]),
+                            "to_team_id": int(to_team["id"]),
+                            "requested_on": "2026-10-01",
+                            "actor": ACTOR, "at": AT}
+    return domain_operations.request_transfer(repo, **{**args, **overrides})
+
+
+def decide_transfer(repo: Repository, transfer: dict[str, Any], *,
+                    approve: bool, **kwargs: Any) -> dict[str, Any]:
+    """Decide a transfer with the shared actor/clock."""
+    return domain_operations.decide_transfer(
+        repo, int(transfer["id"]), approve=approve, actor=ACTOR, at=AT,
+        **kwargs)
+
+
+def respond_waitlist(repo: Repository, entry: dict[str, Any], *,
+                     accept: bool, on: str) -> dict[str, Any]:
+    """Respond to a waitlist offer with the shared actor/clock."""
+    return domain_operations.respond_waitlist_offer(
+        repo, int(entry["id"]), accept=accept, on=on, actor=ACTOR, at=AT)
+
+
+def resolve_incident(repo: Repository, incident: dict[str, Any],
+                     resolution: str) -> dict[str, Any]:
+    """Resolve an incident with the shared actor/clock."""
+    return domain_workflows.resolve_incident(
+        repo, int(incident["id"]), resolution=resolution, actor=ACTOR, at=AT)
+
+
+def report_incident(repo: Repository, fixture: dict[str, Any] | None = None,
+                    **overrides: Any) -> dict[str, Any]:
+    """Report a serious floodlight incident on the fixture date."""
+    args: dict[str, Any] = {
+        "severity": "serious", "description": "Floodlight failure",
+        "reported_by": "Match delegate", "occurred_on": "2026-09-05",
+        "reported_at": "2026-09-05T16:40:00", "actor": ACTOR, "at": AT}
+    fixture_id = int(fixture["id"]) if fixture is not None else None
+    return domain_matchday.report_incident(
+        repo, fixture_id, **{**args, **overrides})
+
+
+def advance_season(repo: Repository, season: int | dict[str, Any],
+                   as_of: str, **overrides: Any) -> dict[str, Any]:
+    """Advance a season id or setup dict at ``as_of``, shared actor/clock."""
+    season_id = season if isinstance(season, int) else int(season["season"]["id"])
+    args: dict[str, Any] = {"as_of": as_of, "actor": ACTOR, "at": AT}
+    return domain_season.advance_season(repo, season_id,
+                                        **{**args, **overrides})
+
+
+def archive_season(repo: Repository, season_id: int, as_of: str,
+                   **kwargs: Any) -> dict[str, Any]:
+    """Archive a season at ``as_of`` with the shared actor/clock."""
+    return domain_season.archive_season(
+        repo, season_id, as_of=as_of, actor=ACTOR, at=AT, **kwargs)
+
+
+def record_clearance(repo: Repository, player: int | dict[str, Any],
+                     **overrides: Any) -> dict[str, Any]:
+    """Record a one-year clearance from 2026-08-01 unless overridden."""
+    player_id = player if isinstance(player, int) else int(player["id"])
+    args: dict[str, Any] = {"player_id": player_id,
+                            "cleared_on": "2026-08-01",
+                            "expires_on": "2027-08-01",
+                            "actor": ACTOR, "at": AT}
+    return domain_compliance.record_clearance(repo, **{**args, **overrides})
+
+
+def revoke_clearance(repo: Repository, clearance: dict[str, Any],
+                     reason: str) -> dict[str, Any]:
+    """Revoke a clearance for ``reason`` with the shared actor/clock."""
+    return domain_compliance.revoke_clearance(
+        repo, int(clearance["id"]), actor=ACTOR, at=AT, reason=reason)
+
+
+def refresh_documents(repo: Repository, as_of: str) -> dict[str, int]:
+    """Refresh document statuses at ``as_of``, shared actor/clock."""
+    return domain_compliance.refresh_documents(
+        repo, as_of=as_of, actor=ACTOR, at=AT)
+
+
+def clearance_on(repo: Repository, player: dict[str, Any],
+                 on: str) -> dict[str, Any] | None:
+    """Clearance covering a player row on an ISO date, if any."""
+    return domain_compliance.clearance_on(repo, int(player["id"]), on=on)
+
+
 def eligibility_reasons(repo: Repository, player: dict[str, Any],
                         team: dict[str, Any], on: str) -> list[str]:
     """Eligibility blockers for player/team rows at an ISO date."""
@@ -620,13 +721,6 @@ def champion_award(repo: Repository, bracket: dict[str, Any],
     return playoff_awards.record_champion_award(
         repo, int(bracket["id"]), awarded_on=awarded_on,
         actor=ACTOR, at=AT, **overrides)
-
-
-def advance_season(repo: Repository, setup: dict[str, Any],
-                   as_of: str) -> dict[str, Any]:
-    """Advance the setup season one phase at ``as_of``."""
-    return domain_season.advance_season(
-        repo, int(setup["season"]["id"]), as_of=as_of, actor=ACTOR, at=AT)
 
 
 def bracket_summary(repo: Repository, bracket: dict[str, Any]) -> dict[str, Any]:

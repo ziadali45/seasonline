@@ -1,12 +1,15 @@
 
-from seasonline import domain_operations
 from seasonline.repository import Repository
 from tests.factories import (
     ACTOR,
     AT,
+    decide_transfer,
     league_setup,
     offer_waitlist,
     refused,
+    request_transfer,
+    respond_waitlist,
+    send_communication,
 )
 
 
@@ -17,47 +20,33 @@ def _communication(repo: Repository, **payload: object) -> dict:
     return repo.create("communication", base, actor=ACTOR, at=AT, status="draft")
 
 
-def _send(repo: Repository, comm: dict, sent_on: str = "2026-08-25") -> dict:
-    return domain_operations.send_communication(
-        repo, int(comm["id"]), sent_on=sent_on, actor=ACTOR, at=AT)
-
-
-def _transfer(repo: Repository, player: dict, beta: dict,
-              **overrides: object) -> dict:
-    args: dict = {"player_id": int(player["id"]), "to_team_id": int(beta["id"]),
-                  "requested_on": "2026-10-01", "actor": ACTOR, "at": AT}
-    return domain_operations.request_transfer(repo, **{**args, **overrides})
-
-
 def test_send_communication_counts_recipients(repo: Repository) -> None:
     league_setup(repo, ("Alpha", "Beta", "Gamma"))
     comm = _communication(repo)
-    sent = _send(repo, comm)
+    sent = send_communication(repo, comm)
     assert sent["status"] == "sent"
     assert sent["recipients"] == 3
     assert sent["sent_on"] == "2026-08-25"
     with refused("communication_not_sendable"):
-        _send(repo, comm, "2026-08-26")
+        send_communication(repo, comm, "2026-08-26")
 
 
 def test_send_to_empty_audience_refused(repo: Repository) -> None:
     league_setup(repo)
     comm = _communication(repo, audience="officials")
     with refused("audience_empty"):
-        _send(repo, comm)
+        send_communication(repo, comm)
 
 
 def test_transfer_moves_registration_atomically(repo: Repository, setup: dict,
         alpha: dict, beta: dict, player: dict,
         alpha_registration: dict) -> None:
     original = alpha_registration
-    transfer = _transfer(repo, player, beta, fee_cents=25000)
+    transfer = request_transfer(repo, player, beta, fee_cents=25000)
     assert transfer["from_team_id"] == alpha["id"]
     with refused("transfer_open"):
-        _transfer(repo, player, beta, requested_on="2026-10-02")
-    outcome = domain_operations.decide_transfer(
-        repo, int(transfer["id"]), approve=True, actor=ACTOR, at=AT,
-        effective_on="2026-10-05",
+        request_transfer(repo, player, beta, requested_on="2026-10-02")
+    outcome = decide_transfer(repo, transfer, approve=True, effective_on="2026-10-05",
     )
     assert outcome["transfer"]["status"] == "completed"
     new_registration = outcome["registration"]
@@ -70,10 +59,8 @@ def test_transfer_rejected_keeps_registration(repo: Repository, setup: dict,
         alpha: dict, beta: dict, player: dict,
         alpha_registration: dict) -> None:
     original = alpha_registration
-    transfer = _transfer(repo, player, beta)
-    outcome = domain_operations.decide_transfer(
-        repo, int(transfer["id"]), approve=False, actor=ACTOR, at=AT,
-        reason="registration window closed",
+    transfer = request_transfer(repo, player, beta)
+    outcome = decide_transfer(repo, transfer, approve=False, reason="registration window closed",
     )
     assert outcome["transfer"]["status"] == "rejected"
     assert outcome["registration"] is None
@@ -95,9 +82,7 @@ def test_waitlist_offer_accept_creates_forming_team(repo: Repository, setup: dic
     )
     assert offered["status"] == "offered"
     assert offered["offer_expires_on"] == "2026-08-17"
-    outcome = domain_operations.respond_waitlist_offer(
-        repo, int(entry["id"]), accept=True, on="2026-08-15", actor=ACTOR, at=AT,
-    )
+    outcome = respond_waitlist(repo, entry, accept=True, on="2026-08-15")
     assert outcome["entry"]["status"] == "accepted"
     assert outcome["team"]["name"] == "Newtown"
     assert outcome["team"]["status"] == "forming"
@@ -109,9 +94,7 @@ def test_waitlist_offer_expiry_is_recorded(repo: Repository, setup: dict) -> Non
         offer_days=7,
     )
     with refused("offer_expired"):
-        domain_operations.respond_waitlist_offer(
-            repo, int(entry["id"]), accept=True, on="2026-08-20", actor=ACTOR, at=AT,
-        )
+        respond_waitlist(repo, entry, accept=True, on="2026-08-20")
     assert repo.get("waitlist-entry", int(entry["id"]))["status"] == "expired"
 
 

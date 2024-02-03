@@ -14,6 +14,14 @@ _READINESS_SPECS = (("venue", 25, "critical"), ("officials", 25, "critical"),
 _SEVERITY_RANK = {"critical": 0, "major": 1, "minor": 2}
 _ESCALATION_MINUTES = {"kit": 60, "communications": 120}
 _SEVERITY_ORDER = ("low", "medium", "high", "critical")
+STORED_SEVERITIES = {"minor": "low", "moderate": "medium",
+                     "serious": "high", "critical": "critical"}
+_FOLLOW_UP_ACTIONS = {
+    "low": ("log_and_monitor",),
+    "medium": ("notify_league_manager", "collect_statements"),
+    "high": ("notify_operations_lead", "collect_statements", "fixture_review"),
+    "critical": ("notify_league_director", "collect_statements",
+                 "fixture_review", "safety_stand_down")}
 _INCIDENT_MATRIX = {"low": (1440, 10080, "duty_officer"),
                     "medium": (240, 2880, "league_manager"),
                     "high": (60, 720, "operations_lead"),
@@ -161,6 +169,36 @@ def triage_incident(severity: str, reported_at: datetime, safeguarding: bool = F
     acknowledge_mins, resolve_mins, owner = _INCIDENT_MATRIX[effective]
     return IncidentTriage(effective, reported_at + timedelta(minutes=acknowledge_mins),
                           reported_at + timedelta(minutes=resolve_mins), owner)
+
+
+@_dc(frozen=True, slots=True)
+class IncidentFollowUp:
+    stored_severity: str
+    triage: IncidentTriage
+    actions: tuple[str, ...]
+
+
+def incident_follow_up(stored_severity: str, reported_at: datetime,
+                       safeguarding: bool = False,
+                       match_stopped: bool = False) -> IncidentFollowUp:
+    """Triage a stored incident severity and name its follow-up actions.
+
+    Stored severities (minor/moderate/serious/critical) map explicitly to
+    the triage scale; a triage-scale word is refused, never coerced.
+    Safeguarding prepends a referral action ahead of the severity list.
+    """
+    if stored_severity not in STORED_SEVERITIES:
+        raise MatchdayInputError(
+            "unknown_stored_severity",
+            f"stored severity {stored_severity!r} is not one of "
+            f"{sorted(STORED_SEVERITIES)}")
+    triage = triage_incident(STORED_SEVERITIES[stored_severity], reported_at,
+                             safeguarding=safeguarding,
+                             match_stopped=match_stopped)
+    actions = _FOLLOW_UP_ACTIONS[triage.severity]
+    if safeguarding:
+        actions = ("safeguarding_referral", *actions)
+    return IncidentFollowUp(stored_severity, triage, actions)
 
 
 def critical_path(tasks: tuple[PlanTask, ...], project_start: datetime) -> CriticalPath:
