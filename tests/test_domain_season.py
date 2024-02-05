@@ -1,6 +1,6 @@
 """Season facts and phase view over a seeded league setup."""
 
-from seasonline import domain_playoffs, domain_results, domain_season
+from seasonline import domain_results, domain_season
 from seasonline import season_lifecycle as life
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
@@ -10,6 +10,7 @@ from tests.factories import (
     AT,
     advance_season,
     archive_season,
+    make_bracket,
     make_division,
     make_fixture,
     make_league,
@@ -166,8 +167,7 @@ def test_archive_blocked_by_open_case_and_unsettled_fees(
 def test_full_walk_playoffs_awards_complete_archive(
         repo: Repository, setup: dict, fixture: dict, alpha: dict) -> None:
     full_walk_ids = setup_ids(setup)
-    bracket = domain_playoffs.create_bracket(
-        repo, division_id=full_walk_ids["division"], name="Cup", seeds=2, actor=ACTOR, at=AT)
+    bracket = make_bracket(repo, setup, name="Cup", seeds=2)
     with refused("season_phase_blocked", message="unsettled_fixtures:1"):
         advance_season(repo, full_walk_ids["season"], "2027-05-01", target="playoffs")
     record_result(repo, fixture, 2, 0)

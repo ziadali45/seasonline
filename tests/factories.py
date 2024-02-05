@@ -620,6 +620,101 @@ def eligibility_findings(repo: Repository, player: dict[str, Any],
         on=parse_date(on))
 
 
+def correct_result(repo: Repository, result: dict[str, Any], home_score: int,
+                   away_score: int, *,
+                   corrected_on: str = "2026-09-10",
+                   reason: str = "referee report amended") -> dict[str, Any]:
+    """Correct a result score with the shared actor/clock."""
+    return domain_results.correct_result(
+        repo, int(result["id"]), home_score=home_score,
+        away_score=away_score, corrected_on=corrected_on, actor=ACTOR,
+        at=AT, reason=reason)
+
+
+def dismiss_case(repo: Repository, case: dict[str, Any],
+                 reason: str) -> dict[str, Any]:
+    """Dismiss a discipline case for ``reason``, shared actor/clock."""
+    return domain_discipline.dismiss_case(
+        repo, int(case["id"]), actor=ACTOR, at=AT, reason=reason)
+
+
+def card_totals(repo: Repository, setup: dict[str, Any]) -> list[dict[str, Any]]:
+    """Card totals for the setup season."""
+    return domain_discipline.card_totals(
+        repo, season_id=int(setup["season"]["id"]))
+
+
+def refresh_suspensions(repo: Repository, as_of: str) -> int:
+    """Refresh served suspensions at ``as_of``, shared actor/clock."""
+    return domain_discipline.refresh_suspensions(
+        repo, as_of=as_of, actor=ACTOR, at=AT)
+
+
+def player_banned_on(repo: Repository, player_id: int,
+                     on: str) -> dict[str, Any] | None:
+    """Active suspension covering a player id on an ISO date, if any."""
+    return domain_discipline.player_banned_on(repo, player_id, on=on)
+
+
+def report_case(repo: Repository, *, offence: str, reported_on: str,
+                **kwargs: Any) -> dict[str, Any]:
+    """Report a discipline case with the shared actor/clock."""
+    return domain_discipline.report_case(
+        repo, offence=offence, reported_on=reported_on, actor=ACTOR,
+        at=AT, **kwargs)
+
+
+def schedule_fixture(repo: Repository, setup: dict[str, Any], *,
+                     division_id: int, home: dict[str, Any],
+                     away: dict[str, Any], scheduled_on: str,
+                     round_number: int, pitch: int = 1) -> dict[str, Any]:
+    """Schedule a 15:00 fixture at the setup venue, shared actor/clock."""
+    return domain_scheduling.schedule_fixture(
+        repo, division_id=division_id, home_team_id=int(home["id"]),
+        away_team_id=int(away["id"]), round_number=round_number,
+        scheduled_on=scheduled_on, kickoff_at="15:00", actor=ACTOR, at=AT,
+        venue_id=int(setup["venue"]["id"]), pitch=pitch)
+
+
+def officials_plan(repo: Repository, fixture: dict[str, Any],
+                   **kwargs: Any) -> dict[str, Any]:
+    """Crew plan for a fixture row."""
+    return domain_officials.officials_plan(
+        repo, fixture_id=int(fixture["id"]), **kwargs)
+
+
+def postpone_fixture(repo: Repository, fixture: dict[str, Any],
+                     reason: str) -> dict[str, Any]:
+    """Postpone a fixture for ``reason``, shared actor/clock."""
+    return domain_scheduling.postpone_fixture(
+        repo, int(fixture["id"]), actor=ACTOR, at=AT, reason=reason)
+
+
+def cancel_fixture(repo: Repository, fixture: dict[str, Any],
+                   reason: str) -> dict[str, Any]:
+    """Cancel a fixture for ``reason``, shared actor/clock."""
+    return domain_scheduling.cancel_fixture(
+        repo, int(fixture["id"]), actor=ACTOR, at=AT, reason=reason)
+
+
+def reschedule_fixture(repo: Repository, fixture: dict[str, Any], *,
+                       scheduled_on: str, kickoff_at: str = "15:00",
+                       **kwargs: Any) -> dict[str, Any]:
+    """Reschedule a fixture with the shared actor/clock."""
+    return domain_scheduling.reschedule_fixture(
+        repo, int(fixture["id"]), scheduled_on=scheduled_on,
+        kickoff_at=kickoff_at, actor=ACTOR, at=AT, **kwargs)
+
+
+def reschedule_plan(repo: Repository, fixture: dict[str, Any], *,
+                    scheduled_on: str, kickoff_at: str = "15:00",
+                    **kwargs: Any) -> dict[str, Any]:
+    """Reschedule preview for a fixture row."""
+    return domain_scheduling.reschedule_plan(
+        repo, int(fixture["id"]), scheduled_on=scheduled_on,
+        kickoff_at=kickoff_at, **kwargs)
+
+
 def eligibility_reasons(repo: Repository, player: dict[str, Any],
                         team: dict[str, Any], on: str) -> list[str]:
     """Eligibility blockers for player/team rows at an ISO date."""

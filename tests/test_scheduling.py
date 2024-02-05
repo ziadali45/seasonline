@@ -1,4 +1,4 @@
-from seasonline import domain_calendar, domain_scheduling, fixture_planning
+from seasonline import fixture_planning
 from seasonline.errors import InputError
 from seasonline.repository import Repository
 from tests.factories import (
@@ -6,11 +6,15 @@ from tests.factories import (
     AT,
     assign_official,
     calendar_preview,
+    cancel_fixture,
     fixture_conflicts,
     league_setup,
     make_fixture,
     make_venue,
+    postpone_fixture,
     refused,
+    reschedule_fixture,
+    reschedule_plan,
     round_robin,
     setup_ids,
     team_ids,
@@ -92,13 +96,7 @@ def test_generate_round_robin_rolls_back_on_conflict(repo: Repository, setup4: d
     # Block pitch 1 at the first round kickoff with an unrelated booking
     # fixture in another division sharing the venue.
     other = league_setup(repo, ("Echo", "Foxtrot"))
-    domain_scheduling.schedule_fixture(
-        repo, division_id=int(other["division"]["id"]),
-        home_team_id=int(other["teams"][0]["id"]),
-        away_team_id=int(other["teams"][1]["id"]),
-        round_number=1, scheduled_on="2026-09-05", kickoff_at="15:00",
-        actor=ACTOR, at=AT, venue_id=int(setup4["venue"]["id"]), pitch=1,
-    )
+    make_fixture(repo, other, venue_id=int(setup4["venue"]["id"]))
     with refused("fixture_conflict"):
         round_robin(repo, setup4)
     remaining = repo.list_rows(
@@ -108,15 +106,11 @@ def test_generate_round_robin_rolls_back_on_conflict(repo: Repository, setup4: d
 
 
 def test_postpone_and_reschedule(repo: Repository, setup: dict, fixture: dict) -> None:
-    postponed = domain_scheduling.postpone_fixture(
-        repo, int(fixture["id"]), actor=ACTOR, at=AT, reason="waterlogged pitch"
-    )
+    postponed = postpone_fixture(repo, fixture, "waterlogged pitch")
     assert postponed["status"] == "postponed"
     assert postponed["originally_on"] == "2026-09-05"
-    moved = domain_scheduling.reschedule_fixture(
-        repo, int(fixture["id"]), scheduled_on="2026-09-19",
-        kickoff_at="17:30", actor=ACTOR, at=AT,
-    )
+    moved = reschedule_fixture(repo, fixture, scheduled_on="2026-09-19",
+                               kickoff_at="17:30")
     assert moved["status"] == "scheduled"
     assert moved["scheduled_on"] == "2026-09-19"
     assert moved["kickoff_at"] == "17:30"
@@ -124,14 +118,10 @@ def test_postpone_and_reschedule(repo: Repository, setup: dict, fixture: dict) -
 
 def test_cancel_fixture_requires_reason_and_state(repo: Repository, setup: dict,
         fixture: dict) -> None:
-    cancelled = domain_scheduling.cancel_fixture(
-        repo, int(fixture["id"]), actor=ACTOR, at=AT, reason="team withdrew"
-    )
+    cancelled = cancel_fixture(repo, fixture, "team withdrew")
     assert cancelled["status"] == "cancelled"
     with refused("fixture_not_cancellable"):
-        domain_scheduling.cancel_fixture(
-            repo, int(fixture["id"]), actor=ACTOR, at=AT, reason="again"
-        )
+        cancel_fixture(repo, fixture, "again")
 
 
 def test_self_play_and_cross_division_conflicts(repo: Repository, setup: dict, alpha: dict) -> None:
@@ -160,14 +150,9 @@ def test_reschedule_into_conflict_refused(repo: Repository, setup: dict) -> None
         home_team_id=int(setup["teams"][1]["id"]),
         away_team_id=int(setup["teams"][0]["id"]),
     )
-    domain_scheduling.postpone_fixture(
-        repo, int(second["id"]), actor=ACTOR, at=AT, reason="cup tie"
-    )
+    postpone_fixture(repo, second, "cup tie")
     with refused("fixture_conflict"):
-        domain_scheduling.reschedule_fixture(
-            repo, int(second["id"]), scheduled_on="2026-09-05",
-            kickoff_at="15:00", actor=ACTOR, at=AT,
-        )
+        reschedule_fixture(repo, second, scheduled_on="2026-09-05")
     assert repo.get("fixture", int(second["id"]))["status"] == "postponed"
     assert repo.get("fixture", int(first["id"]))["status"] == "scheduled"
 
@@ -221,9 +206,7 @@ def test_mirrored_generation_swaps_venues(repo: Repository, setup4: dict) -> Non
     assert preview["mirror_errors"] == []
     assert set(preview["home_counts"].values()) == {3}
     assert repo.list_rows("fixture") == []
-    created = domain_calendar.generate_round_robin(
-        repo, division_id=ids["division"], first_round_on="2026-09-05",
-        kickoff_at="15:00", actor=ACTOR, at=AT, mirror_venues=True)
+    created = round_robin(repo, setup4, mirror_venues=True)
     assert len(created) == 12
     first_leg = [row for row in created if row["round_number"] <= 3]
     second_leg = [row for row in created if row["round_number"] > 3]
@@ -242,28 +225,25 @@ def test_reschedule_plan_and_official_recheck(repo: Repository, setup4: dict) ->
     official = repo.create(
         "official", {"full_name": "Busy Ref", "qualification_level": 8}, actor=ACTOR, at=AT)
     assign_official(repo, fixtures[0], official)
-    plan = domain_scheduling.reschedule_plan(
-        repo, int(fixtures[0]["id"]), scheduled_on="2026-09-26",
-        kickoff_at="15:00")
+    plan = reschedule_plan(repo, fixtures[0], scheduled_on="2026-09-26")
     assert plan["feasible"] is True
     assert plan["notify_official_ids"] == [int(official["id"])]
     assert ids["venue"] in plan["notify_venue_ids"]
     assert plan["affected"]
     # Moving onto the official's other fixture that day refuses.
     assign_official(repo, fixtures[2], official)
-    clash = domain_scheduling.reschedule_plan(
-        repo, int(fixtures[0]["id"]),
-        scheduled_on=str(fixtures[2]["scheduled_on"]),
+    clash = reschedule_plan(
+        repo, fixtures[0], scheduled_on=str(fixtures[2]["scheduled_on"]),
         kickoff_at=str(fixtures[2]["kickoff_at"]), pitch=2)
     assert clash["feasible"] is False
     assert any("already covers fixture" in blocker
                for blocker in clash["blockers"])
     with refused("fixture_conflict", message="already covers fixture"):
-        domain_scheduling.reschedule_fixture(
-            repo, int(fixtures[0]["id"]),
+        reschedule_fixture(
+            repo, fixtures[0],
             scheduled_on=str(fixtures[2]["scheduled_on"]),
             kickoff_at=str(fixtures[2]["kickoff_at"]), pitch=2,
-            actor=ACTOR, at=AT, allow_double_header=True)
+            allow_double_header=True)
 
 
 def test_calendar_plan_flags_blacked_out_rows(repo: Repository, setup4: dict) -> None:
