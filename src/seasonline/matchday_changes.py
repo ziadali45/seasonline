@@ -1,4 +1,4 @@
-"""Substitution rules as pure verdicts over the current match state.
+"""Substitution and result-confirmation rules as pure verdicts.
 
 Limits, windows and return rules are judged from plain values: who is
 on the pitch, who remains on the bench, who has already come off or
@@ -9,7 +9,9 @@ competition using windows actually applies.
 """
 
 from dataclasses import dataclass as _change_dc
+from datetime import date, timedelta
 
+from seasonline.errors import InputError
 from seasonline.errors import refuse_input_if as _change_refuse
 from seasonline.matchday_sheets import BlockerVerdict
 
@@ -101,3 +103,57 @@ def apply_change(state: ChangeState, *, off_id: int, on_id: int,
         came_on=(*state.came_on, on_id),
         window_minutes=verdict.windows_after,
         substitutions_made=verdict.substitutions_after)
+
+
+CONFIRM_WINDOW_DAYS = 7
+DISPUTE_WINDOW_DAYS = 14
+_RESULT_STATUSES = ("recorded", "verified", "disputed", "void")
+
+
+@_change_dc(frozen=True, slots=True)
+class ConfirmationState:
+    status: str
+    state: str
+    confirm_by: date
+    dispute_by: date
+    can_confirm: bool
+    can_dispute: bool
+    can_correct: bool
+    days_since_recorded: int
+
+
+def confirmation_state(status: str, recorded_on: date,
+                       as_of: date) -> ConfirmationState:
+    """Confirm/dispute/correct windows for a result at ``as_of``.
+
+    Confirmation is due within 7 days of recording; dispute and
+    correction close 14 days after recording, both bounds inclusive.
+    A verified result is confirmed until the dispute window closes,
+    then locked; a void result allows nothing.
+    """
+    if status not in _RESULT_STATUSES:
+        raise InputError("unknown_result_status",
+                         f"result status {status!r} is not known")
+    if as_of < recorded_on:
+        raise InputError("confirmation_before_recorded",
+                         f"as_of {as_of} is before recorded_on {recorded_on}")
+    confirm_by = recorded_on + timedelta(days=CONFIRM_WINDOW_DAYS)
+    dispute_by = recorded_on + timedelta(days=DISPUTE_WINDOW_DAYS)
+    within_dispute = as_of <= dispute_by
+    if status == "recorded":
+        state = ("awaiting_confirmation" if as_of <= confirm_by
+                 else "confirmation_overdue" if within_dispute else "closed")
+        allowed = (within_dispute, within_dispute, within_dispute)
+    elif status == "disputed":
+        state = "disputed" if within_dispute else "disputed_closed"
+        allowed = (True, False, within_dispute)
+    elif status == "verified":
+        state = "confirmed" if within_dispute else "locked"
+        allowed = (False, within_dispute, within_dispute)
+    else:
+        state, allowed = "void", (False, False, False)
+    return ConfirmationState(
+        status=status, state=state, confirm_by=confirm_by,
+        dispute_by=dispute_by, can_confirm=allowed[0],
+        can_dispute=allowed[1], can_correct=allowed[2],
+        days_since_recorded=(as_of - recorded_on).days)

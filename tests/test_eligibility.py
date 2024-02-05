@@ -1,16 +1,19 @@
 
-from seasonline import domain_eligibility
 from seasonline.repository import Repository
 from tests.factories import (
     ACTOR,
     AT,
     decide_registration,
+    eligibility_findings,
     eligibility_reasons,
     make_player,
     refused,
     register_approved,
     register_for,
     register_pending,
+    release_player,
+    roster_status,
+    team_squad,
 )
 
 
@@ -20,9 +23,7 @@ def test_register_and_approve_updates_squad(repo: Repository, setup: dict, playe
     assert registration["status"] == "pending"
     approved = decide_registration(repo, registration, approve=True)
     assert approved["status"] == "approved"
-    squad = domain_eligibility.squad(
-        repo, int(alpha["id"]), season_id=int(setup["season"]["id"])
-    )
+    squad = team_squad(repo, setup, alpha)
     assert [(row["full_name"], row["shirt_number"]) for row in squad] == [("Alex Star", 9)]
     assert repo.get("team", int(alpha["id"]))["registered_players"] == 1
 
@@ -62,9 +63,7 @@ def test_roster_maximum_enforced(repo: Repository, setup: dict, alpha: dict) -> 
     extra = make_player(repo, "Player Extra")
     reasons = eligibility_reasons(repo, extra, alpha, "2026-08-20")
     assert reasons == ["roster full at 4"]
-    status = domain_eligibility.roster_status(
-        repo, int(alpha["id"]), season_id=int(setup["season"]["id"])
-    )
+    status = roster_status(repo, setup, alpha)
     assert status["approved"] == 4 and status["places_left"] == 0
     assert status["meets_minimum"] is True
 
@@ -87,9 +86,7 @@ def test_reject_and_release_paths(repo: Repository, setup: dict, alpha: dict) ->
     assert rejected["status"] == "rejected"
     second = make_player(repo, "Second Choice")
     approved = register_approved(repo, int(second["id"]), int(alpha["id"]))
-    released = domain_eligibility.release_player(
-        repo, int(approved["id"]), actor=ACTOR, at=AT, reason="moved away"
-    )
+    released = release_player(repo, approved, "moved away")
     assert released["status"] == "released"
     assert repo.get("team", int(alpha["id"]))["registered_players"] == 0
 
@@ -111,17 +108,13 @@ def test_squad_ages_and_shirt_order(repo: Repository, setup: dict, alpha: dict) 
     register_approved(repo, int(younger["id"]), int(alpha["id"]), shirt_number=7)
     pending = make_player(repo, "Pending Player")
     register_pending(repo, pending, alpha)
-    squad = domain_eligibility.squad(
-        repo, int(alpha["id"]), season_id=int(setup["season"]["id"])
-    )
+    squad = team_squad(repo, setup, alpha)
     # Season starts 2026-09-05: older turns 26 that day, younger still 17.
     assert [(row["full_name"], row["shirt_number"],
              row["age_at_season_start"]) for row in squad] == [
         ("Younger Player", 7, 17), ("Older Player", 10, 26),
     ]
-    status = domain_eligibility.roster_status(
-        repo, int(alpha["id"]), season_id=int(setup["season"]["id"])
-    )
+    status = roster_status(repo, setup, alpha)
     assert status["approved"] == 2 and status["pending"] == 1
     assert status["meets_minimum"] is True
     assert status["places_left"] == 2  # roster_max 4 in factories
@@ -138,16 +131,13 @@ def test_retired_player_and_withdrawn_team_blockers(repo: Repository, setup: dic
     assert "team is withdrawn" in reasons
 
 
-def test_eligibility_findings_carry_stable_codes(repo, setup, alpha) -> None:
-    from datetime import date
+def test_eligibility_findings_carry_stable_codes(repo, setup, alpha, player) -> None:
 
     repo.update("division", int(setup["division"]["id"]),
                 {"min_age": 30, "max_age": 40}, actor=ACTOR, at=AT)
     young = make_player(repo, "Coded Youngster", date_of_birth="2012-05-01",
                         status="retired")
-    findings = domain_eligibility.eligibility_findings(
-        repo, player_id=int(young["id"]), team_id=int(alpha["id"]),
-        on=date(2026, 6, 1))
+    findings = eligibility_findings(repo, young, alpha, "2026-06-01")
     assert [(finding["code"], finding["message"]) for finding in findings] == [
         ("player_status", "player is retired"),
         ("registration_not_open", "registration opens 2026-07-01"),
@@ -159,9 +149,8 @@ def test_eligibility_findings_carry_stable_codes(repo, setup, alpha) -> None:
 
 
 def test_eligibility_findings_empty_when_clear(repo, setup, alpha, player) -> None:
-    from datetime import date
 
-    findings = domain_eligibility.eligibility_findings(
-        repo, player_id=int(player["id"]), team_id=int(alpha["id"]),
-        on=date(2026, 8, 15))
+    repo.update("division", int(setup["division"]["id"]),
+                {"min_age": None, "max_age": None}, actor=ACTOR, at=AT)
+    findings = eligibility_findings(repo, player, alpha, "2026-08-15")
     assert findings == []

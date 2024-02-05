@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from seasonline import domain_season
 from seasonline.errors import InputError, RefusalError
+from seasonline.matchday_changes import confirmation_state
 from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
@@ -153,3 +154,22 @@ def abandon_fixture(repo: Repository, fixture_id: int, *, actor: str, at: str, r
                                 ("scheduled", "confirmed"),
                                 "fixture_not_abandonable", "abandoned", actor, at,
                                 reason=reason)
+
+
+def result_confirmation(repo: Repository, result_id: int, *,
+                        as_of: str) -> dict[str, object]:
+    """Confirmation workflow state for one result at ``as_of``."""
+    result = repo.get("result", result_id)
+    state = confirmation_state(
+        str(result["status"]),
+        parse_date(str(result["recorded_on"]), field="recorded_on"),
+        parse_date(as_of, field="as_of"))
+    return {"result_id": result_id, "fixture_id": result["fixture_id"],
+            "status": state.status, "state": state.state,
+            "recorded_on": result["recorded_on"], "as_of": as_of,
+            "confirm_by": state.confirm_by.isoformat(),
+            "dispute_by": state.dispute_by.isoformat(),
+            "can_confirm": state.can_confirm,
+            "can_dispute": state.can_dispute,
+            "can_correct": state.can_correct,
+            "days_since_recorded": state.days_since_recorded}

@@ -15,6 +15,7 @@ from tests.factories import (
     make_league,
     make_season,
     make_team,
+    record_result,
     refused,
     setup_ids,
 )
@@ -169,9 +170,7 @@ def test_full_walk_playoffs_awards_complete_archive(
         repo, division_id=full_walk_ids["division"], name="Cup", seeds=2, actor=ACTOR, at=AT)
     with refused("season_phase_blocked", message="unsettled_fixtures:1"):
         advance_season(repo, full_walk_ids["season"], "2027-05-01", target="playoffs")
-    domain_results.record_result(
-        repo, int(fixture["id"]), home_score=2, away_score=0,
-        recorded_on="2026-09-05", actor=ACTOR, at=AT)
+    record_result(repo, fixture, 2, 0)
     playoffs = advance_season(repo, full_walk_ids["season"], "2027-05-01")
     assert playoffs["phase"] == "playoffs"
     with refused("season_phase_blocked", message="open_brackets:1"):
@@ -200,9 +199,7 @@ def test_result_recording_requires_play_phase(
                            (result_recording_ids["season"],))
     with refused("season_phase_gate",
                  message="season is in fixtures; this needs play or playoffs"):
-        domain_results.record_result(
-            repo, int(fixture["id"]), home_score=1, away_score=0,
-            recorded_on="2026-09-05", actor=ACTOR, at=AT)
+        record_result(repo, fixture, 1, 0)
     with refused("season_phase_gate"):
         domain_results.forfeit_fixture(
             repo, int(fixture["id"]),
@@ -211,9 +208,7 @@ def test_result_recording_requires_play_phase(
     with repo.store.transaction():
         repo.store.execute("UPDATE seasons SET status = 'active' WHERE id = ?",
                            (result_recording_ids["season"],))
-    result = domain_results.record_result(
-        repo, int(fixture["id"]), home_score=1, away_score=0,
-        recorded_on="2026-09-05", actor=ACTOR, at=AT)
+    result = record_result(repo, fixture, 1, 0)
     assert result["status"] == "recorded"
 
 
