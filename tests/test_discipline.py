@@ -1,20 +1,23 @@
 
-from seasonline import domain_discipline
 from seasonline.errors import InputError
 from seasonline.repository import Repository
 from tests.factories import (
-    ACTOR,
-    AT,
+    card_totals,
     charge_case,
     decide_appeal,
     decide_case,
+    dismiss_case,
     league_setup,
     lodge_appeal,
     make_case,
+    make_fixture,
     make_player,
     make_registered_player,
+    player_banned_on,
     record_result,
+    refresh_suspensions,
     refused,
+    report_case,
     round_robin,
 )
 
@@ -27,16 +30,9 @@ def _case(repo: Repository, offence: str = "violent-conduct") -> tuple[dict, dic
 
 
 
-def _banned(repo: Repository, case: dict, on: str) -> dict | None:
-    return domain_discipline.player_banned_on(
-        repo, int(case["player_id"]), on=on)
-
-
 def test_report_needs_subject(repo: Repository) -> None:
     with refused("case_subject", InputError):
-        domain_discipline.report_case(
-            repo, offence="dissent", reported_on="2026-09-06", actor=ACTOR, at=AT,
-        )
+        report_case(repo, offence="dissent", reported_on="2026-09-06")
 
 
 def test_decide_applies_default_ban_and_fine(repo: Repository) -> None:
@@ -50,9 +46,9 @@ def test_decide_applies_default_ban_and_fine(repo: Repository) -> None:
     fine = outcome["fine"]
     assert fine is not None and fine["amount_cents"] == 5000
     assert fine["status"] == "imposed"
-    banned = _banned(repo, case, "2026-09-12")
+    banned = player_banned_on(repo, int(case["player_id"]), "2026-09-12")
     assert banned is not None and banned["matches_banned"] == 3
-    assert _banned(repo, case, "2026-09-01") is None
+    assert player_banned_on(repo, int(case["player_id"]), "2026-09-01") is None
 
 
 def test_decide_explicit_ban_and_deduction(repo: Repository) -> None:
@@ -66,9 +62,7 @@ def test_decide_explicit_ban_and_deduction(repo: Repository) -> None:
 
 def test_dismiss_and_closed_case_refusals(repo: Repository) -> None:
     _setup, case = _case(repo, offence="dissent")
-    dismissed = domain_discipline.dismiss_case(
-        repo, int(case["id"]), actor=ACTOR, at=AT, reason="mistaken identity"
-    )
+    dismissed = dismiss_case(repo, case, "mistaken identity")
     assert dismissed["status"] == "dismissed"
     with refused("case_not_decidable"):
         decide_case(repo, case)
@@ -91,7 +85,7 @@ def test_appeal_upheld_lifts_and_waives(repo: Repository) -> None:
     assert outcome["fines_waived"] == 1
     decided = repo.get("discipline-case", int(case["id"]))
     assert decided["points_deducted"] == 0
-    assert _banned(repo, case, "2026-09-12") is None
+    assert player_banned_on(repo, int(case["player_id"]), "2026-09-12") is None
 
 
 def test_appeal_rejected_keeps_sanctions(repo: Repository) -> None:
@@ -100,7 +94,7 @@ def test_appeal_rejected_keeps_sanctions(repo: Repository) -> None:
     outcome = decide_appeal(repo, appeal, uphold=False)
     assert outcome["suspensions_lifted"] == 0
     assert outcome["fines_waived"] == 0
-    assert _banned(repo, case, "2026-09-12") is not None
+    assert player_banned_on(repo, int(case["player_id"]), "2026-09-12") is not None
 
 
 def test_card_totals_weighted(repo: Repository, setup: dict, fixture: dict, alpha: dict) -> None:
@@ -111,16 +105,13 @@ def test_card_totals_weighted(repo: Repository, setup: dict, fixture: dict, alph
         from tests.factories import record_event
 
         record_event(repo, fixture, alpha, event_type, minute, player)
-    totals = domain_discipline.card_totals(
-        repo, season_id=int(setup["season"]["id"])
-    )
+    totals = card_totals(repo, setup)
     assert len(totals) == 1
     assert totals[0]["yellows"] == 2 and totals[0]["reds"] == 1
     assert totals[0]["points"] == 5
 
 
 def test_refresh_suspensions_marks_served(repo: Repository, setup: dict, alpha: dict) -> None:
-    from seasonline import domain_scheduling
 
     player = make_registered_player(repo, "Hot Head", alpha)
     from tests.factories import make_suspension
@@ -131,22 +122,16 @@ def test_refresh_suspensions_marks_served(repo: Repository, setup: dict, alpha: 
     # one fixture; generate a second meeting manually a week later).
     first = fixtures[0]
     record_result(repo, first, 1, 0)
-    completed = domain_discipline.refresh_suspensions(
-        repo, as_of="2026-09-06", actor=ACTOR, at=AT
-    )
+    completed = refresh_suspensions(repo, "2026-09-06")
     assert completed == 0
     row = repo.get("suspension", int(suspension["id"]))
     assert row["matches_served"] == 1 and row["status"] == "active"
-    second = domain_scheduling.schedule_fixture( repo, division_id=int(setup["division"]["id"]),
-        home_team_id=int(setup["teams"][1]["id"]),
+    second = make_fixture(
+        repo, setup, home_team_id=int(setup["teams"][1]["id"]),
         away_team_id=int(alpha["id"]), round_number=2,
-        scheduled_on="2026-09-12", kickoff_at="15:00",
-        actor=ACTOR, at=AT, venue_id=int(setup["venue"]["id"]),
-    )
+        scheduled_on="2026-09-12")
     record_result(repo, second, 0, 2, recorded_on="2026-09-12")
-    completed = domain_discipline.refresh_suspensions(
-        repo, as_of="2026-09-13", actor=ACTOR, at=AT
-    )
+    completed = refresh_suspensions(repo, "2026-09-13")
     assert completed == 1
     row = repo.get("suspension", int(suspension["id"]))
     assert row["matches_served"] == 2 and row["status"] == "served"

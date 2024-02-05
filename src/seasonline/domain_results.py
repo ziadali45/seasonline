@@ -17,6 +17,26 @@ from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
 
+def _require_scores(home_score: int, away_score: int) -> None:
+    if home_score < 0 or away_score < 0:
+        raise InputError("score_negative", "scores must not be negative")
+
+
+def _set_fixture_score(repo: Repository, fixture_id: int, home_score: int,
+                       away_score: int, at: str) -> None:
+    repo.set_derived("fixture", fixture_id,
+                     {"home_score": home_score, "away_score": away_score},
+                     at=at)
+
+
+def _state_for(result: Row, on: str, field: str = "as_of"):
+    """Confirmation state for a stored result at an ISO date."""
+    return confirmation_state(
+        str(result["status"]),
+        parse_date(str(result["recorded_on"]), field="recorded_on"),
+        parse_date(on, field=field))
+
+
 @atomic("record_result")
 def record_result(
     repo: Repository, fixture_id: int, *, home_score: int, away_score: int,
@@ -24,8 +44,7 @@ def record_result(
     home_half_score: int | None = None, away_half_score: int | None = None,
     notes: str = "", ) -> Row:
     parse_date(recorded_on, field="recorded_on")
-    if home_score < 0 or away_score < 0:
-        raise InputError("score_negative", "scores must not be negative")
+    _require_scores(home_score, away_score)
     if home_half_score is not None and home_half_score > home_score:
         raise InputError("half_score", "half-time score cannot exceed full-time score")
     if away_half_score is not None and away_half_score > away_score:
@@ -48,8 +67,7 @@ def record_result(
         },
         actor=actor, at=at, status="recorded",
     )
-    repo.set_derived("fixture", fixture_id,
-                     {"home_score": home_score, "away_score": away_score}, at=at)
+    _set_fixture_score(repo, fixture_id, home_score, away_score, at)
     repo.domain_transition("fixture", fixture_id, "played", actor, at)
     return recorded_result
 
@@ -142,8 +160,7 @@ def forfeit_fixture(
         },
         actor=actor, at=at, status="verified",
     )
-    repo.set_derived("fixture", fixture_id,
-                     {"home_score": home_score, "away_score": away_score}, at=at)
+    _set_fixture_score(repo, fixture_id, home_score, away_score, at)
     repo.domain_transition("fixture", fixture_id, "forfeited", actor, at, reason=reason)
     return forfeit_result
 
@@ -160,10 +177,7 @@ def result_confirmation(repo: Repository, result_id: int, *,
                         as_of: str) -> dict[str, object]:
     """Confirmation workflow state for one result at ``as_of``."""
     result = repo.get("result", result_id)
-    state = confirmation_state(
-        str(result["status"]),
-        parse_date(str(result["recorded_on"]), field="recorded_on"),
-        parse_date(as_of, field="as_of"))
+    state = _state_for(result, as_of)
     return {"result_id": result_id, "fixture_id": result["fixture_id"],
             "status": state.status, "state": state.state,
             "recorded_on": result["recorded_on"], "as_of": as_of,
@@ -173,3 +187,44 @@ def result_confirmation(repo: Repository, result_id: int, *,
             "can_dispute": state.can_dispute,
             "can_correct": state.can_correct,
             "days_since_recorded": state.days_since_recorded}
+
+
+@atomic("correct_result", reason=True)
+def correct_result(
+    repo: Repository, result_id: int, *, home_score: int, away_score: int,
+    corrected_on: str, actor: str, at: str, reason: str) -> Row:
+    """Correct a score inside the dispute window, with a reason.
+
+    The fixture derived score moves in the same transaction.  A
+    verified result returns to disputed for re-verification; recorded
+    and disputed results keep their status.  The correction is
+    appended to the result notes so the original stays visible.
+    """
+    _require_scores(home_score, away_score)
+    result = repo.get("result", result_id)
+    state = _state_for(result, corrected_on, field="corrected_on")
+    if not state.can_correct:
+        raise RefusalError(
+            "result_correction_closed",
+            f"result is {state.state}; correction closed {state.dispute_by}")
+    if (home_score, away_score) == (int(result["home_score"]),
+                                    int(result["away_score"])):
+        raise RefusalError("result_correction_unchanged",
+                           "corrected score equals the recorded score")
+    for half, full in ((result["home_half_score"], home_score),
+                       (result["away_half_score"], away_score)):
+        if half is not None and int(half) > full:
+            raise RefusalError(
+                "half_score_exceeds_corrected",
+                "half-time score exceeds the corrected full-time score")
+    note = f"corrected {corrected_on}: {reason.strip()}"
+    notes = f"{result['notes']}; {note}" if result["notes"] else note
+    repo.update("result", result_id,
+                {"home_score": home_score, "away_score": away_score,
+                 "notes": notes}, actor=actor, at=at)
+    _set_fixture_score(repo, int(result["fixture_id"]), home_score,
+                       away_score, at)
+    if result["status"] == "verified":
+        return repo.domain_transition(
+            "result", result_id, "disputed", actor, at, reason=reason)
+    return repo.get("result", result_id)

@@ -6,7 +6,6 @@ from seasonline import (
     discipline_process,
     discipline_views,
     domain_discipline,
-    domain_scheduling,
 )
 from seasonline.repository import Repository
 from tests.factories import (
@@ -23,15 +22,8 @@ from tests.factories import (
     make_team,
     record_event,
     record_result,
+    schedule_fixture,
 )
-
-
-def _fixture(repo: Repository, setup: dict, division_id: int, home: int,
-             away: int, on: str, round_number: int, pitch: int = 1) -> dict:
-    return domain_scheduling.schedule_fixture(
-        repo, division_id=division_id, home_team_id=home, away_team_id=away,
-        round_number=round_number, scheduled_on=on, kickoff_at="15:00",
-        actor=ACTOR, at=AT, venue_id=int(setup["venue"]["id"]), pitch=pitch)
 
 
 def test_suspension_scope_counts_only_case_division(repo: Repository,
@@ -39,8 +31,10 @@ def test_suspension_scope_counts_only_case_division(repo: Repository,
                                                     alpha: dict,
                                                     beta: dict) -> None:
     player = make_registered_player(repo, "Scoped Player", alpha)
-    first = _fixture(repo, setup, division_id(setup),
-                     int(alpha["id"]), int(beta["id"]), "2026-09-05", 1)
+    first = schedule_fixture(repo, setup, division_id=division_id(setup),
+                 home=alpha,
+                 away=beta,
+                 scheduled_on="2026-09-05", round_number=1)
     record_result(repo, first, 1, 0)
     case = domain_discipline.report_case(
         repo, offence="violent-conduct", reported_on="2026-09-06",
@@ -59,12 +53,15 @@ def test_suspension_scope_counts_only_case_division(repo: Repository,
         "player_id": player["id"], "team_id": gamma["id"],
         "season_id": setup["season"]["id"], "registered_on": "2026-08-15",
         "consent_recorded": True}, actor=ACTOR, at=AT, status="approved")
-    reserve = _fixture(repo, setup, int(second_division["id"]),
-                       int(gamma["id"]), int(delta["id"]), "2026-09-12", 1,
-                       pitch=2)
+    reserve = schedule_fixture(repo, setup, division_id=int(second_division["id"]),
+                 home=gamma,
+                 away=delta,
+                 scheduled_on="2026-09-12", round_number=1, pitch=2)
     record_result(repo, reserve, 2, 0, recorded_on="2026-09-12")
-    league = _fixture(repo, setup, division_id(setup),
-                      int(beta["id"]), int(alpha["id"]), "2026-09-19", 2)
+    league = schedule_fixture(repo, setup, division_id=division_id(setup),
+                 home=beta,
+                 away=alpha,
+                 scheduled_on="2026-09-19", round_number=2)
     record_result(repo, league, 0, 1, recorded_on="2026-09-19")
     view = discipline_views.player_suspension_scope(
         repo, int(player["id"]), on="2026-09-20")
@@ -83,11 +80,13 @@ def test_suspension_scope_counts_only_case_division(repo: Repository,
             detail["serving_drift"]) == (0, None, False, True)
     # Scheduling the next Premier fixture projects completion onto it;
     # a Reserve fixture the same week does not count toward the ban.
-    _fixture(repo, setup, int(second_division["id"]),
-             int(delta["id"]), int(gamma["id"]), "2026-09-26", 2, pitch=2)
-    return_fixture = _fixture(repo, setup, division_id(setup),
-                              int(alpha["id"]), int(beta["id"]),
-                              "2026-10-03", 3)
+    schedule_fixture(repo, setup, division_id=int(second_division["id"]),
+                 home=delta,
+                 away=gamma,
+                 scheduled_on="2026-09-26", round_number=2, pitch=2)
+    return_fixture = schedule_fixture(
+        repo, setup, division_id=division_id(setup), home=alpha, away=beta,
+        scheduled_on="2026-10-03", round_number=3)
     projected = discipline_views.player_suspension_scope(
         repo, int(player["id"]), on="2026-09-20")
     projected_detail = projected["active_suspensions"][0]
@@ -149,16 +148,20 @@ def test_card_accumulation_preview_apply_idempotent(repo: Repository,
     season_id = int(setup["season"]["id"])
     for index, on in enumerate(
             ("2026-09-05", "2026-09-12", "2026-09-19", "2026-09-26")):
-        fixture_row = _fixture(repo, setup, division_id(setup),
-                               int(alpha["id"]), int(beta["id"]), on, index + 1)
+        fixture_row = schedule_fixture(repo, setup, division_id=division_id(setup),
+                 home=alpha,
+                 away=beta,
+                 scheduled_on=on, round_number=index + 1)
         record_event(repo, fixture_row, alpha, "yellow-card",
                      30 + index, player)
     preview = discipline_views.player_card_accumulation(
         repo, int(player["id"]), season_id=season_id)
     assert (preview["yellows"], preview["yellow_bans_outstanding"],
             preview["cards_to_next_ban"], preview["applied"]) == (4, 0, 1, False)
-    fifth = _fixture(repo, setup, division_id(setup),
-                     int(beta["id"]), int(alpha["id"]), "2026-10-03", 5)
+    fifth = schedule_fixture(repo, setup, division_id=division_id(setup),
+                 home=beta,
+                 away=alpha,
+                 scheduled_on="2026-10-03", round_number=5)
     record_event(repo, fifth, alpha, "yellow-card", 44, player)
     with refused("accumulation_date_required", InputError):
         discipline_views.player_card_accumulation(
