@@ -558,6 +558,68 @@ def clearance_on(repo: Repository, player: dict[str, Any],
     return domain_compliance.clearance_on(repo, int(player["id"]), on=on)
 
 
+def create_invoice(repo: Repository, setup: dict[str, Any], *,
+                   description: str, issued_on: str = "2026-08-01",
+                   **kwargs: Any) -> dict[str, Any]:
+    """Draft invoice for the setup season, shared actor/clock."""
+    return domain_fees.create_invoice(
+        repo, season_id=int(setup["season"]["id"]), issued_on=issued_on,
+        description=description, actor=ACTOR, at=AT, **kwargs)
+
+
+def issue_invoice(repo: Repository, invoice: dict[str, Any],
+                  as_of: str = "2026-08-01") -> dict[str, Any]:
+    """Issue a draft invoice at ``as_of``, shared actor/clock."""
+    return domain_fees.issue_invoice(
+        repo, int(invoice["id"]), actor=ACTOR, at=AT, as_of=as_of)
+
+
+def add_invoice_line(repo: Repository, invoice: dict[str, Any], *,
+                     description: str, quantity: int,
+                     unit_cents: int) -> dict[str, Any]:
+    """Add a priced line to an invoice, shared actor/clock."""
+    return domain_fees.add_invoice_line(
+        repo, int(invoice["id"]), description=description,
+        quantity=quantity, unit_cents=unit_cents, actor=ACTOR, at=AT)
+
+
+def result_confirmation(repo: Repository, result: dict[str, Any],
+                        as_of: str) -> dict[str, Any]:
+    """Confirmation state view for a result row at ``as_of``."""
+    return domain_results.result_confirmation(
+        repo, int(result["id"]), as_of=as_of)
+
+
+def team_squad(repo: Repository, setup: dict[str, Any],
+               team: dict[str, Any]) -> list[dict[str, Any]]:
+    """Approved squad for a team in the setup season."""
+    return domain_eligibility.squad(
+        repo, int(team["id"]), season_id=int(setup["season"]["id"]))
+
+
+def roster_status(repo: Repository, setup: dict[str, Any],
+                  team: dict[str, Any]) -> dict[str, Any]:
+    """Roster counts for a team in the setup season."""
+    return domain_eligibility.roster_status(
+        repo, int(team["id"]), season_id=int(setup["season"]["id"]))
+
+
+def release_player(repo: Repository, registration: dict[str, Any],
+                   reason: str) -> dict[str, Any]:
+    """Release an approved registration, shared actor/clock."""
+    return domain_eligibility.release_player(
+        repo, int(registration["id"]), actor=ACTOR, at=AT, reason=reason)
+
+
+def eligibility_findings(repo: Repository, player: dict[str, Any],
+                         team: dict[str, Any],
+                         on: str) -> list[dict[str, Any]]:
+    """Coded eligibility findings for player/team rows at an ISO date."""
+    return domain_eligibility.eligibility_findings(
+        repo, player_id=int(player["id"]), team_id=int(team["id"]),
+        on=parse_date(on))
+
+
 def eligibility_reasons(repo: Repository, player: dict[str, Any],
                         team: dict[str, Any], on: str) -> list[str]:
     """Eligibility blockers for player/team rows at an ISO date."""

@@ -1,6 +1,6 @@
 
 from seasonline.domain_standings import Scoring, compute_table
-from tests.factories import dispute_result, refused, void_result
+from tests.factories import dispute_result, record_result, refused, void_result
 
 TEAMS = [(1, "Alpha"), (2, "Beta"), (3, "Gamma"), (4, "Delta")]
 
@@ -68,7 +68,7 @@ def test_empty_results_name_order_stable() -> None:
 
 
 def test_season_outcomes_provisional_then_complete() -> None:
-    from seasonline import domain_results, domain_standings
+    from seasonline import domain_standings
     from seasonline.repository import Repository
     from seasonline.store import Store
     from tests.factories import ACTOR, AT, division_id, league_setup, round_robin
@@ -90,12 +90,11 @@ def test_season_outcomes_provisional_then_complete() -> None:
         strength = {int(team["id"]): 4 - index
                     for index, team in enumerate(setup["teams"])}
         for calendar_fixture in fixtures:
-            domain_results.record_result(
-                repo, int(calendar_fixture["id"]),
-                home_score=strength[int(calendar_fixture["home_team_id"])],
-                away_score=strength[int(calendar_fixture["away_team_id"])],
-                recorded_on=str(calendar_fixture["scheduled_on"]), actor=ACTOR, at=AT,
-            )
+            record_result(
+                repo, calendar_fixture,
+                strength[int(calendar_fixture["home_team_id"])],
+                strength[int(calendar_fixture["away_team_id"])],
+                recorded_on=str(calendar_fixture["scheduled_on"]))
         outcomes = domain_standings.season_outcomes(
             repo, division_id(setup), as_of="2026-10-01"
         )

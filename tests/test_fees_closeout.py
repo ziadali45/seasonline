@@ -2,11 +2,10 @@
 
 from datetime import date
 
-from seasonline import domain_fees, domain_season, season_lifecycle
+from seasonline import domain_season, season_lifecycle
 from seasonline.repository import Repository
 from tests.factories import (
-    ACTOR,
-    AT,
+    create_invoice,
     issued_invoice,
     league_setup,
     season_closeout,
@@ -39,11 +38,9 @@ def test_closeout_blockers_clear_when_paid(repo: Repository) -> None:
 
 def test_closeout_names_drafts_and_unallocated(repo: Repository) -> None:
     draft_setup = league_setup(repo)
-    season_id = int(draft_setup["season"]["id"])
-    domain_fees.create_invoice(
-        repo, season_id=season_id, issued_on="2026-09-01",
-        description="Draft fee", actor=ACTOR, at=AT,
-        team_id=int(draft_setup["teams"][0]["id"]))
+    create_invoice(repo, draft_setup, description="Draft fee",
+                   issued_on="2026-09-01",
+                   team_id=int(draft_setup["teams"][0]["id"]))
     team_payment(repo, draft_setup, 2500)
     outcome = season_closeout(repo, draft_setup)
     assert outcome["draft_invoices"] == 1

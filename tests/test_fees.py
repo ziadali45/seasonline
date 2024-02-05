@@ -1,12 +1,12 @@
 """Fee generation: exact instalments, idempotence, invoice lifecycle."""
 
-from seasonline import domain_fees
 from seasonline.errors import InputError
 from seasonline.repository import Repository
 from tests.factories import (
-    ACTOR,
-    AT,
+    add_invoice_line,
+    create_invoice,
     fee_schedule,
+    issue_invoice,
     make_player,
     player_fees,
     refused,
@@ -38,24 +38,17 @@ def test_generate_team_fees_idempotent(repo: Repository, setup: dict) -> None:
 
 def test_invoice_lifecycle_refusals(repo: Repository, setup: dict) -> None:
     with refused("invoice_party", InputError):
-        domain_fees.create_invoice(
-            repo, season_id=int(setup["season"]["id"]), issued_on="2026-08-01",
-            description="No party", actor=ACTOR, at=AT)
-    kit_invoice = domain_fees.create_invoice(
-        repo, season_id=int(setup["season"]["id"]),
-        team_id=int(setup["teams"][0]["id"]), issued_on="2026-08-01",
-        description="Kit deposit", actor=ACTOR, at=AT)
+        create_invoice(repo, setup, description="No party")
+    kit_invoice = create_invoice(
+        repo, setup, description="Kit deposit",
+        team_id=int(setup["teams"][0]["id"]))
     assert kit_invoice["due_on"] == "2026-08-31"  # default 30 days
     with refused("invoice_empty"):
-        domain_fees.issue_invoice(
-            repo, int(kit_invoice["id"]), actor=ACTOR, at=AT,
-            as_of="2026-08-01")
-    shirt_line = domain_fees.add_invoice_line(
-        repo, int(kit_invoice["id"]), description="Shirts", quantity=12,
-        unit_cents=2500, actor=ACTOR, at=AT)
+        issue_invoice(repo, kit_invoice)
+    shirt_line = add_invoice_line(repo, kit_invoice, description="Shirts",
+                                  quantity=12, unit_cents=2500)
     assert shirt_line["amount_cents"] == 30000
-    issued_kit = domain_fees.issue_invoice(
-        repo, int(kit_invoice["id"]), actor=ACTOR, at=AT, as_of="2026-08-01")
+    issued_kit = issue_invoice(repo, kit_invoice)
     assert issued_kit["status"] == "issued"
     assert issued_kit["total_cents"] == 30000
 
