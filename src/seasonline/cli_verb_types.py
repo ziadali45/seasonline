@@ -90,6 +90,7 @@ VENUE_REST_TAIL = (A("venue_id", "int"), A("pitch", "int", default=1),
                    *REST_TAIL)
 PLAYER_TEAM = (req("player_id", "int"), req("team_id", "int"))
 FIXTURE_OFFICIAL = (req("fixture_id", "int"), req("official_id", "int"))
+FIXTURE_TEAM = (req("fixture_id", "int"), req("team_id", "int"))
 DIVISION_TEAMS = (req("division_id", "int"), req("home_team_id", "int"),
                   req("away_team_id", "int"))
 PLAYER_TO_TEAM = (req("player_id", "int"), req("to_team_id", "int"))
