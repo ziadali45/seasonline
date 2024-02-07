@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-36 entities, 23 reports, 20 integrity checks, 332 commands.
+36 entities, 23 reports, 20 integrity checks, 340 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
