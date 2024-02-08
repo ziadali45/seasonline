@@ -715,6 +715,52 @@ def reschedule_plan(repo: Repository, fixture: dict[str, Any], *,
         kickoff_at=kickoff_at, **kwargs)
 
 
+def fixture_readiness(repo: Repository, fixture: dict[str, Any],
+                      as_of: str = "2026-09-01") -> dict[str, Any]:
+    """Readiness view for a fixture row at ``as_of``."""
+    return domain_matchday.fixture_readiness(
+        repo, int(fixture["id"]), as_of=as_of)
+
+
+def confirm_fixture(repo: Repository, fixture: dict[str, Any],
+                    as_of: str = "2026-09-01") -> dict[str, Any]:
+    """Confirm a fixture at ``as_of`` with the shared actor/clock."""
+    return domain_matchday.confirm_fixture(
+        repo, int(fixture["id"]), as_of=as_of, actor=ACTOR, at=AT)
+
+
+def respond_assignment(repo: Repository, assignment: dict[str, Any], *,
+                       accept: bool = True, on: str = "2026-08-20",
+                       **kwargs: Any) -> dict[str, Any]:
+    """Respond to an assignment offer, shared actor/clock."""
+    return domain_officials.respond_assignment(
+        repo, int(assignment["id"]), accept=accept, actor=ACTOR, at=AT,
+        on=on, **kwargs)
+
+
+def complete_assignment(repo: Repository, assignment: dict[str, Any],
+                        **kwargs: Any) -> dict[str, Any]:
+    """Complete an assignment, shared actor/clock."""
+    return domain_officials.complete_assignment(
+        repo, int(assignment["id"]), actor=ACTOR, at=AT, **kwargs)
+
+
+def assignment_conflicts(repo: Repository, fixture: dict[str, Any],
+                         official: dict[str, Any],
+                         role: str = "referee") -> list[str]:
+    """Assignment conflict messages for an official/role on a fixture."""
+    return domain_officials.assignment_conflicts(
+        repo, fixture_id=int(fixture["id"]),
+        official_id=int(official["id"]), assignment_role=role)
+
+
+def unassigned_fixtures(repo: Repository, setup: dict[str, Any],
+                        as_of: str = "2026-09-01") -> list[dict[str, Any]]:
+    """Fixtures without a referee in the setup division from ``as_of``."""
+    return domain_officials.unassigned_fixtures(
+        repo, division_id=int(setup["division"]["id"]), as_of=as_of)
+
+
 def eligibility_reasons(repo: Repository, player: dict[str, Any],
                         team: dict[str, Any], on: str) -> list[str]:
     """Eligibility blockers for player/team rows at an ISO date."""
