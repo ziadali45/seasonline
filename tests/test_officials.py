@@ -3,13 +3,15 @@ from seasonline import domain_officials
 from seasonline.errors import InputError
 from seasonline.repository import Repository
 from tests.factories import (
-    ACTOR,
-    AT,
     assign_official,
+    assignment_conflicts,
+    complete_assignment,
     make_fixture,
     make_official,
     officials_plan,
     refused,
+    respond_assignment,
+    unassigned_fixtures,
 )
 
 
@@ -24,15 +26,10 @@ def test_assign_respond_complete_fee_and_travel(repo: Repository, setup: dict,
     assignment = assign_official(repo, fixture, official, fee_cents=6000,
                                  travel_km=20)
     assert assignment["status"] == "offered"
-    confirmed = domain_officials.respond_assignment(
-        repo, int(assignment["id"]), accept=True, actor=ACTOR, at=AT,
-        on="2026-08-20",
-    )
+    confirmed = respond_assignment(repo, assignment, accept=True)
     assert confirmed["status"] == "confirmed"
     assert confirmed["confirmed_on"] == "2026-08-20"
-    outcome = domain_officials.complete_assignment(
-        repo, int(assignment["id"]), actor=ACTOR, at=AT
-    )
+    outcome = complete_assignment(repo, assignment)
     assert outcome["fee_cents"] == 6000
     assert outcome["travel_cents"] == 900  # 20 km at 45 cents
     assert outcome["total_cents"] == 6900
@@ -42,18 +39,12 @@ def test_assign_respond_complete_fee_and_travel(repo: Repository, setup: dict,
 def test_qualification_and_affiliation_conflicts(repo: Repository, setup: dict,
         fixture: dict) -> None:
     junior = make_official(repo, "Junior Ref", qualification_level=2)
-    conflicts = domain_officials.assignment_conflicts(
-        repo, fixture_id=int(fixture["id"]), official_id=int(junior["id"]),
-        assignment_role="referee",
-    )
+    conflicts = assignment_conflicts(repo, fixture, junior, "referee")
     assert conflicts == ["referee level 2 below required 5"]
     affiliated = make_official(
         repo, "Club Ref", affiliated_team_id=int(setup["teams"][0]["id"])
     )
-    conflicts = domain_officials.assignment_conflicts(
-        repo, fixture_id=int(fixture["id"]), official_id=int(affiliated["id"]),
-        assignment_role="assistant-1",
-    )
+    conflicts = assignment_conflicts(repo, fixture, affiliated, "assistant-1")
     assert conflicts == ["official is affiliated with a playing team"]
     with refused("assignment_conflict"):
         assign_official(repo, fixture, junior)
@@ -67,36 +58,23 @@ def test_double_booking_and_role_taken(repo: Repository, setup4: dict,
         away_team_id=int(setup4["teams"][3]["id"]), pitch=2, kickoff_at="16:00",
     )
     assign_official(repo, first, official)
-    conflicts = domain_officials.assignment_conflicts(
-        repo, fixture_id=int(second["id"]), official_id=int(official["id"]),
-        assignment_role="referee",
-    )
+    conflicts = assignment_conflicts(repo, second, official, "referee")
     assert any("already covers fixture" in conflict for conflict in conflicts)
     other = make_official(repo, "Ref Two")
-    conflicts = domain_officials.assignment_conflicts(
-        repo, fixture_id=int(first["id"]), official_id=int(other["id"]),
-        assignment_role="referee",
-    )
+    conflicts = assignment_conflicts(repo, first, other, "referee")
     assert conflicts == ["referee already assigned on this fixture"]
 
 
 def test_decline_no_show_and_unassigned(repo: Repository, setup: dict,
                                        fixture: dict, official: dict) -> None:
-    rows = domain_officials.unassigned_fixtures(
-        repo, division_id=int(setup["division"]["id"]), as_of="2026-09-01"
-    )
+    rows = unassigned_fixtures(repo, setup)
     assert [row["fixture_id"] for row in rows] == [fixture["id"]]
     assignment = assign_official(repo, fixture, official, fee_cents=6000)
-    declined = domain_officials.respond_assignment(
-        repo, int(assignment["id"]), accept=False, actor=ACTOR, at=AT,
-        on="2026-08-20", reason="unavailable",
-    )
+    declined = respond_assignment(repo, assignment, accept=False, reason="unavailable")
     assert declined["status"] == "declined"
     replacement = make_official(repo, "Ref Two")
     second = assign_official(repo, fixture, replacement, fee_cents=6000)
-    outcome = domain_officials.complete_assignment(
-        repo, int(second["id"]), actor=ACTOR, at=AT, no_show=True
-    )
+    outcome = complete_assignment(repo, second, no_show=True)
     assert outcome["total_cents"] == 0
     assert outcome["assignment"]["status"] == "no-show"
 
@@ -110,9 +88,7 @@ def test_official_statement_exact_totals(repo: Repository, setup: dict,
     for fixture, fee, km in ((first, 6000, 20), (second, 6000, 10)):
         assignment = assign_official(repo, fixture, official, fee_cents=fee,
                                      travel_km=km)
-        domain_officials.complete_assignment(
-            repo, int(assignment["id"]), actor=ACTOR, at=AT
-        )
+        complete_assignment(repo, assignment)
     statement = domain_officials.official_statement(
         repo, int(official["id"]), season_id=int(setup["season"]["id"])
     )

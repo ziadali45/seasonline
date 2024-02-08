@@ -30,9 +30,10 @@ def test_team_sheet_generic_verbs_exist_once() -> None:
     names = [verb.name for verb in all_verbs()]
     sheet_verbs = [name for name in names if name.startswith("team-sheet ")]
     assert sorted(sheet_verbs) == [
-        "team-sheet add", "team-sheet list", "team-sheet show",
-        "team-sheet transition", "team-sheet update"]
-    assert len(names) == len(set(names)) == 332
+        "team-sheet add", "team-sheet list", "team-sheet lock",
+        "team-sheet show", "team-sheet submit", "team-sheet transition",
+        "team-sheet update", "team-sheet withdraw"]
+    assert len(names) == len(set(names)) == 340
 
 
 def test_migration_six_creates_team_sheets_on_old_database(

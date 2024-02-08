@@ -2,8 +2,10 @@
 
 Confirmation is gated on every blocker being clear: a venue, a confirmed
 referee, both squads at or above the division roster minimum, and no
-approved player under an active suspension on the fixture date.  Readiness
-is computed live at an explicit date and returned as data, so operators see
+approved player under an active suspension on the fixture date.  Team
+sheet status per side is reported alongside, informational only: a
+missing or unlocked sheet does not block confirmation.  Readiness is
+computed live at an explicit date and returned as data, so operators see
 the full list rather than fixing one refusal at a time.
 """
 
@@ -130,8 +132,31 @@ def fixture_readiness(
             "assessment_note": "hard blockers gate confirmation; the "
                                "score also weighs clearances, kit and "
                                "communications"}
+    sheets = {
+        int(row["team_id"]): row
+        for row in repo.store.query(
+            "SELECT team_id, status, starters, substitutes, formation"
+            " FROM team_sheets WHERE fixture_id = ?", (fixture_id,))}
+    team_sheets = []
+    for team_id in playing_ids:
+        sheet = sheets.get(team_id)
+        if sheet is None:
+            team_sheets.append({"team_id": team_id, "sheet_status": None,
+                                "starters": 0, "substitutes": 0,
+                                "formation": None})
+        else:
+            team_sheets.append({
+                "team_id": team_id, "sheet_status": sheet["status"],
+                "starters": len(str(sheet["starters"]).split(",")),
+                "substitutes": (len(str(sheet["substitutes"]).split(","))
+                                if sheet["substitutes"] else 0),
+                "formation": sheet["formation"]})
     return {"fixture_id": fixture_id, "scheduled_on": scheduled_on,
-            "ready": not blockers, "blockers": blockers, **score}
+            "ready": not blockers, "blockers": blockers,
+            "team_sheets": team_sheets,
+            "sheets_locked": sum(1 for row in team_sheets
+                                 if row["sheet_status"] == "locked"),
+            **score}
 
 
 @atomic("confirm_fixture")

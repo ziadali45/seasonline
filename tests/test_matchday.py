@@ -1,14 +1,16 @@
 
-from seasonline import domain_matchday, domain_officials
 from seasonline.repository import Repository
 from tests.factories import (
     ACTOR,
     AT,
     assign_official,
+    confirm_fixture,
+    fixture_readiness,
     make_fixture,
     make_player,
     refused,
     register_approved,
+    respond_assignment,
 )
 
 
@@ -28,20 +30,12 @@ def _referee(repo: Repository, fixture: dict) -> None:
         actor=ACTOR, at=AT, status="active",
     )
     assignment = assign_official(repo, fixture, official)
-    domain_officials.respond_assignment(
-        repo, int(assignment["id"]), accept=True, actor=ACTOR, at=AT,
-        on="2026-08-20",
-    )
-
-
-def _readiness(repo: Repository, fixture: dict) -> dict:
-    return domain_matchday.fixture_readiness(
-        repo, int(fixture["id"]), as_of="2026-09-01")
+    respond_assignment(repo, assignment)
 
 
 def test_readiness_lists_all_blockers(repo: Repository, setup: dict) -> None:
     fixture = make_fixture(repo, setup, venue_id=None)
-    readiness = _readiness(repo, fixture)
+    readiness = fixture_readiness(repo, fixture)
     assert readiness["ready"] is False
     assert readiness["blockers"] == [
         "no venue assigned",
@@ -60,12 +54,10 @@ def test_confirm_refuses_until_ready_then_confirms(
     repo: Repository, setup: dict,
     fixture: dict,) -> None:
     with refused("fixture_not_ready", message="no confirmed referee"):
-        domain_matchday.confirm_fixture(
-            repo, int(fixture["id"]), as_of="2026-09-01", actor=ACTOR, at=AT,
-        )
+        confirm_fixture(repo, fixture)
     _squads(repo, setup)
     _referee(repo, fixture)
-    readiness = _readiness(repo, fixture)
+    readiness = fixture_readiness(repo, fixture)
     assert readiness["fixture_id"] == fixture["id"]
     assert readiness["scheduled_on"] == "2026-09-05"
     assert readiness["ready"] is True
@@ -80,9 +72,10 @@ def test_confirm_refuses_until_ready_then_confirms(
         {"name": "communications", "severity": "minor", "weight": 5},
     ]
     assert readiness["minutes_to_kickoff"] == 6660
-    confirmed = domain_matchday.confirm_fixture(
-        repo, int(fixture["id"]), as_of="2026-09-01", actor=ACTOR, at=AT
-    )
+    assert readiness["sheets_locked"] == 0
+    assert [row["sheet_status"] for row in readiness["team_sheets"]] == [
+        None, None]
+    confirmed = confirm_fixture(repo, fixture)
     assert confirmed["status"] == "confirmed"
 
 
@@ -95,9 +88,25 @@ def test_suspended_player_blocks_readiness(repo: Repository, setup: dict, fixtur
         "ends_on": "2026-09-30", "matches_banned": 2,
         "reason": "violent conduct",
     }, actor=ACTOR, at=AT, status="active")
-    readiness = _readiness(repo, fixture)
+    readiness = fixture_readiness(repo, fixture)
     assert readiness["ready"] is False
     assert readiness["blockers"] == [
         f"{player['full_name']} is suspended on 2026-09-05"
     ]
     assert "clearances" not in readiness["completed_checks"]
+
+
+def test_readiness_reports_sheet_status_per_side(
+        repo: Repository, setup: dict, fixture: dict, alpha: dict) -> None:
+    from tests.factories import make_registered_player, submit_sheet
+
+    pair = [make_registered_player(repo, name, alpha)
+            for name in ("Sheet One", "Sheet Two")]
+    submit_sheet(repo, fixture, alpha, pair)
+    readiness = fixture_readiness(repo, fixture)
+    assert readiness["team_sheets"] == [
+        {"team_id": alpha["id"], "sheet_status": "submitted",
+         "starters": 2, "substitutes": 0, "formation": None},
+        {"team_id": setup["teams"][1]["id"], "sheet_status": None,
+         "starters": 0, "substitutes": 0, "formation": None}]
+    assert readiness["sheets_locked"] == 0
