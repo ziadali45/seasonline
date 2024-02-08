@@ -38,9 +38,17 @@ chmod 0600.
 
 One module per workflow area: eligibility, scheduling, standings (a pure
 tiebreak function over results), results, discipline, fees, payments,
-officials, playoffs, bookings, compliance, matchday readiness, operations
-(communications/transfers/waitlist), workflows (awards/kit/incidents/tasks),
-integrity checks and reports. Reports and integrity checks are data rows
+officials, playoffs, bookings, compliance, matchday readiness and team
+sheets (`domain_sheets.py`: submit/lock/withdraw, kickoff lineup checks
+over set-based registration, suspension and clearance reads, and
+substitutions replayed from the sheet plus recorded change events),
+operations (communications/transfers/waitlist), workflows
+(awards/kit/incidents/tasks), integrity checks and reports. The pure
+matchday arithmetic sits beside it: `matchday_sheets.py` (sheet shape
+and kickoff eligibility verdicts), `matchday_changes.py` (substitution
+limits, windows and return rules, plus result confirmation windows) and
+`matchday_planning.py` (readiness scoring and incident triage, including
+the stored-severity mapping and follow-up actions). Reports and integrity checks are data rows
 behind one engine/runner — adding one is a row, not a new function shape.
 That catalogue discipline keeps duplication flat: `scripts/
 check_duplication.py` measures filtered duplicate lines, repeated 6-line

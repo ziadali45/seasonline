@@ -121,10 +121,54 @@ the list is empty. The same report carries a wider checklist score out of
 communications, with severity-ordered scored blockers and minutes to
 kickoff; the score is advisory and never widens or narrows the hard gate.
 Assessing after kickoff returns a null score with the reason, not a
-clamped one. Officials are assigned with `official assign` —
+clamped one. The readiness report also carries each side's team-sheet
+status (`team_sheets`, `sheets_locked`): informational only, because a
+sheet is lodged close to kickoff and its absence must not block
+confirmation. Officials are assigned with `official assign` —
 affiliation, qualification level, role-taken and double-booking conflicts
 refuse — then `assignment respond` and `assignment complete` (fee plus
 travel at 45 cents/km).
+
+## Team sheets, substitutions and incidents
+
+`team-sheet submit --fixture-id N --team-id N --starters 1,2,3
+--submitted-on D` lodges one side's sheet; `--substitutes`,
+`--captain-player-id`, `--formation` (lines such as `4-4-2`, judged with
+the goalkeeper against the starter count) and `--notes` complete it.
+Submission judges shape only — starter and bench counts against the
+division roster limits, no player named twice, the captain starting —
+and refuses a sheet lodged after the fixture date or for a team not
+playing. Eligibility is judged at kickoff: `fixture lineup-check
+--fixture-id N --team-id N` returns a verdict naming every ineligible
+player with a stable code (`registration_not_approved`,
+`registration_window`, `player_suspended`, `clearance_not_valid`,
+`player_not_active`, or `sheet_missing` when no sheet is lodged), and
+`team-sheet lock --sheet-id N` refuses with those codes until the sheet
+is clear. `team-sheet withdraw --sheet-id N --reason R` withdraws a
+submitted or locked sheet; resubmitting reuses the same row so the
+audit trail keeps the whole lodging history.
+
+`fixture substitution --fixture-id N --team-id N --off-player-id N
+--on-player-id N --minute M` records a change against the locked sheet
+of a confirmed or played fixture. Five substitutions in three windows
+are allowed inside the division match length plus stoppage; a change at
+the half-time minute consumes no window and same-minute changes share
+one. The player coming off must be on the pitch, the player coming on
+must be on the bench, and a substituted player may not return unless
+`--rolling` is given. Illegal changes refuse as
+`substitution_not_legal` naming every blocker code.
+
+`incident report --severity serious --description D --reported-by NAME
+--occurred-on D --reported-at YYYY-MM-DDTHH:MM:SS` records an incident,
+optionally against `--fixture-id` (the venue then defaults to the
+fixture venue; naming a different `--venue-id` refuses). Stored
+severities map explicitly — minor, moderate, serious, critical — to the
+triage scale, and the reply carries `effective_severity`,
+`acknowledge_by`, `resolve_by`, `escalate_to` and `follow_up_actions`.
+`--safeguarding` raises the effective severity to at least high and
+prepends a safeguarding referral; `--match-stopped` raises it one
+further level, capped at critical. `incident resolve` closes an open
+incident with a recorded resolution.
 
 ## Results and standings
 
@@ -155,7 +199,20 @@ ones included and void ones excluded, minus applied deductions equals
 the net points standing in the table), checks forfeit scores
 against the season configuration in either orientation (mismatches are
 flagged, never reinterpreted) and lists void results excluded.
-`result impact --result-id N --as-of D` previews a correction
+Result confirmation runs on explicit windows from the recorded date:
+`result confirmation --result-id N --as-of D` reports the state
+(`awaiting_confirmation`, `confirmation_overdue`, `confirmed`,
+`disputed`, `locked`, `closed` or `void`), the confirm-by date seven
+days after recording and the dispute-by date fourteen days after, with
+`can_confirm` / `can_dispute` / `can_correct` at that date, both bounds
+inclusive. `result correct --result-id N --home-score H --away-score A
+--corrected-on D --reason R` amends the score inside the dispute
+window: the fixture derived score moves in the same transaction, the
+correction is appended to the result notes, a verified result returns
+to disputed for re-verification, and an unchanged score, a half-time
+score above the corrected full-time score, or a correction after the
+window each refuse with their own code. `result impact --result-id N
+--as-of D` previews a correction
 (`--home-score`/`--away-score`) or `--void` with before/after positions
 and points, writing nothing.
 
