@@ -1,10 +1,7 @@
 
-from seasonline import domain_results, domain_standings
 from seasonline.errors import InputError
 from seasonline.repository import Repository
 from tests.factories import (
-    ACTOR,
-    AT,
     abandon_fixture,
     dispute_result,
     forfeit_fixture,
@@ -15,6 +12,7 @@ from tests.factories import (
     refused,
     register_approved,
     table_for,
+    team_form,
     verify_result,
     void_result,
 )
@@ -94,11 +92,9 @@ def test_match_event_requires_registered_player(repo: Repository, setup: dict,
     with refused("event_player_unregistered"):
         record_event(repo, fixture, alpha, "goal", 40, stranger)
     with refused("event_team"):
-        domain_results.record_event(
-            repo, int(fixture["id"]),
-            team_id=int(setup["teams"][1]["id"]) + 999,
-            event_type="goal", minute=40, actor=ACTOR, at=AT,
-        )
+        record_event(repo, fixture,
+                     {"id": int(setup["teams"][1]["id"]) + 999},
+                     "goal", 40)
 
 
 def test_disputed_result_still_counts_in_table_and_form(
@@ -108,9 +104,7 @@ def test_disputed_result_still_counts_in_table_and_form(
     table = table_for(repo, setup)
     assert table[0]["team"] == "Alpha" and table[0]["points"] == 3
     assert table[0]["played"] == 1 and table[1]["played"] == 1
-    form = domain_standings.team_form(
-        repo, int(setup["teams"][0]["id"]), as_of="2026-09-06"
-    )
+    form = team_form(repo, setup["teams"][0])
     assert len(form) == 1 and form[0]["scored"] == 3
 
 

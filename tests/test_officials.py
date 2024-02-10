@@ -8,6 +8,8 @@ from tests.factories import (
     complete_assignment,
     make_fixture,
     make_official,
+    official_eligibility,
+    official_statement,
     officials_plan,
     refused,
     respond_assignment,
@@ -89,9 +91,7 @@ def test_official_statement_exact_totals(repo: Repository, setup: dict,
         assignment = assign_official(repo, fixture, official, fee_cents=fee,
                                      travel_km=km)
         complete_assignment(repo, assignment)
-    statement = domain_officials.official_statement(
-        repo, int(official["id"]), season_id=int(setup["season"]["id"])
-    )
+    statement = official_statement(repo, setup, official)
     assert statement["completed"] == 2
     assert statement["fees_cents"] == 12000
     assert statement["travel_km"] == 30
@@ -109,23 +109,17 @@ def test_assistant_grade_and_daily_cap(repo: Repository, setup4: dict) -> None:
         away_team_id=int(setup4["teams"][2]["id"]), scheduled_on="2026-09-09",
         kickoff_at="15:00", pitch=1)
     junior = make_official(repo, "Junior Assistant", qualification_level=3)
-    verdict = domain_officials.official_eligibility(
-        repo, fixture_id=int(first["id"]), official_id=int(junior["id"]),
-        assignment_role="assistant-1")
+    verdict = official_eligibility(repo, first, junior, "assistant-1")
     assert verdict["required_level"] == 4
     assert verdict["eligible"] is False
     assert verdict["conflicts"] == ["assistant-1 level 3 below required 4"]
     senior = make_official(repo, "Busy Ref", qualification_level=8)
     for target in (first, second):
         assign_official(repo, target, senior)
-    capped = domain_officials.official_eligibility(
-        repo, fixture_id=int(second["id"]), official_id=int(senior["id"]),
-        assignment_role="assistant-1", max_matches_per_day=1)
+    capped = official_eligibility(repo, second, senior, "assistant-1", max_matches_per_day=1)
     assert capped["conflicts"] == [
         "official already has 1 matches that day (cap 1)"]
-    next_day = domain_officials.official_eligibility(
-        repo, fixture_id=int(third["id"]), official_id=int(senior["id"]),
-        assignment_role="referee", max_matches_per_day=1)
+    next_day = official_eligibility(repo, third, senior, "referee", max_matches_per_day=1)
     assert next_day["eligible"] is True
 
 

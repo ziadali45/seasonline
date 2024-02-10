@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
-from seasonline import domain_payments, domain_results
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
 from seasonline.season_analytics import player_season_summary, team_season_summary
-from tests.factories import ACTOR, AT, assert_refusals, record_clearance
+from tests.factories import (
+    AT,
+    assert_refusals,
+    record_clearance,
+    record_event,
+    record_payment,
+)
 
 
 def test_team_summary_seeded_leader(repo: Repository, demo: dict) -> None:
@@ -35,14 +40,11 @@ def test_team_summary_events_and_collection(repo: Repository, demo: dict) -> Non
         "SELECT id FROM fixtures WHERE home_team_id = 2 AND status = 'played'")
     assert fixture is not None
     fixture_id = int(fixture["id"])
-    domain_results.record_event(repo, fixture_id, team_id=2, event_type="goal",
-                                minute=44, actor=ACTOR, at=AT, player_id=7)
-    domain_results.record_event(repo, fixture_id, team_id=2,
-                                event_type="yellow-card", minute=70,
-                                actor=ACTOR, at=AT, player_id=8)
-    domain_payments.record_payment(repo, received_on="2026-09-10",
-                                   amount_cents=12500, actor=ACTOR, at=AT,
-                                   team_id=2)
+    record_event(repo, {"id": fixture_id}, {"id": 2}, "goal", 44,
+                 {"id": 7})
+    record_event(repo, {"id": fixture_id}, {"id": 2}, "yellow-card", 70,
+                 {"id": 8})
+    record_payment(repo, 12500, received_on="2026-09-10", team_id=2)
     summary = team_season_summary(repo, 2, season_id=1)
     assert (summary["goals_from_events"], summary["yellows"],
             summary["reds"]) == (1, 1, 0)
@@ -54,9 +56,7 @@ def test_player_summary_events_clearance_and_registration(repo: Repository, demo
     fixture = repo.store.query_one(
         "SELECT id FROM fixtures WHERE home_team_id = 2 AND status = 'played'")
     assert fixture is not None
-    domain_results.record_event(repo, int(fixture["id"]), team_id=2,
-                                event_type="penalty", minute=80, actor=ACTOR,
-                                at=AT, player_id=7)
+    record_event(repo, fixture, {"id": 2}, "penalty", 80, {"id": 7})
     record_clearance(repo, 7, expires_on="2027-01-01")
     summary = player_season_summary(repo, 7, season_id=1, as_of="2026-09-06")
     assert (summary["goals"], summary["fixtures_with_events"],

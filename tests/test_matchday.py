@@ -3,34 +3,13 @@ from seasonline.repository import Repository
 from tests.factories import (
     ACTOR,
     AT,
-    assign_official,
+    approved_squads,
     confirm_fixture,
+    confirmed_referee,
     fixture_readiness,
     make_fixture,
-    make_player,
     refused,
-    register_approved,
-    respond_assignment,
 )
-
-
-def _squads(repo: Repository, setup: dict, per_team: int = 2) -> None:
-    for team in setup["teams"]:
-        for index in range(per_team):
-            player = make_player(
-                repo, f"{team['name']} Player {index}",
-                email=f"{team['name'].lower()}{index}@example.org",
-            )
-            register_approved(repo, int(player["id"]), int(team["id"]))
-
-
-def _referee(repo: Repository, fixture: dict) -> None:
-    official = repo.create(
-        "official", {"full_name": "Ref One", "qualification_level": 6},
-        actor=ACTOR, at=AT, status="active",
-    )
-    assignment = assign_official(repo, fixture, official)
-    respond_assignment(repo, assignment)
 
 
 def test_readiness_lists_all_blockers(repo: Repository, setup: dict) -> None:
@@ -55,8 +34,8 @@ def test_confirm_refuses_until_ready_then_confirms(
     fixture: dict,) -> None:
     with refused("fixture_not_ready", message="no confirmed referee"):
         confirm_fixture(repo, fixture)
-    _squads(repo, setup)
-    _referee(repo, fixture)
+    approved_squads(repo, setup)
+    confirmed_referee(repo, fixture)
     readiness = fixture_readiness(repo, fixture)
     assert readiness["fixture_id"] == fixture["id"]
     assert readiness["scheduled_on"] == "2026-09-05"
@@ -80,8 +59,8 @@ def test_confirm_refuses_until_ready_then_confirms(
 
 
 def test_suspended_player_blocks_readiness(repo: Repository, setup: dict, fixture: dict,) -> None:
-    _squads(repo, setup)
-    _referee(repo, fixture)
+    approved_squads(repo, setup)
+    confirmed_referee(repo, fixture)
     player = repo.list_rows("player", order_by="id")[0]
     repo.create("suspension", {
         "player_id": player["id"], "starts_on": "2026-09-01",

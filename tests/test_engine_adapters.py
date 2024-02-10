@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
-from seasonline import domain_payments, engine_adapters
+from seasonline import engine_adapters
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, assert_refusals, refused
+from tests.factories import (
+    ACTOR,
+    AT,
+    assert_refusals,
+    record_payment,
+    refused,
+    void_invoice,
+)
 
 
 def _aggregate(repo: Repository, team_a: str = "Alpha",
@@ -226,13 +233,11 @@ def test_invoice_instalment_plan_refusals(repo: Repository, demo: dict) -> None:
         ("date_format", lambda: engine_adapters.invoice_instalment_plan(
             repo, 1, count=2, first_due="15/09/2026")),
     ], InputError)
-    domain_payments.void_invoice(repo, 2, actor=ACTOR, at=AT,
-                                 reason="issued in error")
+    void_invoice(repo, {"id": 2}, "issued in error")
     with refused("invoice_not_open"):
         engine_adapters.invoice_instalment_plan(repo, 2, count=2,
                                                 first_due="2026-09-15")
-    domain_payments.record_payment(repo, received_on="2026-09-01",
-                                   amount_cents=50000, invoice_id=1, actor=ACTOR, at=AT)
+    record_payment(repo, 50000, received_on="2026-09-01", invoice_id=1)
     with refused("invoice_no_balance"):
         engine_adapters.invoice_instalment_plan(repo, 1, count=2,
                                                 first_due="2026-09-15")

@@ -7,6 +7,7 @@ from seasonline.repository import Repository
 from seasonline.specs import entity
 from seasonline.store import MIGRATIONS, Store
 from tests.factories import ACTOR, AT, refused
+from tests.factories import registered_squad as _squad
 
 
 def test_team_sheet_spec_declares_matchday_shape() -> None:
@@ -69,12 +70,6 @@ def test_team_sheet_unique_per_fixture_and_team(
                         actor=ACTOR, at=AT)
 
 
-def _squad(repo: Repository, team: dict, names: tuple[str, ...]) -> list:
-    from tests.factories import make_registered_player
-
-    return [make_registered_player(repo, name, team) for name in names]
-
-
 def test_submit_sheet_stores_canonical_ids(
         repo: Repository, setup: dict, fixture: dict, alpha: dict,
         beta: dict) -> None:
@@ -114,20 +109,12 @@ def test_submit_sheet_stores_canonical_ids(
         submit_sheet(repo, fixture, beta, five[:2], five[2:])
 
 
-def _clear(repo: Repository, player: dict, expires: str = "2027-06-30") -> None:
-    from tests.factories import record_clearance
-
-    record_clearance(repo, player, expires_on=expires, provider="Club Medic")
-
-
 def test_lineup_check_clear_when_registered_and_cleared(
         repo: Repository, setup: dict, fixture: dict, alpha: dict,
         beta: dict) -> None:
     from tests.factories import submit_sheet
 
-    pair = _squad(repo, alpha, ("Kim Safe", "Lou Safe"))
-    for player in pair:
-        _clear(repo, player)
+    pair = _squad(repo, alpha, ("Kim Safe", "Lou Safe"), cleared=True)
     submit_sheet(repo, fixture, alpha, pair)
     from tests.factories import lineup_check
 
@@ -141,7 +128,10 @@ def test_lineup_check_clear_when_registered_and_cleared(
     from tests.factories import make_suspension, submit_sheet
 
     pair = _squad(repo, beta, ("Mel Banned", "Ned Noclear"))
-    _clear(repo, pair[0])
+    from tests.factories import record_clearance
+
+    record_clearance(repo, pair[0], expires_on="2027-06-30",
+                     provider="Club Medic")
     make_suspension(repo, pair[0])
     submit_sheet(repo, fixture, beta, pair)
     from tests.factories import lineup_check
@@ -172,7 +162,10 @@ def test_sheet_lock_and_withdraw_lifecycle(
         lock_sheet(repo, alpha_sheet)
     assert repo.get("team-sheet", int(alpha_sheet["id"]))["status"] == "submitted"
     for player in alpha_pair:
-        _clear(repo, player)
+        from tests.factories import record_clearance
+
+        record_clearance(repo, player, expires_on="2027-06-30",
+                         provider="Club Medic")
     assert lock_sheet(repo, alpha_sheet)["status"] == "locked"
     with refused("sheet_not_lockable"):
         lock_sheet(repo, alpha_sheet)
@@ -190,9 +183,7 @@ def _locked_alpha_sheet(repo: Repository, fixture: dict, alpha: dict) -> tuple:
     from tests.factories import lock_sheet, submit_sheet
 
     squad = _squad(repo, alpha, ("Sam Start", "Tom Start",
-                                 "Uma Bench", "Val Bench"))
-    for player in squad:
-        _clear(repo, player)
+                                 "Uma Bench", "Val Bench"), cleared=True)
     sheet = submit_sheet(repo, fixture, alpha, squad[:2], squad[2:])
     lock_sheet(repo, sheet)
     repo.domain_transition("fixture", int(fixture["id"]), "confirmed",

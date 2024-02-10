@@ -13,6 +13,7 @@ from seasonline import (
     domain_discipline,
     domain_eligibility,
     domain_fees,
+    domain_integrity,
     domain_matchday,
     domain_officials,
     domain_operations,
@@ -22,6 +23,7 @@ from seasonline import (
     domain_scheduling,
     domain_season,
     domain_sheets,
+    domain_standings,
     domain_workflows,
     fees_closeout,
     fees_joining,
@@ -759,6 +761,99 @@ def unassigned_fixtures(repo: Repository, setup: dict[str, Any],
     """Fixtures without a referee in the setup division from ``as_of``."""
     return domain_officials.unassigned_fixtures(
         repo, division_id=int(setup["division"]["id"]), as_of=as_of)
+
+
+def registered_squad(repo: Repository, team: dict[str, Any],
+                     names: tuple[str, ...], *,
+                     cleared: bool = False) -> list[dict[str, Any]]:
+    """Registered players for a team, optionally medically cleared."""
+    players = [make_registered_player(repo, name, team) for name in names]
+    if cleared:
+        for player in players:
+            record_clearance(repo, player, expires_on="2027-06-30",
+                             provider="Club Medic")
+    return players
+
+
+def official_eligibility(repo: Repository, fixture: dict[str, Any],
+                         official: dict[str, Any], role: str,
+                         **kwargs: Any) -> dict[str, Any]:
+    """Eligibility verdict for an official/role on a fixture."""
+    return domain_officials.official_eligibility(
+        repo, fixture_id=int(fixture["id"]),
+        official_id=int(official["id"]), assignment_role=role, **kwargs)
+
+
+def official_statement(repo: Repository, setup: dict[str, Any],
+                       official: dict[str, Any]) -> dict[str, Any]:
+    """Fee/travel statement for an official in the setup season."""
+    return domain_officials.official_statement(
+        repo, int(official["id"]), season_id=int(setup["season"]["id"]))
+
+
+def season_outcomes(repo: Repository, setup: dict[str, Any],
+                    as_of: str) -> dict[str, Any]:
+    """Season outcomes for the setup division at ``as_of``."""
+    return domain_standings.season_outcomes(
+        repo, int(setup["division"]["id"]), as_of=as_of)
+
+
+def counted_results(repo: Repository, setup: dict[str, Any],
+                    as_of: str) -> list[dict[str, Any]]:
+    """Counted results for the setup division at ``as_of``."""
+    return domain_standings.counted_results(
+        repo, int(setup["division"]["id"]), as_of=as_of)
+
+
+def confirmed_referee(repo: Repository, fixture: dict[str, Any],
+                      name: str = "Ref One",
+                      level: int = 6) -> dict[str, Any]:
+    """Assign and confirm a referee for a fixture; return the official."""
+    official = make_official(repo, name, qualification_level=level)
+    respond_assignment(repo, assign_official(repo, fixture, official))
+    return official
+
+
+def approved_squads(repo: Repository, setup: dict[str, Any],
+                    per_team: int = 2) -> None:
+    """Register ``per_team`` approved players for every setup team."""
+    for team in setup["teams"]:
+        for index in range(per_team):
+            player = make_player(
+                repo, f"{team['name']} Player {index}",
+                email=f"{team['name'].lower()}{index}@example.org")
+            register_approved(repo, int(player["id"]), int(team["id"]))
+
+
+def team_form(repo: Repository, team: dict[str, Any],
+              as_of: str = "2026-09-06") -> list[dict[str, Any]]:
+    """Recent form rows for a team at ``as_of``."""
+    return domain_standings.team_form(repo, int(team["id"]), as_of=as_of)
+
+
+def check_summary(repo: Repository) -> dict[str, Any]:
+    """Integrity check summary counts."""
+    return domain_integrity.check_summary(repo)
+
+
+def check_violations(repo: Repository) -> dict[str, int]:
+    """Integrity violations keyed by check name."""
+    return {str(row["check"]): int(row["violations"])
+            for row in domain_integrity.run_checks(repo)}
+
+
+def standings_on(repo: Repository, division_id: int,
+                 as_of: str) -> list[dict[str, Any]]:
+    """League table for a division id at ``as_of``."""
+    return domain_standings.standings(repo, division_id, as_of=as_of)
+
+
+def record_payment(repo: Repository, amount_cents: int, *,
+                   received_on: str, **kwargs: Any) -> dict[str, Any]:
+    """Record a payment with the shared actor/clock."""
+    return domain_payments.record_payment(
+        repo, received_on=received_on, amount_cents=amount_cents,
+        actor=ACTOR, at=AT, **kwargs)
 
 
 def eligibility_reasons(repo: Repository, player: dict[str, Any],
