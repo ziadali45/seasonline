@@ -856,6 +856,104 @@ def record_payment(repo: Repository, amount_cents: int, *,
         actor=ACTOR, at=AT, **kwargs)
 
 
+def reverse_payment(repo: Repository, payment: dict[str, Any], *,
+                    reason: str, as_of: str) -> dict[str, Any]:
+    """Reverse a payment with the shared actor/clock."""
+    return domain_payments.reverse_payment(
+        repo, int(payment["id"]), actor=ACTOR, at=AT, reason=reason,
+        as_of=as_of)
+
+
+def issue_credit_note(repo: Repository, invoice: dict[str, Any], *,
+                      amount_cents: int, issued_on: str,
+                      reason: str) -> dict[str, Any]:
+    """Issue a credit note with the shared actor/clock."""
+    return domain_payments.issue_credit_note(
+        repo, int(invoice["id"]), amount_cents=amount_cents,
+        issued_on=issued_on, reason=reason, actor=ACTOR, at=AT)
+
+
+def arrears(repo: Repository, as_of: str) -> list[dict[str, Any]]:
+    """Overdue invoice rows at ``as_of``."""
+    return domain_payments.arrears(repo, as_of=as_of)
+
+
+def team_statement(repo: Repository, setup: dict[str, Any],
+                   as_of: str = "2026-09-20") -> dict[str, Any]:
+    """Statement for the first setup team in the setup season."""
+    return domain_payments.team_statement(
+        repo, int(setup["teams"][0]["id"]),
+        season_id=int(setup["season"]["id"]), as_of=as_of)
+
+
+def allocate_payment(repo: Repository, payment: dict[str, Any],
+                     as_of: str) -> list[dict[str, Any]]:
+    """Allocate a payment's remaining balance at ``as_of``."""
+    return domain_payments.allocate_payment(
+        repo, int(payment["id"]), actor=ACTOR, at=AT, as_of=as_of)
+
+
+def decide_award(repo: Repository, award: dict[str, Any],
+                 **overrides: Any) -> dict[str, Any]:
+    """Decide an award on 2027-05-30 unless overridden, shared actor."""
+    args: dict[str, Any] = {"awarded_on": "2027-05-30",
+                            "actor": ACTOR, "at": AT}
+    return domain_workflows.decide_award(
+        repo, int(award["id"]), **{**args, **overrides})
+
+
+def shortlist_award(repo: Repository,
+                    award: dict[str, Any]) -> dict[str, Any]:
+    """Shortlist a nominated award, shared actor/clock."""
+    return domain_workflows.shortlist_award(
+        repo, int(award["id"]), actor=ACTOR, at=AT)
+
+
+def overdue_tasks(repo: Repository, as_of: str) -> list[dict[str, Any]]:
+    """Open tasks past due at ``as_of``."""
+    return domain_workflows.overdue_tasks(repo, as_of=as_of)
+
+
+def complete_task(repo: Repository,
+                  task: dict[str, Any]) -> dict[str, Any]:
+    """Complete an open task, shared actor/clock."""
+    return domain_workflows.complete_task(
+        repo, int(task["id"]), actor=ACTOR, at=AT)
+
+
+def booking_conflicts(repo: Repository, setup: dict[str, Any],
+                      **overrides: Any) -> list[str]:
+    """Booking conflicts for the setup venue, 2026-09-05 16:30-18:00."""
+    args: dict[str, Any] = {"venue_id": int(setup["venue"]["id"]),
+                            "pitch": 1, "booked_on": "2026-09-05",
+                            "starts_at": "16:30", "ends_at": "18:00"}
+    return domain_bookings.booking_conflicts(repo, **{**args, **overrides})
+
+
+def players_without_clearance(repo: Repository, setup: dict[str, Any],
+                              as_of: str = "2026-09-05") -> list[dict[str, Any]]:
+    """Approved players without covering clearance in the setup season."""
+    return domain_compliance.players_without_clearance(
+        repo, season_id=int(setup["season"]["id"]), as_of=as_of)
+
+
+def season_facts(repo: Repository, season_id: int) -> Any:
+    """Stored season facts for the phase guards."""
+    return domain_season.season_facts(repo, season_id)
+
+
+def season_phase(repo: Repository, season_id: int,
+                 as_of: str = "2026-09-05") -> dict[str, Any]:
+    """Phase view at ``as_of``."""
+    return domain_season.season_phase(repo, season_id, as_of=as_of)
+
+
+def stored_row(repo: Repository, entity: str,
+               row: dict[str, Any]) -> dict[str, Any]:
+    """Re-read a stored row by entity and its id."""
+    return repo.get(entity, int(row["id"]))
+
+
 def eligibility_reasons(repo: Repository, player: dict[str, Any],
                         team: dict[str, Any], on: str) -> list[str]:
     """Eligibility blockers for player/team rows at an ISO date."""

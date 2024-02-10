@@ -7,12 +7,14 @@ from tests.factories import (
     assign_official,
     calendar_preview,
     cancel_fixture,
+    confirm_booking,
     fixture_conflicts,
     league_setup,
     make_fixture,
     make_venue,
     postpone_fixture,
     refused,
+    request_booking,
     reschedule_fixture,
     reschedule_plan,
     round_robin,
@@ -159,14 +161,11 @@ def test_reschedule_into_conflict_refused(repo: Repository, setup: dict) -> None
 
 def test_venue_blackout_and_opening_window_block_fixture(
         repo: Repository, setup: dict, alpha: dict, beta: dict) -> None:
-    from seasonline import domain_bookings
-
     venue_blackout_ids = setup_ids(setup)
-    booking = domain_bookings.request_booking(
-        repo, venue_id=venue_blackout_ids["venue"], booked_on="2026-09-12",
-        starts_at="14:00", ends_at="18:00", actor=ACTOR, at=AT, pitch=1,
-        purpose="school fair")
-    domain_bookings.confirm_booking(repo, int(booking["id"]), actor=ACTOR, at=AT)
+    booking = request_booking(
+        repo, setup, booked_on="2026-09-12", starts_at="14:00",
+        ends_at="18:00", purpose="school fair")
+    confirm_booking(repo, booking)
     venue_blackout_conflicts = fixture_conflicts(
         repo, setup, alpha, beta, scheduled_on="2026-09-12")
     assert venue_blackout_conflicts == ["venue_blackout:school fair:840-1080"]

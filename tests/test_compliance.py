@@ -7,11 +7,13 @@ from tests.factories import (
     AT,
     clearance_on,
     make_player,
+    players_without_clearance,
     record_clearance,
     refresh_documents,
     refused,
     register_approved,
     revoke_clearance,
+    stored_row,
 )
 
 
@@ -41,10 +43,9 @@ def test_refresh_documents_sweep(repo: Repository) -> None:
     old = _document(repo, "Old insurance", "2025-01-01", status="superseded")
     counts = refresh_documents(repo, "2026-09-01")
     assert counts == {"expiring": 1, "expired": 1, "valid": 0, "unchanged": 1}
-    assert repo.get("document", int(soon["id"]))["status"] == "expiring"
-    assert repo.get("document", int(gone["id"]))["status"] == "expired"
-    assert repo.get("document", int(fine["id"]))["status"] == "valid"
-    assert repo.get("document", int(old["id"]))["status"] == "superseded"
+    statuses = tuple(stored_row(repo, "document", doc)["status"]
+                     for doc in (soon, gone, fine, old))
+    assert statuses == ("expiring", "expired", "valid", "superseded")
     again = refresh_documents(repo, "2026-09-01")
     assert again["unchanged"] == 3
 
@@ -80,9 +81,7 @@ def test_players_without_clearance(repo: Repository, setup: dict, alpha: dict) -
     register_approved(repo, int(covered["id"]), int(alpha["id"]))
     register_approved(repo, int(uncovered["id"]), int(alpha["id"]))
     record_clearance(repo, covered)
-    rows = domain_compliance.players_without_clearance(
-        repo, season_id=int(setup["season"]["id"]), as_of="2026-09-05"
-    )
+    rows = players_without_clearance(repo, setup)
     assert [row["full_name"] for row in rows] == ["Uncovered Player"]
     assert rows[0]["team"] == "Alpha"
 

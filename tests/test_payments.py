@@ -1,16 +1,19 @@
 
-from seasonline import domain_payments
 from seasonline.errors import InputError
 from seasonline.repository import Repository
 from tests.factories import (
-    ACTOR,
-    AT,
+    allocate_payment,
+    arrears,
     fee_schedule,
+    issue_credit_note,
     issued_invoice,
     late_fees,
     refused,
+    reverse_payment,
+    stored_row,
     team_fees,
     team_payment,
+    team_statement,
     void_invoice,
 )
 
@@ -23,8 +26,8 @@ def test_fifo_allocation_across_invoices(repo: Repository, setup: dict) -> None:
     assert [(a["invoice_id"], a["amount_cents"]) for a in allocations] == [
         (early["id"], 10000), (late["id"], 2000),
     ]
-    assert repo.get("invoice", int(early["id"]))["status"] == "paid"
-    part = repo.get("invoice", int(late["id"]))
+    assert stored_row(repo, "invoice", early)["status"] == "paid"
+    part = stored_row(repo, "invoice", late)
     assert part["status"] == "part-paid" and part["balance_cents"] == 3000
     payment = outcome["payment"]
     assert payment["status"] == "allocated"
@@ -43,13 +46,12 @@ def test_overpayment_leaves_unallocated_balance(repo: Repository, setup: dict) -
 def test_reverse_payment_restores_balances(repo: Repository, setup: dict) -> None:
     reversed_invoice = issued_invoice(repo, setup, 10000, "2026-08-15")
     outcome = team_payment(repo, setup, 10000, invoice_id=int(reversed_invoice["id"]), team_id=None)
-    assert repo.get("invoice", int(reversed_invoice["id"]))["status"] == "paid"
-    reversed_payment = domain_payments.reverse_payment(
-        repo, int(outcome["payment"]["id"]), actor=ACTOR, at=AT,
-        reason="cheque bounced", as_of="2026-08-20",
-    )
+    assert stored_row(repo, "invoice", reversed_invoice)["status"] == "paid"
+    reversed_payment = reverse_payment(
+        repo, outcome["payment"], reason="cheque bounced",
+        as_of="2026-08-20")
     assert reversed_payment["status"] == "reversed"
-    restored = repo.get("invoice", int(reversed_invoice["id"]))
+    restored = stored_row(repo, "invoice", reversed_invoice)
     assert restored["balance_cents"] == 10000
     assert restored["status"] == "overdue"  # due 2026-08-15, as_of later
 
@@ -65,16 +67,13 @@ def test_void_invoice_with_payments_refused(repo: Repository, setup: dict) -> No
 def test_credit_note_capped_at_balance(repo: Repository, setup: dict) -> None:
     credit_invoice = issued_invoice(repo, setup, 10000, "2026-08-15")
     with refused("credit_exceeds_balance"):
-        domain_payments.issue_credit_note(
-            repo, int(credit_invoice["id"]), amount_cents=10001,
-            issued_on="2026-08-05", reason="goodwill", actor=ACTOR, at=AT,
-        )
-    note = domain_payments.issue_credit_note(
-        repo, int(credit_invoice["id"]), amount_cents=2500,
-        issued_on="2026-08-05", reason="early-bird discount", actor=ACTOR, at=AT,
-    )
+        issue_credit_note(repo, credit_invoice, amount_cents=10001,
+                          issued_on="2026-08-05", reason="goodwill")
+    note = issue_credit_note(repo, credit_invoice, amount_cents=2500,
+                             issued_on="2026-08-05",
+                             reason="early-bird discount")
     assert note["status"] == "applied"
-    updated = repo.get("invoice", int(credit_invoice["id"]))
+    updated = stored_row(repo, "invoice", credit_invoice)
     assert updated["balance_cents"] == 7500
     assert updated["status"] == "part-paid"
 
@@ -97,7 +96,7 @@ def test_late_fees_idempotent_per_month(repo: Repository, setup: dict) -> None:
 def test_arrears_exact_days(repo: Repository, setup: dict) -> None:
     issued_invoice(repo, setup, 10000, "2026-08-15")
     issued_invoice(repo, setup, 5000, "2026-09-15")
-    rows = domain_payments.arrears(repo, as_of="2026-09-01")
+    rows = arrears(repo, "2026-09-01")
     assert len(rows) == 1
     assert rows[0]["days_overdue"] == 17
     assert rows[0]["balance_cents"] == 10000
@@ -108,10 +107,7 @@ def test_team_statement_reconciles(repo: Repository, setup: dict) -> None:
     issued_invoice(repo, setup, 10000, "2026-08-15")
     issued_invoice(repo, setup, 5000, "2026-09-15")
     team_payment(repo, setup, 12000)
-    statement = domain_payments.team_statement(
-        repo, int(setup["teams"][0]["id"]),
-        season_id=int(setup["season"]["id"]), as_of="2026-09-20",
-    )
+    statement = team_statement(repo, setup)
     assert statement["team"] == "Alpha"
     assert statement["invoices"] == 2
     assert statement["billed_cents"] == 15000
@@ -128,8 +124,8 @@ def test_named_invoice_allocation_skips_earlier(repo: Repository, setup: dict) -
     outcome = team_payment(repo, setup, 5000, invoice_id=int(late["id"]),
                            team_id=None)
     assert [a["invoice_id"] for a in outcome["allocations"]] == [late["id"]]
-    assert repo.get("invoice", int(late["id"]))["status"] == "paid"
-    assert repo.get("invoice", int(early["id"]))["balance_cents"] == 10000
+    assert stored_row(repo, "invoice", late)["status"] == "paid"
+    assert stored_row(repo, "invoice", early)["balance_cents"] == 10000
     # Party is derived from the named invoice.
     assert outcome["payment"]["team_id"] == setup["teams"][0]["id"]
 
@@ -140,19 +136,15 @@ def test_allocate_remaining_after_new_invoice(repo: Repository, setup: dict) -> 
     payment = outcome["payment"]
     assert payment["unallocated_cents"] == 5000
     second = issued_invoice(repo, setup, 6000, "2026-09-15")
-    allocations = domain_payments.allocate_payment(
-        repo, int(payment["id"]), actor=ACTOR, at=AT, as_of="2026-08-20"
-    )
+    allocations = allocate_payment(repo, payment, "2026-08-20")
     assert [(a["invoice_id"], a["amount_cents"]) for a in allocations] == [
         (second["id"], 5000)
     ]
-    refreshed = repo.get("payment", int(payment["id"]))
+    refreshed = stored_row(repo, "payment", payment)
     assert refreshed["status"] == "allocated"
     assert refreshed["unallocated_cents"] == 0
     with refused("payment_fully_allocated"):
-        domain_payments.allocate_payment(
-            repo, int(payment["id"]), actor=ACTOR, at=AT, as_of="2026-08-21"
-        )
+        allocate_payment(repo, payment, "2026-08-21")
 
 
 def test_void_unpaid_invoice_and_payment_input_refusals(repo: Repository, setup: dict) -> None:
