@@ -1,7 +1,17 @@
-from seasonline import domain_workflows
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, issue_kit, refused, resolve_incident, return_kit
+from tests.factories import (
+    ACTOR,
+    AT,
+    complete_task,
+    decide_award,
+    issue_kit,
+    overdue_tasks,
+    refused,
+    resolve_incident,
+    return_kit,
+    shortlist_award,
+)
 
 
 def _award(repo: Repository, setup: dict, name: str, category: str) -> dict:
@@ -9,12 +19,6 @@ def _award(repo: Repository, setup: dict, name: str, category: str) -> dict:
         "season_id": setup["season"]["id"], "name": name,
         "category": category,
     }, actor=ACTOR, at=AT, status="nominated")
-
-
-def _decide(repo: Repository, award: dict, **overrides: object) -> dict:
-    args: dict = {"awarded_on": "2027-05-30", "actor": ACTOR, "at": AT}
-    return domain_workflows.decide_award(
-        repo, int(award["id"]), **{**args, **overrides})
 
 
 def _kit(repo: Repository, setup: dict, description: str,
@@ -28,16 +32,14 @@ def _kit(repo: Repository, setup: dict, description: str,
 def test_award_category_winner_validation(repo: Repository, setup: dict, player: dict) -> None:
     award = _award(repo, setup, "Player of the Season", "player")
     with refused("award_winner", InputError):
-        _decide(repo, award, team_id=int(setup["teams"][0]["id"]))
-    domain_workflows.shortlist_award(
-        repo, int(award["id"]), actor=ACTOR, at=AT
-    )
-    decided = _decide(repo, award, player_id=int(player["id"]),
+        decide_award(repo, award, team_id=int(setup["teams"][0]["id"]))
+    shortlist_award(repo, award)
+    decided = decide_award(repo, award, player_id=int(player["id"]),
                       citation="18 goals")
     assert decided["status"] == "awarded"
     assert decided["player_id"] == player["id"]
     with refused("award_not_open"):
-        _decide(repo, award, awarded_on="2027-05-31",
+        decide_award(repo, award, awarded_on="2027-05-31",
                 player_id=int(player["id"]))
 
 
@@ -71,28 +73,24 @@ def test_task_overdue_and_complete(repo: Repository) -> None:
     repo.create("task", {
         "title": "Order medals", "due_on": "2026-12-01",
     }, actor=ACTOR, at=AT, status="open")
-    rows = domain_workflows.overdue_tasks(repo, as_of="2026-09-11")
+    rows = overdue_tasks(repo, "2026-09-11")
     assert len(rows) == 1
     assert rows[0]["title"] == "Book cup final venue"
     assert rows[0]["days_overdue"] == 10
-    done = domain_workflows.complete_task(
-        repo, int(old["id"]), actor=ACTOR, at=AT
-    )
+    done = complete_task(repo, old)
     assert done["status"] == "done"
-    assert domain_workflows.overdue_tasks(repo, as_of="2026-09-11") == []
+    assert overdue_tasks(repo, "2026-09-11") == []
 
 
 def test_team_award_and_withdrawn_paths(repo: Repository, setup: dict) -> None:
     award = _award(repo, setup, "Fair Play Award", "team")
     with refused("award_winner", InputError):
-        _decide(repo, award)
-    decided = _decide(repo, award, team_id=int(setup["teams"][1]["id"]),
+        decide_award(repo, award)
+    decided = decide_award(repo, award, team_id=int(setup["teams"][1]["id"]),
                       citation="fewest disciplinary points")
     assert decided["team_id"] == setup["teams"][1]["id"]
     with refused("award_not_nominated"):
-        domain_workflows.shortlist_award(
-            repo, int(award["id"]), actor=ACTOR, at=AT
-        )
+        shortlist_award(repo, award)
 
 
 def test_kit_damaged_and_retired_refusals(repo: Repository, setup: dict) -> None:
@@ -111,10 +109,6 @@ def test_kit_damaged_and_retired_refusals(repo: Repository, setup: dict) -> None
 def test_task_complete_twice_refused(repo: Repository) -> None:
     task = repo.create("task", {"title": "Print programmes"},
                        actor=ACTOR, at=AT, status="in-progress")
-    assert domain_workflows.complete_task(
-        repo, int(task["id"]), actor=ACTOR, at=AT
-    )["status"] == "done"
+    assert complete_task(repo, task)["status"] == "done"
     with refused("task_not_open"):
-        domain_workflows.complete_task(
-            repo, int(task["id"]), actor=ACTOR, at=AT
-        )
+        complete_task(repo, task)

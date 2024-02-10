@@ -2,13 +2,14 @@
 
 from datetime import date
 
-from seasonline import domain_season, season_lifecycle
+from seasonline import season_lifecycle
 from seasonline.repository import Repository
 from tests.factories import (
     create_invoice,
     issued_invoice,
     league_setup,
     season_closeout,
+    season_facts,
     team_payment,
 )
 
@@ -22,7 +23,7 @@ def test_closeout_blockers_clear_when_paid(repo: Repository) -> None:
     assert outcome["overdue_invoices"] == 1
     assert outcome["blockers"] == ["unsettled_fees_cents:10000"]
     assert outcome["fees_settled"] is False
-    facts = domain_season.season_facts(repo, season_id)
+    facts = season_facts(repo, season_id)
     dates = season_lifecycle.SeasonDates(
         starts_on=date(2026, 9, 5), ends_on=date(2027, 5, 29),
         registration_opens_on=date(2026, 7, 1),

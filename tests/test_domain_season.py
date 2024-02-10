@@ -1,6 +1,6 @@
 """Season facts and phase view over a seeded league setup."""
 
-from seasonline import domain_results, domain_season
+from seasonline import domain_season
 from seasonline import season_lifecycle as life
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
@@ -10,6 +10,7 @@ from tests.factories import (
     AT,
     advance_season,
     archive_season,
+    forfeit_fixture,
     make_bracket,
     make_division,
     make_fixture,
@@ -18,6 +19,8 @@ from tests.factories import (
     make_team,
     record_result,
     refused,
+    season_facts,
+    season_phase,
     setup_ids,
 )
 
@@ -25,12 +28,12 @@ from tests.factories import (
 def test_facts_count_divisions_teams_and_fixtures(
         repo: Repository, setup: dict) -> None:
     facts_count_ids = setup_ids(setup)
-    before = domain_season.season_facts(repo, facts_count_ids["season"])
+    before = season_facts(repo, facts_count_ids["season"])
     assert (before.divisions, before.short_divisions) == (1, 0)
     assert before.fixtures_total == 0
     assert before.divisions_without_fixtures == 1
     make_fixture(repo, setup)
-    after = domain_season.season_facts(repo, facts_count_ids["season"])
+    after = season_facts(repo, facts_count_ids["season"])
     assert after.fixtures_total == 1
     assert after.unsettled_fixtures == 1
     assert after.divisions_without_fixtures == 0
@@ -40,8 +43,7 @@ def test_facts_count_divisions_teams_and_fixtures(
 
 def test_phase_view_names_phase_targets_and_blockers(
         repo: Repository, setup: dict) -> None:
-    view = domain_season.season_phase(
-        repo, setup_ids(setup)["season"], as_of="2026-09-05")
+    view = season_phase(repo, setup_ids(setup)["season"])
     assert view["phase"] == "play"  # factory seasons start active
     assert view["status"] == "active"
     assert view["next_phase"] == "playoffs"
@@ -201,10 +203,9 @@ def test_result_recording_requires_play_phase(
                  message="season is in fixtures; this needs play or playoffs"):
         record_result(repo, fixture, 1, 0)
     with refused("season_phase_gate"):
-        domain_results.forfeit_fixture(
-            repo, int(fixture["id"]),
-            forfeiting_team_id=int(fixture["home_team_id"]),
-            recorded_on="2026-09-05", actor=ACTOR, at=AT, reason="no-show")
+        forfeit_fixture(repo, fixture,
+                        {"id": fixture["home_team_id"]},
+                        reason="no-show")
     with repo.store.transaction():
         repo.store.execute("UPDATE seasons SET status = 'active' WHERE id = ?",
                            (result_recording_ids["season"],))
@@ -215,7 +216,7 @@ def test_result_recording_requires_play_phase(
 def test_phase_view_reports_every_fact(repo: Repository, setup: dict,
                                        fixture: dict) -> None:
     phase_view_ids = setup_ids(setup)
-    view = domain_season.season_phase(repo, phase_view_ids["season"], as_of="2026-09-06")
+    view = season_phase(repo, phase_view_ids["season"], "2026-09-06")
     assert view["season"] == setup["season"]["name"]
     assert view["status"] == "active"
     assert view["next_phase"] == "playoffs"

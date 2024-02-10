@@ -19,6 +19,7 @@ from tests.factories import (
     refused,
     report_case,
     round_robin,
+    stored_row,
 )
 
 
@@ -55,7 +56,7 @@ def test_decide_explicit_ban_and_deduction(repo: Repository) -> None:
     setup, case = _case(repo, offence="ineligible-player")
     outcome = decide_case(repo, case, matches_banned=0, points_deducted=3)
     assert outcome["suspension"] is None
-    decided = repo.get("discipline-case", int(case["id"]))
+    decided = stored_row(repo, "discipline-case", case)
     assert decided["points_deducted"] == 3
     assert decided["team_id"] == setup["teams"][0]["id"]
 
@@ -83,8 +84,8 @@ def test_appeal_upheld_lifts_and_waives(repo: Repository) -> None:
     outcome = decide_appeal(repo, appeal, uphold=True)
     assert outcome["suspensions_lifted"] == 1
     assert outcome["fines_waived"] == 1
-    decided = repo.get("discipline-case", int(case["id"]))
-    assert decided["points_deducted"] == 0
+    after_appeal = stored_row(repo, "discipline-case", case)
+    assert after_appeal["points_deducted"] == 0
     assert player_banned_on(repo, int(case["player_id"]), "2026-09-12") is None
 
 
