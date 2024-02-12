@@ -8,7 +8,18 @@ a verb cannot exist in the CLI but not the docs, or skip its role gate.
 
 from __future__ import annotations
 
-from seasonline.cli_verb_types import A, Arg, D, P, S, Verb, req
+from seasonline.cli_verb_types import (
+    BUNDLE_PAIR,
+    ENTITY_PAIR,
+    SEASON_PATH,
+    A,
+    Arg,
+    D,
+    P,
+    S,
+    Verb,
+    req,
+)
 from seasonline.cli_verbs_competition import COMPETITION_VERBS
 from seasonline.cli_verbs_operations import OPERATIONS_VERBS
 from seasonline.specs import all_entities
@@ -51,16 +62,16 @@ ADMIN_VERBS: tuple[Verb, ...] = (
     D("audit segment", "Verify one audit chain segment",
       args=(req("from_id", "int"), req("to_id", "int"))),
     D("audit entity", "Audited history of one entity row",
-      args=(req("entity"), req("entity_id", "int"))),
+      args=ENTITY_PAIR),
     D("integrity proof", "Proof behind integrity check verdicts", args=(A("check"),)),
     D("integrity repair-proof", "Preview derived-total repair writes",
       role="supervisor", args=(A("entity"),)),
     D("season export", "Export one season archive bundle",
-      role="supervisor", args=(req("season_id", "int"), req("path"))),
+      role="supervisor", args=SEASON_PATH),
     D("season verify-bundle", "Verify a season archive bundle",
-      role="supervisor", args=(req("season_id", "int"), req("path"))),
+      role="supervisor", args=SEASON_PATH),
     D("bundle compare", "Compare two bundle files row by row",
-      role="supervisor", args=(req("left"), req("right"))),
+      role="supervisor", args=BUNDLE_PAIR),
     D("audit verify", "Verify the audit hash chain"),
     D("audit list", "Recent audit rows", args=(A("limit", "int", default=50), A("actor_name"))),
     D("commands", "List every command leaf"),

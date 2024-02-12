@@ -97,3 +97,56 @@ PLAYER_TO_TEAM = (req("player_id", "int"), req("to_team_id", "int"))
 WORKING_DAYS = A("working_days", "int", default=5)
 MAX_MATCHES = A("max_matches_per_day", "int", default=2)
 DIVISION_CAPACITY = A("division_capacity", "int")
+
+
+def _only(field: str) -> tuple[Arg, ...]:
+    """One required integer id argument, nothing else."""
+    return (req(field, "int"),)
+
+
+def _with_reason(field: str) -> tuple[Arg, ...]:
+    """Required id plus the recorded reason destructive verbs demand."""
+    return (req(field, "int"), req("reason"))
+
+
+def _dated(field: str, date_field: str) -> tuple[Arg, ...]:
+    """Required id judged at one required date argument."""
+    return (req(field, "int"), req(date_field, "date"))
+
+
+def _pair(first: str, second: str) -> tuple[Arg, ...]:
+    """Two required integer id arguments in declaration order."""
+    return (req(first, "int"), req(second, "int"))
+
+
+BRACKET_ONLY = _only("bracket_id")
+BRACKET_AS_OF = _dated("bracket_id", "as_of")
+SHEET_ONLY = _only("sheet_id")
+SHEET_REASON = _with_reason("sheet_id")
+REGISTRATION_REASON = _with_reason("registration_id")
+RESULT_ONLY = _only("result_id")
+RESULT_AS_OF = _dated("result_id", "as_of")
+BOOKING_ONLY = _only("booking_id")
+TASK_ONLY = _only("task_id")
+CLEARANCE_REASON = _with_reason("clearance_id")
+KIT_QUANTITY = _pair("kit_item_id", "quantity")
+PLAYER_SEASON = _pair("player_id", "season_id")
+OFFICIAL_SEASON = _pair("official_id", "season_id")
+VENUE_SEASON = _pair("venue_id", "season_id")
+SEASON_ON = _dated("season_id", "on")
+SLOT_ONLY = _only("slot_id")
+COMMUNICATION_SENT = _dated("communication_id", "sent_on")
+TRANSFER_ONLY = _only("transfer_id")
+ENTRY_OFFERED = _dated("entry_id", "offered_on")
+ENTRY_ON = _dated("entry_id", "on")
+AWARD_AWARDED = _dated("award_id", "awarded_on")
+INCIDENT_ONLY = _only("incident_id")
+CASE_ONLY = _only("case_id")
+ASSIGNMENT_ON = _dated("assignment_id", "on")
+ASSIGNMENT_ONLY = _only("assignment_id")
+APPEAL_ONLY = _only("appeal_id")
+PAYMENT_AS_OF = _dated("payment_id", "as_of")
+INVOICE_ONLY = _only("invoice_id")
+ENTITY_PAIR = (req("entity"), req("entity_id", "int"))
+SEASON_PATH = (req("season_id", "int"), req("path"))
+BUNDLE_PAIR = (req("left"), req("right"))
