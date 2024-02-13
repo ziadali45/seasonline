@@ -15,6 +15,7 @@ from seasonline.sql_shapes import (
     FIXTURE_TEAMS_JOIN,
     REGISTRATION_COUNT,
     TEAM_DIVISION_JOIN,
+    upcoming_fixture_clause,
 )
 
 
@@ -88,8 +89,8 @@ CHECKS: tuple[Check, ...] = (
           " ON b.venue_id = a.venue_id AND b.pitch = a.pitch AND b.id > a.id"
           " WHERE a.venue_id IS NOT NULL AND a.scheduled_on = b.scheduled_on"
           " AND a.kickoff_at = b.kickoff_at"
-          " AND a.status IN ('scheduled','confirmed')"
-          " AND b.status IN ('scheduled','confirmed')"),
+          " AND " + upcoming_fixture_clause("a") +
+          " AND " + upcoming_fixture_clause("b")),
     Check("expired-clearance-approved", "approved players whose clearance has expired",
           REGISTRATION_COUNT +
           " JOIN medical_clearances m ON m.player_id = r.player_id"

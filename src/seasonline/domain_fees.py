@@ -14,11 +14,14 @@ from datetime import timedelta
 from seasonline.errors import InputError, RefusalError, require_status
 from seasonline.money import split_cents, stored_balance_cents
 from seasonline.repository import Repository, atomic
-from seasonline.sql_shapes import APPROVED_SEASON_REGISTRATIONS
+from seasonline.sql_shapes import (
+    APPROVED_SEASON_REGISTRATIONS,
+    OPEN_INVOICE_STATUSES,
+)
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
-OPEN_INVOICE = ("issued", "part-paid", "overdue")
+OPEN_INVOICE = OPEN_INVOICE_STATUSES
 
 
 def refresh_invoice(repo: Repository, invoice_id: int, *, at: str) -> Row:

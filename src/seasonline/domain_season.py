@@ -15,14 +15,13 @@ from dataclasses import asdict
 from seasonline import season_lifecycle as life
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository, atomic
-from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN
+from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, OPEN_INVOICE_SQL
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
 _LIVE = "('scheduled','confirmed','played','postponed','forfeited')"
 _UNSETTLED = "('scheduled','confirmed','postponed')"
 _OPEN_CASES = "('reported','charged','hearing','appealed')"
-_OPEN_INVOICES = "('issued','part-paid','overdue')"
 
 
 def _fixture_count(condition: str) -> str:
@@ -71,7 +70,7 @@ def season_facts(repo: Repository, season_id: int) -> life.SeasonFacts:
          " AND (fd.season_id = ? OR td.season_id = ?))"),
         ("open_balance_cents",
          "(SELECT COALESCE(SUM(balance_cents), 0) FROM invoices"
-         f" WHERE season_id = ? AND status IN {_OPEN_INVOICES}"
+         " WHERE season_id = ? AND " + OPEN_INVOICE_SQL +
          " AND balance_cents > 0)"),
         ("active_suspensions",
          "(SELECT COUNT(*) FROM suspensions s"

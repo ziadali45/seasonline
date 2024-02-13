@@ -17,6 +17,7 @@ from seasonline.sql_shapes import (
     OVERDUE_INVOICE_CLAUSE,
     UNALLOCATED_PAYMENTS,
     ClauseBuilder,
+    open_invoice_clause,
 )
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
@@ -71,7 +72,7 @@ def allocate_payment(
         targets = [repo.get("invoice", invoice_id)]
     if invoice_id is None:
         target_filter = ClauseBuilder(
-            "status IN ('issued','part-paid','overdue')", "balance_cents > 0")
+            open_invoice_clause(), "balance_cents > 0")
         target_filter.add_if(payment["team_id"] is not None,
                              "team_id = ?", payment["team_id"])
         target_filter.add_if(payment["player_id"] is not None,
@@ -179,7 +180,7 @@ def apply_late_fees(
         overdue = repo.store.query(
             "SELECT i.id, i.balance_cents, s.late_fee_basis_points FROM invoices i"
             " JOIN fee_schedules s ON s.id = i.fee_schedule_id"
-            " WHERE i.status IN ('issued','part-paid','overdue') AND i.due_on < ?"
+            " WHERE " + open_invoice_clause("i") + " AND i.due_on < ?"
             " AND i.balance_cents > 0 AND s.late_fee_basis_points > 0 ORDER BY i.id",
             (assessed_on.isoformat(),),
         )

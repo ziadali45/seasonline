@@ -11,7 +11,7 @@ from __future__ import annotations
 from seasonline.domain_season import season_facts
 from seasonline.fees_rollup import season_fee_rollup
 from seasonline.repository import Repository
-from seasonline.sql_shapes import UNALLOCATED_PAYMENTS
+from seasonline.sql_shapes import OPEN_INVOICE_SQL, UNALLOCATED_PAYMENTS
 from seasonline.timeutil import parse_date
 
 
@@ -22,10 +22,10 @@ def season_fees_closeout(
     rollup = season_fee_rollup(repo, season_id=season_id, as_of=as_of)
     counts = repo.store.query_one(
         "SELECT"
-        " SUM(status IN ('issued','part-paid','overdue')"
-        "     AND balance_cents > 0) AS open_invoices,"
-        " SUM(status IN ('issued','part-paid','overdue')"
-        "     AND balance_cents > 0 AND due_on < ?) AS overdue_invoices,"
+        " SUM(" + OPEN_INVOICE_SQL + " AND balance_cents > 0)"
+        "     AS open_invoices,"
+        " SUM(" + OPEN_INVOICE_SQL
+        + " AND balance_cents > 0 AND due_on < ?) AS overdue_invoices,"
         " SUM(status = 'draft') AS draft_invoices,"
         " SUM(status = 'written-off') AS written_off_invoices,"
         " COALESCE(SUM(CASE WHEN status = 'written-off'"

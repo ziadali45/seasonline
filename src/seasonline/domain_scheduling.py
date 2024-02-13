@@ -28,6 +28,8 @@ from seasonline.repository import Repository, atomic, json_ids
 from seasonline.sql_shapes import (
     FIXTURE_DIVISION_JOIN,
     assignment_fixture_join,
+    live_fixture_clause,
+    team_fixture_clause,
 )
 from seasonline.store import Row
 from seasonline.timeutil import (
@@ -71,9 +73,8 @@ def _rest_blockers(repo: Repository, division: Row, team_ids: tuple[int, int],
         "SELECT f.id, f.scheduled_on, f.kickoff_at, f.home_team_id,"
         " f.away_team_id, d.match_minutes, d.turnaround_minutes"
         " FROM fixtures f" + FIXTURE_DIVISION_JOIN +
-        " WHERE (f.home_team_id IN (SELECT value FROM json_each(?))"
-        "        OR f.away_team_id IN (SELECT value FROM json_each(?)))"
-        " AND f.status IN ('scheduled','confirmed','played','forfeited')"
+        " WHERE " + team_fixture_clause()
+        + " AND " + live_fixture_clause(rest=True) +
         " AND (? IS NULL OR f.id != ?)"
         " AND f.scheduled_on BETWEEN ? AND ? ORDER BY f.scheduled_on, f.id",
         (json_ids(team_ids), json_ids(team_ids), exclude_fixture_id,
@@ -124,7 +125,7 @@ def _same_day_blockers(repo: Repository, *, teams: dict[int, Row],
     same_day = repo.store.query(
         "SELECT f.id, f.kickoff_at, f.venue_id, f.pitch, f.home_team_id, f.away_team_id,"
         " d.match_minutes, d.turnaround_minutes FROM fixtures f" + FIXTURE_DIVISION_JOIN +
-        " WHERE f.scheduled_on = ? AND f.status IN ('scheduled','confirmed','played')"
+        " WHERE f.scheduled_on = ? AND " + live_fixture_clause() +
         " AND (? IS NULL OR f.id != ?)",
         (scheduled_on, exclude_fixture_id, exclude_fixture_id),
     )
@@ -157,9 +158,8 @@ def _rest_day_blockers(repo: Repository, *, division: Row,
         return []
     nearby = repo.store.query(
         "SELECT id, scheduled_on, home_team_id, away_team_id FROM fixtures"
-        " WHERE (home_team_id IN (SELECT value FROM json_each(?))"
-        "        OR away_team_id IN (SELECT value FROM json_each(?)))"
-        " AND status IN ('scheduled','confirmed','played','forfeited')"
+        " WHERE " + team_fixture_clause("")
+        + " AND " + live_fixture_clause("", rest=True) +
         " AND scheduled_on != ? AND (? IS NULL OR id != ?)"
         " AND scheduled_on BETWEEN ? AND ? ORDER BY scheduled_on, id",
         (json_ids((home_team_id, away_team_id)),
