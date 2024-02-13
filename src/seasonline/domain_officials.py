@@ -20,6 +20,7 @@ from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import (
     FIXTURE_TEAMS_JOIN,
     assignment_fixture_join,
+    upcoming_fixture_clause,
 )
 from seasonline.store import Row
 from seasonline.timeutil import occupancy_window, overlaps, parse_date
@@ -216,7 +217,7 @@ def unassigned_fixtures(repo: Repository, *, division_id: int, as_of: str) -> li
     unassigned_from = parse_date(as_of, field="as_of").isoformat()
     return repo.store.query("SELECT f.id AS fixture_id, f.scheduled_on, f.kickoff_at,"
         " h.name AS home_team, a.name AS away_team FROM fixtures f" + FIXTURE_TEAMS_JOIN +
-        " WHERE f.division_id = ? AND f.status IN ('scheduled','confirmed')"
+        " WHERE f.division_id = ? AND " + upcoming_fixture_clause() +
         " AND f.scheduled_on >= ? AND NOT EXISTS ("
         "   SELECT 1 FROM official_assignments oa WHERE oa.fixture_id = f.id"
         "   AND oa.assignment_role = 'referee' AND oa.status IN ('offered','confirmed'))"

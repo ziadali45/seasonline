@@ -52,3 +52,36 @@ def test_active_suspension_clause_aliases() -> None:
     assert active_suspension_clause("s").startswith("s.status = 'active'")
     with refused("suspension_alias", InputError, "x"):
         active_suspension_clause("x")
+
+
+def test_open_invoice_clause_aliases() -> None:
+    from seasonline.sql_shapes import OPEN_INVOICE_STATUSES, open_invoice_clause
+
+    assert OPEN_INVOICE_STATUSES == ("issued", "part-paid", "overdue")
+    assert open_invoice_clause() == "status IN ('issued','part-paid','overdue')"
+    assert open_invoice_clause("i").startswith("i.status IN (")
+    with refused("invoice_alias", InputError, "x"):
+        open_invoice_clause("x")
+
+
+def test_live_and_upcoming_fixture_clauses() -> None:
+    from seasonline.sql_shapes import live_fixture_clause, upcoming_fixture_clause
+
+    assert live_fixture_clause() == (
+        "f.status IN ('scheduled','confirmed','played')")
+    assert "'forfeited'" in live_fixture_clause(rest=True)
+    assert live_fixture_clause("", rest=True).startswith("status IN (")
+    assert upcoming_fixture_clause("a") == "a.status IN ('scheduled','confirmed')"
+    with refused("fixture_alias", InputError, "z"):
+        upcoming_fixture_clause("z")
+
+
+def test_team_fixture_clause_binds_both_sides() -> None:
+    from seasonline.sql_shapes import team_fixture_clause
+
+    clause = team_fixture_clause()
+    assert clause.count("json_each(?)") == 2
+    assert "f.home_team_id" in clause and "f.away_team_id" in clause
+    assert team_fixture_clause("").startswith("(home_team_id")
+    with refused("fixture_alias", InputError, "q"):
+        team_fixture_clause("q")

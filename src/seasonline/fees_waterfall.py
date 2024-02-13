@@ -12,7 +12,7 @@ from __future__ import annotations
 from seasonline.errors import InputError
 from seasonline.fees_allocation import Component, allocation_waterfall
 from seasonline.repository import Repository
-from seasonline.sql_shapes import LATE_FEE_TOTAL
+from seasonline.sql_shapes import LATE_FEE_TOTAL, open_invoice_clause
 from seasonline.timeutil import parse_date
 
 
@@ -31,7 +31,7 @@ def payment_waterfall(
     waterfall_rows = repo.store.query(
         "SELECT i.id, i.due_on, i.balance_cents," + LATE_FEE_TOTAL +
         f" FROM invoices i WHERE i.{column} = ?"
-        " AND i.status IN ('issued','part-paid','overdue')"
+        " AND " + open_invoice_clause("i") +
         " AND i.balance_cents > 0 ORDER BY i.due_on, i.id", (party_id,))
     components: list[Component] = []
     for row in waterfall_rows:

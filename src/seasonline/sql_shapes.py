@@ -11,6 +11,52 @@ from __future__ import annotations
 
 from seasonline.errors import InputError
 
+# Open invoice statuses: issued money still owing, in lifecycle order.
+# One home so allocation, arrears, late fees, reports and closeout can
+# never disagree about which invoices count as open.
+OPEN_INVOICE_STATUSES = ("issued", "part-paid", "overdue")
+OPEN_INVOICE_SQL = "status IN ('issued','part-paid','overdue')"
+
+# Live fixture statuses for conflict checks (played still occupies its
+# slot historically; forfeited counts for rest, not for pitch clashes).
+LIVE_FIXTURE_SQL = "status IN ('scheduled','confirmed','played')"
+REST_FIXTURE_SQL = "status IN ('scheduled','confirmed','played','forfeited')"
+UPCOMING_FIXTURE_SQL = "status IN ('scheduled','confirmed')"
+
+def _alias_prefix(alias: str, allowed: tuple[str, ...], code: str) -> str:
+    """Validated ``alias.`` prefix (empty for no alias), never raw input."""
+    if alias not in allowed:
+        raise InputError(code, f"unknown alias {alias!r}")
+    return f"{alias}." if alias else ""
+
+
+def open_invoice_clause(alias: str = "") -> str:
+    """Open-invoice clause for an allowlisted invoice alias."""
+    return _alias_prefix(alias, ("", "i"), "invoice_alias") + OPEN_INVOICE_SQL
+
+
+def live_fixture_clause(alias: str = "f", *, rest: bool = False) -> str:
+    """Live-fixture clause; ``rest`` also counts forfeited fixtures."""
+    base = REST_FIXTURE_SQL if rest else LIVE_FIXTURE_SQL
+    return _alias_prefix(alias, ("", "f"), "fixture_alias") + base
+
+
+def upcoming_fixture_clause(alias: str = "f") -> str:
+    """Fixtures still to play, for an allowlisted fixture alias."""
+    prefix = _alias_prefix(alias, ("", "f", "a", "b"), "fixture_alias")
+    return prefix + UPCOMING_FIXTURE_SQL
+
+
+def team_fixture_clause(alias: str = "f") -> str:
+    """Either-side team match against one bound json_each id list.
+
+    The same id list binds twice (home and away); callers pass
+    ``json_ids(team_ids)`` for both placeholders, in that order.
+    """
+    prefix = _alias_prefix(alias, ("", "f"), "fixture_alias")
+    return (f"({prefix}home_team_id IN (SELECT value FROM json_each(?))"
+            f" OR {prefix}away_team_id IN (SELECT value FROM json_each(?)))")
+
 # Fixture alias ``f`` up to its division alias ``d``.
 FIXTURE_DIVISION_JOIN = " JOIN divisions d ON d.id = f.division_id"
 # Team alias ``t`` up to its division alias ``d``.
@@ -54,7 +100,7 @@ INVOICE_PARTY_JOIN = (
     " t.name AS team_name, p.full_name AS player_name"
     " FROM invoices i LEFT JOIN teams t ON t.id = i.team_id"
     " LEFT JOIN players p ON p.id = i.player_id"
-    " WHERE i.status IN ('issued','part-paid','overdue')")
+    " WHERE " + open_invoice_clause("i"))
 # Bracket slot alias ``s`` to home/away/winner team names h/a/w.
 BRACKET_SLOT_TEAMS = (
     " h.name AS home_team, a.name AS away_team, w.name AS winner"
@@ -96,9 +142,7 @@ def active_suspension_clause(alias: str = "") -> str:
     active-on-date definition so eligibility, matchday and audit
     queries cannot drift on inclusive end dates.
     """
-    if alias not in ("", "s"):
-        raise InputError("suspension_alias", f"unknown alias {alias!r}")
-    prefix = f"{alias}." if alias else ""
+    prefix = _alias_prefix(alias, ("", "s"), "suspension_alias")
     return (f"{prefix}status = 'active' AND {prefix}starts_on <= ?"
             f" AND ({prefix}ends_on IS NULL OR {prefix}ends_on >= ?)")
 

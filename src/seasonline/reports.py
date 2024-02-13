@@ -16,8 +16,10 @@ from seasonline.sql_shapes import (
     CARD_TOTALS_COLUMNS,
     FIXTURE_DIVISION_JOIN,
     FIXTURE_LIVE_RESULT_JOIN,
+    OPEN_INVOICE_SQL,
     OVERDUE_INVOICE_CLAUSE,
     TEAM_DIVISION_JOIN,
+    upcoming_fixture_clause,
 )
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
@@ -58,7 +60,6 @@ _FIXTURE_TEAMS = (" FROM fixtures f JOIN teams h ON h.id = f.home_team_id"
 _EVENT_SEASON = (" FROM match_events e JOIN players p ON p.id = e.player_id"
                  " JOIN teams t ON t.id = e.team_id"
                  " JOIN fixtures f ON f.id = e.fixture_id" + FIXTURE_DIVISION_JOIN)
-_OPEN_INVOICE = "status IN ('issued','part-paid','overdue')"
 
 
 REPORTS: tuple[Report, ...] = (
@@ -73,7 +74,7 @@ REPORTS: tuple[Report, ...] = (
        " h.name AS home_team, a.name AS away_team, v.name AS venue"
        + _FIXTURE_TEAMS + " LEFT JOIN venues v ON v.id = f.venue_id"
        " WHERE f.division_id = ? AND f.scheduled_on >= ?"
-       " AND f.status IN ('scheduled','confirmed')"
+       " AND " + upcoming_fixture_clause() +
        " ORDER BY f.scheduled_on, f.kickoff_at"),
     _r("results-recent", "Latest results in a division up to a date",
        ("division_id", "as_of"),
@@ -135,7 +136,7 @@ REPORTS: tuple[Report, ...] = (
        "SELECT f.id AS fixture_id, f.scheduled_on, f.kickoff_at,"
        " h.name AS home_team, a.name AS away_team" + _FIXTURE_TEAMS +
        " WHERE f.division_id = ? AND f.scheduled_on >= ?"
-       " AND f.status IN ('scheduled','confirmed') AND NOT EXISTS ("
+       " AND " + upcoming_fixture_clause() + " AND NOT EXISTS ("
        " SELECT 1 FROM official_assignments oa WHERE oa.fixture_id = f.id"
        " AND oa.assignment_role = 'referee'"
        " AND oa.status IN ('offered','confirmed'))"
@@ -144,7 +145,7 @@ REPORTS: tuple[Report, ...] = (
        "SELECT t.name AS team, COUNT(i.id) AS invoices,"
        " SUM(i.balance_cents) AS balance_cents, MIN(i.due_on) AS oldest_due"
        " FROM invoices i JOIN teams t ON t.id = i.team_id"
-       " WHERE i." + _OPEN_INVOICE +
+       " WHERE i." + OPEN_INVOICE_SQL +
        OVERDUE_INVOICE_CLAUSE +
        " GROUP BY t.id ORDER BY balance_cents DESC"),
     _r("invoice-aging", "Open balances by age band on a date", ("as_of",),
@@ -154,7 +155,7 @@ REPORTS: tuple[Report, ...] = (
        " WHEN julianday(?) - julianday(due_on) <= 90 THEN '61-90'"
        " ELSE '90+' END AS band, COUNT(*) AS invoices,"
        " SUM(balance_cents) AS balance_cents FROM invoices"
-       " WHERE " + _OPEN_INVOICE + " AND balance_cents > 0"
+       " WHERE " + OPEN_INVOICE_SQL + " AND balance_cents > 0"
        " GROUP BY band ORDER BY MIN(due_on)",
        bind=("as_of", "as_of", "as_of", "as_of")),
     _r("payments-by-method", "Payments received by method in a season", ("season_id",),
@@ -212,7 +213,7 @@ REPORTS: tuple[Report, ...] = (
        " (SELECT COUNT(*) FROM fixtures f JOIN divisions d ON d.id = f.division_id"
        "   WHERE d.season_id = ? AND f.status = 'played') AS fixtures_played,"
        " (SELECT COALESCE(SUM(balance_cents),0) FROM invoices"
-       "   WHERE season_id = ? AND " + _OPEN_INVOICE + ")"
+       "   WHERE season_id = ? AND " + OPEN_INVOICE_SQL + ")"
        "   AS open_balance_cents",
        bind=("season_id",) * 5),
 )
