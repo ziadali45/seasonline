@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from seasonline.errors import InputError, RefusalError
+from seasonline.errors import InputError, require_status
 from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import APPROVED_SEASON_REGISTRATIONS, REGISTRATION_TEAM_JOIN
 from seasonline.store import Row
@@ -133,9 +133,7 @@ def revoke_clearance(
     if not reason.strip():
         raise InputError("reason_required", "revoking needs a reason")
     clearance = repo.get("medical-clearance", clearance_id)
-    if clearance["status"] != "valid":
-        raise RefusalError("clearance_not_valid", f"clearance is {clearance['status']}"
-        )
+    require_status(clearance, ("valid",), "clearance_not_valid", "clearance")
     return repo.domain_transition("medical-clearance", clearance_id, "revoked", actor, at,
         reason=reason,
     )

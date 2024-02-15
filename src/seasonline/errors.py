@@ -69,6 +69,31 @@ def require_status(
         raise RefusalError(code, f"{label} is {row['status']}")
 
 
+def refuse_status(
+    row: Mapping[str, object], forbidden: tuple[str, ...], code: str,
+    label: str, detail: str = "") -> None:
+    """Refuse when ``row`` is in one of ``forbidden`` statuses.
+
+    The inverse spelling of :func:`require_status` for guards that name
+    the closed states (void, written-off, reversed) rather than every
+    open one; the message names the actual status either way, so the
+    two spellings read identically to operators.
+    """
+    if row["status"] in forbidden:
+        raise RefusalError(code, f"{label} is {row['status']}{detail}")
+
+
+def require_positive(value: int, code: str, message: str) -> int:
+    """Return ``value`` when positive, else a typed input refusal.
+
+    Money and quantity arguments share this guard so a zero or negative
+    amount can never be silently clamped to a no-op anywhere.
+    """
+    if value <= 0:
+        raise InputError(code, message)
+    return value
+
+
 def require_input(condition: bool, code: str, message: str) -> None:
     """Raise a typed input error unless ``condition`` holds."""
     if not condition:

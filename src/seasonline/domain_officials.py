@@ -10,7 +10,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from seasonline.errors import InputError, RefusalError, require_reason
+from seasonline.errors import (
+    InputError,
+    RefusalError,
+    refuse_status,
+    require_reason,
+    require_status,
+)
 from seasonline.fixture_constraints import (
     OfficialFacts,
     official_blockers,
@@ -171,9 +177,7 @@ def respond_assignment(
     on: str, reason: str = "", ) -> Row:
     responded_on = parse_date(on, field="on").isoformat()
     assignment = repo.get("official-assignment", assignment_id)
-    if assignment["status"] != "offered":
-        raise RefusalError("assignment_not_offered",
-                           f"assignment is {assignment['status']}")
+    require_status(assignment, ("offered",), "assignment_not_offered", "assignment")
     if accept:
         repo.update("official-assignment", assignment_id,
                     {"confirmed_on": responded_on}, actor=actor, at=at)
@@ -191,9 +195,8 @@ def complete_assignment(
     repo: Repository, assignment_id: int, *, actor: str, at: str, no_show: bool = False
 ) -> dict[str, object]:
     assignment = repo.get("official-assignment", assignment_id)
-    if assignment["status"] not in ("offered", "confirmed"):
-        raise RefusalError("assignment_not_completable",
-                           f"assignment is {assignment['status']}")
+    require_status(assignment, ("offered", "confirmed"),
+                   "assignment_not_completable", "assignment")
     target = "no-show" if no_show else "completed"
     updated = repo.domain_transition("official-assignment", assignment_id, target, actor, at)
     fee = 0
@@ -283,9 +286,9 @@ def officials_plan(repo: Repository, *, fixture_id: int,
     if limit < 1:
         raise InputError("plan_limit", "limit must be at least one")
     officials_fixture, officials_division = repo.fixture_and_division(fixture_id)
-    if officials_fixture["status"] in ("played", "forfeited", "cancelled", "abandoned"):
-        raise RefusalError("fixture_not_assignable",
-                           f"officials_fixture is {officials_fixture['status']}")
+    refuse_status(officials_fixture,
+                  ("played", "forfeited", "cancelled", "abandoned"),
+                  "fixture_not_assignable", "officials_fixture")
     panel = repo.list_rows("official", status="active", order_by="full_name")
     held, overlapping = _day_load(repo, officials_fixture, officials_division)
     clashing = set(overlapping)

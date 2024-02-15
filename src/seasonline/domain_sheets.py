@@ -68,9 +68,8 @@ def submit_team_sheet(
     """Lodge one team's sheet for a fixture, shape judged exactly."""
     parse_date(submitted_on, field="submitted_on")
     fixture, division = _fixture_for_team(repo, fixture_id, team_id)
-    if fixture["status"] not in ("scheduled", "confirmed"):
-        raise RefusalError("fixture_not_sheetable",
-                           f"fixture is {fixture['status']}")
+    require_status(fixture, ("scheduled", "confirmed"),
+                   "fixture_not_sheetable", "fixture")
     if submitted_on > str(fixture["scheduled_on"]):
         raise RefusalError(
             "sheet_submitted_late",
@@ -278,9 +277,8 @@ def record_substitution(
     limits unless the competition plays rolling substitutions.
     """
     fixture, division = _fixture_for_team(repo, fixture_id, team_id)
-    if fixture["status"] not in ("confirmed", "played"):
-        raise RefusalError("fixture_not_in_play",
-                           f"fixture is {fixture['status']}")
+    require_status(fixture, ("confirmed", "played"),
+                   "fixture_not_in_play", "fixture")
     sheet = sheet_for(repo, fixture_id, team_id)
     if sheet is None or sheet["status"] != "locked":
         raise RefusalError(

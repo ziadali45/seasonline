@@ -9,7 +9,7 @@ rather than clamping it.
 from __future__ import annotations
 
 from seasonline.domain_fees import add_invoice_line, refresh_invoice, sync_invoice_status
-from seasonline.errors import InputError, RefusalError
+from seasonline.errors import InputError, RefusalError, refuse_status, require_positive
 from seasonline.money import percent_cents, stored_balance_cents
 from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import (
@@ -31,8 +31,8 @@ def record_payment(
     reference: str = "", ) -> dict[str, object]:
     """Record a payment and allocate FIFO (or to the named invoice)."""
     parse_date(received_on, field="received_on")
-    if amount_cents <= 0:
-        raise InputError("payment_amount", "payment amount must be positive")
+    require_positive(amount_cents, "payment_amount",
+                     "payment amount must be positive")
     if team_id is None and player_id is None and invoice_id is None:
         raise InputError("payment_party", "a payment needs a team, player or invoice")
     if invoice_id is not None:
@@ -60,8 +60,7 @@ def allocate_payment(
     repo: Repository, payment_id: int, *, actor: str, at: str, as_of: str,
     invoice_id: int | None = None, ) -> list[Row]:
     payment = repo.get("payment", payment_id)
-    if payment["status"] in ("reversed", "refunded"):
-        raise RefusalError("payment_closed", f"payment is {payment['status']}")
+    refuse_status(payment, ("reversed", "refunded"), "payment_closed", "payment")
     allocated = repo.store.scalar_int(
         "SELECT COALESCE(SUM(amount_cents),0) FROM allocations"
         " WHERE payment_id = ? AND status = 'active'", (payment_id,))
@@ -84,9 +83,8 @@ def allocate_payment(
     for invoice in targets:
         if remaining <= 0:
             break
-        if invoice["status"] in ("void", "written-off", "draft", "paid"):
-            raise RefusalError("invoice_not_allocatable",
-                               f"invoice {invoice['id']} is {invoice['status']}")
+        refuse_status(invoice, ("void", "written-off", "draft", "paid"),
+                      "invoice_not_allocatable", f"invoice {invoice['id']}")
         balance = stored_balance_cents(invoice)
         if balance > 0:
             amount = min(remaining, balance)
@@ -113,8 +111,7 @@ def reverse_payment(
     repo: Repository, payment_id: int, *, actor: str, at: str, reason: str,
     as_of: str, ) -> Row:
     payment = repo.get("payment", payment_id)
-    if payment["status"] in ("reversed", "refunded"):
-        raise RefusalError("payment_closed", f"payment is {payment['status']}")
+    refuse_status(payment, ("reversed", "refunded"), "payment_closed", "payment")
     for allocation in repo.list_rows(
         "allocation", status="active", filters={"payment_id": payment_id}
     ):
@@ -133,11 +130,11 @@ def issue_credit_note(
     repo: Repository, invoice_id: int, *, amount_cents: int, issued_on: str,
     reason: str, actor: str, at: str, ) -> Row:
     parse_date(issued_on, field="issued_on")
-    if amount_cents <= 0:
-        raise InputError("credit_amount", "credit amount must be positive")
+    require_positive(amount_cents, "credit_amount",
+                     "credit amount must be positive")
     credited_invoice = refresh_invoice(repo, invoice_id, at=at)
-    if credited_invoice["status"] in ("void", "written-off", "draft"):
-        raise RefusalError("invoice_not_creditable", f"invoice is {credited_invoice['status']}")
+    refuse_status(credited_invoice, ("void", "written-off", "draft"),
+                  "invoice_not_creditable", "invoice")
     if amount_cents > int(credited_invoice["balance_cents"] or 0):
         raise RefusalError("credit_exceeds_balance",
                            "credit exceeds the invoice balance")
@@ -157,8 +154,8 @@ def issue_credit_note(
 @atomic("void_invoice", reason=True)
 def void_invoice(repo: Repository, invoice_id: int, *, actor: str, at: str, reason: str) -> Row:
     voided_invoice = refresh_invoice(repo, invoice_id, at=at)
-    if voided_invoice["status"] in ("void", "written-off"):
-        raise RefusalError("invoice_closed", f"invoice is {voided_invoice['status']}")
+    refuse_status(voided_invoice, ("void", "written-off"),
+                  "invoice_closed", "invoice")
     if int(voided_invoice["paid_cents"] or 0) > 0:
         raise RefusalError("invoice_has_payments",
                            "reverse payments before voiding this invoice")

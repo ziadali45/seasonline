@@ -12,7 +12,13 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from seasonline.errors import InputError, RefusalError, require_reason, require_status
+from seasonline.errors import (
+    InputError,
+    RefusalError,
+    require_positive,
+    require_reason,
+    require_status,
+)
 from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
@@ -140,8 +146,7 @@ def offer_waitlist_place(
     repo: Repository, entry_id: int, *, offered_on: str, actor: str, at: str,
     offer_days: int = 7, division_capacity: int | None = None, ) -> Row:
     offered = parse_date(offered_on, field="offered_on")
-    if offer_days <= 0:
-        raise InputError("offer_days", "offer window must be positive")
+    require_positive(offer_days, "offer_days", "offer window must be positive")
     entry = repo.get("waitlist-entry", entry_id)
     require_status(entry, ("waiting",), "waitlist_not_waiting", "entry")
     ahead = repo.store.query_one(

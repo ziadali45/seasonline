@@ -3,10 +3,13 @@ from seasonline.errors import (
     RefusalError,
     StorageError,
     collect_blockers,
+    refuse_status,
     require,
     require_actor,
     require_input,
+    require_positive,
     require_reason,
+    require_status,
 )
 from tests.factories import refused
 
@@ -38,8 +41,6 @@ def test_reason_and_actor_must_be_non_blank() -> None:
 
 
 def test_require_status_names_actual_status() -> None:
-    from seasonline.errors import require_status
-
     require_status({"status": "open"}, ("open", "in-progress"),
                    "task_not_open", "task")
     with refused("task_not_open", message="task is done"):
@@ -65,3 +66,51 @@ def test_planning_guard_spellings_share_one_home() -> None:
     assert [is_int_at_least(v, 1) for v in (1, 0, True, "1", 1.0, None)] == [
         True, False, False, False, False, False]
     assert is_int_at_least(0, 0) and not is_int_at_least(-1, 0)
+
+
+def test_refuse_status_names_actual_status() -> None:
+    refuse_status({"status": "issued"}, ("void", "written-off"),
+                  "invoice_closed", "invoice")  # open invoice passes
+    with refused("invoice_closed", message="invoice is written-off"):
+        refuse_status({"status": "written-off"}, ("void", "written-off"),
+                      "invoice_closed", "invoice")  # closed refuses
+    with refused("payment_closed", message="payment is reversed"):
+        refuse_status({"status": "reversed"}, ("reversed", "refunded"),
+                      "payment_closed", "payment")
+
+
+def test_refuse_status_detail_suffix() -> None:
+    with refused("invoice_not_allocatable",
+                 message="invoice 7 is paid, cannot allocate"):
+        refuse_status({"status": "paid"}, ("paid",),
+                      "invoice_not_allocatable", "invoice 7",
+                      detail=", cannot allocate")
+
+
+def test_require_positive_returns_value_or_refuses() -> None:
+    assert require_positive(1, "amount", "must be positive") == 1
+    assert require_positive(250_00, "amount", "must be positive") == 250_00
+    with refused("amount", InputError, "must be positive"):
+        require_positive(0, "amount", "must be positive")
+    with refused("amount", InputError, "must be positive"):
+        require_positive(-500, "amount", "must be positive")  # negative too
+
+
+def test_status_guards_agree_on_message_shape() -> None:
+    row = {"status": "cancelled"}
+    messages = []
+    for guard in (
+            lambda: require_status(row, ("scheduled",), "fixture_x", "fixture"),
+            lambda: refuse_status(row, ("cancelled",), "fixture_x", "fixture")):
+        try:
+            guard()
+        except RefusalError as caught:
+            messages.append((caught.code, caught.message))
+    assert messages == [("fixture_x", "fixture is cancelled")] * 2
+
+
+def test_require_positive_never_clamps_to_zero() -> None:
+    for bad_value in (0, -1, -99_999):
+        with refused("kit_quantity", InputError, "issue quantity"):
+            require_positive(bad_value, "kit_quantity",
+                             "issue quantity must be positive")

@@ -8,7 +8,14 @@ resolution, and overdue tasks are computed at an explicit date.
 
 from __future__ import annotations
 
-from seasonline.errors import InputError, RefusalError, require_reason, require_status
+from seasonline.errors import (
+    InputError,
+    RefusalError,
+    refuse_status,
+    require_positive,
+    require_reason,
+    require_status,
+)
 from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
@@ -43,20 +50,16 @@ def decide_award(
 @atomic("shortlist_award")
 def shortlist_award(repo: Repository, award_id: int, *, actor: str, at: str) -> Row:
     award = repo.get("award", award_id)
-    if award["status"] != "nominated":
-        raise RefusalError("award_not_nominated", f"award is {award['status']}"
-        )
+    require_status(award, ("nominated",), "award_not_nominated", "award")
     return repo.domain_transition("award", award_id, "shortlisted", actor, at
     )
 
 
 @atomic("issue_kit")
 def issue_kit(repo: Repository, kit_item_id: int, *, quantity: int, actor: str, at: str,) -> Row:
-    if quantity <= 0:
-        raise InputError("kit_quantity", "issue quantity must be positive")
+    require_positive(quantity, "kit_quantity", "issue quantity must be positive")
     item = repo.get("kit-item", kit_item_id)
-    if item["status"] in ("damaged", "retired"):
-        raise RefusalError("kit_not_issuable", f"kit is {item['status']}")
+    refuse_status(item, ("damaged", "retired"), "kit_not_issuable", "kit")
     on_hand = int(item["quantity"] or 0)
     if quantity > on_hand:
         raise RefusalError("kit_insufficient",
@@ -97,9 +100,8 @@ def resolve_incident(
     actor: str, at: str, ) -> Row:
     require_reason(resolution, code="resolution_required")
     incident = repo.get("incident", incident_id)
-    if incident["status"] not in ("reported", "investigating"):
-        raise RefusalError("incident_not_open", f"incident is {incident['status']}"
-        )
+    require_status(incident, ("reported", "investigating"),
+                   "incident_not_open", "incident")
     repo.update("incident", incident_id, {"resolution": resolution}, actor=actor, at=at)
     return repo.domain_transition("incident", incident_id, "resolved", actor, at
     )
