@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from seasonline.errors import InputError, RefusalError, require_status
+from seasonline.errors import InputError, RefusalError, require_positive, require_status
 from seasonline.money import split_cents, stored_balance_cents
 from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import (
@@ -92,8 +92,7 @@ def create_invoice(
 def add_invoice_line(
     repo: Repository, invoice_id: int, *, description: str, quantity: int,
     unit_cents: int, actor: str, at: str, ) -> Row:
-    if quantity <= 0:
-        raise InputError("line_quantity", "quantity must be positive")
+    require_positive(quantity, "line_quantity", "quantity must be positive")
     invoice = repo.get("invoice", invoice_id)
     require_status(
         invoice, ("draft", "issued", "part-paid", "overdue"),

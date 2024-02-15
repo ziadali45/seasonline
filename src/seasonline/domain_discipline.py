@@ -10,7 +10,13 @@ An upheld appeal lifts the suspension and waives the fine.
 from __future__ import annotations
 
 from seasonline.discipline_appeals import appeal_deadline
-from seasonline.errors import InputError, RefusalError, require_reason, require_status
+from seasonline.errors import (
+    InputError,
+    RefusalError,
+    refuse_status,
+    require_reason,
+    require_status,
+)
 from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import (
     CARD_TOTALS_COLUMNS,
@@ -126,8 +132,7 @@ def decide_case(
 @atomic("dismiss_case", reason=True)
 def dismiss_case(repo: Repository, case_id: int, *, actor: str, at: str, reason: str) -> Row:
     dismissed_case = repo.get("discipline-case", case_id)
-    if dismissed_case["status"] in ("decided", "dismissed"):
-        raise RefusalError("case_closed", f"case is {dismissed_case['status']}")
+    refuse_status(dismissed_case, ("decided", "dismissed"), "case_closed", "case")
     return repo.domain_transition("discipline-case", case_id, "dismissed", actor, at, reason=reason)
 
 

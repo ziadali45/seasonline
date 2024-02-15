@@ -9,7 +9,7 @@ Requested bookings hold nothing -- only confirmed ones block.
 
 from __future__ import annotations
 
-from seasonline.errors import InputError, RefusalError, collect_blockers
+from seasonline.errors import InputError, RefusalError, collect_blockers, require_status
 from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import (
     FIXTURE_DIVISION_JOIN,
@@ -119,9 +119,7 @@ def request_booking(
 def confirm_booking(repo: Repository, booking_id: int, *, actor: str, at: str) -> Row:
     """Confirm after re-checking: a fixture may have landed since request."""
     booking = repo.get("venue-booking", booking_id)
-    if booking["status"] != "requested":
-        raise RefusalError("booking_not_requested", f"booking is {booking['status']}"
-        )
+    require_status(booking, ("requested",), "booking_not_requested", "booking")
     confirm_conflicts = booking_conflicts(
         repo, venue_id=int(booking["venue_id"]),
         pitch=int(booking["pitch"]), booked_on=str(booking["booked_on"]),
@@ -136,9 +134,8 @@ def confirm_booking(repo: Repository, booking_id: int, *, actor: str, at: str) -
 @atomic("cancel_booking", reason=True)
 def cancel_booking(repo: Repository, booking_id: int, *, actor: str, at: str, reason: str) -> Row:
     booking = repo.get("venue-booking", booking_id)
-    if booking["status"] not in ("requested", "confirmed"):
-        raise RefusalError("booking_not_cancellable", f"booking is {booking['status']}"
-        )
+    require_status(booking, ("requested", "confirmed"),
+                   "booking_not_cancellable", "booking")
     return repo.domain_transition("venue-booking", booking_id, "cancelled",
         actor, at, reason=reason)
 

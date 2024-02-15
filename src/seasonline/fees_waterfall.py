@@ -9,7 +9,7 @@ of a given size would land before it is recorded.
 
 from __future__ import annotations
 
-from seasonline.errors import InputError
+from seasonline.errors import InputError, require_positive
 from seasonline.fees_allocation import Component, allocation_waterfall
 from seasonline.repository import Repository
 from seasonline.sql_shapes import LATE_FEE_TOTAL, open_invoice_clause
@@ -20,8 +20,8 @@ def payment_waterfall(
     repo: Repository, *, amount_cents: int, team_id: int | None = None,
     player_id: int | None = None) -> dict[str, object]:
     """Preview where ``amount_cents`` lands across open invoices."""
-    if amount_cents <= 0:
-        raise InputError("waterfall_amount", "amount must be positive cents")
+    require_positive(amount_cents, "waterfall_amount",
+                     "amount must be positive cents")
     if (team_id is None) == (player_id is None):
         raise InputError("waterfall_party",
                          "name exactly one of team_id or player_id")
