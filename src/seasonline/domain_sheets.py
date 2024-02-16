@@ -79,9 +79,7 @@ def submit_team_sheet(
     bench_ids = parse_player_ids(substitutes, field="substitutes")
     shape = validate_sheet_shape(starter_ids, bench_ids, captain_player_id,
                                  formation, sheet_limits(division))
-    if not shape.ok:
-        raise RefusalError("sheet_shape_invalid",
-                           "; ".join(shape.blockers))
+    shape.require_ok("sheet_shape_invalid")
     if shape.squad_size > int(division["roster_max"]):
         raise RefusalError(
             "sheet_squad_over_roster",
@@ -291,9 +289,7 @@ def record_substitution(
                       int(division["match_minutes"])),
         off_id=off_player_id, on_id=on_player_id, minute=minute,
         limits=limits)
-    if not verdict.ok:
-        raise RefusalError("substitution_not_legal",
-                           "; ".join(verdict.blockers))
+    verdict.require_ok("substitution_not_legal")
     return repo.create(
         "match-event",
         {"fixture_id": fixture_id, "team_id": team_id,

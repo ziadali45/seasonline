@@ -13,6 +13,7 @@ from datetime import date
 
 from seasonline.errors import collect_blockers
 from seasonline.errors import require_input as _check
+from seasonline.verdicts import BlockerVerdict
 
 
 @dataclass(frozen=True, slots=True)  # a venue window that refuses fixtures
@@ -160,7 +161,7 @@ class CascadeFixture:
 
 
 @dataclass(frozen=True, slots=True)  # verdict on moving one fixture
-class CascadePlan:
+class CascadePlan(BlockerVerdict):
     """Blockers at the new slot, downstream fixtures touched, who to tell."""
 
     fixture_id: int  # fixture proposed for moving

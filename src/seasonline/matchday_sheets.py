@@ -12,6 +12,7 @@ boundary is exact and testable without a database.
 from dataclasses import dataclass as _sheet_dc
 
 from seasonline.errors import refuse_input_if as _sheet_refuse
+from seasonline.verdicts import BlockerVerdict
 
 
 @_sheet_dc(frozen=True, slots=True)
@@ -19,16 +20,6 @@ class SheetLimits:
     min_starters: int  # division roster minimum, at least one
     max_starters: int  # eleven in the full game, fewer in small-sided
     max_bench: int  # substitutes named, zero allowed
-
-
-class BlockerVerdict:
-    """Shared verdict surface: ok exactly when no blocker was recorded."""
-
-    blockers: tuple
-
-    @property
-    def ok(self) -> bool:
-        return not self.blockers
 
 
 @_sheet_dc(slots=True, frozen=True)
