@@ -7,6 +7,7 @@ from dataclasses import dataclass as _dc
 from datetime import date, datetime, timedelta
 
 from seasonline.errors import InputError as MatchdayInputError
+from seasonline.verdicts import BlockerVerdict
 
 _READINESS_SPECS = (("venue", 25, "critical"), ("officials", 25, "critical"),
                     ("squads", 20, "major"), ("clearances", 15, "critical"),
@@ -39,7 +40,7 @@ class ReadinessFacts:
 
 
 @_dc(slots=True, frozen=True)
-class ReadinessReport:
+class ReadinessReport(BlockerVerdict):
     verdict: str
     score: int
     blockers: tuple[tuple[str, str, int], ...]  # (name, severity, weight), severity-ordered

@@ -13,7 +13,7 @@ from datetime import date, timedelta
 
 from seasonline.errors import InputError
 from seasonline.errors import refuse_input_if as _change_refuse
-from seasonline.matchday_sheets import BlockerVerdict
+from seasonline.verdicts import BlockerVerdict
 
 STOPPAGE_ALLOWANCE_MINUTES = 15
 
@@ -93,8 +93,7 @@ def apply_change(state: ChangeState, *, off_id: int, on_id: int,
     """
     verdict = validate_change(state, off_id=off_id, on_id=on_id,
                               minute=minute, limits=limits)
-    _change_refuse(not verdict.ok, "change_not_legal",
-                   "; ".join(verdict.blockers))
+    verdict.require_ok("change_not_legal", error=InputError)
     return ChangeState(
         on_pitch=tuple(on_id if pid == off_id else pid
                        for pid in state.on_pitch),
