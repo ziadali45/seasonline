@@ -68,6 +68,18 @@ def assert_refusals(cases: Iterable[tuple[object, object]],
             call()
 
 
+def _actor_call(func: Any, repo: Repository, *args: Any,
+                **kwargs: Any) -> Any:
+    """Call a domain verb with the shared test actor and clock."""
+    return func(repo, *args, actor=ACTOR, at=AT, **kwargs)
+
+
+def _row_call(func: Any, repo: Repository, row: dict[str, Any],
+              **kwargs: Any) -> Any:
+    """Actor call naming a stored row by id, spelled once."""
+    return _actor_call(func, repo, int(row["id"]), **kwargs)
+
+
 _counter = 0
 
 
@@ -151,8 +163,7 @@ def make_case(repo: Repository, player: dict[str, Any], team: dict[str, Any],
 def charge_case(repo: Repository, case: dict[str, Any],
                 hearing_on: str = "2026-09-10") -> dict[str, Any]:
     """Charge a case for a hearing with the shared actor/clock."""
-    return domain_discipline.charge_case(
-        repo, int(case["id"]), actor=ACTOR, at=AT, hearing_on=hearing_on)
+    return _row_call(domain_discipline.charge_case, repo, case, hearing_on=hearing_on)
 
 
 def decide_case(repo: Repository, case: dict[str, Any],
@@ -168,16 +179,14 @@ def lodge_appeal(repo: Repository, case: dict[str, Any], *,
                  grounds: str = "video shows no contact",
                  **kwargs: Any) -> dict[str, Any]:
     """Lodge an appeal against a decided case, shared actor/clock."""
-    return domain_discipline.lodge_appeal(
-        repo, int(case["id"]), lodged_on=lodged_on, grounds=grounds,
-        actor=ACTOR, at=AT, **kwargs)
+    return _row_call(domain_discipline.lodge_appeal, repo, case,
+                     lodged_on=lodged_on, grounds=grounds, **kwargs)
 
 
 def decide_appeal(repo: Repository, appeal: dict[str, Any], *,
                   uphold: bool = True) -> dict[str, Any]:
     """Decide a lodged appeal with the shared actor/clock."""
-    return domain_discipline.decide_appeal(
-        repo, int(appeal["id"]), uphold=uphold, actor=ACTOR, at=AT)
+    return _row_call(domain_discipline.decide_appeal, repo, appeal, uphold=uphold)
 
 
 def division_id(setup: dict[str, Any]) -> int:
@@ -289,20 +298,19 @@ def record_result(repo: Repository, fixture: dict[str, Any], home_score: int,
                   away_score: int, *, recorded_on: str = "2026-09-05",
                   **overrides: Any) -> dict[str, Any]:
     """Record a result for a fixture row with the shared actor/clock."""
-    return domain_results.record_result(
-        repo, int(fixture["id"]), home_score=home_score,
-        away_score=away_score, recorded_on=recorded_on, actor=ACTOR, at=AT,
-        **overrides)
+    return _row_call(domain_results.record_result, repo, fixture,
+                     home_score=home_score, away_score=away_score,
+                                      recorded_on=recorded_on, **overrides)
 
 
 def record_event(repo: Repository, fixture: dict[str, Any],
                  team: dict[str, Any], event_type: str, minute: int,
                  player: dict[str, Any] | None = None) -> dict[str, Any]:
     """Record a match event with the shared actor/clock."""
-    return domain_results.record_event(
-        repo, int(fixture["id"]), team_id=int(team["id"]),
-        event_type=event_type, minute=minute, actor=ACTOR, at=AT,
-        player_id=int(player["id"]) if player is not None else None)
+    return _row_call(domain_results.record_event, repo, fixture,
+                     team_id=int(team["id"]), event_type=event_type,
+                     minute=minute,
+                     player_id=int(player["id"]) if player is not None else None)
 
 
 def _row_id(row_or_id: dict[str, Any] | int) -> int:
@@ -332,16 +340,14 @@ def forfeit_fixture(repo: Repository, fixture: dict[str, Any],
                     team: dict[str, Any], *, recorded_on: str = "2026-09-05",
                     reason: str = "failed to field a team") -> dict[str, Any]:
     """Forfeit ``fixture`` by ``team`` at the season forfeit score."""
-    return domain_results.forfeit_fixture(
-        repo, int(fixture["id"]), forfeiting_team_id=int(team["id"]),
-        recorded_on=recorded_on, actor=ACTOR, at=AT, reason=reason)
+    return _row_call(domain_results.forfeit_fixture, repo, fixture,
+                     forfeiting_team_id=int(team["id"]), recorded_on=recorded_on, reason=reason)
 
 
 def abandon_fixture(repo: Repository, fixture: dict[str, Any],
                     reason: str) -> dict[str, Any]:
     """Abandon a fixture for ``reason`` with the shared actor/clock."""
-    return domain_results.abandon_fixture(
-        repo, int(fixture["id"]), actor=ACTOR, at=AT, reason=reason)
+    return _row_call(domain_results.abandon_fixture, repo, fixture, reason=reason)
 
 
 def fixture_conflicts(repo: Repository, setup: dict[str, Any],
@@ -385,23 +391,20 @@ def lineup_check(repo: Repository, fixture: dict[str, Any],
 
 def lock_sheet(repo: Repository, sheet: dict[str, Any]) -> dict[str, Any]:
     """Lock a submitted sheet with the shared actor/clock."""
-    return domain_sheets.lock_team_sheet(repo, int(sheet["id"]),
-                                         actor=ACTOR, at=AT)
+    return _row_call(domain_sheets.lock_team_sheet, repo, sheet)
 
 
 def issue_kit(repo: Repository, item: dict[str, Any],
               quantity: int) -> dict[str, Any]:
     """Issue kit stock with the shared actor/clock."""
-    return domain_workflows.issue_kit(
-        repo, int(item["id"]), quantity=quantity, actor=ACTOR, at=AT)
+    return _row_call(domain_workflows.issue_kit, repo, item, quantity=quantity)
 
 
 def return_kit(repo: Repository, item: dict[str, Any], quantity: int,
                damaged: int = 0) -> dict[str, Any]:
     """Return kit stock, noting damaged units, shared actor/clock."""
-    return domain_workflows.return_kit(
-        repo, int(item["id"]), quantity=quantity, actor=ACTOR, at=AT,
-        damaged=damaged)
+    return _row_call(domain_workflows.return_kit, repo, item,
+                     quantity=quantity, damaged=damaged)
 
 
 def request_booking(repo: Repository, setup: dict[str, Any],
@@ -417,15 +420,13 @@ def request_booking(repo: Repository, setup: dict[str, Any],
 def confirm_booking(repo: Repository,
                     booking: dict[str, Any]) -> dict[str, Any]:
     """Confirm a requested booking with the shared actor/clock."""
-    return domain_bookings.confirm_booking(
-        repo, int(booking["id"]), actor=ACTOR, at=AT)
+    return _row_call(domain_bookings.confirm_booking, repo, booking)
 
 
 def cancel_booking(repo: Repository, booking: dict[str, Any],
                    reason: str) -> dict[str, Any]:
     """Cancel a booking for ``reason`` with the shared actor/clock."""
-    return domain_bookings.cancel_booking(
-        repo, int(booking["id"]), actor=ACTOR, at=AT, reason=reason)
+    return _row_call(domain_bookings.cancel_booking, repo, booking, reason=reason)
 
 
 def record_substitution(repo: Repository, fixture: dict[str, Any],
@@ -433,40 +434,35 @@ def record_substitution(repo: Repository, fixture: dict[str, Any],
                         on: dict[str, Any], minute: int,
                         **kwargs: Any) -> dict[str, Any]:
     """Record a substitution between player rows, shared actor/clock."""
-    return domain_sheets.record_substitution(
-        repo, int(fixture["id"]), team_id=int(team["id"]),
-        off_player_id=int(off["id"]), on_player_id=int(on["id"]),
-        minute=minute, actor=ACTOR, at=AT, **kwargs)
+    return _row_call(domain_sheets.record_substitution, repo, fixture,
+                     team_id=int(team["id"]), off_player_id=int(off["id"]),
+                                      on_player_id=int(on["id"]), minute=minute, **kwargs)
 
 
 def withdraw_sheet(repo: Repository, sheet: dict[str, Any],
                    reason: str) -> dict[str, Any]:
     """Withdraw a sheet for ``reason`` with the shared actor/clock."""
-    return domain_sheets.withdraw_team_sheet(
-        repo, int(sheet["id"]), actor=ACTOR, at=AT, reason=reason)
+    return _row_call(domain_sheets.withdraw_team_sheet, repo, sheet, reason=reason)
 
 
 def void_invoice(repo: Repository, invoice: dict[str, Any],
                  reason: str) -> dict[str, Any]:
     """Void an invoice for ``reason`` with the shared actor/clock."""
-    return domain_payments.void_invoice(
-        repo, int(invoice["id"]), actor=ACTOR, at=AT, reason=reason)
+    return _row_call(domain_payments.void_invoice, repo, invoice, reason=reason)
 
 
 def decide_registration(repo: Repository, registration: dict[str, Any], *,
                         approve: bool = True,
                         reason: str = "") -> dict[str, Any]:
     """Decide a pending registration with the shared actor/clock."""
-    return domain_eligibility.decide_registration(
-        repo, int(registration["id"]), approve=approve, actor=ACTOR,
-        at=AT, reason=reason)
+    return _row_call(domain_eligibility.decide_registration, repo, registration,
+                     approve=approve, reason=reason)
 
 
 def send_communication(repo: Repository, comm: dict[str, Any],
                        sent_on: str = "2026-08-25") -> dict[str, Any]:
     """Send a draft communication on ``sent_on``, shared actor/clock."""
-    return domain_operations.send_communication(
-        repo, int(comm["id"]), sent_on=sent_on, actor=ACTOR, at=AT)
+    return _row_call(domain_operations.send_communication, repo, comm, sent_on=sent_on)
 
 
 def request_transfer(repo: Repository, player: dict[str, Any],
@@ -483,23 +479,22 @@ def request_transfer(repo: Repository, player: dict[str, Any],
 def decide_transfer(repo: Repository, transfer: dict[str, Any], *,
                     approve: bool, **kwargs: Any) -> dict[str, Any]:
     """Decide a transfer with the shared actor/clock."""
-    return domain_operations.decide_transfer(
-        repo, int(transfer["id"]), approve=approve, actor=ACTOR, at=AT,
-        **kwargs)
+    return _row_call(domain_operations.decide_transfer, repo, transfer,
+                     approve=approve, **kwargs)
 
 
 def respond_waitlist(repo: Repository, entry: dict[str, Any], *,
                      accept: bool, on: str) -> dict[str, Any]:
     """Respond to a waitlist offer with the shared actor/clock."""
-    return domain_operations.respond_waitlist_offer(
-        repo, int(entry["id"]), accept=accept, on=on, actor=ACTOR, at=AT)
+    return _row_call(domain_operations.respond_waitlist_offer, repo, entry,
+                     accept=accept, on=on)
 
 
 def resolve_incident(repo: Repository, incident: dict[str, Any],
                      resolution: str) -> dict[str, Any]:
     """Resolve an incident with the shared actor/clock."""
-    return domain_workflows.resolve_incident(
-        repo, int(incident["id"]), resolution=resolution, actor=ACTOR, at=AT)
+    return _row_call(domain_workflows.resolve_incident, repo, incident,
+                     resolution=resolution)
 
 
 def report_incident(repo: Repository, fixture: dict[str, Any] | None = None,
@@ -544,8 +539,7 @@ def record_clearance(repo: Repository, player: int | dict[str, Any],
 def revoke_clearance(repo: Repository, clearance: dict[str, Any],
                      reason: str) -> dict[str, Any]:
     """Revoke a clearance for ``reason`` with the shared actor/clock."""
-    return domain_compliance.revoke_clearance(
-        repo, int(clearance["id"]), actor=ACTOR, at=AT, reason=reason)
+    return _row_call(domain_compliance.revoke_clearance, repo, clearance, reason=reason)
 
 
 def refresh_documents(repo: Repository, as_of: str) -> dict[str, int]:
@@ -572,17 +566,15 @@ def create_invoice(repo: Repository, setup: dict[str, Any], *,
 def issue_invoice(repo: Repository, invoice: dict[str, Any],
                   as_of: str = "2026-08-01") -> dict[str, Any]:
     """Issue a draft invoice at ``as_of``, shared actor/clock."""
-    return domain_fees.issue_invoice(
-        repo, int(invoice["id"]), actor=ACTOR, at=AT, as_of=as_of)
+    return _row_call(domain_fees.issue_invoice, repo, invoice, as_of=as_of)
 
 
 def add_invoice_line(repo: Repository, invoice: dict[str, Any], *,
                      description: str, quantity: int,
                      unit_cents: int) -> dict[str, Any]:
     """Add a priced line to an invoice, shared actor/clock."""
-    return domain_fees.add_invoice_line(
-        repo, int(invoice["id"]), description=description,
-        quantity=quantity, unit_cents=unit_cents, actor=ACTOR, at=AT)
+    return _row_call(domain_fees.add_invoice_line, repo, invoice,
+                     description=description, quantity=quantity, unit_cents=unit_cents)
 
 
 def result_confirmation(repo: Repository, result: dict[str, Any],
@@ -609,8 +601,8 @@ def roster_status(repo: Repository, setup: dict[str, Any],
 def release_player(repo: Repository, registration: dict[str, Any],
                    reason: str) -> dict[str, Any]:
     """Release an approved registration, shared actor/clock."""
-    return domain_eligibility.release_player(
-        repo, int(registration["id"]), actor=ACTOR, at=AT, reason=reason)
+    return _row_call(domain_eligibility.release_player, repo, registration,
+                     reason=reason)
 
 
 def eligibility_findings(repo: Repository, player: dict[str, Any],
@@ -627,17 +619,15 @@ def correct_result(repo: Repository, result: dict[str, Any], home_score: int,
                    corrected_on: str = "2026-09-10",
                    reason: str = "referee report amended") -> dict[str, Any]:
     """Correct a result score with the shared actor/clock."""
-    return domain_results.correct_result(
-        repo, int(result["id"]), home_score=home_score,
-        away_score=away_score, corrected_on=corrected_on, actor=ACTOR,
-        at=AT, reason=reason)
+    return _row_call(domain_results.correct_result, repo, result,
+                     home_score=home_score, away_score=away_score,
+                                      corrected_on=corrected_on, reason=reason)
 
 
 def dismiss_case(repo: Repository, case: dict[str, Any],
                  reason: str) -> dict[str, Any]:
     """Dismiss a discipline case for ``reason``, shared actor/clock."""
-    return domain_discipline.dismiss_case(
-        repo, int(case["id"]), actor=ACTOR, at=AT, reason=reason)
+    return _row_call(domain_discipline.dismiss_case, repo, case, reason=reason)
 
 
 def card_totals(repo: Repository, setup: dict[str, Any]) -> list[dict[str, Any]]:
@@ -688,24 +678,21 @@ def officials_plan(repo: Repository, fixture: dict[str, Any],
 def postpone_fixture(repo: Repository, fixture: dict[str, Any],
                      reason: str) -> dict[str, Any]:
     """Postpone a fixture for ``reason``, shared actor/clock."""
-    return domain_scheduling.postpone_fixture(
-        repo, int(fixture["id"]), actor=ACTOR, at=AT, reason=reason)
+    return _row_call(domain_scheduling.postpone_fixture, repo, fixture, reason=reason)
 
 
 def cancel_fixture(repo: Repository, fixture: dict[str, Any],
                    reason: str) -> dict[str, Any]:
     """Cancel a fixture for ``reason``, shared actor/clock."""
-    return domain_scheduling.cancel_fixture(
-        repo, int(fixture["id"]), actor=ACTOR, at=AT, reason=reason)
+    return _row_call(domain_scheduling.cancel_fixture, repo, fixture, reason=reason)
 
 
 def reschedule_fixture(repo: Repository, fixture: dict[str, Any], *,
                        scheduled_on: str, kickoff_at: str = "15:00",
                        **kwargs: Any) -> dict[str, Any]:
     """Reschedule a fixture with the shared actor/clock."""
-    return domain_scheduling.reschedule_fixture(
-        repo, int(fixture["id"]), scheduled_on=scheduled_on,
-        kickoff_at=kickoff_at, actor=ACTOR, at=AT, **kwargs)
+    return _row_call(domain_scheduling.reschedule_fixture, repo, fixture,
+                     scheduled_on=scheduled_on, kickoff_at=kickoff_at, **kwargs)
 
 
 def reschedule_plan(repo: Repository, fixture: dict[str, Any], *,
@@ -727,24 +714,21 @@ def fixture_readiness(repo: Repository, fixture: dict[str, Any],
 def confirm_fixture(repo: Repository, fixture: dict[str, Any],
                     as_of: str = "2026-09-01") -> dict[str, Any]:
     """Confirm a fixture at ``as_of`` with the shared actor/clock."""
-    return domain_matchday.confirm_fixture(
-        repo, int(fixture["id"]), as_of=as_of, actor=ACTOR, at=AT)
+    return _row_call(domain_matchday.confirm_fixture, repo, fixture, as_of=as_of)
 
 
 def respond_assignment(repo: Repository, assignment: dict[str, Any], *,
                        accept: bool = True, on: str = "2026-08-20",
                        **kwargs: Any) -> dict[str, Any]:
     """Respond to an assignment offer, shared actor/clock."""
-    return domain_officials.respond_assignment(
-        repo, int(assignment["id"]), accept=accept, actor=ACTOR, at=AT,
-        on=on, **kwargs)
+    return _row_call(domain_officials.respond_assignment, repo, assignment,
+                     accept=accept, on=on, **kwargs)
 
 
 def complete_assignment(repo: Repository, assignment: dict[str, Any],
                         **kwargs: Any) -> dict[str, Any]:
     """Complete an assignment, shared actor/clock."""
-    return domain_officials.complete_assignment(
-        repo, int(assignment["id"]), actor=ACTOR, at=AT, **kwargs)
+    return _row_call(domain_officials.complete_assignment, repo, assignment, **kwargs)
 
 
 def assignment_conflicts(repo: Repository, fixture: dict[str, Any],
@@ -859,18 +843,16 @@ def record_payment(repo: Repository, amount_cents: int, *,
 def reverse_payment(repo: Repository, payment: dict[str, Any], *,
                     reason: str, as_of: str) -> dict[str, Any]:
     """Reverse a payment with the shared actor/clock."""
-    return domain_payments.reverse_payment(
-        repo, int(payment["id"]), actor=ACTOR, at=AT, reason=reason,
-        as_of=as_of)
+    return _row_call(domain_payments.reverse_payment, repo, payment,
+                     reason=reason, as_of=as_of)
 
 
 def issue_credit_note(repo: Repository, invoice: dict[str, Any], *,
                       amount_cents: int, issued_on: str,
                       reason: str) -> dict[str, Any]:
     """Issue a credit note with the shared actor/clock."""
-    return domain_payments.issue_credit_note(
-        repo, int(invoice["id"]), amount_cents=amount_cents,
-        issued_on=issued_on, reason=reason, actor=ACTOR, at=AT)
+    return _row_call(domain_payments.issue_credit_note, repo, invoice,
+                     amount_cents=amount_cents, issued_on=issued_on, reason=reason)
 
 
 def arrears(repo: Repository, as_of: str) -> list[dict[str, Any]]:
@@ -889,8 +871,7 @@ def team_statement(repo: Repository, setup: dict[str, Any],
 def allocate_payment(repo: Repository, payment: dict[str, Any],
                      as_of: str) -> list[dict[str, Any]]:
     """Allocate a payment's remaining balance at ``as_of``."""
-    return domain_payments.allocate_payment(
-        repo, int(payment["id"]), actor=ACTOR, at=AT, as_of=as_of)
+    return _row_call(domain_payments.allocate_payment, repo, payment, as_of=as_of)
 
 
 def decide_award(repo: Repository, award: dict[str, Any],
@@ -905,8 +886,7 @@ def decide_award(repo: Repository, award: dict[str, Any],
 def shortlist_award(repo: Repository,
                     award: dict[str, Any]) -> dict[str, Any]:
     """Shortlist a nominated award, shared actor/clock."""
-    return domain_workflows.shortlist_award(
-        repo, int(award["id"]), actor=ACTOR, at=AT)
+    return _row_call(domain_workflows.shortlist_award, repo, award)
 
 
 def overdue_tasks(repo: Repository, as_of: str) -> list[dict[str, Any]]:
@@ -917,8 +897,7 @@ def overdue_tasks(repo: Repository, as_of: str) -> list[dict[str, Any]]:
 def complete_task(repo: Repository,
                   task: dict[str, Any]) -> dict[str, Any]:
     """Complete an open task, shared actor/clock."""
-    return domain_workflows.complete_task(
-        repo, int(task["id"]), actor=ACTOR, at=AT)
+    return _row_call(domain_workflows.complete_task, repo, task)
 
 
 def booking_conflicts(repo: Repository, setup: dict[str, Any],
@@ -989,8 +968,7 @@ def make_bracket(repo: Repository, setup: dict[str, Any], *,
 def seed_bracket(repo: Repository, bracket: dict[str, Any],
                  as_of: str = "2026-10-01") -> list[dict[str, Any]]:
     """Seed a bracket from standings at ``as_of``, shared actor/clock."""
-    return domain_playoffs.seed_bracket(
-        repo, int(bracket["id"]), as_of=as_of, actor=ACTOR, at=AT)
+    return _row_call(domain_playoffs.seed_bracket, repo, bracket, as_of=as_of)
 
 
 def bracket_rows(repo: Repository, bracket: dict[str, Any], *,
@@ -1114,9 +1092,8 @@ def champion_award(repo: Repository, bracket: dict[str, Any],
                    awarded_on: str = "2026-10-20",
                    **overrides: Any) -> dict[str, Any]:
     """Record the champion award with the shared actor/clock."""
-    return playoff_awards.record_champion_award(
-        repo, int(bracket["id"]), awarded_on=awarded_on,
-        actor=ACTOR, at=AT, **overrides)
+    return _row_call(playoff_awards.record_champion_award, repo, bracket,
+                     awarded_on=awarded_on, **overrides)
 
 
 def bracket_summary(repo: Repository, bracket: dict[str, Any]) -> dict[str, Any]:
@@ -1139,10 +1116,8 @@ def withdrawal_refund(repo: Repository, invoice: dict[str, Any], *,
                       refund_deadline_on: str = "2027-02-01",
                       **overrides: Any) -> dict[str, Any]:
     """Refund an invoice on withdrawal with shared actor/clock."""
-    return fees_refunds.refund_withdrawal(
-        repo, int(invoice["id"]), withdrawn_on=withdrawn_on,
-        refund_deadline_on=refund_deadline_on, actor=ACTOR, at=AT,
-        **overrides)
+    return _row_call(fees_refunds.refund_withdrawal, repo, invoice,
+                     withdrawn_on=withdrawn_on, refund_deadline_on=refund_deadline_on, **overrides)
 
 
 def tiered_late_fees(repo: Repository, as_of: str) -> list[dict[str, Any]]:
