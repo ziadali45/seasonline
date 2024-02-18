@@ -166,7 +166,7 @@ def test_verb_registry_roles_and_handlers() -> None:
 def test_spec_registry_sanity() -> None:
     entities = all_entities()
     names = {entity.name for entity in entities}
-    assert len(names) == len(entities) == 36
+    assert len(names) == len(entities) == 37
     for entity in entities:
         assert entity.statuses, entity.name
         assert len(set(entity.statuses)) == len(entity.statuses)
