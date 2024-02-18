@@ -80,6 +80,24 @@ def _row_call(func: Any, repo: Repository, row: dict[str, Any],
     return _actor_call(func, repo, int(row["id"]), **kwargs)
 
 
+def _defaults_call(func: Any, repo: Repository, defaults: dict[str, Any],
+                   overrides: dict[str, Any], *args: Any) -> Any:
+    """Call with factory defaults under caller overrides, one merge home.
+
+    The shared actor/clock fill in only when the domain verb declares
+    them, so read-only previews share the same wrapper shape as writes.
+    """
+    import inspect
+
+    merged = {**defaults, **overrides}
+    params = inspect.signature(func).parameters
+    if "actor" in params:
+        merged.setdefault("actor", ACTOR)
+    if "at" in params:
+        merged.setdefault("at", AT)
+    return func(repo, *args, **merged)
+
+
 _counter = 0
 
 
@@ -257,25 +275,24 @@ def league_setup(
 
 def make_fixture(repo: Repository, setup: dict[str, Any], **overrides: Any) -> dict[str, Any]:
     """Alpha v Beta at the setup venue, 2026-09-05 15:00 unless overridden."""
-    args: dict[str, Any] = {
+    return _defaults_call(domain_scheduling.schedule_fixture, repo, {
         "division_id": int(setup["division"]["id"]),
         "home_team_id": int(setup["teams"][0]["id"]),
         "away_team_id": int(setup["teams"][1]["id"]),
         "round_number": 1, "scheduled_on": "2026-09-05", "kickoff_at": "15:00",
-        "actor": ACTOR, "at": AT,
         "venue_id": int(setup["venue"]["id"]), "pitch": 1,
     }
-    return domain_scheduling.schedule_fixture(repo, **{**args, **overrides})
+                       , overrides)
 
 
 def round_robin(repo: Repository, setup: dict[str, Any],
                 **overrides: Any) -> list[dict[str, Any]]:
     """Generate the setup division calendar at its venue, 2026-09-05 15:00."""
-    args: dict[str, Any] = {
+    return _defaults_call(domain_calendar.generate_round_robin, repo, {
         "division_id": int(setup["division"]["id"]),
         "first_round_on": "2026-09-05", "kickoff_at": "15:00",
-        "actor": ACTOR, "at": AT, "venue_id": int(setup["venue"]["id"])}
-    return domain_calendar.generate_round_robin(repo, **{**args, **overrides})
+        "venue_id": int(setup["venue"]["id"])}
+                       , overrides)
 
 
 def calendar_preview(repo: Repository, setup: dict[str, Any]) -> dict[str, Any]:
@@ -288,10 +305,10 @@ def calendar_preview(repo: Repository, setup: dict[str, Any]) -> dict[str, Any]:
 def assign_official(repo: Repository, fixture: dict[str, Any],
                     official: dict[str, Any], **overrides: Any) -> dict[str, Any]:
     """Assign an official as referee with the shared actor/clock."""
-    args: dict[str, Any] = {
+    return _defaults_call(domain_officials.assign_official, repo, {
         "fixture_id": int(fixture["id"]), "official_id": int(official["id"]),
-        "assignment_role": "referee", "actor": ACTOR, "at": AT}
-    return domain_officials.assign_official(repo, **{**args, **overrides})
+        "assignment_role": "referee", }
+                       , overrides)
 
 
 def record_result(repo: Repository, fixture: dict[str, Any], home_score: int,
@@ -360,12 +377,12 @@ def fixture_conflicts(repo: Repository, setup: dict[str, Any],
     15:00) so a test names only the dimension it is probing -- pitch,
     kickoff, rest hours -- instead of re-spelling the whole proposal.
     """
-    args: dict[str, Any] = {
+    return _defaults_call(domain_scheduling.fixture_conflicts, repo, {
         "division_id": int(setup["division"]["id"]),
         "home_team_id": _row_id(home), "away_team_id": _row_id(away),
         "venue_id": int(setup["venue"]["id"]), "pitch": 1,
         "scheduled_on": "2026-09-05", "kickoff_at": "15:00"}
-    return domain_scheduling.fixture_conflicts(repo, **{**args, **overrides})
+                       , overrides)
 
 
 def submit_sheet(repo: Repository, fixture: dict[str, Any],
@@ -410,11 +427,11 @@ def return_kit(repo: Repository, item: dict[str, Any], quantity: int,
 def request_booking(repo: Repository, setup: dict[str, Any],
                     **overrides: Any) -> dict[str, Any]:
     """Request the setup venue pitch 1, 2026-09-06 10:00-12:00."""
-    args: dict[str, Any] = {
+    return _defaults_call(domain_bookings.request_booking, repo, {
         "venue_id": int(setup["venue"]["id"]), "booked_on": "2026-09-06",
-        "starts_at": "10:00", "ends_at": "12:00", "actor": ACTOR, "at": AT,
+        "starts_at": "10:00", "ends_at": "12:00",
         "pitch": 1, "purpose": "training"}
-    return domain_bookings.request_booking(repo, **{**args, **overrides})
+                       , overrides)
 
 
 def confirm_booking(repo: Repository,
@@ -469,11 +486,11 @@ def request_transfer(repo: Repository, player: dict[str, Any],
                      to_team: dict[str, Any],
                      **overrides: Any) -> dict[str, Any]:
     """Request a transfer dated 2026-10-01 unless overridden."""
-    args: dict[str, Any] = {"player_id": int(player["id"]),
+    return _defaults_call(domain_operations.request_transfer, repo, {"player_id": int(player["id"]),
                             "to_team_id": int(to_team["id"]),
                             "requested_on": "2026-10-01",
-                            "actor": ACTOR, "at": AT}
-    return domain_operations.request_transfer(repo, **{**args, **overrides})
+                            }
+                       , overrides)
 
 
 def decide_transfer(repo: Repository, transfer: dict[str, Any], *,
@@ -529,11 +546,11 @@ def record_clearance(repo: Repository, player: int | dict[str, Any],
                      **overrides: Any) -> dict[str, Any]:
     """Record a one-year clearance from 2026-08-01 unless overridden."""
     player_id = player if isinstance(player, int) else int(player["id"])
-    args: dict[str, Any] = {"player_id": player_id,
+    return _defaults_call(domain_compliance.record_clearance, repo, {"player_id": player_id,
                             "cleared_on": "2026-08-01",
                             "expires_on": "2027-08-01",
-                            "actor": ACTOR, "at": AT}
-    return domain_compliance.record_clearance(repo, **{**args, **overrides})
+                            }
+                       , overrides)
 
 
 def revoke_clearance(repo: Repository, clearance: dict[str, Any],
@@ -903,10 +920,11 @@ def complete_task(repo: Repository,
 def booking_conflicts(repo: Repository, setup: dict[str, Any],
                       **overrides: Any) -> list[str]:
     """Booking conflicts for the setup venue, 2026-09-05 16:30-18:00."""
-    args: dict[str, Any] = {"venue_id": int(setup["venue"]["id"]),
+    return _defaults_call(domain_bookings.booking_conflicts, repo,
+                          {"venue_id": int(setup["venue"]["id"]),
                             "pitch": 1, "booked_on": "2026-09-05",
                             "starts_at": "16:30", "ends_at": "18:00"}
-    return domain_bookings.booking_conflicts(repo, **{**args, **overrides})
+                       , overrides)
 
 
 def players_without_clearance(repo: Repository, setup: dict[str, Any],
@@ -1053,11 +1071,11 @@ def issued_invoice(repo: Repository, setup: dict[str, Any], amount: int,
 def team_payment(repo: Repository, setup: dict[str, Any], amount: int,
                  **overrides: Any) -> dict[str, Any]:
     """Record an Alpha payment on 2026-08-10, shared actor/clock."""
-    args: dict[str, Any] = {"received_on": "2026-08-10",
+    return _defaults_call(domain_payments.record_payment, repo, {"received_on": "2026-08-10",
                             "amount_cents": amount,
                             "team_id": int(setup["teams"][0]["id"]),
-                            "actor": ACTOR, "at": AT}
-    return domain_payments.record_payment(repo, **{**args, **overrides})
+                            }
+                       , overrides)
 
 
 def late_fees(repo: Repository, as_of: str) -> list[dict[str, Any]]:

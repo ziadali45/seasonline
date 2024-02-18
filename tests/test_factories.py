@@ -94,3 +94,58 @@ def test_result_wrapper_records_exact_score(repo, setup, fixture) -> None:
     assert stored["status"] == "played"
     assert stored["home_score"] == 3
     assert stored["away_score"] == 1
+
+
+def test_defaults_wrappers_apply_setup_defaults(repo, setup, fixture) -> None:
+    from tests.factories import assign_official, fixture_conflicts, make_official
+
+    assert fixture["scheduled_on"] == "2026-09-05"
+    assert fixture["kickoff_at"] == "15:00"
+    assert (fixture["pitch"], fixture["round_number"]) == (1, 1)
+    conflicts = fixture_conflicts(repo, setup, setup["teams"][0],
+                                  setup["teams"][1],
+                                  scheduled_on="2026-09-12")
+    assert conflicts == []
+    official = make_official(repo, "Defaults Ref")
+    assignment = assign_official(repo, fixture, official)
+    assert (assignment["assignment_role"], assignment["status"]) == (
+        "referee", "offered")
+
+
+def test_defaults_wrappers_honour_overrides(repo, setup) -> None:
+    from tests.factories import make_fixture, request_booking
+
+    moved = make_fixture(repo, setup, scheduled_on="2026-09-19",
+                         kickoff_at="18:30", pitch=2, round_number=7)
+    assert (moved["scheduled_on"], moved["kickoff_at"]) == (
+        "2026-09-19", "18:30")
+    assert (moved["pitch"], moved["round_number"]) == (2, 7)
+    booking = request_booking(repo, setup, purpose="cup final",
+                              booked_on="2026-09-20")
+    assert (booking["purpose"], booking["booked_on"]) == (
+        "cup final", "2026-09-20")
+    assert (booking["starts_at"], booking["ends_at"]) == ("10:00", "12:00")
+
+
+def test_defaults_payment_wrapper_allocates(repo, setup) -> None:
+    from tests.factories import issued_invoice, team_payment
+
+    invoice = issued_invoice(repo, setup, 80_00, "2026-08-31")
+    outcome = team_payment(repo, setup, 80_00)
+    payment = outcome["payment"]
+    assert payment["received_on"] == "2026-08-10"
+    assert (payment["status"], payment["amount_cents"]) == ("allocated", 80_00)
+    assert [row["amount_cents"] for row in outcome["allocations"]] == [80_00]
+    settled = repo.get("invoice", int(invoice["id"]))
+    assert (settled["status"], settled["balance_cents"]) == ("paid", 0)
+
+
+def test_defaults_clearance_wrapper_dates(repo, setup, alpha) -> None:
+    from tests.factories import clearance_on, make_player, record_clearance
+
+    player = make_player(repo, "Clearance Probe")
+    clearance = record_clearance(repo, player)  # one-year default
+    assert (clearance["cleared_on"], clearance["expires_on"]) == (
+        "2026-08-01", "2027-08-01")
+    assert clearance_on(repo, player, "2026-09-05")["id"] == clearance["id"]
+    assert clearance_on(repo, player, "2027-08-02") is None
