@@ -61,6 +61,19 @@ MIGRATIONS: tuple[tuple[int, str, str], ...] = (
      '"captain_player_id" INTEGER REFERENCES "players"(id), '
      '"starters" TEXT NOT NULL, "substitutes" TEXT, "notes" TEXT, '
      'UNIQUE ("fixture_id", "team_id"))'),
+    (7, "honours ceremony table",
+     'CREATE TABLE IF NOT EXISTS "honours_ceremonies" ('
+     '"id" INTEGER PRIMARY KEY AUTOINCREMENT, '
+     '"status" TEXT NOT NULL, "created_at" TEXT NOT NULL, '
+     '"updated_at" TEXT NOT NULL, '
+     '"season_id" INTEGER NOT NULL REFERENCES "seasons"(id), '
+     '"bracket_id" INTEGER NOT NULL REFERENCES "playoff_brackets"(id), '
+     '"held_on" TEXT NOT NULL, '
+     '"venue_id" INTEGER REFERENCES "venues"(id), '
+     '"champion_team_id" INTEGER REFERENCES "teams"(id), '
+     '"runner_up_team_id" INTEGER REFERENCES "teams"(id), '
+     '"third_place_team_id" INTEGER REFERENCES "teams"(id), '
+     '"notes" TEXT, UNIQUE ("bracket_id"))'),
 )
 
 GENESIS_HASH = "0" * 64

@@ -34,16 +34,15 @@ def test_team_sheet_generic_verbs_exist_once() -> None:
         "team-sheet add", "team-sheet list", "team-sheet lock",
         "team-sheet show", "team-sheet submit", "team-sheet transition",
         "team-sheet update", "team-sheet withdraw"]
-    assert len(names) == len(set(names)) == 340
+    assert len(names) == len(set(names)) == 345
 
 
 def test_migration_six_creates_team_sheets_on_old_database(
         tmp_path: Path) -> None:
-    assert MIGRATIONS[-1][0] == 6
-    assert MIGRATIONS[-1][1] == "team sheet table"
+    assert MIGRATIONS[5][:2] == (6, "team sheet table")
     path = tmp_path / "pre-sheet.db"
     with Store.open(path) as store:
-        assert store.schema_version() == 6
+        assert store.schema_version() == MIGRATIONS[-1][0]
         tables = {str(row["name"]) for row in store.query(
             "SELECT name FROM sqlite_master WHERE type = 'table'")}
         assert "team_sheets" in tables
