@@ -31,6 +31,7 @@ from seasonline import (
     fees_plans,
     fees_refunds,
     playoff_awards,
+    playoff_ceremony,
     playoff_summary,
     playoff_ties,
 )
@@ -1112,6 +1113,20 @@ def champion_award(repo: Repository, bracket: dict[str, Any],
     """Record the champion award with the shared actor/clock."""
     return _row_call(playoff_awards.record_champion_award, repo, bracket,
                      awarded_on=awarded_on, **overrides)
+
+
+def ceremony_record(repo: Repository, bracket: dict[str, Any],
+                    held_on: str = "2026-10-20", **overrides: Any) -> dict[str, Any]:
+    """Record the honours ceremony with the shared actor/clock."""
+    return _row_call(playoff_ceremony.record_ceremony, repo, bracket,
+                     held_on=held_on, **overrides)
+
+
+def completion_view(repo: Repository, bracket: dict[str, Any],
+                    as_of: str = "2026-10-20") -> dict[str, Any]:
+    """Bracket completion picture at ``as_of``."""
+    return playoff_ceremony.bracket_completion(
+        repo, int(bracket["id"]), as_of=as_of)
 
 
 def bracket_summary(repo: Repository, bracket: dict[str, Any]) -> dict[str, Any]:

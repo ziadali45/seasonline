@@ -75,3 +75,53 @@ def test_ceremony_transition_is_domain_managed(repo: Repository, setup: dict) ->
     with refused("domain_managed_transition", message="honours-ceremony"):
         repo.transition("honours-ceremony", int(ceremony["id"]), "held",
                         actor=ACTOR, at=AT)
+
+
+def test_ceremony_allocates_trophy_awards(repo: Repository) -> None:
+    from tests.factories import (
+        advance_season,
+        bracket_rows,
+        ceremony_record,
+        complete_playoff,
+        completion_view,
+        slot_winner,
+    )
+
+    setup, bracket = complete_playoff(repo, name="Ceremony Cup", third_place=True)
+    ceremony_bronze = bracket_rows(repo, bracket, round_name="third-place")[0]
+    assert slot_winner(repo, ceremony_bronze, setup["teams"][2])["third_place_team_id"] \
+        == setup["teams"][2]["id"]  # Gamma takes third
+    early = completion_view(repo, bracket)
+    assert early["ready"] is False
+    assert "season_phase:play" in early["blockers"]
+    with refused("honours_blocked", message="season_phase"):
+        ceremony_record(repo, bracket, held_on="2026-10-14")
+    advance_season(repo, setup, "2026-10-15")
+    ready = completion_view(repo, bracket, as_of="2026-10-20")
+    assert (ready["ready"], ready["blockers"]) == (True, [])
+    assert [(p["place"], p["team"]) for p in ready["placements"]] == [
+        (1, "Alpha"), (2, "Beta"), (3, "Gamma")]
+    outcome = ceremony_record(repo, bracket, notes="Clubhouse")
+    ceremony = outcome["ceremony"]
+    assert (ceremony["status"], ceremony["notes"]) == ("held", "Clubhouse")
+    assert ceremony["champion_team_id"] == setup["teams"][0]["id"]
+    assert ceremony["runner_up_team_id"] == setup["teams"][1]["id"]
+    assert ceremony["third_place_team_id"] == setup["teams"][2]["id"]
+    assert [award["name"] for award in outcome["awards"]] == [
+        "Ceremony Cup Champions", "Ceremony Cup Runners-up",
+        "Ceremony Cup Third place"]
+    assert [award["status"] for award in outcome["awards"]] == ["awarded"] * 3
+    with refused("ceremony_exists"):
+        ceremony_record(repo, bracket, held_on="2026-10-21")
+
+
+def test_ceremony_refuses_open_bracket(repo: Repository) -> None:
+    from tests.factories import advance_season, ceremony_record, completion_view, seeded_playoff
+
+    setup, bracket, _semis = seeded_playoff(repo, name="Open Ceremony")
+    advance_season(repo, setup, "2026-10-15")
+    view = completion_view(repo, bracket)
+    assert view["ready"] is False
+    assert "bracket_not_complete:seeded" in view["blockers"]
+    with refused("honours_blocked", message="final_not_decided"):
+        ceremony_record(repo, bracket)

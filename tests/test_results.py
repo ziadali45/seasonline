@@ -1,8 +1,9 @@
 
-from seasonline.errors import InputError
+from seasonline.errors import RefusalError
 from seasonline.repository import Repository
 from tests.factories import (
     abandon_fixture,
+    assert_refusals,
     dispute_result,
     forfeit_fixture,
     make_fixture,
@@ -32,12 +33,12 @@ def test_record_result_updates_fixture_and_table(repo: Repository, setup: dict,
 
 
 def test_result_refusals(repo: Repository, setup: dict, fixture: dict) -> None:
-    with refused("score_negative", InputError):
-        record_result(repo, fixture, -1, 0)
-    with refused("half_score", InputError):
-        record_result(repo, fixture, 1, 0, home_half_score=2)
-    with refused("result_before_fixture"):
-        record_result(repo, fixture, 1, 0, recorded_on="2026-09-04")
+    assert_refusals([("score_negative",
+                      lambda: record_result(repo, fixture, -1, 0)),
+        ("half_score",
+         lambda: record_result(repo, fixture, 1, 0, home_half_score=2))])
+    assert_refusals([("result_before_fixture", lambda: record_result(
+        repo, fixture, 1, 0, recorded_on="2026-09-04"))], RefusalError)
     record_result(repo, fixture, 1, 0)
     with refused("fixture_not_playable"):
         record_result(repo, fixture, 2, 0)
