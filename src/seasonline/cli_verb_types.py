@@ -8,11 +8,10 @@ one edit, not a sweep through near-identical rows.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from typing import NamedTuple
 
 
-@dataclass(frozen=True)
-class Arg:
+class Arg(NamedTuple):
     name: str
     kind: str = "text"  # text | int | cents | date | time | bool
     required: bool = False
@@ -20,8 +19,7 @@ class Arg:
     help: str = ""
 
 
-@dataclass(frozen=True)
-class Verb:
+class Verb(NamedTuple):
     name: str  # space-separated leaf, e.g. "fixture schedule"
     summary: str
     role: str = "operator"

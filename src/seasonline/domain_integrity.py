@@ -8,7 +8,7 @@ silently -- repair is an operator decision with an audit trail.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from typing import NamedTuple
 
 from seasonline.repository import Repository
 from seasonline.sql_shapes import (
@@ -19,8 +19,7 @@ from seasonline.sql_shapes import (
 )
 
 
-@dataclass(frozen=True)
-class Check:
+class Check(NamedTuple):
     name: str
     description: str
     sql: str

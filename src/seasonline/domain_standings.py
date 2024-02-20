@@ -11,6 +11,7 @@ stable deterministic order.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import NamedTuple
 
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
@@ -56,11 +57,14 @@ class TeamLine:
             "zone": zone,}
 
 
-@dataclass(frozen=True)
-class Scoring:
+class Scoring(NamedTuple):
     win: int = 3
     draw: int = 1
     loss: int = 0
+
+
+DEFAULT_SCORING = Scoring()
+
 
 def scoring_of(season: Row) -> Scoring:
     """Season scoring rules as the value object ``compute_table`` consumes."""
@@ -118,7 +122,7 @@ def compute_table(
     teams: list[tuple[int, str]],
     results: list[tuple[int, int, int, int]],
     *,
-    scoring: Scoring = Scoring(),
+    scoring: Scoring = DEFAULT_SCORING,
     deductions: dict[int, int] | None = None,
     disciplinary: dict[int, int] | None = None, ) -> list[TeamLine]:
     """Build the ordered table.

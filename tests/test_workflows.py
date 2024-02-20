@@ -1,8 +1,9 @@
-from seasonline.errors import InputError
+from seasonline.errors import InputError, RefusalError
 from seasonline.repository import Repository
 from tests.factories import (
     ACTOR,
     AT,
+    assert_refusals,
     complete_task,
     decide_award,
     issue_kit,
@@ -95,15 +96,11 @@ def test_team_award_and_withdrawn_paths(repo: Repository, setup: dict) -> None:
 
 def test_kit_damaged_and_retired_refusals(repo: Repository, setup: dict) -> None:
     item = _kit(repo, setup, "Balls", "balls", 5)
-    with refused("kit_quantity", InputError):
-        return_kit(repo, item, 3, damaged=4)
-    with refused("kit_quantity", InputError):
-        issue_kit(repo, item, 0)
+    assert_refusals([("kit_quantity", lambda: return_kit(repo, item, 3, damaged=4)),
+        ("kit_quantity", lambda: issue_kit(repo, item, 0))])
     repo.domain_transition("kit-item", int(item["id"]), "retired", ACTOR, AT)
-    with refused("kit_not_issuable"):
-        issue_kit(repo, item, 1)
-    with refused("kit_retired"):
-        return_kit(repo, item, 1)
+    assert_refusals([("kit_not_issuable", lambda: issue_kit(repo, item, 1)),
+        ("kit_retired", lambda: return_kit(repo, item, 1))], RefusalError)
 
 
 def test_task_complete_twice_refused(repo: Repository) -> None:

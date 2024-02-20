@@ -13,7 +13,7 @@ listed in ``UNRECONCILED`` so the exclusion is explicit, not forgotten.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from typing import NamedTuple
 
 from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, FIXTURE_LIVE_RESULT_JOIN
@@ -29,8 +29,7 @@ UNRECONCILED = (
 )
 
 
-@dataclass(frozen=True)
-class DerivedRule:
+class DerivedRule(NamedTuple):
     entity: str
     table: str
     field: str
