@@ -119,9 +119,44 @@ def test_ceremony_refuses_open_bracket(repo: Repository) -> None:
     from tests.factories import advance_season, ceremony_record, completion_view, seeded_playoff
 
     setup, bracket, _semis = seeded_playoff(repo, name="Open Ceremony")
-    advance_season(repo, setup, "2026-10-15")
+    advance_season(repo, setup, "2026-10-17")
     view = completion_view(repo, bracket)
     assert view["ready"] is False
     assert "bracket_not_complete:seeded" in view["blockers"]
     with refused("honours_blocked", message="final_not_decided"):
         ceremony_record(repo, bracket)
+
+
+def test_season_honours_roll_names_podium_and_pending(repo: Repository) -> None:
+    from tests.factories import (
+        advance_season,
+        bracket_rows,
+        ceremony_record,
+        complete_playoff,
+        honours_roll,
+        make_bracket,
+        seed_bracket,
+        slot_winner,
+    )
+
+    setup, bracket = complete_playoff(repo, name="Roll Cup", third_place=True)
+    bronze_slot = bracket_rows(repo, bracket, round_name="third-place")[0]
+    assert slot_winner(repo, bronze_slot, setup["teams"][3])["slot"]["status"] == "decided"
+    advance_season(repo, setup, "2026-10-16")
+    ceremony_record(repo, bracket, held_on="2026-10-20")
+    pending_cup = make_bracket(repo, setup, name="Pending Cup")
+    pending_semis = seed_bracket(repo, pending_cup)
+    slot_winner(repo, pending_semis[0], setup["teams"][0])
+    pending_final = slot_winner(repo, pending_semis[1], setup["teams"][1])
+    slot_winner(repo, pending_final["advanced_to"], setup["teams"][1])
+    roll = honours_roll(repo, setup)
+    assert [(row["place"], row["team"], row["trophy"]) for row in roll["rows"]] == [
+        (1, "Alpha", "Roll Cup Champions"),
+        (2, "Beta", "Roll Cup Runners-up"),
+        (3, "Delta", "Roll Cup Third place")]
+    assert (roll["ceremonies_held"], roll["awards_allocated"]) == (1, 3)
+    assert ([row["bracket"] for row in roll["pending_brackets"]],
+            roll["complete"]) == (["Pending Cup"], False)
+    assert {row["division"] for row in roll["rows"]} == {setup["division"]["name"]}
+    before = honours_roll(repo, setup, as_of="2026-10-19")
+    assert (before["rows"], before["complete"]) == ([], False)
