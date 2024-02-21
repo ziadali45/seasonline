@@ -1129,6 +1129,13 @@ def completion_view(repo: Repository, bracket: dict[str, Any],
         repo, int(bracket["id"]), as_of=as_of)
 
 
+def honours_roll(repo: Repository, setup: dict[str, Any],
+                 as_of: str = "2026-10-31") -> dict[str, Any]:
+    """Season honours roll for the setup season at ``as_of``."""
+    return playoff_ceremony.season_honours_roll(
+        repo, int(setup["season"]["id"]), as_of=as_of)
+
+
 def bracket_summary(repo: Repository, bracket: dict[str, Any]) -> dict[str, Any]:
     """Summary view for a bracket row."""
     return playoff_summary.bracket_summary(repo, int(bracket["id"]))

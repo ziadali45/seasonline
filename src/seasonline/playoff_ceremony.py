@@ -109,3 +109,51 @@ def record_ceremony(repo: Repository, bracket_id: int, *, held_on: str,
     return {"ceremony": ceremony, "awards": awards,
             "placements": placements, "bracket_id": bracket_id,
             "season_id": season_id, "held_on": held_on}
+
+
+_PLACE_COLUMNS = ((1, "champion_team_id", "Champions"),
+                  (2, "runner_up_team_id", "Runners-up"),
+                  (3, "third_place_team_id", "Third place"))
+
+
+def season_honours_roll(repo: Repository, season_id: int, *, as_of: str
+                        ) -> dict[str, object]:  # honours roll read
+    """Season honours roll: every podium place, trophy and ceremony.
+
+    One set-based read per podium column (never a query per ceremony),
+    plus the complete brackets still awaiting a ceremony so the roll
+    names what is missing instead of silently omitting it.
+    """
+    parse_date(as_of, field="as_of")  # roll is read at an explicit day
+    season = repo.get("season", season_id)
+    rows: list[dict[str, object]] = list(())
+    for place, column, suffix in _PLACE_COLUMNS:
+        found = repo.store.query(
+            "SELECT c.bracket_id, b.name AS bracket, d.name AS division,"
+            f" c.held_on, c.status AS ceremony_status, t.name AS team,"
+            " a.id AS award_id, a.status AS award_status"
+            " FROM honours_ceremonies c"
+            " JOIN playoff_brackets b ON b.id = c.bracket_id"
+            " JOIN divisions d ON d.id = b.division_id"
+            f" JOIN teams t ON t.id = c.{column}"
+            " LEFT JOIN awards a ON a.season_id = c.season_id"
+            " AND a.name = b.name || ? AND a.team_id = t.id"
+            " WHERE c.season_id = ? AND c.held_on <= ?",
+            (f" {suffix}", season_id, as_of))
+        rows.extend({"place": place, "trophy": f"{row['bracket']} {suffix}",
+                     **row} for row in found)
+    rows.sort(key=lambda item: (str(item["bracket"]), int(str(item["place"]))))
+    pending = repo.store.query(
+        "SELECT b.id AS bracket_id, b.name AS bracket, b.status"
+        " FROM playoff_brackets b JOIN divisions d ON d.id = b.division_id"
+        " LEFT JOIN honours_ceremonies c ON c.bracket_id = b.id"
+        " WHERE d.season_id = ? AND b.status = 'complete' AND c.id IS NULL"
+        " ORDER BY b.name", (season_id,))
+    held = {int(str(row["bracket_id"])) for row in rows
+            if row["ceremony_status"] == "held"}
+    return {"season_id": season_id, "season": season["name"], "as_of": as_of,
+            "rows": rows, "pending_brackets": pending,
+            "ceremonies_held": len(held),
+            "awards_allocated": sum(1 for row in rows
+                                    if row["award_status"] == "awarded"),
+            "complete": not pending and bool(rows)}
