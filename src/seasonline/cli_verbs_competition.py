@@ -13,6 +13,7 @@ from seasonline.cli_verb_types import (
     ASSIGNMENT_ON,
     ASSIGNMENT_ONLY,
     BRACKET_AS_OF,
+    BRACKET_HELD,
     BRACKET_ONLY,
     CASE_ONLY,
     CASE_REASON,
@@ -76,6 +77,8 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
          args=(*SEASON_AS_OF, A("target"), A("reason"))),
     D("season timeline", "Audited phase history of a season", args=SEASON_ONLY),
     D("season fees", "Season fees closeout blockers", args=SEASON_AS_OF),
+    D("season honours-roll", "Season podium, trophies and pending ceremonies",
+         args=SEASON_AS_OF),  # honours roll read
     S("season archive", "Archive a season when guards pass",
          args=(*SEASON_AS_OF, A("reason"))),
     S("division round-robin", "Generate a round-robin calendar",
@@ -247,6 +250,8 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
                A("name", default="Champions"), A("citation"))),
     D("bracket show", "Show bracket slots round by round", args=BRACKET_ONLY),
     D("bracket summary", "Summarize bracket progression", args=BRACKET_ONLY),
+    S("bracket honours", "Hold the honours ceremony, allocate trophy awards",
+         args=BRACKET_HELD),  # ceremony write
     D("bracket aggregate", "Decide a one- or two-leg tie by the ladder",
          args=(req("team_a"), req("team_b"), req("first_leg_a_goals", "int"),
                req("first_leg_b_goals", "int"),
