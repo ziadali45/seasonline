@@ -39,7 +39,7 @@ def test_ceremony_generic_verbs_exist_once() -> None:
         "honours-ceremony add", "honours-ceremony list",
         "honours-ceremony show", "honours-ceremony transition",
         "honours-ceremony update"]
-    assert len(verb_names) == len(set(verb_names)) == 345
+    assert len(verb_names) == len(set(verb_names)) == 347
 
 
 def test_migration_seven_creates_ceremonies_table(tmp_path: Path) -> None:
@@ -160,3 +160,26 @@ def test_season_honours_roll_names_podium_and_pending(repo: Repository) -> None:
     assert {row["division"] for row in roll["rows"]} == {setup["division"]["name"]}
     before = honours_roll(repo, setup, as_of="2026-10-19")
     assert (before["rows"], before["complete"]) == ([], False)
+
+
+def test_honours_verbs_through_cli(repo: Repository, db_path, capsys) -> None:
+    from tests.factories import advance_season, cli_fails, cli_json, complete_playoff
+
+    setup, bracket = complete_playoff(repo, name="Cli Cup")
+    advance_season(repo, setup, "2026-10-18")
+    db = str(db_path)
+    honours_args = ("bracket", "honours", "--bracket-id", str(bracket["id"]),
+                    "--held-on", "2026-10-20")
+    refused_err = cli_fails(capsys, db, 1, *honours_args, role="operator")
+    assert "role_forbidden" in refused_err
+    outcome = cli_json(capsys, db, *honours_args, "--notes", "Cli hall")
+    assert outcome["ceremony"]["status"] == "held"
+    assert [a["name"] for a in outcome["awards"]] == [
+        "Cli Cup Champions", "Cli Cup Runners-up"]
+    roll = cli_json(capsys, db, "season", "honours-roll",
+                    "--season-id", str(setup["season"]["id"]),
+                    "--as-of", "2026-10-31")
+    assert [(row["place"], row["team"]) for row in roll["rows"]] == [
+        (1, "Alpha"), (2, "Beta")]
+    assert (roll["ceremonies_held"], roll["awards_allocated"],
+            roll["complete"]) == (1, 2, True)
