@@ -39,13 +39,13 @@ def test_ceremony_generic_verbs_exist_once() -> None:
         "honours-ceremony add", "honours-ceremony list",
         "honours-ceremony show", "honours-ceremony transition",
         "honours-ceremony update"]
-    assert len(verb_names) == len(set(verb_names)) == 347
+    assert len(verb_names) == len(set(verb_names)) == 352
 
 
 def test_migration_seven_creates_ceremonies_table(tmp_path: Path) -> None:
-    assert MIGRATIONS[-1][:2] == (7, "honours ceremony table")
+    assert MIGRATIONS[6][:2] == (7, "honours ceremony table")
     with Store.open(tmp_path / "ceremony.db") as ceremony_store:
-        assert ceremony_store.schema_version() == 7
+        assert ceremony_store.schema_version() == MIGRATIONS[-1][0]
         pragma = ceremony_store.query("PRAGMA table_info(honours_ceremonies)")
     assert [str(row["name"]) for row in pragma] == [
         "id", "status", "created_at", "updated_at", "season_id",
