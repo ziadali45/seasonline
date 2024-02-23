@@ -74,8 +74,7 @@ def test_days_between_signed() -> None:
 
 @pytest.mark.parametrize(("minutes", "expected"), [
     (0, "00:00"), (65, "01:05"), (900, "15:00"), (1439, "23:59"),
-    (1440, "24:00"),
-])
+    (1440, "24:00"),])
 def test_time_of_formats_minutes(minutes: int, expected: str) -> None:
     assert time_of(minutes) == expected
 

@@ -69,8 +69,7 @@ def test_player_summary_events_clearance_and_registration(repo: Repository, demo
 
 
 def test_analytics_refuse_unknown_ids(repo: Repository, demo: dict) -> None:
-    assert_refusals([
-        ("not_found", lambda: team_season_summary(repo, 999, season_id=1)),
+    assert_refusals([("not_found", lambda: team_season_summary(repo, 999, season_id=1)),
         ("not_found", lambda: team_season_summary(repo, 1, season_id=999)),
         ("not_found", lambda: player_season_summary(
             repo, 999, season_id=1, as_of="2026-09-06"))], RefusalError)

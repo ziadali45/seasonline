@@ -73,8 +73,7 @@ def test_age_band_playing_up_and_unbanded(repo: Repository, setup: dict,
     ("2026-10-03", "grace", 12500, 0, 3),
     ("2026-10-07", "grace", 15000, 0, 7),
     ("2026-10-08", "grace", 20000, 0, 8),
-    ("2026-10-15", "closed", None, 0, 15),
-])
+    ("2026-10-15", "closed", None, 0, 15),])
 def test_registration_window_phases_and_fees(repo: Repository, setup: dict,
                                              on: str, phase: str,
                                              fee: int | None, until_open: int,
