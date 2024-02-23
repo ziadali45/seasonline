@@ -76,3 +76,16 @@ declare("sponsor", (
     statuses=("prospect", "active", "expired", "archived"),
     unique=(("name",),), domain_managed=False
 )
+
+declare("write-off-request", (
+        ref("invoice_id", "invoice", required=True),
+        req("amount_cents", "cents", minimum=1), req("reason"),
+        req("requested_by"), req("requested_on", "date"),
+        F("decided_by"), F("decided_on", "date"), F("decision_notes"),
+        ref("credit_note_id", "credit-note"),
+    ),
+    statuses=("requested", "approved", "rejected", "applied"),
+    transitions={"requested": ("approved", "rejected"),
+                 "approved": ("applied",), "rejected": (), "applied": ()},
+    label_field="reason",
+)
