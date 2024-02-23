@@ -85,8 +85,7 @@ def test_audit_segment_and_integrity_proof_handlers_pass_clean(
 
 @pytest.mark.parametrize(("key", "args", "code"), [
     ("audit_segment", {"from_id": 9001, "to_id": 9003},
-     "audit_segment_broken"),
-])
+     "audit_segment_broken"),])
 def test_guarded_handlers_refuse_negative_verdicts(
         repo: Repository, demo: dict, key: str, args: dict,
         code: str) -> None:

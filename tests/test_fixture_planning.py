@@ -56,8 +56,7 @@ def test_odd_team_count_mirrors_with_byes() -> None:
 
 
 def test_calendar_input_refusals() -> None:
-    assert_refusals([
-        ("calendar_gap", lambda: plan.mirrored_calendar(
+    assert_refusals([("calendar_gap", lambda: plan.mirrored_calendar(
             TEAMS, VENUES, first_round_on=date(2026, 9, 5), kickoff_minutes=900,
             round_gap_days=0)),
         ("calendar_kickoff", lambda: plan.mirrored_calendar(
@@ -65,8 +64,7 @@ def test_calendar_input_refusals() -> None:
         ("calendar_venue_team", lambda: plan.mirrored_calendar(
             TEAMS, {99: 101}, first_round_on=date(2026, 9, 5), kickoff_minutes=900)),
         ("round_robin_teams", lambda: plan.mirrored_calendar(
-            (11,), {}, first_round_on=date(2026, 9, 5), kickoff_minutes=900)),
-    ], InputError)
+            (11,), {}, first_round_on=date(2026, 9, 5), kickoff_minutes=900)),], InputError)
 
 
 @pytest.mark.parametrize("broken", ["leg", "swap", "date"])
@@ -96,8 +94,7 @@ BLACKOUTS = (rules.Blackout(101, date(2026, 9, 5), reason="reseeding"),
     (102, date(2026, 9, 5), 1080, ()),
     (101, date(2026, 9, 6), 900, ()),
     (103, date(2026, 9, 5), 900, ()),
-    (None, date(2026, 9, 5), 900, ()),
-])
+    (None, date(2026, 9, 5), 900, ()),])
 def test_blackout_blockers_table(venue: int | None, day: date, kickoff: int,
                                  expected: tuple[str, ...]) -> None:
     assert rules.blackout_blockers(venue, day, kickoff, 120, BLACKOUTS) == expected
@@ -124,20 +121,17 @@ def test_rest_hours_and_double_header_rules() -> None:
 
 
 def test_blackout_and_rest_input_refusals() -> None:
-    assert_refusals([
-        ("blackout_window", lambda: rules.Blackout(1, date(2026, 9, 5), 900, 900)),
+    assert_refusals([("blackout_window", lambda: rules.Blackout(1, date(2026, 9, 5), 900, 900)),
         ("blackout_duration", lambda: rules.blackout_blockers(
             101, date(2026, 9, 5), 900, 0, BLACKOUTS)),
         ("rest_hours_negative", lambda: rules.rest_blockers(
-            _moment(9, 11, date(2026, 9, 5), 900), [], min_rest_hours=-1)),
-    ], InputError)
+            _moment(9, 11, date(2026, 9, 5), 900), [], min_rest_hours=-1)),], InputError)
 
 
 @pytest.mark.parametrize(("tier", "role", "level"), [
     (1, "referee", 5), (1, "assistant-1", 4), (1, "fourth-official", 3),
     (2, "referee", 4), (3, "assistant-2", 2), (5, "referee", 1),
-    (6, "assessor", 1), (20, "referee", 1),
-])
+    (6, "assessor", 1), (20, "referee", 1),])
 def test_required_official_level_table(tier: int, role: str, level: int) -> None:
     assert rules.required_official_level(tier, role) == level
 
@@ -162,14 +156,12 @@ def test_official_blockers_accumulate_every_rule() -> None:
 
 
 def test_official_constraint_input_refusals() -> None:
-    assert_refusals([
-        ("official_tier", lambda: rules.required_official_level(0, "referee")),
+    assert_refusals([("official_tier", lambda: rules.required_official_level(0, "referee")),
         ("official_role", lambda: rules.required_official_level(1, "linesman")),
         ("official_daily_cap", lambda: rules.official_blockers(
             rules.OfficialFacts(1, "active", 5, None, 0), division_tier=1,
             assignment_role="referee", home_team_id=11, away_team_id=22,
-            max_matches_per_day=0)),
-    ], InputError)
+            max_matches_per_day=0)),], InputError)
 
 
 def _cascade_calendar() -> tuple[rules.CascadeFixture, ...]:
@@ -210,13 +202,11 @@ def test_cascade_blockers_blackout_pitch_and_rest() -> None:
 
 def test_cascade_input_refusals() -> None:
     calendar = _cascade_calendar()
-    assert_refusals([
-        ("cascade_window", lambda: rules.reschedule_cascade(
+    assert_refusals([("cascade_window", lambda: rules.reschedule_cascade(
             calendar[0], new_day=date(2026, 9, 19), new_kickoff_minutes=900,
             new_venue_id=101, new_pitch=1, calendar=calendar,
             duration_minutes=120, min_rest_hours=0, cascade_days=-1)),
         ("cascade_pitch", lambda: rules.reschedule_cascade(
             calendar[0], new_day=date(2026, 9, 19), new_kickoff_minutes=900,
             new_venue_id=101, new_pitch=0, calendar=calendar,
-            duration_minutes=120, min_rest_hours=0)),
-    ], InputError)
+            duration_minutes=120, min_rest_hours=0)),], InputError)

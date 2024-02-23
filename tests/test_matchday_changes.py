@@ -18,8 +18,7 @@ LIMITS = SubstitutionLimits()
     (9, 12, 60, (60,), True),
     (4, 13, 45, (), False),
     (7, 14, 1, (1,), True),
-    (11, 16, 105, (105,), True),
-])
+    (11, 16, 105, (105,), True),])
 def test_legal_change_windows(off, on, minute, windows, consumes) -> None:
     verdict = validate_change(START, off_id=off, on_id=on, minute=minute,
                               limits=LIMITS)
@@ -52,8 +51,7 @@ def test_same_minute_changes_share_one_window() -> None:
      9, 12, 60, ("substitution_limit:5>=5",)),
     (ChangeState(START.on_pitch, START.bench,
                  window_minutes=(55, 65, 75), substitutions_made=3),
-     9, 12, 80, ("window_limit:4>3",)),
-])
+     9, 12, 80, ("window_limit:4>3",)),])
 def test_change_blockers_exact(state, off, on, minute, blockers) -> None:
     verdict = validate_change(state, off_id=off, on_id=on, minute=minute,
                               limits=LIMITS)
@@ -70,13 +68,11 @@ def test_rolling_substitutions_allow_return() -> None:
 
 
 def test_apply_change_and_limits_refuse_typed() -> None:
-    assert_refusals([
-        ("change_not_legal", lambda: apply_change(
+    assert_refusals([("change_not_legal", lambda: apply_change(
             START, off_id=9, on_id=99, minute=60, limits=LIMITS)),
         ("change_limits_invalid", lambda: validate_change(
             START, off_id=9, on_id=12, minute=60,
             limits=SubstitutionLimits(max_substitutions=-1))),
         ("change_limits_invalid", lambda: validate_change(
             START, off_id=9, on_id=12, minute=60,
-            limits=SubstitutionLimits(match_minutes=5))),
-    ])
+            limits=SubstitutionLimits(match_minutes=5))),])

@@ -20,8 +20,7 @@ def test_phase_order_is_the_season_story() -> None:
 @pytest.mark.parametrize(("phase", "status"), [
     ("setup", "draft"), ("registration", "registration"),
     ("fixtures", "fixtures"), ("play", "active"), ("playoffs", "playoffs"),
-    ("awards", "awards"), ("complete", "complete"), ("archive", "archived"),
-])
+    ("awards", "awards"), ("complete", "complete"), ("archive", "archived"),])
 def test_phase_status_translation_round_trips(phase: str, status: str) -> None:
     assert life.status_of_phase(phase) == status
     assert life.phase_of_status(status) == phase
@@ -33,8 +32,7 @@ def test_phase_status_translation_round_trips(phase: str, status: str) -> None:
     ("play", "fixtures", "regress"), ("archive", "setup", "regress"),
     ("awards", "awards", "same"), ("setup", "archive", "early-archive"),
     ("registration", "archive", "early-archive"),
-    ("fixtures", "archive", "skip"), ("complete", "archive", "advance"),
-])
+    ("fixtures", "archive", "skip"), ("complete", "archive", "advance"),])
 def test_move_classification_table(current: str, target: str, kind: str) -> None:
     assert life.classify_move(current, target) == kind
 
@@ -47,12 +45,10 @@ def test_allowed_targets_include_early_archive_only_early() -> None:
 
 
 def test_unknown_phase_and_status_refuse_with_codes() -> None:
-    assert_refusals([
-        ("season_phase_unknown", lambda: life.phase_index("pre-season")),
+    assert_refusals([("season_phase_unknown", lambda: life.phase_index("pre-season")),
         ("season_phase_unknown", lambda: life.status_of_phase("")),
         ("season_status_unknown", lambda: life.phase_of_status("live")),
-        ("season_phase_unknown", lambda: life.classify_move("play", "finals")),
-    ], InputError)
+        ("season_phase_unknown", lambda: life.classify_move("play", "finals")),], InputError)
 
 
 def test_phase_comparisons_follow_lifecycle_order() -> None:
@@ -93,8 +89,7 @@ READY = life.SeasonFacts(divisions=2, fixtures_total=12, played_fixtures=12,
                                  active_suspensions=2), date(2027, 6, 1),
      ("open_discipline_cases:1", "unsettled_fees_cents:4500",
       "active_suspensions:2")),
-    ("archive", READY, date(2027, 6, 1), ()),
-])
+    ("archive", READY, date(2027, 6, 1), ()),])
 def test_guard_blockers_table(target: str, facts: life.SeasonFacts,
                               as_of: date, expected: tuple[str, ...]) -> None:
     assert life.blockers_for(target, facts, DATES, as_of) == expected
@@ -135,8 +130,7 @@ def _dates() -> life.SeasonDates:
                                  active_suspensions=1), date(2027, 6, 1),
      ("unsettled_fees_cents:12500", "active_suspensions:1")),
     ("archive", life.SeasonFacts(), date(2027, 6, 1), ()),
-    ("setup", life.SeasonFacts(), date(2026, 7, 1), ()),
-])
+    ("setup", life.SeasonFacts(), date(2026, 7, 1), ()),])
 def test_blockers_for_each_target(target: str, facts: life.SeasonFacts,
                                   as_of: date, expected: tuple) -> None:
     assert life.blockers_for(target, facts, _dates(), as_of) == expected

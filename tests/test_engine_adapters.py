@@ -98,12 +98,10 @@ def test_division_projection_zone_verdicts_when_zones_defined(
 
 
 def test_division_projection_refusals(repo: Repository, demo: dict) -> None:
-    assert_refusals([
-        ("proj_top_n_range", lambda: engine_adapters.division_projection(
+    assert_refusals([("proj_top_n_range", lambda: engine_adapters.division_projection(
             repo, 1, as_of="2026-09-30", top_n=5)),
         ("date_format", lambda: engine_adapters.division_projection(
-            repo, 1, as_of="30/09/2026", top_n=1)),
-    ], InputError)
+            repo, 1, as_of="30/09/2026", top_n=1)),], InputError)
     empty = repo.create("division", {"season_id": demo["season_id"],
                                      "name": "Empty Division", "tier": 2}, actor=ACTOR, at=AT)
     with refused("projection_no_teams"):
@@ -227,12 +225,10 @@ def test_invoice_instalment_plan_refusals(repo: Repository, demo: dict) -> None:
     with refused("not_found"):
         engine_adapters.invoice_instalment_plan(repo, 999, count=2,
                                                 first_due="2026-09-15")
-    assert_refusals([
-        ("plan_count", lambda: engine_adapters.invoice_instalment_plan(
+    assert_refusals([("plan_count", lambda: engine_adapters.invoice_instalment_plan(
             repo, 1, count=0, first_due="2026-09-15")),
         ("date_format", lambda: engine_adapters.invoice_instalment_plan(
-            repo, 1, count=2, first_due="15/09/2026")),
-    ], InputError)
+            repo, 1, count=2, first_due="15/09/2026")),], InputError)
     void_invoice(repo, {"id": 2}, "issued in error")
     with refused("invoice_not_open"):
         engine_adapters.invoice_instalment_plan(repo, 2, count=2,
