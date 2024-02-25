@@ -34,6 +34,7 @@ from seasonline import (
     playoff_ceremony,
     playoff_summary,
     playoff_ties,
+    writeoff_workflow,
 )
 from seasonline.errors import InputError, RefusalError, SeasonlineError
 from seasonline.repository import Repository
@@ -1174,6 +1175,23 @@ def reschedule_invoice_plan(repo: Repository, invoice: dict[str, Any],
         "new_first_due": "2026-12-01", "as_of": "2026-11-15"}
     return fees_plans.reschedule_plan(
         repo, int(invoice["id"]), **{**args, **overrides})
+
+
+def write_off_request(repo: Repository, invoice: dict[str, Any], *,
+                      amount_cents: int = 4000, **overrides: Any) -> dict[str, Any]:
+    """Open a write-off request with the shared actor/clock."""
+    args = {"reason": "hardship", "requested_by": "treasurer",
+            "requested_on": "2026-09-10", **overrides}
+    return _row_call(writeoff_workflow.request_write_off, repo, invoice,
+                     amount_cents=amount_cents, **args)
+
+
+def write_off_decide(repo: Repository, request: dict[str, Any], *,
+                     approve: bool = True, **overrides: Any) -> dict[str, Any]:
+    """Decide a write-off request as a different officer by default."""
+    args = {"decided_by": "chair", "decided_on": "2026-09-12", **overrides}
+    return _row_call(writeoff_workflow.decide_write_off, repo, request,
+                     approve=approve, **args)
 
 
 def season_closeout(repo: Repository, setup: dict[str, Any],
