@@ -57,3 +57,59 @@ def test_write_off_transition_is_domain_managed(
     with refused("domain_managed_transition", message="write-off-request"):
         repo.transition("write-off-request", int(request["id"]), "approved",
                         actor=ACTOR, at=AT)
+
+
+def test_write_off_partial_approval_applies_credit(repo: Repository,
+                                                   setup: dict) -> None:
+    from tests.factories import write_off_decide, write_off_request
+
+    invoice = issued_invoice(repo, setup, 10000, "2026-09-01")
+    request = write_off_request(repo, invoice)
+    outcome = write_off_decide(repo, request, notes="committee agreed")
+    assert (outcome["applied_cents"], outcome["remaining_cents"]) == (4000, 6000)
+    assert outcome["request"]["status"] == "applied"
+    assert outcome["request"]["decided_by"] == "chair"
+    assert outcome["credit_note"]["amount_cents"] == 4000
+    settled = outcome["invoice"]
+    assert (settled["balance_cents"], settled["credited_cents"]) == (6000, 4000)
+    assert settled["status"] in ("issued", "overdue", "part-paid")
+
+
+def test_write_off_full_approval_marks_invoice_written_off(
+        repo: Repository, setup: dict) -> None:
+    from tests.factories import write_off_decide, write_off_request
+
+    invoice = issued_invoice(repo, setup, 7500, "2026-09-01")
+    request = write_off_request(repo, invoice, amount_cents=7500)
+    outcome = write_off_decide(repo, request)
+    assert outcome["invoice"]["status"] == "written-off"
+    assert outcome["invoice"]["balance_cents"] == 0
+    assert outcome["remaining_cents"] == 0
+
+
+def test_write_off_rejection_and_separation(repo: Repository,
+                                            setup: dict) -> None:
+    from tests.factories import write_off_decide, write_off_request
+
+    invoice = issued_invoice(repo, setup, 9000, "2026-09-01")
+    request = write_off_request(repo, invoice)
+    with refused("write_off_blocked", message="approver_same_as_requester"):
+        write_off_decide(repo, request, decided_by="treasurer")
+    outcome = write_off_decide(repo, request, approve=False,
+                               notes="insufficient evidence")
+    assert outcome["request"]["status"] == "rejected"
+    assert outcome["credit_note"] is None
+    assert outcome["invoice"]["balance_cents"] == 9000
+    with refused("write_off_not_requested"):
+        write_off_decide(repo, request)
+
+
+def test_write_off_request_blockers(repo: Repository, setup: dict) -> None:
+    from tests.factories import write_off_request
+
+    invoice = issued_invoice(repo, setup, 5000, "2026-09-01")
+    with refused("write_off_blocked", message="amount_exceeds_balance"):
+        write_off_request(repo, invoice, amount_cents=5001)
+    write_off_request(repo, invoice, amount_cents=1000)
+    with refused("write_off_blocked", message="open_request_exists:1"):
+        write_off_request(repo, invoice, amount_cents=1000)
