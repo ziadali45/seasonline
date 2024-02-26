@@ -63,8 +63,7 @@ def record_result(
         { "fixture_id": fixture_id, "home_score": home_score,
             "away_score": away_score, "home_half_score": home_half_score,
             "away_half_score": away_half_score, "attendance": attendance,
-            "recorded_on": recorded_on, "notes": notes or None,
-        },
+            "recorded_on": recorded_on, "notes": notes or None,},
         actor=actor, at=at, status="recorded",
     )
     _set_fixture_score(repo, fixture_id, home_score, away_score, at)
@@ -93,8 +92,7 @@ def record_event(
             )
     return repo.create("match-event",
         { "fixture_id": fixture_id, "team_id": team_id, "player_id": player_id,
-            "event_type": event_type, "minute": minute, "detail": detail or None,
-        },
+            "event_type": event_type, "minute": minute, "detail": detail or None,},
         actor=actor, at=at, status="recorded",
     )
 
@@ -156,8 +154,7 @@ def forfeit_fixture(
         "result",
         { "fixture_id": fixture_id, "home_score": home_score,
             "away_score": away_score, "recorded_on": recorded_on,
-            "notes": f"forfeit: {reason}",
-        },
+            "notes": f"forfeit: {reason}",},
         actor=actor, at=at, status="verified",
     )
     _set_fixture_score(repo, fixture_id, home_score, away_score, at)

@@ -36,8 +36,7 @@ def test_import_partial_failure_reported(repo: Repository, tmp_path: Path, demo:
     bundle = portability.export_bundle(repo, exported_at=AT)
     bundle["tables"]["team"].append({
         "id": 99, "division_id": 4242, "name": "Ghost Town",
-        "short_name": "GHO", "status": "active",
-    })
+        "short_name": "GHO", "status": "active",})
     with Store.open(tmp_path / "partial.db") as target_store:
         target = Repository(target_store)
         outcome = portability.import_bundle(target, bundle, actor=ACTOR, at=AT)

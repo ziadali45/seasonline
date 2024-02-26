@@ -43,8 +43,7 @@ def venue_gate_blockers(repo: Repository, venue_id: int, pitch: int,
         (bool(opens) and start < minutes_of(parse_time(str(opens))),
          f"kickoff before venue opens {opens}"),
         (bool(closes) and end > minutes_of(parse_time(str(closes))),
-         f"window ends after venue closes {closes}"),
-    ))
+         f"window ends after venue closes {closes}"),))
 
 
 def booking_conflicts(
@@ -109,8 +108,7 @@ def request_booking(
         { "venue_id": venue_id, "fixture_id": fixture_id,
             "booked_on": booked_on, "starts_at": starts_at,
             "ends_at": ends_at, "pitch": pitch,
-            "purpose": purpose or None, "cost_cents": cost_cents,
-        },
+            "purpose": purpose or None, "cost_cents": cost_cents,},
         actor=actor, at=at, status="requested",
     )
 

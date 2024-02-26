@@ -57,8 +57,7 @@ def assess_write_off(*, invoice_status: str, balance_cents: int,
          and decided_by.strip() == requested_by.strip(),
          "approver_same_as_requester"),
         (decided is not None and decided < requested,
-         f"decision_before_request:{decided_on}<{requested_on}"),
-    ))
+         f"decision_before_request:{decided_on}<{requested_on}"),))
     return WriteOffVerdict(
         amount_cents=amount_cents, balance_cents=balance_cents,
         remaining_cents=balance_cents - amount_cents,

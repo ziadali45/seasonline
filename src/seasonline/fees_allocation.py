@@ -59,6 +59,21 @@ class RetryAttempt(NamedTuple):
     attempt_date: date
     attempt_amount_cents: int
 
+def invoice_components(invoice_id: int, due: date, balance_cents: int,
+                       late_fee_cents: int) -> tuple[Component, ...]:
+    """Split one invoice balance into late-fee and principal components."""
+    parts: list[Component] = []
+    if late_fee_cents:
+        parts.append(Component(f"invoice-{invoice_id}-late-fee",
+                               str(invoice_id), "late_fee", due,
+                               late_fee_cents))
+    principal = balance_cents - late_fee_cents
+    if principal:
+        parts.append(Component(f"invoice-{invoice_id}-principal",
+                               str(invoice_id), "principal", due, principal))
+    return tuple(parts)
+
+
 def allocation_waterfall(payment_cents: int,
                          components: Sequence[Component]) -> AllocationResult:
     """Allocate a payment: late fees first, then principal oldest-first.

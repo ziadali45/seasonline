@@ -91,8 +91,7 @@ def record_clearance(
         { "player_id": player_id, "cleared_on": cleared_on,
             "expires_on": expires_on, "provider": provider or None,
             "clearance_type": clearance_type,
-            "restrictions": restrictions or None,
-        },
+            "restrictions": restrictions or None,},
         actor=actor, at=at, status="valid",
     )
 

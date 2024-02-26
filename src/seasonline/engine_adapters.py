@@ -131,8 +131,7 @@ def division_projection(repo: Repository, division_id: int, *, as_of: str,
             "run_in_opponents": len(strength.opponents),
             "run_in_average_points": str(strength.average_opponent_points),
             "hardest_opponent": names.get(strength.hardest_opponent_id or -1),
-            "easiest_opponent": names.get(strength.easiest_opponent_id or -1),
-        })
+            "easiest_opponent": names.get(strength.easiest_opponent_id or -1),})
     clinched = [team for team in teams if team["clinched_top_n"]]
     eliminated = [team for team in teams if team["eliminated_top_n"]]
     alive = [team for team in teams

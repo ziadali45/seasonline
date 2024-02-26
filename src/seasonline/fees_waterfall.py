@@ -10,7 +10,11 @@ of a given size would land before it is recorded.
 from __future__ import annotations
 
 from seasonline.errors import InputError, require_positive
-from seasonline.fees_allocation import Component, allocation_waterfall
+from seasonline.fees_allocation import (
+    Component,
+    allocation_waterfall,
+    invoice_components,
+)
 from seasonline.repository import Repository
 from seasonline.sql_shapes import LATE_FEE_TOTAL, open_invoice_clause
 from seasonline.timeutil import parse_date
@@ -37,15 +41,8 @@ def payment_waterfall(
     for row in waterfall_rows:
         balance = int(row["balance_cents"])
         late = min(balance, max(0, int(row["late_fee_cents"] or 0)))
-        due = parse_date(str(row["due_on"]))
-        if late:
-            components.append(Component(
-                f"invoice-{row['id']}-late-fee", str(row["id"]),
-                "late_fee", due, late))
-        if balance - late:
-            components.append(Component(
-                f"invoice-{row['id']}-principal", str(row["id"]),
-                "principal", due, balance - late))
+        components.extend(invoice_components(
+            int(row["id"]), parse_date(str(row["due_on"])), balance, late))
     result = allocation_waterfall(amount_cents, components)
     remaining = dict(result.remaining)
     return {"amount_cents": amount_cents, "party_column": column,

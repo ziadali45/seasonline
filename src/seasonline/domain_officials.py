@@ -165,8 +165,7 @@ def assign_official(
     return repo.create("official-assignment",
         { "fixture_id": fixture_id, "official_id": official_id,
             "assignment_role": assignment_role, "fee_cents": fee_cents,
-            "travel_km": travel_km,
-        },
+            "travel_km": travel_km,},
         actor=actor, at=at, status="offered",
     )
 

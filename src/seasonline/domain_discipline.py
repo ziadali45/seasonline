@@ -50,8 +50,7 @@ def report_case(
     return repo.create("discipline-case",
         { "player_id": player_id, "team_id": team_id, "fixture_id": fixture_id,
             "offence": offence, "reported_on": reported_on,
-            "description": description or None,
-        },
+            "description": description or None,},
         actor=actor, at=at, status="reported",
     )
 
@@ -121,8 +120,7 @@ def decide_case(
             { "team_id": decided_case["team_id"], "player_id": decided_case["player_id"],
                 "case_id": case_id, "imposed_on": decided_on,
                 "amount_cents": fine_cents,
-                "reason": case_reason,
-            },
+                "reason": case_reason,},
             actor=actor, at=at, status="imposed",
         )
     return {"case": decided, "suspension": suspension, "fine": fine,

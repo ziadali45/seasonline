@@ -96,8 +96,7 @@ def request_transfer(
         { "player_id": player_id, "from_team_id": int(current["team_id"]),
             "to_team_id": to_team_id, "season_id": int(current["season_id"]),
             "requested_on": requested_on, "fee_cents": fee_cents,
-            "reason": reason or None,
-        },
+            "reason": reason or None,},
         actor=actor, at=at, status="requested",
     )
 
@@ -132,8 +131,7 @@ def decide_transfer(
             "team_id": int(transfer["to_team_id"]),
             "season_id": int(transfer["season_id"]),
             "registered_on": effective, "eligible_from": effective,
-            "consent_recorded": bool(current["consent_recorded"]),
-        },
+            "consent_recorded": bool(current["consent_recorded"]),},
         actor=actor, at=at, status="pending",
     )
     repo.update("transfer", transfer_id, {"effective_on": effective}, actor=actor, at=at)
@@ -201,8 +199,7 @@ def respond_waitlist_offer(
                 "name": entry["team_name"],
                 "short_name": short_name or str(entry["team_name"])[:3].upper(),
                 "contact_name": entry["contact_name"],
-                "contact_email": entry["contact_email"],
-            },
+                "contact_email": entry["contact_email"],},
             actor=actor, at=at, status="forming",
         )
         updated = repo.domain_transition("waitlist-entry", entry_id, "accepted", actor, at)
