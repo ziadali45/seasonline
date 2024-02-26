@@ -100,8 +100,7 @@ def division_tied_groups(repo: Repository, division_id: int, *,
                     "overall_difference": row["difference"],
                     "separated_from_next_by": (
                         _separator(line, mini[place + 1], by_id)
-                        if place + 1 < len(mini) else None),
-                })
+                        if place + 1 < len(mini) else None),})
             groups.append({
                 "points": members[0]["points"],
                 "teams": [row["team"] for row in members],
@@ -109,8 +108,7 @@ def division_tied_groups(repo: Repository, division_id: int, *,
                 "matches_between": sum(
                     1 for home, away, _hs, _as in results
                     if home in member_ids and away in member_ids),
-                "mini_table": lines,
-            })
+                "mini_table": lines,})
         index = end
     return {"tied_group_count": len(groups), "groups": groups,
             "division_id": division_id, "division": division["name"],
@@ -192,8 +190,7 @@ def team_form_splits(repo: Repository, team_id: int, *, as_of: str,
             "venue": "home" if at_home else "away",
             "opponent_id": away_id if at_home else home_id,
             "scored": scored, "conceded": conceded,
-            "letter": "W" if scored > conceded else "L" if scored < conceded else "D",
-        })
+            "letter": "W" if scored > conceded else "L" if scored < conceded else "D",})
     letters = [str(entry["letter"]) for entry in entries]
     return {"team_id": team_id, "team": team["name"], "division_id": division_id,
             "as_of": as_of, "window": window,

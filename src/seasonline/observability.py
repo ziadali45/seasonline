@@ -48,8 +48,7 @@ def configure_logging() -> structlog.stdlib.BoundLogger:
         ],
         logger_factory=structlog.PrintLoggerFactory(file=sys.stderr),
         wrapper_class=structlog.make_filtering_bound_logger(
-            {"debug": 10, "info": 20, "warning": 30, "error": 40}.get(level, 20)
-        ),
+            {"debug": 10, "info": 20, "warning": 30, "error": 40}.get(level, 20)),
     )
     if not _configured:
         dsn = os.environ.get("SEASONLINE_SENTRY_DSN", "").strip()

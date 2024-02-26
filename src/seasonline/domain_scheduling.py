@@ -239,8 +239,7 @@ def schedule_fixture(
         { "division_id": division_id, "home_team_id": home_team_id,
             "away_team_id": away_team_id, "venue_id": venue_id,
             "round_number": round_number, "scheduled_on": scheduled_on,
-            "kickoff_at": kickoff_at, "pitch": pitch,
-        },
+            "kickoff_at": kickoff_at, "pitch": pitch,},
         actor=actor, at=at, status="scheduled",
     )
 

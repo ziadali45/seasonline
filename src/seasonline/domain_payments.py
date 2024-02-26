@@ -43,8 +43,7 @@ def record_payment(
         "payment",
         { "invoice_id": invoice_id, "team_id": team_id, "player_id": player_id,
             "received_on": received_on, "amount_cents": amount_cents,
-            "method": method, "reference": reference or None,
-        },
+            "method": method, "reference": reference or None,},
         actor=actor, at=at, status="received",
     )
     allocations = allocate_payment(

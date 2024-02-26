@@ -82,8 +82,7 @@ def create_invoice(
     return repo.create("invoice",
         { "season_id": season_id, "team_id": team_id, "player_id": player_id,
             "fee_schedule_id": fee_schedule_id, "issued_on": issued_on,
-            "due_on": due, "description": description,
-        },
+            "due_on": due, "description": description,},
         actor=actor, at=at, status="draft",
     )
 

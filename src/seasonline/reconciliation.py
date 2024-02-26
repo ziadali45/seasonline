@@ -144,8 +144,7 @@ def derived_drift(repo: Repository) -> list[dict[str, object]]:
             "entity": drift_row["entity"], "entity_id": drift_row["entity_id"],
             "field": drift_row["field"], "stored": stored, "computed": computed,
             "delta": (int(computed) - int(stored))
-            if stored is not None and computed is not None else None,
-        })
+            if stored is not None and computed is not None else None,})
     drift.sort(key=lambda item: (str(item["entity"]), int(str(item["entity_id"])),
                                  str(item["field"])))
     return drift

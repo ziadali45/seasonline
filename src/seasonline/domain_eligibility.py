@@ -131,8 +131,7 @@ def register_player(
             "season_id": int(season["id"]), "registered_on": registered_on,
             "eligible_from": registered_on,
             "shirt_number": shirt_number,
-            "consent_recorded": consent_recorded,
-        },
+            "consent_recorded": consent_recorded,},
         actor=actor, at=at, status="pending",
     )
     _refresh_team_counts(repo, team_id, at=at)

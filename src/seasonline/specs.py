@@ -141,8 +141,7 @@ def declare(
     return register(Entity(
         name=name, fields=fields, statuses=statuses,
         transitions=transitions or {}, domain_managed=domain_managed,
-        unique=unique, label_field=label_field,
-    ))
+        unique=unique, label_field=label_field,))
 
 
 def entity(name: str) -> Entity:

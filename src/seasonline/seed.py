@@ -40,8 +40,7 @@ def seed_demo(repo: Repository, *, actor: str, at: str) -> dict[str, object]:
         { "league_id": league["id"], "name": "2026-27",
             "starts_on": "2026-09-05", "ends_on": "2027-05-29",
             "registration_opens_on": "2026-07-01",
-            "registration_closes_on": "2026-09-30",
-        },
+            "registration_closes_on": "2026-09-30",},
         actor=actor, at=at, status="registration",
     )
     division = repo.create(
