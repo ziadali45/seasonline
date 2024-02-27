@@ -59,8 +59,7 @@ def test_write_off_transition_is_domain_managed(
                         actor=ACTOR, at=AT)
 
 
-def test_write_off_partial_approval_applies_credit(repo: Repository,
-                                                   setup: dict) -> None:
+def test_write_off_partial_approval_applies_credit(repo: Repository,setup: dict) -> None:
     from tests.factories import write_off_decide, write_off_request
 
     invoice = issued_invoice(repo, setup, 10000, "2026-09-01")
@@ -87,8 +86,7 @@ def test_write_off_full_approval_marks_invoice_written_off(
     assert outcome["remaining_cents"] == 0
 
 
-def test_write_off_rejection_and_separation(repo: Repository,
-                                            setup: dict) -> None:
+def test_write_off_rejection_and_separation(repo: Repository,setup: dict) -> None:
     from tests.factories import write_off_decide, write_off_request
 
     invoice = issued_invoice(repo, setup, 9000, "2026-09-01")

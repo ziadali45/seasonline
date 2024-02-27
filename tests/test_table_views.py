@@ -56,8 +56,7 @@ def test_tied_groups_three_way_mini_table(repo: Repository, setup4: dict) -> Non
     assert beta["overall_difference"] == 4  # best overall, still third
 
 
-def test_tied_groups_none_when_points_differ(repo: Repository, setup: dict,
-                                             fixture: dict) -> None:
+def test_tied_groups_none_when_points_differ(repo: Repository, setup: dict,fixture: dict) -> None:
     record_result(repo, fixture, 3, 1)
     view = table_views.division_tied_groups(
         repo, division_id(setup), as_of="2026-09-30")

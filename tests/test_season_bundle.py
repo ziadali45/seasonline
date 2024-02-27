@@ -18,8 +18,7 @@ def test_scope_counts_demo_season(repo: Repository, demo: dict) -> None:
     assert scope["rows"] == sum(counts.values())
 
 
-def test_bundle_is_import_shaped_and_valid(repo: Repository,
-                                            demo: dict) -> None:
+def test_bundle_is_import_shaped_and_valid(repo: Repository,demo: dict) -> None:
     bundle = season_bundle.season_bundle(
         repo, int(demo["season_id"]), exported_at="2026-12-26T00:00:00Z")
     assert bundle["scope"]["kind"] == "season"

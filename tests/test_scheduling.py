@@ -177,8 +177,7 @@ def test_venue_blackout_and_opening_window_block_fixture(
                      "window ends after venue closes 16:30"]
 
 
-def test_double_header_and_rest_hours_gate(repo: Repository, setup: dict,
-                                           fixture: dict) -> None:
+def test_double_header_and_rest_hours_gate(repo: Repository, setup: dict,fixture: dict) -> None:
     alpha_id, beta_id = team_ids(setup)
     same_day = fixture_conflicts(repo, setup, beta_id, alpha_id, pitch=2,
                                  kickoff_at="20:00")

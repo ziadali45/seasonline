@@ -213,8 +213,7 @@ def test_result_recording_requires_play_phase(
     assert result["status"] == "recorded"
 
 
-def test_phase_view_reports_every_fact(repo: Repository, setup: dict,
-                                       fixture: dict) -> None:
+def test_phase_view_reports_every_fact(repo: Repository, setup: dict,fixture: dict) -> None:
     phase_view_ids = setup_ids(setup)
     view = season_phase(repo, phase_view_ids["season"], "2026-09-06")
     assert view["season"] == setup["season"]["name"]

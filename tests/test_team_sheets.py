@@ -70,8 +70,7 @@ def test_team_sheet_unique_per_fixture_and_team(
 
 
 def test_submit_sheet_stores_canonical_ids(
-        repo: Repository, setup: dict, fixture: dict, alpha: dict,
-        beta: dict) -> None:
+        repo: Repository, setup: dict, fixture: dict, alpha: dict,beta: dict) -> None:
     from tests.factories import submit_sheet
 
     players = _squad(repo, alpha, ("Ana Keeper", "Ben Back", "Cid Wing"))
@@ -109,8 +108,7 @@ def test_submit_sheet_stores_canonical_ids(
 
 
 def test_lineup_check_clear_when_registered_and_cleared(
-        repo: Repository, setup: dict, fixture: dict, alpha: dict,
-        beta: dict) -> None:
+        repo: Repository, setup: dict, fixture: dict, alpha: dict,beta: dict) -> None:
     from tests.factories import submit_sheet
 
     pair = _squad(repo, alpha, ("Kim Safe", "Lou Safe"), cleared=True)
@@ -144,8 +142,7 @@ def test_lineup_check_clear_when_registered_and_cleared(
 
 
 def test_sheet_lock_and_withdraw_lifecycle(
-        repo: Repository, setup: dict, fixture: dict, alpha: dict,
-        beta: dict) -> None:
+        repo: Repository, setup: dict, fixture: dict, alpha: dict,beta: dict) -> None:
     from tests.factories import lineup_check, lock_sheet, make_team, submit_sheet
 
     missing = lineup_check(repo, fixture, alpha)
@@ -189,8 +186,7 @@ def _locked_alpha_sheet(repo: Repository, fixture: dict, alpha: dict) -> tuple:
 
 
 def test_record_substitution_against_locked_sheet(
-        repo: Repository, setup: dict, fixture: dict, alpha: dict,
-        beta: dict) -> None:
+        repo: Repository, setup: dict, fixture: dict, alpha: dict,beta: dict) -> None:
 
     squad, _sheet = _locked_alpha_sheet(repo, fixture, alpha)
     from tests.factories import record_substitution
