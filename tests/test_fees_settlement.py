@@ -61,3 +61,31 @@ def test_settlement_property_slices_sum_to_total() -> None:
         assert verdict.ok
         assert sum(i.amount_cents for i in verdict.instalments) == verdict.total_cents
         assert sum(s.amount_cents for s in verdict.slices) == verdict.total_cents
+
+
+def test_domain_settlement_plan_over_live_arrears(repo, setup) -> None:
+    from tests.factories import issued_invoice, settlement_for, team_payment
+
+    older = issued_invoice(repo, setup, 4000, "2026-08-15")
+    newer = issued_invoice(repo, setup, 6000, "2026-09-01")
+    team_payment(repo, setup, 1000, invoice_id=int(newer["id"]))
+    plan = settlement_for(repo, setup)
+    assert (plan["party"], plan["total_cents"]) == ("Alpha", 9000)
+    assert [row["invoice_id"] for row in plan["invoices"]] == [
+        int(older["id"]), int(newer["id"])]
+    assert [row["amount_cents"] for row in plan["instalments"]] == [3000] * 3
+    assert plan["next_due_on"] == "2026-10-01"
+    assert plan["catch_up_cents"] == 3000
+    first_slices = plan["instalments"][0]["slices"]
+    assert [(row["invoice_id"], row["amount_cents"]) for row in first_slices] == [
+        (int(older["id"]), 3000)]
+
+
+def test_domain_settlement_refuses_settled_party(repo, setup) -> None:
+    from tests.factories import issued_invoice, refused, settlement_for
+
+    issued_invoice(repo, setup, 4000, "2026-12-01")  # not yet overdue
+    with refused("settlement_blocked", message="no_arrears"):
+        settlement_for(repo, setup)
+    with refused("settlement_party", InputError):
+        settlement_for(repo, setup, player_id=1)

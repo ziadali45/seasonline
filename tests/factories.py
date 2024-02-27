@@ -34,6 +34,7 @@ from seasonline import (
     playoff_ceremony,
     playoff_summary,
     playoff_ties,
+    settlement_plan,
     writeoff_workflow,
 )
 from seasonline.errors import InputError, RefusalError, SeasonlineError
@@ -1192,6 +1193,14 @@ def write_off_decide(repo: Repository, request: dict[str, Any], *,
     args = {"decided_by": "chair", "decided_on": "2026-09-12", **overrides}
     return _row_call(writeoff_workflow.decide_write_off, repo, request,
                      approve=approve, **args)
+
+
+def settlement_for(repo: Repository, setup: dict[str, Any], *,
+                   count: int = 3, **overrides: Any) -> dict[str, Any]:
+    """Arrears settlement plan for Alpha at a fixed as-of."""
+    args = {"count": count, "first_due": "2026-10-01", "as_of": "2026-09-15",
+            "team_id": int(setup["teams"][0]["id"]), **overrides}
+    return settlement_plan.arrears_settlement_plan(repo, **args)
 
 
 def season_closeout(repo: Repository, setup: dict[str, Any],

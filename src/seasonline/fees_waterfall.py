@@ -20,23 +20,40 @@ from seasonline.sql_shapes import LATE_FEE_TOTAL, open_invoice_clause
 from seasonline.timeutil import parse_date
 
 
+def party_column(team_id: int | None, player_id: int | None,
+                 code: str) -> tuple[str, int]:
+    """Resolve exactly-one party naming to (column, id) or refuse."""
+    if (team_id is None) == (player_id is None):
+        raise InputError(code, "name exactly one of team_id or player_id")
+    if team_id is not None:
+        return "team_id", team_id
+    return "player_id", int(player_id or 0)
+
+
+def open_party_invoices(repo: Repository, column: str, party_id: int, *,
+                        overdue_before: str | None = None) -> list[dict]:
+    """Open positive-balance invoices for a party, oldest due first."""
+    overdue = " AND i.due_on < ?" if overdue_before else ""
+    params: tuple[object, ...] = ((party_id, overdue_before)
+                                  if overdue_before else (party_id,))
+    return repo.store.query(
+        "SELECT i.id, i.due_on, i.balance_cents, i.description,"
+        + LATE_FEE_TOTAL +
+        f" FROM invoices i WHERE i.{column} = ?"
+        " AND " + open_invoice_clause("i") +
+        " AND i.balance_cents > 0" + overdue +
+        " ORDER BY i.due_on, i.id", params)
+
+
 def payment_waterfall(
     repo: Repository, *, amount_cents: int, team_id: int | None = None,
     player_id: int | None = None) -> dict[str, object]:
     """Preview where ``amount_cents`` lands across open invoices."""
     require_positive(amount_cents, "waterfall_amount",
                      "amount must be positive cents")
-    if (team_id is None) == (player_id is None):
-        raise InputError("waterfall_party",
-                         "name exactly one of team_id or player_id")
-    column = "team_id" if team_id is not None else "player_id"
-    party_id = team_id if team_id is not None else player_id
-    repo.get("team" if team_id is not None else "player", int(party_id or 0))
-    waterfall_rows = repo.store.query(
-        "SELECT i.id, i.due_on, i.balance_cents," + LATE_FEE_TOTAL +
-        f" FROM invoices i WHERE i.{column} = ?"
-        " AND " + open_invoice_clause("i") +
-        " AND i.balance_cents > 0 ORDER BY i.due_on, i.id", (party_id,))
+    column, party_id = party_column(team_id, player_id, "waterfall_party")
+    repo.get("team" if team_id is not None else "player", party_id)
+    waterfall_rows = open_party_invoices(repo, column, party_id)
     components: list[Component] = []
     for row in waterfall_rows:
         balance = int(row["balance_cents"])
