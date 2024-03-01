@@ -38,6 +38,55 @@ def season_fees_closeout(
         "                     JOIN divisions d ON d.id = t.division_id"
         "                     WHERE d.season_id = ?))",
         (season_id, season_id))
+    live = "status NOT IN ('draft','void')"
+    invoice_sums = ", ".join(
+        f"COALESCE(SUM(CASE WHEN {live} THEN {column} ELSE 0 END), 0)"
+        f" AS {alias}"
+        for column, alias in (("total_cents", "billed_cents"),
+                              ("paid_cents", "paid_cents"),
+                              ("credited_cents", "credited_cents"),
+                              ("balance_cents", "balance_cents")))
+    joined = (" JOIN invoices i ON i.id = {alias}.invoice_id"
+              " WHERE i.season_id = ? AND {condition}")
+    subqueries = ", ".join(
+        f"(SELECT {aggregate} FROM {table} {alias}"
+        + joined.format(alias=alias, condition=condition)
+        + f") AS {name}"
+        for aggregate, table, alias, condition, name in (
+            ("COALESCE(SUM(a.amount_cents), 0)", "allocations", "a",
+             "a.status = 'active'", "allocations_cents"),
+            ("COALESCE(SUM(c.applied_cents), 0)", "credit_notes", "c",
+             "c.status = 'applied'", "credit_notes_cents"),
+            ("COALESCE(SUM(w.amount_cents), 0)", "write_off_requests", "w",
+             "w.status = 'applied'", "applied_write_off_cents"),
+            ("COUNT(*)", "write_off_requests", "w",
+             "w.status IN ('requested','approved')",
+             "pending_write_off_requests"),
+            ("COALESCE(SUM(w.amount_cents), 0)", "write_off_requests", "w",
+             "w.status IN ('requested','approved')",
+             "pending_write_off_cents")))
+    ledger = repo.store.query_one(
+        f"SELECT {invoice_sums}, {subqueries}"
+        " FROM invoices WHERE season_id = ?",
+        (season_id,) * 6) or {}
+    billed = int(ledger.get("billed_cents") or 0)
+    paid = int(ledger.get("paid_cents") or 0)
+    credited = int(ledger.get("credited_cents") or 0)
+    balance = int(ledger.get("balance_cents") or 0)
+    reconciliation = {
+        "billed_cents": billed, "paid_cents": paid,
+        "credited_cents": credited, "balance_cents": balance,
+        "invoice_drift_cents": billed - paid - credited - balance,
+        "allocation_drift_cents": paid - int(
+            ledger.get("allocations_cents") or 0),
+        "credit_drift_cents": credited - int(
+            ledger.get("credit_notes_cents") or 0),
+        "applied_write_off_cents": int(
+            ledger.get("applied_write_off_cents") or 0),
+        "pending_write_off_requests": int(
+            ledger.get("pending_write_off_requests") or 0),
+        "pending_write_off_cents": int(
+            ledger.get("pending_write_off_cents") or 0)}
     facts = season_facts(repo, season_id)
     blockers: list[str] = []
     if facts.open_balance_cents:
@@ -46,6 +95,13 @@ def season_fees_closeout(
         blockers.append(f"draft_invoices:{counts['draft_invoices']}")
     if unallocated:
         blockers.append(f"unallocated_payments_cents:{unallocated}")
+    if reconciliation["pending_write_off_requests"]:
+        blockers.append(
+            f"pending_write_off_cents:{reconciliation['pending_write_off_cents']}")
+    for drift_key in ("invoice_drift_cents", "allocation_drift_cents",
+                      "credit_drift_cents"):
+        if reconciliation[drift_key]:
+            blockers.append(f"{drift_key}:{reconciliation[drift_key]}")
     totals = rollup["season_totals"]
     return {"season_id": season_id, "as_of": as_of,
             "season_totals": totals,
@@ -57,4 +113,5 @@ def season_fees_closeout(
                 counts.get("written_off_invoices") or 0),
             "written_off_cents": int(counts.get("written_off_cents") or 0),
             "unallocated_payments_cents": unallocated,
+            "reconciliation": reconciliation,
             "blockers": blockers, "fees_settled": not blockers}
