@@ -14,8 +14,7 @@ def _digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def test_inspect_clean_backup(repo: Repository, store: Store,
-                              tmp_path: Path, demo: dict) -> None:
+def test_inspect_clean_backup(repo: Repository, store: Store,tmp_path: Path, demo: dict) -> None:
     clean_backup = tmp_path / "clean.db"
     portability.backup_database(store, clean_backup)
     before = _digest(clean_backup)
@@ -77,8 +76,7 @@ def test_compare_identical_backups(repo: Repository, store: Store,
     assert compared["audit_rows_delta"] == 0 and compared["both_ok"] is True
 
 
-def test_compare_ancestor_backup(repo: Repository, store: Store,
-                                 tmp_path: Path, demo: dict) -> None:
+def test_compare_ancestor_backup(repo: Repository, store: Store,tmp_path: Path, demo: dict) -> None:
     older = tmp_path / "older.db"
     newer = tmp_path / "newer.db"
     portability.backup_database(store, older)

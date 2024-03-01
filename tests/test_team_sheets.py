@@ -37,8 +37,7 @@ def test_team_sheet_generic_verbs_exist_once() -> None:
     assert len(names) == len(set(names)) == 352
 
 
-def test_migration_six_creates_team_sheets_on_old_database(
-        tmp_path: Path) -> None:
+def test_migration_six_creates_team_sheets_on_old_database( tmp_path: Path) -> None:
     assert MIGRATIONS[5][:2] == (6, "team sheet table")
     path = tmp_path / "pre-sheet.db"
     with Store.open(path) as store:

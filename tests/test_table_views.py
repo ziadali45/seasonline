@@ -67,8 +67,7 @@ def test_tied_groups_none_when_points_differ(repo: Repository, setup: dict,fixtu
         table_views.division_tied_groups(repo, 999, as_of="2026-09-30")
 
 
-def test_form_splits_home_away_window_and_streaks(repo: Repository,
-                                                  setup4: dict) -> None:
+def test_form_splits_home_away_window_and_streaks(repo: Repository,setup4: dict) -> None:
     # Alpha: W home, D away, W home, L away, W home, W away.
     _play(repo, setup4, 0, 1, 2, 0, "2026-09-05", 1)
     _play(repo, setup4, 2, 0, 1, 1, "2026-09-12", 2)
@@ -100,8 +99,7 @@ def test_form_splits_home_away_window_and_streaks(repo: Repository,
                                      as_of="2026-10-31", window=0)
 
 
-def test_table_audit_deductions_forfeit_and_void(repo: Repository,
-                                                 setup4: dict) -> None:
+def test_table_audit_deductions_forfeit_and_void(repo: Repository,setup4: dict) -> None:
 
     _play(repo, setup4, 0, 1, 2, 0, "2026-09-05", 1)
     alpha_result = int(repo.store.scalar_int(
@@ -165,8 +163,7 @@ def test_table_audit_deductions_forfeit_and_void(repo: Repository,
             redrawn["points_reconcile"]) == (3, 8, 6, True)
 
 
-def test_result_impact_correction_and_void_preview(repo: Repository,
-                                                   setup4: dict) -> None:
+def test_result_impact_correction_and_void_preview(repo: Repository,setup4: dict) -> None:
     from seasonline.errors import InputError
 
     _play(repo, setup4, 0, 1, 1, 0, "2026-09-05", 1)   # Alpha beat Beta

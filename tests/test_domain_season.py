@@ -25,8 +25,7 @@ from tests.factories import (
 )
 
 
-def test_facts_count_divisions_teams_and_fixtures(
-        repo: Repository, setup: dict) -> None:
+def test_facts_count_divisions_teams_and_fixtures( repo: Repository, setup: dict) -> None:
     facts_count_ids = setup_ids(setup)
     before = season_facts(repo, facts_count_ids["season"])
     assert (before.divisions, before.short_divisions) == (1, 0)
@@ -41,8 +40,7 @@ def test_facts_count_divisions_teams_and_fixtures(
     assert after.played_fixtures == 0
 
 
-def test_phase_view_names_phase_targets_and_blockers(
-        repo: Repository, setup: dict) -> None:
+def test_phase_view_names_phase_targets_and_blockers( repo: Repository, setup: dict) -> None:
     view = season_phase(repo, setup_ids(setup)["season"])
     assert view["phase"] == "play"  # factory seasons start active
     assert view["status"] == "active"

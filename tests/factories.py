@@ -34,6 +34,7 @@ from seasonline import (
     playoff_ceremony,
     playoff_summary,
     playoff_ties,
+    refund_party,
     settlement_plan,
     writeoff_workflow,
 )
@@ -1201,6 +1202,15 @@ def settlement_for(repo: Repository, setup: dict[str, Any], *,
     args = {"count": count, "first_due": "2026-10-01", "as_of": "2026-09-15",
             "team_id": int(setup["teams"][0]["id"]), **overrides}
     return settlement_plan.arrears_settlement_plan(repo, **args)
+
+
+def party_refund(repo: Repository, setup: dict[str, Any], amount: int,
+                 **overrides: Any) -> dict[str, Any]:
+    """Refund held money to Alpha through the waterfall."""
+    args = {"amount_cents": amount, "refunded_on": "2026-09-20",
+            "reason": "overpaid", "team_id": int(setup["teams"][0]["id"]),
+            **overrides}
+    return _defaults_call(refund_party.refund_party, repo, args, {})
 
 
 def season_closeout(repo: Repository, setup: dict[str, Any],

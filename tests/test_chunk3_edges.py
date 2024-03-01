@@ -55,8 +55,7 @@ def test_weekly_plan_status(repo: Repository) -> None:
     assert status["catch_up_cents"] == 1000
 
 
-def test_player_waterfall_and_ageing_season_filter(
-        repo: Repository) -> None:
+def test_player_waterfall_and_ageing_season_filter( repo: Repository) -> None:
     edge_setup = league_setup(repo)
     edge_player = make_player(repo, "Edge Player")
     issued_invoice(repo, edge_setup, 4500, "2026-09-01", team_id=None,

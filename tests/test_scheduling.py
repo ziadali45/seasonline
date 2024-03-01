@@ -271,8 +271,7 @@ def test_calendar_plan_flags_blacked_out_rows(repo: Repository, setup4: dict) ->
     assert cleared["conflicted_rows"] == 0
 
 
-def test_generation_rest_rule_refuses_whole_calendar(
-        repo: Repository, setup4: dict) -> None:
+def test_generation_rest_rule_refuses_whole_calendar( repo: Repository, setup4: dict) -> None:
     with refused("fixture_conflict", message="rest_shortfall_hours"):
         round_robin(repo, setup4, round_gap_days=2, min_rest_hours=72)
     assert repo.list_rows("fixture") == []
