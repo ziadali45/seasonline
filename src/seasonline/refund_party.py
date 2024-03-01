@@ -1,0 +1,109 @@
+"""Party refund applied through the refund waterfall, atomically.
+
+Held money is gathered in two bound queries (payments, then their
+active allocations), sliced by the pure waterfall, and unwound:
+allocated slices shrink or reverse their allocation and re-sync the
+invoice, unallocated slices simply leave the held total.  The cash
+leg is a ``refunded`` payment row with zero derived cents, matching
+the withdrawal refund shape, so held-money totals never double count.
+"""
+
+from __future__ import annotations
+
+from seasonline.domain_fees import sync_invoice_status
+from seasonline.fees_refund_waterfall import RefundSource, refund_waterfall
+from seasonline.fees_waterfall import party_column
+from seasonline.repository import Repository, atomic, json_ids
+from seasonline.timeutil import parse_date
+
+
+@atomic("refund_party", reason=True)
+def refund_party(repo: Repository, *, amount_cents: int, refunded_on: str,
+                 reason: str, actor: str, at: str,
+                 team_id: int | None = None,
+                 player_id: int | None = None) -> dict[str, object]:
+    """Refund held money to one party, unwinding allocations newest-first."""
+    parse_date(refunded_on, field="refunded_on")
+    column, party_id = party_column(team_id, player_id, "refund_party")
+    party = repo.get("team" if team_id is not None else "player", party_id)
+    payments = repo.store.query(
+        "SELECT id, received_on, amount_cents, allocated_cents,"
+        " unallocated_cents FROM payments"
+        f" WHERE {column} = ? AND status IN"
+        " ('received','allocated','part-allocated') ORDER BY received_on, id",
+        (party_id,))
+    payment_ids = [int(row["id"]) for row in payments]
+    allocations = repo.store.query(
+        "SELECT a.id, a.payment_id, a.invoice_id, a.amount_cents,"
+        " p.received_on FROM allocations a"
+        " JOIN payments p ON p.id = a.payment_id"
+        " WHERE a.status = 'active' AND a.payment_id IN"
+        " (SELECT value FROM json_each(?)) ORDER BY a.id",
+        (json_ids(payment_ids),)) if payment_ids else []
+    sources = [RefundSource(
+        f"payment-{row['id']}-unallocated", int(row["id"]), None,
+        "unallocated", int(row["unallocated_cents"] or 0),
+        str(row["received_on"])) for row in payments
+        if int(row["unallocated_cents"] or 0) > 0]
+    sources.extend(RefundSource(
+        f"allocation-{row['id']}", int(row["payment_id"]),
+        int(row["invoice_id"]), "allocated", int(row["amount_cents"]),
+        str(row["received_on"])) for row in allocations)
+    verdict = refund_waterfall(amount_cents, sources)
+    verdict.require_ok("refund_blocked")
+    refunded_by_payment: dict[int, int] = {}
+    touched_invoices: set[int] = set()
+    for slice_row in verdict.slices:
+        refunded_by_payment[slice_row.payment_id] = (
+            refunded_by_payment.get(slice_row.payment_id, 0)
+            + slice_row.amount_cents)
+        if slice_row.kind != "allocated":
+            continue
+        allocation_id = int(slice_row.source_id.split("-", 1)[1])
+        if slice_row.remaining_cents:
+            repo.update("allocation", allocation_id,
+                        {"amount_cents": slice_row.remaining_cents},
+                        actor=actor, at=at)
+        if not slice_row.remaining_cents:
+            repo.domain_transition("allocation", allocation_id, "reversed",
+                                   actor, at, reason=reason)
+        touched_invoices.add(int(slice_row.invoice_id or 0))
+    for payment in payments:
+        payment_id = int(payment["id"])
+        refunded = refunded_by_payment.get(payment_id, 0)
+        if not refunded:
+            continue
+        allocated_now = repo.store.scalar_int(
+            "SELECT COALESCE(SUM(amount_cents),0) FROM allocations"
+            " WHERE payment_id = ? AND status = 'active'", (payment_id,))
+        # Prior refunds already left held money via the derived pair.
+        held = (int(payment["allocated_cents"] or 0)
+                + int(payment["unallocated_cents"] or 0) - refunded)
+        repo.set_derived("payment", payment_id,
+                         {"allocated_cents": allocated_now,
+                          "unallocated_cents": held - allocated_now}, at=at)
+        if held == 0:
+            repo.domain_transition("payment", payment_id, "refunded",
+                                   actor, at, reason=reason)
+    invoices = [sync_invoice_status(repo, invoice_id, actor=actor, at=at,
+                                    as_of=refunded_on)
+                for invoice_id in sorted(touched_invoices)]
+    refund_payment = repo.create(
+        "payment",
+        {"team_id": team_id, "player_id": player_id,
+         "received_on": refunded_on, "amount_cents": amount_cents,
+         "method": "bank-transfer", "reference": f"Refund: {reason}"},
+        actor=actor, at=at, status="refunded")
+    repo.set_derived("payment", int(refund_payment["id"]),
+                     {"allocated_cents": 0, "unallocated_cents": 0}, at=at)
+    return {"party": party.get("name") or party.get("full_name"),
+            "party_column": column, "party_id": party_id,
+            "refund_cents": amount_cents,
+            "available_cents": verdict.available_cents,
+            "slices": [{"source_id": s.source_id, "payment_id": s.payment_id,
+                        "invoice_id": s.invoice_id, "kind": s.kind,
+                        "amount_cents": s.amount_cents,
+                        "remaining_cents": s.remaining_cents}
+                       for s in verdict.slices],
+            "invoices": invoices,
+            "refund_payment": repo.get("payment", int(refund_payment["id"]))}

@@ -53,8 +53,7 @@ def test_documented_verbs_exist_and_are_documented() -> None:
         assert f"seasonline {verb}`" in commands, verb
 
 
-def test_standings_views_on_seeded_demo(
-        demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
+def test_standings_views_on_seeded_demo( demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
     tied = _payload(capsys, demo_db, "division", "tied-groups",
                     "--division-id", "1", "--as-of", "2026-09-30")
     assert tied["division"] == "Premier Division"
@@ -99,8 +98,7 @@ def test_eligibility_views_on_seeded_demo(
     assert waitlist["waiting"] == [] and waitlist["next_to_offer"] is None
 
 
-def test_discipline_views_on_seeded_demo(
-        demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
+def test_discipline_views_on_seeded_demo( demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
     board = _payload(capsys, demo_db, "case", "hearing-board",
                      "--on", "2026-09-10")
     assert board["hearing_count"] == 0 and board["ready_count"] == 0

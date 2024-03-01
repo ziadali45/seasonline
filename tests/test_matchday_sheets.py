@@ -69,8 +69,7 @@ def test_valid_full_sheet_has_no_blockers() -> None:
     ((1, 2), (2, 3), 9, "4-4-2",
      ("starters_short:2<7", "duplicate_player:2",
       "captain_not_starting:9", "formation_mismatch:4-4-2=11!=2")),])
-def test_sheet_shape_blockers_exact(starters, bench, captain,
-                                    formation, blockers) -> None:
+def test_sheet_shape_blockers_exact(starters, bench, captain,formation, blockers) -> None:
     shape = validate_sheet_shape(starters, bench, captain, formation, FULL)
     assert shape.blockers == blockers
     assert shape.ok is (not blockers)

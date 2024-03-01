@@ -57,3 +57,29 @@ def test_refund_waterfall_property_slices_sum_to_amount() -> None:
         assert verdict.ok
         assert sum(s.amount_cents for s in verdict.slices) == amount
         assert all(s.remaining_cents >= 0 for s in verdict.slices)
+
+
+def test_domain_refund_unwinds_unallocated_then_allocated(repo, setup) -> None:
+    from tests.factories import issued_invoice, party_refund, team_payment
+
+    invoice = issued_invoice(repo, setup, 4000, "2026-09-01")
+    team_payment(repo, setup, 5500, invoice_id=int(invoice["id"]))
+    outcome = party_refund(repo, setup, 2500)
+    assert [(s["kind"], s["amount_cents"]) for s in outcome["slices"]] == [
+        ("unallocated", 1500), ("allocated", 1000)]
+    assert outcome["refund_payment"]["status"] == "refunded"
+    settled = repo.get("invoice", int(invoice["id"]))
+    assert (settled["paid_cents"], settled["balance_cents"]) == (3000, 1000)
+
+
+def test_domain_refund_over_available_refused(repo, setup) -> None:
+    from tests.factories import issued_invoice, party_refund, refused, team_payment
+
+    invoice = issued_invoice(repo, setup, 4000, "2026-09-01")
+    team_payment(repo, setup, 4000, invoice_id=int(invoice["id"]))
+    with refused("refund_blocked", message="refund_exceeds_available:4001>4000"):
+        party_refund(repo, setup, 4001)
+    full = party_refund(repo, setup, 4000)
+    assert full["slices"][0]["remaining_cents"] == 0
+    settled = repo.get("invoice", int(invoice["id"]))
+    assert (settled["paid_cents"], settled["balance_cents"]) == (0, 4000)
