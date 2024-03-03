@@ -191,8 +191,7 @@ def phase_gate_blocker(repo: Repository, season_id: int,
             + " or ".join(allowed))
 
 
-def require_phase(repo: Repository, season_id: int,
-                  allowed: tuple[str, ...]) -> None:
+def require_phase(repo: Repository, season_id: int,allowed: tuple[str, ...]) -> None:
     """Raise the phase-gate refusal unless the season is in an allowed phase."""
     blocker = phase_gate_blocker(repo, season_id, allowed)
     if blocker:

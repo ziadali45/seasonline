@@ -38,8 +38,7 @@ class BlockerVerdict:
         """Blockers joined for an operator-facing refusal message."""
         return "; ".join(str(blocker) for blocker in self.blockers)
 
-    def require_ok(self, code: str,
-                   error: type[SeasonlineError] = RefusalError) -> None:
+    def require_ok(self, code: str,error: type[SeasonlineError] = RefusalError) -> None:
         """Refuse typed with ``code`` when any blocker was recorded.
 
         Pure engines validating operator input pass ``InputError``;

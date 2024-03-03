@@ -819,8 +819,7 @@ def confirmed_referee(repo: Repository, fixture: dict[str, Any],
     return official
 
 
-def approved_squads(repo: Repository, setup: dict[str, Any],
-                    per_team: int = 2) -> None:
+def approved_squads(repo: Repository, setup: dict[str, Any],per_team: int = 2) -> None:
     """Register ``per_team`` approved players for every setup team."""
     for team in setup["teams"]:
         for index in range(per_team):

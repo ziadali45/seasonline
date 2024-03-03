@@ -74,8 +74,7 @@ def refund_waterfall(amount_cents: int,
     blockers = collect_blockers((
         (not sources, "no_refund_sources"),
         (amount_cents > available,
-         f"refund_exceeds_available:{amount_cents}>{available}"),
-    ))
+         f"refund_exceeds_available:{amount_cents}>{available}"),))
     if blockers:
         return RefundVerdict(amount_cents, available, (), tuple(blockers))
     slices: list[RefundSlice] = []
