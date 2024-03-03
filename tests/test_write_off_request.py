@@ -30,7 +30,7 @@ def test_write_off_generic_verbs_exist_once() -> None:
                          "write-off-request show",
                          "write-off-request transition",
                          "write-off-request update"]
-    assert len(names) == len(set(names)) == 352
+    assert len(names) == len(set(names)) == 355
 
 
 def test_migration_eight_creates_write_off_table(tmp_path: Path) -> None:
@@ -109,3 +109,31 @@ def test_write_off_request_blockers(repo: Repository, setup: dict) -> None:
     write_off_request(repo, invoice, amount_cents=1000)
     with refused("write_off_blocked", message="open_request_exists:1"):
         write_off_request(repo, invoice, amount_cents=1000)
+
+
+def test_write_off_and_settlement_verbs_through_cli(
+        repo: Repository, setup: dict, db_path, capsys) -> None:
+    from tests.factories import cli_fails, cli_json, issued_invoice
+
+    invoice = issued_invoice(repo, setup, 9000, "2026-09-01")
+    db = str(db_path)
+    plan = cli_json(capsys, db, "fees", "settlement-plan",
+                    "--count", "3", "--first-due", "2026-10-01",
+                    "--as-of", "2026-09-15",
+                    "--team-id", str(setup["teams"][0]["id"]))
+    assert (plan["total_cents"], plan["catch_up_cents"]) == (9000, 3000)
+    request_args = ("invoice", "write-off-request",
+                    "--invoice-id", str(invoice["id"]), "--amount", "40.00",
+                    "--reason", "hardship", "--requested-by", "treasurer",
+                    "--requested-on", "2026-09-10")
+    assert "role_forbidden" in cli_fails(
+        capsys, db, 1, *request_args, role="operator")
+    request = cli_json(capsys, db, *request_args)
+    assert (request["status"], request["amount_cents"]) == ("requested", 4000)
+    outcome = cli_json(capsys, db, "write-off", "decide",
+                       "--request-id", str(request["id"]),
+                       "--decided-by", "chair", "--decided-on", "2026-09-12",
+                       "--notes", "agreed")
+    assert outcome["request"]["status"] == "applied"
+    assert outcome["remaining_cents"] == 5000
+    assert outcome["invoice"]["balance_cents"] == 5000

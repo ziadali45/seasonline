@@ -160,8 +160,7 @@ def drift_summary(repo: Repository) -> dict[str, object]:
 
 
 @atomic("repair_derived")
-def repair_derived(repo: Repository, *, actor: str,
-                   at: str) -> dict[str, object]:
+def repair_derived(repo: Repository, *, actor: str,at: str) -> dict[str, object]:
     """Write every recomputed derived total, audited as one action.
 
     Repair is explicit and operator-invoked: drift is reported by

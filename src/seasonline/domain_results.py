@@ -170,8 +170,7 @@ def abandon_fixture(repo: Repository, fixture_id: int, *, actor: str, at: str, r
                                 reason=reason)
 
 
-def result_confirmation(repo: Repository, result_id: int, *,
-                        as_of: str) -> dict[str, object]:
+def result_confirmation(repo: Repository, result_id: int, *,as_of: str) -> dict[str, object]:
     """Confirmation workflow state for one result at ``as_of``."""
     result = repo.get("result", result_id)
     state = _state_for(result, as_of)

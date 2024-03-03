@@ -150,3 +150,12 @@ INVOICE_ONLY = _only("invoice_id")
 ENTITY_PAIR = (req("entity"), req("entity_id", "int"))
 SEASON_PATH = (req("season_id", "int"), req("path"))
 BUNDLE_PAIR = (req("left"), req("right"))
+WRITE_OFF_REQUEST = (req("invoice_id", "int"), req("amount", "cents"),
+                     req("reason"), req("requested_by"),
+                     req("requested_on", "date"))
+WRITE_OFF_DECIDE = (req("request_id", "int"),
+                    A("approve", "bool", default=True), req("decided_by"),
+                    req("decided_on", "date"), A("notes"))
+SETTLEMENT_PLAN = (req("count", "int"), req("first_due", "date"), *AS_OF,
+                   A("cadence", default="monthly"), A("team_id", "int"),
+                   A("player_id", "int"))

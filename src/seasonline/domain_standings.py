@@ -290,8 +290,7 @@ def team_form(repo: Repository, team_id: int, *, as_of: str, limit: int = 5) -> 
     )
 
 
-def season_outcomes(
-    repo: Repository, division_id: int, *, as_of: str) -> dict[str, object]:
+def season_outcomes( repo: Repository, division_id: int, *, as_of: str) -> dict[str, object]:
     """Champion/promotion/relegation picture at ``as_of``.
 
     ``complete`` is true only when no scheduled/confirmed/postponed fixture

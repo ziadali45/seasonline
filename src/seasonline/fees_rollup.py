@@ -40,8 +40,7 @@ def _combined(first: dict[str, int], second: dict[str, int]) -> dict[str, int]:
     return {field: first[field] + second[field] for field in _FIELDS}
 
 
-def season_fee_rollup(
-    repo: Repository, *, season_id: int, as_of: str) -> dict[str, object]:
+def season_fee_rollup( repo: Repository, *, season_id: int, as_of: str) -> dict[str, object]:
     """Billed, paid, credited, balance and overdue by party kind."""
     parse_date(as_of, field="as_of")
     _rollup_season = repo.get("season", season_id)

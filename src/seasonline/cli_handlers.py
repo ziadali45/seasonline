@@ -61,8 +61,10 @@ from seasonline import (
     reports,
     season_analytics,
     season_bundle,
+    settlement_plan,
     table_audit,
     table_views,
+    writeoff_workflow,
 )
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
@@ -266,6 +268,9 @@ _BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("arrears", domain_payments.arrears),
     ("fees_ageing", fees_ageing.fees_ageing),
     ("fees_escalation", fees_escalation.escalation_report),
+    ("invoice_write_off_request", writeoff_workflow.request_write_off),
+    ("write_off_decide", writeoff_workflow.decide_write_off),
+    ("fees_settlement_plan", settlement_plan.arrears_settlement_plan),
     ("official_assign", domain_officials.assign_official),
     ("assignment_respond", domain_officials.respond_assignment),
     ("assignment_complete", domain_officials.complete_assignment),
