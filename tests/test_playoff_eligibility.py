@@ -12,8 +12,7 @@ from tests.factories import (
 )
 
 
-def _register(repo: Repository, name: str, team: dict,
-              registered_on: str) -> None:
+def _register(repo: Repository, name: str, team: dict,registered_on: str) -> None:
     register_for(repo, make_player(repo, name), team,
                  registered_on=registered_on)
 
