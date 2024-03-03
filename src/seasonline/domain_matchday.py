@@ -29,8 +29,7 @@ from seasonline.store import Row
 from seasonline.timeutil import parse_date, parse_moment, parse_time
 
 
-def fixture_readiness(
-    repo: Repository, fixture_id: int, *, as_of: str) -> dict[str, object]:
+def fixture_readiness( repo: Repository, fixture_id: int, *, as_of: str) -> dict[str, object]:
     assessed_on = parse_date(as_of, field="as_of")
     fixture, matchday_division = repo.fixture_and_division(fixture_id)
     playing_ids = Repository.fixture_team_ids(fixture)

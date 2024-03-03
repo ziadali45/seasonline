@@ -10,8 +10,7 @@ from seasonline.repository import Repository
 from seasonline.season_analytics import _aggregate, _basis_points
 
 
-def division_season_summary(repo: Repository, division_id: int, *,
-                            as_of: str) -> dict[str, object]:
+def division_season_summary(repo: Repository, division_id: int, *,as_of: str) -> dict[str, object]:
     """Fixture completion, scoring, discipline and officiating coverage."""
     division = repo.get("division", division_id)
     fixtures = _aggregate(repo, """
@@ -71,8 +70,7 @@ def division_season_summary(repo: Repository, division_id: int, *,
         "active_teams": int(coverage.get("active_teams") or 0),}
 
 
-def venue_season_summary(repo: Repository, venue_id: int, *,
-                         season_id: int) -> dict[str, object]:
+def venue_season_summary(repo: Repository, venue_id: int, *,season_id: int) -> dict[str, object]:
     """Hosting load, pitch use and booking income for one venue-season."""
     venue = repo.get("venue", venue_id)
     _team_season = repo.get("season", season_id)

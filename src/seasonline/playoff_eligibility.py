@@ -48,8 +48,7 @@ def _verdict(row: dict[str, object], lock_on: str) -> tuple[str, str]:
     return "eligible", "registered_before_lock"
 
 
-def bracket_eligibility(repo: Repository, bracket_id: int, *,
-                        lock_on: str) -> dict[str, object]:
+def bracket_eligibility(repo: Repository, bracket_id: int, *,lock_on: str) -> dict[str, object]:
     """Per-team playoff eligibility at the roster lock date."""
     lock_date = parse_date(lock_on, field="lock_on").isoformat()
     bracket, division = bracket_and_division(repo, bracket_id)

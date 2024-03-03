@@ -108,8 +108,7 @@ class Repository:
         require_status(row, allowed, code, entity_name)
         return row
 
-    def fixture_in_status(self, fixture_id: int, allowed: tuple[str, ...],
-                          code: str) -> Row:
+    def fixture_in_status(self, fixture_id: int, allowed: tuple[str, ...],code: str) -> Row:
         """Fetch a fixture and refuse unless its status allows the verb."""
         fixture = self.get("fixture", fixture_id)
         require_status(fixture, allowed, code, "fixture")

@@ -75,8 +75,7 @@ def case_appeal_window(repo: Repository, case_id: int, *, decided_on: str,
                 row["status"] in ("lodged", "hearing") for row in appeals)}
 
 
-def case_hearing_board(repo: Repository, *, on: str,
-                       min_notice_days: int = 7) -> dict[str, object]:
+def case_hearing_board(repo: Repository, *, on: str,min_notice_days: int = 7) -> dict[str, object]:
     """Hearings scheduled on ``on`` with notice and conflict flags.
 
     Cases and appeals both sit on hearing days; a player or team with

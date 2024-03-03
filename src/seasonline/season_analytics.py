@@ -23,8 +23,7 @@ def _basis_points(numerator: int, denominator: int) -> int:
     return numerator * 10000 // denominator if denominator else 0
 
 
-def team_season_summary(repo: Repository, team_id: int, *,
-                        season_id: int) -> dict[str, object]:
+def team_season_summary(repo: Repository, team_id: int, *,season_id: int) -> dict[str, object]:
     """Playing, discipline, squad and money picture for one team-season."""
     team = repo.get("team", team_id)
     _division_season = repo.get("season", season_id)

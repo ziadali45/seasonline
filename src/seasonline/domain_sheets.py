@@ -173,8 +173,7 @@ def _covering_ids(repo: Repository, select_covering: str, fixture_on: str,
     return {int(row["player_id"]) for row in rows}
 
 
-def lineup_check(repo: Repository, fixture_id: int, *,
-                 team_id: int) -> dict[str, object]:
+def lineup_check(repo: Repository, fixture_id: int, *,team_id: int) -> dict[str, object]:
     """Kickoff eligibility verdict for one team's sheet on a fixture."""
     fixture, division = _fixture_for_team(repo, fixture_id, team_id)
     fixture_on = str(fixture["scheduled_on"])
@@ -201,8 +200,7 @@ def lineup_check(repo: Repository, fixture_id: int, *,
 
 
 @atomic("lock_team_sheet")
-def lock_team_sheet(repo: Repository, sheet_id: int, *, actor: str,
-                    at: str) -> Row:
+def lock_team_sheet(repo: Repository, sheet_id: int, *, actor: str,at: str) -> Row:
     """Lock a submitted sheet once every named player may play.
 
     Locking is the point of no return for the lineup: eligibility is
@@ -225,8 +223,7 @@ def lock_team_sheet(repo: Repository, sheet_id: int, *, actor: str,
 
 
 @atomic("withdraw_team_sheet", reason=True)
-def withdraw_team_sheet(repo: Repository, sheet_id: int, *, actor: str,
-                        at: str, reason: str) -> Row:
+def withdraw_team_sheet(repo: Repository, sheet_id: int, *, actor: str,at: str, reason: str) -> Row:
     """Withdraw a submitted or locked sheet, reason recorded.
 
     A corrected sheet is resubmitted on the same row afterwards, so
