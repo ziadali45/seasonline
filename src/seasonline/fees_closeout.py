@@ -95,8 +95,7 @@ def season_fees_closeout( repo: Repository, *, season_id: int, as_of: str) -> di
     if unallocated:
         blockers.append(f"unallocated_payments_cents:{unallocated}")
     if reconciliation["pending_write_off_requests"]:
-        blockers.append(
-            f"pending_write_off_cents:{reconciliation['pending_write_off_cents']}")
+        blockers.append(f"pending_write_off_cents:{reconciliation['pending_write_off_cents']}")
     for drift_key in ("invoice_drift_cents", "allocation_drift_cents",
                       "credit_drift_cents"):
         if reconciliation[drift_key]:

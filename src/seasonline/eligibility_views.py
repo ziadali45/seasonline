@@ -70,8 +70,7 @@ def player_age_band(repo: Repository, player_id: int, *, team_id: int,
         category, eligible, shortfall, excess = "unbanded", True, 0, 0
     if category is None:
         category, eligible, shortfall, excess = "in_band", True, 0, 0
-    return {
-        "player_id": player_id, "player": player["full_name"],
+    return {"player_id": player_id, "player": player["full_name"],
         "date_of_birth": born.isoformat(), "team_id": team_id,
         "team": team["name"], "division_id": division["id"],
         "division": division["name"], "season_id": season["id"],

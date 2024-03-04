@@ -56,8 +56,7 @@ def refresh_documents(
             if target == document["status"]:
                 counts["unchanged"] += 1
             if target != document["status"]:
-                repo.domain_transition(
-                    "document", int(document["id"]), target, actor, at,
+                repo.domain_transition("document", int(document["id"]), target, actor, at,
                     reason=f"expiry sweep {sweep_on}")
                 counts[target] += 1
     return counts
@@ -83,8 +82,7 @@ def record_clearance(
         filters={"player_id": player_id},
     )
     for old in previous:
-        repo.domain_transition(
-            "medical-clearance", int(old["id"]), "expired", actor, at,
+        repo.domain_transition("medical-clearance", int(old["id"]), "expired", actor, at,
             reason="superseded by new clearance",
         )
     return repo.create("medical-clearance",

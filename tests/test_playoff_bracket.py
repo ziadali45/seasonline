@@ -28,8 +28,7 @@ def test_field_plan_sizes_and_byes() -> None:
          ("bracket_entrants", lambda: playoff_bracket.field_plan(65)),
          ("bracket_size", lambda: playoff_bracket.seed_order(6)),
          ("bracket_round", lambda: playoff_bracket.size_for_round("play-in")),
-         ("bracket_seed", lambda: playoff_bracket.chalk_path(7, 6))],
-        InputError)
+         ("bracket_seed", lambda: playoff_bracket.chalk_path(7, 6))],InputError)
 
 
 def test_first_round_pairings_fold_with_byes() -> None:

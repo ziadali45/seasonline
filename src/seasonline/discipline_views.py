@@ -224,8 +224,7 @@ def player_card_accumulation(repo: Repository, player_id: int, *,
             "suspension",
             {"player_id": player_id, "case_id": created_case["id"],
              "starts_on": applied_on, "matches_banned": assessment.yellow_bans,
-             "reason": f"card accumulation: {yellows} yellows"},
-            actor=actor, at=at, status="active")
+             "reason": f"card accumulation: {yellows} yellows"},actor=actor, at=at, status="active")
     return {"player_id": player_id, "player": accumulation_player["full_name"],
             "season_id": season_id, "season": accumulation_season["name"],
             "threshold": threshold, "yellows": yellows, "reds": reds,

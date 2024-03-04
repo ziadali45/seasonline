@@ -39,8 +39,7 @@ def test_seed_standings_exact(repo: Repository, demo: dict) -> None:
 
 def test_planted_self_play_detected(repo: Repository, setup: dict, fixture: dict) -> None:
     # Drift the domain layer would refuse, planted directly in storage.
-    repo.store.execute(
-        "UPDATE fixtures SET away_team_id = home_team_id WHERE id = ?",
+    repo.store.execute("UPDATE fixtures SET away_team_id = home_team_id WHERE id = ?",
         (int(fixture["id"]),),
     )
     rows = check_violations(repo)
@@ -50,8 +49,7 @@ def test_planted_self_play_detected(repo: Repository, setup: dict, fixture: dict
 
 
 def test_planted_invoice_drift_detected(repo: Repository, demo: dict) -> None:
-    repo.store.execute(
-        "UPDATE invoices SET balance_cents = balance_cents + 1 WHERE id = 1"
+    repo.store.execute("UPDATE invoices SET balance_cents = balance_cents + 1 WHERE id = 1"
     )
     rows = check_violations(repo)
     failing = {name for name, count in rows.items() if count}

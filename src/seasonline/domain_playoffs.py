@@ -66,8 +66,7 @@ def advance_winner(repo: Repository, slot: Row, winner_team_id: int, *,
         _place_third_place_loser(repo, slot, winner_team_id, actor=actor, at=at)
     current_size = size_for_round(str(slot["round_name"]))
     if current_size == 2:
-        repo.domain_transition(
-            "playoff-bracket", bracket_id, "complete", actor, at)
+        repo.domain_transition("playoff-bracket", bracket_id, "complete", actor, at)
         return None, winner_team_id
     next_slot_number = (int(slot["slot_number"]) + 1) // 2
     target = repo.store.query_one(
@@ -91,8 +90,7 @@ def advance_winner(repo: Repository, slot: Row, winner_team_id: int, *,
                                        "seeded", actor, at)
     bracket = repo.get("playoff-bracket", bracket_id)
     if bracket["status"] == "seeded":
-        repo.domain_transition(
-            "playoff-bracket", bracket_id, "active", actor, at)
+        repo.domain_transition("playoff-bracket", bracket_id, "active", actor, at)
     return fresh, None
 
 

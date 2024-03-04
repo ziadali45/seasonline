@@ -50,8 +50,7 @@ def audit_trail_report(repo: Repository, *, actor: str | None = None,
     chain = chain_gaps(rows, genesis=GENESIS_HASH)
     verified_ok, verified_rows, verified_head = (
         repo.store.verify_audit_chain())
-    return {
-        "actor": actor, "total_rows": len(rows),
+    return {"actor": actor, "total_rows": len(rows),
         "row_count": len(mine),
         "chain": {"ok": chain.ok, "head_hash": chain.head_hash,
                   "gaps": [{"audit_id": gap.audit_id, "kind": gap.kind,

@@ -43,8 +43,7 @@ def test_write_off_input_refusals() -> None:
         ("write_off_requester",
          lambda: assess_write_off(**{**BASE, "requested_by": ""})),
         ("date_format",
-         lambda: assess_write_off(**{**BASE, "requested_on": "10/09/2026"}))],
-        InputError)
+         lambda: assess_write_off(**{**BASE, "requested_on": "10/09/2026"}))],InputError)
 
 
 def test_write_off_property_remaining_sums_to_balance() -> None:

@@ -147,8 +147,7 @@ def test_generate_double_round_robin(repo: Repository, setup4: dict) -> None:
 
 def test_reschedule_into_conflict_refused(repo: Repository, setup: dict) -> None:
     first = make_fixture(repo, setup)
-    second = make_fixture(
-        repo, setup, round_number=2, scheduled_on="2026-09-12",
+    second = make_fixture(repo, setup, round_number=2, scheduled_on="2026-09-12",
         home_team_id=int(setup["teams"][1]["id"]),
         away_team_id=int(setup["teams"][0]["id"]),
     )

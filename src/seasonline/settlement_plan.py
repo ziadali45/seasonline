@@ -37,8 +37,7 @@ def arrears_settlement_plan(repo: Repository, *, count: int, first_due: str,
         slices_by_number.setdefault(slice_row.instalment_number, []).append(
             {"invoice_id": slice_row.invoice_id, "kind": slice_row.kind,
              "amount_cents": slice_row.amount_cents})
-    return {
-        "party_column": column, "party_id": party_id,
+    return {"party_column": column, "party_id": party_id,
         "party": party.get("name") or party.get("full_name"),
         "as_of": as_of, "cadence": cadence,
         "total_cents": verdict.total_cents,

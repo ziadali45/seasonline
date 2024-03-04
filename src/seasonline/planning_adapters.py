@@ -139,8 +139,7 @@ def official_recommendations(
                                             limit=limit)
     refused.extend(recommendation.refused)
     crew = crew_completeness(int(official_division["tier"]), tuple(crew_roles))
-    return {
-        "fixture_id": fixture_id, "role": role,
+    return {"fixture_id": fixture_id, "role": role,
         "division_tier": int(official_division["tier"]),
         "ranked": [{"official_id": score.official_id,
                     "official": names[score.official_id],

@@ -127,8 +127,7 @@ def test_refresh_suspensions_marks_served(repo: Repository, setup: dict, alpha: 
     assert completed == 0
     row = repo.get("suspension", int(suspension["id"]))
     assert row["matches_served"] == 1 and row["status"] == "active"
-    second = make_fixture(
-        repo, setup, home_team_id=int(setup["teams"][1]["id"]),
+    second = make_fixture(repo, setup, home_team_id=int(setup["teams"][1]["id"]),
         away_team_id=int(alpha["id"]), round_number=2,
         scheduled_on="2026-09-12")
     record_result(repo, second, 0, 2, recorded_on="2026-09-12")

@@ -169,16 +169,14 @@ def advance_season(repo: Repository, season_id: int, *, as_of: str,
     if not wanted:
         raise RefusalError("season_phase_terminal",
                            "season is archived; no further phase")
-    return _move(repo, season_id, wanted, as_of=as_of, actor=actor, at=at,
-                 reason=reason)
+    return _move(repo, season_id, wanted, as_of=as_of, actor=actor, at=at,reason=reason)
 
 
 @atomic("archive_season", as_of=True)
 def archive_season(repo: Repository, season_id: int, *, as_of: str,
                    actor: str, at: str, reason: str = "") -> dict[str, object]:
     """Archive from complete, or early from setup/registration, guarded."""
-    return _move(repo, season_id, "archive", as_of=as_of, actor=actor, at=at,
-                 reason=reason)
+    return _move(repo, season_id, "archive", as_of=as_of, actor=actor, at=at,reason=reason)
 
 
 def phase_gate_blocker(repo: Repository, season_id: int,
