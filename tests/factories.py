@@ -160,8 +160,7 @@ def make_venue(repo: Repository, name: str = "Arena", **overrides: Any) -> dict[
 def set_division_fields(repo: Repository, setup: dict[str, Any],
                         **fields: Any) -> dict[str, Any]:
     """Update the setup division in one call (age band, zones, limits)."""
-    return repo.update("division", int(setup["division"]["id"]), fields,
-                       actor=ACTOR, at=AT)
+    return repo.update("division", int(setup["division"]["id"]), fields,actor=ACTOR, at=AT)
 
 
 def make_suspension(repo: Repository, player: dict[str, Any],
@@ -271,8 +270,7 @@ def league_setup(
     division = make_division(repo, int(season["id"]))
     venue = make_venue(repo)
     teams = [make_team(repo, int(division["id"]), name) for name in team_names]
-    return {
-        "league": league, "season": season, "division": division,
+    return {"league": league, "season": season, "division": division,
         "venue": venue, "teams": teams,
     }
 
@@ -622,8 +620,7 @@ def roster_status(repo: Repository, setup: dict[str, Any],
 def release_player(repo: Repository, registration: dict[str, Any],
                    reason: str) -> dict[str, Any]:
     """Release an approved registration, shared actor/clock."""
-    return _row_call(domain_eligibility.release_player, repo, registration,
-                     reason=reason)
+    return _row_call(domain_eligibility.release_player, repo, registration,reason=reason)
 
 
 def eligibility_findings(repo: Repository, player: dict[str, Any],
@@ -1043,16 +1040,14 @@ def team_fees(repo: Repository, schedule: dict[str, Any],
               issued_on: str = "2026-08-01") -> list[dict[str, Any]]:
     """Generate team fee invoices with the shared actor/clock."""
     return domain_fees.generate_team_fees(
-        repo, fee_schedule_id=int(schedule["id"]), issued_on=issued_on,
-        actor=ACTOR, at=AT)
+        repo, fee_schedule_id=int(schedule["id"]), issued_on=issued_on,actor=ACTOR, at=AT)
 
 
 def player_fees(repo: Repository, schedule: dict[str, Any],
                 issued_on: str = "2026-08-01") -> list[dict[str, Any]]:
     """Generate player fee invoices with the shared actor/clock."""
     return domain_fees.generate_player_fees(
-        repo, fee_schedule_id=int(schedule["id"]), issued_on=issued_on,
-        actor=ACTOR, at=AT)
+        repo, fee_schedule_id=int(schedule["id"]), issued_on=issued_on,actor=ACTOR, at=AT)
 
 
 def issued_invoice(repo: Repository, setup: dict[str, Any], amount: int,

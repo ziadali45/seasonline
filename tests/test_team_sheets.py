@@ -64,8 +64,7 @@ def test_team_sheet_unique_per_fixture_and_team(
         repo.create("team-sheet", payload, actor=ACTOR, at=AT,
                     status="submitted")
     with refused("domain_managed_transition"):
-        repo.transition("team-sheet", int(created["id"]), "locked",
-                        actor=ACTOR, at=AT)
+        repo.transition("team-sheet", int(created["id"]), "locked",actor=ACTOR, at=AT)
 
 
 def test_submit_sheet_stores_canonical_ids(

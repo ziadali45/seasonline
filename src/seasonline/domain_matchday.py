@@ -60,8 +60,7 @@ def fixture_readiness( repo: Repository, fixture_id: int, *, as_of: str) -> dict
         approved = counts.get(team_id, 0)
         if approved < minimum:
             name = teams[team_id]["name"] if team_id in teams else team_id
-            blockers.append(
-                f"{name} has {approved} approved players,"
+            blockers.append(f"{name} has {approved} approved players,"
                 f" division minimum is {minimum}"
             )
     suspended = repo.store.query(
@@ -77,8 +76,7 @@ def fixture_readiness( repo: Repository, fixture_id: int, *, as_of: str) -> dict
          fixture["scheduled_on"], team_ids),
     )
     for row in suspended:
-        blockers.append(
-            f"{row['full_name']} is suspended on {fixture['scheduled_on']}"
+        blockers.append(f"{row['full_name']} is suspended on {fixture['scheduled_on']}"
         )
     season_id = int(matchday_division["season_id"])
     scheduled_on = str(fixture["scheduled_on"])

@@ -106,8 +106,7 @@ def verify_result(repo: Repository, result_id: int, *, actor: str, at: str) -> R
 @atomic("dispute_result", reason=True)
 def dispute_result(repo: Repository, result_id: int, *, actor: str, at: str, reason: str) -> Row:
     return repo.transition_from("result", result_id, ("recorded", "verified"),
-                                "result_not_disputable", "disputed", actor, at,
-                                reason=reason)
+                                "result_not_disputable", "disputed", actor, at,reason=reason)
 
 
 @atomic("void_result", reason=True)
@@ -126,8 +125,7 @@ def void_result(repo: Repository, result_id: int, *, actor: str, at: str, reason
         "fixture", fixture_id,
         {"home_score": None, "away_score": None}, at=at,
     )
-    repo.domain_transition(
-        "fixture", fixture_id, "scheduled", actor, at, reason=reason
+    repo.domain_transition("fixture", fixture_id, "scheduled", actor, at, reason=reason
     )
     return updated
 
@@ -166,8 +164,7 @@ def forfeit_fixture(
 def abandon_fixture(repo: Repository, fixture_id: int, *, actor: str, at: str, reason: str) -> Row:
     return repo.transition_from("fixture", fixture_id,
                                 ("scheduled", "confirmed"),
-                                "fixture_not_abandonable", "abandoned", actor, at,
-                                reason=reason)
+                                "fixture_not_abandonable", "abandoned", actor, at,reason=reason)
 
 
 def result_confirmation(repo: Repository, result_id: int, *,as_of: str) -> dict[str, object]:
@@ -200,8 +197,7 @@ def correct_result(
     result = repo.get("result", result_id)
     state = _state_for(result, corrected_on, field="corrected_on")
     if not state.can_correct:
-        raise RefusalError(
-            "result_correction_closed",
+        raise RefusalError("result_correction_closed",
             f"result is {state.state}; correction closed {state.dispute_by}")
     if (home_score, away_score) == (int(result["home_score"]),
                                     int(result["away_score"])):
@@ -210,8 +206,7 @@ def correct_result(
     for half, full in ((result["home_half_score"], home_score),
                        (result["away_half_score"], away_score)):
         if half is not None and int(half) > full:
-            raise RefusalError(
-                "half_score_exceeds_corrected",
+            raise RefusalError("half_score_exceeds_corrected",
                 "half-time score exceeds the corrected full-time score")
     note = f"corrected {corrected_on}: {reason.strip()}"
     notes = f"{result['notes']}; {note}" if result["notes"] else note

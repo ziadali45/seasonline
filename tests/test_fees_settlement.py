@@ -42,8 +42,7 @@ def test_settlement_input_refusals() -> None:
             (ArrearsItem(1, "2026-08-01", 100, 101),), count=1,
             first_due="2026-10-01", as_of="2026-09-15")),
         ("plan_count", lambda: plan_settlement(
-            ITEMS, count=0, first_due="2026-10-01", as_of="2026-09-15"))],
-        InputError)
+            ITEMS, count=0, first_due="2026-10-01", as_of="2026-09-15"))],InputError)
 
 
 def test_settlement_property_slices_sum_to_total() -> None:

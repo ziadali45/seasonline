@@ -38,8 +38,7 @@ def require_award_name_free(repo: Repository, season_id: int, name: str) -> None
         "SELECT id FROM awards WHERE season_id = ? AND name = ?",
         (season_id, name))
     if existing is not None:
-        raise RefusalError(
-            "award_exists", f"award {name!r} already exists this season")
+        raise RefusalError("award_exists", f"award {name!r} already exists this season")
 
 
 def allocate_team_award(repo: Repository, season_id: int, *, name: str,

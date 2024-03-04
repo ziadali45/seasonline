@@ -128,8 +128,7 @@ def calendar_plan(repo: Repository, *, division_id: int, first_round_on: str,
     names = {int(team["id"]): team["name"] for team in teams}
     venue_ids = sorted({row.venue_id for row in rows if row.venue_id})
     venues = repo.get_many("venue", venue_ids)
-    return {
-        "division_id": division_id, "fixtures": len(rows),
+    return {"division_id": division_id, "fixtures": len(rows),
         "rounds": max(row.round_number for row in rows),
         "pairings": len(pairing_counts(rows)),
         "meetings_per_pairing": sorted(set(pairing_counts(rows).values())),

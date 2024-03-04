@@ -12,8 +12,7 @@ from tests.factories import record_result, refused, result_confirmation
 RECORDED = date(2026, 9, 5)
 
 
-@pytest.mark.parametrize(
-    ("status", "as_of", "state", "allowed"), [
+@pytest.mark.parametrize(("status", "as_of", "state", "allowed"), [
         ("recorded", date(2026, 9, 5), "awaiting_confirmation", (True, True, True)),
         ("recorded", date(2026, 9, 12), "awaiting_confirmation", (True, True, True)),
         ("recorded", date(2026, 9, 13), "confirmation_overdue", (True, True, True)),

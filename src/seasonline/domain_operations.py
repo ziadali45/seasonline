@@ -164,8 +164,7 @@ def offer_waitlist_place(
         )
         if active >= division_capacity:
             raise RefusalError("division_full", "division has no free place")
-    repo.update(
-        "waitlist-entry", entry_id,
+    repo.update("waitlist-entry", entry_id,
         {"offered_on": offered_on,
          "offer_expires_on": (offered + timedelta(days=offer_days)).isoformat()},
         actor=actor, at=at,

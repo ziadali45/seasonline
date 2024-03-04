@@ -30,8 +30,7 @@ BOUNDARY_CASES = [
 ]
 
 
-@pytest.mark.parametrize(
-    ("born", "age", "category", "eligible", "turns_min", "last_day"),
+@pytest.mark.parametrize(("born", "age", "category", "eligible", "turns_min", "last_day"),
     BOUNDARY_CASES)
 def test_age_band_exact_birthday_edges(repo: Repository, setup: dict,
                                        alpha: dict, born: str, age: int,

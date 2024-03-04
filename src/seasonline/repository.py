@@ -231,8 +231,7 @@ class Repository:
         spelled once so the guard cannot be forgotten or reordered.
         """
         self.row_in_status(entity_name, row_id, allowed, code)
-        return self.domain_transition(entity_name, row_id, to_status,
-                                      actor, at, reason=reason)
+        return self.domain_transition(entity_name, row_id, to_status,actor, at, reason=reason)
 
     def transition(
         self, entity_name: str, row_id: int, to_status: str, *, actor: str, at: str,

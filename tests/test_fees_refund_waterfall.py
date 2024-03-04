@@ -37,8 +37,7 @@ def test_refund_waterfall_input_refusals() -> None:
             RefundSource("x", 1, None, "cash", 100, "2026-08-01"),))),
         ("refund_source", lambda: refund_waterfall(1, SOURCES + SOURCES[:1])),
         ("refund_available", lambda: refund_waterfall(1, (
-            RefundSource("x", 1, None, "unallocated", -1, "2026-08-01"),)))],
-        InputError)
+            RefundSource("x", 1, None, "unallocated", -1, "2026-08-01"),)))],InputError)
 
 
 def test_refund_waterfall_property_slices_sum_to_amount() -> None:

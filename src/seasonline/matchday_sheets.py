@@ -98,11 +98,9 @@ def validate_sheet_shape(starters: tuple[int, ...],
                   "max_bench must not be negative")
     blockers: list[str] = []
     if len(starters) < limits.min_starters:
-        blockers.append(
-            f"starters_short:{len(starters)}<{limits.min_starters}")
+        blockers.append(f"starters_short:{len(starters)}<{limits.min_starters}")
     if len(starters) > limits.max_starters:
-        blockers.append(
-            f"starters_over:{len(starters)}>{limits.max_starters}")
+        blockers.append(f"starters_over:{len(starters)}>{limits.max_starters}")
     if len(substitutes) > limits.max_bench:
         blockers.append(f"bench_over:{len(substitutes)}>{limits.max_bench}")
     named = starters + substitutes
@@ -113,8 +111,7 @@ def validate_sheet_shape(starters: tuple[int, ...],
     if formation is not None and formation.strip():
         lines = formation_lines(formation)
         if sum(lines) + 1 != len(starters):
-            blockers.append(
-                f"formation_mismatch:{formation}={sum(lines) + 1}"
+            blockers.append(f"formation_mismatch:{formation}={sum(lines) + 1}"
                 f"!={len(starters)}")
     return SheetShape(starters, substitutes, captain_id,
                       formation.strip() if formation else None,

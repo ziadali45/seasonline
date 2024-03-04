@@ -82,8 +82,7 @@ def test_season_outcomes_provisional_then_complete() -> None:
     with Store.open(":memory:") as store:
         repo = Repository(store)
         setup = league_setup(repo, ("Alpha", "Beta", "Gamma", "Delta"))
-        repo.update(
-            "division", division_id(setup),
+        repo.update("division", division_id(setup),
             {"promotion_places": 1, "relegation_places": 1}, actor=ACTOR, at=AT,
         )
         fixtures = round_robin(repo, setup)

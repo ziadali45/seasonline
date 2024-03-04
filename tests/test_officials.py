@@ -54,8 +54,7 @@ def test_qualification_and_affiliation_conflicts(repo: Repository, setup: dict,
 
 def test_double_booking_and_role_taken(repo: Repository, setup4: dict,official: dict) -> None:
     first = make_fixture(repo, setup4)
-    second = make_fixture(
-        repo, setup4, home_team_id=int(setup4["teams"][2]["id"]),
+    second = make_fixture(repo, setup4, home_team_id=int(setup4["teams"][2]["id"]),
         away_team_id=int(setup4["teams"][3]["id"]), pitch=2, kickoff_at="16:00",
     )
     assign_official(repo, first, official)
@@ -82,8 +81,7 @@ def test_decline_no_show_and_unassigned(repo: Repository, setup: dict,
 
 def test_official_statement_exact_totals(repo: Repository, setup: dict,official: dict) -> None:
     first = make_fixture(repo, setup)
-    second = make_fixture(
-        repo, setup, round_number=2, scheduled_on="2026-09-12", pitch=2,
+    second = make_fixture(repo, setup, round_number=2, scheduled_on="2026-09-12", pitch=2,
     )
     for fixture, fee, km in ((first, 6000, 20), (second, 6000, 10)):
         assignment = assign_official(repo, fixture, official, fee_cents=fee,
@@ -99,8 +97,7 @@ def test_official_statement_exact_totals(repo: Repository, setup: dict,official:
 
 def test_assistant_grade_and_daily_cap(repo: Repository, setup4: dict) -> None:
     first = make_fixture(repo, setup4)
-    second = make_fixture(
-        repo, setup4, home_team_id=int(setup4["teams"][2]["id"]),
+    second = make_fixture(repo, setup4, home_team_id=int(setup4["teams"][2]["id"]),
         away_team_id=int(setup4["teams"][3]["id"]), kickoff_at="19:00", pitch=2)
     third = make_fixture(
         repo, setup4, home_team_id=int(setup4["teams"][1]["id"]),

@@ -18,8 +18,7 @@ def test_seed_order_fold() -> None:
     assert domain_playoffs.seed_order(4) == [1, 4, 2, 3]
     assert domain_playoffs.seed_order(8) == [1, 8, 4, 5, 2, 7, 3, 6]
     assert_refusals([("bracket_size", lambda: domain_playoffs.seed_order(6)),
-                     ("bracket_size", lambda: domain_playoffs.seed_order(1))],
-                    InputError)
+                     ("bracket_size", lambda: domain_playoffs.seed_order(1))],InputError)
 
 
 def test_bracket_seeding_from_standings(repo: Repository, played: dict) -> None:

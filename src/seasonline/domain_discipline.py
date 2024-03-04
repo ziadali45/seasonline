@@ -97,8 +97,7 @@ def decide_case(
         raise InputError("ban_negative", "matches banned must not be negative")
     if ban and decided_case["player_id"] is None:
         raise RefusalError("ban_needs_player", "a match ban needs a player subject")
-    repo.update(
-        "discipline-case", case_id,
+    repo.update("discipline-case", case_id,
         {"fine_cents": fine_cents, "points_deducted": points_deducted,
          "decision_notes": notes or None}, actor=actor, at=at,
     )
@@ -110,8 +109,7 @@ def decide_case(
             "suspension",
             { "player_id": int(decided_case["player_id"]), "case_id": case_id,
                 "starts_on": decided_on, "matches_banned": ban,
-                "reason": case_reason,
-            }, actor=actor, at=at, status="active",
+                "reason": case_reason,}, actor=actor, at=at, status="active",
         )
     fine = None
     if fine_cents:

@@ -37,8 +37,7 @@ def sheet_limits(division: Row) -> SheetLimits:
     roster_min = int(division["roster_min"])
     roster_max = int(division["roster_max"])
     if roster_max < roster_min:
-        raise RefusalError(
-            "division_roster_incoherent",
+        raise RefusalError("division_roster_incoherent",
             f"roster_max {roster_max} below roster_min {roster_min}")
     return SheetLimits(min_starters=roster_min,
                        max_starters=min(FULL_SIDE_STARTERS, roster_max),
@@ -71,8 +70,7 @@ def submit_team_sheet(
     require_status(fixture, ("scheduled", "confirmed"),
                    "fixture_not_sheetable", "fixture")
     if submitted_on > str(fixture["scheduled_on"]):
-        raise RefusalError(
-            "sheet_submitted_late",
+        raise RefusalError("sheet_submitted_late",
             f"sheet submitted {submitted_on} after fixture "
             f"{fixture['scheduled_on']}")
     starter_ids = parse_player_ids(starters, field="starters")
@@ -81,8 +79,7 @@ def submit_team_sheet(
                                  formation, sheet_limits(division))
     shape.require_ok("sheet_shape_invalid")
     if shape.squad_size > int(division["roster_max"]):
-        raise RefusalError(
-            "sheet_squad_over_roster",
+        raise RefusalError("sheet_squad_over_roster",
             f"squad {shape.squad_size} over roster_max "
             f"{division['roster_max']}")
     payload = {"fixture_id": fixture_id, "team_id": team_id,
@@ -93,14 +90,12 @@ def submit_team_sheet(
                "notes": notes or None}
     existing = sheet_for(repo, fixture_id, team_id)
     if existing is not None and existing["status"] != "withdrawn":
-        raise RefusalError(
-            "sheet_already_submitted",
+        raise RefusalError("sheet_already_submitted",
             f"team {team_id} already has a {existing['status']} sheet")
     if existing is not None:
         # A withdrawn sheet is corrected by resubmission on the same
         # row, so the audit trail keeps the whole lodging history.
-        repo.update("team-sheet", int(existing["id"]), payload,
-                    actor=actor, at=at)
+        repo.update("team-sheet", int(existing["id"]), payload,actor=actor, at=at)
         return repo.domain_transition("team-sheet", int(existing["id"]),
                                       "submitted", actor, at)
     return repo.create("team-sheet", payload, actor=actor, at=at,
@@ -231,8 +226,7 @@ def withdraw_team_sheet(repo: Repository, sheet_id: int, *, actor: str,at: str, 
     """
     return repo.transition_from("team-sheet", sheet_id,
                                 ("submitted", "locked"),
-                                "sheet_not_withdrawable", "withdrawn",
-                                actor, at, reason=reason)
+                                "sheet_not_withdrawable", "withdrawn",actor, at, reason=reason)
 
 
 def _change_state(repo: Repository, sheet: Row, fixture_id: int,
@@ -276,8 +270,7 @@ def record_substitution(
                    "fixture_not_in_play", "fixture")
     sheet = sheet_for(repo, fixture_id, team_id)
     if sheet is None or sheet["status"] != "locked":
-        raise RefusalError(
-            "sheet_not_locked",
+        raise RefusalError("sheet_not_locked",
             "substitutions need a locked team sheet for this fixture")
     limits = SubstitutionLimits(
         match_minutes=int(division["match_minutes"]), rolling=rolling)

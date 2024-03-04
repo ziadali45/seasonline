@@ -54,8 +54,7 @@ def test_write_off_transition_is_domain_managed( repo: Repository, setup: dict) 
         actor=ACTOR, at=AT, status="requested")
     assert (request["status"], request["amount_cents"]) == ("requested", 4000)
     with refused("domain_managed_transition", message="write-off-request"):
-        repo.transition("write-off-request", int(request["id"]), "approved",
-                        actor=ACTOR, at=AT)
+        repo.transition("write-off-request", int(request["id"]), "approved",actor=ACTOR, at=AT)
 
 
 def test_write_off_partial_approval_applies_credit(repo: Repository,setup: dict) -> None:

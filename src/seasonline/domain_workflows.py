@@ -38,8 +38,7 @@ def decide_award(
         repo.get("player", player_id)
     if team_id is not None:
         repo.get("team", team_id)
-    repo.update(
-        "award", award_id,
+    repo.update("award", award_id,
         {"player_id": player_id, "team_id": team_id,
          "awarded_on": awarded_on, "citation": citation or None}, actor=actor, at=at,
     )
@@ -84,8 +83,7 @@ def return_kit(
     if item["status"] == "retired":
         raise RefusalError("kit_retired", "retired kit cannot return")
     usable = quantity - damaged
-    repo.update(
-        "kit-item", kit_item_id,
+    repo.update("kit-item", kit_item_id,
         {"quantity": int(item["quantity"] or 0) + usable}, actor=actor, at=at,
     )
     if item["status"] == "issued":

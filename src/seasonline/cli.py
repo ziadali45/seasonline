@@ -150,8 +150,7 @@ def _generic(repo: Repository, verb_name: str, namespace: argparse.Namespace,
     entity_name, action = verb_name.rsplit(" ", 1)
     spec = lookup(entity_name)
     if action == "add":
-        return repo.create(entity_name, _namespace_payload(namespace, spec),
-                           actor=actor, at=at)
+        return repo.create(entity_name, _namespace_payload(namespace, spec),actor=actor, at=at)
     if action == "list":
         return repo.list_rows(entity_name, status=namespace.status,
                               limit=namespace.limit)

@@ -73,8 +73,7 @@ def test_ceremony_transition_is_domain_managed(repo: Repository, setup: dict) ->
          "bracket_id": int(bracket["id"]), "held_on": "2027-05-31"},
         actor=ACTOR, at=AT, status="scheduled")
     with refused("domain_managed_transition", message="honours-ceremony"):
-        repo.transition("honours-ceremony", int(ceremony["id"]), "held",
-                        actor=ACTOR, at=AT)
+        repo.transition("honours-ceremony", int(ceremony["id"]), "held",actor=ACTOR, at=AT)
 
 
 def test_ceremony_allocates_trophy_awards(repo: Repository) -> None:
