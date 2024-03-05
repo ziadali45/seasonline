@@ -191,6 +191,44 @@ as a versioned JSON bundle with per-row savepoints and honest partial
 reporting; `backup`, `audit verify` and `restore` are audit-chain gated.
 Database, backup and export files are written `0600`.
 
+## Playoff honours and fees closeout
+
+A decided bracket becomes stored honours through the ceremony, not by
+typing award rows by hand. `bracket honours --bracket-id N --held-on D`
+(supervisor, optional `--venue-id` and `--notes`) refuses while the
+final or an existing third-place slot is undecided, before the final's
+date, or outside the playoffs, awards and complete phases; the refusal
+names every blocker (`honours_blocked`). On success it stores one
+`honours-ceremony` row naming champion, runner-up and third place and
+allocates one decided team award per podium place under its trophy
+name (`<Bracket> Champions`, `<Bracket> Runners-up`,
+`<Bracket> Third place`). A bracket without a third-place slot simply
+has a two-place podium. `season honours-roll --season-id N --as-of D`
+reads the whole season back: every podium place with its trophy,
+ceremony date and award status, plus the complete brackets still
+awaiting a ceremony, so missing honours are named rather than omitted.
+
+Fees closeout is the money mirror. `invoice write-off-request`
+(supervisor) opens a forgiveness request against an open invoice
+balance; `write-off decide` approves and applies it, or rejects it,
+with separation of duties enforced -- the decider must differ from
+the requester (`approver_same_as_requester`) and the amount is
+re-judged against the live balance at decision time, never clamped.
+Approval applies a credit note for the forgiven amount; a full
+write-off marks the invoice `written-off` rather than `paid`, because
+the money was forgiven, not received. `fees settlement-plan` cuts a
+party's overdue balances into dated instalments and shows which
+invoice components each instalment reaches, late fees before
+principal, oldest first -- the same order `payment waterfall`
+previews. A party refund unwinds held money in the opposite spirit:
+unallocated money first, then allocated money newest-first, recorded
+as a `refunded` payment row so held totals never double count.
+`season fees` closes the loop with reconciliation identities --
+billed equals paid plus credited plus balance, invoice paid equals
+active allocations, invoice credited equals applied credit notes --
+and names pending write-offs and any drift as blockers beside the
+unsettled-fees figure behind the archive gate.
+
 ## Observability
 
 Structured JSON logs go to stderr. Sentry activates only when

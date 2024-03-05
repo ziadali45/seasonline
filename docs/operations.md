@@ -345,6 +345,62 @@ unallocated, never clamped. `payment reverse`, `credit-note issue`,
 and `arrears` complete the ledger. Amounts are USD integer cents; typed
 amounts parse as exact decimals and fractional cents refuse.
 
+
+### Honours ceremonies and the season roll
+
+Once a bracket's final (and third-place slot, when the bracket has
+one) is decided and the season has reached the playoffs phase, hold
+the ceremony with `bracket honours --bracket-id N --held-on D`
+(supervisor; `--venue-id` and `--notes` optional). The ceremony
+refuses with `honours_blocked` naming each blocker -- an incomplete
+bracket, an undecided final or third-place slot, a held-on date
+before the final, or the wrong season phase -- and a second ceremony
+for the same bracket refuses with `ceremony_exists`. Success stores
+the podium on one `honours-ceremony` row and allocates a decided
+team award per place under its trophy name; check the result with
+`season honours-roll --season-id N --as-of D`, which lists every
+place, trophy, ceremony and award for the season and names complete
+brackets still awaiting a ceremony as pending. The roll is read at
+an explicit `--as-of`: ceremonies held after that date do not appear.
+
+### Write-offs, settlement plans and refunds
+
+Forgiving a balance is a two-officer workflow. Open the request with
+`invoice write-off-request --invoice-id N --amount C --reason TEXT
+--requested-by NAME --requested-on D` (supervisor): the invoice must
+be open, the amount must not exceed its balance, and no other
+request may already be open on it. Decide with `write-off decide
+--request-id N --decided-by NAME --decided-on D` (add `--approve
+false` to reject, `--notes` for the record). The decider must differ
+from the requester (`approver_same_as_requester`), the decision must not predate the request, and
+approval re-judges the amount against the balance as it stands that
+day -- a payment landing in between can make the request excessive,
+which refuses instead of clamping. Approval applies a credit note;
+when the write-off covers the whole balance the invoice becomes
+`written-off`, otherwise it stays open for the remainder.
+
+For a party in arrears, `fees settlement-plan --count C --first-due D
+--as-of D --team-id N` (or `--player-id`) cuts the overdue total
+into exact dated instalments and shows, per instalment, which
+invoice components it reaches: late fees first, then principal,
+oldest due first. It writes nothing; record each payment with
+`payment record` as it arrives and re-cut the plan whenever balances
+move. A settled party refuses with `settlement_blocked` naming
+`no_arrears`.
+
+Refunding held money unwinds unallocated payments first (oldest
+first), then allocations newest-first, shrinking or reversing each
+allocation and re-syncing its invoice; the cash leg is a `refunded`
+payment row. A refund above the total held refuses with
+`refund_blocked` naming both figures.
+
+Before archiving, read `season fees --season-id N --as-of D`: beside
+open, overdue, draft and written-off counts it reconciles the season
+ledger -- billed against paid, credited and balance; invoice paid
+against active allocations; invoice credited against applied credit
+notes -- and lists pending write-off requests and any drift as
+blockers. `fees_settled` is true only when every blocker is clear.
+
 ## Reports, integrity, portability
 
 `report list` / `report run --name ...` run the declared report catalogue

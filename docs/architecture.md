@@ -61,6 +61,28 @@ generation one path for team/player parties. When a shape repeats, the
 conversion deletes the copies in the same commit that introduces the shared
 home.
 
+Playoff completion and fees closeout follow the same pure/domain
+split. `playoff_honours.py` judges a podium from slot outcomes
+(champion, runner-up, third place, trophy names, ceremony blockers)
+with no storage access; `playoff_ceremony.py` reads the bracket,
+records the `honours-ceremony` row and allocates trophy awards
+through the shared award allocation in `playoff_awards.py`, and
+renders the season honours roll from set-based reads.
+`fees_writeoff.py` judges a write-off request (open invoice, amount
+within balance, one open request, separation of duties, decision
+not before request); `writeoff_workflow.py` stores the request and,
+on approval, applies it as a credit note inside one transaction.
+`fees_settlement.py` plans arrears instalments reusing the exact
+instalment split and allocation waterfall, `settlement_plan.py`
+gathers a party's overdue invoices for it, and
+`fees_refund_waterfall.py` slices a refund across held money --
+unallocated oldest-first, allocated newest-first -- for
+`refund_party.py` to unwind atomically. `fees_closeout.py` then
+reconciles the season ledger identities and names pending
+write-offs and drift as archive blockers. New entities arrive with
+append-only migrations (`honours_ceremonies`, `write_off_requests`)
+whose DDL shares one audit-column home in `store.py`.
+
 ## Errors and exit codes
 
 Every operator-visible failure is a typed `SeasonlineError` with a stable

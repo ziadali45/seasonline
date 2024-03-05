@@ -4,6 +4,34 @@ All notable changes to Seasonline are recorded here. Versions follow
 semantic versioning; the version in `pyproject.toml` and
 `seasonline.__version__` move together with release tags.
 
+## Unreleased
+
+Playoff completion and fees closeout (355 commands; 38 entities,
+23 reports, 20 checks).
+
+- Honours ceremonies: `bracket honours` stores the podium on an
+  `honours-ceremony` row and allocates trophy awards for champion,
+  runner-up and third place, refusing with named blockers while the
+  final or third-place slot is open, before the final, or outside
+  the playoffs/awards/complete phases; `season honours-roll` reads
+  every place, trophy and pending ceremony for a season at an
+  explicit as-of date.
+- Write-offs with approval: `invoice write-off-request` and
+  `write-off decide` run a two-officer workflow with separation of
+  duties, live-balance re-judgement at decision time, credit-note
+  application on approval, and full write-offs marking the invoice
+  `written-off` rather than `paid`.
+- Arrears settlement plans: `fees settlement-plan` cuts a party's
+  overdue balances into exact dated instalments and names the
+  invoice components each instalment reaches, late fees before
+  principal, oldest first.
+- Refund waterfall completion: party refunds unwind unallocated
+  money first, then allocations newest-first, atomically, with the
+  cash leg recorded as a `refunded` payment row.
+- Season-end reconciliation: `season fees` proves the billed, paid,
+  credited and balance identity plus allocation and credit-note
+  identities, and names pending write-offs and drift as blockers.
+
 ## 0.3.0 — 2026-12-26
 
 Season lifecycle, fixture-generation and portability depth (327
