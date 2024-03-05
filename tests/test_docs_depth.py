@@ -187,3 +187,31 @@ def test_portability_verbs_documented() -> None:
     for code in ("sheet_missing", "clearance_not_valid",
                  "substitution_not_legal"):
         assert f"`{code}`" in operations, code
+
+
+CLOSEOUT_VERBS = (
+    "bracket honours", "season honours-roll",
+    "invoice write-off-request", "write-off decide",
+    "fees settlement-plan",
+)
+
+
+def test_closeout_verbs_documented() -> None:
+    readme = _read("README.md")
+    operations = _read("docs/operations.md")
+    architecture = _read("docs/architecture.md")
+    commands = _read("docs/commands.md")
+    _assert_documented(CLOSEOUT_VERBS, readme, operations)
+    for verb in CLOSEOUT_VERBS:
+        assert f"seasonline {verb}`" in commands, verb
+    for module in ("playoff_honours.py", "playoff_ceremony.py",
+                   "fees_writeoff.py", "writeoff_workflow.py",
+                   "fees_settlement.py", "settlement_plan.py",
+                   "fees_refund_waterfall.py", "refund_party.py",
+                   "fees_closeout.py"):
+        assert module in architecture, module
+    assert "Playoff honours and fees closeout" in readme
+    for code in ("honours_blocked", "ceremony_exists",
+                 "approver_same_as_requester", "settlement_blocked",
+                 "refund_blocked"):
+        assert f"`{code}`" in operations, code
