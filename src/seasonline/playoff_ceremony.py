@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from seasonline import season_lifecycle as life
 from seasonline.domain_playoffs import bracket_and_division
-from seasonline.errors import RefusalError
+from seasonline.errors import RefusalError, refuse_status
 from seasonline.playoff_awards import allocate_team_award
 from seasonline.playoff_honours import (
     SlotOutcome,
@@ -71,44 +71,117 @@ def bracket_completion(repo: Repository, bracket_id: int, *, as_of: str
             "ceremony": ceremony}
 
 
-@atomic("record_honours_ceremony")
-def record_ceremony(repo: Repository, bracket_id: int, *, held_on: str,
-                    actor: str, at: str, venue_id: int | None = None,
-                    notes: str = "") -> dict[str, object]:
-    """Hold the ceremony: store the podium and allocate trophy awards."""
+def _ready_completion(repo: Repository, bracket_id: int,
+                      held_on: str) -> dict[str, object]:
+    """Completion picture, refusing with every honours blocker named."""
     parse_date(held_on, field="held_on")
     completion = bracket_completion(repo, bracket_id, as_of=held_on)
-    if completion["ceremony"] is not None:
-        raise RefusalError("ceremony_exists",
-                           "this bracket already has an honours ceremony")
     blockers = [str(item) for item in completion["blockers"]] \
         if isinstance(completion["blockers"], list) else []
     if blockers:  # podium or timing not ready to present
         raise RefusalError("honours_blocked", "; ".join(blockers))
-    season_id = int(str(completion["season_id"]))
-    raw_placements = completion["placements"]
-    placements: list[dict[str, object]] = (
-        raw_placements if isinstance(raw_placements, list) else [])
-    by_place = {int(str(p["place"])): int(str(p["team_id"])) for p in placements}
+    return completion
+
+
+def _placements_of(completion: dict[str, object]) -> list[dict[str, object]]:
+    raw = completion["placements"]
+    return raw if isinstance(raw, list) else []
+
+
+@atomic("schedule_honours_ceremony")
+def schedule_ceremony(repo: Repository, bracket_id: int, *, held_on: str,
+                      actor: str, at: str, venue_id: int | None = None,
+                      notes: str = "") -> dict[str, object]:
+    """Schedule a ceremony for a decided bracket; awards wait for holding."""
+    completion = _ready_completion(repo, bracket_id, held_on)
+    if completion["ceremony"] is not None:
+        raise RefusalError("ceremony_exists",
+                           "this bracket already has an honours ceremony")
+    placements = _placements_of(completion)
+    by_place = {int(str(p["place"])): int(str(p["team_id"]))
+                for p in placements}
     ceremony = repo.create("honours-ceremony",
-        {"season_id": season_id, "bracket_id": bracket_id,
-         "held_on": held_on, "venue_id": venue_id,
-         "champion_team_id": by_place.get(1),
+        {"season_id": int(str(completion["season_id"])),
+         "bracket_id": bracket_id, "held_on": held_on,
+         "venue_id": venue_id, "champion_team_id": by_place.get(1),
          "runner_up_team_id": by_place.get(2),
          "third_place_team_id": by_place.get(3),
          "notes": notes or None},
         actor=actor, at=at, status="scheduled")
-    ceremony = repo.domain_transition(
-        "honours-ceremony", int(ceremony["id"]), "held", actor, at)
-    awards = []
-    for placement in placements:
-        awards.append(allocate_team_award(
-            repo, season_id, name=str(placement["trophy"]),
-            team_id=int(str(placement["team_id"])), awarded_on=held_on,
-            actor=actor, at=at, citation=f"{completion['bracket']} place {placement['place']}"))
-    return {"ceremony": ceremony, "awards": awards,
-            "placements": placements, "bracket_id": bracket_id,
-            "season_id": season_id, "held_on": held_on}
+    return {"ceremony": ceremony, "placements": placements,
+            "bracket_id": bracket_id, "held_on": held_on}
+
+
+@atomic("hold_honours_ceremony")
+def hold_ceremony(repo: Repository, ceremony_id: int, *, actor: str,
+                  at: str) -> dict[str, object]:
+    """Hold a scheduled ceremony: transition held, allocate trophy awards."""
+    ceremony = repo.get("honours-ceremony", ceremony_id)
+    refuse_status(ceremony, ("held", "cancelled"),
+                  "ceremony_not_scheduled", "honours ceremony")
+    held_on = str(ceremony["held_on"])
+    bracket_id = int(ceremony["bracket_id"])
+    completion = _ready_completion(repo, bracket_id, held_on)
+    placements = _placements_of(completion)
+    season_id = int(str(completion["season_id"]))
+    held = repo.domain_transition(
+        "honours-ceremony", ceremony_id, "held", actor, at)
+    awards = [allocate_team_award(
+        repo, season_id, name=str(placement["trophy"]),
+        team_id=int(str(placement["team_id"])), awarded_on=held_on,
+        actor=actor, at=at,
+        citation=f"{completion['bracket']} place {placement['place']}")
+        for placement in placements]
+    return {"ceremony": held, "awards": awards, "placements": placements,
+            "bracket_id": bracket_id, "season_id": season_id,
+            "held_on": held_on}
+
+
+@atomic("cancel_honours_ceremony", reason=True)
+def cancel_ceremony(repo: Repository, ceremony_id: int, *, actor: str,
+                    at: str, reason: str) -> dict[str, object]:
+    """Cancel a scheduled ceremony; a held ceremony cannot be unheld."""
+    ceremony = repo.get("honours-ceremony", ceremony_id)
+    refuse_status(ceremony, ("held", "cancelled"),
+                  "ceremony_not_scheduled", "honours ceremony")
+    cancelled = repo.domain_transition(
+        "honours-ceremony", ceremony_id, "cancelled", actor, at,
+        reason=reason)
+    return {"ceremony": cancelled, "bracket_id": int(ceremony["bracket_id"])}
+
+
+@atomic("reschedule_honours_ceremony")
+def reschedule_ceremony(repo: Repository, ceremony_id: int, *,
+                        held_on: str, actor: str, at: str,
+                        venue_id: int | None = None) -> dict[str, object]:
+    """Move a scheduled or cancelled ceremony to a new date/venue."""
+    ceremony = repo.get("honours-ceremony", ceremony_id)
+    refuse_status(ceremony, ("held",), "ceremony_already_held",
+                  "honours ceremony")
+    _ready_completion(repo, int(ceremony["bracket_id"]), held_on)
+    payload: dict[str, object] = {"held_on": held_on}
+    if venue_id is not None:
+        payload["venue_id"] = venue_id
+    moved = repo.update("honours-ceremony", ceremony_id, payload,
+                        actor=actor, at=at)
+    if moved["status"] == "cancelled":
+        moved = repo.domain_transition(
+            "honours-ceremony", ceremony_id, "scheduled", actor, at)
+    return {"ceremony": moved, "bracket_id": int(ceremony["bracket_id"]),
+            "held_on": held_on}
+
+
+@atomic("record_honours_ceremony")
+def record_ceremony(repo: Repository, bracket_id: int, *, held_on: str,
+                    actor: str, at: str, venue_id: int | None = None,
+                    notes: str = "") -> dict[str, object]:
+    """Hold the ceremony now: schedule and hold in one transaction."""
+    scheduled = schedule_ceremony(
+        repo, bracket_id, held_on=held_on, actor=actor, at=at,
+        venue_id=venue_id, notes=notes)
+    ceremony = scheduled["ceremony"]
+    ceremony_id = int(str(ceremony["id"])) if isinstance(ceremony, dict) else 0
+    return hold_ceremony(repo, ceremony_id, actor=actor, at=at)
 
 
 _PLACE_COLUMNS = ((1, "champion_team_id", "Champions"),
