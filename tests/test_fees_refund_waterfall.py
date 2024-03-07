@@ -82,3 +82,22 @@ def test_domain_refund_over_available_refused(repo, setup) -> None:
     assert full["slices"][0]["remaining_cents"] == 0
     settled = repo.get("invoice", int(invoice["id"]))
     assert (settled["paid_cents"], settled["balance_cents"]) == (0, 4000)
+
+
+def test_refund_preview_does_not_unwind(repo, setup) -> None:
+    from seasonline.refund_party import refund_preview
+    from tests.factories import issued_invoice, team_payment
+
+    invoice = issued_invoice(repo, setup, 4000, "2026-09-01")
+    team_payment(repo, setup, 5500, invoice_id=int(invoice["id"]))
+    preview = refund_preview(repo, amount_cents=2500,
+                             team_id=int(setup["teams"][0]["id"]))
+    assert preview["ok"] is True
+    assert [(s["kind"], s["amount_cents"]) for s in preview["slices"]] == [
+        ("unallocated", 1500), ("allocated", 1000)]
+    settled = repo.get("invoice", int(invoice["id"]))
+    assert (settled["paid_cents"], settled["balance_cents"]) == (4000, 0)
+    over = refund_preview(repo, amount_cents=5501,
+                          team_id=int(setup["teams"][0]["id"]))
+    assert over["ok"] is False
+    assert over["blockers"] == ["refund_exceeds_available:5501>5500"]

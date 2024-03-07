@@ -136,3 +136,25 @@ def test_write_off_and_settlement_verbs_through_cli(
     assert outcome["request"]["status"] == "applied"
     assert outcome["remaining_cents"] == 5000
     assert outcome["invoice"]["balance_cents"] == 5000
+
+
+def test_write_off_queue_totals_and_age(repo: Repository, setup: dict) -> None:
+    from seasonline.writeoff_workflow import write_off_queue
+    from tests.factories import write_off_decide, write_off_request
+
+    first = issued_invoice(repo, setup, 9000, "2026-09-01")
+    second = issued_invoice(repo, setup, 5000, "2026-09-01")
+    write_off_request(repo, first, amount_cents=3000,
+                      requested_on="2026-09-10")
+    decided = write_off_request(repo, second, amount_cents=1000,
+                                requested_on="2026-09-12")
+    queue = write_off_queue(repo, as_of="2026-09-20",
+                            season_id=int(setup["season"]["id"]))
+    assert (queue["pending_count"], queue["pending_cents"]) == (2, 4000)
+    assert (queue["requested_count"], queue["approved_count"]) == (2, 0)
+    assert (queue["oldest_requested_on"], queue["max_age_days"]) == (
+        "2026-09-10", 10)
+    assert [row["team"] for row in queue["requests"]] == ["Alpha", "Alpha"]
+    write_off_decide(repo, decided)
+    after = write_off_queue(repo, as_of="2026-09-20")
+    assert (after["pending_count"], after["pending_cents"]) == (1, 3000)
