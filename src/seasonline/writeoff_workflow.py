@@ -96,3 +96,44 @@ def decide_write_off(repo: Repository, request_id: int, *, approve: bool,
     return {"request": applied, "invoice": settled, "credit_note": note,
             "applied_cents": int(request["amount_cents"]),
             "remaining_cents": verdict.remaining_cents}
+
+
+def write_off_queue(repo: Repository, *, as_of: str,
+                    season_id: int | None = None) -> dict[str, object]:
+    """Pending write-off requests oldest first, with queue totals.
+
+    The queue is the decider's work list: each request names its
+    invoice, party, amount, requester and age at ``as_of``, and the
+    totals separate requested from approved-but-unapplied money so a
+    stalled approval is visible instead of hiding inside one sum.
+    """
+    parse_date(as_of, field="as_of")
+    season_filter = " AND i.season_id = ?" if season_id is not None else ""
+    params: tuple[object, ...] = ((as_of, season_id)
+                                  if season_id is not None else (as_of,))
+    rows = repo.store.query(
+        "SELECT w.id AS request_id, w.invoice_id, w.amount_cents,"
+        " w.reason, w.requested_by, w.requested_on, w.status,"
+        " i.season_id, i.balance_cents, i.due_on,"
+        " CAST(julianday(?) - julianday(w.requested_on) AS INTEGER)"
+        " AS age_days, t.name AS team, p.full_name AS player"
+        " FROM write_off_requests w"
+        " JOIN invoices i ON i.id = w.invoice_id"
+        " LEFT JOIN teams t ON t.id = i.team_id"
+        " LEFT JOIN players p ON p.id = i.player_id"
+        " WHERE w.status IN ('requested','approved')"
+        + season_filter +
+        " ORDER BY w.requested_on, w.id", params)
+    requested = [row for row in rows if row["status"] == "requested"]
+    approved = [row for row in rows if row["status"] == "approved"]
+    return {
+        "as_of": as_of, "season_id": season_id, "requests": rows,
+        "pending_count": len(rows),
+        "pending_cents": sum(int(row["amount_cents"]) for row in rows),
+        "requested_count": len(requested),
+        "requested_cents": sum(int(row["amount_cents"]) for row in requested),
+        "approved_count": len(approved),
+        "approved_cents": sum(int(row["amount_cents"]) for row in approved),
+        "oldest_requested_on": rows[0]["requested_on"] if rows else None,
+        "max_age_days": max((int(row["age_days"]) for row in rows),
+                            default=0)}

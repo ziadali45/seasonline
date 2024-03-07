@@ -17,15 +17,9 @@ from seasonline.repository import Repository, atomic, json_ids
 from seasonline.timeutil import parse_date
 
 
-@atomic("refund_party", reason=True)
-def refund_party(repo: Repository, *, amount_cents: int, refunded_on: str,
-                 reason: str, actor: str, at: str,
-                 team_id: int | None = None,
-                 player_id: int | None = None) -> dict[str, object]:
-    """Refund held money to one party, unwinding allocations newest-first."""
-    parse_date(refunded_on, field="refunded_on")
-    column, party_id = party_column(team_id, player_id, "refund_party")
-    party = repo.get("team" if team_id is not None else "player", party_id)
+def _held_money(repo: Repository, column: str, party_id: int,
+                ) -> tuple[list[dict], list[RefundSource]]:
+    """Payments plus refund sources for one party, in two bound queries."""
     payments = repo.store.query(
         "SELECT id, received_on, amount_cents, allocated_cents,"
         " unallocated_cents FROM payments"
@@ -49,6 +43,27 @@ def refund_party(repo: Repository, *, amount_cents: int, refunded_on: str,
         f"allocation-{row['id']}", int(row["payment_id"]),
         int(row["invoice_id"]), "allocated", int(row["amount_cents"]),
         str(row["received_on"])) for row in allocations)
+    return payments, sources
+
+
+def _slice_rows(verdict: object) -> list[dict[str, object]]:
+    slices = getattr(verdict, "slices", ())
+    return [{"source_id": s.source_id, "payment_id": s.payment_id,
+             "invoice_id": s.invoice_id, "kind": s.kind,
+             "amount_cents": s.amount_cents,
+             "remaining_cents": s.remaining_cents} for s in slices]
+
+
+@atomic("refund_party", reason=True)
+def refund_party(repo: Repository, *, amount_cents: int, refunded_on: str,
+                 reason: str, actor: str, at: str,
+                 team_id: int | None = None,
+                 player_id: int | None = None) -> dict[str, object]:
+    """Refund held money to one party, unwinding allocations newest-first."""
+    parse_date(refunded_on, field="refunded_on")
+    column, party_id = party_column(team_id, player_id, "refund_party")
+    party = repo.get("team" if team_id is not None else "player", party_id)
+    payments, sources = _held_money(repo, column, party_id)
     verdict = refund_waterfall(amount_cents, sources)
     verdict.require_ok("refund_blocked")
     refunded_by_payment: dict[int, int] = {}
@@ -97,10 +112,22 @@ def refund_party(repo: Repository, *, amount_cents: int, refunded_on: str,
             "party_column": column, "party_id": party_id,
             "refund_cents": amount_cents,
             "available_cents": verdict.available_cents,
-            "slices": [{"source_id": s.source_id, "payment_id": s.payment_id,
-                        "invoice_id": s.invoice_id, "kind": s.kind,
-                        "amount_cents": s.amount_cents,
-                        "remaining_cents": s.remaining_cents}
-                       for s in verdict.slices],
+            "slices": _slice_rows(verdict),
             "invoices": invoices,
             "refund_payment": repo.get("payment", int(refund_payment["id"]))}
+
+
+def refund_preview(repo: Repository, *, amount_cents: int,
+                   team_id: int | None = None,
+                   player_id: int | None = None) -> dict[str, object]:
+    """Preview a party refund's slices without unwinding anything."""
+    column, party_id = party_column(team_id, player_id, "refund_party")
+    party = repo.get("team" if team_id is not None else "player", party_id)
+    _payments, sources = _held_money(repo, column, party_id)
+    verdict = refund_waterfall(amount_cents, sources)
+    return {"party": party.get("name") or party.get("full_name"),
+            "party_column": column, "party_id": party_id,
+            "amount_cents": amount_cents,
+            "available_cents": verdict.available_cents,
+            "ok": verdict.ok, "blockers": list(verdict.blockers),
+            "slices": _slice_rows(verdict)}
