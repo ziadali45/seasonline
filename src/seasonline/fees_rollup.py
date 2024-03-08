@@ -12,6 +12,8 @@ from __future__ import annotations
 from seasonline.repository import Repository
 from seasonline.sql_shapes import (
     APPROVED_SEASON_REGISTRATIONS,
+    INVOICE_PLAYER_LEFT_JOIN,
+    INVOICE_TEAM_LEFT_JOIN,
     REGISTRATION_TEAM_JOIN,
 )
 from seasonline.store import Row
@@ -53,8 +55,8 @@ def season_fee_rollup( repo: Repository, *, season_id: int, as_of: str) -> dict[
             " ORDER BY r.id", (season_id,))}
     invoices = repo.store.query(
         "SELECT i.*, t.name AS team_name, p.full_name AS player_name"
-        " FROM invoices i LEFT JOIN teams t ON t.id = i.team_id"
-        " LEFT JOIN players p ON p.id = i.player_id"
+        " FROM invoices i" + INVOICE_TEAM_LEFT_JOIN
+        + INVOICE_PLAYER_LEFT_JOIN +
         " WHERE i.season_id = ? AND i.status NOT IN ('draft','void')"
         " ORDER BY i.id", (season_id,))
     team_totals, player_totals, unassigned = _blank(), _blank(), _blank()

@@ -21,7 +21,14 @@ from seasonline.eligibility_windows import (
 )
 from seasonline.errors import require_input
 from seasonline.repository import Repository
-from seasonline.sql_shapes import active_suspension_clause
+from seasonline.sql_shapes import (
+    EVENT_FIXTURE_JOIN,
+    FIXTURE_DIVISION_JOIN,
+    REGISTRATION_PLAYER_NAME_JOIN,
+    REGISTRATION_TEAM_JOIN,
+    SUSPENSION_REGISTRATION_JOIN,
+    active_suspension_clause,
+)
 from seasonline.timeutil import age_on, parse_date
 
 
@@ -108,12 +115,12 @@ def team_squad_readiness(repo: Repository, team_id: int, *, as_of: str,
     approved = repo.store.query(
         "SELECT p.id AS player_id, p.full_name, p.position,"
         " r.shirt_number FROM registrations r"
-        " JOIN players p ON p.id = r.player_id"
+        + REGISTRATION_PLAYER_NAME_JOIN +
         " WHERE r.team_id = ? AND r.season_id = ? AND r.status = 'approved'"
         " ORDER BY p.full_name, p.id", (team_id, squad_season_id))
     suspended_ids = {int(row["player_id"]) for row in repo.store.query(
         "SELECT DISTINCT s.player_id FROM suspensions s"
-        " JOIN registrations r ON r.player_id = s.player_id"
+        + SUSPENSION_REGISTRATION_JOIN +
         " WHERE r.team_id = ? AND r.season_id = ? AND r.status = 'approved'"
         " AND " + active_suspension_clause("s"),
         (team_id, squad_season_id, readiness_day.isoformat(), readiness_day.isoformat()))}
@@ -183,7 +190,7 @@ def player_transfer_check(repo: Repository, player_id: int, *,
     transfer_season_id = int(season["id"])
     current = repo.store.query_one(
         "SELECT r.team_id, t.name AS team_name FROM registrations r"
-        " JOIN teams t ON t.id = r.team_id WHERE r.player_id = ?"
+        + REGISTRATION_TEAM_JOIN + " WHERE r.player_id = ?"
         " AND r.status = 'approved' ORDER BY r.id DESC LIMIT 1", (player_id,))
     from_name = str(current["team_name"]) if current else ""
     completed = repo.store.scalar_int(
@@ -194,8 +201,8 @@ def player_transfer_check(repo: Repository, player_id: int, *,
         " AS for_other,"
         " COUNT(DISTINCT CASE WHEN e.team_id = ? THEN e.fixture_id END)"
         " AS for_destination FROM match_events e"
-        " JOIN fixtures f ON f.id = e.fixture_id"
-        " JOIN divisions d ON d.id = f.division_id"
+        + EVENT_FIXTURE_JOIN
+        + FIXTURE_DIVISION_JOIN +
         " WHERE e.player_id = ? AND d.season_id = ? AND e.status != 'void'",
         (to_team_id, to_team_id, player_id, transfer_season_id)) or {}
     for_other = int(appearances.get("for_other") or 0)

@@ -12,6 +12,7 @@ from collections import Counter
 from seasonline.discipline_appeals import appeal_deadline
 from seasonline.errors import require_input
 from seasonline.repository import Repository
+from seasonline.sql_shapes import CASE_PLAYER_LEFT_JOIN, CASE_TEAM_LEFT_JOIN
 from seasonline.timeutil import parse_date
 
 
@@ -91,8 +92,8 @@ def case_hearing_board(repo: Repository, *, on: str,min_notice_days: int = 7) ->
         "SELECT c.id AS case_id, c.offence, c.status, c.player_id,"
         " c.team_id, c.reported_on, c.hearing_on,"
         " p.full_name AS player, t.name AS team FROM discipline_cases c"
-        " LEFT JOIN players p ON p.id = c.player_id"
-        " LEFT JOIN teams t ON t.id = c.team_id"
+        + CASE_PLAYER_LEFT_JOIN
+        + CASE_TEAM_LEFT_JOIN +
         " WHERE c.hearing_on = ? AND c.status IN ('charged','hearing')"
         " ORDER BY c.id", (on,))
     appeal_rows = repo.store.query(

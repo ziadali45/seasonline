@@ -15,7 +15,11 @@ from dataclasses import asdict
 from seasonline import season_lifecycle as life
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository, atomic
-from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, OPEN_INVOICE_SQL
+from seasonline.sql_shapes import (
+    CASE_TEAM_LEFT_JOIN,
+    FIXTURE_DIVISION_JOIN,
+    OPEN_INVOICE_SQL,
+)
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -64,7 +68,7 @@ def season_facts(repo: Repository, season_id: int) -> life.SeasonFacts:
          "(SELECT COUNT(*) FROM discipline_cases c"
          " LEFT JOIN fixtures f ON f.id = c.fixture_id"
          " LEFT JOIN divisions fd ON fd.id = f.division_id"
-         " LEFT JOIN teams t ON t.id = c.team_id"
+         + CASE_TEAM_LEFT_JOIN +
          " LEFT JOIN divisions td ON td.id = t.division_id"
          f" WHERE c.status IN {_OPEN_CASES}"
          " AND (fd.season_id = ? OR td.season_id = ?))"),
@@ -76,7 +80,7 @@ def season_facts(repo: Repository, season_id: int) -> life.SeasonFacts:
          "(SELECT COUNT(*) FROM suspensions s"
          " JOIN discipline_cases c ON c.id = s.case_id"
          " JOIN fixtures f ON f.id = c.fixture_id"
-         " JOIN divisions d ON d.id = f.division_id"
+         + FIXTURE_DIVISION_JOIN +
          " WHERE d.season_id = ? AND s.status = 'active')"),
         ("played_fixtures",
          _fixture_count("f.status IN ('played','forfeited')")),

@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
+from seasonline.sql_shapes import FIXTURES_WITH_DIVISION
 from seasonline.timeutil import parse_date, parse_time
 from seasonline.venue_planning import (
     PitchState,
@@ -37,7 +38,7 @@ def venue_pitch_plan(repo: Repository, venue_id: int, *,
     pitch_count = int(availability_venue["pitches"])
     pitch_rows = repo.store.query("SELECT f.id, f.pitch, f.scheduled_on, f.status,"
         " d.match_minutes + d.turnaround_minutes AS occupancy"
-        " FROM fixtures f JOIN divisions d ON d.id = f.division_id"
+        + FIXTURES_WITH_DIVISION +
         " WHERE f.venue_id = ?"
         " AND f.status IN ('scheduled', 'confirmed', 'played',"
         "                  'forfeited')"

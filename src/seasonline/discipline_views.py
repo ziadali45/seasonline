@@ -13,7 +13,12 @@ from seasonline.discipline_tariff import assess_cards
 from seasonline.domain_discipline import BAN_BY_OFFENCE
 from seasonline.errors import InputError
 from seasonline.repository import Repository, atomic
-from seasonline.sql_shapes import SUSPENSION_CASE_JOINS, active_suspension_clause
+from seasonline.sql_shapes import (
+    EVENT_FIXTURE_JOIN,
+    FIXTURE_DIVISION_JOIN,
+    SUSPENSION_CASE_JOINS,
+    active_suspension_clause,
+)
 from seasonline.timeutil import parse_date
 
 
@@ -189,8 +194,8 @@ def player_card_accumulation(repo: Repository, player_id: int, *,
     card_counts = repo.store.query_one(
         "SELECT SUM(e.event_type = 'yellow-card') AS yellows,"
         " SUM(e.event_type = 'red-card') AS reds FROM match_events e"
-        " JOIN fixtures f ON f.id = e.fixture_id"
-        " JOIN divisions d ON d.id = f.division_id"
+        + EVENT_FIXTURE_JOIN
+        + FIXTURE_DIVISION_JOIN +
         " WHERE e.player_id = ? AND d.season_id = ? AND e.status != 'void'"
         " AND e.event_type IN ('yellow-card','red-card')",
         (player_id, season_id)) or {}

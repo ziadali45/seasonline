@@ -16,7 +16,11 @@ from __future__ import annotations
 from typing import NamedTuple
 
 from seasonline.repository import Repository, atomic
-from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, FIXTURE_LIVE_RESULT_JOIN
+from seasonline.sql_shapes import (
+    FIXTURE_DIVISION_JOIN,
+    FIXTURE_LIVE_RESULT_JOIN,
+    FIXTURES_WITH_DIVISION,
+)
 
 UNRECONCILED = (
     "sponsor.invoiced_cents (no invoice-to-sponsor link exists)",
@@ -52,7 +56,7 @@ RULES: tuple[DerivedRule, ...] = (
           "  THEN s.points_win"
           " WHEN r.home_score = r.away_score THEN s.points_draw"
           " ELSE s.points_loss END), 0)"
-          " FROM fixtures f JOIN divisions d ON d.id = f.division_id"
+          + FIXTURES_WITH_DIVISION +
           " JOIN seasons s ON s.id = d.season_id" + FIXTURE_LIVE_RESULT_JOIN +
           " WHERE x.id IN (f.home_team_id, f.away_team_id))"
           " - (SELECT COALESCE(SUM(points_deducted), 0)"

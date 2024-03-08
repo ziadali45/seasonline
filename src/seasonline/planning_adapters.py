@@ -23,6 +23,7 @@ from seasonline.officials_planning import (
 )
 from seasonline.repository import Repository
 from seasonline.sql_shapes import (
+    ASSIGNMENT_FIXTURE_JOIN,
     ClauseBuilder,
     assignment_fixture_join,
 )
@@ -97,7 +98,7 @@ def official_recommendations(
                 last_end[official_id] = end
     for row in repo.store.query("SELECT a.official_id, f.home_team_id, f.away_team_id"
             " FROM official_assignments a"
-            " JOIN fixtures f ON f.id = a.fixture_id"
+            + ASSIGNMENT_FIXTURE_JOIN +
             " WHERE a.status = 'completed'"):
         familiar.setdefault(int(row["official_id"]), set()).update(
             (int(row["home_team_id"]), int(row["away_team_id"])))

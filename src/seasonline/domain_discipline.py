@@ -20,6 +20,8 @@ from seasonline.errors import (
 from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import (
     CARD_TOTALS_COLUMNS,
+    EVENT_FIXTURE_JOIN,
+    EVENT_PLAYER_JOIN,
     FIXTURE_DIVISION_JOIN,
     SUSPENSION_CASE_JOINS,
     active_suspension_clause,
@@ -245,8 +247,8 @@ def card_totals(repo: Repository, *, season_id: int) -> list[Row]:
     return repo.store.query("SELECT p.id AS player_id, p.full_name,"
         + CARD_TOTALS_COLUMNS +
         " FROM match_events e"
-        " JOIN players p ON p.id = e.player_id"
-        " JOIN fixtures f ON f.id = e.fixture_id" + FIXTURE_DIVISION_JOIN +
+        + EVENT_PLAYER_JOIN
+        + EVENT_FIXTURE_JOIN + FIXTURE_DIVISION_JOIN +
         " WHERE d.season_id = ? AND e.status != 'void'"
         " AND e.event_type IN ('yellow-card','red-card')"
         " GROUP BY p.id ORDER BY points DESC, p.full_name",

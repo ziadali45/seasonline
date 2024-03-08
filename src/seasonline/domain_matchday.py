@@ -23,6 +23,8 @@ from seasonline.repository import Repository, atomic, json_ids
 from seasonline.sql_shapes import (
     APPROVED_SEASON_REGISTRATIONS,
     REGISTRATION_COUNT,
+    SUSPENSION_PLAYER_JOIN,
+    SUSPENSION_REGISTRATION_JOIN,
     json_in,
 )
 from seasonline.store import Row
@@ -65,9 +67,9 @@ def fixture_readiness( repo: Repository, fixture_id: int, *, as_of: str) -> dict
             )
     suspended = repo.store.query(
         "SELECT p.full_name FROM suspensions s"
-        " JOIN registrations r ON r.player_id = s.player_id"
+        + SUSPENSION_REGISTRATION_JOIN +
         "   AND r.status = 'approved' AND r.season_id = ?"
-        " JOIN players p ON p.id = s.player_id"
+        + SUSPENSION_PLAYER_JOIN +
         " WHERE s.status = 'active' AND s.starts_on <= ?"
         " AND (s.ends_on IS NULL OR s.ends_on >= ?)"
         " AND " + json_in("r.team_id") +

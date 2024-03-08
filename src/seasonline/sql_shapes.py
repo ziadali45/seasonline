@@ -61,6 +61,33 @@ def team_fixture_clause(alias: str = "f") -> str:
 FIXTURE_DIVISION_JOIN = " JOIN divisions d ON d.id = f.division_id"
 # Team alias ``t`` up to its division alias ``d``.
 TEAM_DIVISION_JOIN = " JOIN divisions d ON d.id = t.division_id"
+# Fixtures ``f`` with their division ``d``: the FROM every season-scoped
+# fixture read starts from, spelled once.
+FIXTURES_WITH_DIVISION = " FROM fixtures f" + FIXTURE_DIVISION_JOIN
+# Invoice alias ``i`` to its team ``t`` / player ``p`` name rows.
+INVOICE_TEAM_LEFT_JOIN = " LEFT JOIN teams t ON t.id = i.team_id"
+INVOICE_PLAYER_LEFT_JOIN = " LEFT JOIN players p ON p.id = i.player_id"
+# Discipline case alias ``c`` to its subject team ``t`` / player ``p``.
+CASE_TEAM_JOIN = " JOIN teams t ON t.id = c.team_id"
+CASE_TEAM_LEFT_JOIN = " LEFT JOIN teams t ON t.id = c.team_id"
+CASE_PLAYER_LEFT_JOIN = " LEFT JOIN players p ON p.id = c.player_id"
+# Registration alias ``r`` to optional player ``p`` / team ``t`` rows.
+REGISTRATION_PLAYER_LEFT_JOIN = " LEFT JOIN players p ON p.id = r.player_id"
+REGISTRATION_TEAM_LEFT_JOIN = " LEFT JOIN teams t ON t.id = r.team_id"
+# Official assignment alias ``a`` to its fixture ``f``.
+ASSIGNMENT_FIXTURE_JOIN = " JOIN fixtures f ON f.id = a.fixture_id"
+# Match event alias ``e`` to its fixture ``f``.
+EVENT_FIXTURE_JOIN = " JOIN fixtures f ON f.id = e.fixture_id"
+# Suspension alias ``s`` to the player's registrations ``r`` / row ``p``.
+SUSPENSION_REGISTRATION_JOIN = " JOIN registrations r ON r.player_id = s.player_id"
+SUSPENSION_PLAYER_JOIN = " JOIN players p ON p.id = s.player_id"
+# Registration alias ``r`` to its player name row ``p`` (join only).
+REGISTRATION_PLAYER_NAME_JOIN = " JOIN players p ON p.id = r.player_id"
+# Match event alias ``e`` to its player ``p`` / team ``t`` name rows.
+EVENT_PLAYER_JOIN = " JOIN players p ON p.id = e.player_id"
+EVENT_TEAM_JOIN = " JOIN teams t ON t.id = e.team_id"
+# Playoff bracket alias ``b`` up to its division alias ``d``.
+BRACKET_DIVISION_JOIN = " JOIN divisions d ON d.id = b.division_id"
 # Suspension alias ``s`` to its originating case fixture ``cf`` (scope).
 SUSPENSION_CASE_JOINS = (" LEFT JOIN discipline_cases c ON c.id = s.case_id"
                          " LEFT JOIN fixtures cf ON cf.id = c.fixture_id")
@@ -118,8 +145,7 @@ def assignment_fixture_join(where: str) -> str:
     this relationship; one spelling keeps the aliases they select from
     (kickoff, match and turnaround minutes) identical everywhere.
     """
-    return (" FROM official_assignments a"
-            " JOIN fixtures f ON f.id = a.fixture_id"
+    return (" FROM official_assignments a" + ASSIGNMENT_FIXTURE_JOIN
             + FIXTURE_DIVISION_JOIN + " WHERE " + where)
 
 
