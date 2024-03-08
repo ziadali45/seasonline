@@ -39,7 +39,7 @@ def test_ceremony_generic_verbs_exist_once() -> None:
         "honours-ceremony add", "honours-ceremony list",
         "honours-ceremony show", "honours-ceremony transition",
         "honours-ceremony update"]
-    assert len(verb_names) == len(set(verb_names)) == 355
+    assert len(verb_names) == len(set(verb_names)) == 357
 
 
 def test_migration_seven_creates_ceremonies_table(tmp_path: Path) -> None:
@@ -225,3 +225,34 @@ def test_ceremony_schedule_cancel_reschedule_hold(repo: Repository) -> None:
     with refused("ceremony_not_scheduled"):
         cancel_ceremony(repo, ceremony_id, actor=ACTOR, at=AT,
                         reason="too late")
+
+
+def test_ceremony_schedule_and_hold_through_cli(
+        repo: Repository, db_path, capsys) -> None:
+    from tests.factories import advance_season, cli_fails, cli_json, complete_playoff
+
+    _setup, bracket = complete_playoff(repo, name="Scheduled Cup")
+    advance_season(repo, _setup, "2026-10-19")
+    db = str(db_path)
+    schedule_args = ("ceremony", "schedule", "--bracket-id", str(bracket["id"]),
+                     "--held-on", "2026-10-20", "--notes", "Main hall")
+    operator_err = cli_fails(capsys, db, 1, *schedule_args, role="operator")
+    assert "role_forbidden" in operator_err
+    scheduled = cli_json(capsys, db, *schedule_args)
+    ceremony_row = scheduled["ceremony"]
+    assert (ceremony_row["status"], ceremony_row["notes"]) == (
+        "scheduled", "Main hall")
+    assert [(place["place"], place["team"]) for place in scheduled["placements"]] == [
+        (1, "Alpha"), (2, "Beta")]
+    duplicate_err = cli_fails(capsys, db, 1, *schedule_args)
+    assert "ceremony_exists" in duplicate_err
+    hold_args = ("ceremony", "hold", "--ceremony-id", str(ceremony_row["id"]))
+    held = cli_json(capsys, db, *hold_args)
+    assert held["ceremony"]["status"] == "held"
+    assert [award["name"] for award in held["awards"]] == [
+        "Scheduled Cup Champions", "Scheduled Cup Runners-up"]
+    rehold_err = cli_fails(capsys, db, 1, *hold_args)
+    assert "ceremony_not_scheduled" in rehold_err
+    assert repo.store.scalar_int(
+        "SELECT COUNT(*) FROM audit_log WHERE entity = 'honours-ceremony'"
+        " AND actor != ?", (ACTOR,)) == 0

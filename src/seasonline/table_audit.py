@@ -20,6 +20,7 @@ from seasonline.domain_standings import (
 )
 from seasonline.errors import InputError, RefusalError
 from seasonline.repository import Repository
+from seasonline.sql_shapes import CASE_TEAM_JOIN
 from seasonline.timeutil import parse_date
 
 
@@ -44,7 +45,7 @@ def division_table_audit(repo: Repository, division_id: int, *,as_of: str) -> di
     case_rows = repo.store.query(
         "SELECT c.id AS case_id, c.team_id, c.offence, c.status,"
         " c.points_deducted, c.reported_on FROM discipline_cases c"
-        " JOIN teams t ON t.id = c.team_id WHERE t.division_id = ?"
+        + CASE_TEAM_JOIN + " WHERE t.division_id = ?"
         " AND c.points_deducted > 0 ORDER BY c.id", (division_id,))
     deductions: list[dict[str, object]] = []
     applied: dict[int, int] = {}

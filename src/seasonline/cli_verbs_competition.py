@@ -17,6 +17,7 @@ from seasonline.cli_verb_types import (
     BRACKET_ONLY,
     CASE_ONLY,
     CASE_REASON,
+    CEREMONY_ONLY,
     DIVISION_AS_OF,
     DIVISION_TEAMS,
     FIXTURE_OFFICIAL,
@@ -261,6 +262,10 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
     D("bracket summary", "Summarize bracket progression", args=BRACKET_ONLY),
     S("bracket honours", "Hold the honours ceremony, allocate trophy awards",
          args=BRACKET_HELD),  # ceremony write
+    S("ceremony schedule", "Schedule a ceremony for a decided bracket",
+         args=BRACKET_HELD),
+    S("ceremony hold", "Hold a scheduled ceremony, allocate trophy awards",
+         args=CEREMONY_ONLY),
     D("bracket aggregate", "Decide a one- or two-leg tie by the ladder",
          args=(req("team_a"), req("team_b"), req("first_leg_a_goals", "int"),
                req("first_leg_b_goals", "int"),

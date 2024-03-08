@@ -284,6 +284,8 @@ _BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("bracket_award", playoff_awards.record_champion_award),
     ("bracket_summary", playoff_summary.bracket_summary),
     ("bracket_honours", playoff_ceremony.record_ceremony),
+    ("ceremony_schedule", playoff_ceremony.schedule_ceremony),
+    ("ceremony_hold", playoff_ceremony.hold_ceremony),
     ("season_honours_roll", playoff_ceremony.season_honours_roll),
     ("bracket_show", domain_playoffs.bracket_view),
     ("communication_send", domain_operations.send_communication),

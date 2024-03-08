@@ -15,7 +15,11 @@ from typing import NamedTuple
 
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
-from seasonline.sql_shapes import CARD_POINTS_CASE
+from seasonline.sql_shapes import (
+    CARD_POINTS_CASE,
+    CASE_TEAM_JOIN,
+    EVENT_FIXTURE_JOIN,
+)
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -232,7 +236,7 @@ def deduction_totals(repo: Repository, division_id: int) -> dict[int, int]:
     """
     return {int(row["team_id"]): int(row["total"]) for row in repo.store.query(
         "SELECT c.team_id, SUM(c.points_deducted) AS total"
-        " FROM discipline_cases c JOIN teams t ON t.id = c.team_id"
+        " FROM discipline_cases c" + CASE_TEAM_JOIN +
         " WHERE t.division_id = ? AND c.status = 'decided'"
         " AND c.team_id IS NOT NULL GROUP BY c.team_id", (division_id,))}
 
@@ -242,7 +246,7 @@ def disciplinary_totals(repo: Repository, division_id: int) -> dict[int, int]:
     return {int(row["team_id"]): int(row["total"]) for row in repo.store.query(
         "SELECT e.team_id, SUM(" + CARD_POINTS_CASE + ") AS total"
         " FROM match_events e"
-        " JOIN fixtures f ON f.id = e.fixture_id WHERE f.division_id = ?"
+        + EVENT_FIXTURE_JOIN + " WHERE f.division_id = ?"
         " AND e.event_type IN ('yellow-card','red-card')"
         " AND e.status != 'void' GROUP BY e.team_id", (division_id,))}
 

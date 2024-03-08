@@ -17,6 +17,10 @@ from seasonline.domain_payments import issue_credit_note
 from seasonline.errors import refuse_status
 from seasonline.fees_writeoff import assess_write_off
 from seasonline.repository import Repository, atomic
+from seasonline.sql_shapes import (
+    INVOICE_PLAYER_LEFT_JOIN,
+    INVOICE_TEAM_LEFT_JOIN,
+)
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -119,8 +123,8 @@ def write_off_queue(repo: Repository, *, as_of: str,
         " AS age_days, t.name AS team, p.full_name AS player"
         " FROM write_off_requests w"
         " JOIN invoices i ON i.id = w.invoice_id"
-        " LEFT JOIN teams t ON t.id = i.team_id"
-        " LEFT JOIN players p ON p.id = i.player_id"
+        + INVOICE_TEAM_LEFT_JOIN
+        + INVOICE_PLAYER_LEFT_JOIN +
         " WHERE w.status IN ('requested','approved')"
         + season_filter +
         " ORDER BY w.requested_on, w.id", params)

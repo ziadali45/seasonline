@@ -121,6 +121,10 @@ BRACKET_ONLY = _only("bracket_id")
 BRACKET_AS_OF = _dated("bracket_id", "as_of")
 BRACKET_HELD = (*_dated("bracket_id", "held_on"),
                 A("venue_id", "int"), A("notes"))
+CEREMONY_ONLY = _only("ceremony_id")
+CEREMONY_REASON = _with_reason("ceremony_id")
+CEREMONY_RESCHEDULE = (*_dated("ceremony_id", "held_on"),
+                       A("venue_id", "int"))
 SHEET_ONLY = _only("sheet_id")
 SHEET_REASON = _with_reason("sheet_id")
 REGISTRATION_REASON = _with_reason("registration_id")

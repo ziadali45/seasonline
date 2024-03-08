@@ -20,6 +20,7 @@ from seasonline.playoff_honours import (
     ceremony_blockers,
 )
 from seasonline.repository import Repository, atomic, json_ids
+from seasonline.sql_shapes import BRACKET_DIVISION_JOIN
 from seasonline.timeutil import parse_date
 
 
@@ -203,11 +204,11 @@ def season_honours_roll(repo: Repository, season_id: int, *, as_of: str
     for place, column, suffix in _PLACE_COLUMNS:
         found = repo.store.query(
             "SELECT c.bracket_id, b.name AS bracket, d.name AS division,"
-            f" c.held_on, c.status AS ceremony_status, t.name AS team,"
+            " c.held_on, c.status AS ceremony_status, t.name AS team,"
             " a.id AS award_id, a.status AS award_status"
             " FROM honours_ceremonies c"
             " JOIN playoff_brackets b ON b.id = c.bracket_id"
-            " JOIN divisions d ON d.id = b.division_id"
+            + BRACKET_DIVISION_JOIN +
             f" JOIN teams t ON t.id = c.{column}"
             " LEFT JOIN awards a ON a.season_id = c.season_id"
             " AND a.name = b.name || ? AND a.team_id = t.id"
@@ -218,7 +219,7 @@ def season_honours_roll(repo: Repository, season_id: int, *, as_of: str
     rows.sort(key=lambda item: (str(item["bracket"]), int(str(item["place"]))))
     pending = repo.store.query(
         "SELECT b.id AS bracket_id, b.name AS bracket, b.status"
-        " FROM playoff_brackets b JOIN divisions d ON d.id = b.division_id"
+        " FROM playoff_brackets b" + BRACKET_DIVISION_JOIN +
         " LEFT JOIN honours_ceremonies c ON c.bracket_id = b.id"
         " WHERE d.season_id = ? AND b.status = 'complete' AND c.id IS NULL"
         " ORDER BY b.name", (season_id,))
