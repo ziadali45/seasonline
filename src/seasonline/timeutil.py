@@ -58,6 +58,17 @@ def parse_moment(text: str, *, field: str = "moment") -> datetime:
     return datetime.combine(day, clock).replace(second=int(core[17:]))
 
 
+def check_slot(scheduled_on: str, kickoff_at: str) -> None:
+    """Refuse a fixture slot whose date or kickoff is malformed.
+
+    Scheduling, rescheduling and playoff slot booking all validate
+    the same pair before conflict checks; one spelling keeps the
+    field names in refusal messages identical.
+    """
+    parse_date(scheduled_on, field="scheduled_on")
+    parse_time(kickoff_at, field="kickoff_at")
+
+
 def minutes_of(value: time) -> int:
     """Minutes since midnight; the unit all scheduling arithmetic uses."""
     return value.hour * 60 + value.minute

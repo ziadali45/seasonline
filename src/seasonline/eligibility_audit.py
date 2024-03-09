@@ -14,6 +14,7 @@ from seasonline.domain_eligibility import (
     is_youth_division,
     registration_window_dates,
 )
+from seasonline.eligibility_rules import age_band_codes
 from seasonline.eligibility_windows import deadline_status, registration_quote
 from seasonline.repository import Repository
 from seasonline.sql_shapes import (
@@ -133,7 +134,7 @@ def division_registration_audit(
     clashes: dict[int, list[str]] = {}
     for clash in repo.store.query(
             "SELECT r.player_id, t.name AS team_name FROM registrations r"
-            " JOIN teams t ON t.id = r.team_id WHERE r.season_id = ?"
+            + REGISTRATION_TEAM_JOIN + " WHERE r.season_id = ?"
             " AND r.status IN ('pending','approved')", (audit_season_id,)):
         clashes.setdefault(int(clash["player_id"]), []).append(
             str(clash["team_name"]))
@@ -165,10 +166,7 @@ def division_registration_audit(
         if registered > closes:
             codes.append("registration_closed")
         age = age_on(parse_date(str(registration["date_of_birth"])), season_start)
-        if division["min_age"] is not None and age < int(division["min_age"]):
-            codes.append("age_below_minimum")
-        if division["max_age"] is not None and age > int(division["max_age"]):
-            codes.append("age_above_maximum")
+        codes.extend(age_band_codes(age, division))
         others = [name for name in clashes.get(int(registration["player_id"]), [])
                   if name != registration["team_name"]]
         if others:

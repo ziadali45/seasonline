@@ -11,7 +11,7 @@ the payment verbs, so a plan can be re-cut freely as balances move.
 from __future__ import annotations
 
 from seasonline.fees_settlement import ArrearsItem, plan_settlement
-from seasonline.fees_waterfall import open_party_invoices, party_column
+from seasonline.fees_waterfall import open_party_invoices, resolve_party
 from seasonline.repository import Repository
 from seasonline.timeutil import parse_date
 
@@ -22,8 +22,8 @@ def arrears_settlement_plan(repo: Repository, *, count: int, first_due: str,
                             player_id: int | None = None) -> dict[str, object]:
     """Dated instalments clearing one party's overdue open balances."""
     parse_date(as_of, field="as_of")
-    column, party_id = party_column(team_id, player_id, "settlement_party")
-    party = repo.get("team" if team_id is not None else "player", party_id)
+    column, party_id, party = resolve_party(
+        repo, team_id, player_id, "settlement_party")
     rows = open_party_invoices(repo, column, party_id, overdue_before=as_of)
     items = tuple(ArrearsItem(
         int(row["id"]), str(row["due_on"]), int(row["balance_cents"]),

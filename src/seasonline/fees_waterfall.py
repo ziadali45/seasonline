@@ -30,6 +30,20 @@ def party_column(team_id: int | None, player_id: int | None,
     return "player_id", int(player_id or 0)
 
 
+def resolve_party(repo: Repository, team_id: int | None,
+                  player_id: int | None,
+                  code: str) -> tuple[str, int, dict]:
+    """(column, id, row) for exactly one named party, or refuse.
+
+    Waterfall, settlement and refund all name a party the same way;
+    resolving the row here keeps the team/player choice and the
+    existence check in one spelling.
+    """
+    column, party_id = party_column(team_id, player_id, code)
+    party_row = repo.get("team" if team_id is not None else "player", party_id)
+    return column, party_id, party_row
+
+
 def open_party_invoices(repo: Repository, column: str, party_id: int, *,
                         overdue_before: str | None = None) -> list[dict]:
     """Open positive-balance invoices for a party, oldest due first."""
@@ -51,8 +65,8 @@ def payment_waterfall(
     """Preview where ``amount_cents`` lands across open invoices."""
     require_positive(amount_cents, "waterfall_amount",
                      "amount must be positive cents")
-    column, party_id = party_column(team_id, player_id, "waterfall_party")
-    repo.get("team" if team_id is not None else "player", party_id)
+    column, party_id, _waterfall_party = resolve_party(
+        repo, team_id, player_id, "waterfall_party")
     waterfall_rows = open_party_invoices(repo, column, party_id)
     components: list[Component] = []
     for row in waterfall_rows:
