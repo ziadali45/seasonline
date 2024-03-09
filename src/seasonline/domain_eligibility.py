@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from seasonline.eligibility_rules import age_band_codes
 from seasonline.errors import RefusalError, require_reason
 from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import (
@@ -67,12 +68,13 @@ def eligibility_findings(
         block("registration_closed", f"registration closed {closes.isoformat()}")
     age = age_on(parse_date(str(player["date_of_birth"])),
                  parse_date(str(season["starts_on"])))
-    if division["min_age"] is not None and age < int(division["min_age"]):
-        block("age_below_minimum",
-              f"age {age} below division minimum {division['min_age']}")
-    if division["max_age"] is not None and age > int(division["max_age"]):
-        block("age_above_maximum",
-              f"age {age} above division maximum {division['max_age']}")
+    band_messages = {
+        "age_below_minimum":
+            f"age {age} below division minimum {division['min_age']}",
+        "age_above_maximum":
+            f"age {age} above division maximum {division['max_age']}"}
+    for band_code in age_band_codes(age, division):
+        block(band_code, band_messages[band_code])
     clash = repo.store.query_one(
         "SELECT r.id, t.name AS team_name FROM registrations r" + REGISTRATION_TEAM_JOIN +
         " WHERE r.player_id = ? AND r.season_id = ? AND r.status IN ('pending','approved')"

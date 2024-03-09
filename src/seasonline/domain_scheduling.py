@@ -186,7 +186,11 @@ def fixture_conflicts(
     venue_id: int | None, pitch: int, scheduled_on: str, kickoff_at: str,
     exclude_fixture_id: int | None = None, min_rest_hours: int = 0,
     allow_double_header: bool = False, ) -> list[str]:
-    """All scheduling conflicts for a proposed fixture (empty = clear)."""
+    """All scheduling conflicts for a proposed fixture (empty = clear).
+
+    The slot itself is validated here (real date, real kickoff), so
+    schedule and reschedule inherit the refusal without repeating it.
+    """
     division = repo.get("division", division_id)
     day = parse_date(scheduled_on, field="scheduled_on")
     start, end = occupancy_window(kickoff_at, int(division["match_minutes"]),
@@ -224,8 +228,6 @@ def schedule_fixture(
     round_number: int, scheduled_on: str, kickoff_at: str, actor: str, at: str,
     venue_id: int | None = None, pitch: int = 1, min_rest_hours: int = 0,
     allow_double_header: bool = False, ) -> Row:
-    parse_date(scheduled_on, field="scheduled_on")
-    parse_time(kickoff_at, field="kickoff_at")
     schedule_conflicts = fixture_conflicts(
         repo, division_id=division_id, home_team_id=home_team_id,
         away_team_id=away_team_id, venue_id=venue_id, pitch=pitch,
@@ -260,8 +262,6 @@ def reschedule_fixture(
     repo: Repository, fixture_id: int, *, scheduled_on: str, kickoff_at: str,
     actor: str, at: str, venue_id: int | None = None, pitch: int | None = None,
     min_rest_hours: int = 0, allow_double_header: bool = False, ) -> Row:
-    parse_date(scheduled_on, field="scheduled_on")
-    parse_time(kickoff_at, field="kickoff_at")
     fixture = repo.fixture_in_status(
         fixture_id, ("scheduled", "confirmed", "postponed"),
         "fixture_not_reschedulable")

@@ -17,7 +17,7 @@ from seasonline.errors import RefusalError, require_status
 from seasonline.playoff_bracket import field_plan
 from seasonline.repository import Repository, atomic
 from seasonline.store import Row
-from seasonline.timeutil import parse_date, parse_time
+from seasonline.timeutil import check_slot
 
 
 def _round_number(bracket: Row, slot: Row) -> int:
@@ -47,8 +47,7 @@ def schedule_slot(
     if not two_legged and return_on is not None:
         raise RefusalError("slot_return_unexpected",
                            "a one-legged slot takes no return leg date")
-    parse_date(scheduled_on, field="scheduled_on")
-    parse_time(kickoff_at, field="kickoff_at")
+    check_slot(scheduled_on, kickoff_at)
     home_id, away_id = int(slot["home_team_id"]), int(slot["away_team_id"])
     fixture = domain_scheduling.schedule_fixture(
         repo, division_id=int(bracket["division_id"]),

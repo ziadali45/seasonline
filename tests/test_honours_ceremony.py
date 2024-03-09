@@ -39,7 +39,7 @@ def test_ceremony_generic_verbs_exist_once() -> None:
         "honours-ceremony add", "honours-ceremony list",
         "honours-ceremony show", "honours-ceremony transition",
         "honours-ceremony update"]
-    assert len(verb_names) == len(set(verb_names)) == 357
+    assert len(verb_names) == len(set(verb_names)) == 360
 
 
 def test_migration_seven_creates_ceremonies_table(tmp_path: Path) -> None:
@@ -208,7 +208,8 @@ def test_ceremony_schedule_cancel_reschedule_hold(repo: Repository) -> None:
                           actor=ACTOR, at=AT)
     cancelled = cancel_ceremony(repo, ceremony_id, actor=ACTOR, at=AT,
                                 reason="venue flooded")
-    assert cancelled["ceremony"]["status"] == "cancelled"
+    assert (cancelled["ceremony"]["status"], cancelled["bracket_id"]) == (
+        "cancelled", bracket["id"])
     with refused("ceremony_not_scheduled"):
         hold_ceremony(repo, ceremony_id, actor=ACTOR, at=AT)
     moved = reschedule_ceremony(repo, ceremony_id, held_on="2026-10-27",
@@ -227,13 +228,22 @@ def test_ceremony_schedule_cancel_reschedule_hold(repo: Repository) -> None:
                         reason="too late")
 
 
+def _cli_ceremony_setup(repo: Repository, db_path, name: str,
+                        third_place: bool = False) -> tuple[dict, dict, str]:
+    """Completed bracket in the playoffs phase, ready for ceremony verbs."""
+    from tests.factories import advance_season, complete_playoff
+
+    ceremony_setup, ceremony_bracket = complete_playoff(
+        repo, name=name, third_place=third_place)
+    advance_season(repo, ceremony_setup, "2026-10-19")
+    return ceremony_setup, ceremony_bracket, str(db_path)
+
+
 def test_ceremony_schedule_and_hold_through_cli(
         repo: Repository, db_path, capsys) -> None:
-    from tests.factories import advance_season, cli_fails, cli_json, complete_playoff
+    from tests.factories import cli_fails, cli_json
 
-    _setup, bracket = complete_playoff(repo, name="Scheduled Cup")
-    advance_season(repo, _setup, "2026-10-19")
-    db = str(db_path)
+    _setup, bracket, db = _cli_ceremony_setup(repo, db_path, "Scheduled Cup")
     schedule_args = ("ceremony", "schedule", "--bracket-id", str(bracket["id"]),
                      "--held-on", "2026-10-20", "--notes", "Main hall")
     operator_err = cli_fails(capsys, db, 1, *schedule_args, role="operator")
@@ -256,3 +266,51 @@ def test_ceremony_schedule_and_hold_through_cli(
     assert repo.store.scalar_int(
         "SELECT COUNT(*) FROM audit_log WHERE entity = 'honours-ceremony'"
         " AND actor != ?", (ACTOR,)) == 0
+
+
+def _completion_cli(capsys, db: str, bracket: dict, as_of: str) -> dict:
+    """Bracket completion picture through the CLI at ``as_of``."""
+    from tests.factories import cli_json
+
+    return cli_json(capsys, db, "bracket", "completion",
+                    "--bracket-id", str(bracket["id"]), "--as-of", as_of)
+
+
+def test_ceremony_cancel_reschedule_completion_through_cli(
+        repo: Repository, db_path, capsys) -> None:
+    from tests.factories import cli_fails, cli_json
+
+    _setup, bracket, db = _cli_ceremony_setup(
+        repo, db_path, "Moved Cup", third_place=True)
+    from tests.factories import bracket_rows, slot_winner
+
+    bronze_slot = bracket_rows(repo, bracket, round_name="third-place")[0]
+    slot_winner(repo, bronze_slot, _setup["teams"][2])
+    completion = _completion_cli(capsys, db, bracket, "2026-10-20")
+    assert completion["ready"] is True
+    assert completion["ceremony"] is None
+    assert [place["trophy"] for place in completion["placements"]] == [
+        "Moved Cup Champions", "Moved Cup Runners-up", "Moved Cup Third place"]
+    scheduled = cli_json(
+        capsys, db, "ceremony", "schedule", "--bracket-id", str(bracket["id"]),
+        "--held-on", "2026-10-20")
+    ceremony_id = str(scheduled["ceremony"]["id"])
+    cancel_args = ("ceremony", "cancel", "--ceremony-id", ceremony_id,
+                   "--reason", "hall double-booked")
+    cancel_operator_err = cli_fails(capsys, db, 1, *cancel_args, role="operator")
+    assert "role_forbidden" in cancel_operator_err
+    cancelled = cli_json(capsys, db, *cancel_args)
+    assert cancelled["ceremony"]["status"] == "cancelled"
+    moved = cli_json(
+        capsys, db, "ceremony", "reschedule", "--ceremony-id", ceremony_id,
+        "--held-on", "2026-10-27", "--venue-id", str(_setup["venue"]["id"]))
+    assert (moved["ceremony"]["status"], moved["held_on"]) == (
+        "scheduled", "2026-10-27")
+    assert moved["ceremony"]["venue_id"] == _setup["venue"]["id"]
+    after = _completion_cli(capsys, db, bracket, "2026-10-27")
+    assert after["ceremony"]["status"] == "scheduled"
+    assert after["ceremony"]["held_on"] == "2026-10-27"
+    bad_date_err = cli_fails(
+        capsys, db, 2, "bracket", "completion", "--bracket-id",
+        str(bracket["id"]), "--as-of", "27-10-2026")
+    assert "date_format" in bad_date_err

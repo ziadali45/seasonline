@@ -8,6 +8,7 @@ error with a stable code rather than being clamped or quietly corrected.
 
 
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -90,6 +91,22 @@ def age_on(born: date, on: date) -> int:
     """Whole years old on ``on``; a 29 Feb birthday falls on 1 Mar off-leap."""
     require_input(born <= on, "born_after_reference", f"born {born} after {on}")
     return on.year - born.year - int((on.month, on.day) < (born.month, born.day))
+
+
+def age_band_codes(age: int, division: Mapping[str, object]) -> tuple[str, ...]:
+    """Blocker codes for ``age`` against an optional inclusive band.
+
+    Registration findings and the division audit judge the same band;
+    the codes (and their order) live here so the two readings cannot
+    drift on boundary ages, which are inside the band.
+    """
+    min_age, max_age = division.get("min_age"), division.get("max_age")
+    codes: list[str] = []
+    if isinstance(min_age, int) and age < min_age:
+        codes.append("age_below_minimum")
+    if isinstance(max_age, int) and age > max_age:
+        codes.append("age_above_maximum")
+    return tuple(codes)
 
 
 def check_age_band(born: date, band: AgeBand, season_start: date,

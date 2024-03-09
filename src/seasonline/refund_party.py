@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from seasonline.domain_fees import sync_invoice_status
 from seasonline.fees_refund_waterfall import RefundSource, refund_waterfall
-from seasonline.fees_waterfall import party_column
+from seasonline.fees_waterfall import resolve_party
 from seasonline.repository import Repository, atomic, json_ids
 from seasonline.timeutil import parse_date
 
@@ -54,6 +54,20 @@ def _slice_rows(verdict: object) -> list[dict[str, object]]:
              "remaining_cents": s.remaining_cents} for s in slices]
 
 
+def _refund_verdict(repo: Repository, amount_cents: int,
+                    team_id: int | None, player_id: int | None) -> tuple:
+    """Resolved party, held payments and waterfall verdict for a refund.
+
+    The write and its preview judge the same held money; sharing this
+    keeps the preview's slices identical to what the write unwinds.
+    """
+    column, party_id, party = resolve_party(
+        repo, team_id, player_id, "refund_party")
+    payments, sources = _held_money(repo, column, party_id)
+    return column, party_id, party, payments, refund_waterfall(
+        amount_cents, sources)
+
+
 @atomic("refund_party", reason=True)
 def refund_party(repo: Repository, *, amount_cents: int, refunded_on: str,
                  reason: str, actor: str, at: str,
@@ -61,10 +75,8 @@ def refund_party(repo: Repository, *, amount_cents: int, refunded_on: str,
                  player_id: int | None = None) -> dict[str, object]:
     """Refund held money to one party, unwinding allocations newest-first."""
     parse_date(refunded_on, field="refunded_on")
-    column, party_id = party_column(team_id, player_id, "refund_party")
-    party = repo.get("team" if team_id is not None else "player", party_id)
-    payments, sources = _held_money(repo, column, party_id)
-    verdict = refund_waterfall(amount_cents, sources)
+    column, party_id, party, payments, verdict = _refund_verdict(
+        repo, amount_cents, team_id, player_id)
     verdict.require_ok("refund_blocked")
     refunded_by_payment: dict[int, int] = {}
     touched_invoices: set[int] = set()
@@ -121,10 +133,8 @@ def refund_preview(repo: Repository, *, amount_cents: int,
                    team_id: int | None = None,
                    player_id: int | None = None) -> dict[str, object]:
     """Preview a party refund's slices without unwinding anything."""
-    column, party_id = party_column(team_id, player_id, "refund_party")
-    party = repo.get("team" if team_id is not None else "player", party_id)
-    _payments, sources = _held_money(repo, column, party_id)
-    verdict = refund_waterfall(amount_cents, sources)
+    column, party_id, party, _payments, verdict = _refund_verdict(
+        repo, amount_cents, team_id, player_id)
     return {"party": party.get("name") or party.get("full_name"),
             "party_column": column, "party_id": party_id,
             "amount_cents": amount_cents,
