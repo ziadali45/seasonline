@@ -30,7 +30,7 @@ def test_write_off_generic_verbs_exist_once() -> None:
                          "write-off-request show",
                          "write-off-request transition",
                          "write-off-request update"]
-    assert len(names) == len(set(names)) == 360
+    assert len(names) == len(set(names)) == 362
 
 
 def test_migration_eight_creates_write_off_table(tmp_path: Path) -> None:
@@ -158,3 +158,27 @@ def test_write_off_queue_totals_and_age(repo: Repository, setup: dict) -> None:
     write_off_decide(repo, decided)
     after = write_off_queue(repo, as_of="2026-09-20")
     assert (after["pending_count"], after["pending_cents"]) == (1, 3000)
+
+
+def test_write_off_queue_through_cli(repo: Repository, setup: dict,
+                                     db_path, capsys) -> None:
+    from tests.factories import cli_fails, cli_json, write_off_request
+
+    first_invoice = issued_invoice(repo, setup, 9000, "2026-09-01")
+    second_invoice = issued_invoice(repo, setup, 5000, "2026-09-01")
+    write_off_request(repo, first_invoice, amount_cents=3000,
+                      requested_on="2026-09-10")
+    write_off_request(repo, second_invoice, amount_cents=1000,
+                      requested_on="2026-09-12")
+    db = str(db_path)
+    queue = cli_json(capsys, db, "write-off", "queue", "--as-of", "2026-09-20",
+                     "--season-id", str(setup["season"]["id"]))
+    assert (queue["pending_count"], queue["pending_cents"]) == (2, 4000)
+    assert [row["amount_cents"] for row in queue["requests"]] == [3000, 1000]
+    assert [row["age_days"] for row in queue["requests"]] == [10, 8]
+    empty_season = cli_json(capsys, db, "write-off", "queue",
+                            "--as-of", "2026-09-20", "--season-id", "999")
+    assert (empty_season["pending_count"], empty_season["requests"]) == (0, [])
+    bad_day_err = cli_fails(capsys, db, 2, "write-off", "queue",
+                            "--as-of", "20-09-2026")
+    assert "date_format" in bad_day_err

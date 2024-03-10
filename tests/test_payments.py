@@ -29,18 +29,18 @@ def test_fifo_allocation_across_invoices(repo: Repository, setup: dict) -> None:
     assert stored_row(repo, "invoice", early)["status"] == "paid"
     part = stored_row(repo, "invoice", late)
     assert part["status"] == "part-paid" and part["balance_cents"] == 3000
-    payment = outcome["payment"]
-    assert payment["status"] == "allocated"
-    assert payment["unallocated_cents"] == 0
+    fifo_payment = outcome["payment"]
+    assert fifo_payment["status"] == "allocated"
+    assert fifo_payment["unallocated_cents"] == 0
 
 
 def test_overpayment_leaves_unallocated_balance(repo: Repository, setup: dict) -> None:
     issued_invoice(repo, setup, 4000, "2026-08-15")
     outcome = team_payment(repo, setup, 6000)
-    payment = outcome["payment"]
-    assert payment["allocated_cents"] == 4000
-    assert payment["unallocated_cents"] == 2000
-    assert payment["status"] == "part-allocated"
+    overpaid_payment = outcome["payment"]
+    assert overpaid_payment["allocated_cents"] == 4000
+    assert overpaid_payment["unallocated_cents"] == 2000
+    assert overpaid_payment["status"] == "part-allocated"
 
 
 def test_reverse_payment_restores_balances(repo: Repository, setup: dict) -> None:
@@ -133,18 +133,18 @@ def test_named_invoice_allocation_skips_earlier(repo: Repository, setup: dict) -
 def test_allocate_remaining_after_new_invoice(repo: Repository, setup: dict) -> None:
     issued_invoice(repo, setup, 4000, "2026-08-15")
     outcome = team_payment(repo, setup, 9000)
-    payment = outcome["payment"]
-    assert payment["unallocated_cents"] == 5000
+    remaining_payment = outcome["payment"]
+    assert remaining_payment["unallocated_cents"] == 5000
     second = issued_invoice(repo, setup, 6000, "2026-09-15")
-    allocations = allocate_payment(repo, payment, "2026-08-20")
+    allocations = allocate_payment(repo, remaining_payment, "2026-08-20")
     assert [(a["invoice_id"], a["amount_cents"]) for a in allocations] == [
         (second["id"], 5000)
     ]
-    refreshed = stored_row(repo, "payment", payment)
+    refreshed = stored_row(repo, "payment", remaining_payment)
     assert refreshed["status"] == "allocated"
     assert refreshed["unallocated_cents"] == 0
     with refused("payment_fully_allocated"):
-        allocate_payment(repo, payment, "2026-08-21")
+        allocate_payment(repo, remaining_payment, "2026-08-21")
 
 
 def test_void_unpaid_invoice_and_payment_input_refusals(repo: Repository, setup: dict) -> None:

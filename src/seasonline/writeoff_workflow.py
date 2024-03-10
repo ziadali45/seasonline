@@ -15,7 +15,7 @@ from __future__ import annotations
 from seasonline.domain_fees import refresh_invoice
 from seasonline.domain_payments import issue_credit_note
 from seasonline.errors import refuse_status
-from seasonline.fees_writeoff import assess_write_off
+from seasonline.fees_writeoff import WriteOffVerdict, assess_write_off
 from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import (
     INVOICE_PLAYER_LEFT_JOIN,
@@ -33,19 +33,36 @@ def _open_requests(repo: Repository, invoice_id: int) -> int:
     return int(row["open_count"]) if row is not None else 0
 
 
+def _judge_write_off(repo: Repository, invoice: Row, *, amount_cents: int,
+                     reason: str, requested_by: str, requested_on: str,
+                     decided_by: str = "", decided_on: str = "") -> WriteOffVerdict:
+    """Pure verdict over the live invoice, refusing with every blocker.
+
+    Request and decision judge the same facts; the decision adds its
+    officer and date so separation of duties is checked in the same
+    verdict rather than beside it.
+    """
+    verdict = assess_write_off(
+        invoice_status=str(invoice["status"]),
+        balance_cents=int(invoice["balance_cents"] or 0),
+        amount_cents=amount_cents, reason=reason,
+        requested_by=requested_by, requested_on=requested_on,
+        decided_by=decided_by or None, decided_on=decided_on or None,
+        open_requests=_open_requests(repo, int(invoice["id"]))
+        if not decided_by else 0)
+    verdict.require_ok("write_off_blocked")
+    return verdict
+
+
 @atomic("request_write_off")
 def request_write_off(repo: Repository, invoice_id: int, *, amount_cents: int,
                       reason: str, requested_by: str, requested_on: str,
                       actor: str, at: str) -> Row:
     """Open a write-off request against an open invoice balance."""
     invoice = refresh_invoice(repo, invoice_id, at=at)
-    verdict = assess_write_off(
-        invoice_status=str(invoice["status"]),
-        balance_cents=int(invoice["balance_cents"] or 0),
-        amount_cents=amount_cents, reason=reason,
-        requested_by=requested_by, requested_on=requested_on,
-        open_requests=_open_requests(repo, invoice_id))
-    verdict.require_ok("write_off_blocked")
+    _judge_write_off(repo, invoice, amount_cents=amount_cents,
+                     reason=reason, requested_by=requested_by,
+                     requested_on=requested_on)
     return repo.create(
         "write-off-request",
         {"invoice_id": invoice_id, "amount_cents": amount_cents,
@@ -65,15 +82,12 @@ def decide_write_off(repo: Repository, request_id: int, *, approve: bool,
                   "write_off_not_requested", "write-off request")
     invoice_id = int(request["invoice_id"])
     invoice = refresh_invoice(repo, invoice_id, at=at)
-    verdict = assess_write_off(
-        invoice_status=str(invoice["status"]),
-        balance_cents=int(invoice["balance_cents"] or 0),
-        amount_cents=int(request["amount_cents"]),
+    verdict = _judge_write_off(
+        repo, invoice, amount_cents=int(request["amount_cents"]),
         reason=str(request["reason"]),
         requested_by=str(request["requested_by"]),
         requested_on=str(request["requested_on"]),
         decided_by=decided_by, decided_on=decided_on)
-    verdict.require_ok("write_off_blocked")
     repo.update("write-off-request", request_id,
         {"decided_by": decided_by.strip(), "decided_on": decided_on,
          "decision_notes": notes.strip() or None},actor=actor, at=at)
@@ -128,16 +142,21 @@ def write_off_queue(repo: Repository, *, as_of: str,
         " WHERE w.status IN ('requested','approved')"
         + season_filter +
         " ORDER BY w.requested_on, w.id", params)
-    requested = [row for row in rows if row["status"] == "requested"]
-    approved = [row for row in rows if row["status"] == "approved"]
+    def queue_slice(status: str) -> tuple[int, int]:
+        """(count, cents) of queue rows in one status."""
+        chosen = [row for row in rows if row["status"] == status]
+        return len(chosen), sum(int(row["amount_cents"]) for row in chosen)
+
+    requested_count, requested_cents = queue_slice("requested")
+    approved_count, approved_cents = queue_slice("approved")
     return {
         "as_of": as_of, "season_id": season_id, "requests": rows,
         "pending_count": len(rows),
         "pending_cents": sum(int(row["amount_cents"]) for row in rows),
-        "requested_count": len(requested),
-        "requested_cents": sum(int(row["amount_cents"]) for row in requested),
-        "approved_count": len(approved),
-        "approved_cents": sum(int(row["amount_cents"]) for row in approved),
+        "requested_count": requested_count,
+        "requested_cents": requested_cents,
+        "approved_count": approved_count,
+        "approved_cents": approved_cents,
         "oldest_requested_on": rows[0]["requested_on"] if rows else None,
         "max_age_days": max((int(row["age_days"]) for row in rows),
                             default=0)}

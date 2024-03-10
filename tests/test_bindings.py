@@ -32,7 +32,8 @@ def test_bound_handlers_cover_domain_verbs() -> None:
     # Hand-written handlers: result-wrapping domain verbs plus the
     # admin/portability verbs dispatched outside the binding table.
     special = {"player_eligibility", "fixture_conflicts", "suspension_refresh",
-               "player_banned", "integrity_check", "integrity_reconcile",
+               "player_banned", "party_refund", "integrity_check",
+               "integrity_reconcile",
                "report_run", "report_list", "audit_list", "audit_segment",
                "audit_verify", "backup", "backup_restore_proof",
                "backup_verify", "bundle_compare", "bundle_dry_run",
@@ -67,10 +68,10 @@ def test_bind_alias_defaults_and_falsy_fallback() -> None:
 
 def test_bound_table_keys_are_unique_and_disjoint_from_special() -> None:
     table_keys = [name for name, _func in _BOUND_TABLE]
-    assert len(table_keys) == 140
+    assert len(table_keys) == 141
     assert len(set(table_keys)) == len(table_keys)
     assert not set(table_keys) & set(_SPECIAL_HANDLERS)
-    assert len(_SPECIAL_HANDLERS) == 21
+    assert len(_SPECIAL_HANDLERS) == 22
     assert len(HANDLERS) == len(table_keys) + len(_SPECIAL_HANDLERS)
     assert set(BOUND) == set(table_keys)
 
@@ -93,7 +94,7 @@ def test_special_handlers_keep_result_wrapping_shapes() -> None:
         "bundle_compare", "bundle_dry_run", "bundle_manifest",
         "bundle_plan", "bundle_validate", "export", "fixture_conflicts",
         "import", "integrity_check", "integrity_proof",
-        "integrity_reconcile", "player_banned", "player_eligibility",
+        "integrity_reconcile", "party_refund", "player_banned", "player_eligibility",
         "report_list", "report_run", "season_export",
         "season_verify_bundle", "suspension_refresh",
     }

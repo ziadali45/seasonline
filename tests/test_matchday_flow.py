@@ -37,8 +37,8 @@ def test_full_matchday_flow(repo: Repository, setup: dict, fixture: dict,
         assert verdict["ok"] is True
         assert verdict["blockers"] == []
     confirmed_referee(repo, fixture, name="Flow Referee", level=8)
-    readiness = fixture_readiness(repo, fixture)
-    assert (readiness["ready"], readiness["sheets_locked"]) == (True, 0)
+    flow_readiness = fixture_readiness(repo, fixture)
+    assert (flow_readiness["ready"], flow_readiness["sheets_locked"]) == (True, 0)
     locked = (lock_sheet(repo, alpha_sheet)["status"],
               lock_sheet(repo, beta_sheet)["status"])
     assert locked == ("locked", "locked")
