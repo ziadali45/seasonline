@@ -160,6 +160,9 @@ WRITE_OFF_REQUEST = (req("invoice_id", "int"), req("amount", "cents"),
 WRITE_OFF_DECIDE = (req("request_id", "int"),
                     A("approve", "bool", default=True), req("decided_by"),
                     req("decided_on", "date"), A("notes"))
+PARTY_REFUND = (req("amount", "cents"), A("refunded_on", "date"),
+                A("reason"), A("team_id", "int"), A("player_id", "int"),
+                A("preview", "bool"))
 SETTLEMENT_PLAN = (req("count", "int"), req("first_due", "date"), *AS_OF,
                    A("cadence", default="monthly"), A("team_id", "int"),
                    A("player_id", "int"))

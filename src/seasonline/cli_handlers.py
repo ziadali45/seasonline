@@ -58,6 +58,7 @@ from seasonline import (
     playoff_ties,
     portability,
     reconciliation,
+    refund_party,
     reports,
     season_analytics,
     season_bundle,
@@ -66,7 +67,7 @@ from seasonline import (
     table_views,
     writeoff_workflow,
 )
-from seasonline.errors import RefusalError
+from seasonline.errors import InputError, RefusalError
 from seasonline.repository import Repository
 from seasonline.timeutil import parse_date
 
@@ -208,6 +209,25 @@ def _integrity_reconcile(repo: Repository, a: dict[str, Any], actor: str,
     return reconciliation.drift_summary(repo)
 
 
+def _party_refund(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
+    """Party refund write, or its preview with ``--preview``.
+
+    The preview needs no date or reason because it writes nothing;
+    the write refuses without both rather than inventing either.
+    """
+    if a.get("preview"):
+        return refund_party.refund_preview(
+            repo, amount_cents=a["amount"], team_id=a.get("team_id"),
+            player_id=a.get("player_id"))
+    if not a.get("refunded_on") or not a.get("reason"):
+        raise InputError("refund_fields",
+                         "party refund needs --refunded-on and --reason")
+    return refund_party.refund_party(
+        repo, amount_cents=a["amount"], refunded_on=a["refunded_on"],
+        reason=a["reason"], actor=actor, at=at,
+        team_id=a.get("team_id"), player_id=a.get("player_id"))
+
+
 def _report_list(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
     return [{"report": report.name, "description": report.description,
              "params": ", ".join(report.params)} for report in reports.REPORTS]
@@ -271,6 +291,7 @@ _BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("invoice_write_off_request", writeoff_workflow.request_write_off),
     ("write_off_decide", writeoff_workflow.decide_write_off),
     ("fees_settlement_plan", settlement_plan.arrears_settlement_plan),
+    ("write_off_queue", writeoff_workflow.write_off_queue),
     ("official_assign", domain_officials.assign_official),
     ("assignment_respond", domain_officials.respond_assignment),
     ("assignment_complete", domain_officials.complete_assignment),
@@ -364,6 +385,7 @@ _SPECIAL_HANDLERS: dict[str, Handler] = {
     "fixture_conflicts": _fixture_conflicts,
     "suspension_refresh": _suspension_refresh,
     "player_banned": _player_banned,
+    "party_refund": _party_refund,
     "integrity_reconcile": _integrity_reconcile,
     "integrity_check": _integrity,
     "report_run": _report_run,

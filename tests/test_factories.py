@@ -132,9 +132,9 @@ def test_defaults_payment_wrapper_allocates(repo, setup) -> None:
 
     invoice = issued_invoice(repo, setup, 80_00, "2026-08-31")
     outcome = team_payment(repo, setup, 80_00)
-    payment = outcome["payment"]
-    assert payment["received_on"] == "2026-08-10"
-    assert (payment["status"], payment["amount_cents"]) == ("allocated", 80_00)
+    wrapper_payment = outcome["payment"]
+    assert wrapper_payment["received_on"] == "2026-08-10"
+    assert (wrapper_payment["status"], wrapper_payment["amount_cents"]) == ("allocated", 80_00)
     assert [row["amount_cents"] for row in outcome["allocations"]] == [80_00]
     settled = repo.get("invoice", int(invoice["id"]))
     assert (settled["status"], settled["balance_cents"]) == ("paid", 0)
