@@ -103,10 +103,10 @@ def division_calendar_audit(repo: Repository, division_id: int, *,
     Cancelled and abandoned fixtures are excluded; every other status
     still occupies its round and pitch.  Structural drift the fairness
     engine would refuse -- a team twice in one round, a self-match, a
-    fixture overrunning its day -- is reported in ``issues`` and the
+    fixture overrunning its day -- is reported in ``calendar_issues`` and the
     affected slice skipped, so one bad imported fixture_row cannot hide the
     rest of the audit.  Home/away breaks are reported as data, not
-    issues: some calendars legitimately trade breaks for venue shares.
+    calendar_issues: some calendars legitimately trade breaks for venue shares.
     The spacing gap defaults to the division turnaround.
     """
     division, _calendar_season = repo.division_and_season(division_id)
@@ -126,18 +126,18 @@ def division_calendar_audit(repo: Repository, division_id: int, *,
         division["turnaround_minutes"])
     rounds: dict[int, list[tuple[int, int]]] = {}
     candidates: list[FixtureCandidate] = []
-    issues: list[str] = []
+    calendar_issues: list[str] = []
     for fixture_row in fixture_rows:
         fixture_id = int(fixture_row["id"])
         home, away = int(fixture_row["home_team_id"]), int(fixture_row["away_team_id"])
         kickoff = minutes_of(parse_time(str(fixture_row["kickoff_at"])))
         if home == away:
-            issues.append(f"self_fixture:{fixture_id}")
+            calendar_issues.append(f"self_fixture:{fixture_id}")
         if home != away:
             rounds.setdefault(int(fixture_row["round_number"]),
                               []).append((home, away))
             if kickoff + occupancy > 1440:
-                issues.append(f"fixture_overruns_day:{fixture_id}")
+                calendar_issues.append(f"fixture_overruns_day:{fixture_id}")
             if kickoff + occupancy <= 1440:
                 candidates.append(FixtureCandidate(
                     fixture_id=fixture_id, home_team_id=home,
@@ -155,12 +155,12 @@ def division_calendar_audit(repo: Repository, division_id: int, *,
         for home, away in rounds[round_number]:
             for team_id in (home, away):
                 if team_id in seen:
-                    issues.append(
+                    calendar_issues.append(
                         f"duplicate_team_in_round:{round_number}:{team_id}")
                     duplicate = True
                 seen.add(team_id)
     if not fixture_rows:
-        issues.append("no_fixtures")
+        calendar_issues.append("no_fixtures")
     fairness: dict[str, object] | None = None
     if rounds and not duplicate:
         audit = fairness_audit(
@@ -186,7 +186,7 @@ def division_calendar_audit(repo: Repository, division_id: int, *,
     return {"fixture_count": len(fixture_rows), "division_id": division_id,
             "division": division["name"],
             "round_numbers": sorted(rounds),
-            "ok": not issues and not violations, "issues": issues,
+            "ok": not calendar_issues and not violations, "issues": calendar_issues,
             "fairness": fairness,
             "spacing": {"min_gap_minutes": gap,
                         "violations": [{

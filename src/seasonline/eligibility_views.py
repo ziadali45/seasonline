@@ -171,8 +171,7 @@ def team_squad_readiness(repo: Repository, team_id: int, *, as_of: str,
 
 def player_transfer_check(repo: Repository, player_id: int, *,
                           to_team_id: int, on: str,
-                          clearance_certificate: bool = False
-                          ) -> dict[str, object]:
+                          clearance_certificate: bool = False) -> dict[str, object]:
     """Transfer verdict for a move to ``to_team_id`` on ``on``.
 
     The destination season's registration window is the transfer

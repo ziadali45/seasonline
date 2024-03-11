@@ -77,8 +77,7 @@ def _check_range(item: Field, number: int) -> None:
 
 
 def validate_payload(
-    entity: Entity, payload: dict[str, Any], *, partial: bool = False
-) -> dict[str, Any]:
+    entity: Entity, payload: dict[str, Any], *, partial: bool = False) -> dict[str, Any]:
     """Validate an add/update payload; returns stored-form values.
 
     ``partial=True`` (updates) skips required checks for absent fields but

@@ -228,7 +228,7 @@ def expiry_report(repo: Repository, *, as_of: str,
                       " ORDER BY expires_on, id"))
     details: dict[tuple[str, int], str] = {}
     merged: dict[str, tuple[int | None, list[dict[str, object]]]] = {}
-    order: list[str] = []
+    expiry_sequence: list[str] = []
     for kind, sql in sources:
         expiry_items: list[ExpiryItem] = []
         for row in repo.store.query(sql):
@@ -241,7 +241,7 @@ def expiry_report(repo: Repository, *, as_of: str,
             if entry is None:
                 entry = (bucket.horizon_days, [])
                 merged[bucket.label] = entry
-                order.append(bucket.label)
+                expiry_sequence.append(bucket.label)
             for subject_id in bucket.subject_ids:
                 expires_on = details[(kind, subject_id)]
                 entry[1].append({
@@ -251,7 +251,7 @@ def expiry_report(repo: Repository, *, as_of: str,
                                               field="expires_on")
                                    - assessed).days})
     buckets: list[dict[str, object]] = []
-    for label in order:
+    for label in expiry_sequence:
         horizon_days, bucket_items = merged[label]
         bucket_items.sort(key=lambda item: (str(item["expires_on"]),
                                             str(item["kind"]),

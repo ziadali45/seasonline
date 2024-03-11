@@ -113,11 +113,11 @@ def case_hearing_board(repo: Repository, *, on: str,min_notice_days: int = 7) ->
         subject = (("player", hearing_row["player_id"])
                    if hearing_row["player_id"] is not None
                    else ("team", hearing_row["team_id"]))
-        issues: list[str] = []
+        hearing_issues: list[str] = []
         if notice < min_notice_days:
-            issues.append(f"notice_short:{notice}<{min_notice_days}")
+            hearing_issues.append(f"notice_short:{notice}<{min_notice_days}")
         if subjects[subject] > 1:
-            issues.append(f"subject_double_booked:{subject[0]}:{subject[1]}")
+            hearing_issues.append(f"subject_double_booked:{subject[0]}:{subject[1]}")
         hearings.append({
             "kind": "case", "case_id": hearing_row["case_id"],
             "appeal_id": None, "offence": hearing_row["offence"],
@@ -126,12 +126,12 @@ def case_hearing_board(repo: Repository, *, on: str,min_notice_days: int = 7) ->
             "player": hearing_row["player"], "team_id": hearing_row["team_id"],
             "team": hearing_row["team"],
             "reported_on": hearing_row["reported_on"],
-            "notice_days": notice, "issues": issues, "ready": not issues})
+            "notice_days": notice, "issues": hearing_issues, "ready": not hearing_issues})
     for appeal_row in appeal_rows:
         subject = (("player", appeal_row["player_id"])
                    if appeal_row["player_id"] is not None
                    else ("team", appeal_row["team_id"]))
-        issues = ([f"subject_double_booked:{subject[0]}:{subject[1]}"]
+        hearing_issues = ([f"subject_double_booked:{subject[0]}:{subject[1]}"]
                   if subjects[subject] > 1 else [])
         hearings.append({
             "kind": "appeal", "case_id": appeal_row["case_id"],
@@ -140,7 +140,7 @@ def case_hearing_board(repo: Repository, *, on: str,min_notice_days: int = 7) ->
             "player_id": appeal_row["player_id"], "player": None,
             "team_id": appeal_row["team_id"], "team": None,
             "reported_on": appeal_row["lodged_on"], "notice_days": None,
-            "issues": issues, "ready": not issues})
+            "issues": hearing_issues, "ready": not hearing_issues})
     return {"on": on, "min_notice_days": min_notice_days,
             "hearing_count": len(hearings),
             "ready_count": sum(1 for item in hearings if item["ready"]),

@@ -13,7 +13,7 @@ from __future__ import annotations
 from seasonline.fees_settlement import ArrearsItem, plan_settlement
 from seasonline.fees_waterfall import open_party_invoices, resolve_party
 from seasonline.repository import Repository
-from seasonline.timeutil import parse_date
+from seasonline.timeutil import as_of_date
 
 
 def arrears_settlement_plan(repo: Repository, *, count: int, first_due: str,
@@ -21,16 +21,17 @@ def arrears_settlement_plan(repo: Repository, *, count: int, first_due: str,
                             team_id: int | None = None,
                             player_id: int | None = None) -> dict[str, object]:
     """Dated instalments clearing one party's overdue open balances."""
-    parse_date(as_of, field="as_of")
+    plan_day = as_of_date(as_of)
     column, party_id, party = resolve_party(
         repo, team_id, player_id, "settlement_party")
-    rows = open_party_invoices(repo, column, party_id, overdue_before=as_of)
+    rows = open_party_invoices(repo, column, party_id,
+                               overdue_before=plan_day.isoformat())
     items = tuple(ArrearsItem(
         int(row["id"]), str(row["due_on"]), int(row["balance_cents"]),
         min(int(row["balance_cents"]),
             max(0, int(row["late_fee_cents"] or 0)))) for row in rows)
     verdict = plan_settlement(items, count=count, first_due=first_due,
-                              cadence=cadence, as_of=as_of)
+                              cadence=cadence, as_of=plan_day.isoformat())
     verdict.require_ok("settlement_blocked")
     slices_by_number: dict[int, list[dict[str, object]]] = {}
     for slice_row in verdict.slices:
@@ -39,7 +40,7 @@ def arrears_settlement_plan(repo: Repository, *, count: int, first_due: str,
              "amount_cents": slice_row.amount_cents})
     return {"party_column": column, "party_id": party_id,
         "party": party.get("name") or party.get("full_name"),
-        "as_of": as_of, "cadence": cadence,
+        "as_of": plan_day.isoformat(), "cadence": cadence,
         "total_cents": verdict.total_cents,
         "invoices": [{"invoice_id": item.invoice_id, "due_on": item.due_on,
                       "balance_cents": item.balance_cents,

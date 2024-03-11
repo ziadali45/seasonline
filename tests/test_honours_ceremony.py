@@ -204,16 +204,14 @@ def test_ceremony_schedule_cancel_reschedule_hold(repo: Repository) -> None:
         "SELECT COUNT(*) FROM awards WHERE season_id = ?",
         (int(setup["season"]["id"]),)) == 0
     with refused("ceremony_exists"):
-        schedule_ceremony(repo, int(bracket["id"]), held_on="2026-10-21",
-                          actor=ACTOR, at=AT)
+        schedule_ceremony(repo, int(bracket["id"]), held_on="2026-10-21", actor=ACTOR, at=AT)
     cancelled = cancel_ceremony(repo, ceremony_id, actor=ACTOR, at=AT,
                                 reason="venue flooded")
     assert (cancelled["ceremony"]["status"], cancelled["bracket_id"]) == (
         "cancelled", bracket["id"])
     with refused("ceremony_not_scheduled"):
         hold_ceremony(repo, ceremony_id, actor=ACTOR, at=AT)
-    moved = reschedule_ceremony(repo, ceremony_id, held_on="2026-10-27",
-                                actor=ACTOR, at=AT)
+    moved = reschedule_ceremony(repo, ceremony_id, held_on="2026-10-27", actor=ACTOR, at=AT)
     assert (moved["ceremony"]["status"], moved["held_on"]) == (
         "scheduled", "2026-10-27")
     held = hold_ceremony(repo, ceremony_id, actor=ACTOR, at=AT)
@@ -221,8 +219,7 @@ def test_ceremony_schedule_cancel_reschedule_hold(repo: Repository) -> None:
     assert [a["name"] for a in held["awards"]] == [
         "Lifecycle Cup Champions", "Lifecycle Cup Runners-up"]
     with refused("ceremony_already_held"):
-        reschedule_ceremony(repo, ceremony_id, held_on="2026-10-28",
-                            actor=ACTOR, at=AT)
+        reschedule_ceremony(repo, ceremony_id, held_on="2026-10-28", actor=ACTOR, at=AT)
     with refused("ceremony_not_scheduled"):
         cancel_ceremony(repo, ceremony_id, actor=ACTOR, at=AT,
                         reason="too late")

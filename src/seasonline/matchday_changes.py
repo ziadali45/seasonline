@@ -56,30 +56,30 @@ def validate_change(state: ChangeState, *, off_id: int, on_id: int,
                    "match_minutes must be at least ten")
     last_minute = limits.match_minutes + STOPPAGE_ALLOWANCE_MINUTES
     half_time_minute = limits.match_minutes // 2
-    found: list[str] = []
+    change_found: list[str] = []
     if not 1 <= minute <= last_minute:
-        found.append(f"minute_out_of_range:{minute} not in 1..{last_minute}")
+        change_found.append(f"minute_out_of_range:{minute} not in 1..{last_minute}")
     if off_id == on_id:
-        found.append(f"same_player:{off_id}")
+        change_found.append(f"same_player:{off_id}")
     if off_id not in state.on_pitch:
-        found.append(f"player_not_on_pitch:{off_id}")
+        change_found.append(f"player_not_on_pitch:{off_id}")
     returnee = on_id in state.came_off
     if on_id in state.on_pitch:
-        found.append(f"player_already_on_pitch:{on_id}")
+        change_found.append(f"player_already_on_pitch:{on_id}")
     elif returnee and not limits.rolling:
-        found.append(f"return_not_allowed:{on_id}")
+        change_found.append(f"return_not_allowed:{on_id}")
     elif on_id not in state.bench and not (returnee and limits.rolling):
-        found.append(f"player_not_on_bench:{on_id}")
+        change_found.append(f"player_not_on_bench:{on_id}")
     if state.substitutions_made >= limits.max_substitutions:
-        found.append(
+        change_found.append(
             f"substitution_limit:{state.substitutions_made}"
             f">={limits.max_substitutions}")
     consumes = minute != half_time_minute and minute not in state.window_minutes
     windows_after = state.window_minutes + ((minute,) if consumes else ())
     if consumes and len(windows_after) > limits.max_windows:
-        found.append(
+        change_found.append(
             f"window_limit:{len(windows_after)}>{limits.max_windows}")
-    return ChangeVerdict(tuple(found), state.substitutions_made + 1,
+    return ChangeVerdict(tuple(change_found), state.substitutions_made + 1,
                          windows_after, consumes)
 
 

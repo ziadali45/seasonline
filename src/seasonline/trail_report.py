@@ -31,8 +31,7 @@ def audit_trail_report(repo: Repository, *, actor: str | None = None,
                        burst_threshold: int = 50,
                        burst_window_minutes: int = 60,
                        day_start: str = "07:00", day_end: str = "19:00",
-                       workdays: tuple[int, ...] = (0, 1, 2, 3, 4)
-                       ) -> dict[str, object]:
+                       workdays: tuple[int, ...] = (0, 1, 2, 3, 4)) -> dict[str, object]:
     """Summarise the audit log, optionally for one actor's activity.
 
     Reversals pair a create with a same-actor void/cancel/reverse

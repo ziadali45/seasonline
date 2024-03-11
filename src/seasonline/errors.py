@@ -120,6 +120,16 @@ def is_int_at_least(value: object, minimum: int) -> bool:
     return type(value) is int and value >= minimum
 
 
+def stripped_text(text: str) -> str:
+    """Operator text without surrounding whitespace.
+
+    Every parser (dates, times, money) trims the same way before
+    judging shape, so a padded value is accepted or refused
+    identically at each boundary.
+    """
+    return text.strip()
+
+
 def require_reason(reason: str | None, code: str = "reason_required") -> str:
     """Return a stripped non-blank reason or refuse.
 

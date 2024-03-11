@@ -17,7 +17,7 @@ from seasonline.sql_shapes import (
     REGISTRATION_TEAM_JOIN,
 )
 from seasonline.store import Row
-from seasonline.timeutil import parse_date
+from seasonline.timeutil import as_of_date
 
 _OPEN = ("issued", "part-paid", "overdue")
 _FIELDS = ("invoices", "billed_cents", "paid_cents", "credited_cents",
@@ -44,7 +44,7 @@ def _combined(first: dict[str, int], second: dict[str, int]) -> dict[str, int]:
 
 def season_fee_rollup( repo: Repository, *, season_id: int, as_of: str) -> dict[str, object]:
     """Billed, paid, credited, balance and overdue by party kind."""
-    parse_date(as_of, field="as_of")
+    rollup_day = as_of_date(as_of)
     _rollup_season = repo.get("season", season_id)
     player_team = {
         int(row["player_id"]): (int(row["team_id"]), str(row["team_name"]))
@@ -65,18 +65,20 @@ def season_fee_rollup( repo: Repository, *, season_id: int, as_of: str) -> dict[
     player_buckets: dict[int, dict[str, int]] = {}
     for row in invoices:
         if row["team_id"] is not None:
-            _add(team_totals, row, as_of)
+            _add(team_totals, row, rollup_day.isoformat())
             team_id = int(row["team_id"])
             names[team_id] = str(row["team_name"])
-            _add(team_buckets.setdefault(team_id, _blank()), row, as_of)
+            _add(team_buckets.setdefault(team_id, _blank()), row,
+                 rollup_day.isoformat())
         if row["player_id"] is not None:
-            _add(player_totals, row, as_of)
+            _add(player_totals, row, rollup_day.isoformat())
             home = player_team.get(int(row["player_id"]))
             if home is None:
-                _add(unassigned, row, as_of)
+                _add(unassigned, row, rollup_day.isoformat())
             if home is not None:
                 names[home[0]] = home[1]
-                _add(player_buckets.setdefault(home[0], _blank()), row, as_of)
+                _add(player_buckets.setdefault(home[0], _blank()), row,
+                     rollup_day.isoformat())
     teams = [{
         "team_id": team_id, "team_name": names[team_id],
         "team": team_buckets.get(team_id, _blank()),
@@ -84,7 +86,8 @@ def season_fee_rollup( repo: Repository, *, season_id: int, as_of: str) -> dict[
         "combined": _combined(team_buckets.get(team_id, _blank()),
                               player_buckets.get(team_id, _blank()))}
         for team_id in sorted(names, key=lambda item: names[item])]
-    return {"season_id": season_id, "as_of": as_of, "teams": teams,
+    return {"season_id": season_id, "as_of": rollup_day.isoformat(),
+            "teams": teams,
             "team_totals": team_totals, "player_totals": player_totals,
             "unassigned_players": unassigned,
             "season_totals": _combined(team_totals, player_totals)}

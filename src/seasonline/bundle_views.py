@@ -114,8 +114,7 @@ def _semantic_problems(spec: Entity, index: int, row: Mapping[str, Any],
 
 
 def validate_bundle_data(bundle: dict[str, Any], *, current_schema: int,
-                         existing_ids: Mapping[str, set[int]] | None = None
-                         ) -> dict[str, Any]:
+                         existing_ids: Mapping[str, set[int]] | None = None) -> dict[str, Any]:
     """Judge a bundle without writing: every row problem, aggregated.
 
     A reference is dangling only when its target is known to be absent:
@@ -170,8 +169,7 @@ def validate_bundle_file(repo: Repository, path: Path) -> dict[str, Any]:
 
 
 def plan_bundle_data(bundle: dict[str, Any], *, current_schema: int,
-                     existing_ids: Mapping[str, set[int]] | None = None
-                     ) -> dict[str, Any]:
+                     existing_ids: Mapping[str, set[int]] | None = None) -> dict[str, Any]:
     """The import an operator would get, described before it runs.
 
     Steps follow dependency order (parents before children); each step
@@ -268,8 +266,7 @@ def manifest_bundle_file(path: Path) -> dict[str, Any]:
 
 def export_page(repo: Repository, *, entity: str, limit: int = 50,
                 offset: int = 0, status: str | None = None,
-                order_by: str = "id", descending: bool = False
-                ) -> dict[str, Any]:
+                order_by: str = "id", descending: bool = False) -> dict[str, Any]:
     """One page of an entity's exported rows, filtered and ordered.
 
     Ordering columns are allowlisted from the spec (never operator
@@ -440,7 +437,7 @@ def import_readiness(repo: Repository, path: Path, *, actor: str,
 
     The four judgement legs an operator otherwise runs separately --
     manifest identity, row validation, import plan and rolled-back
-    dry run -- composed into a single answer with named blockers.
+    dry run -- composed into a single answer with named import_blockers.
     ``ready`` is true only when validation is clean and the dry run
     completes; a bundle that validates but collides with live unique
     rows is not ready, and the retry set says which rows collide.
@@ -450,13 +447,13 @@ def import_readiness(repo: Repository, path: Path, *, actor: str,
     validation = validate_bundle_file(repo, path)
     plan = plan_bundle_file(repo, path)
     dry = dry_run_bundle_file(repo, path, actor=actor, at=at)
-    blockers: list[str] = []
+    import_blockers: list[str] = []
     if not validation["ok"]:
-        blockers.append(f"validation_problems:{validation['problem_count']}")
+        import_blockers.append(f"validation_problems:{validation['problem_count']}")
     if not dry["complete"]:
-        blockers.append(f"dry_run_partial:{dry['failed_rows']}")
+        import_blockers.append(f"dry_run_partial:{dry['failed_rows']}")
     return {"path": str(path), "digest": manifest["digest"],
-            "ready": not blockers, "blockers": blockers,
+            "ready": not import_blockers, "blockers": import_blockers,
             "rows": manifest["rows"],
             "entities_with_rows": manifest["entities_with_rows"],
             "validation_ok": validation["ok"],

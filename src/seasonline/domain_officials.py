@@ -71,8 +71,7 @@ def official_eligibility(repo: Repository, *, fixture_id: int,
 
 
 def _day_load(repo: Repository, fixture: Row, division: Row,
-              official_id: int | None = None,
-              ) -> tuple[dict[int, int], dict[int, list[int]]]:
+              official_id: int | None = None) -> tuple[dict[int, int], dict[int, list[int]]]:
     """Same-day assignment counts and overlapping fixture ids per official.
 
     One query for a single official or the whole panel; the overlap test
@@ -119,8 +118,7 @@ def _official_facts(official: Row, held: dict[int, int]) -> OfficialFacts:
 
 def assignment_conflicts(
     repo: Repository, *, fixture_id: int, official_id: int, assignment_role: str,
-    max_matches_per_day: int = 2,
-) -> list[str]:
+    max_matches_per_day: int = 2) -> list[str]:
     """Grade, affiliation, daily-cap, role-taken and overlap conflicts."""
     assignment_fixture, assignment_division = repo.fixture_and_division(fixture_id)
     official = repo.get("official", official_id)

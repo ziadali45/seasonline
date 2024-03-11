@@ -166,16 +166,16 @@ def official_gate(level: int, required_level: int, qualification_expires_on: dat
     _gate(1 <= required_level <= 10, "invalid_required_level", "required level outside 1..10")
     _gate(assessment_max_age_days > 0, "invalid_assessment_age_limit", "age limit must be > 0")
     age_days = (match_on - last_assessment_on).days
-    reasons: list[str] = []
+    gate_reasons: list[str] = []
     if level < required_level:
-        reasons.append("level_below_required")
+        gate_reasons.append("level_below_required")
     if match_on > qualification_expires_on:
-        reasons.append("qualification_expired")
+        gate_reasons.append("qualification_expired")
     if age_days < 0:
-        reasons.append("assessment_in_future")
+        gate_reasons.append("assessment_in_future")
     elif age_days > assessment_max_age_days:
-        reasons.append("assessment_stale")
-    return OfficialGate(not reasons, tuple(reasons),
+        gate_reasons.append("assessment_stale")
+    return OfficialGate(not gate_reasons, tuple(gate_reasons),
                         (qualification_expires_on - match_on).days, age_days,
                         last_assessment_on + timedelta(days=assessment_max_age_days))
 

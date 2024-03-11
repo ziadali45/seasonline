@@ -127,8 +127,7 @@ _TARIFF_ALIASES = {"crowd_trouble": "crowd_disorder"}
 
 
 def case_sanction_preview(repo: Repository, case_id: int, *,
-                          plea_stage: str = "after_evidence"
-                          ) -> dict[str, object]:
+                          plea_stage: str = "after_evidence") -> dict[str, object]:
     """Tariff sanction preview for a case, with repeat escalation.
 
     Prior decided cases for the same subject (player, else team)
@@ -178,8 +177,7 @@ def case_sanction_preview(repo: Repository, case_id: int, *,
 def player_card_accumulation(repo: Repository, player_id: int, *,
                              season_id: int, threshold: int = 5,
                              apply: bool = False, on: str | None = None,
-                             actor: str = "", at: str = ""
-                             ) -> dict[str, object]:
+                             actor: str = "", at: str = "") -> dict[str, object]:
     """Yellow-card accumulation verdict, optionally applying the ban.
 
     Every ``threshold`` yellows in the season earns a one-match ban.

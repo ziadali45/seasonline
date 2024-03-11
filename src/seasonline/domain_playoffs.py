@@ -163,8 +163,7 @@ def create_bracket(
 
 @atomic("seed_bracket")
 def seed_bracket(
-    repo: Repository, bracket_id: int, *, as_of: str, actor: str, at: str
-) -> list[Row]:
+    repo: Repository, bracket_id: int, *, as_of: str, actor: str, at: str) -> list[Row]:
     """Fill first-round slots from the live standings top ``seeds``.
 
     Bye slots are decided on the spot and their winners advanced, so

@@ -29,8 +29,7 @@ def generate_round_robin(
     repo: Repository, *, division_id: int, first_round_on: str, kickoff_at: str,
     actor: str, at: str, double: bool = False, venue_id: int | None = None,
     round_gap_days: int = 7, mirror_venues: bool = False,
-    min_rest_hours: int = 0, allow_double_header: bool = False,
-) -> list[Row]:
+    min_rest_hours: int = 0, allow_double_header: bool = False) -> list[Row]:
     """Create a full round-robin for active teams; all-or-nothing.
 
     Every fixture is conflict-checked inside one transaction, so a clash in
@@ -49,10 +48,10 @@ def generate_round_robin(
                if mirror_venues else
                _plain_rows(teams, first, kickoff_at, round_gap_days,
                            double=double, venue_id=venue_id))
-    created: list[Row] = []
+    created_fixtures: list[Row] = []
     with repo.store.transaction():
         for row in planned:
-            created.append(schedule_fixture(
+            created_fixtures.append(schedule_fixture(
                 repo, division_id=division_id,
                 home_team_id=row.home_team_id, away_team_id=row.away_team_id,
                 round_number=row.round_number,
@@ -61,7 +60,7 @@ def generate_round_robin(
                 venue_id=row.venue_id, pitch=row.pitch,
                 min_rest_hours=min_rest_hours,
                 allow_double_header=allow_double_header))
-    return created
+    return created_fixtures
 
 
 def _active_teams(repo: Repository, division_id: int) -> list[Row]:

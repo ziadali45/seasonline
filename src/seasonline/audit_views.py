@@ -20,8 +20,7 @@ from seasonline.sql_shapes import AUDIT_SELECT
 def audit_trail(repo: Repository, *, actor_name: str | None = None,
                 reversal_window_minutes: int = 1440,
                 burst_threshold: int = 50, burst_window_minutes: int = 60,
-                day_start: str = "07:00", day_end: str = "19:00"
-                ) -> dict[str, Any]:
+                day_start: str = "07:00", day_end: str = "19:00") -> dict[str, Any]:
     """Trail analytics with operator-facing parameter validation.
 
     Thresholds must be positive and the working window a real
