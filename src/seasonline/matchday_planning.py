@@ -206,7 +206,7 @@ def critical_path(tasks: tuple[PlanTask, ...], project_start: datetime) -> Criti
     """Earliest finishes, slack and the critical chain over task dependencies.
     A task starts when its slowest dependency finishes; slack is how long
     it can slip before delaying the project, so critical tasks have zero
-    slack and order by earliest start then id.  Cycles are refused.
+    slack and critical_sequence by earliest start then id.  Cycles are refused.
     """
     if not tasks:
         raise MatchdayInputError("empty_task_plan", "at least one task is required")
@@ -231,12 +231,12 @@ def critical_path(tasks: tuple[PlanTask, ...], project_start: datetime) -> Criti
         for dependency in plan_task.depends_on:
             dependents[dependency].append(plan_task.task_id)
     ready = sorted(task_id for task_id, degree in indegree.items() if degree == 0)
-    order: list[str] = []
+    critical_sequence: list[str] = []
     earliest_start: dict[str, int] = {}
     earliest_end: dict[str, int] = {}
     while ready:
         current = ready.pop(0)
-        order.append(current)
+        critical_sequence.append(current)
         start_offset = max((earliest_end[dep] for dep in by_id[current].depends_on), default=0)
         earliest_start[current] = start_offset
         earliest_end[current] = start_offset + by_id[current].duration_minutes
@@ -245,11 +245,11 @@ def critical_path(tasks: tuple[PlanTask, ...], project_start: datetime) -> Criti
             if indegree[follower] == 0:
                 ready.append(follower)
         ready.sort()
-    if len(order) != len(tasks):
+    if len(critical_sequence) != len(tasks):
         raise MatchdayInputError("task_cycle", "task dependencies contain a cycle")
     project_minutes = max(earliest_end.values())
     tail: dict[str, int] = {}
-    for current in reversed(order):
+    for current in reversed(critical_sequence):
         tail[current] = by_id[current].duration_minutes + max(
             (tail[follower] for follower in dependents[current]), default=0)
     slack = {task_id: project_minutes - (earliest_start[task_id] + tail[task_id])

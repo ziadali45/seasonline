@@ -357,7 +357,17 @@ bracket, an undecided final or third-place slot, a held-on date
 before the final, or the wrong season phase -- and a second ceremony
 for the same bracket refuses with `ceremony_exists`. Success stores
 the podium on one `honours-ceremony` row and allocates a decided
-team award per place under its trophy name; check the result with
+team award per place under its trophy name. To plan the presentation
+first, `ceremony schedule --bracket-id N --held-on D` (supervisor)
+stores the podium as a `scheduled` ceremony without allocating
+awards; `ceremony hold --ceremony-id N` then holds it and allocates
+the trophies, `ceremony cancel --ceremony-id N --reason TEXT`
+cancels a scheduled ceremony, and `ceremony reschedule
+--ceremony-id N --held-on D` moves a scheduled or cancelled one
+(re-scheduling a cancelled ceremony returns it to `scheduled`; a
+held ceremony refuses both). `bracket completion --bracket-id N
+--as-of D` shows the podium, every ceremony blocker and any stored
+ceremony before any of those writes. Check the result with
 `season honours-roll --season-id N --as-of D`, which lists every
 place, trophy, ceremony and award for the season and names complete
 brackets still awaiting a ceremony as pending. The roll is read at
@@ -392,7 +402,16 @@ Refunding held money unwinds unallocated payments first (oldest
 first), then allocations newest-first, shrinking or reversing each
 allocation and re-syncing its invoice; the cash leg is a `refunded`
 payment row. A refund above the total held refuses with
-`refund_blocked` naming both figures.
+`refund_blocked` naming both figures. Run it with `party refund
+--amount C --team-id N --refunded-on D --reason TEXT` (supervisor;
+`--player-id` instead of `--team-id` for a player), or add
+`--preview` to see the exact slices and available total without
+unwinding anything -- the preview needs no date or reason because
+it writes nothing, and an excessive preview reports its blocker
+instead of refusing. The decider's work list is `write-off queue
+--as-of D` (optionally `--season-id N`): pending requests oldest
+first with age in days, requested and approved totals kept apart
+so a stalled approval is visible.
 
 Before archiving, read `season fees --season-id N --as-of D`: beside
 open, overdue, draft and written-off counts it reconciles the season

@@ -15,8 +15,7 @@ from seasonline.standings_projection import ProjectionScoring
 
 
 def division_form_report(repo: Repository, division_id: int, *,
-                         as_of: str, window: int = 5
-                         ) -> dict[str, object]:
+                         as_of: str, window: int = 5) -> dict[str, object]:
     """Recent-form table for a division at ``as_of``.
 
     Positions and points come from the live standings (deductions and

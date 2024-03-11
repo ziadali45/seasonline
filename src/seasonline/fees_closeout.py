@@ -12,13 +12,14 @@ from seasonline.domain_season import season_facts
 from seasonline.fees_rollup import season_fee_rollup
 from seasonline.repository import Repository
 from seasonline.sql_shapes import OPEN_INVOICE_SQL, UNALLOCATED_PAYMENTS
-from seasonline.timeutil import parse_date
+from seasonline.timeutil import as_of_date
 
 
 def season_fees_closeout( repo: Repository, *, season_id: int, as_of: str) -> dict[str, object]:
-    """Money blockers for closing a season, reconciled to the roll-up."""
-    parse_date(as_of, field="as_of")
-    rollup = season_fee_rollup(repo, season_id=season_id, as_of=as_of)
+    """Money closeout_blockers for closing a season, reconciled to the roll-up."""
+    closeout_day = as_of_date(as_of)
+    rollup = season_fee_rollup(repo, season_id=season_id,
+                               as_of=closeout_day.isoformat())
     counts = repo.store.query_one(
         "SELECT"
         " SUM(" + OPEN_INVOICE_SQL + " AND balance_cents > 0)"
@@ -29,7 +30,8 @@ def season_fees_closeout( repo: Repository, *, season_id: int, as_of: str) -> di
         " SUM(status = 'written-off') AS written_off_invoices,"
         " COALESCE(SUM(CASE WHEN status = 'written-off'"
         "              THEN total_cents ELSE 0 END), 0) AS written_off_cents"
-        " FROM invoices WHERE season_id = ?", (as_of, season_id)) or {}
+        " FROM invoices WHERE season_id = ?",
+        (closeout_day.isoformat(), season_id)) or {}
     unallocated = repo.store.scalar_int(
         UNALLOCATED_PAYMENTS +
         " AND (invoice_id IN (SELECT id FROM invoices WHERE season_id = ?)"
@@ -87,21 +89,21 @@ def season_fees_closeout( repo: Repository, *, season_id: int, as_of: str) -> di
         "pending_write_off_cents": int(
             ledger.get("pending_write_off_cents") or 0)}
     facts = season_facts(repo, season_id)
-    blockers: list[str] = []
+    closeout_blockers: list[str] = []
     if facts.open_balance_cents:
-        blockers.append(f"unsettled_fees_cents:{facts.open_balance_cents}")
+        closeout_blockers.append(f"unsettled_fees_cents:{facts.open_balance_cents}")
     if int(counts.get("draft_invoices") or 0):
-        blockers.append(f"draft_invoices:{counts['draft_invoices']}")
+        closeout_blockers.append(f"draft_invoices:{counts['draft_invoices']}")
     if unallocated:
-        blockers.append(f"unallocated_payments_cents:{unallocated}")
+        closeout_blockers.append(f"unallocated_payments_cents:{unallocated}")
     if reconciliation["pending_write_off_requests"]:
-        blockers.append(f"pending_write_off_cents:{reconciliation['pending_write_off_cents']}")
+        closeout_blockers.append(f"pending_write_off_cents:{reconciliation['pending_write_off_cents']}")
     for drift_key in ("invoice_drift_cents", "allocation_drift_cents",
                       "credit_drift_cents"):
         if reconciliation[drift_key]:
-            blockers.append(f"{drift_key}:{reconciliation[drift_key]}")
+            closeout_blockers.append(f"{drift_key}:{reconciliation[drift_key]}")
     totals = rollup["season_totals"]
-    return {"season_id": season_id, "as_of": as_of,
+    return {"season_id": season_id, "as_of": closeout_day.isoformat(),
             "season_totals": totals,
             "open_balance_cents": facts.open_balance_cents,
             "open_invoices": int(counts.get("open_invoices") or 0),
@@ -112,4 +114,4 @@ def season_fees_closeout( repo: Repository, *, season_id: int, as_of: str) -> di
             "written_off_cents": int(counts.get("written_off_cents") or 0),
             "unallocated_payments_cents": unallocated,
             "reconciliation": reconciliation,
-            "blockers": blockers, "fees_settled": not blockers}
+            "blockers": closeout_blockers, "fees_settled": not closeout_blockers}

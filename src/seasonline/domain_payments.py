@@ -78,7 +78,7 @@ def allocate_payment(
         targets = repo.store.query(
             "SELECT * FROM invoices" + target_filter.where_sql
             + " ORDER BY due_on, id", target_filter.bound)
-    created: list[Row] = []
+    created_allocations: list[Row] = []
     for invoice in targets:
         if remaining <= 0:
             break
@@ -87,7 +87,7 @@ def allocate_payment(
         balance = stored_balance_cents(invoice)
         if balance > 0:
             amount = min(remaining, balance)
-            created.append(repo.create(
+            created_allocations.append(repo.create(
                 "allocation",
                 {"payment_id": payment_id, "invoice_id": int(invoice["id"]),
                  "amount_cents": amount, "allocated_on": as_of},
@@ -100,9 +100,9 @@ def allocate_payment(
                      {"allocated_cents": total_allocated,
                       "unallocated_cents": remaining}, at=at)
     target_status = "allocated" if remaining == 0 else "part-allocated"
-    if created and payment["status"] != target_status:
+    if created_allocations and payment["status"] != target_status:
         repo.domain_transition("payment", payment_id, target_status, actor, at)
-    return created
+    return created_allocations
 
 
 @atomic("reverse_payment", reason=True, as_of=True)
@@ -162,8 +162,7 @@ def void_invoice(repo: Repository, invoice_id: int, *, actor: str, at: str, reas
 
 
 def apply_late_fees(
-    repo: Repository, *, as_of: str, actor: str, at: str
-) -> list[Row]:
+    repo: Repository, *, as_of: str, actor: str, at: str) -> list[Row]:
     """Add a late-fee line to overdue invoices under schedules that define one.
 
     Idempotent per invoice per as_of month: a second run in the same month
@@ -171,7 +170,7 @@ def apply_late_fees(
     """
     assessed_on = parse_date(as_of, field="as_of")
     month = assessed_on.strftime("%Y-%m")
-    created: list[Row] = []
+    created_late_fees: list[Row] = []
     with repo.store.transaction():
         overdue = repo.store.query(
             "SELECT i.id, i.balance_cents, s.late_fee_basis_points FROM invoices i"
@@ -198,8 +197,8 @@ def apply_late_fees(
             sync_invoice_status(repo, int(invoice["id"]),
                                  actor=actor, at=at,
                                  as_of=assessed_on.isoformat())
-            created.append(line)
-    return created
+            created_late_fees.append(line)
+    return created_late_fees
 
 
 def arrears(repo: Repository, *, as_of: str) -> list[Row]:

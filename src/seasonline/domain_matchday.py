@@ -36,18 +36,18 @@ def fixture_readiness( repo: Repository, fixture_id: int, *, as_of: str) -> dict
     fixture, matchday_division = repo.fixture_and_division(fixture_id)
     playing_ids = Repository.fixture_team_ids(fixture)
     team_ids = json_ids(playing_ids)
-    blockers: list[str] = []
+    readiness_blockers: list[str] = []
     if fixture["status"] not in ("scheduled", "confirmed"):
-        blockers.append(f"fixture is {fixture['status']}")
+        readiness_blockers.append(f"fixture is {fixture['status']}")
     if fixture["venue_id"] is None:
-        blockers.append("no venue assigned")
+        readiness_blockers.append("no venue assigned")
     referee = repo.store.query_one(
         "SELECT id FROM official_assignments WHERE fixture_id = ?"
         " AND assignment_role = 'referee' AND status = 'confirmed'",
         (fixture_id,),
     )
     if referee is None:
-        blockers.append("no confirmed referee")
+        readiness_blockers.append("no confirmed referee")
     teams = repo.get_many("team", playing_ids)
     counts = {
         int(row["team_id"]): int(row["approved"])
@@ -62,7 +62,7 @@ def fixture_readiness( repo: Repository, fixture_id: int, *, as_of: str) -> dict
         approved = counts.get(team_id, 0)
         if approved < minimum:
             name = teams[team_id]["name"] if team_id in teams else team_id
-            blockers.append(f"{name} has {approved} approved players,"
+            readiness_blockers.append(f"{name} has {approved} approved players,"
                 f" division minimum is {minimum}"
             )
     suspended = repo.store.query(
@@ -78,7 +78,7 @@ def fixture_readiness( repo: Repository, fixture_id: int, *, as_of: str) -> dict
          fixture["scheduled_on"], team_ids),
     )
     for row in suspended:
-        blockers.append(f"{row['full_name']} is suspended on {fixture['scheduled_on']}"
+        readiness_blockers.append(f"{row['full_name']} is suspended on {fixture['scheduled_on']}"
         )
     season_id = int(matchday_division["season_id"])
     scheduled_on = str(fixture["scheduled_on"])
@@ -126,9 +126,9 @@ def fixture_readiness( repo: Repository, fixture_id: int, *, as_of: str) -> dict
             "completed_checks": list(report.completed),
             "scored_blockers": [
                 {"name": name, "severity": severity, "weight": weight}
-                for name, severity, weight in report.blockers],
+                for name, severity, weight in report.readiness_blockers],
             "minutes_to_kickoff": report.minutes_to_kickoff,
-            "assessment_note": "hard blockers gate confirmation; the "
+            "assessment_note": "hard readiness_blockers gate confirmation; the "
                                "score also weighs clearances, kit and "
                                "communications"}
     sheets = {
@@ -151,7 +151,7 @@ def fixture_readiness( repo: Repository, fixture_id: int, *, as_of: str) -> dict
                                 if sheet["substitutes"] else 0),
                 "formation": sheet["formation"]})
     return {"fixture_id": fixture_id, "scheduled_on": scheduled_on,
-            "ready": not blockers, "blockers": blockers,
+            "ready": not readiness_blockers, "blockers": readiness_blockers,
             "team_sheets": team_sheets,
             "sheets_locked": sum(1 for row in team_sheets
                                  if row["sheet_status"] == "locked"),
@@ -179,8 +179,7 @@ def report_incident(
     repo: Repository, fixture_id: int | None = None, *, severity: str,
     description: str, reported_by: str, occurred_on: str, reported_at: str,
     actor: str, at: str, safeguarding: bool = False,
-    match_stopped: bool = False, venue_id: int | None = None,
-) -> dict[str, object]:
+    match_stopped: bool = False, venue_id: int | None = None) -> dict[str, object]:
     """Record a matchday incident and return it with its triage deadlines.
 
     The venue defaults to the fixture venue; naming a different venue for

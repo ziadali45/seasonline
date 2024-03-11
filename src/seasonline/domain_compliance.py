@@ -110,8 +110,7 @@ def clearance_on(repo: Repository, player_id: int, *, on: str) -> Row | None:
 
 
 def players_without_clearance(
-    repo: Repository, *, season_id: int, as_of: str
-) -> list[Row]:
+    repo: Repository, *, season_id: int, as_of: str) -> list[Row]:
     """Approved players in a season with no clearance covering ``as_of``."""
     covering_on = parse_date(as_of, field="as_of").isoformat()
     return repo.store.query("SELECT p.id AS player_id, p.full_name, t.name AS team"
@@ -129,8 +128,7 @@ def players_without_clearance(
 
 @atomic("revoke_clearance")
 def revoke_clearance(
-    repo: Repository, clearance_id: int, *, actor: str, at: str, reason: str
-) -> Row:
+    repo: Repository, clearance_id: int, *, actor: str, at: str, reason: str) -> Row:
     if not reason.strip():
         raise InputError("reason_required", "revoking needs a reason")
     clearance = repo.get("medical-clearance", clearance_id)

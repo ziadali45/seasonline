@@ -37,8 +37,7 @@ def is_youth_division(division: Row) -> bool:
 
 
 def eligibility_findings(
-    repo: Repository, *, player_id: int, team_id: int, on: date
-) -> list[dict[str, object]]:
+    repo: Repository, *, player_id: int, team_id: int, on: date) -> list[dict[str, object]]:
     """Every blocker for registering ``player_id`` with ``team_id`` on ``on``.
 
     Each finding carries a stable ``code`` (for scripts and batch audits)
@@ -102,8 +101,7 @@ def eligibility_findings(
 
 
 def eligibility_reasons(
-    repo: Repository, *, player_id: int, team_id: int, on: date
-) -> list[str]:
+    repo: Repository, *, player_id: int, team_id: int, on: date) -> list[str]:
     """All reasons a player cannot register for a team on ``on`` (empty = ok)."""
     return [str(finding["message"]) for finding in eligibility_findings(
         repo, player_id=player_id, team_id=team_id, on=on)]
@@ -167,8 +165,7 @@ def decide_registration(
 
 @atomic("release_player", reason=True)
 def release_player(
-    repo: Repository, registration_id: int, *, actor: str, at: str, reason: str
-) -> Row:
+    repo: Repository, registration_id: int, *, actor: str, at: str, reason: str) -> Row:
     row = repo.get("registration", registration_id)
     updated = repo.domain_transition("registration", registration_id, "released",
         actor, at, reason=reason)

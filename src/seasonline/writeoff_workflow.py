@@ -22,7 +22,7 @@ from seasonline.sql_shapes import (
     INVOICE_TEAM_LEFT_JOIN,
 )
 from seasonline.store import Row
-from seasonline.timeutil import parse_date
+from seasonline.timeutil import as_of_date, parse_date
 
 
 def _open_requests(repo: Repository, invoice_id: int) -> int:
@@ -125,10 +125,11 @@ def write_off_queue(repo: Repository, *, as_of: str,
     totals separate requested from approved-but-unapplied money so a
     stalled approval is visible instead of hiding inside one sum.
     """
-    parse_date(as_of, field="as_of")
+    queue_day = as_of_date(as_of)
     season_filter = " AND i.season_id = ?" if season_id is not None else ""
-    params: tuple[object, ...] = ((as_of, season_id)
-                                  if season_id is not None else (as_of,))
+    params: tuple[object, ...] = ((queue_day.isoformat(), season_id)
+                                  if season_id is not None
+                                  else (queue_day.isoformat(),))
     rows = repo.store.query(
         "SELECT w.id AS request_id, w.invoice_id, w.amount_cents,"
         " w.reason, w.requested_by, w.requested_on, w.status,"
@@ -150,7 +151,8 @@ def write_off_queue(repo: Repository, *, as_of: str,
     requested_count, requested_cents = queue_slice("requested")
     approved_count, approved_cents = queue_slice("approved")
     return {
-        "as_of": as_of, "season_id": season_id, "requests": rows,
+        "as_of": queue_day.isoformat(), "season_id": season_id,
+        "requests": rows,
         "pending_count": len(rows),
         "pending_cents": sum(int(row["amount_cents"]) for row in rows),
         "requested_count": requested_count,

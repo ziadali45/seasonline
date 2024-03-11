@@ -234,8 +234,7 @@ def register_pending(repo: Repository, player: dict[str, Any],
 
 
 def register_approved(
-    repo: Repository, player_id: int, team_id: int, **kwargs: Any
-) -> dict[str, Any]:
+    repo: Repository, player_id: int, team_id: int, **kwargs: Any) -> dict[str, Any]:
     registration = domain_eligibility.register_player(
         repo, player_id=player_id, team_id=team_id,
         registered_on=kwargs.pop("registered_on", "2026-08-15"),
@@ -262,8 +261,7 @@ def make_registered_player(repo: Repository, name: str,
 
 
 def league_setup(
-    repo: Repository, team_names: tuple[str, ...] = ("Alpha", "Beta")
-) -> dict[str, Any]:
+    repo: Repository, team_names: tuple[str, ...] = ("Alpha", "Beta")) -> dict[str, Any]:
     """League + season + division + named active teams + one venue."""
     league = make_league(repo)
     season = make_season(repo, int(league["id"]))

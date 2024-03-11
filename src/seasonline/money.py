@@ -11,7 +11,7 @@ import re
 from collections.abc import Mapping
 from decimal import Decimal, InvalidOperation
 
-from seasonline.errors import InputError
+from seasonline.errors import InputError, stripped_text
 
 CENTS_PER_DOLLAR = 100
 
@@ -22,13 +22,13 @@ def parse_cents(text: str, *, field: str = "amount") -> int:
     Accepts ``12``, ``12.3``, ``12.34``, ``-5.00``.  Refuses fractional cents
     (``12.345``), thousands separators, currency symbols and empty text.
     """
-    raw = text.strip()
-    if not raw:
+    cents_text = stripped_text(text)
+    if not cents_text:
         raise InputError("amount_blank", f"{field} must not be blank")
-    if not re.fullmatch(r"[+-]?\d+(\.\d+)?", raw):
+    if not re.fullmatch(r"[+-]?\d+(\.\d+)?", cents_text):
         raise InputError("amount_format", f"{field} {text!r} is not a plain decimal amount")
     try:
-        value = Decimal(raw)
+        value = Decimal(cents_text)
     except InvalidOperation:
         raise InputError("amount_format", f"{field} {text!r} is not a decimal amount") from None
     if not value.is_finite():

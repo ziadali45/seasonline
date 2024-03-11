@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from datetime import date, datetime, time
 
-from seasonline.errors import InputError
+from seasonline.errors import InputError, stripped_text
 
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _TIME_RE = re.compile(r"^\d{2}:\d{2}$")
@@ -19,21 +19,21 @@ _TIME_RE = re.compile(r"^\d{2}:\d{2}$")
 
 def parse_date(text: str, *, field: str = "date") -> date:
     """Parse a strict ``YYYY-MM-DD`` date or refuse with a typed error."""
-    raw = text.strip()
-    if not _DATE_RE.match(raw):
+    date_text = stripped_text(text)
+    if not _DATE_RE.match(date_text):
         raise InputError("date_format", f"{field} {text!r} must be YYYY-MM-DD")
     try:
-        return date.fromisoformat(raw)
+        return date.fromisoformat(date_text)
     except ValueError:
         raise InputError("date_invalid", f"{field} {text!r} is not a real calendar date") from None
 
 
 def parse_time(text: str, *, field: str = "time") -> time:
     """Parse a strict 24-hour ``HH:MM`` time or refuse."""
-    raw = text.strip()
-    if not _TIME_RE.match(raw):
+    time_text = stripped_text(text)
+    if not _TIME_RE.match(time_text):
         raise InputError("time_format", f"{field} {text!r} must be HH:MM (24-hour)")
-    hour, minute = int(raw[:2]), int(raw[3:])
+    hour, minute = int(time_text[:2]), int(time_text[3:])
     if hour > 23 or minute > 59:
         raise InputError("time_invalid", f"{field} {text!r} is not a real time of day")
     return time(hour, minute)
@@ -45,8 +45,8 @@ def parse_moment(text: str, *, field: str = "moment") -> datetime:
     Naive local moments only: an explicit offset is refused rather than
     silently converted, because deadlines are compared in league time.
     """
-    raw = text.strip()
-    core = raw[:-1] if raw.endswith(("Z", "z")) else raw
+    moment_text = stripped_text(text)
+    core = moment_text[:-1] if moment_text.endswith(("Z", "z")) else moment_text
     if len(core) != 19 or core[10] != "T":
         raise InputError("moment_format",
                          f"{field} {text!r} must be YYYY-MM-DDTHH:MM:SS")
@@ -56,6 +56,16 @@ def parse_moment(text: str, *, field: str = "moment") -> datetime:
         raise InputError("moment_invalid",
                          f"{field} {text!r} has no real seconds value")
     return datetime.combine(day, clock).replace(second=int(core[17:]))
+
+
+def as_of_date(as_of: str) -> date:
+    """Parse the explicit ``as_of`` day every report is read at.
+
+    One spelling for the field name in refusals, and callers keep
+    the parsed day so lexical comparisons use the normalized ISO
+    form rather than the operator's padded spelling.
+    """
+    return parse_date(as_of, field="as_of")
 
 
 def check_slot(scheduled_on: str, kickoff_at: str) -> None:

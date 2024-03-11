@@ -52,8 +52,7 @@ def audience_count(repo: Repository, communication: Row) -> int:
 
 @atomic("send_communication")
 def send_communication(
-    repo: Repository, communication_id: int, *, sent_on: str, actor: str, at: str
-) -> Row:
+    repo: Repository, communication_id: int, *, sent_on: str, actor: str, at: str) -> Row:
     parse_date(sent_on, field="sent_on")
     comm = repo.get("communication", communication_id)
     require_status(comm, ("draft", "scheduled"), "communication_not_sendable", "communication")

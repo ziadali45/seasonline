@@ -115,8 +115,7 @@ def bundle_tables(bundle: dict[str, Any]) -> dict[str, Any]:
 
 
 def import_bundle(
-    repo: Repository, bundle: dict[str, Any], *, actor: str, at: str
-) -> dict[str, Any]:
+    repo: Repository, bundle: dict[str, Any], *, actor: str, at: str) -> dict[str, Any]:
     tables = bundle_tables(bundle)
     imported: dict[str, int] = {}
     failures: list[dict[str, Any]] = []

@@ -182,3 +182,17 @@ def test_write_off_queue_through_cli(repo: Repository, setup: dict,
     bad_day_err = cli_fails(capsys, db, 2, "write-off", "queue",
                             "--as-of", "20-09-2026")
     assert "date_format" in bad_day_err
+
+
+def test_write_off_queue_normalizes_padded_as_of(
+        repo: Repository, setup: dict) -> None:
+    from seasonline.writeoff_workflow import write_off_queue
+    from tests.factories import write_off_request
+
+    padded_invoice = issued_invoice(repo, setup, 7000, "2026-09-01")
+    write_off_request(repo, padded_invoice, amount_cents=2000,
+                      requested_on="2026-09-10")
+    padded_queue = write_off_queue(repo, as_of=" 2026-09-20 ")
+    assert padded_queue["as_of"] == "2026-09-20"
+    assert padded_queue["max_age_days"] == 10
+    assert padded_queue["pending_cents"] == 2000

@@ -80,7 +80,7 @@ def _rest_blockers(repo: Repository, division: Row, team_ids: tuple[int, int],
         (json_ids(team_ids), json_ids(team_ids), exclude_fixture_id,
          exclude_fixture_id, (day - timedelta(days=span)).isoformat(),
          (day + timedelta(days=span)).isoformat()))
-    found: list[str] = []
+    rest_found: list[str] = []
     for side in dict.fromkeys(team_ids):
         candidate = TeamFixture(0, side, absolute_minutes(day, start),
                                 absolute_minutes(day, end))
@@ -93,15 +93,14 @@ def _rest_blockers(repo: Repository, division: Row, team_ids: tuple[int, int],
             occupancy = int(fixture_row["match_minutes"]) + int(fixture_row["turnaround_minutes"])
             existing.append(TeamFixture(int(fixture_row["id"]), side, other_start,
                                         other_start + occupancy))
-        found.extend(f"team {side}: {reason}" for reason in rest_blockers(
+        rest_found.extend(f"team {side}: {reason}" for reason in rest_blockers(
             candidate, existing, min_rest_hours=min_rest_hours,
             allow_double_header=allow_double_header))
-    return found
+    return rest_found
 
 
 def _team_blockers(repo: Repository, division_id: int,
-                   home_team_id: int, away_team_id: int,
-                   ) -> tuple[dict[int, Row], list[str]]:
+                   home_team_id: int, away_team_id: int) -> tuple[dict[int, Row], list[str]]:
     """Existence, division and status blockers for the two teams."""
     teams = repo.get_many("team", [home_team_id, away_team_id])
     team_issue_list: list[str] = []
@@ -316,7 +315,7 @@ def _official_move_blockers(repo: Repository, fixture: Row, scheduled_on: str,
         "   WHERE fixture_id = ? AND status IN ('offered','confirmed'))"
         " ORDER BY a.official_id, f.kickoff_at",
         (scheduled_on, int(fixture["id"]), int(fixture["id"])))
-    found: list[str] = []
+    move_found: list[str] = []
     per_official: dict[int, int] = {}
     for official_row in move_rows:
         official_id = int(official_row["official_id"])
@@ -325,13 +324,13 @@ def _official_move_blockers(repo: Repository, fixture: Row, scheduled_on: str,
             str(official_row["kickoff_at"]), int(official_row["match_minutes"]),
             int(official_row["turnaround_minutes"]))
         if overlaps(start, end, other_start, other_end):
-            found.append(f"official {official_id} already covers fixture "
+            move_found.append(f"official {official_id} already covers fixture "
                          f"{official_row['other_id']} then")
     for official_id, held in sorted(per_official.items()):
         if held >= 2:
-            found.append(f"official {official_id} already has {held} "
+            move_found.append(f"official {official_id} already has {held} "
                          "matches that day (cap 2)")
-    return found
+    return move_found
 
 
 def reschedule_plan(repo: Repository, fixture_id: int, *, scheduled_on: str,

@@ -71,8 +71,7 @@ def _refund_verdict(repo: Repository, amount_cents: int,
 @atomic("refund_party", reason=True)
 def refund_party(repo: Repository, *, amount_cents: int, refunded_on: str,
                  reason: str, actor: str, at: str,
-                 team_id: int | None = None,
-                 player_id: int | None = None) -> dict[str, object]:
+                 team_id: int | None = None, player_id: int | None = None) -> dict[str, object]:
     """Refund held money to one party, unwinding allocations newest-first."""
     parse_date(refunded_on, field="refunded_on")
     column, party_id, party, payments, verdict = _refund_verdict(
@@ -130,8 +129,7 @@ def refund_party(repo: Repository, *, amount_cents: int, refunded_on: str,
 
 
 def refund_preview(repo: Repository, *, amount_cents: int,
-                   team_id: int | None = None,
-                   player_id: int | None = None) -> dict[str, object]:
+                   team_id: int | None = None, player_id: int | None = None) -> dict[str, object]:
     """Preview a party refund's slices without unwinding anything."""
     column, party_id, party, _payments, verdict = _refund_verdict(
         repo, amount_cents, team_id, player_id)

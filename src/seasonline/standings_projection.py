@@ -179,8 +179,7 @@ def guaranteed_above(row: ProjectionRow, rival: ProjectionRow, rival_remaining: 
 
 
 def can_finish_above(row: ProjectionRow, rival: ProjectionRow, own_remaining: int,
-                     scoring: ProjectionScoring = DEFAULT_SCORING,
-                     ) -> bool:
+                     scoring: ProjectionScoring = DEFAULT_SCORING) -> bool:
     """True when winning out can still outscore the rival's banked points.
 
     The rival is assumed to lose out; level does not count, since a

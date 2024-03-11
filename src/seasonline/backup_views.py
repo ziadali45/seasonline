@@ -178,7 +178,7 @@ def restore_readiness(repo: Repository, path: Path) -> dict[str, Any]:
     """One readiness verdict for restoring a backup over the live store.
 
     Composes the inspection legs and the restore proof into named
-    blockers: a backup that fails a leg, or whose audit head is not
+    restore_blockers: a backup that fails a leg, or whose audit head is not
     in the live chain (divergent history), is not ready; a verified
     ancestor is ready with its rollback cost stated in rows lost and
     gained.  Library view for embedding; the admin ``restore`` verb
@@ -186,14 +186,14 @@ def restore_readiness(repo: Repository, path: Path) -> dict[str, Any]:
     """
     inspection = inspect_backup(path)
     proof = restore_proof(repo, path)
-    blockers: list[str] = []
+    restore_blockers: list[str] = []
     if not inspection["ok"]:
-        blockers.append("backup_legs_failed:" + ",".join(inspection["failed_legs"]))
+        restore_blockers.append("backup_legs_failed:" + ",".join(inspection["failed_legs"]))
     if not proof["backup_head_in_live_chain"]:
-        blockers.append("audit_head_not_in_live_chain")
+        restore_blockers.append("audit_head_not_in_live_chain")
     if not proof["live_audit_ok"]:
-        blockers.append("live_audit_chain_broken")
-    return {"path": str(path), "ready": not blockers, "blockers": blockers,
+        restore_blockers.append("live_audit_chain_broken")
+    return {"path": str(path), "ready": not restore_blockers, "blockers": restore_blockers,
             "backup_ok": inspection["ok"],
             "failed_legs": inspection["failed_legs"],
             "same_head": proof["same_head"],

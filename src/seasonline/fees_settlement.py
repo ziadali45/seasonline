@@ -21,7 +21,7 @@ from seasonline.fees_allocation import (
     invoice_components,
 )
 from seasonline.fees_planning import Instalment, instalment_plan
-from seasonline.timeutil import parse_date
+from seasonline.timeutil import as_of_date, parse_date
 from seasonline.verdicts import BlockerVerdict
 
 
@@ -58,7 +58,7 @@ def plan_settlement(items: Sequence[ArrearsItem], *, count: int,
                     first_due: str, cadence: str = "monthly",
                     as_of: str) -> SettlementVerdict:
     """Plan instalments clearing ``items``; blockers name unusable arrears."""
-    parse_date(as_of, field="as_of")
+    settlement_day = as_of_date(as_of)
     first = parse_date(first_due, field="first_due")
     ids = [item.invoice_id for item in items]
     require_input(len(set(ids)) == len(ids), "settlement_invoice",
@@ -73,7 +73,8 @@ def plan_settlement(items: Sequence[ArrearsItem], *, count: int,
     blockers = collect_blockers((
         (not items, "no_arrears"),
         (total == 0 and bool(items), "arrears_settled"),
-        (first.isoformat() < as_of, f"first_due_before_as_of:{first_due}<{as_of}"),))
+        (first < settlement_day,
+         f"first_due_before_as_of:{first_due}<{settlement_day.isoformat()}"),))
     if blockers:
         return SettlementVerdict(total, (), (), tuple(blockers))
     instalments = instalment_plan(total, count, first, cadence=cadence)
