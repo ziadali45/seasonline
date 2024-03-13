@@ -39,6 +39,7 @@ def document_status_on(expires_on: str | None, *, as_of: str,
     return "valid"
 
 
+@atomic("refresh_documents", as_of=True)
 def refresh_documents(
     repo: Repository, *, as_of: str, actor: str, at: str,
     warn_days: int = DEFAULT_WARN_DAYS, ) -> dict[str, int]:
@@ -47,22 +48,21 @@ def refresh_documents(
     if warn_days < 0:
         raise InputError("warn_days", "warning window must not be negative")
     counts = {"expiring": 0, "expired": 0, "valid": 0, "unchanged": 0}
-    with repo.store.transaction():
-        documents = repo.store.query(
-            "SELECT id, status, expires_on FROM documents"
-            " WHERE status != 'superseded' AND expires_on IS NOT NULL"
-            " ORDER BY id"
+    documents = repo.store.query(
+        "SELECT id, status, expires_on FROM documents"
+        " WHERE status != 'superseded' AND expires_on IS NOT NULL"
+        " ORDER BY id"
+    )
+    for document in documents:
+        target = document_status_on(
+            str(document["expires_on"]), as_of=sweep_on, warn_days=warn_days
         )
-        for document in documents:
-            target = document_status_on(
-                str(document["expires_on"]), as_of=sweep_on, warn_days=warn_days
-            )
-            if target == document["status"]:
-                counts["unchanged"] += 1
-            if target != document["status"]:
-                repo.domain_transition("document", int(document["id"]), target, actor, at,
-                    reason=f"expiry sweep {sweep_on}")
-                counts[target] += 1
+        if target == document["status"]:
+            counts["unchanged"] += 1
+        if target != document["status"]:
+            repo.domain_transition("document", int(document["id"]), target, actor, at,
+                reason=f"expiry sweep {sweep_on}")
+            counts[target] += 1
     return counts
 
 

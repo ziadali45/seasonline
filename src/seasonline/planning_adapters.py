@@ -27,7 +27,7 @@ from seasonline.sql_shapes import (
     ClauseBuilder,
     assignment_fixture_join,
 )
-from seasonline.timeutil import parse_date, parse_time
+from seasonline.timeutil import as_of_date, parse_date, parse_time
 
 _ENGINE_ROLE = {"referee": "referee", "assistant": "assistant",
                 "assistant-1": "assistant", "assistant-2": "assistant",
@@ -178,11 +178,10 @@ def arrears_ageing_report(repo: Repository, *, as_of: str,
     netting against other teams.  Team/season filters are checked for
     existence so a typo is a refusal, not an empty report.
     """
-    assessed = parse_date(as_of, field="as_of")
+    ageing_assessed_on = as_of_date(as_of)
     ageing_filter = ClauseBuilder(
         "status IN ('issued', 'part-paid', 'overdue')", "balance_cents > 0")
-    if team_id is not None:
-        repo.get("team", team_id)
+    repo.require_optional("team", team_id)
     ageing_filter.add_if(team_id is not None, "team_id = ?", team_id)
     if season_id is not None:
         _arrears_season = repo.get("season", season_id)
@@ -192,7 +191,7 @@ def arrears_ageing_report(repo: Repository, *, as_of: str,
         + ageing_filter.where_sql + " ORDER BY due_on, id", ageing_filter.bound)
     ageing = arrears_ageing(
         [(str(row["id"]), parse_date(str(row["due_on"]), field="due_on"),
-          int(row["balance_cents"])) for row in arrears_rows], as_of=assessed)
+          int(row["balance_cents"])) for row in arrears_rows], as_of=ageing_assessed_on)
     amounts = (ageing.current_cents, ageing.days_1_30_cents,
                ageing.days_31_60_cents, ageing.days_61_90_cents,
                ageing.over_90_cents)
@@ -218,7 +217,7 @@ def expiry_report(repo: Repository, *, as_of: str,
     merged by band -- a document and a clearance sharing an id stay
     distinct items.
     """
-    assessed = parse_date(as_of, field="as_of")
+    expiry_assessed_on = as_of_date(as_of)
     sources = (
         ("document", "SELECT id, expires_on FROM documents"
                      " WHERE status IN ('valid', 'expiring')"
@@ -235,7 +234,7 @@ def expiry_report(repo: Repository, *, as_of: str,
             details[(kind, int(row["id"]))] = str(row["expires_on"])
             expiry_items.append(ExpiryItem(int(row["id"]), kind, parse_date(
                 str(row["expires_on"]), field="expires_on")))
-        for bucket in expiry_forecast(tuple(expiry_items), assessed,
+        for bucket in expiry_forecast(tuple(expiry_items), expiry_assessed_on,
                                       horizons):
             entry = merged.get(bucket.label)
             if entry is None:
@@ -249,7 +248,7 @@ def expiry_report(repo: Repository, *, as_of: str,
                     "expires_on": expires_on,
                     "days_until": (parse_date(expires_on,
                                               field="expires_on")
-                                   - assessed).days})
+                                   - expiry_assessed_on).days})
     buckets: list[dict[str, object]] = []
     for label in expiry_sequence:
         horizon_days, bucket_items = merged[label]

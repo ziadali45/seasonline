@@ -309,3 +309,22 @@ def test_fixture_conflicts_factory_defaults_mirror_make_fixture(
     # A week later on the same pitch the proposal is clear again.
     assert fixture_conflicts(repo, setup, alpha, beta,
                              scheduled_on="2026-09-12") == []
+
+
+def test_round_robin_refuses_unknown_division_atomically(
+        repo: Repository, setup4: dict) -> None:
+    from seasonline.domain_calendar import generate_round_robin
+    from tests.factories import ACTOR, AT, refused
+
+    before_fixtures = repo.count("fixture")
+    with refused("not_found"):
+        generate_round_robin(
+            repo, division_id=4242, first_round_on="2026-09-05",
+            kickoff_at="15:00", actor=ACTOR, at=AT)
+    assert repo.count("fixture") == before_fixtures
+    with refused("round_gap", InputError):
+        generate_round_robin(
+            repo, division_id=int(setup4["division"]["id"]),
+            first_round_on="2026-09-05", kickoff_at="15:00",
+            actor=ACTOR, at=AT, round_gap_days=0)
+    assert repo.count("fixture") == before_fixtures

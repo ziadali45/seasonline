@@ -114,6 +114,16 @@ class Repository:
         require_status(fixture, allowed, code, "fixture")
         return fixture
 
+    def require_optional(self, entity_name: str, row_id: int | None) -> None:
+        """Refuse when an optional reference names a missing row.
+
+        ``None`` means the caller cleared the reference, which is
+        always allowed; a supplied id must exist, so a typo cannot
+        silently detach a row from its team or venue.
+        """
+        if row_id is not None:
+            self.get(entity_name, row_id)
+
     def find(self, entity_name: str, row_id: int) -> Row | None:
         table = lookup(entity_name).table
         return self.store.query_one(f'SELECT * FROM "{table}" WHERE id = ?', (row_id,))
@@ -231,7 +241,8 @@ class Repository:
         spelled once so the guard cannot be forgotten or reordered.
         """
         self.row_in_status(entity_name, row_id, allowed, code)
-        return self.domain_transition(entity_name, row_id, to_status,actor, at, reason=reason)
+        return self.domain_transition(
+            entity_name, row_id, to_status, actor, at, reason=reason)
 
     def transition(
         self, entity_name: str, row_id: int, to_status: str, *, actor: str, at: str,

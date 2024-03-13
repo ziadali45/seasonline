@@ -190,12 +190,12 @@ def fixture_conflicts(
     The slot itself is validated here (real date, real kickoff), so
     schedule and reschedule inherit the refusal without repeating it.
     """
-    division = repo.get("division", division_id)
+    conflict_division = repo.get("division", division_id)
     day = parse_date(scheduled_on, field="scheduled_on")
-    start, end = occupancy_window(kickoff_at, int(division["match_minutes"]),
-                                  int(division["turnaround_minutes"]))
+    start, end = occupancy_window(kickoff_at, int(conflict_division["match_minutes"]),
+                                  int(conflict_division["turnaround_minutes"]))
     conflicts: list[str] = []
-    gate = phase_gate_blocker(repo, int(division["season_id"]),
+    gate = phase_gate_blocker(repo, int(conflict_division["season_id"]),
                               life.SCHEDULING_PHASES)
     if gate is not None:
         conflicts.append(gate)
@@ -213,10 +213,10 @@ def fixture_conflicts(
         start=start, end=end, exclude_fixture_id=exclude_fixture_id))
     if min_rest_hours or not allow_double_header:
         conflicts.extend(_rest_blockers(
-            repo, division, (home_team_id, away_team_id), day, start, end,
+            repo, conflict_division, (home_team_id, away_team_id), day, start, end,
             exclude_fixture_id, min_rest_hours, allow_double_header))
     conflicts.extend(_rest_day_blockers(
-        repo, division=division, teams=teams, home_team_id=home_team_id,
+        repo, division=conflict_division, teams=teams, home_team_id=home_team_id,
         away_team_id=away_team_id, scheduled_on=scheduled_on, day=day,
         exclude_fixture_id=exclude_fixture_id))
     return conflicts

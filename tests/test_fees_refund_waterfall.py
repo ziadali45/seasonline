@@ -61,26 +61,26 @@ def test_refund_waterfall_property_slices_sum_to_amount() -> None:
 def test_domain_refund_unwinds_unallocated_then_allocated(repo, setup) -> None:
     from tests.factories import issued_invoice, party_refund, team_payment
 
-    invoice = issued_invoice(repo, setup, 4000, "2026-09-01")
-    team_payment(repo, setup, 5500, invoice_id=int(invoice["id"]))
+    unwind_invoice = issued_invoice(repo, setup, 4000, "2026-09-01")
+    team_payment(repo, setup, 5500, invoice_id=int(unwind_invoice["id"]))
     outcome = party_refund(repo, setup, 2500)
     assert [(s["kind"], s["amount_cents"]) for s in outcome["slices"]] == [
         ("unallocated", 1500), ("allocated", 1000)]
     assert outcome["refund_payment"]["status"] == "refunded"
-    refunded_invoice = repo.get("invoice", int(invoice["id"]))
+    refunded_invoice = repo.get("invoice", int(unwind_invoice["id"]))
     assert (refunded_invoice["paid_cents"], refunded_invoice["balance_cents"]) == (3000, 1000)
 
 
 def test_domain_refund_over_available_refused(repo, setup) -> None:
     from tests.factories import issued_invoice, party_refund, refused, team_payment
 
-    invoice = issued_invoice(repo, setup, 4000, "2026-09-01")
-    team_payment(repo, setup, 4000, invoice_id=int(invoice["id"]))
+    capped_invoice = issued_invoice(repo, setup, 4000, "2026-09-01")
+    team_payment(repo, setup, 4000, invoice_id=int(capped_invoice["id"]))
     with refused("refund_blocked", message="refund_exceeds_available:4001>4000"):
         party_refund(repo, setup, 4001)
     full = party_refund(repo, setup, 4000)
     assert full["slices"][0]["remaining_cents"] == 0
-    fully_refunded_invoice = repo.get("invoice", int(invoice["id"]))
+    fully_refunded_invoice = repo.get("invoice", int(capped_invoice["id"]))
     assert (fully_refunded_invoice["paid_cents"],
             fully_refunded_invoice["balance_cents"]) == (0, 4000)
 
@@ -89,14 +89,14 @@ def test_refund_preview_does_not_unwind(repo, setup) -> None:
     from seasonline.refund_party import refund_preview
     from tests.factories import issued_invoice, team_payment
 
-    invoice = issued_invoice(repo, setup, 4000, "2026-09-01")
-    team_payment(repo, setup, 5500, invoice_id=int(invoice["id"]))
+    previewed_invoice = issued_invoice(repo, setup, 4000, "2026-09-01")
+    team_payment(repo, setup, 5500, invoice_id=int(previewed_invoice["id"]))
     preview = refund_preview(repo, amount_cents=2500,
                              team_id=int(setup["teams"][0]["id"]))
     assert preview["ok"] is True
     assert [(s["kind"], s["amount_cents"]) for s in preview["slices"]] == [
         ("unallocated", 1500), ("allocated", 1000)]
-    preview_invoice = repo.get("invoice", int(invoice["id"]))
+    preview_invoice = repo.get("invoice", int(previewed_invoice["id"]))
     assert (preview_invoice["paid_cents"], preview_invoice["balance_cents"]) == (4000, 0)
     over = refund_preview(repo, amount_cents=5501,
                           team_id=int(setup["teams"][0]["id"]))
@@ -108,33 +108,33 @@ def test_party_refund_preview_and_write_through_cli(
         repo, setup, db_path, capsys) -> None:
     from tests.factories import cli_fails, cli_json, issued_invoice, team_payment
 
-    invoice = issued_invoice(repo, setup, 4000, "2026-09-01")
-    team_payment(repo, setup, 5500, invoice_id=int(invoice["id"]))
-    db = str(db_path)
+    cli_refund_invoice = issued_invoice(repo, setup, 4000, "2026-09-01")
+    team_payment(repo, setup, 5500, invoice_id=int(cli_refund_invoice["id"]))
+    refund_db = str(db_path)
     team_id = str(setup["teams"][0]["id"])
-    preview = cli_json(capsys, db, "party", "refund", "--amount", "25.00",
+    preview = cli_json(capsys, refund_db, "party", "refund", "--amount", "25.00",
                        "--team-id", team_id, "--preview")
     assert preview["ok"] is True
     assert [(slice_row["kind"], slice_row["amount_cents"])
             for slice_row in preview["slices"]] == [
                 ("unallocated", 1500), ("allocated", 1000)]
-    assert repo.get("invoice", int(invoice["id"]))["paid_cents"] == 4000
+    assert repo.get("invoice", int(cli_refund_invoice["id"]))["paid_cents"] == 4000
     missing_fields_err = cli_fails(
-        capsys, db, 2, "party", "refund", "--amount", "25.00",
+        capsys, refund_db, 2, "party", "refund", "--amount", "25.00",
         "--team-id", team_id)
     assert "refund_fields" in missing_fields_err
     refund_args = ("party", "refund", "--amount", "25.00", "--team-id", team_id,
                    "--refunded-on", "2026-09-20", "--reason", "overpaid")
-    operator_err = cli_fails(capsys, db, 1, *refund_args, role="operator")
+    operator_err = cli_fails(capsys, refund_db, 1, *refund_args, role="operator")
     assert "role_forbidden" in operator_err
-    outcome = cli_json(capsys, db, *refund_args)
+    outcome = cli_json(capsys, refund_db, *refund_args)
     assert outcome["party"] == "Alpha"
     assert outcome["refund_cents"] == 2500
     assert outcome["refund_payment"]["status"] == "refunded"
-    settled_invoice = repo.get("invoice", int(invoice["id"]))
+    settled_invoice = repo.get("invoice", int(cli_refund_invoice["id"]))
     assert (settled_invoice["paid_cents"],
             settled_invoice["balance_cents"]) == (3000, 1000)
-    over_preview = cli_json(capsys, db, "party", "refund", "--amount", "99.00",
+    over_preview = cli_json(capsys, refund_db, "party", "refund", "--amount", "99.00",
                             "--team-id", team_id, "--preview")
     assert over_preview["ok"] is False
     assert over_preview["available_cents"] == 3000

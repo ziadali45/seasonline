@@ -157,8 +157,9 @@ def decide_registration(
         updated = repo.domain_transition("registration", registration_id, "approved", actor, at)
     if not approve:
         require_reason(reason)
-        updated = repo.domain_transition("registration", registration_id, "rejected",
-            actor, at, reason=reason)
+        updated = repo.domain_transition(
+            "registration", registration_id, "rejected", actor, at,
+            reason=reason)
     _refresh_team_counts(repo, int(row["team_id"]), at=at)
     return updated
 
@@ -167,8 +168,9 @@ def decide_registration(
 def release_player(
     repo: Repository, registration_id: int, *, actor: str, at: str, reason: str) -> Row:
     row = repo.get("registration", registration_id)
-    updated = repo.domain_transition("registration", registration_id, "released",
-        actor, at, reason=reason)
+    updated = repo.domain_transition(
+        "registration", registration_id, "released", actor, at,
+        reason=reason)
     _refresh_team_counts(repo, int(row["team_id"]), at=at)
     return updated
 

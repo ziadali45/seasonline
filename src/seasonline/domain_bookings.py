@@ -134,7 +134,8 @@ def cancel_booking(repo: Repository, booking_id: int, *, actor: str, at: str, re
     booking = repo.get("venue-booking", booking_id)
     require_status(booking, ("requested", "confirmed"),
                    "booking_not_cancellable", "booking")
-    return repo.domain_transition("venue-booking", booking_id, "cancelled",actor, at, reason=reason)
+    return repo.domain_transition(
+        "venue-booking", booking_id, "cancelled", actor, at, reason=reason)
 
 
 def venue_availability(repo: Repository, venue_id: int, *, on: str,

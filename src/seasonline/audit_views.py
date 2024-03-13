@@ -162,20 +162,20 @@ def actor_activity(repo: Repository, actor_name: str) -> dict[str, Any]:
     """
     refuse_input_if(not actor_name.strip(), "audit_actor_blank",
                     "actor name must not be blank")
-    totals = repo.store.query_one(
+    activity_totals = repo.store.query_one(
         "SELECT COUNT(*) AS actor_rows, MIN(id) AS first_id, MAX(id) AS last_id,"
         " MIN(at) AS first_at, MAX(at) AS last_at FROM audit_log WHERE actor = ?",
         (actor_name,)) or {}
     whole_log = repo.store.scalar_int("SELECT COUNT(*) FROM audit_log")
-    actor_rows = int(totals.get("actor_rows") or 0)
+    actor_rows = int(activity_totals.get("actor_rows") or 0)
     by_entity = _activity_counts(repo, actor_name, "entity")
     return {"actor": actor_name, "rows": actor_rows,
             "whole_log_rows": whole_log,
             "share_basis_points": (actor_rows * 10000 // whole_log
                                    if whole_log else 0),
-            "first_audit_id": totals.get("first_id"),
-            "last_audit_id": totals.get("last_id"),
-            "first_at": totals.get("first_at"), "last_at": totals.get("last_at"),
+            "first_audit_id": activity_totals.get("first_id"),
+            "last_audit_id": activity_totals.get("last_id"),
+            "first_at": activity_totals.get("first_at"), "last_at": activity_totals.get("last_at"),
             "by_action": _activity_counts(repo, actor_name, "action"),
             "by_entity": by_entity,
             "entities_touched": len(by_entity),

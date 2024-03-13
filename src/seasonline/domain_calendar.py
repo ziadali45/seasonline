@@ -20,11 +20,12 @@ from seasonline.fixture_planning import (
     pairing_counts,
     round_robin_rounds,
 )
-from seasonline.repository import Repository
+from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 from seasonline.timeutil import minutes_of, parse_date, parse_time, time_of
 
 
+@atomic("generate_round_robin")
 def generate_round_robin(
     repo: Repository, *, division_id: int, first_round_on: str, kickoff_at: str,
     actor: str, at: str, double: bool = False, venue_id: int | None = None,
@@ -43,23 +44,23 @@ def generate_round_robin(
     if round_gap_days < 1:
         raise InputError("round_gap", "round gap must be at least one day")
     first = parse_date(first_round_on, field="first_round_on")
+    repo.get("division", division_id)
     teams = _active_teams(repo, division_id)
     planned = (_mirrored_rows(teams, first, kickoff_at, round_gap_days)
                if mirror_venues else
                _plain_rows(teams, first, kickoff_at, round_gap_days,
                            double=double, venue_id=venue_id))
     created_fixtures: list[Row] = []
-    with repo.store.transaction():
-        for row in planned:
-            created_fixtures.append(schedule_fixture(
-                repo, division_id=division_id,
-                home_team_id=row.home_team_id, away_team_id=row.away_team_id,
-                round_number=row.round_number,
-                scheduled_on=row.scheduled_on.isoformat(),
-                kickoff_at=kickoff_at, actor=actor, at=at,
-                venue_id=row.venue_id, pitch=row.pitch,
-                min_rest_hours=min_rest_hours,
-                allow_double_header=allow_double_header))
+    for row in planned:
+        created_fixtures.append(schedule_fixture(
+            repo, division_id=division_id,
+            home_team_id=row.home_team_id, away_team_id=row.away_team_id,
+            round_number=row.round_number,
+            scheduled_on=row.scheduled_on.isoformat(),
+            kickoff_at=kickoff_at, actor=actor, at=at,
+            venue_id=row.venue_id, pitch=row.pitch,
+            min_rest_hours=min_rest_hours,
+            allow_double_header=allow_double_header))
     return created_fixtures
 
 
@@ -113,10 +114,11 @@ def calendar_plan(repo: Repository, *, division_id: int, first_round_on: str,
     blacked-out return leg is visible before generation is attempted.
     """
     first = parse_date(first_round_on, field="first_round_on")
+    repo.get("division", division_id)
     teams = _active_teams(repo, division_id)
     rows = _mirrored_rows(teams, first, kickoff_at, round_gap_days)
-    division = repo.get("division", division_id)
-    window = int(division["match_minutes"]) + int(division["turnaround_minutes"])
+    planned_division = repo.get("division", division_id)
+    window = int(planned_division["match_minutes"]) + int(planned_division["turnaround_minutes"])
     kickoff = minutes_of(parse_time(kickoff_at))
     row_conflicts = [
         domain_bookings.booking_conflicts(
