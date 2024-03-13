@@ -107,6 +107,11 @@ def derived(name: str, kind: str = "int", *, default: object = None) -> Field:
     return Field(name=name, kind=kind, derived=True, default=default)
 
 
+# Season-scoped named entities (division, fee schedule, award) all
+# open with the same two fields; one spelling keeps their identity
+# shape identical when a fourth joins them.
+SEASON_NAME = (ref("season_id", "season", required=True), req("name"))
+
 _REGISTRY: dict[str, Entity] = {}
 
 

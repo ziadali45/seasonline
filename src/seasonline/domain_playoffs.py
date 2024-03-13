@@ -169,11 +169,11 @@ def seed_bracket(
     Bye slots are decided on the spot and their winners advanced, so
     the returned rows include them with status ``bye``.
     """
-    bracket, division = bracket_and_division(repo, bracket_id)
-    require_status(bracket, ("draft",), "bracket_not_draft", "bracket")
+    seeded_bracket, division = bracket_and_division(repo, bracket_id)
+    require_status(seeded_bracket, ("draft",), "bracket_not_draft", "bracket")
     require_phase(repo, int(division["season_id"]), life.PLAYING_PHASES)
-    table = standings(repo, int(bracket["division_id"]), as_of=as_of)
-    entrants = int(bracket["seeds"])
+    table = standings(repo, int(seeded_bracket["division_id"]), as_of=as_of)
+    entrants = int(seeded_bracket["seeds"])
     if len(table) < entrants:
         raise RefusalError("bracket_teams",
             f"division has {len(table)} teams, bracket needs {entrants}")

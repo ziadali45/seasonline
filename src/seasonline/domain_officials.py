@@ -119,12 +119,12 @@ def _official_facts(official: Row, held: dict[int, int]) -> OfficialFacts:
 def assignment_conflicts(
     repo: Repository, *, fixture_id: int, official_id: int, assignment_role: str,
     max_matches_per_day: int = 2) -> list[str]:
-    """Grade, affiliation, daily-cap, role-taken and overlap conflicts."""
+    """Grade, affiliation, daily-cap, role-taken and overlap assignment_blockers."""
     assignment_fixture, assignment_division = repo.fixture_and_division(fixture_id)
     official = repo.get("official", official_id)
-    conflicts: list[str] = []
+    assignment_blockers: list[str] = []
     if assignment_fixture["status"] in ("played", "forfeited", "cancelled", "abandoned"):
-        conflicts.append(f"fixture is {assignment_fixture['status']}")
+        assignment_blockers.append(f"fixture is {assignment_fixture['status']}")
     held, overlapping = _day_load(repo, assignment_fixture, assignment_division, official_id)
     facts = _official_facts(official, held)
     for blocker in official_blockers(
@@ -133,17 +133,17 @@ def assignment_conflicts(
             home_team_id=int(assignment_fixture["home_team_id"]),
             away_team_id=int(assignment_fixture["away_team_id"]),
             max_matches_per_day=max_matches_per_day):
-        conflicts.append(_blocker_message(blocker, assignment_role))
+        assignment_blockers.append(_blocker_message(blocker, assignment_role))
     taken = repo.store.query_one(
         "SELECT id FROM official_assignments WHERE fixture_id = ?"
         " AND assignment_role = ? AND status IN ('offered','confirmed','completed')",
         (fixture_id, assignment_role),
     )
     if taken is not None:
-        conflicts.append(f"{assignment_role} already assigned on this fixture")
+        assignment_blockers.append(f"{assignment_role} already assigned on this fixture")
     for other_id in overlapping.get(official_id, []):
-        conflicts.append(f"official already covers fixture {other_id} then")
-    return conflicts
+        assignment_blockers.append(f"official already covers fixture {other_id} then")
+    return assignment_blockers
 
 
 @atomic("assign_official")
@@ -290,7 +290,7 @@ def officials_plan(repo: Repository, *, fixture_id: int,
     held, overlapping = _day_load(repo, officials_fixture, officials_division)
     clashing = set(overlapping)
     here = repo.store.query(
-        "SELECT official_id, assignment_role FROM official_assignments"
+        "SELECT planned_official_id, assignment_role FROM official_assignments"
         " WHERE fixture_id = ?"
         " AND status IN ('offered','confirmed','completed')", (fixture_id,))
     filled = {str(row["assignment_role"]) for row in here}
@@ -300,7 +300,7 @@ def officials_plan(repo: Repository, *, fixture_id: int,
         needed = required_official_level(int(officials_division["tier"]), role)
         candidates: list[dict[str, Any]] = []
         for official in panel:
-            official_id = int(official["id"])
+            planned_official_id = int(official["id"])
             facts = _official_facts(official, held)
             blockers = official_blockers(
                 facts, division_tier=int(officials_division["tier"]),
@@ -308,10 +308,10 @@ def officials_plan(repo: Repository, *, fixture_id: int,
                 home_team_id=int(officials_fixture["home_team_id"]),
                 away_team_id=int(officials_fixture["away_team_id"]),
                 max_matches_per_day=max_matches_per_day)
-            if not blockers and official_id not in clashing \
-                    and official_id not in assigned_here:
+            if not blockers and planned_official_id not in clashing \
+                    and planned_official_id not in assigned_here:
                 candidates.append({
-                    "official_id": official_id, "name": official["full_name"],
+                    "official_id": planned_official_id, "name": official["full_name"],
                     "level": facts.qualification_level,
                     "held_that_day": facts.assignments_that_day})
         candidates.sort(key=lambda row: (int(row["held_that_day"]),

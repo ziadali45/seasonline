@@ -116,16 +116,16 @@ def _dates(season: Row) -> life.SeasonDates:
 def season_phase(repo: Repository, season_id: int, *, as_of: str) -> dict[str, object]:
     """Current phase, reachable targets and each target's blockers."""
     season, phase = _season_and_phase(repo, season_id)
-    facts = season_facts(repo, season_id)
+    phase_facts = season_facts(repo, season_id)
     targets = {
-        target: list(life.blockers_for(target, facts, _dates(season),
+        target: list(life.blockers_for(target, phase_facts, _dates(season),
                                        parse_date(as_of, field="as_of")))
         for target in life.allowed_targets(phase)
     }
     return {"season_id": season_id, "season": season["name"], "phase": phase,
             "status": season["status"], "as_of": as_of,
             "next_phase": life.next_phase(phase), "targets": targets,
-            "facts": asdict(facts)}
+            "facts": asdict(phase_facts)}
 
 
 def _move(repo: Repository, season_id: int, target: str, *, as_of: str,

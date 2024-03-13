@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from seasonline.specs import F, choice, declare, derived, ref, req
+from seasonline.specs import SEASON_NAME, F, choice, declare, derived, ref, req
 
 declare("fee-schedule", (
-        ref("season_id", "season", required=True), req("name"),
+        *SEASON_NAME,
         choice("applies_to", ("team", "player", "official"), default="team"),
         req("amount_cents", "cents", minimum=0),
         F("due_days", "int", default=30, minimum=0, maximum=365),

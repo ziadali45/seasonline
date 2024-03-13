@@ -400,15 +400,15 @@ def retry_bundle(bundle: dict[str, Any],
     entity or an index the bundle does not carry refuses typed --
     silently dropping it would lose a row the import already failed.
     """
-    carried_tables = portability.bundle_tables(bundle)
+    retry_tables = portability.bundle_tables(bundle)
     wanted: dict[str, list[int]] = {}
     for entry in retry:
         entity_name = entry.get("entity")
         index = entry.get("index")
-        refuse_input_if(entity_name not in carried_tables,
+        refuse_input_if(entity_name not in retry_tables,
                         "retry_entity_unknown",
                         f"retry entity {entity_name!r} not in bundle")
-        rows_for_entity = carried_tables[str(entity_name)]
+        rows_for_entity = retry_tables[str(entity_name)]
         if (not isinstance(index, int) or isinstance(index, bool)
                 or not isinstance(rows_for_entity, list)
                 or not 0 <= index < len(rows_for_entity)):
@@ -417,7 +417,7 @@ def retry_bundle(bundle: dict[str, Any],
         wanted.setdefault(str(entity_name), []).append(index)
     tables: dict[str, list[Any]] = {}
     for spec in dependency_order():
-        source_rows = carried_tables.get(spec.name) or []
+        source_rows = retry_tables.get(spec.name) or []
         tables[spec.name] = [source_rows[i] for i in sorted(wanted.get(spec.name, []))]
     header = portability.bundle_header(bundle)
     extracted = {"format": header["format"],

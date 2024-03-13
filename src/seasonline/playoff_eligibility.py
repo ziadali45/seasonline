@@ -51,7 +51,7 @@ def _verdict(row: dict[str, object], lock_on: str) -> tuple[str, str]:
 def bracket_eligibility(repo: Repository, bracket_id: int, *,lock_on: str) -> dict[str, object]:
     """Per-team playoff eligibility at the roster lock date."""
     lock_date = parse_date(lock_on, field="lock_on").isoformat()
-    bracket, division = bracket_and_division(repo, bracket_id)
+    eligibility_bracket, division = bracket_and_division(repo, bracket_id)
     team_ids = _bracket_team_ids(repo, bracket_id, int(division["id"]))
     teams = repo.get_many("team", team_ids)
     registrations = repo.store.query(
@@ -91,7 +91,7 @@ def bracket_eligibility(repo: Repository, bracket_id: int, *,lock_on: str) -> di
     below_min = [view["team"] for view in team_views
                  if not view["meets_roster_min"]]
     return {"bracket_id": bracket_id, "lock_on": lock_date,
-            "bracket_status": bracket["status"], "teams": team_views,
+            "bracket_status": eligibility_bracket["status"], "teams": team_views,
             "teams_below_roster_min": below_min,
             "total_eligible": eligible_total,
             "total_locked_out": locked_out_total}

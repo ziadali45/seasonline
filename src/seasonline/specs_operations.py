@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from seasonline.specs import F, choice, declare, derived, ref, req
+from seasonline.specs import SEASON_NAME, F, choice, declare, derived, ref, req
 
 declare("venue-booking", (
         ref("venue_id", "venue", required=True), ref("fixture_id", "fixture"),
@@ -34,7 +34,7 @@ declare("document", (
 )
 
 declare("award", (
-        ref("season_id", "season", required=True), req("name"),
+        *SEASON_NAME,
         choice("category", ("player", "team", "official", "volunteer"), default="player"),
         ref("player_id", "player"), ref("team_id", "team"), F("awarded_on", "date"), F("citation"),
     ),

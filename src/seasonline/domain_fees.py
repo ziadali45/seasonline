@@ -92,9 +92,9 @@ def add_invoice_line(
     repo: Repository, invoice_id: int, *, description: str, quantity: int,
     unit_cents: int, actor: str, at: str, ) -> Row:
     require_positive(quantity, "line_quantity", "quantity must be positive")
-    invoice = repo.get("invoice", invoice_id)
+    line_invoice = repo.get("invoice", invoice_id)
     require_status(
-        invoice, ("draft", "issued", "part-paid", "overdue"),
+        line_invoice, ("draft", "issued", "part-paid", "overdue"),
         "invoice_not_editable", "invoice",
     )
     line = repo.create(
