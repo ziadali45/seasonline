@@ -115,8 +115,8 @@ def test_write_off_and_settlement_verbs_through_cli(
     from tests.factories import cli_fails, cli_json, issued_invoice
 
     invoice = issued_invoice(repo, setup, 9000, "2026-09-01")
-    db = str(db_path)
-    plan = cli_json(capsys, db, "fees", "settlement-plan",
+    settlement_db = str(db_path)
+    plan = cli_json(capsys, settlement_db, "fees", "settlement-plan",
                     "--count", "3", "--first-due", "2026-10-01",
                     "--as-of", "2026-09-15",
                     "--team-id", str(setup["teams"][0]["id"]))
@@ -126,10 +126,10 @@ def test_write_off_and_settlement_verbs_through_cli(
                     "--reason", "hardship", "--requested-by", "treasurer",
                     "--requested-on", "2026-09-10")
     assert "role_forbidden" in cli_fails(
-        capsys, db, 1, *request_args, role="operator")
-    request = cli_json(capsys, db, *request_args)
+        capsys, settlement_db, 1, *request_args, role="operator")
+    request = cli_json(capsys, settlement_db, *request_args)
     assert (request["status"], request["amount_cents"]) == ("requested", 4000)
-    outcome = cli_json(capsys, db, "write-off", "decide",
+    outcome = cli_json(capsys, settlement_db, "write-off", "decide",
                        "--request-id", str(request["id"]),
                        "--decided-by", "chair", "--decided-on", "2026-09-12",
                        "--notes", "agreed")
@@ -170,16 +170,16 @@ def test_write_off_queue_through_cli(repo: Repository, setup: dict,
                       requested_on="2026-09-10")
     write_off_request(repo, second_invoice, amount_cents=1000,
                       requested_on="2026-09-12")
-    db = str(db_path)
-    queue = cli_json(capsys, db, "write-off", "queue", "--as-of", "2026-09-20",
+    queue_db = str(db_path)
+    queue = cli_json(capsys, queue_db, "write-off", "queue", "--as-of", "2026-09-20",
                      "--season-id", str(setup["season"]["id"]))
     assert (queue["pending_count"], queue["pending_cents"]) == (2, 4000)
     assert [row["amount_cents"] for row in queue["requests"]] == [3000, 1000]
     assert [row["age_days"] for row in queue["requests"]] == [10, 8]
-    empty_season = cli_json(capsys, db, "write-off", "queue",
+    empty_season = cli_json(capsys, queue_db, "write-off", "queue",
                             "--as-of", "2026-09-20", "--season-id", "999")
     assert (empty_season["pending_count"], empty_season["requests"]) == (0, [])
-    bad_day_err = cli_fails(capsys, db, 2, "write-off", "queue",
+    bad_day_err = cli_fails(capsys, queue_db, 2, "write-off", "queue",
                             "--as-of", "20-09-2026")
     assert "date_format" in bad_day_err
 

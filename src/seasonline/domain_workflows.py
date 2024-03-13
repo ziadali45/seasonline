@@ -36,8 +36,7 @@ def decide_award(
         raise InputError("award_winner", "a team award needs a team")
     if player_id is not None:
         repo.get("player", player_id)
-    if team_id is not None:
-        repo.get("team", team_id)
+    repo.require_optional("team", team_id)
     repo.update("award", award_id,
         {"player_id": player_id, "team_id": team_id,
          "awarded_on": awarded_on, "citation": citation or None}, actor=actor, at=at,

@@ -108,8 +108,8 @@ def decide_transfer(
     require_status(transfer, ("requested", "approved"), "transfer_not_open", "transfer")
     if not approve:
         require_reason(reason)
-        updated = repo.domain_transition("transfer", transfer_id, "rejected",
-            actor, at, reason=reason)
+        updated = repo.domain_transition(
+            "transfer", transfer_id, "rejected", actor, at, reason=reason)
         return {"transfer": updated, "registration": None}
     effective = effective_on or str(transfer["requested_on"])
     parse_date(effective, field="effective_on")

@@ -13,7 +13,7 @@ from seasonline.discipline_appeals import appeal_deadline
 from seasonline.errors import require_input
 from seasonline.repository import Repository
 from seasonline.sql_shapes import CASE_PLAYER_LEFT_JOIN, CASE_TEAM_LEFT_JOIN
-from seasonline.timeutil import parse_date
+from seasonline.timeutil import as_of_date, parse_date
 
 
 def case_appeal_window(repo: Repository, case_id: int, *, decided_on: str,
@@ -32,7 +32,7 @@ def case_appeal_window(repo: Repository, case_id: int, *, decided_on: str,
     """
     appeal_case = repo.get("discipline-case", case_id)
     decided = parse_date(decided_on, field="decided_on")
-    assessed = parse_date(as_of, field="as_of")
+    appeal_assessed_on = as_of_date(as_of)
     deadline = appeal_deadline(decided, working_days)
     suspensions = repo.store.query(
         "SELECT id AS suspension_id, matches_banned, matches_served, status"
@@ -65,8 +65,8 @@ def case_appeal_window(repo: Repository, case_id: int, *, decided_on: str,
             "status": appeal_case["status"], "decided_on": decided_on,
             "as_of": as_of, "working_days": working_days,
             "appeal_deadline": deadline.isoformat(),
-            "open": assessed <= deadline,
-            "days_remaining": (deadline - assessed).days,
+            "open": appeal_assessed_on <= deadline,
+            "days_remaining": (deadline - appeal_assessed_on).days,
             "points_deducted": appeal_case["points_deducted"],
             "active_suspensions": active_bans,
             "fines_at_stake_cents": fines_at_stake,

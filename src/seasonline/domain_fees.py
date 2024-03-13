@@ -25,7 +25,7 @@ OPEN_INVOICE = OPEN_INVOICE_STATUSES
 
 
 def refresh_invoice(repo: Repository, invoice_id: int, *, at: str) -> Row:
-    totals = repo.store.query_one(
+    invoice_totals = repo.store.query_one(
         "SELECT"
         " (SELECT COALESCE(SUM(amount_cents),0) FROM invoice_lines"
         "   WHERE invoice_id = ? AND status = 'active') AS total,"
@@ -35,9 +35,9 @@ def refresh_invoice(repo: Repository, invoice_id: int, *, at: str) -> Row:
         "   WHERE invoice_id = ? AND status = 'applied') AS credited",
         (invoice_id, invoice_id, invoice_id),
     ) or {}
-    total = int(totals.get("total") or 0)
-    paid = int(totals.get("paid") or 0)
-    credited = int(totals.get("credited") or 0)
+    total = int(invoice_totals.get("total") or 0)
+    paid = int(invoice_totals.get("paid") or 0)
+    credited = int(invoice_totals.get("credited") or 0)
     balance = total - paid - credited
     repo.set_derived(
         "invoice", invoice_id,

@@ -181,9 +181,11 @@ def respond_assignment(
         return repo.domain_transition("official-assignment", assignment_id, "confirmed",
             actor, at)
     require_reason(reason)
-    repo.update("official-assignment", assignment_id, {"decline_reason": reason},actor=actor, at=at)
-    return repo.domain_transition("official-assignment", assignment_id, "declined",
-        actor, at, reason=reason)
+    repo.update("official-assignment", assignment_id,
+                {"decline_reason": reason}, actor=actor, at=at)
+    return repo.domain_transition(
+        "official-assignment", assignment_id, "declined", actor, at,
+        reason=reason)
 
 
 @atomic("complete_assignment")

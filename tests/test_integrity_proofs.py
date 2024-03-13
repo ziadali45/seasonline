@@ -31,14 +31,16 @@ def test_proof_failing_check_is_named(repo: Repository, setup: dict,fixture: dic
 
 
 def test_repair_proof_clean_after_repair(repo: Repository, demo: dict) -> None:
-    reconcile_demo(repo)
+    clean_repair = reconcile_demo(repo)
+    assert clean_repair["remaining_drift"] == 0
     proof = integrity_proofs.repair_proof(repo)
     assert proof["clean"] is True and proof["drift_rows"] == 0
     assert proof["writes"] == [] and proof["unreconciled"]
 
 
 def test_repair_proof_groups_drift_without_writing(repo: Repository,demo: dict) -> None:
-    reconcile_demo(repo)
+    grouped_repair = reconcile_demo(repo)
+    assert grouped_repair["remaining_drift"] == 0
     repo.store.execute("UPDATE teams SET points = points + 7 WHERE id = 1")
     repo.store.execute("UPDATE invoices SET balance_cents = balance_cents + 5 WHERE id = 1")
     proof = integrity_proofs.repair_proof(repo)

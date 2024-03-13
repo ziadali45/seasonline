@@ -12,7 +12,7 @@ from seasonline.season_analytics import _aggregate, _basis_points
 
 def division_season_summary(repo: Repository, division_id: int, *,as_of: str) -> dict[str, object]:
     """Fixture completion, scoring, discipline and officiating coverage."""
-    division = repo.get("division", division_id)
+    summary_division = repo.get("division", division_id)
     fixtures = _aggregate(repo, """
         SELECT COUNT(*) AS total,
           SUM(status = 'played') AS played,
@@ -50,8 +50,8 @@ def division_season_summary(repo: Repository, division_id: int, *,as_of: str) ->
     results = int(scoring.get("results") or 0)
     goals = int(scoring.get("goals") or 0)
     remaining = int(fixtures.get("remaining") or 0)
-    return { "division_id": division_id, "division": division["name"],
-        "season_id": division["season_id"], "as_of": as_of,
+    return { "division_id": division_id, "division": summary_division["name"],
+        "season_id": summary_division["season_id"], "as_of": as_of,
         "fixtures_total": total, "fixtures_played": played,
         "fixtures_forfeited": int(fixtures.get("forfeited") or 0),
         "fixtures_postponed": int(fixtures.get("postponed") or 0),

@@ -206,6 +206,7 @@ def player_banned_on(repo: Repository, player_id: int, *, on: str) -> Row | None
     )
 
 
+@atomic("refresh_suspensions", as_of=True)
 def refresh_suspensions(repo: Repository, *, as_of: str, actor: str, at: str) -> int:
     """Mark suspensions served once the player's team has played enough.
 
@@ -218,27 +219,26 @@ def refresh_suspensions(repo: Repository, *, as_of: str, actor: str, at: str) ->
     """
     served_through = parse_date(as_of, field="as_of").isoformat()
     completed = 0
-    with repo.store.transaction():
-        active = repo.store.query(
-            "SELECT s.id, s.player_id, s.starts_on, s.matches_banned,"
-            " (SELECT COUNT(*) FROM fixtures f"
-            "   JOIN registrations r ON r.team_id IN (f.home_team_id, f.away_team_id)"
-            "   WHERE r.player_id = s.player_id AND r.status = 'approved'"
-            "   AND f.status IN ('played','forfeited')"
-            "   AND (cf.division_id IS NULL OR f.division_id = cf.division_id)"
-            "   AND f.scheduled_on >= s.starts_on AND f.scheduled_on <= ?) AS served"
-            " FROM suspensions s" + SUSPENSION_CASE_JOINS
-            + " WHERE s.status = 'active'",
-            (served_through,),
-        )
-        for suspension_row in active:
-            served = int(suspension_row["served"] or 0)
-            repo.set_derived("suspension", int(suspension_row["id"]),
-                             {"matches_served": served}, at=at)
-            if served >= int(suspension_row["matches_banned"]):
-                repo.domain_transition("suspension", int(suspension_row["id"]),
-                                       "served", actor, at)
-                completed += 1
+    active = repo.store.query(
+        "SELECT s.id, s.player_id, s.starts_on, s.matches_banned,"
+        " (SELECT COUNT(*) FROM fixtures f"
+        "   JOIN registrations r ON r.team_id IN (f.home_team_id, f.away_team_id)"
+        "   WHERE r.player_id = s.player_id AND r.status = 'approved'"
+        "   AND f.status IN ('played','forfeited')"
+        "   AND (cf.division_id IS NULL OR f.division_id = cf.division_id)"
+        "   AND f.scheduled_on >= s.starts_on AND f.scheduled_on <= ?) AS served"
+        " FROM suspensions s" + SUSPENSION_CASE_JOINS
+        + " WHERE s.status = 'active'",
+        (served_through,),
+    )
+    for suspension_row in active:
+        served = int(suspension_row["served"] or 0)
+        repo.set_derived("suspension", int(suspension_row["id"]),
+                         {"matches_served": served}, at=at)
+        if served >= int(suspension_row["matches_banned"]):
+            repo.domain_transition("suspension", int(suspension_row["id"]),
+                                   "served", actor, at)
+            completed += 1
     return completed
 
 

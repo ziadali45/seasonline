@@ -135,3 +135,26 @@ def test_find_by_id_and_missing(repo: Repository, setup: dict, alpha: dict) -> N
     assert repo.find("team", 4242) is None
     with refused("not_found"):
         repo.get("team", 4242)
+
+
+def test_require_optional_allows_none_and_existing(
+        repo: Repository, setup: dict, alpha: dict) -> None:
+    repo.require_optional("team", None)
+    repo.require_optional("team", int(alpha["id"]))
+    repo.require_optional("venue", None)
+    with refused("not_found", message="team 4242"):
+        repo.require_optional("team", 4242)
+    with refused("not_found", message="venue 4242"):
+        repo.require_optional("venue", 4242)
+
+
+def test_atomic_sweeps_register_one_action_each() -> None:
+    from seasonline import cli_handlers  # noqa: F401  (register actions)
+    from seasonline.repository import ATOMIC_ACTIONS
+
+    assert ATOMIC_ACTIONS["generate_round_robin"].endswith(
+        "generate_round_robin")
+    assert ATOMIC_ACTIONS["refresh_documents"].endswith("refresh_documents")
+    assert ATOMIC_ACTIONS["refresh_suspensions"].endswith(
+        "refresh_suspensions")
+    assert ATOMIC_ACTIONS["apply_late_fees"].endswith("apply_late_fees")

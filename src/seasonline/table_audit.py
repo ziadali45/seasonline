@@ -128,7 +128,7 @@ def result_impact(repo: Repository, result_id: int, *, as_of: str,
                   home_score: int | None = None,
                   away_score: int | None = None,
                   void: bool = False) -> dict[str, object]:
-    """Preview correcting or voiding one result: table before and after.
+    """Preview correcting or voiding one impacted_result: table before and after.
 
     Nothing is written.  The altered table recomputes from the counted
     results with this one replaced or removed, under the same scoring,
@@ -150,11 +150,11 @@ def result_impact(repo: Repository, result_id: int, *, as_of: str,
                          "a correction needs both home and away scores")
     if corrected and (int(home_score or 0) < 0 or int(away_score or 0) < 0):
         raise InputError("impact_score_negative", "scores cannot be negative")
-    result = repo.get("result", result_id)
-    if result["status"] == "void":
+    impacted_result = repo.get("result", result_id)
+    if impacted_result["status"] == "void":
         raise RefusalError("result_already_void",
                            f"result {result_id} is void and not counted")
-    fixture, division = repo.fixture_and_division(int(result["fixture_id"]))
+    fixture, division = repo.fixture_and_division(int(impacted_result["fixture_id"]))
     if str(fixture["scheduled_on"]) > as_of:
         raise RefusalError("impact_before_fixture",
             f"fixture is scheduled {fixture['scheduled_on']}, after {as_of}")
@@ -189,6 +189,6 @@ def result_impact(repo: Repository, result_id: int, *, as_of: str,
     return {"result_id": result_id, "fixture_id": fixture["id"],
             "division_id": division_id, "as_of": as_of,
             "action": "void" if void else "correct",
-            "score_before": [result["home_score"], result["away_score"]],
+            "score_before": [impacted_result["home_score"], impacted_result["away_score"]],
             "score_after": None if void else [home_score, away_score],
             "movements": movements}

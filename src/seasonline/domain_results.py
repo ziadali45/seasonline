@@ -111,11 +111,11 @@ def dispute_result(repo: Repository, result_id: int, *, actor: str, at: str, rea
 
 @atomic("void_result", reason=True)
 def void_result(repo: Repository, result_id: int, *, actor: str, at: str, reason: str) -> Row:
-    """Void a result and return the fixture to scheduled for replay."""
-    result = repo.get("result", result_id)
-    if result["status"] == "void":
+    """Void a voided_result and return the fixture to scheduled for replay."""
+    voided_result = repo.get("result", result_id)
+    if voided_result["status"] == "void":
         raise RefusalError("result_already_void", "result is already void")
-    fixture_id = int(result["fixture_id"])
+    fixture_id = int(voided_result["fixture_id"])
     updated = repo.domain_transition(
         "result", result_id, "void", actor, at, reason=reason
     )
@@ -168,12 +168,12 @@ def abandon_fixture(repo: Repository, fixture_id: int, *, actor: str, at: str, r
 
 
 def result_confirmation(repo: Repository, result_id: int, *,as_of: str) -> dict[str, object]:
-    """Confirmation workflow state for one result at ``as_of``."""
-    result = repo.get("result", result_id)
-    state = _state_for(result, as_of)
-    return {"result_id": result_id, "fixture_id": result["fixture_id"],
+    """Confirmation workflow state for one confirmed_result at ``as_of``."""
+    confirmed_result = repo.get("result", result_id)
+    state = _state_for(confirmed_result, as_of)
+    return {"result_id": result_id, "fixture_id": confirmed_result["fixture_id"],
             "status": state.status, "state": state.state,
-            "recorded_on": result["recorded_on"], "as_of": as_of,
+            "recorded_on": confirmed_result["recorded_on"], "as_of": as_of,
             "confirm_by": state.confirm_by.isoformat(),
             "dispute_by": state.dispute_by.isoformat(),
             "can_confirm": state.can_confirm,
@@ -189,33 +189,33 @@ def correct_result(
     """Correct a score inside the dispute window, with a reason.
 
     The fixture derived score moves in the same transaction.  A
-    verified result returns to disputed for re-verification; recorded
+    verified corrected_result returns to disputed for re-verification; recorded
     and disputed results keep their status.  The correction is
-    appended to the result notes so the original stays visible.
+    appended to the corrected_result notes so the original stays visible.
     """
     _require_scores(home_score, away_score)
-    result = repo.get("result", result_id)
-    state = _state_for(result, corrected_on, field="corrected_on")
+    corrected_result = repo.get("result", result_id)
+    state = _state_for(corrected_result, corrected_on, field="corrected_on")
     if not state.can_correct:
         raise RefusalError("result_correction_closed",
             f"result is {state.state}; correction closed {state.dispute_by}")
-    if (home_score, away_score) == (int(result["home_score"]),
-                                    int(result["away_score"])):
+    if (home_score, away_score) == (int(corrected_result["home_score"]),
+                                    int(corrected_result["away_score"])):
         raise RefusalError("result_correction_unchanged",
                            "corrected score equals the recorded score")
-    for half, full in ((result["home_half_score"], home_score),
-                       (result["away_half_score"], away_score)):
+    for half, full in ((corrected_result["home_half_score"], home_score),
+                       (corrected_result["away_half_score"], away_score)):
         if half is not None and int(half) > full:
             raise RefusalError("half_score_exceeds_corrected",
                 "half-time score exceeds the corrected full-time score")
     note = f"corrected {corrected_on}: {reason.strip()}"
-    notes = f"{result['notes']}; {note}" if result["notes"] else note
+    notes = f"{corrected_result['notes']}; {note}" if corrected_result["notes"] else note
     repo.update("result", result_id,
                 {"home_score": home_score, "away_score": away_score,
                  "notes": notes}, actor=actor, at=at)
-    _set_fixture_score(repo, int(result["fixture_id"]), home_score,
+    _set_fixture_score(repo, int(corrected_result["fixture_id"]), home_score,
                        away_score, at)
-    if result["status"] == "verified":
+    if corrected_result["status"] == "verified":
         return repo.domain_transition(
             "result", result_id, "disputed", actor, at, reason=reason)
     return repo.get("result", result_id)

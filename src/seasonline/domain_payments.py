@@ -114,8 +114,9 @@ def reverse_payment(
     for allocation in repo.list_rows(
         "allocation", status="active", filters={"payment_id": payment_id}
     ):
-        repo.domain_transition("allocation", int(allocation["id"]), "reversed",
-            actor, at, reason=reason)
+        repo.domain_transition(
+            "allocation", int(allocation["id"]), "reversed", actor, at,
+            reason=reason)
         sync_invoice_status(repo, int(allocation["invoice_id"]),
                              actor=actor, at=at, as_of=as_of)
     repo.set_derived("payment", payment_id,
@@ -161,6 +162,7 @@ def void_invoice(repo: Repository, invoice_id: int, *, actor: str, at: str, reas
     return repo.domain_transition("invoice", invoice_id, "void", actor, at, reason=reason)
 
 
+@atomic("apply_late_fees", as_of=True)
 def apply_late_fees(
     repo: Repository, *, as_of: str, actor: str, at: str) -> list[Row]:
     """Add a late-fee line to overdue invoices under schedules that define one.
@@ -171,33 +173,32 @@ def apply_late_fees(
     assessed_on = parse_date(as_of, field="as_of")
     month = assessed_on.strftime("%Y-%m")
     created_late_fees: list[Row] = []
-    with repo.store.transaction():
-        overdue = repo.store.query(
-            "SELECT i.id, i.balance_cents, s.late_fee_basis_points FROM invoices i"
-            " JOIN fee_schedules s ON s.id = i.fee_schedule_id"
-            " WHERE " + open_invoice_clause("i") + " AND i.due_on < ?"
-            " AND i.balance_cents > 0 AND s.late_fee_basis_points > 0 ORDER BY i.id",
-            (assessed_on.isoformat(),),
-        )
-        marker = f"Late fee {month}"
-        already = {
-            int(row["invoice_id"])
-            for row in repo.store.query("SELECT DISTINCT invoice_id FROM invoice_lines"
-                " WHERE description = ? AND status = 'active'",
-                (marker,),
-            )}
-        for invoice in [row for row in overdue
-                        if int(row["id"]) not in already]:
-            fee = percent_cents(int(invoice["balance_cents"]),
-                                int(invoice["late_fee_basis_points"]))
-            if fee <= 0:
-                continue  # a zero-cent fee line would only add noise
-            line = add_invoice_line(repo, int(invoice["id"]), description=marker,
-                                    quantity=1, unit_cents=fee, actor=actor, at=at)
-            sync_invoice_status(repo, int(invoice["id"]),
-                                 actor=actor, at=at,
-                                 as_of=assessed_on.isoformat())
-            created_late_fees.append(line)
+    overdue = repo.store.query(
+        "SELECT i.id, i.balance_cents, s.late_fee_basis_points FROM invoices i"
+        " JOIN fee_schedules s ON s.id = i.fee_schedule_id"
+        " WHERE " + open_invoice_clause("i") + " AND i.due_on < ?"
+        " AND i.balance_cents > 0 AND s.late_fee_basis_points > 0 ORDER BY i.id",
+        (assessed_on.isoformat(),),
+    )
+    marker = f"Late fee {month}"
+    already = {
+        int(row["invoice_id"])
+        for row in repo.store.query("SELECT DISTINCT invoice_id FROM invoice_lines"
+            " WHERE description = ? AND status = 'active'",
+            (marker,),
+        )}
+    for invoice in [row for row in overdue
+                    if int(row["id"]) not in already]:
+        fee = percent_cents(int(invoice["balance_cents"]),
+                            int(invoice["late_fee_basis_points"]))
+        if fee <= 0:
+            continue  # a zero-cent fee line would only add noise
+        line = add_invoice_line(repo, int(invoice["id"]), description=marker,
+                                quantity=1, unit_cents=fee, actor=actor, at=at)
+        sync_invoice_status(repo, int(invoice["id"]),
+                             actor=actor, at=at,
+                             as_of=assessed_on.isoformat())
+        created_late_fees.append(line)
     return created_late_fees
 
 
@@ -220,7 +221,7 @@ def team_statement(
     """
     statement_on = parse_date(as_of, field="as_of").isoformat()
     team = repo.get("team", team_id)
-    totals = repo.store.query_one(
+    statement_totals = repo.store.query_one(
         "SELECT COUNT(*) AS invoices,"
         " COALESCE(SUM(total_cents), 0) AS billed_cents,"
         " COALESCE(SUM(paid_cents), 0) AS paid_cents,"
@@ -241,10 +242,10 @@ def team_statement(
         "team": team["name"],
         "season_id": season_id,
         "as_of": statement_on,
-        "invoices": totals.get("invoices", 0),
-        "billed_cents": totals.get("billed_cents", 0),
-        "paid_cents": totals.get("paid_cents", 0),
-        "balance_cents": totals.get("balance_cents", 0),
-        "overdue_cents": totals.get("overdue_cents", 0),
-        "overdue_invoices": totals.get("overdue_invoices", 0),
+        "invoices": statement_totals.get("invoices", 0),
+        "billed_cents": statement_totals.get("billed_cents", 0),
+        "paid_cents": statement_totals.get("paid_cents", 0),
+        "balance_cents": statement_totals.get("balance_cents", 0),
+        "overdue_cents": statement_totals.get("overdue_cents", 0),
+        "overdue_invoices": statement_totals.get("overdue_invoices", 0),
         "unallocated_cents": unallocated,}
