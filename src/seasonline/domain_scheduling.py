@@ -185,7 +185,7 @@ def fixture_conflicts(
     venue_id: int | None, pitch: int, scheduled_on: str, kickoff_at: str,
     exclude_fixture_id: int | None = None, min_rest_hours: int = 0,
     allow_double_header: bool = False, ) -> list[str]:
-    """All scheduling conflicts for a proposed fixture (empty = clear).
+    """All scheduling fixture_blockers for a proposed fixture (empty = clear).
 
     The slot itself is validated here (real date, real kickoff), so
     schedule and reschedule inherit the refusal without repeating it.
@@ -194,32 +194,32 @@ def fixture_conflicts(
     day = parse_date(scheduled_on, field="scheduled_on")
     start, end = occupancy_window(kickoff_at, int(conflict_division["match_minutes"]),
                                   int(conflict_division["turnaround_minutes"]))
-    conflicts: list[str] = []
+    fixture_blockers: list[str] = []
     gate = phase_gate_blocker(repo, int(conflict_division["season_id"]),
                               life.SCHEDULING_PHASES)
     if gate is not None:
-        conflicts.append(gate)
+        fixture_blockers.append(gate)
     if home_team_id == away_team_id:
-        conflicts.append("a team cannot play itself")
+        fixture_blockers.append("a team cannot play itself")
     if venue_id is not None:
-        conflicts.extend(_venue_blockers(repo, venue_id, pitch, scheduled_on,
+        fixture_blockers.extend(_venue_blockers(repo, venue_id, pitch, scheduled_on,
                                          start, end))
     teams, team_blockers = _team_blockers(repo, division_id,
                                           home_team_id, away_team_id)
-    conflicts.extend(team_blockers)
-    conflicts.extend(_same_day_blockers(
+    fixture_blockers.extend(team_blockers)
+    fixture_blockers.extend(_same_day_blockers(
         repo, teams=teams, home_team_id=home_team_id, away_team_id=away_team_id,
         venue_id=venue_id, pitch=pitch, scheduled_on=scheduled_on,
         start=start, end=end, exclude_fixture_id=exclude_fixture_id))
     if min_rest_hours or not allow_double_header:
-        conflicts.extend(_rest_blockers(
+        fixture_blockers.extend(_rest_blockers(
             repo, conflict_division, (home_team_id, away_team_id), day, start, end,
             exclude_fixture_id, min_rest_hours, allow_double_header))
-    conflicts.extend(_rest_day_blockers(
+    fixture_blockers.extend(_rest_day_blockers(
         repo, division=conflict_division, teams=teams, home_team_id=home_team_id,
         away_team_id=away_team_id, scheduled_on=scheduled_on, day=day,
         exclude_fixture_id=exclude_fixture_id))
-    return conflicts
+    return fixture_blockers
 
 @atomic("schedule_fixture")
 def schedule_fixture(

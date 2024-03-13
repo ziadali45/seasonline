@@ -63,12 +63,12 @@ def official_recommendations(
     window_end = kickoff + timedelta(
         minutes=duration + int(official_division["turnaround_minutes"]))
     assignments = repo.store.query(
-        "SELECT a.official_id, a.fixture_id, a.assignment_role, a.status,"
+        "SELECT a.recommended_official_id, a.fixture_id, a.assignment_role, a.status,"
         " f.scheduled_on, f.kickoff_at, d.match_minutes,"
         " d.turnaround_minutes"
         + assignment_fixture_join(
             "a.status IN ('offered', 'confirmed', 'completed')") +
-        " ORDER BY a.official_id, f.scheduled_on, f.kickoff_at, a.id")
+        " ORDER BY a.recommended_official_id, f.scheduled_on, f.kickoff_at, a.id")
     familiar: dict[int, set[int]] = {}
     last_end: dict[int, datetime] = {}
     busy: set[int] = set()
@@ -76,14 +76,14 @@ def official_recommendations(
     crew_roles: list[str] = []
     assessors = 0
     for row in assignments:
-        official_id = int(row["official_id"])
+        recommended_official_id = int(row["official_id"])
         start = datetime.combine(
             parse_date(str(row["scheduled_on"]), field="scheduled_on"),
             parse_time(str(row["kickoff_at"])))
         end = start + timedelta(minutes=int(row["match_minutes"])
                                 + int(row["turnaround_minutes"]))
         if int(row["fixture_id"]) == fixture_id:
-            already.add(official_id)
+            already.add(recommended_official_id)
             mapped = _ENGINE_ROLE.get(str(row["assignment_role"]))
             if mapped is None:
                 assessors += 1
@@ -91,12 +91,12 @@ def official_recommendations(
                 crew_roles.append(mapped)
         if int(row["fixture_id"]) != fixture_id:
             if start < window_end and kickoff < end:
-                busy.add(official_id)
+                busy.add(recommended_official_id)
             if (row["status"] in ("confirmed", "completed")
                     and end <= kickoff
-                    and end > last_end.get(official_id, datetime.min)):
-                last_end[official_id] = end
-    for row in repo.store.query("SELECT a.official_id, f.home_team_id, f.away_team_id"
+                    and end > last_end.get(recommended_official_id, datetime.min)):
+                last_end[recommended_official_id] = end
+    for row in repo.store.query("SELECT a.recommended_official_id, f.home_team_id, f.away_team_id"
             " FROM official_assignments a"
             + ASSIGNMENT_FIXTURE_JOIN +
             " WHERE a.status = 'completed'"):
@@ -108,27 +108,27 @@ def official_recommendations(
     refused: list[tuple[int, str]] = []
     day_start = datetime.combine(kickoff.date(), time.min)
     for official in officials:
-        official_id = int(official["id"])
-        distance = travel_km.get(official_id)
+        recommended_official_id = int(official["id"])
+        distance = travel_km.get(recommended_official_id)
         cap = official["max_travel_km"]
-        refusal = ("already_assigned" if official_id in already else
+        refusal = ("already_assigned" if recommended_official_id in already else
                    "travel_unknown" if distance is None else
                    "travel_over_max"
                    if cap is not None and distance > int(cap) else None)
         if refusal is not None:
-            refused.append((official_id, refusal))
+            refused.append((recommended_official_id, refusal))
         if refusal is None and distance is not None:
             affiliated = official["affiliated_team_id"]
             candidates.append(OfficialCandidate(
-                official_id=official_id,
+                recommended_official_id=recommended_official_id,
                 level=int(official["qualification_level"]),
                 travel_km=distance,
                 affiliated_team_id=(None if affiliated is None
                                     else int(affiliated)),
-                familiar_team_ids=frozenset(familiar.get(official_id, ())),
-                availability=() if official_id in busy else (
+                familiar_team_ids=frozenset(familiar.get(recommended_official_id, ())),
+                availability=() if recommended_official_id in busy else (
                     (day_start, day_start + timedelta(days=1)),),
-                last_assignment_end=last_end.get(official_id),
+                last_assignment_end=last_end.get(recommended_official_id),
                 status=str(official["status"])))
     need = FixtureNeed(division_tier=int(official_division["tier"]),
                        home_team_id=int(fixture["home_team_id"]),
@@ -142,17 +142,17 @@ def official_recommendations(
     crew = crew_completeness(int(official_division["tier"]), tuple(crew_roles))
     return {"fixture_id": fixture_id, "role": role,
         "division_tier": int(official_division["tier"]),
-        "ranked": [{"official_id": score.official_id,
-                    "official": names[score.official_id],
+        "ranked": [{"official_id": score.recommended_official_id,
+                    "official": names[score.recommended_official_id],
                     "total": score.total,
                     "level_points": score.level_points,
                     "travel_points": score.travel_points,
                     "rest_points": score.rest_points,
                     "familiarity_points": score.familiarity_points}
                    for score in recommendation.ranked],
-        "refused": [{"official_id": official_id,
-                     "official": names[official_id], "reason": reason}
-                    for official_id, reason in sorted(refused)],
+        "refused": [{"official_id": recommended_official_id,
+                     "official": names[recommended_official_id], "reason": reason}
+                    for recommended_official_id, reason in sorted(refused)],
         "crew": {"required": [list(pair) for pair in crew.required],
                  "missing": [list(pair) for pair in crew.missing],
                  "surplus": [list(pair) for pair in crew.surplus],

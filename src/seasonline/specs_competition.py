@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from seasonline.specs import F, choice, declare, derived, ref, req
+from seasonline.specs import SEASON_NAME, F, choice, declare, derived, ref, req
 
 declare("league", (
         req("name"), req("code"),
@@ -35,7 +35,7 @@ declare("season", (
 )
 
 declare("division", (
-        ref("season_id", "season", required=True), req("name"),
+        *SEASON_NAME,
         F("tier", "int", default=1, minimum=1, maximum=20),
         F("min_age", "int", minimum=4, maximum=99), F("max_age", "int", minimum=4, maximum=99),
         F("roster_min", "int", default=5, minimum=1, maximum=60),

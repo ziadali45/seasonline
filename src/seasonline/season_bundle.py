@@ -133,7 +133,7 @@ def verify_season_bundle(repo: Repository, season_id: int,
     from seasonline import bundle_views
 
     bundle = portability.read_bundle(path)
-    carried_tables = portability.bundle_tables(bundle)
+    verified_tables = portability.bundle_tables(bundle)
     scope_block = bundle.get("scope")
     claimed = scope_block.get("season_id") if isinstance(scope_block, dict) else None
     scope_ok = (isinstance(scope_block, dict)
@@ -143,7 +143,7 @@ def verify_season_bundle(repo: Repository, season_id: int,
     missing: dict[str, list[int]] = {}
     extra: dict[str, list[int]] = {}
     for name, expected_ids in sorted(expected.items()):
-        carried = {int(row["id"]) for row in carried_tables.get(name) or []
+        carried = {int(row["id"]) for row in verified_tables.get(name) or []
                    if isinstance(row, dict) and type(row.get("id")) is int}
         if expected_ids - carried:
             missing[name] = sorted(expected_ids - carried)
@@ -173,18 +173,18 @@ def archive_summary(path: Path) -> dict[str, Any]:
     the live season; this one works on a handed-over file alone.
     """
     bundle = portability.read_bundle(path)
-    carried_tables = portability.bundle_tables(bundle)
+    archived_tables = portability.bundle_tables(bundle)
     scope_block = bundle.get("scope")
     claimed_counts: dict[str, Any] = {}
     if isinstance(scope_block, dict) and isinstance(scope_block.get("counts"), dict):
         claimed_counts = scope_block["counts"]
     actual_counts = {name: len(rows) if isinstance(rows, list) else -1
-                     for name, rows in sorted(carried_tables.items())}
+                     for name, rows in sorted(archived_tables.items())}
     count_mismatches = {
         name: {"claimed": claimed_counts.get(name), "actual": actual}
         for name, actual in actual_counts.items()
         if claimed_counts.get(name) != actual}
-    season_rows = carried_tables.get("season") or []
+    season_rows = archived_tables.get("season") or []
     claimed_season = (scope_block.get("season_id")
                       if isinstance(scope_block, dict) else None)
     season_present = any(isinstance(row, dict) and row.get("id") == claimed_season

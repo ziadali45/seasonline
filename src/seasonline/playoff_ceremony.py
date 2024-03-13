@@ -48,10 +48,10 @@ def bracket_completion(repo: Repository, bracket_id: int, *, as_of: str
                        ) -> dict[str, object]:  # completion picture
     """Finals/third-place completion picture with ceremony blockers."""
     parse_date(as_of, field="as_of")  # ceremony date must be a real day
-    bracket, division = bracket_and_division(repo, bracket_id)
+    completion_bracket, division = bracket_and_division(repo, bracket_id)
     season = repo.get("season", int(division["season_id"]))
     phase = life.phase_of_status(str(season["status"]))
-    verdict = allocate_honours(str(bracket["name"]), str(bracket["status"]),
+    verdict = allocate_honours(str(completion_bracket["name"]), str(completion_bracket["status"]),
                                _slot_outcomes(repo, bracket_id))
     blockers = ceremony_blockers(verdict, season_phase=phase, held_on=as_of,
                                  final_on=_final_on(repo, bracket_id))
@@ -62,8 +62,8 @@ def bracket_completion(repo: Repository, bracket_id: int, *, as_of: str
         if verdict.placements else {}
     ceremony = repo.store.query_one(
         "SELECT * FROM honours_ceremonies WHERE bracket_id = ?", (bracket_id,))
-    return {"bracket_id": bracket_id, "bracket": bracket["name"],
-            "status": bracket["status"], "season_id": int(division["season_id"]),
+    return {"bracket_id": bracket_id, "bracket": completion_bracket["name"],
+            "status": completion_bracket["status"], "season_id": int(division["season_id"]),
             "season_phase": phase, "as_of": as_of,
             "placements": [{"place": p.place, "team_id": p.team_id,
                             "team": names.get(p.team_id), "seed": p.seed,

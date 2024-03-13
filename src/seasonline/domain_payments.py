@@ -29,16 +29,16 @@ def record_payment(
     team_id: int | None = None, player_id: int | None = None,
     invoice_id: int | None = None, method: str = "bank-transfer",
     reference: str = "", ) -> dict[str, object]:
-    """Record a payment and allocate FIFO (or to the named invoice)."""
+    """Record a payment and allocate FIFO (or to the named payment_invoice)."""
     parse_date(received_on, field="received_on")
     require_positive(amount_cents, "payment_amount",
                      "payment amount must be positive")
     if team_id is None and player_id is None and invoice_id is None:
-        raise InputError("payment_party", "a payment needs a team, player or invoice")
+        raise InputError("payment_party", "a payment needs a team, player or payment_invoice")
     if invoice_id is not None:
-        invoice = repo.get("invoice", invoice_id)
-        team_id = team_id if team_id is not None else invoice["team_id"]
-        player_id = player_id if player_id is not None else invoice["player_id"]
+        payment_invoice = repo.get("invoice", invoice_id)
+        team_id = team_id if team_id is not None else payment_invoice["team_id"]
+        player_id = player_id if player_id is not None else payment_invoice["player_id"]
     payment = repo.create(
         "payment",
         { "invoice_id": invoice_id, "team_id": team_id, "player_id": player_id,

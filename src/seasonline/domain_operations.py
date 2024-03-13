@@ -144,22 +144,22 @@ def offer_waitlist_place(
     offer_days: int = 7, division_capacity: int | None = None, ) -> Row:
     offered = parse_date(offered_on, field="offered_on")
     require_positive(offer_days, "offer_days", "offer window must be positive")
-    entry = repo.get("waitlist-entry", entry_id)
-    require_status(entry, ("waiting",), "waitlist_not_waiting", "entry")
+    offered_place = repo.get("waitlist-entry", entry_id)
+    require_status(offered_place, ("waiting",), "waitlist_not_waiting", "entry")
     ahead = repo.store.query_one(
         "SELECT id, team_name FROM waitlist_entries"
         " WHERE division_id = ? AND status = 'waiting'"
         " AND (joined_on < ? OR (joined_on = ? AND id < ?))"
         " ORDER BY joined_on, id LIMIT 1",
-        (int(entry["division_id"]), entry["joined_on"],
-         entry["joined_on"], entry_id))
+        (int(offered_place["division_id"]), offered_place["joined_on"],
+         offered_place["joined_on"], entry_id))
     if ahead is not None:
         raise RefusalError("waitlist_out_of_order",
             f"{ahead['team_name']} joined earlier and is ahead in the queue")
     if division_capacity is not None:
         active = repo.store.scalar_int(
             "SELECT COUNT(*) FROM teams WHERE division_id = ? AND status = 'active'",
-            (int(entry["division_id"]),),
+            (int(offered_place["division_id"]),),
         )
         if active >= division_capacity:
             raise RefusalError("division_full", "division has no free place")
@@ -177,9 +177,10 @@ def respond_waitlist_offer(
     responded_day = parse_date(on, field="on").isoformat()
     expired = False
     with repo.store.transaction():
-        entry = repo.get("waitlist-entry", entry_id)
-        require_status(entry, ("offered",), "waitlist_not_offered", "entry")
-        if entry["offer_expires_on"] and responded_day > str(entry["offer_expires_on"]):
+        responded_entry = repo.get("waitlist-entry", entry_id)
+        require_status(responded_entry, ("offered",), "waitlist_not_offered", "entry")
+        offer_expiry = responded_entry["offer_expires_on"]
+        if offer_expiry and responded_day > str(offer_expiry):
             # Mark expired and commit that fact; raising inside the
             # transaction would roll the expiry back with the refusal.
             repo.domain_transition("waitlist-entry", entry_id, "expired", actor, at)
@@ -187,17 +188,17 @@ def respond_waitlist_offer(
     if expired:
         raise RefusalError("offer_expired", "the waitlist offer has expired")
     with repo.store.transaction():
-        entry = repo.get("waitlist-entry", entry_id)
+        responded_entry = repo.get("waitlist-entry", entry_id)
         if not accept:
             updated = repo.domain_transition("waitlist-entry", entry_id, "declined", actor, at)
             return {"entry": updated, "team": None}
         team = repo.create(
             "team",
-            { "division_id": int(entry["division_id"]),
-                "name": entry["team_name"],
-                "short_name": short_name or str(entry["team_name"])[:3].upper(),
-                "contact_name": entry["contact_name"],
-                "contact_email": entry["contact_email"],},
+            { "division_id": int(responded_entry["division_id"]),
+                "name": responded_entry["team_name"],
+                "short_name": short_name or str(responded_entry["team_name"])[:3].upper(),
+                "contact_name": responded_entry["contact_name"],
+                "contact_email": responded_entry["contact_email"],},
             actor=actor, at=at, status="forming",
         )
         updated = repo.domain_transition("waitlist-entry", entry_id, "accepted", actor, at)

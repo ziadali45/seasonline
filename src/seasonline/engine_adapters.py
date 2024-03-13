@@ -243,25 +243,25 @@ def invoice_instalment_plan(repo: Repository, invoice_id: int, *,
                             count: int, first_due: str,
                             cadence: str = "monthly",
                             first_uplift: int = 0) -> dict[str, object]:
-    """Preview an exact instalment split of an invoice's live balance.
+    """Preview an exact instalment split of an plan_invoice's live balance.
 
     The plan is computed from the balance at preview time and writes
     nothing; payments still allocate through ``payment record``.  A
-    closed invoice or a zero balance has nothing to split and refuses
+    closed plan_invoice or a zero balance has nothing to split and refuses
     rather than producing a plan of zeroes.
     """
-    invoice = repo.get("invoice", invoice_id)
-    if invoice["status"] in ("void", "written-off"):
+    plan_invoice = repo.get("invoice", invoice_id)
+    if plan_invoice["status"] in ("void", "written-off"):
         raise RefusalError("invoice_not_open",
-                           f"invoice {invoice_id} is {invoice['status']}")
-    balance = stored_balance_cents(invoice)
+                           f"invoice {invoice_id} is {plan_invoice['status']}")
+    balance = stored_balance_cents(plan_invoice)
     if balance <= 0:
         raise RefusalError("invoice_no_balance",
                            f"invoice {invoice_id} has no balance to split")
     plan = instalment_plan(balance, count,
                            parse_date(first_due, field="first_due"),
                            cadence=cadence, first_uplift_cents=first_uplift)
-    return {"invoice_id": invoice_id, "status": invoice["status"],
+    return {"invoice_id": invoice_id, "status": plan_invoice["status"],
             "balance_cents": balance, "count": count, "cadence": cadence,
             "total_cents": sum(item.amount_cents for item in plan),
             "instalments": [{"number": item.instalment_number,

@@ -52,7 +52,7 @@ def booking_conflicts(
     """All reasons this pitch window is unavailable, empty when free."""
     parse_date(booked_on, field="booked_on")
     start, end = _window(starts_at, ends_at)
-    conflicts = venue_gate_blockers(repo, venue_id, pitch, start, end)
+    booking_blockers = venue_gate_blockers(repo, venue_id, pitch, start, end)
     bookings = repo.store.query(
         "SELECT id, starts_at, ends_at, purpose FROM venue_bookings"
         " WHERE venue_id = ? AND pitch = ? AND booked_on = ?"
@@ -64,7 +64,7 @@ def booking_conflicts(
             str(other["starts_at"]), str(other["ends_at"])
         )
         if overlaps(start, end, other_start, other_end):
-            conflicts.append(
+            booking_blockers.append(
                 f"pitch {pitch} booked {other['starts_at']}-{other['ends_at']}"
                 f" for {other['purpose'] or 'an event'}"
             )
@@ -82,11 +82,11 @@ def booking_conflicts(
             str(booked_fixture["kickoff_at"]), int(booked_fixture["match_minutes"]),
             int(booked_fixture["turnaround_minutes"]))
         if overlaps(start, end, kickoff, fixture_end):
-            conflicts.append(
+            booking_blockers.append(
                 f"pitch {pitch} hosts {booked_fixture['home_team']} v"
                 f" {booked_fixture['away_team']} at {booked_fixture['kickoff_at']}"
             )
-    return conflicts
+    return booking_blockers
 
 
 @atomic("request_booking")

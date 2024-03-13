@@ -88,10 +88,10 @@ def season_fees_closeout( repo: Repository, *, season_id: int, as_of: str) -> di
             ledger.get("pending_write_off_requests") or 0),
         "pending_write_off_cents": int(
             ledger.get("pending_write_off_cents") or 0)}
-    facts = season_facts(repo, season_id)
+    closeout_facts = season_facts(repo, season_id)
     closeout_blockers: list[str] = []
-    if facts.open_balance_cents:
-        closeout_blockers.append(f"unsettled_fees_cents:{facts.open_balance_cents}")
+    if closeout_facts.open_balance_cents:
+        closeout_blockers.append(f"unsettled_fees_cents:{closeout_facts.open_balance_cents}")
     if int(counts.get("draft_invoices") or 0):
         closeout_blockers.append(f"draft_invoices:{counts['draft_invoices']}")
     if unallocated:
@@ -105,7 +105,7 @@ def season_fees_closeout( repo: Repository, *, season_id: int, as_of: str) -> di
     totals = rollup["season_totals"]
     return {"season_id": season_id, "as_of": closeout_day.isoformat(),
             "season_totals": totals,
-            "open_balance_cents": facts.open_balance_cents,
+            "open_balance_cents": closeout_facts.open_balance_cents,
             "open_invoices": int(counts.get("open_invoices") or 0),
             "overdue_invoices": int(counts.get("overdue_invoices") or 0),
             "draft_invoices": int(counts.get("draft_invoices") or 0),

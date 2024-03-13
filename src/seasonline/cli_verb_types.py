@@ -160,6 +160,8 @@ WRITE_OFF_REQUEST = (req("invoice_id", "int"), req("amount", "cents"),
 WRITE_OFF_DECIDE = (req("request_id", "int"),
                     A("approve", "bool", default=True), req("decided_by"),
                     req("decided_on", "date"), A("notes"))
+INVOICE_COUNT_FIRST_DUE = (req("invoice_id", "int"), req("count", "int"),
+                           req("first_due", "date"))
 PARTY_REFUND = (req("amount", "cents"), A("refunded_on", "date"),
                 A("reason"), A("team_id", "int"), A("player_id", "int"),
                 A("preview", "bool"))
