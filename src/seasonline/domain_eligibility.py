@@ -134,7 +134,7 @@ def register_player(
             "consent_recorded": consent_recorded,},
         actor=actor, at=at, status="pending",
     )
-    _refresh_team_counts(repo, team_id, at=at)
+    refresh_team_counts(repo, team_id, at=at)
     return row
 
 
@@ -160,7 +160,7 @@ def decide_registration(
         updated = repo.domain_transition(
             "registration", registration_id, "rejected", actor, at,
             reason=reason)
-    _refresh_team_counts(repo, int(row["team_id"]), at=at)
+    refresh_team_counts(repo, int(row["team_id"]), at=at)
     return updated
 
 
@@ -171,7 +171,7 @@ def release_player(
     updated = repo.domain_transition(
         "registration", registration_id, "released", actor, at,
         reason=reason)
-    _refresh_team_counts(repo, int(row["team_id"]), at=at)
+    refresh_team_counts(repo, int(row["team_id"]), at=at)
     return updated
 
 
@@ -209,7 +209,7 @@ def roster_status(repo: Repository, team_id: int, *, season_id: int) -> dict[str
         "places_left": int(division["roster_max"]) - approved,}
 
 
-def _refresh_team_counts(repo: Repository, team_id: int, *, at: str) -> None:
+def refresh_team_counts(repo: Repository, team_id: int, *, at: str) -> None:
     count = repo.store.scalar_int(
         "SELECT COUNT(*) FROM registrations WHERE team_id = ? AND status = 'approved'",
         (team_id,),
