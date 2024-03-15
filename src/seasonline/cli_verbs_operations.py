@@ -74,6 +74,8 @@ OPERATIONS_VERBS: tuple[Verb, ...] = (
                req("expires_on", "date"), A("provider"),
                A("clearance_type", default="full"), A("restrictions"))),
     D("clearance missing", "Approved players without covering clearance", args=SEASON_AS_OF),
+    D("clearance expiry-sweep", "Expire clearances whose cover has ended",
+         args=AS_OF),
     S("clearance revoke", "Revoke a valid medical clearance",
          args=CLEARANCE_REASON),
     S("award shortlist", "Shortlist a nominated award", args=AWARD_ONLY),
