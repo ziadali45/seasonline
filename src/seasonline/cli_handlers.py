@@ -326,6 +326,7 @@ _BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("document_refresh", domain_compliance.refresh_documents),
     ("clearance_record", domain_compliance.record_clearance),
     ("clearance_missing", domain_compliance.players_without_clearance),
+    ("clearance_expiry_sweep", eligibility_followthrough.expire_clearances),
     ("clearance_revoke", domain_compliance.revoke_clearance),
     ("award_shortlist", domain_workflows.shortlist_award),
     ("award_decide", domain_workflows.decide_award),

@@ -248,3 +248,71 @@ def test_clearance_expiry_plan_idempotent_property() -> None:
         second_plan = plan_clearance_expiry(swept_rows, as_of="2026-11-01")
         assert second_plan.expire_ids == ()
         assert second_plan.still_valid_ids == first_plan.still_valid_ids
+
+
+def test_complete_clearance_successor_covers_remaining_window(
+        repo, setup) -> None:
+    from seasonline.domain_compliance import clearance_on
+    from seasonline.eligibility_followthrough import complete_clearance
+    from tests.factories import ACTOR, AT, make_registered_player, record_clearance
+
+    player = make_registered_player(repo, "Restricted Player", setup["teams"][0])
+    restricted = record_clearance(
+        repo, player, clearance_type="restricted",
+        restrictions="no heading", expires_on="2027-03-01")
+    outcome = complete_clearance(
+        repo, int(restricted["id"]), completed_on="2026-11-15",
+        provider="Dr Hart", actor=ACTOR, at=AT)
+    assert outcome["completed"]["status"] == "expired"
+    assert outcome["successor"]["clearance_type"] == "full"
+    assert outcome["successor"]["restrictions"] is None
+    assert outcome["successor_expires_on"] == "2027-03-01"
+    covering = clearance_on(repo, int(player["id"]), on="2026-12-01")
+    assert covering is not None
+    assert int(covering["id"]) == int(outcome["successor"]["id"])
+
+
+def test_complete_clearance_refusals(repo, setup) -> None:
+    from seasonline.eligibility_followthrough import complete_clearance
+    from tests.factories import ACTOR, AT, make_player, record_clearance, refused
+
+    full_player = make_player(repo, "Full Player")
+    full = record_clearance(repo, full_player)
+    with refused("clearance_completion_blocked",
+                 message="clearance_already_full:full"):
+        complete_clearance(repo, int(full["id"]), completed_on="2026-11-15",
+                           provider="Dr Hart", actor=ACTOR, at=AT)
+    restricted_player = make_player(repo, "Anonymous Completion")
+    restricted = record_clearance(
+        repo, restricted_player, clearance_type="return-to-play")
+    with refused("clearance_completion_blocked", message="provider_required"):
+        complete_clearance(repo, int(restricted["id"]),
+                           completed_on="2026-11-15", provider=" ",
+                           actor=ACTOR, at=AT)
+    assert repo.get("medical-clearance", int(restricted["id"]))["status"] == (
+        "valid")
+
+
+def test_expiry_sweep_through_cli_and_idempotent(
+        repo, setup, db_path, capsys) -> None:
+    from tests.factories import (
+        cli_json,
+        make_registered_player,
+        record_clearance,
+    )
+
+    expiring = make_registered_player(repo, "Expiring Player", setup["teams"][0])
+    record_clearance(repo, expiring, cleared_on="2026-01-01",
+                     expires_on="2026-10-31")
+    covered = make_registered_player(repo, "Covered Player", setup["teams"][0])
+    record_clearance(repo, covered, expires_on="2027-08-01")
+    sweep = cli_json(capsys, str(db_path), "clearance", "expiry-sweep",
+                     "--as-of", "2026-11-01")
+    assert sweep["expired_count"] == 1
+    assert sweep["still_valid_count"] == 1
+    assert [row["full_name"] for row in sweep["uncovered_players"]] == [
+        "Expiring Player"]
+    second_sweep = cli_json(capsys, str(db_path), "clearance", "expiry-sweep",
+                            "--as-of", "2026-11-01")
+    assert second_sweep["expired_count"] == 0
+    assert second_sweep["already_expired_count"] == 1

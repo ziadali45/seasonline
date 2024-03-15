@@ -232,3 +232,76 @@ def plan_clearance_expiry(
         as_of=sweep_day.isoformat(), expire_ids=tuple(sorted(expire_ids)),
         still_valid_ids=tuple(sorted(still_valid)),
         already_expired_count=expired_count, revoked_count=revoked_count)
+
+
+@atomic("complete_clearance")
+def complete_clearance(
+        repo: Repository, clearance_id: int, *, completed_on: str,
+        provider: str, actor: str, at: str) -> dict[str, object]:
+    """Complete a restricted clearance to full, keeping its expiry.
+
+    The restricted row expires with the completion named as its
+    reason and a successor full clearance covers the remaining
+    window, so the player's history shows both the restriction and
+    who lifted it rather than an edited row pretending neither
+    happened.
+    """
+    clearance = repo.get("medical-clearance", clearance_id)
+    verdict = assess_clearance_completion(
+        status=str(clearance["status"]),
+        clearance_type=str(clearance["clearance_type"]),
+        cleared_on=str(clearance["cleared_on"]),
+        expires_on=str(clearance["expires_on"]),
+        completed_on=completed_on, provider=provider)
+    verdict.require_ok("clearance_completion_blocked")
+    repo.domain_transition(
+        "medical-clearance", clearance_id, "expired", actor, at,
+        reason=f"completed to full by {provider.strip()}")
+    successor = repo.create(
+        "medical-clearance",
+        {"player_id": int(clearance["player_id"]),
+         "cleared_on": verdict.completed_on,
+         "expires_on": verdict.successor_expires_on,
+         "provider": provider.strip(), "clearance_type": "full",
+         "restrictions": None},
+        actor=actor, at=at, status="valid")
+    return {"completed": repo.get("medical-clearance", clearance_id),
+            "successor": successor,
+            "successor_expires_on": verdict.successor_expires_on}
+
+
+@atomic("expire_clearances", as_of=True)
+def expire_clearances(
+        repo: Repository, *, as_of: str, actor: str,
+        at: str) -> dict[str, object]:
+    """Expire every valid clearance whose cover ended before ``as_of``.
+
+    Returns the sweep counts plus the approved players left without
+    covering clearance at ``as_of``, so the secretary sees who the
+    sweep just made ineligible instead of discovering it at sheet
+    submission.  A second sweep at the same date expires nothing.
+    """
+    stored = repo.store.query(
+        "SELECT id, status, expires_on FROM medical_clearances ORDER BY id")
+    plan = plan_clearance_expiry(
+        [(int(row["id"]), str(row["status"]), str(row["expires_on"]))
+         for row in stored], as_of=as_of)
+    for expire_id in plan.expire_ids:
+        repo.domain_transition(
+            "medical-clearance", expire_id, "expired", actor, at,
+            reason=f"expiry sweep {plan.as_of}")
+    uncovered = repo.store.query(
+        "SELECT DISTINCT p.id AS player_id, p.full_name"
+        " FROM registrations r JOIN players p ON p.id = r.player_id"
+        " WHERE r.status = 'approved' AND NOT EXISTS ("
+        "   SELECT 1 FROM medical_clearances m"
+        "   WHERE m.player_id = p.id AND m.status = 'valid'"
+        "   AND m.cleared_on <= ? AND m.expires_on >= ?)"
+        " ORDER BY p.full_name",
+        (plan.as_of, plan.as_of))
+    return {"as_of": plan.as_of, "expired_ids": list(plan.expire_ids),
+            "expired_count": len(plan.expire_ids),
+            "still_valid_count": len(plan.still_valid_ids),
+            "already_expired_count": plan.already_expired_count,
+            "revoked_count": plan.revoked_count,
+            "uncovered_players": uncovered}
