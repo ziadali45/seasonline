@@ -103,3 +103,71 @@ def test_reinstatement_ok_exactly_when_no_blocker_applies() -> None:
             and (consent or not youth))
         assert verdict.ok is expected_clear
         assert (verdict.eligible_from is not None) is expected_clear
+
+
+def _released_registration(repo, setup, name="Returning Player", **kwargs):
+    from tests.factories import make_player, register_for, release_player
+
+    alpha_team = setup["teams"][0]
+    returning = make_player(repo, name)
+    registration = register_for(repo, returning, alpha_team, **kwargs)
+    release_player(repo, registration, "moved away")
+    return returning, registration
+
+
+def test_reinstate_released_registration_after_window_closed(
+        repo, setup) -> None:
+    from seasonline.eligibility_followthrough import reinstate_registration
+    from tests.factories import ACTOR, AT
+
+    _player, registration = _released_registration(repo, setup)
+    outcome = reinstate_registration(
+        repo, int(registration["id"]), reinstated_on="2026-11-02",
+        reason="returned to the area", actor=ACTOR, at=AT)
+    assert outcome["registration"]["status"] == "approved"
+    assert outcome["eligible_from"] == "2026-11-02"
+    assert outcome["waived_codes"] == ["registration_closed"]
+    stored = repo.get("registration", int(registration["id"]))
+    assert stored["eligible_from"] == "2026-11-02"
+    audit_actions = [row["action"] for row in repo.store.query(
+        "SELECT action FROM audit_log WHERE entity = 'registration'"
+        " AND entity_id = ? ORDER BY id", (int(registration["id"]),))]
+    assert audit_actions[-1] == "transition"
+
+
+def test_reinstate_refusals_name_every_blocker(repo, setup) -> None:
+    from seasonline.eligibility_followthrough import reinstate_registration
+    from tests.factories import ACTOR, AT, make_player, refused, register_for
+
+    _player, registration = _released_registration(
+        repo, setup, "Shirt Returner", shirt_number=9)
+    register_for(repo, make_player(repo, "Shirt Holder"),
+                 setup["teams"][0], shirt_number=9)
+    with refused("reinstatement_blocked", message="shirt_taken"):
+        reinstate_registration(
+            repo, int(registration["id"]), reinstated_on="2026-11-02",
+            reason="back", actor=ACTOR, at=AT)
+    with refused("reinstatement_blocked", message="after_season_end"):
+        reinstate_registration(
+            repo, int(registration["id"]), reinstated_on="2027-06-01",
+            reason="back", actor=ACTOR, at=AT)
+    assert repo.get("registration", int(registration["id"]))["status"] == (
+        "released")
+
+
+def test_reinstate_through_cli_supervisor_only(
+        repo, setup, db_path, capsys) -> None:
+    from tests.factories import cli_fails, cli_json
+
+    _player, registration = _released_registration(repo, setup, "Cli Returner")
+    reinstate_args = ("registration", "reinstate", "--registration-id",
+                      str(registration["id"]), "--reinstated-on", "2026-11-02",
+                      "--reason", "returned")
+    operator_err = cli_fails(capsys, str(db_path), 1, *reinstate_args,
+                             role="operator")
+    assert "role_forbidden" in operator_err
+    outcome = cli_json(capsys, str(db_path), *reinstate_args)
+    assert outcome["registration"]["status"] == "approved"
+    assert outcome["waived_codes"] == ["registration_closed"]
+    again_err = cli_fails(capsys, str(db_path), 1, *reinstate_args)
+    assert "status_not_reinstatable:approved" in again_err

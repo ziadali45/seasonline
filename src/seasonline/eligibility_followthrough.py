@@ -13,7 +13,13 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from seasonline.domain_eligibility import (
+    eligibility_findings,
+    is_youth_division,
+    refresh_team_counts,
+)
 from seasonline.errors import require_input
+from seasonline.repository import Repository, atomic
 from seasonline.timeutil import parse_date
 from seasonline.verdicts import BlockerVerdict
 
@@ -77,3 +83,54 @@ def assess_reinstatement(
         registration_status=status, reinstated_on=return_day.isoformat(),
         eligible_from=return_day.isoformat() if clear else None,
         waived_codes=waived, blockers=tuple(reinstatement_blockers))
+
+
+@atomic("reinstate_registration", reason=True)
+def reinstate_registration(
+        repo: Repository, registration_id: int, *, reinstated_on: str,
+        reason: str, actor: str, at: str) -> dict[str, object]:
+    """Reinstate a released, rejected or expired registration.
+
+    Eligibility is re-judged live at the return date -- age band,
+    suspension, roster place and another club all block exactly as
+    they would a fresh registration -- with only the closed window
+    waived.  The shirt must still be free on the team, youth consent
+    must already be recorded, and ``eligible_from`` moves to the
+    return date so the released spell stays ineligible.
+    """
+    registration = repo.get("registration", registration_id)
+    player_id = int(registration["player_id"])
+    team_id = int(registration["team_id"])
+    _team, division, season = repo.team_context(team_id)
+    return_day = parse_date(reinstated_on, field="reinstated_on")
+    findings = eligibility_findings(
+        repo, player_id=player_id, team_id=team_id, on=return_day)
+    shirt_number = registration["shirt_number"]
+    shirt_holder = None
+    if shirt_number is not None:
+        holder_row = repo.store.query_one(
+            "SELECT id FROM registrations WHERE team_id = ? AND season_id = ?"
+            " AND shirt_number = ? AND status IN ('pending','approved')"
+            " AND id != ?",
+            (team_id, int(season["id"]), int(shirt_number), registration_id))
+        shirt_holder = int(holder_row["id"]) if holder_row is not None else None
+    duplicate_row = repo.store.query_one(
+        "SELECT id FROM registrations WHERE player_id = ? AND season_id = ?"
+        " AND team_id = ? AND status IN ('pending','approved') AND id != ?",
+        (player_id, int(season["id"]), team_id, registration_id))
+    verdict = assess_reinstatement(
+        status=str(registration["status"]), reinstated_on=reinstated_on,
+        season_ends_on=str(season["ends_on"]),
+        finding_codes=[str(finding["code"]) for finding in findings],
+        shirt_taken_by=shirt_holder,
+        youth_division=is_youth_division(division),
+        consent_recorded=bool(registration["consent_recorded"]),
+        duplicate_active=duplicate_row is not None)
+    verdict.require_ok("reinstatement_blocked")
+    repo.update("registration", registration_id,
+                {"eligible_from": verdict.eligible_from}, actor=actor, at=at)
+    reinstated = repo.domain_transition(
+        "registration", registration_id, "approved", actor, at, reason=reason)
+    refresh_team_counts(repo, team_id, at=at)
+    return {"registration": reinstated, "eligible_from": verdict.eligible_from,
+            "waived_codes": list(verdict.waived_codes), "reason": reason.strip()}
