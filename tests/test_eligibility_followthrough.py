@@ -171,3 +171,80 @@ def test_reinstate_through_cli_supervisor_only(
     assert outcome["waived_codes"] == ["registration_closed"]
     again_err = cli_fails(capsys, str(db_path), 1, *reinstate_args)
     assert "status_not_reinstatable:approved" in again_err
+
+
+COMPLETION = {
+    "status": "valid", "clearance_type": "restricted",
+    "cleared_on": "2026-09-01", "expires_on": "2027-03-01",
+    "completed_on": "2026-11-15", "provider": "Dr Hart",
+}
+
+
+def test_clearance_completion_keeps_original_expiry() -> None:
+    from seasonline.eligibility_followthrough import (
+        assess_clearance_completion,
+    )
+
+    verdict = assess_clearance_completion(**COMPLETION)
+    assert verdict.ok
+    assert verdict.successor_expires_on == "2027-03-01"
+    assert verdict.completed_on == "2026-11-15"
+    return_to_play = assess_clearance_completion(
+        **{**COMPLETION, "clearance_type": "return-to-play"})
+    assert return_to_play.ok
+
+
+def test_clearance_completion_blockers_in_order() -> None:
+    from seasonline.eligibility_followthrough import (
+        assess_clearance_completion,
+    )
+
+    verdict = assess_clearance_completion(**{
+        **COMPLETION, "status": "revoked", "clearance_type": "full",
+        "completed_on": "2026-08-01", "provider": "  "})
+    assert verdict.blockers == (
+        "clearance_not_valid:revoked", "clearance_already_full:full",
+        "completed_before_cleared:2026-08-01<2026-09-01",
+        "provider_required")
+    assert verdict.successor_expires_on is None
+    on_expiry = assess_clearance_completion(
+        **{**COMPLETION, "completed_on": "2027-03-01"})
+    assert on_expiry.blockers == (
+        "completed_at_or_after_expiry:2027-03-01>=2027-03-01",)
+    day_before = assess_clearance_completion(
+        **{**COMPLETION, "completed_on": "2027-02-28"})
+    assert day_before.ok
+
+
+def test_clearance_expiry_plan_inclusive_boundary() -> None:
+    from seasonline.eligibility_followthrough import plan_clearance_expiry
+
+    plan = plan_clearance_expiry([
+        (5, "valid", "2026-11-01"), (2, "valid", "2026-10-31"),
+        (9, "valid", "2027-03-01"), (4, "expired", "2026-01-01"),
+        (7, "revoked", "2026-01-01"), (3, "valid", "2026-09-15"),
+    ], as_of="2026-11-01")
+    assert plan.expire_ids == (2, 3)
+    assert plan.still_valid_ids == (5, 9)
+    assert (plan.already_expired_count, plan.revoked_count) == (1, 1)
+    assert plan.as_of == "2026-11-01"
+    empty_plan = plan_clearance_expiry([], as_of="2026-11-01")
+    assert empty_plan.expire_ids == ()
+    assert empty_plan.still_valid_ids == ()
+
+
+def test_clearance_expiry_plan_idempotent_property() -> None:
+    from seasonline.eligibility_followthrough import plan_clearance_expiry
+
+    rng = random.Random(20261101)
+    for _trial in range(200):
+        rows = [(index + 1, rng.choice(("valid", "expired", "revoked")),
+                 f"2026-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}")
+                for index in range(rng.randint(0, 12))]
+        first_plan = plan_clearance_expiry(rows, as_of="2026-11-01")
+        swept_rows = [(row_id, "expired" if row_id in first_plan.expire_ids
+                       else status, expires)
+                      for row_id, status, expires in rows]
+        second_plan = plan_clearance_expiry(swept_rows, as_of="2026-11-01")
+        assert second_plan.expire_ids == ()
+        assert second_plan.still_valid_ids == first_plan.still_valid_ids

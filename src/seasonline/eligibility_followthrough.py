@@ -134,3 +134,101 @@ def reinstate_registration(
     refresh_team_counts(repo, team_id, at=at)
     return {"registration": reinstated, "eligible_from": verdict.eligible_from,
             "waived_codes": list(verdict.waived_codes), "reason": reason.strip()}
+
+
+CLEARANCE_TYPES = ("full", "restricted", "return-to-play")
+COMPLETABLE_TYPES = ("restricted", "return-to-play")
+
+
+@dataclass(frozen=True, slots=True)
+class ClearanceCompletionVerdict(BlockerVerdict):
+    """Judgement of completing a restricted clearance to full."""
+
+    clearance_type: str
+    completed_on: str
+    successor_expires_on: str | None
+    blockers: tuple[str, ...] = ()
+
+
+def assess_clearance_completion(
+        *, status: str, clearance_type: str, cleared_on: str,
+        expires_on: str, completed_on: str,
+        provider: str) -> ClearanceCompletionVerdict:
+    """Judge completing one clearance to ``full`` on ``completed_on``.
+
+    Completion never extends cover: the successor full clearance
+    expires on the original expiry date, so a player who needs longer
+    cover needs a fresh assessment, not a completion.  The provider
+    who signed the completion must be named -- an anonymous upgrade
+    from restricted to full is exactly what the audit trail exists
+    to prevent.
+    """
+    require_input(clearance_type in CLEARANCE_TYPES, "clearance_type",
+                  f"unknown clearance type {clearance_type!r}")
+    cleared_day = parse_date(cleared_on, field="cleared_on")
+    expiry_day = parse_date(expires_on, field="expires_on")
+    completion_day = parse_date(completed_on, field="completed_on")
+    completion_blockers: list[str] = []
+    if status != "valid":
+        completion_blockers.append(f"clearance_not_valid:{status}")
+    if clearance_type not in COMPLETABLE_TYPES:
+        completion_blockers.append(f"clearance_already_full:{clearance_type}")
+    if completion_day < cleared_day:
+        completion_blockers.append(
+            f"completed_before_cleared:{completion_day.isoformat()}"
+            f"<{cleared_day.isoformat()}")
+    if completion_day >= expiry_day:
+        completion_blockers.append(
+            f"completed_at_or_after_expiry:{completion_day.isoformat()}"
+            f">={expiry_day.isoformat()}")
+    if not provider.strip():
+        completion_blockers.append("provider_required")
+    return ClearanceCompletionVerdict(
+        clearance_type=clearance_type,
+        completed_on=completion_day.isoformat(),
+        successor_expires_on=(expiry_day.isoformat()
+                              if not completion_blockers else None),
+        blockers=tuple(completion_blockers))
+
+
+@dataclass(frozen=True, slots=True)
+class ClearanceExpiryPlan(BlockerVerdict):
+    """Which stored clearances an expiry sweep at ``as_of`` moves."""
+
+    as_of: str
+    expire_ids: tuple[int, ...]
+    still_valid_ids: tuple[int, ...]
+    already_expired_count: int
+    revoked_count: int
+    blockers: tuple[str, ...] = ()
+
+
+def plan_clearance_expiry(
+        clearances: Iterable[tuple[int, str, str]],
+        *, as_of: str) -> ClearanceExpiryPlan:
+    """Plan expiring valid clearances whose cover ended before ``as_of``.
+
+    A clearance expiring exactly on ``as_of`` still covers that day
+    (cover is inclusive at both ends), so only ``expires_on < as_of``
+    moves.  Revoked and already-expired rows are counted, never
+    touched: the sweep is idempotent and its second run plans no
+    writes.
+    """
+    sweep_day = parse_date(as_of, field="as_of")
+    expire_ids: list[int] = []
+    still_valid: list[int] = []
+    expired_count = 0
+    revoked_count = 0
+    for clearance_id, clearance_status, clearance_expires in clearances:
+        if clearance_status == "expired":
+            expired_count += 1
+        elif clearance_status == "revoked":
+            revoked_count += 1
+        elif parse_date(clearance_expires, field="expires_on") < sweep_day:
+            expire_ids.append(clearance_id)
+        else:
+            still_valid.append(clearance_id)
+    return ClearanceExpiryPlan(
+        as_of=sweep_day.isoformat(), expire_ids=tuple(sorted(expire_ids)),
+        still_valid_ids=tuple(sorted(still_valid)),
+        already_expired_count=expired_count, revoked_count=revoked_count)
