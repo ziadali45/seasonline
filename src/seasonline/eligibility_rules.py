@@ -94,19 +94,19 @@ def age_on(born: date, on: date) -> int:
 
 
 def age_band_codes(age: int, division: Mapping[str, object]) -> tuple[str, ...]:
-    """Blocker codes for ``age`` against an optional inclusive band.
+    """Blocker band_codes for ``age`` against an optional inclusive band.
 
     Registration findings and the division audit judge the same band;
-    the codes (and their order) live here so the two readings cannot
+    the band_codes (and their order) live here so the two readings cannot
     drift on boundary ages, which are inside the band.
     """
     min_age, max_age = division.get("min_age"), division.get("max_age")
-    codes: list[str] = []
+    band_codes: list[str] = []
     if isinstance(min_age, int) and age < min_age:
-        codes.append("age_below_minimum")
+        band_codes.append("age_below_minimum")
     if isinstance(max_age, int) and age > max_age:
-        codes.append("age_above_maximum")
-    return tuple(codes)
+        band_codes.append("age_above_maximum")
+    return tuple(band_codes)
 
 
 def check_age_band(born: date, band: AgeBand, season_start: date,

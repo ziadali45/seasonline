@@ -193,16 +193,16 @@ def squad(repo: Repository, team_id: int, *, season_id: int) -> list[Row]:
 
 def roster_status(repo: Repository, team_id: int, *, season_id: int) -> dict[str, object]:
     team, division, _season = repo.team_context(team_id)
-    counts = repo.store.query_one(
+    roster_counts = repo.store.query_one(
         "SELECT SUM(status = 'approved') AS approved, SUM(status = 'pending') AS pending"
         " FROM registrations WHERE team_id = ? AND season_id = ?",
         (team_id, season_id),
     ) or {}
-    approved = int(counts.get("approved") or 0)
+    approved = int(roster_counts.get("approved") or 0)
     return { "team_id": team_id,
         "team": team["name"],
         "approved": approved,
-        "pending": int(counts.get("pending") or 0),
+        "pending": int(roster_counts.get("pending") or 0),
         "roster_min": int(division["roster_min"]),
         "roster_max": int(division["roster_max"]),
         "meets_minimum": approved >= int(division["roster_min"]),

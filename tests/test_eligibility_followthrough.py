@@ -18,11 +18,11 @@ CLEAR = {
 
 
 def test_clear_reinstatement_eligible_from_return_date() -> None:
-    verdict = assess_reinstatement(**CLEAR)
-    assert verdict.ok
-    assert verdict.eligible_from == "2026-11-02"
-    assert verdict.waived_codes == ()
-    assert verdict.blockers == ()
+    clear_verdict = assess_reinstatement(**CLEAR)
+    assert clear_verdict.ok
+    assert clear_verdict.eligible_from == "2026-11-02"
+    assert clear_verdict.waived_codes == ()
+    assert clear_verdict.blockers == ()
 
 
 def test_closed_window_waived_but_other_findings_block() -> None:
@@ -38,17 +38,17 @@ def test_closed_window_waived_but_other_findings_block() -> None:
 
 
 def test_every_blocker_named_in_fixed_order() -> None:
-    verdict = assess_reinstatement(**{
+    blocked_verdict = assess_reinstatement(**{
         **CLEAR, "status": "approved", "reinstated_on": "2027-06-01",
         "finding_codes": ("age_above_maximum",), "shirt_taken_by": 77,
         "youth_division": True, "duplicate_active": True})
-    assert verdict.blockers == (
+    assert blocked_verdict.blockers == (
         "status_not_reinstatable:approved",
         "after_season_end:2027-06-01>2027-05-31",
         "age_above_maximum", "duplicate_active_registration",
         "shirt_taken:77", "consent_missing")
-    assert verdict.first_blocker() == "status_not_reinstatable:approved"
-    assert verdict.blocker_count() == 6
+    assert blocked_verdict.first_blocker() == "status_not_reinstatable:approved"
+    assert blocked_verdict.blocker_count() == 6
 
 
 def test_reinstatable_statuses_and_season_end_boundary() -> None:

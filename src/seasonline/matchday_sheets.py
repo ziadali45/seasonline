@@ -156,22 +156,22 @@ def lineup_eligibility(facts: tuple[PlayerKickoffFacts, ...],
     eligible: list[int] = []
     blockers: list[tuple[int, str]] = []
     for fact in facts:
-        codes: list[str] = []
+        lineup_codes: list[str] = []
         if fact.player_status != "active":
-            codes.append(f"player_not_active:{fact.player_status}")
+            lineup_codes.append(f"player_not_active:{fact.player_status}")
         if fact.registration_status != "approved":
-            codes.append(
+            lineup_codes.append(
                 f"registration_not_approved:{fact.registration_status}")
         if fact.eligible_from is not None and fixture_on < fact.eligible_from:
-            codes.append(f"eligibility_not_started:{fact.eligible_from}")
+            lineup_codes.append(f"eligibility_not_started:{fact.eligible_from}")
         if fact.eligible_until is not None and fixture_on > fact.eligible_until:
-            codes.append(f"eligibility_lapsed:{fact.eligible_until}")
+            lineup_codes.append(f"eligibility_lapsed:{fact.eligible_until}")
         if fact.suspended_on:
-            codes.append("suspended_on_fixture_date")
+            lineup_codes.append("suspended_on_fixture_date")
         if not fact.clearance_valid:
-            codes.append("clearance_not_valid")
-        if codes:
-            blockers.extend((fact.player_id, code) for code in codes)
+            lineup_codes.append("clearance_not_valid")
+        if lineup_codes:
+            blockers.extend((fact.player_id, code) for code in lineup_codes)
         else:
             eligible.append(fact.player_id)
     return LineupVerdict(fixture_on, tuple(eligible), tuple(blockers))
