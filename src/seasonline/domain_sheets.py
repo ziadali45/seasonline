@@ -64,24 +64,24 @@ def submit_team_sheet(
     submitted_on: str, actor: str, at: str, substitutes: str = "",
     captain_player_id: int | None = None, formation: str | None = None,
     notes: str = "") -> Row:
-    """Lodge one team's sheet for a fixture, shape judged exactly."""
+    """Lodge one team's sheet for a submitted_fixture, shape judged exactly."""
     parse_date(submitted_on, field="submitted_on")
-    fixture, division = _fixture_for_team(repo, fixture_id, team_id)
-    require_status(fixture, ("scheduled", "confirmed"),
+    submitted_fixture, submitted_division = _fixture_for_team(repo, fixture_id, team_id)
+    require_status(submitted_fixture, ("scheduled", "confirmed"),
                    "fixture_not_sheetable", "fixture")
-    if submitted_on > str(fixture["scheduled_on"]):
+    if submitted_on > str(submitted_fixture["scheduled_on"]):
         raise RefusalError("sheet_submitted_late",
-            f"sheet submitted {submitted_on} after fixture "
-            f"{fixture['scheduled_on']}")
+            f"sheet submitted {submitted_on} after submitted_fixture "
+            f"{submitted_fixture['scheduled_on']}")
     starter_ids = parse_player_ids(starters, field="starters")
     bench_ids = parse_player_ids(substitutes, field="substitutes")
     shape = validate_sheet_shape(starter_ids, bench_ids, captain_player_id,
-                                 formation, sheet_limits(division))
+                                 formation, sheet_limits(submitted_division))
     shape.require_ok("sheet_shape_invalid")
-    if shape.squad_size > int(division["roster_max"]):
+    if shape.squad_size > int(submitted_division["roster_max"]):
         raise RefusalError("sheet_squad_over_roster",
             f"squad {shape.squad_size} over roster_max "
-            f"{division['roster_max']}")
+            f"{submitted_division['roster_max']}")
     payload = {"fixture_id": fixture_id, "team_id": team_id,
                "submitted_on": submitted_on, "formation": shape.formation,
                "captain_player_id": captain_player_id,
@@ -169,9 +169,9 @@ def _covering_ids(repo: Repository, select_covering: str, fixture_on: str,
 
 
 def lineup_check(repo: Repository, fixture_id: int, *,team_id: int) -> dict[str, object]:
-    """Kickoff eligibility verdict for one team's sheet on a fixture."""
-    fixture, division = _fixture_for_team(repo, fixture_id, team_id)
-    fixture_on = str(fixture["scheduled_on"])
+    """Kickoff eligibility verdict for one team's sheet on a checked_fixture."""
+    checked_fixture, checked_division = _fixture_for_team(repo, fixture_id, team_id)
+    fixture_on = str(checked_fixture["scheduled_on"])
     sheet = sheet_for(repo, fixture_id, team_id)
     base: dict[str, object] = {"fixture_id": fixture_id, "team_id": team_id,
                                "fixture_on": fixture_on}
@@ -183,7 +183,7 @@ def lineup_check(repo: Repository, fixture_id: int, *,team_id: int) -> dict[str,
     bench_ids = parse_player_ids(sheet["substitutes"], field="substitutes")
     verdict = lineup_eligibility(
         _kickoff_facts(repo, starter_ids + bench_ids, team_id=team_id,
-                       season_id=int(division["season_id"]),
+                       season_id=int(checked_division["season_id"]),
                        fixture_on=fixture_on),
         fixture_on)
     return {**base, "sheet_status": sheet["status"],
@@ -262,22 +262,22 @@ def record_substitution(
     """Record one substitution against the team's locked sheet.
 
     The sheet must be locked (the lineup was judged eligible), the
-    fixture confirmed or played, and the change legal under the
-    division match length with the standard five-change, three-window
+    substitution_fixture confirmed or played, and the change legal under the
+    substitution_division match length with the standard five-change, three-window
     limits unless the competition plays rolling substitutions.
     """
-    fixture, division = _fixture_for_team(repo, fixture_id, team_id)
-    require_status(fixture, ("confirmed", "played"),
+    substitution_fixture, substitution_division = _fixture_for_team(repo, fixture_id, team_id)
+    require_status(substitution_fixture, ("confirmed", "played"),
                    "fixture_not_in_play", "fixture")
     sheet = sheet_for(repo, fixture_id, team_id)
     if sheet is None or sheet["status"] != "locked":
         raise RefusalError("sheet_not_locked",
-            "substitutions need a locked team sheet for this fixture")
+            "substitutions need a locked team sheet for this substitution_fixture")
     limits = SubstitutionLimits(
-        match_minutes=int(division["match_minutes"]), rolling=rolling)
+        match_minutes=int(substitution_division["match_minutes"]), rolling=rolling)
     verdict = validate_change(
         _change_state(repo, sheet, fixture_id, team_id,
-                      int(division["match_minutes"])),
+                      int(substitution_division["match_minutes"])),
         off_id=off_player_id, on_id=on_player_id, minute=minute,
         limits=limits)
     verdict.require_ok("substitution_not_legal")

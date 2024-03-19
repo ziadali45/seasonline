@@ -20,7 +20,7 @@ def season_fees_closeout( repo: Repository, *, season_id: int, as_of: str) -> di
     closeout_day = as_of_date(as_of)
     rollup = season_fee_rollup(repo, season_id=season_id,
                                as_of=closeout_day.isoformat())
-    counts = repo.store.query_one(
+    closeout_counts = repo.store.query_one(
         "SELECT"
         " SUM(" + OPEN_INVOICE_SQL + " AND balance_cents > 0)"
         "     AS open_invoices,"
@@ -92,8 +92,8 @@ def season_fees_closeout( repo: Repository, *, season_id: int, as_of: str) -> di
     closeout_blockers: list[str] = []
     if closeout_facts.open_balance_cents:
         closeout_blockers.append(f"unsettled_fees_cents:{closeout_facts.open_balance_cents}")
-    if int(counts.get("draft_invoices") or 0):
-        closeout_blockers.append(f"draft_invoices:{counts['draft_invoices']}")
+    if int(closeout_counts.get("draft_invoices") or 0):
+        closeout_blockers.append(f"draft_invoices:{closeout_counts['draft_invoices']}")
     if unallocated:
         closeout_blockers.append(f"unallocated_payments_cents:{unallocated}")
     if reconciliation["pending_write_off_requests"]:
@@ -106,12 +106,12 @@ def season_fees_closeout( repo: Repository, *, season_id: int, as_of: str) -> di
     return {"season_id": season_id, "as_of": closeout_day.isoformat(),
             "season_totals": totals,
             "open_balance_cents": closeout_facts.open_balance_cents,
-            "open_invoices": int(counts.get("open_invoices") or 0),
-            "overdue_invoices": int(counts.get("overdue_invoices") or 0),
-            "draft_invoices": int(counts.get("draft_invoices") or 0),
+            "open_invoices": int(closeout_counts.get("open_invoices") or 0),
+            "overdue_invoices": int(closeout_counts.get("overdue_invoices") or 0),
+            "draft_invoices": int(closeout_counts.get("draft_invoices") or 0),
             "written_off_invoices": int(
-                counts.get("written_off_invoices") or 0),
-            "written_off_cents": int(counts.get("written_off_cents") or 0),
+                closeout_counts.get("written_off_invoices") or 0),
+            "written_off_cents": int(closeout_counts.get("written_off_cents") or 0),
             "unallocated_payments_cents": unallocated,
             "reconciliation": reconciliation,
             "blockers": closeout_blockers, "fees_settled": not closeout_blockers}

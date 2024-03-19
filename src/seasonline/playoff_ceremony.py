@@ -116,12 +116,12 @@ def schedule_ceremony(repo: Repository, bracket_id: int, *, held_on: str,
 @atomic("hold_honours_ceremony")
 def hold_ceremony(repo: Repository, ceremony_id: int, *, actor: str,
                   at: str) -> dict[str, object]:
-    """Hold a scheduled ceremony: transition held, allocate trophy awards."""
-    ceremony = repo.get("honours-ceremony", ceremony_id)
-    refuse_status(ceremony, ("held", "cancelled"),
-                  "ceremony_not_scheduled", "honours ceremony")
-    held_on = str(ceremony["held_on"])
-    bracket_id = int(ceremony["bracket_id"])
+    """Hold a scheduled held_ceremony: transition held, allocate trophy awards."""
+    held_ceremony = repo.get("honours-ceremony", ceremony_id)
+    refuse_status(held_ceremony, ("held", "cancelled"),
+                  "ceremony_not_scheduled", "honours held_ceremony")
+    held_on = str(held_ceremony["held_on"])
+    bracket_id = int(held_ceremony["bracket_id"])
     completion = _ready_completion(repo, bracket_id, held_on)
     placements = _placements_of(completion)
     season_id = int(str(completion["season_id"]))
@@ -141,25 +141,25 @@ def hold_ceremony(repo: Repository, ceremony_id: int, *, actor: str,
 @atomic("cancel_honours_ceremony", reason=True)
 def cancel_ceremony(repo: Repository, ceremony_id: int, *, actor: str,
                     at: str, reason: str) -> dict[str, object]:
-    """Cancel a scheduled ceremony; a held ceremony cannot be unheld."""
-    ceremony = repo.get("honours-ceremony", ceremony_id)
-    refuse_status(ceremony, ("held", "cancelled"),
-                  "ceremony_not_scheduled", "honours ceremony")
+    """Cancel a scheduled cancelled_ceremony; a held cancelled_ceremony cannot be unheld."""
+    cancelled_ceremony = repo.get("honours-ceremony", ceremony_id)
+    refuse_status(cancelled_ceremony, ("held", "cancelled"),
+                  "ceremony_not_scheduled", "honours cancelled_ceremony")
     cancelled = repo.domain_transition(
         "honours-ceremony", ceremony_id, "cancelled", actor, at,
         reason=reason)
-    return {"ceremony": cancelled, "bracket_id": int(ceremony["bracket_id"])}
+    return {"ceremony": cancelled, "bracket_id": int(cancelled_ceremony["bracket_id"])}
 
 
 @atomic("reschedule_honours_ceremony")
 def reschedule_ceremony(repo: Repository, ceremony_id: int, *,
                         held_on: str, actor: str, at: str,
                         venue_id: int | None = None) -> dict[str, object]:
-    """Move a scheduled or cancelled ceremony to a new date/venue."""
-    ceremony = repo.get("honours-ceremony", ceremony_id)
-    refuse_status(ceremony, ("held",), "ceremony_already_held",
-                  "honours ceremony")
-    _ready_completion(repo, int(ceremony["bracket_id"]), held_on)
+    """Move a scheduled or cancelled moved_ceremony to a new date/venue."""
+    moved_ceremony = repo.get("honours-ceremony", ceremony_id)
+    refuse_status(moved_ceremony, ("held",), "ceremony_already_held",
+                  "honours moved_ceremony")
+    _ready_completion(repo, int(moved_ceremony["bracket_id"]), held_on)
     payload: dict[str, object] = {"held_on": held_on}
     if venue_id is not None:
         payload["venue_id"] = venue_id
@@ -168,7 +168,7 @@ def reschedule_ceremony(repo: Repository, ceremony_id: int, *,
     if moved["status"] == "cancelled":
         moved = repo.domain_transition(
             "honours-ceremony", ceremony_id, "scheduled", actor, at)
-    return {"ceremony": moved, "bracket_id": int(ceremony["bracket_id"]),
+    return {"ceremony": moved, "bracket_id": int(moved_ceremony["bracket_id"]),
             "held_on": held_on}
 
 
