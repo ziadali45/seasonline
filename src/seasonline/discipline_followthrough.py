@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from typing import NamedTuple
 
 from seasonline.errors import require_input, require_positive
+from seasonline.repository import Repository, json_ids
+from seasonline.sql_shapes import SUSPENSION_CASE_JOINS, json_in
 from seasonline.timeutil import parse_date
 from seasonline.verdicts import BlockerVerdict
 
@@ -130,3 +132,67 @@ def assess_serving_ledger(
         over_served=max(0, served_total - matches_banned),
         completed_on=completion_day,
         next_counting_fixture_id=next_counting)
+
+
+def suspension_serving(
+        repo: Repository, suspension_id: int, *,
+        as_of: str) -> dict[str, object]:
+    """Serving ledger for one suspension at ``as_of``.
+
+    Scope follows the case: a suspension from a case tied to a
+    fixture serves only in that fixture's division, one with no case
+    fixture serves in every competition the player's approved teams
+    play in.  Team ids bind through ``json_each`` in one query, so a
+    player registered with several teams costs no per-team reads.
+    The stored ``matches_served`` counter is reported beside the
+    recomputed served count with ``serving_drift`` flagging any
+    disagreement instead of silently trusting either figure.
+    """
+    suspension_row = repo.store.query_one(
+        "SELECT s.id, s.player_id, s.case_id, s.starts_on, s.ends_on,"
+        " s.matches_banned, s.matches_served, s.status,"
+        " cf.division_id AS scope_division_id"
+        " FROM suspensions s" + SUSPENSION_CASE_JOINS + " WHERE s.id = ?",
+        (suspension_id,))
+    if suspension_row is None:
+        repo.get("suspension", suspension_id)  # raises not_found
+        suspension_row = {}
+    player_id = int(suspension_row["player_id"])
+    team_rows = repo.store.query(
+        "SELECT DISTINCT team_id FROM registrations"
+        " WHERE player_id = ? AND status = 'approved' ORDER BY team_id",
+        (player_id,))
+    team_ids = [int(row["team_id"]) for row in team_rows]
+    fixture_rows: list[dict[str, object]] = []
+    if team_ids:
+        fixture_rows = repo.store.query(
+            "SELECT f.id AS fixture_id, f.division_id, f.scheduled_on, f.status"
+            " FROM fixtures f WHERE (" + json_in("f.home_team_id")
+            + " OR " + json_in("f.away_team_id") + ")"
+            " ORDER BY f.scheduled_on, f.id",
+            (json_ids(team_ids), json_ids(team_ids)))
+    scope_value = suspension_row["scope_division_id"]
+    ledger = assess_serving_ledger(
+        matches_banned=int(suspension_row["matches_banned"]),
+        starts_on=str(suspension_row["starts_on"]),
+        scope_division_id=int(scope_value) if scope_value is not None else None,
+        fixtures=[ServingFixture(int(row["fixture_id"]),
+                                 int(row["division_id"]),
+                                 str(row["scheduled_on"]), str(row["status"]))
+                  for row in fixture_rows],
+        as_of=as_of)
+    stored_served = int(suspension_row["matches_served"] or 0)
+    return {
+        "suspension_id": suspension_id, "player_id": player_id,
+        "status": suspension_row["status"], "as_of": as_of,
+        "starts_on": suspension_row["starts_on"],
+        "scope_division_id": ledger.scope_division_id,
+        "matches_banned": ledger.matches_banned, "served": ledger.served,
+        "remaining": ledger.remaining, "over_served": ledger.over_served,
+        "completed_on": ledger.completed_on,
+        "next_counting_fixture_id": ledger.next_counting_fixture_id,
+        "stored_matches_served": stored_served,
+        "serving_drift": stored_served != ledger.served,
+        "by_division": [row._asdict() for row in ledger.by_division],
+        "entries": [entry._asdict() for entry in ledger.entries],
+    }
