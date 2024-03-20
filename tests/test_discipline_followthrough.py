@@ -98,3 +98,63 @@ def test_serving_ledger_counts_reconcile_property() -> None:
             assert ledger.completed_on == counted_entries[banned - 1].scheduled_on
         else:
             assert ledger.completed_on is None
+
+
+def _played_alpha_fixture(repo, setup, scheduled_on, round_number):
+    from tests.factories import make_fixture, record_result
+
+    played = make_fixture(repo, setup, scheduled_on=scheduled_on,
+                          round_number=round_number)
+    record_result(repo, played, 2, 1, recorded_on=scheduled_on)
+    return played
+
+
+def test_suspension_serving_domain_ledger(repo, setup) -> None:
+    from seasonline.discipline_followthrough import suspension_serving
+    from tests.factories import (
+        make_fixture,
+        make_registered_player,
+        make_suspension,
+    )
+
+    banned_player = make_registered_player(
+        repo, "Banned Player", setup["teams"][0])
+    make_registered_player(repo, "Alpha Mate", setup["teams"][0])
+    make_registered_player(repo, "Beta One", setup["teams"][1])
+    make_registered_player(repo, "Beta Two", setup["teams"][1])
+    suspension = make_suspension(repo, banned_player, matches_banned=2)
+    _played_alpha_fixture(repo, setup, "2026-09-05", 1)
+    _played_alpha_fixture(repo, setup, "2026-09-12", 2)
+    upcoming = make_fixture(repo, setup, scheduled_on="2026-09-19",
+                            round_number=3)
+    serving = suspension_serving(repo, int(suspension["id"]),
+                                 as_of="2026-09-15")
+    assert (serving["served"], serving["remaining"]) == (2, 0)
+    assert serving["completed_on"] == "2026-09-12"
+    assert serving["scope_division_id"] is None
+    assert serving["next_counting_fixture_id"] == int(upcoming["id"])
+    assert serving["serving_drift"] is True
+    assert serving["stored_matches_served"] == 0
+    assert [entry["reason"] for entry in serving["entries"]] == [
+        "counted", "counted", "not_played"]
+
+
+def test_suspension_serving_through_cli(repo, setup, db_path, capsys) -> None:
+    from tests.factories import (
+        cli_fails,
+        cli_json,
+        make_registered_player,
+        make_suspension,
+    )
+
+    cli_player = make_registered_player(repo, "Cli Banned", setup["teams"][0])
+    cli_suspension = make_suspension(repo, cli_player, matches_banned=3)
+    serving = cli_json(capsys, str(db_path), "suspension", "serving",
+                       "--suspension-id", str(cli_suspension["id"]),
+                       "--as-of", "2026-09-15")
+    assert (serving["served"], serving["remaining"]) == (0, 3)
+    assert serving["entries"] == []
+    missing_err = cli_fails(capsys, str(db_path), 1, "suspension", "serving",
+                            "--suspension-id", "4242",
+                            "--as-of", "2026-09-15")
+    assert "not_found" in missing_err

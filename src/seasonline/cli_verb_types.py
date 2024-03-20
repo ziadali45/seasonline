@@ -128,6 +128,7 @@ CEREMONY_RESCHEDULE = (*_dated("ceremony_id", "held_on"),
 SHEET_ONLY = _only("sheet_id")
 SHEET_REASON = _with_reason("sheet_id")
 REGISTRATION_REASON = _with_reason("registration_id")
+SUSPENSION_AS_OF = (req("suspension_id", "int"), req("as_of", "date"))
 REGISTRATION_REINSTATE = (req("registration_id", "int"),
                           req("reinstated_on", "date"), req("reason"))
 RESULT_ONLY = _only("result_id")

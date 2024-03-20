@@ -43,7 +43,7 @@ def _separator(upper: MiniLine, lower: MiniLine,
                table: dict[int, dict[str, object]]) -> str:
     """First tiebreak key separating two adjacent mini-table lines."""
     upper_row, lower_row = table[upper.team_id], table[lower.team_id]
-    checks = (
+    separator_checks = (
         ("head_to_head_points", upper.points, lower.points),
         ("head_to_head_difference", upper.difference, lower.difference),
         ("head_to_head_scored", upper.scored, lower.scored),
@@ -54,7 +54,7 @@ def _separator(upper: MiniLine, lower: MiniLine,
         ("disciplinary", -table_cell(upper_row, "disciplinary"),
          -table_cell(lower_row, "disciplinary")),
     )
-    for label, upper_value, lower_value in checks:
+    for label, upper_value, lower_value in separator_checks:
         if upper_value != lower_value:
             return label
     return "team_name"

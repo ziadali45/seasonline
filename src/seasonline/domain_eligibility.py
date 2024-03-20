@@ -154,25 +154,26 @@ def decide_registration(
             raise RefusalError("consent_missing",
                 "youth division registration needs recorded guardian consent",
             )
-        updated = repo.domain_transition("registration", registration_id, "approved", actor, at)
+        decided_registration = repo.domain_transition(
+            "registration", registration_id, "approved", actor, at)
     if not approve:
         require_reason(reason)
-        updated = repo.domain_transition(
+        decided_registration = repo.domain_transition(
             "registration", registration_id, "rejected", actor, at,
             reason=reason)
     refresh_team_counts(repo, int(row["team_id"]), at=at)
-    return updated
+    return decided_registration
 
 
 @atomic("release_player", reason=True)
 def release_player(
     repo: Repository, registration_id: int, *, actor: str, at: str, reason: str) -> Row:
     row = repo.get("registration", registration_id)
-    updated = repo.domain_transition(
+    released_registration = repo.domain_transition(
         "registration", registration_id, "released", actor, at,
         reason=reason)
     refresh_team_counts(repo, int(row["team_id"]), at=at)
-    return updated
+    return released_registration
 
 
 def squad(repo: Repository, team_id: int, *, season_id: int) -> list[Row]:
