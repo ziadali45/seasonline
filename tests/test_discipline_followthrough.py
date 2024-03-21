@@ -158,3 +158,84 @@ def test_suspension_serving_through_cli(repo, setup, db_path, capsys) -> None:
                             "--suspension-id", "4242",
                             "--as-of", "2026-09-15")
     assert "not_found" in missing_err
+
+
+APPEAL_CASE = {
+    "fee_cents": 1001, "matches_banned": 5, "matches_served": 2,
+    "fine_cents": 10001, "points_deducted": 3,
+}
+
+
+def test_appeal_effects_by_outcome() -> None:
+    from seasonline.discipline_followthrough import assess_appeal_effects
+
+    upheld = assess_appeal_effects(outcome="upheld", **APPEAL_CASE)
+    assert (upheld.refund_cents, upheld.retained_cents) == (1001, 0)
+    assert (upheld.remaining_before, upheld.remaining_after) == (3, 0)
+    assert (upheld.fine_payable_cents, upheld.fine_waived_cents) == (0, 10001)
+    assert upheld.points_after == 0
+    assert upheld.sanction_lifted is True
+    partial = assess_appeal_effects(outcome="partially_upheld", **APPEAL_CASE)
+    assert (partial.refund_cents, partial.retained_cents) == (500, 501)
+    assert partial.remaining_after == 1
+    assert (partial.fine_payable_cents, partial.fine_waived_cents) == (
+        5000, 5001)
+    assert partial.points_after == 1
+    assert partial.sanction_lifted is False
+    dismissed = assess_appeal_effects(outcome="dismissed", **APPEAL_CASE)
+    assert (dismissed.refund_cents, dismissed.remaining_after) == (0, 3)
+    assert dismissed.fine_payable_cents == 10001
+    assert dismissed.points_after == 3
+
+
+def test_appeal_withdrawal_refund_depends_on_hearing() -> None:
+    from seasonline.discipline_followthrough import assess_appeal_effects
+
+    before_hearing = assess_appeal_effects(
+        outcome="withdrawn_before_hearing", **APPEAL_CASE)
+    assert before_hearing.refund_cents == 750
+    assert before_hearing.remaining_after == 3
+    after_hearing = assess_appeal_effects(
+        outcome="withdrawn_after_hearing", **APPEAL_CASE)
+    assert after_hearing.refund_cents == 250
+    assert after_hearing.fine_payable_cents == 10001
+
+
+def test_appeal_effects_over_served_and_refusals() -> None:
+    from seasonline.discipline_followthrough import assess_appeal_effects
+
+    over_served = assess_appeal_effects(**{
+        **APPEAL_CASE, "outcome": "partially_upheld", "matches_served": 9})
+    assert (over_served.remaining_before, over_served.remaining_after) == (0, 0)
+    assert_refusals([
+        ("unknown_appeal_outcome", lambda: assess_appeal_effects(
+            outcome="ignored", **APPEAL_CASE)),
+        ("appeal_fine_cents", lambda: assess_appeal_effects(
+            outcome="upheld", **{**APPEAL_CASE, "fine_cents": -1})),
+        ("appeal_matches_served", lambda: assess_appeal_effects(
+            outcome="upheld", **{**APPEAL_CASE, "matches_served": -1})),
+    ], InputError)
+
+
+def test_appeal_effects_never_worsen_sanction_property() -> None:
+    from seasonline.discipline_followthrough import (
+        APPEAL_OUTCOMES,
+        assess_appeal_effects,
+    )
+
+    rng = random.Random(20261003)
+    for _trial in range(250):
+        banned = rng.randint(0, 10)
+        served = rng.randint(0, 12)
+        fine = rng.randint(0, 50000)
+        points = rng.randint(0, 9)
+        fee = rng.randint(0, 5000)
+        for outcome in APPEAL_OUTCOMES:
+            effects = assess_appeal_effects(
+                outcome=outcome, fee_cents=fee, matches_banned=banned,
+                matches_served=served, fine_cents=fine,
+                points_deducted=points)
+            assert effects.refund_cents + effects.retained_cents == fee
+            assert 0 <= effects.remaining_after <= effects.remaining_before
+            assert effects.fine_payable_cents + effects.fine_waived_cents == fine
+            assert 0 <= effects.points_after <= points
