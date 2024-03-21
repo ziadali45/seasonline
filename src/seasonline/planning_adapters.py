@@ -57,18 +57,18 @@ def official_recommendations(
     adapter reason codes before scoring.  Division tiers above six
     have no published crew shape and refuse in the engine.
     """
-    fixture, official_division = repo.fixture_and_division(fixture_id)
-    kickoff = _kickoff_moment(fixture)
+    recommended_fixture, official_division = repo.fixture_and_division(fixture_id)
+    kickoff = _kickoff_moment(recommended_fixture)
     duration = int(official_division["match_minutes"])
     window_end = kickoff + timedelta(
         minutes=duration + int(official_division["turnaround_minutes"]))
     assignments = repo.store.query(
-        "SELECT a.recommended_official_id, a.fixture_id, a.assignment_role, a.status,"
+        "SELECT a.official_id, a.fixture_id, a.assignment_role, a.status,"
         " f.scheduled_on, f.kickoff_at, d.match_minutes,"
         " d.turnaround_minutes"
         + assignment_fixture_join(
             "a.status IN ('offered', 'confirmed', 'completed')") +
-        " ORDER BY a.recommended_official_id, f.scheduled_on, f.kickoff_at, a.id")
+        " ORDER BY a.official_id, f.scheduled_on, f.kickoff_at, a.id")
     familiar: dict[int, set[int]] = {}
     last_end: dict[int, datetime] = {}
     busy: set[int] = set()
@@ -96,7 +96,7 @@ def official_recommendations(
                     and end <= kickoff
                     and end > last_end.get(recommended_official_id, datetime.min)):
                 last_end[recommended_official_id] = end
-    for row in repo.store.query("SELECT a.recommended_official_id, f.home_team_id, f.away_team_id"
+    for row in repo.store.query("SELECT a.official_id, f.home_team_id, f.away_team_id"
             " FROM official_assignments a"
             + ASSIGNMENT_FIXTURE_JOIN +
             " WHERE a.status = 'completed'"):
@@ -120,7 +120,7 @@ def official_recommendations(
         if refusal is None and distance is not None:
             affiliated = official["affiliated_team_id"]
             candidates.append(OfficialCandidate(
-                recommended_official_id=recommended_official_id,
+                official_id=recommended_official_id,
                 level=int(official["qualification_level"]),
                 travel_km=distance,
                 affiliated_team_id=(None if affiliated is None
@@ -131,8 +131,8 @@ def official_recommendations(
                 last_assignment_end=last_end.get(recommended_official_id),
                 status=str(official["status"])))
     need = FixtureNeed(division_tier=int(official_division["tier"]),
-                       home_team_id=int(fixture["home_team_id"]),
-                       away_team_id=int(fixture["away_team_id"]),
+                       home_team_id=int(recommended_fixture["home_team_id"]),
+                       away_team_id=int(recommended_fixture["away_team_id"]),
                        kickoff=kickoff,
                        role=_ENGINE_ROLE.get(role, role),
                        duration_minutes=duration)
@@ -142,8 +142,8 @@ def official_recommendations(
     crew = crew_completeness(int(official_division["tier"]), tuple(crew_roles))
     return {"fixture_id": fixture_id, "role": role,
         "division_tier": int(official_division["tier"]),
-        "ranked": [{"official_id": score.recommended_official_id,
-                    "official": names[score.recommended_official_id],
+        "ranked": [{"official_id": score.official_id,
+                    "official": names[score.official_id],
                     "total": score.total,
                     "level_points": score.level_points,
                     "travel_points": score.travel_points,

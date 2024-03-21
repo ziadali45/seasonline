@@ -14,6 +14,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import NamedTuple
 
+from seasonline.discipline_appeals import appeal_refund
 from seasonline.errors import require_input, require_positive
 from seasonline.repository import Repository, json_ids
 from seasonline.sql_shapes import SUSPENSION_CASE_JOINS, json_in
@@ -196,3 +197,68 @@ def suspension_serving(
         "by_division": [row._asdict() for row in ledger.by_division],
         "entries": [entry._asdict() for entry in ledger.entries],
     }
+
+
+APPEAL_OUTCOMES = ("upheld", "partially_upheld", "dismissed",
+                   "withdrawn_before_hearing", "withdrawn_after_hearing")
+
+
+@dataclass(frozen=True, slots=True)
+class AppealEffects(BlockerVerdict):
+    """What one appeal outcome does to fee, ban, fine and points."""
+
+    outcome: str
+    refund_cents: int
+    retained_cents: int
+    remaining_before: int
+    remaining_after: int
+    fine_payable_cents: int
+    fine_waived_cents: int
+    points_after: int
+    sanction_lifted: bool
+    blockers: tuple[str, ...] = ()
+
+
+def assess_appeal_effects(
+        *, outcome: str, fee_cents: int, matches_banned: int,
+        matches_served: int, fine_cents: int,
+        points_deducted: int) -> AppealEffects:
+    """Judge the sanction left standing after an appeal outcome.
+
+    The fee refund follows ``discipline_appeals.appeal_refund`` so the
+    money rule has one home.  An upheld appeal lifts the whole
+    sanction; a partially upheld appeal halves what remains -- ban
+    matches, fine and points each floor-halved in the appellant's
+    favour, never rounded up against them; dismissal and withdrawal
+    leave the sanction exactly as decided, only the fee differs.
+    Matches already served are never un-served: halving applies to
+    the remaining ban, not the original.
+    """
+    require_input(outcome in APPEAL_OUTCOMES, "unknown_appeal_outcome",
+                  f"outcome {outcome!r}")
+    for label, value in (("matches_banned", matches_banned),
+                         ("matches_served", matches_served),
+                         ("fine_cents", fine_cents),
+                         ("points_deducted", points_deducted)):
+        require_input(value >= 0, f"appeal_{label}",
+                      f"{label} must not be negative, got {value}")
+    refund = appeal_refund(fee_cents, outcome)
+    remaining_before = max(0, matches_banned - matches_served)
+    if outcome == "upheld":
+        remaining_after, fine_payable, points_after = 0, 0, 0
+    elif outcome == "partially_upheld":
+        remaining_after = remaining_before // 2
+        fine_payable = fine_cents // 2
+        points_after = points_deducted // 2
+    else:
+        remaining_after = remaining_before
+        fine_payable = fine_cents
+        points_after = points_deducted
+    return AppealEffects(
+        outcome=outcome, refund_cents=refund.refund_cents,
+        retained_cents=refund.retained_cents,
+        remaining_before=remaining_before, remaining_after=remaining_after,
+        fine_payable_cents=fine_payable,
+        fine_waived_cents=fine_cents - fine_payable,
+        points_after=points_after,
+        sanction_lifted=outcome == "upheld")

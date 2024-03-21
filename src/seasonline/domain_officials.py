@@ -93,10 +93,10 @@ def _day_load(repo: Repository, fixture: Row, division: Row,
     for assignment_row in load_rows:
         holder = int(assignment_row["official_id"])
         held[holder] = held.get(holder, 0) + 1
-        other_start, other_end = occupancy_window(
+        held_start, held_end = occupancy_window(
             str(assignment_row["kickoff_at"]), int(assignment_row["match_minutes"]),
             int(assignment_row["turnaround_minutes"]))
-        if overlaps(start, end, other_start, other_end):
+        if overlaps(start, end, held_start, held_end):
             overlapping.setdefault(holder, []).append(int(assignment_row["fixture_id"]))
     return held, overlapping
 
@@ -290,7 +290,7 @@ def officials_plan(repo: Repository, *, fixture_id: int,
     held, overlapping = _day_load(repo, officials_fixture, officials_division)
     clashing = set(overlapping)
     here = repo.store.query(
-        "SELECT planned_official_id, assignment_role FROM official_assignments"
+        "SELECT official_id, assignment_role FROM official_assignments"
         " WHERE fixture_id = ?"
         " AND status IN ('offered','confirmed','completed')", (fixture_id,))
     filled = {str(row["assignment_role"]) for row in here}
