@@ -136,10 +136,10 @@ def validate_bundle_data(bundle: dict[str, Any], *, current_schema: int,
             if isinstance(row, Mapping) and type(row.get("id")) is int)
     problems: list[dict[str, Any]] = []
     counts: dict[str, int] = {}
-    for spec in dependency_order():
-        rows = validated_tables.get(spec.name) or []
-        counts[spec.name] = len(rows)
-        problems.extend(_row_problems(spec, rows, known))
+    for validated_spec in dependency_order():
+        rows = validated_tables.get(validated_spec.name) or []
+        counts[validated_spec.name] = len(rows)
+        problems.extend(_row_problems(validated_spec, rows, known))
     problems.sort(key=lambda p: (str(p["entity"]), int(p["index"]), str(p["field"])))
     return {"ok": not problems, "format": bundle.get("format"),
             "schema_version": compat.bundle_version,
@@ -235,19 +235,19 @@ def bundle_manifest(bundle: dict[str, Any]) -> dict[str, Any]:
     """
     manifest_tables = portability.bundle_tables(bundle)
     entities: dict[str, Any] = {}
-    for spec in dependency_order():
-        rows = [row for row in (manifest_tables.get(spec.name) or [])
+    for manifest_spec in dependency_order():
+        rows = [row for row in (manifest_tables.get(manifest_spec.name) or [])
                 if isinstance(row, Mapping)]
         statuses: dict[str, int] = {}
         for row in rows:
             label = str(row.get("status"))
             statuses[label] = statuses.get(label, 0) + 1
         ids = sorted(int(row["id"]) for row in rows if type(row.get("id")) is int)
-        entities[spec.name] = {
-            "rows": len(manifest_tables.get(spec.name) or []),
+        entities[manifest_spec.name] = {
+            "rows": len(manifest_tables.get(manifest_spec.name) or []),
             "statuses": dict(sorted(statuses.items())),
             "id_range": [ids[0], ids[-1]] if ids else None,
-            "fields": [item.name for item in spec.fields]}
+            "fields": [item.name for item in manifest_spec.fields]}
     return {**portability.bundle_header(bundle),
             "entities": entities,
             "rows": sum(entry["rows"] for entry in entities.values()),
@@ -416,9 +416,9 @@ def retry_bundle(bundle: dict[str, Any],
                              f"retry index {index!r} for {entity_name}")
         wanted.setdefault(str(entity_name), []).append(index)
     tables: dict[str, list[Any]] = {}
-    for spec in dependency_order():
-        source_rows = retry_tables.get(spec.name) or []
-        tables[spec.name] = [source_rows[i] for i in sorted(wanted.get(spec.name, []))]
+    for retry_spec in dependency_order():
+        source_rows = retry_tables.get(retry_spec.name) or []
+        tables[retry_spec.name] = [source_rows[i] for i in sorted(wanted.get(retry_spec.name, []))]
     header = portability.bundle_header(bundle)
     extracted = {"format": header["format"],
                  "exported_at": header["exported_at"],
