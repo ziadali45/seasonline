@@ -56,11 +56,11 @@ def appeal_deadline(decided_on: _date, working_days: int,
     deadline is the last counted working day (inclusive, end of day).
     """
     _check_input(1 <= working_days <= 30, "invalid_appeal_days", f"{working_days}")
-    cursor, remaining = decided_on, working_days
-    while remaining:
+    cursor, working_days_left = decided_on, working_days
+    while working_days_left:
         cursor += _timedelta(days=1)
         if cursor.weekday() < 5 and cursor not in holidays:
-            remaining -= 1
+            working_days_left -= 1
     return cursor
 
 

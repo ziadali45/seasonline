@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from seasonline.cli_verb_types import (
     APPEAL_ONLY,
+    APPEAL_WITHDRAW,
     AS_OF,
     ASSIGNMENT_ON,
     ASSIGNMENT_ONLY,
@@ -166,6 +167,8 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
     D("appeal lodge", "Lodge an appeal against a decided case",
          args=(req("case_id", "int"), req("lodged_on", "date"), req("grounds"),
                A("fee", "cents", default=0), A("decided_on", "date"), WORKING_DAYS)),
+    S("appeal withdraw", "Withdraw an open appeal, refund by hearing timing",
+         args=APPEAL_WITHDRAW),
     D("appeal decide", "Decide an appeal; upholding lifts sanctions",
          role="admin", args=(*APPEAL_ONLY, A("uphold", "bool", default=True), A("notes"))),
     D("suspension refresh", "Mark suspensions served by played fixtures", args=AS_OF),

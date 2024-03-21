@@ -30,11 +30,11 @@ def test_closed_window_waived_but_other_findings_block() -> None:
         **{**CLEAR, "finding_codes": ("registration_closed",)})
     assert waived_only.ok
     assert waived_only.waived_codes == ("registration_closed",)
-    blocked = assess_reinstatement(**{**CLEAR, "finding_codes": (
+    suspended_verdict = assess_reinstatement(**{**CLEAR, "finding_codes": (
         "registration_closed", "player_suspended", "roster_full")})
-    assert blocked.blockers == ("player_suspended", "roster_full")
-    assert blocked.waived_codes == ("registration_closed",)
-    assert blocked.eligible_from is None
+    assert suspended_verdict.blockers == ("player_suspended", "roster_full")
+    assert suspended_verdict.waived_codes == ("registration_closed",)
+    assert suspended_verdict.eligible_from is None
 
 
 def test_every_blocker_named_in_fixed_order() -> None:
@@ -185,10 +185,10 @@ def test_clearance_completion_keeps_original_expiry() -> None:
         assess_clearance_completion,
     )
 
-    verdict = assess_clearance_completion(**COMPLETION)
-    assert verdict.ok
-    assert verdict.successor_expires_on == "2027-03-01"
-    assert verdict.completed_on == "2026-11-15"
+    kept_expiry_verdict = assess_clearance_completion(**COMPLETION)
+    assert kept_expiry_verdict.ok
+    assert kept_expiry_verdict.successor_expires_on == "2027-03-01"
+    assert kept_expiry_verdict.completed_on == "2026-11-15"
     return_to_play = assess_clearance_completion(
         **{**COMPLETION, "clearance_type": "return-to-play"})
     assert return_to_play.ok
@@ -199,14 +199,14 @@ def test_clearance_completion_blockers_in_order() -> None:
         assess_clearance_completion,
     )
 
-    verdict = assess_clearance_completion(**{
+    completion_verdict = assess_clearance_completion(**{
         **COMPLETION, "status": "revoked", "clearance_type": "full",
         "completed_on": "2026-08-01", "provider": "  "})
-    assert verdict.blockers == (
+    assert completion_verdict.blockers == (
         "clearance_not_valid:revoked", "clearance_already_full:full",
         "completed_before_cleared:2026-08-01<2026-09-01",
         "provider_required")
-    assert verdict.successor_expires_on is None
+    assert completion_verdict.successor_expires_on is None
     on_expiry = assess_clearance_completion(
         **{**COMPLETION, "completed_on": "2027-03-01"})
     assert on_expiry.blockers == (

@@ -381,6 +381,7 @@ _BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("registration_audit", eligibility_audit.division_registration_audit),
     ("player_suspension_scope", discipline_views.player_suspension_scope),
     ("suspension_serving", discipline_followthrough.suspension_serving),
+    ("appeal_withdraw", discipline_followthrough.withdraw_appeal),
     ("case_sanction_preview", discipline_views.case_sanction_preview),
     ("player_card_accumulation", discipline_views.player_card_accumulation),
     ("case_appeal_window", discipline_process.case_appeal_window),

@@ -22,28 +22,28 @@ FIXTURES = (
 
 
 def test_scoped_ledger_counts_only_case_division() -> None:
-    ledger = assess_serving_ledger(
+    scoped_ledger = assess_serving_ledger(
         matches_banned=2, starts_on="2026-09-10", scope_division_id=10,
         fixtures=FIXTURES, as_of="2026-10-15")
-    assert [(entry.fixture_id, entry.reason) for entry in ledger.entries] == [
+    assert [(entry.fixture_id, entry.reason) for entry in scoped_ledger.entries] == [
         (1, "before_start"), (2, "counted"), (3, "wrong_division"),
         (4, "not_played"), (5, "counted"), (6, "beyond_ban"),
         (7, "not_played"), (8, "wrong_division")]
-    assert (ledger.served, ledger.remaining, ledger.over_served) == (3, 0, 1)
-    assert ledger.completed_on == "2026-10-03"
-    assert ledger.next_counting_fixture_id == 7
+    assert (scoped_ledger.served, scoped_ledger.remaining, scoped_ledger.over_served) == (3, 0, 1)
+    assert scoped_ledger.completed_on == "2026-10-03"
+    assert scoped_ledger.next_counting_fixture_id == 7
     assert [(row.division_id, row.counted, row.ignored)
-            for row in ledger.by_division] == [(10, 3, 3), (20, 0, 2)]
+            for row in scoped_ledger.by_division] == [(10, 3, 3), (20, 0, 2)]
 
 
 def test_unscoped_ledger_counts_every_competition() -> None:
-    ledger = assess_serving_ledger(
+    unscoped_ledger = assess_serving_ledger(
         matches_banned=5, starts_on="2026-09-01", scope_division_id=None,
         fixtures=FIXTURES, as_of="2026-10-15")
-    assert ledger.served == 5
-    assert ledger.remaining == 0
-    assert ledger.completed_on == "2026-10-10"
-    assert ledger.next_counting_fixture_id == 7
+    assert unscoped_ledger.served == 5
+    assert unscoped_ledger.remaining == 0
+    assert unscoped_ledger.completed_on == "2026-10-10"
+    assert unscoped_ledger.next_counting_fixture_id == 7
     early = assess_serving_ledger(
         matches_banned=5, starts_on="2026-09-01", scope_division_id=None,
         fixtures=FIXTURES, as_of="2026-09-20")
@@ -169,23 +169,23 @@ APPEAL_CASE = {
 def test_appeal_effects_by_outcome() -> None:
     from seasonline.discipline_followthrough import assess_appeal_effects
 
-    upheld = assess_appeal_effects(outcome="upheld", **APPEAL_CASE)
-    assert (upheld.refund_cents, upheld.retained_cents) == (1001, 0)
-    assert (upheld.remaining_before, upheld.remaining_after) == (3, 0)
-    assert (upheld.fine_payable_cents, upheld.fine_waived_cents) == (0, 10001)
-    assert upheld.points_after == 0
-    assert upheld.sanction_lifted is True
-    partial = assess_appeal_effects(outcome="partially_upheld", **APPEAL_CASE)
-    assert (partial.refund_cents, partial.retained_cents) == (500, 501)
-    assert partial.remaining_after == 1
-    assert (partial.fine_payable_cents, partial.fine_waived_cents) == (
+    upheld_effects = assess_appeal_effects(outcome="upheld", **APPEAL_CASE)
+    assert (upheld_effects.refund_cents, upheld_effects.retained_cents) == (1001, 0)
+    assert (upheld_effects.remaining_before, upheld_effects.remaining_after) == (3, 0)
+    assert (upheld_effects.fine_payable_cents, upheld_effects.fine_waived_cents) == (0, 10001)
+    assert upheld_effects.points_after == 0
+    assert upheld_effects.sanction_lifted is True
+    partial_effects = assess_appeal_effects(outcome="partially_upheld", **APPEAL_CASE)
+    assert (partial_effects.refund_cents, partial_effects.retained_cents) == (500, 501)
+    assert partial_effects.remaining_after == 1
+    assert (partial_effects.fine_payable_cents, partial_effects.fine_waived_cents) == (
         5000, 5001)
-    assert partial.points_after == 1
-    assert partial.sanction_lifted is False
-    dismissed = assess_appeal_effects(outcome="dismissed", **APPEAL_CASE)
-    assert (dismissed.refund_cents, dismissed.remaining_after) == (0, 3)
-    assert dismissed.fine_payable_cents == 10001
-    assert dismissed.points_after == 3
+    assert partial_effects.points_after == 1
+    assert partial_effects.sanction_lifted is False
+    dismissed_effects = assess_appeal_effects(outcome="dismissed", **APPEAL_CASE)
+    assert (dismissed_effects.refund_cents, dismissed_effects.remaining_after) == (0, 3)
+    assert dismissed_effects.fine_payable_cents == 10001
+    assert dismissed_effects.points_after == 3
 
 
 def test_appeal_withdrawal_refund_depends_on_hearing() -> None:
@@ -239,3 +239,76 @@ def test_appeal_effects_never_worsen_sanction_property() -> None:
             assert 0 <= effects.remaining_after <= effects.remaining_before
             assert effects.fine_payable_cents + effects.fine_waived_cents == fine
             assert 0 <= effects.points_after <= points
+
+
+def _appealed_case(repo, setup, *, fee_cents=2000):
+    from tests.factories import (
+        charge_case,
+        decide_case,
+        lodge_appeal,
+        make_case,
+        make_registered_player,
+    )
+
+    appellant = make_registered_player(repo, "Appellant", setup["teams"][0])
+    case = make_case(repo, appellant, setup["teams"][0],
+                     offence="violent-conduct")
+    charge_case(repo, case)
+    decide_case(repo, case, matches_banned=4, fine_cents=8000,
+                points_deducted=2)
+    appeal = lodge_appeal(repo, case, lodged_on="2026-09-12",
+                          grounds="mistaken identity", fee_cents=fee_cents)
+    return case, appeal
+
+
+def test_appeal_effects_view_prices_each_outcome(repo, setup) -> None:
+    from seasonline.discipline_followthrough import appeal_effects
+
+    _case, priced_appeal = _appealed_case(repo, setup)
+    partial = appeal_effects(repo, int(priced_appeal["id"]),
+                             outcome="partially_upheld")
+    assert (partial["refund_cents"], partial["remaining_after"]) == (1000, 2)
+    assert (partial["fine_payable_cents"], partial["points_after"]) == (
+        4000, 1)
+    upheld = appeal_effects(repo, int(priced_appeal["id"]), outcome="upheld")
+    assert (upheld["refund_cents"], upheld["remaining_after"]) == (2000, 0)
+    assert repo.get("appeal", int(priced_appeal["id"]))["status"] == "lodged"
+
+
+def test_withdraw_appeal_before_hearing_refunds_three_quarters(
+        repo, setup) -> None:
+    from seasonline.discipline_followthrough import withdraw_appeal
+    from tests.factories import ACTOR, AT, refused
+
+    withdrawn_case, withdrawn_appeal = _appealed_case(repo, setup)
+    withdrawal_outcome = withdraw_appeal(
+        repo, int(withdrawn_appeal["id"]), withdrawn_on="2026-09-14",
+        reason="accept the sanction", actor=ACTOR, at=AT)
+    assert withdrawal_outcome["outcome"] == "withdrawn_before_hearing"
+    assert (withdrawal_outcome["refund_cents"], withdrawal_outcome["retained_cents"]) == (1500, 500)
+    assert withdrawal_outcome["remaining_after"] == 4
+    assert withdrawal_outcome["appeal"]["status"] == "withdrawn"
+    assert repo.get("discipline-case", int(withdrawn_case["id"]))["status"] == "decided"
+    with refused("appeal_not_open"):
+        withdraw_appeal(repo, int(withdrawn_appeal["id"]), withdrawn_on="2026-09-15",
+                        reason="again", actor=ACTOR, at=AT)
+
+
+def test_withdraw_appeal_after_hearing_through_cli(
+        repo, setup, db_path, capsys) -> None:
+    from tests.factories import ACTOR, AT, cli_fails, cli_json
+
+    _case, appeal = _appealed_case(repo, setup)
+    repo.update("appeal", int(appeal["id"]), {"hearing_on": "2026-09-20"},
+                actor=ACTOR, at=AT)
+    repo.domain_transition("appeal", int(appeal["id"]), "hearing", ACTOR, AT)
+    withdraw_args = ("appeal", "withdraw", "--appeal-id", str(appeal["id"]),
+                     "--withdrawn-on", "2026-09-21",
+                     "--reason", "panel persuaded us")
+    operator_err = cli_fails(capsys, str(db_path), 1, *withdraw_args,
+                             role="operator")
+    assert "role_forbidden" in operator_err
+    cli_withdrawal = cli_json(capsys, str(db_path), *withdraw_args)
+    assert cli_withdrawal["outcome"] == "withdrawn_after_hearing"
+    assert cli_withdrawal["refund_cents"] == 500
+    assert cli_withdrawal["appeal"]["status"] == "withdrawn"
