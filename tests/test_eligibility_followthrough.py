@@ -121,12 +121,12 @@ def test_reinstate_released_registration_after_window_closed(
     from tests.factories import ACTOR, AT
 
     _player, registration = _released_registration(repo, setup)
-    outcome = reinstate_registration(
+    reinstate_outcome = reinstate_registration(
         repo, int(registration["id"]), reinstated_on="2026-11-02",
         reason="returned to the area", actor=ACTOR, at=AT)
-    assert outcome["registration"]["status"] == "approved"
-    assert outcome["eligible_from"] == "2026-11-02"
-    assert outcome["waived_codes"] == ["registration_closed"]
+    assert reinstate_outcome["registration"]["status"] == "approved"
+    assert reinstate_outcome["eligible_from"] == "2026-11-02"
+    assert reinstate_outcome["waived_codes"] == ["registration_closed"]
     stored = repo.get("registration", int(registration["id"]))
     assert stored["eligible_from"] == "2026-11-02"
     audit_actions = [row["action"] for row in repo.store.query(
@@ -241,13 +241,13 @@ def test_clearance_expiry_plan_idempotent_property() -> None:
         rows = [(index + 1, rng.choice(("valid", "expired", "revoked")),
                  f"2026-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}")
                 for index in range(rng.randint(0, 12))]
-        first_plan = plan_clearance_expiry(rows, as_of="2026-11-01")
-        swept_rows = [(row_id, "expired" if row_id in first_plan.expire_ids
+        initial_plan = plan_clearance_expiry(rows, as_of="2026-11-01")
+        swept_rows = [(row_id, "expired" if row_id in initial_plan.expire_ids
                        else status, expires)
                       for row_id, status, expires in rows]
         second_plan = plan_clearance_expiry(swept_rows, as_of="2026-11-01")
         assert second_plan.expire_ids == ()
-        assert second_plan.still_valid_ids == first_plan.still_valid_ids
+        assert second_plan.still_valid_ids == initial_plan.still_valid_ids
 
 
 def test_complete_clearance_successor_covers_remaining_window(
@@ -260,16 +260,16 @@ def test_complete_clearance_successor_covers_remaining_window(
     restricted = record_clearance(
         repo, player, clearance_type="restricted",
         restrictions="no heading", expires_on="2027-03-01")
-    outcome = complete_clearance(
+    completion_outcome = complete_clearance(
         repo, int(restricted["id"]), completed_on="2026-11-15",
         provider="Dr Hart", actor=ACTOR, at=AT)
-    assert outcome["completed"]["status"] == "expired"
-    assert outcome["successor"]["clearance_type"] == "full"
-    assert outcome["successor"]["restrictions"] is None
-    assert outcome["successor_expires_on"] == "2027-03-01"
+    assert completion_outcome["completed"]["status"] == "expired"
+    assert completion_outcome["successor"]["clearance_type"] == "full"
+    assert completion_outcome["successor"]["restrictions"] is None
+    assert completion_outcome["successor_expires_on"] == "2027-03-01"
     covering = clearance_on(repo, int(player["id"]), on="2026-12-01")
     assert covering is not None
-    assert int(covering["id"]) == int(outcome["successor"]["id"])
+    assert int(covering["id"]) == int(completion_outcome["successor"]["id"])
 
 
 def test_complete_clearance_refusals(repo, setup) -> None:
@@ -306,11 +306,11 @@ def test_expiry_sweep_through_cli_and_idempotent(
                      expires_on="2026-10-31")
     covered = make_registered_player(repo, "Covered Player", setup["teams"][0])
     record_clearance(repo, covered, expires_on="2027-08-01")
-    sweep = cli_json(capsys, str(db_path), "clearance", "expiry-sweep",
+    first_sweep = cli_json(capsys, str(db_path), "clearance", "expiry-sweep",
                      "--as-of", "2026-11-01")
-    assert sweep["expired_count"] == 1
-    assert sweep["still_valid_count"] == 1
-    assert [row["full_name"] for row in sweep["uncovered_players"]] == [
+    assert first_sweep["expired_count"] == 1
+    assert first_sweep["still_valid_count"] == 1
+    assert [row["full_name"] for row in first_sweep["uncovered_players"]] == [
         "Expiring Player"]
     second_sweep = cli_json(capsys, str(db_path), "clearance", "expiry-sweep",
                             "--as-of", "2026-11-01")

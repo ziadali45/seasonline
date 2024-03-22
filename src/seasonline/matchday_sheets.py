@@ -28,7 +28,6 @@ class SheetShape(BlockerVerdict):
     substitutes: tuple[int, ...]
     captain_id: int | None
     formation: str | None
-    blockers: tuple[str, ...]  # stable codes, declaration order
 
     @property
     def squad_size(self) -> int:
@@ -115,7 +114,7 @@ def validate_sheet_shape(starters: tuple[int, ...],
                 f"!={len(starters)}")
     return SheetShape(starters, substitutes, captain_id,
                       formation.strip() if formation else None,
-                      tuple(shape_blockers))
+                      blockers=tuple(shape_blockers))
 
 
 @_sheet_dc(frozen=True, slots=True)
@@ -133,7 +132,6 @@ class PlayerKickoffFacts:
 class LineupVerdict(BlockerVerdict):
     fixture_on: str
     eligible_ids: tuple[int, ...]
-    blockers: tuple[tuple[int, str], ...]  # (player_id, stable code)
 
     def codes_for(self, player_id: int) -> tuple[str, ...]:
         return tuple(code for pid, code in self.blockers if pid == player_id)
@@ -174,4 +172,5 @@ def lineup_eligibility(facts: tuple[PlayerKickoffFacts, ...],
             blockers.extend((fact.player_id, code) for code in lineup_codes)
         else:
             eligible.append(fact.player_id)
-    return LineupVerdict(fixture_on, tuple(eligible), tuple(blockers))
+    return LineupVerdict(fixture_on, tuple(eligible),
+                         blockers=tuple(blockers))

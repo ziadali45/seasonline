@@ -165,7 +165,6 @@ class CascadePlan(BlockerVerdict):
     """Blockers at the new slot, downstream fixtures touched, who to tell."""
 
     fixture_id: int  # fixture proposed for moving
-    blockers: tuple[str, ...]  # reasons the new slot itself refuses
     affected: tuple[tuple[int, tuple[str, ...]], ...]  # fixture -> reasons
     notify_team_ids: tuple[int, ...]  # both sides plus affected sides
     notify_official_ids: tuple[int, ...]  # appointed officials touched
@@ -237,6 +236,8 @@ def reschedule_cascade(moving: CascadeFixture, *, new_day: date,
         notify_officials.update(touched.official_ids)
     venues = {venue for venue in (moving.venue_id, new_venue_id)
               if venue is not None}
-    return CascadePlan(moving.fixture_id, tuple(sorted(set(blockers))),
-                       tuple(affected), tuple(sorted(notify_teams)),
-                       tuple(sorted(notify_officials)), tuple(sorted(venues)))
+    return CascadePlan(moving.fixture_id, tuple(affected),
+                       tuple(sorted(notify_teams)),
+                       tuple(sorted(notify_officials)),
+                       tuple(sorted(venues)),
+                       blockers=tuple(sorted(set(blockers))))

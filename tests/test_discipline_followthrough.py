@@ -84,20 +84,20 @@ def test_serving_ledger_counts_reconcile_property() -> None:
             index + 1, rng.choice((10, 20)),
             f"2026-{rng.randint(9, 12):02d}-{rng.randint(1, 28):02d}",
             rng.choice(statuses)) for index in range(rng.randint(0, 14)))
-        ledger = assess_serving_ledger(
+        property_ledger = assess_serving_ledger(
             matches_banned=banned, starts_on="2026-09-15",
             scope_division_id=scope, fixtures=rows, as_of="2026-11-15")
-        counted_entries = [entry for entry in ledger.entries if entry.counted]
-        assert ledger.served == len(counted_entries)
-        assert ledger.remaining == max(0, banned - ledger.served)
-        assert ledger.over_served == max(0, ledger.served - banned)
-        assert sum(row.counted for row in ledger.by_division) == ledger.served
+        counted_entries = [entry for entry in property_ledger.entries if entry.counted]
+        assert property_ledger.served == len(counted_entries)
+        assert property_ledger.remaining == max(0, banned - property_ledger.served)
+        assert property_ledger.over_served == max(0, property_ledger.served - banned)
+        assert sum(row.counted for row in property_ledger.by_division) == property_ledger.served
         assert sum(row.counted + row.ignored
-                   for row in ledger.by_division) == len(rows)
-        if ledger.served >= banned:
-            assert ledger.completed_on == counted_entries[banned - 1].scheduled_on
+                   for row in property_ledger.by_division) == len(rows)
+        if property_ledger.served >= banned:
+            assert property_ledger.completed_on == counted_entries[banned - 1].scheduled_on
         else:
-            assert ledger.completed_on is None
+            assert property_ledger.completed_on is None
 
 
 def _played_alpha_fixture(repo, setup, scheduled_on, round_number):
@@ -127,15 +127,15 @@ def test_suspension_serving_domain_ledger(repo, setup) -> None:
     _played_alpha_fixture(repo, setup, "2026-09-12", 2)
     upcoming = make_fixture(repo, setup, scheduled_on="2026-09-19",
                             round_number=3)
-    serving = suspension_serving(repo, int(suspension["id"]),
+    domain_serving = suspension_serving(repo, int(suspension["id"]),
                                  as_of="2026-09-15")
-    assert (serving["served"], serving["remaining"]) == (2, 0)
-    assert serving["completed_on"] == "2026-09-12"
-    assert serving["scope_division_id"] is None
-    assert serving["next_counting_fixture_id"] == int(upcoming["id"])
-    assert serving["serving_drift"] is True
-    assert serving["stored_matches_served"] == 0
-    assert [entry["reason"] for entry in serving["entries"]] == [
+    assert (domain_serving["served"], domain_serving["remaining"]) == (2, 0)
+    assert domain_serving["completed_on"] == "2026-09-12"
+    assert domain_serving["scope_division_id"] is None
+    assert domain_serving["next_counting_fixture_id"] == int(upcoming["id"])
+    assert domain_serving["serving_drift"] is True
+    assert domain_serving["stored_matches_served"] == 0
+    assert [entry["reason"] for entry in domain_serving["entries"]] == [
         "counted", "counted", "not_played"]
 
 
@@ -149,11 +149,11 @@ def test_suspension_serving_through_cli(repo, setup, db_path, capsys) -> None:
 
     cli_player = make_registered_player(repo, "Cli Banned", setup["teams"][0])
     cli_suspension = make_suspension(repo, cli_player, matches_banned=3)
-    serving = cli_json(capsys, str(db_path), "suspension", "serving",
+    cli_serving = cli_json(capsys, str(db_path), "suspension", "serving",
                        "--suspension-id", str(cli_suspension["id"]),
                        "--as-of", "2026-09-15")
-    assert (serving["served"], serving["remaining"]) == (0, 3)
-    assert serving["entries"] == []
+    assert (cli_serving["served"], cli_serving["remaining"]) == (0, 3)
+    assert cli_serving["entries"] == []
     missing_err = cli_fails(capsys, str(db_path), 1, "suspension", "serving",
                             "--suspension-id", "4242",
                             "--as-of", "2026-09-15")
@@ -231,14 +231,14 @@ def test_appeal_effects_never_worsen_sanction_property() -> None:
         points = rng.randint(0, 9)
         fee = rng.randint(0, 5000)
         for outcome in APPEAL_OUTCOMES:
-            effects = assess_appeal_effects(
+            outcome_effects = assess_appeal_effects(
                 outcome=outcome, fee_cents=fee, matches_banned=banned,
                 matches_served=served, fine_cents=fine,
                 points_deducted=points)
-            assert effects.refund_cents + effects.retained_cents == fee
-            assert 0 <= effects.remaining_after <= effects.remaining_before
-            assert effects.fine_payable_cents + effects.fine_waived_cents == fine
-            assert 0 <= effects.points_after <= points
+            assert outcome_effects.refund_cents + outcome_effects.retained_cents == fee
+            assert 0 <= outcome_effects.remaining_after <= outcome_effects.remaining_before
+            assert outcome_effects.fine_payable_cents + outcome_effects.fine_waived_cents == fine
+            assert 0 <= outcome_effects.points_after <= points
 
 
 def _appealed_case(repo, setup, *, fee_cents=2000):

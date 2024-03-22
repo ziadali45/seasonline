@@ -44,7 +44,6 @@ class RefundVerdict(BlockerVerdict):
     amount_cents: int
     available_cents: int
     slices: tuple[RefundSlice, ...]
-    blockers: tuple[str, ...]
 
 
 def _order(source: RefundSource) -> tuple[int, str, str]:
@@ -76,7 +75,8 @@ def refund_waterfall(amount_cents: int,
         (amount_cents > available,
          f"refund_exceeds_available:{amount_cents}>{available}"),))
     if blockers:
-        return RefundVerdict(amount_cents, available, (), tuple(blockers))
+        return RefundVerdict(amount_cents, available, (),
+                             blockers=tuple(blockers))
     slices: list[RefundSlice] = []
     left = amount_cents
     for source in sorted(sources, key=_order):
@@ -88,4 +88,4 @@ def refund_waterfall(amount_cents: int,
                 source.source_id, source.payment_id, source.invoice_id,
                 source.kind, taken, source.available_cents - taken))
             left -= taken
-    return RefundVerdict(amount_cents, available, tuple(slices), ())
+    return RefundVerdict(amount_cents, available, tuple(slices))

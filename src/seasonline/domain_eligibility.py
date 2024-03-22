@@ -107,6 +107,22 @@ def eligibility_reasons(
         repo, player_id=player_id, team_id=team_id, on=on)]
 
 
+def shirt_holder(repo: Repository, *, team_id: int, season_id: int,
+                 shirt_number: int,
+                 exclude_registration_id: int = 0) -> int | None:
+    """Registration id holding ``shirt_number`` on a team, if any.
+
+    Registration and reinstatement ask the same question; the
+    reinstatement form excludes the returning registration itself.
+    """
+    holder = repo.store.query_one(
+        "SELECT id FROM registrations WHERE team_id = ? AND season_id = ?"
+        " AND shirt_number = ? AND status IN ('pending','approved')"
+        " AND id != ?",
+        (team_id, season_id, shirt_number, exclude_registration_id))
+    return int(holder["id"]) if holder is not None else None
+
+
 @atomic("register_player")
 def register_player(
     repo: Repository, *, player_id: int, team_id: int, registered_on: str,
@@ -118,11 +134,9 @@ def register_player(
         raise RefusalError("registration_ineligible", "; ".join(reasons))
     _team, _division, season = repo.team_context(team_id)
     if shirt_number is not None:
-        taken = repo.store.query_one(
-            "SELECT id FROM registrations WHERE team_id = ? AND season_id = ?"
-            " AND shirt_number = ? AND status IN ('pending','approved')",
-            (team_id, int(season["id"]), shirt_number),
-        )
+        taken = shirt_holder(repo, team_id=team_id,
+                             season_id=int(season["id"]),
+                             shirt_number=shirt_number)
         if taken is not None:
             raise RefusalError("shirt_taken", f"shirt {shirt_number} already taken on this team")
     row = repo.create(

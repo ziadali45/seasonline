@@ -48,7 +48,6 @@ class HonoursVerdict(BlockerVerdict):
     """Podium placements plus every blocker to presenting them."""
 
     placements: tuple[Placement, ...]
-    blockers: tuple[str, ...]
 
     def placement_for(self, place: int) -> Placement | None:
         return next((p for p in self.placements if p.place == place), None)
@@ -113,7 +112,7 @@ def allocate_honours(bracket_name: str, bracket_status: str,
     placed = [placement.team_id for placement in placements]
     if len(placed) != len(set(placed)):
         blockers.append("placement_team_repeated")
-    return HonoursVerdict(tuple(placements), tuple(blockers))
+    return HonoursVerdict(tuple(placements), blockers=tuple(blockers))
 
 
 def ceremony_blockers(verdict: HonoursVerdict, *, season_phase: str,

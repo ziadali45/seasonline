@@ -38,7 +38,6 @@ class ChangeState:
 
 @_change_dc(frozen=True, slots=True)
 class ChangeVerdict(BlockerVerdict):
-    blockers: tuple[str, ...]
     substitutions_after: int
     windows_after: tuple[int, ...]
     consumes_window: bool
@@ -79,8 +78,8 @@ def validate_change(state: ChangeState, *, off_id: int, on_id: int,
     if consumes and len(windows_after) > limits.max_windows:
         change_found.append(
             f"window_limit:{len(windows_after)}>{limits.max_windows}")
-    return ChangeVerdict(tuple(change_found), state.substitutions_made + 1,
-                         windows_after, consumes)
+    return ChangeVerdict(state.substitutions_made + 1, windows_after,
+                         consumes, blockers=tuple(change_found))
 
 
 def apply_change(state: ChangeState, *, off_id: int, on_id: int,
