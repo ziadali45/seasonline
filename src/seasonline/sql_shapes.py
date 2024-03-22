@@ -89,6 +89,12 @@ EVENT_TEAM_JOIN = " JOIN teams t ON t.id = e.team_id"
 # Playoff bracket alias ``b`` up to its division alias ``d``.
 BRACKET_DIVISION_JOIN = " JOIN divisions d ON d.id = b.division_id"
 # Suspension alias ``s`` to its originating case fixture ``cf`` (scope).
+# Valid clearance covering a bound day for player alias ``p``;
+# bind the day twice (cleared_on <= day, expires_on >= day).
+COVERING_CLEARANCE_EXISTS = (
+    "NOT EXISTS (SELECT 1 FROM medical_clearances m"
+    " WHERE m.player_id = p.id AND m.status = 'valid'"
+    " AND m.cleared_on <= ? AND m.expires_on >= ?)")
 SUSPENSION_CASE_JOINS = (" LEFT JOIN discipline_cases c ON c.id = s.case_id"
                          " LEFT JOIN fixtures cf ON cf.id = c.fixture_id")
 # Card-points weighting shared by standings tiebreak and card totals.

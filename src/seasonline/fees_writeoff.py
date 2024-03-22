@@ -24,7 +24,6 @@ class WriteOffVerdict(BlockerVerdict):
     balance_cents: int
     remaining_cents: int
     full: bool
-    blockers: tuple[str, ...]
 
 
 def assess_write_off(*, invoice_status: str, balance_cents: int,

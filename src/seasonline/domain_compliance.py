@@ -16,6 +16,7 @@ from seasonline.errors import InputError, require_status
 from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import (
     APPROVED_SEASON_REGISTRATIONS,
+    COVERING_CLEARANCE_EXISTS,
     REGISTRATION_PLAYER_NAME_JOIN,
     REGISTRATION_TEAM_JOIN,
 )
@@ -117,10 +118,7 @@ def players_without_clearance(
         " FROM registrations r"
         + REGISTRATION_PLAYER_NAME_JOIN + REGISTRATION_TEAM_JOIN +
         APPROVED_SEASON_REGISTRATIONS +
-        " AND NOT EXISTS ("
-        "   SELECT 1 FROM medical_clearances m"
-        "   WHERE m.player_id = p.id AND m.status = 'valid'"
-        "   AND m.cleared_on <= ? AND m.expires_on >= ?)"
+        " AND " + COVERING_CLEARANCE_EXISTS +
         " ORDER BY t.name, p.full_name",
         (season_id, covering_on, covering_on),
     )

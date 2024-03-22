@@ -43,7 +43,6 @@ class ReadinessFacts:
 class ReadinessReport(BlockerVerdict):
     verdict: str
     score: int
-    blockers: tuple[tuple[str, str, int], ...]  # (name, severity, weight), severity-ordered
     completed: tuple[str, ...]
     minutes_to_kickoff: int  # at assessment time
 
@@ -114,7 +113,8 @@ def readiness_checklist(facts: ReadinessFacts, kickoff: datetime,
                                     key=lambda b: (_SEVERITY_RANK[b[1]], -b[2])))  # ties keep order
     verdict = "ready" if not ordered_blockers else (
         "conditional" if all(b[1] == "minor" for b in ordered_blockers) else "blocked")
-    return ReadinessReport(verdict, score, ordered_blockers, tuple(completed), minutes_left)
+    return ReadinessReport(verdict, score, tuple(completed), minutes_left,
+                           blockers=ordered_blockers)
 
 
 def expiry_forecast(items: tuple[ExpiryItem, ...], as_of: date,

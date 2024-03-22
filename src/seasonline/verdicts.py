@@ -10,18 +10,22 @@ and a readiness report cannot drift on either.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from seasonline.errors import RefusalError, SeasonlineError
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
 class BlockerVerdict:
     """Verdict base: ``ok`` exactly when no blocker was recorded.
 
-    Subclasses are frozen dataclasses declaring their own fields plus
+    Subclasses are frozen dataclasses declaring their own fields;
     ``blockers`` (stable codes, or coded tuples, in declaration
-    order); this base contributes only the shared readings.
+    order) lives here once, keyword-only so subclass field order
+    stays theirs, beside the shared readings.
     """
 
-    blockers: tuple
+    blockers: tuple = ()
 
     @property
     def ok(self) -> bool:

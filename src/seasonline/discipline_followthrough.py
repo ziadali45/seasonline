@@ -65,7 +65,6 @@ class ServingLedger(BlockerVerdict):
     over_served: int
     completed_on: str | None
     next_counting_fixture_id: int | None
-    blockers: tuple[str, ...] = ()
 
 
 def assess_serving_ledger(
@@ -216,7 +215,6 @@ class AppealEffects(BlockerVerdict):
     fine_waived_cents: int
     points_after: int
     sanction_lifted: bool
-    blockers: tuple[str, ...] = ()
 
 
 def assess_appeal_effects(

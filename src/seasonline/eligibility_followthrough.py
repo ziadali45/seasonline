@@ -17,9 +17,11 @@ from seasonline.domain_eligibility import (
     eligibility_findings,
     is_youth_division,
     refresh_team_counts,
+    shirt_holder,
 )
 from seasonline.errors import require_input
 from seasonline.repository import Repository, atomic
+from seasonline.sql_shapes import COVERING_CLEARANCE_EXISTS
 from seasonline.timeutil import parse_date
 from seasonline.verdicts import BlockerVerdict
 
@@ -40,7 +42,6 @@ class ReinstatementVerdict(BlockerVerdict):
     reinstated_on: str
     eligible_from: str | None
     waived_codes: tuple[str, ...]
-    blockers: tuple[str, ...] = ()
 
 
 def assess_reinstatement(
@@ -106,14 +107,12 @@ def reinstate_registration(
     findings = eligibility_findings(
         repo, player_id=player_id, team_id=team_id, on=return_day)
     shirt_number = registration["shirt_number"]
-    shirt_holder = None
+    returning_holder = None
     if shirt_number is not None:
-        holder_row = repo.store.query_one(
-            "SELECT id FROM registrations WHERE team_id = ? AND season_id = ?"
-            " AND shirt_number = ? AND status IN ('pending','approved')"
-            " AND id != ?",
-            (team_id, int(season["id"]), int(shirt_number), registration_id))
-        shirt_holder = int(holder_row["id"]) if holder_row is not None else None
+        returning_holder = shirt_holder(
+            repo, team_id=team_id, season_id=int(season["id"]),
+            shirt_number=int(shirt_number),
+            exclude_registration_id=registration_id)
     duplicate_row = repo.store.query_one(
         "SELECT id FROM registrations WHERE player_id = ? AND season_id = ?"
         " AND team_id = ? AND status IN ('pending','approved') AND id != ?",
@@ -122,7 +121,7 @@ def reinstate_registration(
         status=str(registration["status"]), reinstated_on=reinstated_on,
         season_ends_on=str(season["ends_on"]),
         finding_codes=[str(finding["code"]) for finding in findings],
-        shirt_taken_by=shirt_holder,
+        shirt_taken_by=returning_holder,
         youth_division=is_youth_division(division),
         consent_recorded=bool(registration["consent_recorded"]),
         duplicate_active=duplicate_row is not None)
@@ -147,7 +146,6 @@ class ClearanceCompletionVerdict(BlockerVerdict):
     clearance_type: str
     completed_on: str
     successor_expires_on: str | None
-    blockers: tuple[str, ...] = ()
 
 
 def assess_clearance_completion(
@@ -200,7 +198,6 @@ class ClearanceExpiryPlan(BlockerVerdict):
     still_valid_ids: tuple[int, ...]
     already_expired_count: int
     revoked_count: int
-    blockers: tuple[str, ...] = ()
 
 
 def plan_clearance_expiry(
@@ -293,10 +290,7 @@ def expire_clearances(
     uncovered = repo.store.query(
         "SELECT DISTINCT p.id AS player_id, p.full_name"
         " FROM registrations r JOIN players p ON p.id = r.player_id"
-        " WHERE r.status = 'approved' AND NOT EXISTS ("
-        "   SELECT 1 FROM medical_clearances m"
-        "   WHERE m.player_id = p.id AND m.status = 'valid'"
-        "   AND m.cleared_on <= ? AND m.expires_on >= ?)"
+        " WHERE r.status = 'approved' AND " + COVERING_CLEARANCE_EXISTS +
         " ORDER BY p.full_name",
         (plan.as_of, plan.as_of))
     return {"as_of": plan.as_of, "expired_ids": list(plan.expire_ids),

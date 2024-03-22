@@ -44,7 +44,6 @@ class SettlementVerdict(BlockerVerdict):
     total_cents: int
     instalments: tuple[Instalment, ...]
     slices: tuple[SettlementSlice, ...]
-    blockers: tuple[str, ...]
 
 
 def _components(items: Sequence[ArrearsItem]) -> list[Component]:
@@ -76,7 +75,7 @@ def plan_settlement(items: Sequence[ArrearsItem], *, count: int,
         (first < settlement_day,
          f"first_due_before_as_of:{first_due}<{settlement_day.isoformat()}"),))
     if blockers:
-        return SettlementVerdict(total, (), (), tuple(blockers))
+        return SettlementVerdict(total, (), (), blockers=tuple(blockers))
     instalments = instalment_plan(total, count, first, cadence=cadence)
     ordered = allocation_waterfall(total, _components(items)).allocations
     slices: list[SettlementSlice] = []
@@ -97,4 +96,4 @@ def plan_settlement(items: Sequence[ArrearsItem], *, count: int,
                 component_index += 1
                 if component_index < len(ordered):
                     component_left = ordered[component_index][2]
-    return SettlementVerdict(total, instalments, tuple(slices), ())
+    return SettlementVerdict(total, instalments, tuple(slices))
