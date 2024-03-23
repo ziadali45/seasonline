@@ -269,8 +269,7 @@ def complete_clearance(
 
 @atomic("expire_clearances", as_of=True)
 def expire_clearances(
-        repo: Repository, *, as_of: str, actor: str,
-        at: str) -> dict[str, object]:
+        repo: Repository, *, as_of: str, actor: str, at: str) -> dict[str, object]:
     """Expire every valid clearance whose cover ended before ``as_of``.
 
     Returns the sweep counts plus the approved players left without

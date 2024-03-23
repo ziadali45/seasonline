@@ -219,18 +219,18 @@ def test_clearance_completion_blockers_in_order() -> None:
 def test_clearance_expiry_plan_inclusive_boundary() -> None:
     from seasonline.eligibility_followthrough import plan_clearance_expiry
 
-    plan = plan_clearance_expiry([
+    boundary_plan = plan_clearance_expiry([
         (5, "valid", "2026-11-01"), (2, "valid", "2026-10-31"),
         (9, "valid", "2027-03-01"), (4, "expired", "2026-01-01"),
         (7, "revoked", "2026-01-01"), (3, "valid", "2026-09-15"),
     ], as_of="2026-11-01")
-    assert plan.expire_ids == (2, 3)
-    assert plan.still_valid_ids == (5, 9)
-    assert (plan.already_expired_count, plan.revoked_count) == (1, 1)
-    assert plan.as_of == "2026-11-01"
-    empty_plan = plan_clearance_expiry([], as_of="2026-11-01")
-    assert empty_plan.expire_ids == ()
-    assert empty_plan.still_valid_ids == ()
+    assert boundary_plan.expire_ids == (2, 3)
+    assert boundary_plan.still_valid_ids == (5, 9)
+    assert (boundary_plan.already_expired_count, boundary_plan.revoked_count) == (1, 1)
+    assert boundary_plan.as_of == "2026-11-01"
+    vacant_plan = plan_clearance_expiry([], as_of="2026-11-01")
+    assert vacant_plan.expire_ids == ()
+    assert vacant_plan.still_valid_ids == ()
 
 
 def test_clearance_expiry_plan_idempotent_property() -> None:
@@ -287,8 +287,7 @@ def test_complete_clearance_refusals(repo, setup) -> None:
         repo, restricted_player, clearance_type="return-to-play")
     with refused("clearance_completion_blocked", message="provider_required"):
         complete_clearance(repo, int(restricted["id"]),
-                           completed_on="2026-11-15", provider=" ",
-                           actor=ACTOR, at=AT)
+                           completed_on="2026-11-15", provider=" ", actor=ACTOR, at=AT)
     assert repo.get("medical-clearance", int(restricted["id"]))["status"] == (
         "valid")
 
@@ -312,7 +311,7 @@ def test_expiry_sweep_through_cli_and_idempotent(
     assert first_sweep["still_valid_count"] == 1
     assert [row["full_name"] for row in first_sweep["uncovered_players"]] == [
         "Expiring Player"]
-    second_sweep = cli_json(capsys, str(db_path), "clearance", "expiry-sweep",
+    repeat_sweep = cli_json(capsys, str(db_path), "clearance", "expiry-sweep",
                             "--as-of", "2026-11-01")
-    assert second_sweep["expired_count"] == 0
-    assert second_sweep["already_expired_count"] == 1
+    assert repeat_sweep["expired_count"] == 0
+    assert repeat_sweep["already_expired_count"] == 1

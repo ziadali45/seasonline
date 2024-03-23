@@ -265,13 +265,13 @@ def test_appeal_effects_view_prices_each_outcome(repo, setup) -> None:
     from seasonline.discipline_followthrough import appeal_effects
 
     _case, priced_appeal = _appealed_case(repo, setup)
-    partial = appeal_effects(repo, int(priced_appeal["id"]),
+    priced_partial = appeal_effects(repo, int(priced_appeal["id"]),
                              outcome="partially_upheld")
-    assert (partial["refund_cents"], partial["remaining_after"]) == (1000, 2)
-    assert (partial["fine_payable_cents"], partial["points_after"]) == (
+    assert (priced_partial["refund_cents"], priced_partial["remaining_after"]) == (1000, 2)
+    assert (priced_partial["fine_payable_cents"], priced_partial["points_after"]) == (
         4000, 1)
-    upheld = appeal_effects(repo, int(priced_appeal["id"]), outcome="upheld")
-    assert (upheld["refund_cents"], upheld["remaining_after"]) == (2000, 0)
+    priced_upheld = appeal_effects(repo, int(priced_appeal["id"]), outcome="upheld")
+    assert (priced_upheld["refund_cents"], priced_upheld["remaining_after"]) == (2000, 0)
     assert repo.get("appeal", int(priced_appeal["id"]))["status"] == "lodged"
 
 
@@ -299,8 +299,7 @@ def test_withdraw_appeal_after_hearing_through_cli(
     from tests.factories import ACTOR, AT, cli_fails, cli_json
 
     _case, appeal = _appealed_case(repo, setup)
-    repo.update("appeal", int(appeal["id"]), {"hearing_on": "2026-09-20"},
-                actor=ACTOR, at=AT)
+    repo.update("appeal", int(appeal["id"]), {"hearing_on": "2026-09-20"}, actor=ACTOR, at=AT)
     repo.domain_transition("appeal", int(appeal["id"]), "hearing", ACTOR, AT)
     withdraw_args = ("appeal", "withdraw", "--appeal-id", str(appeal["id"]),
                      "--withdrawn-on", "2026-09-21",

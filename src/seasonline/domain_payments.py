@@ -115,8 +115,7 @@ def reverse_payment(
         "allocation", status="active", filters={"payment_id": payment_id}
     ):
         repo.domain_transition(
-            "allocation", int(allocation["id"]), "reversed", actor, at,
-            reason=reason)
+            "allocation", int(allocation["id"]), "reversed", actor, at, reason=reason)
         sync_invoice_status(repo, int(allocation["invoice_id"]),
                              actor=actor, at=at, as_of=as_of)
     repo.set_derived("payment", payment_id,
