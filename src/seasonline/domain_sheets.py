@@ -226,8 +226,7 @@ def withdraw_team_sheet(repo: Repository, sheet_id: int, *, actor: str,at: str, 
     """
     return repo.transition_from("team-sheet", sheet_id,
                                 ("submitted", "locked"),
-                                "sheet_not_withdrawable", "withdrawn",
-                                actor, at, reason=reason)
+                                "sheet_not_withdrawable", "withdrawn", actor, at, reason=reason)
 
 
 def _change_state(repo: Repository, sheet: Row, fixture_id: int,

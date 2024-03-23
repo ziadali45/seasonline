@@ -14,7 +14,8 @@ from dataclasses import dataclass
 from typing import NamedTuple
 
 from seasonline.errors import require_input, require_positive
-from seasonline.timeutil import minutes_of, parse_time
+from seasonline.repository import Repository
+from seasonline.timeutil import minutes_of, parse_date, parse_time
 from seasonline.verdicts import BlockerVerdict
 
 
@@ -134,3 +135,60 @@ def assess_venue_sharing(
         divisions_sharing=tuple(sorted(sharing_divisions)),
         unplaced_fixture_ids=tuple(unplaced),
         blockers=tuple(sharing_blockers))
+
+
+def venue_sharing_plan(
+        repo: Repository, venue_id: int, *, on: str,
+        turnaround_minutes: int = 30) -> dict[str, object]:
+    """Pitch plan for one venue on one day, across every division.
+
+    Stored fixtures keep their pitch; confirmed bookings hold theirs;
+    the plan names any fixture the day cannot actually hold, the
+    minutes each pitch carries, and which divisions are sharing the
+    venue -- the three facts a secretary needs before promising the
+    ground to another competition.
+    """
+    venue_row = repo.get("venue", venue_id)
+    sharing_day = parse_date(on, field="on")
+    fixture_rows = repo.store.query(
+        "SELECT f.id AS fixture_id, f.division_id, f.kickoff_at, f.pitch,"
+        " d.match_minutes AS duration_minutes, d.name AS division_name"
+        " FROM fixtures f JOIN divisions d ON d.id = f.division_id"
+        " WHERE f.venue_id = ? AND f.scheduled_on = ?"
+        " AND f.status IN ('scheduled','confirmed','played','forfeited')"
+        " ORDER BY f.kickoff_at, f.id",
+        (venue_id, sharing_day.isoformat()))
+    booking_rows = repo.store.query(
+        "SELECT pitch, starts_at, ends_at, purpose FROM venue_bookings"
+        " WHERE venue_id = ? AND booked_on = ? AND status = 'confirmed'"
+        " ORDER BY starts_at, id",
+        (venue_id, sharing_day.isoformat()))
+    plan = assess_venue_sharing(
+        pitches=int(venue_row["pitches"] or 1),
+        fixtures=[DayFixture(int(row["fixture_id"]), int(row["division_id"]),
+                             str(row["kickoff_at"]),
+                             int(row["duration_minutes"]),
+                             int(row["pitch"]) if row["pitch"] else None)
+                  for row in fixture_rows],
+        bookings=[BookingWindow(int(row["pitch"]), str(row["starts_at"]),
+                                str(row["ends_at"]),
+                                str(row["purpose"] or "booking"))
+                  for row in booking_rows],
+        turnaround_minutes=turnaround_minutes)
+    division_names = {int(row["division_id"]): str(row["division_name"])
+                      for row in fixture_rows}
+    return {
+        "venue_id": venue_id, "venue": venue_row["name"],
+        "on": sharing_day.isoformat(),
+        "pitches": int(venue_row["pitches"] or 1),
+        "turnaround_minutes": turnaround_minutes,
+        "assignments": [row._asdict() for row in plan.assignments],
+        "pitch_minutes": [{"pitch": pitch_number, "minutes": minutes}
+                          for pitch_number, minutes in plan.pitch_minutes],
+        "divisions_sharing": [
+            {"division_id": division_id,
+             "division": division_names.get(division_id)}
+            for division_id in plan.divisions_sharing],
+        "unplaced_fixture_ids": list(plan.unplaced_fixture_ids),
+        "blockers": list(plan.blockers),
+    }

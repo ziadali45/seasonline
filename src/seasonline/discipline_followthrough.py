@@ -322,8 +322,7 @@ def withdraw_appeal(
                                             field="hearing_on"))
     outcome = "withdrawn_after_hearing" if heard else "withdrawn_before_hearing"
     effects = appeal_effects(repo, appeal_id, outcome=outcome)
-    repo.update("appeal", appeal_id, {"outcome_notes": reason.strip()},
-                actor=actor, at=at)
+    repo.update("appeal", appeal_id, {"outcome_notes": reason.strip()}, actor=actor, at=at)
     withdrawn = repo.domain_transition(
         "appeal", appeal_id, "withdrawn", actor, at, reason=reason)
     repo.domain_transition(

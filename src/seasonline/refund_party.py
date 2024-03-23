@@ -88,12 +88,10 @@ def refund_party(repo: Repository, *, amount_cents: int, refunded_on: str,
         allocation_id = int(slice_row.source_id.split("-", 1)[1])
         if slice_row.remaining_cents:
             repo.update("allocation", allocation_id,
-                        {"amount_cents": slice_row.remaining_cents},
-                        actor=actor, at=at)
+                        {"amount_cents": slice_row.remaining_cents}, actor=actor, at=at)
         if not slice_row.remaining_cents:
             repo.domain_transition(
-                "allocation", allocation_id, "reversed", actor, at,
-                reason=reason)
+                "allocation", allocation_id, "reversed", actor, at, reason=reason)
         touched_invoices.add(int(slice_row.invoice_id or 0))
     for payment in payments:
         payment_id = int(payment["id"])

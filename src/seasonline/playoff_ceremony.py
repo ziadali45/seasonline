@@ -114,8 +114,7 @@ def schedule_ceremony(repo: Repository, bracket_id: int, *, held_on: str,
 
 
 @atomic("hold_honours_ceremony")
-def hold_ceremony(repo: Repository, ceremony_id: int, *, actor: str,
-                  at: str) -> dict[str, object]:
+def hold_ceremony(repo: Repository, ceremony_id: int, *, actor: str, at: str) -> dict[str, object]:
     """Hold a scheduled held_ceremony: transition held, allocate trophy awards."""
     held_ceremony = repo.get("honours-ceremony", ceremony_id)
     refuse_status(held_ceremony, ("held", "cancelled"),
@@ -146,8 +145,7 @@ def cancel_ceremony(repo: Repository, ceremony_id: int, *, actor: str,
     refuse_status(cancelled_ceremony, ("held", "cancelled"),
                   "ceremony_not_scheduled", "honours cancelled_ceremony")
     cancelled = repo.domain_transition(
-        "honours-ceremony", ceremony_id, "cancelled", actor, at,
-        reason=reason)
+        "honours-ceremony", ceremony_id, "cancelled", actor, at, reason=reason)
     return {"ceremony": cancelled, "bracket_id": int(cancelled_ceremony["bracket_id"])}
 
 
@@ -163,8 +161,7 @@ def reschedule_ceremony(repo: Repository, ceremony_id: int, *,
     payload: dict[str, object] = {"held_on": held_on}
     if venue_id is not None:
         payload["venue_id"] = venue_id
-    moved = repo.update("honours-ceremony", ceremony_id, payload,
-                        actor=actor, at=at)
+    moved = repo.update("honours-ceremony", ceremony_id, payload, actor=actor, at=at)
     if moved["status"] == "cancelled":
         moved = repo.domain_transition(
             "honours-ceremony", ceremony_id, "scheduled", actor, at)

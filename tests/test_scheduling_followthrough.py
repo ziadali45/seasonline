@@ -94,3 +94,47 @@ def test_venue_sharing_never_double_books_property() -> None:
         assert sum(minutes for _pitch, minutes in property_plan.pitch_minutes) == sum(
             fixture_by_id[row.fixture_id].duration_minutes
             for row in placed_rows)
+
+
+def test_venue_sharing_plan_domain_conflicts(repo, setup) -> None:
+    from seasonline.scheduling_followthrough import venue_sharing_plan
+    from tests.factories import ACTOR, AT
+
+    venue_id = int(setup["venue"]["id"])
+    repo.update("venue", venue_id, {"pitches": 2}, actor=ACTOR, at=AT)
+    for round_number, kickoff, pitch in ((1, "15:00", 1), (2, "16:00", 1),
+                                         (3, "15:00", 2)):
+        repo.create("fixture", {
+            "division_id": int(setup["division"]["id"]),
+            "home_team_id": int(setup["teams"][0]["id"]),
+            "away_team_id": int(setup["teams"][1]["id"]),
+            "venue_id": venue_id, "round_number": round_number,
+            "scheduled_on": "2026-09-05", "kickoff_at": kickoff,
+            "pitch": pitch}, actor=ACTOR, at=AT, status="scheduled")
+    domain_sharing = venue_sharing_plan(repo, venue_id, on="2026-09-05")
+    assert domain_sharing["pitches"] == 2
+    assert [row["reason"] for row in domain_sharing["assignments"]] == [
+        "already_assigned", "already_assigned", "pitch_conflict"]
+    assert domain_sharing["pitch_minutes"] == [
+        {"pitch": 1, "minutes": 90}, {"pitch": 2, "minutes": 90}]
+    assert domain_sharing["divisions_sharing"] == [
+        {"division_id": int(setup["division"]["id"]), "division": "Premier"}]
+    assert len(domain_sharing["unplaced_fixture_ids"]) == 1
+
+
+def test_venue_sharing_plan_through_cli(repo, setup, db_path, capsys) -> None:
+    from tests.factories import cli_fails, cli_json, make_fixture
+
+    make_fixture(repo, setup, scheduled_on="2026-09-05", pitch=1)
+    cli_sharing = cli_json(capsys, str(db_path), "venue", "sharing-plan",
+                       "--venue-id", str(setup["venue"]["id"]),
+                       "--on", "2026-09-05", "--turnaround-minutes", "15")
+    assert cli_sharing["turnaround_minutes"] == 15
+    assert cli_sharing["assignments"][0]["reason"] == "already_assigned"
+    empty_day = cli_json(capsys, str(db_path), "venue", "sharing-plan",
+                         "--venue-id", str(setup["venue"]["id"]),
+                         "--on", "2026-09-06")
+    assert empty_day["assignments"] == []
+    missing_err = cli_fails(capsys, str(db_path), 1, "venue", "sharing-plan",
+                            "--venue-id", "4242", "--on", "2026-09-05")
+    assert "not_found" in missing_err
