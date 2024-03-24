@@ -7,6 +7,7 @@ from seasonline.errors import InputError
 from seasonline.scheduling_followthrough import (
     BookingWindow,
     DayFixture,
+    OfficialAppointment,
     assess_venue_sharing,
 )
 from tests.factories import assert_refusals
@@ -47,7 +48,7 @@ def test_venue_sharing_turnaround_and_conflicts() -> None:
 
 
 def test_venue_sharing_input_refusals() -> None:
-    assert_refusals([
+    assert_refusals((
         ("venue_pitches", lambda: assess_venue_sharing(
             pitches=0, fixtures=(), bookings=(), turnaround_minutes=0)),
         ("turnaround_minutes", lambda: assess_venue_sharing(
@@ -58,7 +59,7 @@ def test_venue_sharing_input_refusals() -> None:
         ("fixture_duration", lambda: assess_venue_sharing(
             pitches=1, bookings=(), turnaround_minutes=0,
             fixtures=(DayFixture(1, 10, "10:00", 0),))),
-    ], InputError)
+    ), InputError)
     empty_plan = assess_venue_sharing(
         pitches=3, fixtures=(), bookings=(), turnaround_minutes=15)
     assert empty_plan.assignments == ()
@@ -138,3 +139,67 @@ def test_venue_sharing_plan_through_cli(repo, setup, db_path, capsys) -> None:
     missing_err = cli_fails(capsys, str(db_path), 1, "venue", "sharing-plan",
                             "--venue-id", "4242", "--on", "2026-09-05")
     assert "not_found" in missing_err
+
+
+APPOINTMENTS = (
+    OfficialAppointment(1, "2026-09-05", "10:00", 90, 30),
+    OfficialAppointment(2, "2026-09-05", "13:00", 90, 61),
+    OfficialAppointment(3, "2026-09-05", "16:00", 90, 10),
+    OfficialAppointment(4, "2026-09-06", "09:00", 90, 120),
+)
+
+
+def test_official_travel_rest_exact_blockers() -> None:
+    from seasonline.scheduling_followthrough import assess_official_travel_rest
+
+    travel_verdict = assess_official_travel_rest(
+        APPOINTMENTS, max_travel_km=100, speed_kmh=60,
+        min_rest_hours=12, daily_cap=2)
+    assert [leg.travel_minutes for leg in travel_verdict.legs] == [30, 61, 10, 120]
+    assert [leg.gap_minutes for leg in travel_verdict.legs] == [None, 90, 90, 930]
+    assert travel_verdict.legs[2].blockers == ("daily_cap:3>2",)
+    assert travel_verdict.legs[3].blockers == ("travel_exceeds_max:120>100",)
+    assert travel_verdict.total_travel_km == 221
+    assert travel_verdict.total_travel_minutes == 221
+    assert (travel_verdict.busiest_day, travel_verdict.busiest_day_matches) == (
+        "2026-09-05", 3)
+    assert travel_verdict.ok is False
+
+
+def test_official_travel_gap_and_rest_boundaries() -> None:
+    from seasonline.scheduling_followthrough import assess_official_travel_rest
+
+    gap_verdict = assess_official_travel_rest((
+        OfficialAppointment(1, "2026-09-05", "10:00", 90, 0),
+        OfficialAppointment(2, "2026-09-05", "12:00", 90, 61),
+    ), max_travel_km=100)
+    assert gap_verdict.legs[1].blockers == ("insufficient_gap:30<61",)
+    rest_verdict = assess_official_travel_rest((
+        OfficialAppointment(1, "2026-09-05", "20:00", 90, 0),
+        OfficialAppointment(2, "2026-09-06", "08:00", 90, 0),
+    ), max_travel_km=100, min_rest_hours=12)
+    assert rest_verdict.legs[1].blockers == ("rest_shortfall:630<720",)
+    exact_rest_verdict = assess_official_travel_rest((
+        OfficialAppointment(1, "2026-09-05", "20:00", 90, 0),
+        OfficialAppointment(2, "2026-09-06", "09:30", 90, 0),
+    ), max_travel_km=100, min_rest_hours=12)
+    assert exact_rest_verdict.ok
+    assert exact_rest_verdict.legs[1].gap_minutes == 720
+
+
+def test_official_travel_rest_refusals_and_empty() -> None:
+    from seasonline.scheduling_followthrough import assess_official_travel_rest
+
+    assert_refusals((
+        ("travel_speed", lambda: assess_official_travel_rest(
+            (), max_travel_km=10, speed_kmh=0)),
+        ("daily_cap", lambda: assess_official_travel_rest(
+            (), max_travel_km=10, daily_cap=0)),
+        ("travel_km", lambda: assess_official_travel_rest(
+            (OfficialAppointment(1, "2026-09-05", "10:00", 90, -1),),
+            max_travel_km=10)),
+    ), InputError)
+    no_appointments = assess_official_travel_rest((), max_travel_km=50)
+    assert no_appointments.ok
+    assert no_appointments.busiest_day is None
+    assert no_appointments.total_travel_minutes == 0

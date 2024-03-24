@@ -187,10 +187,8 @@ def phase_gate_blocker(repo: Repository, season_id: int,
                        allowed: tuple[str, ...]) -> str | None:
     """Blocker text when the season phase forbids a verb, else None."""
     _season, phase = _season_and_phase(repo, season_id)
-    if phase in allowed:
-        return None
-    return (f"season is in {phase}; this needs "
-            + " or ".join(allowed))
+    return None if phase in allowed else (
+        f"season is in {phase}; this needs " + " or ".join(allowed))
 
 
 def require_phase(repo: Repository, season_id: int,allowed: tuple[str, ...]) -> None:

@@ -294,8 +294,7 @@ def test_withdraw_appeal_before_hearing_refunds_three_quarters(
                         reason="again", actor=ACTOR, at=AT)
 
 
-def test_withdraw_appeal_after_hearing_through_cli(
-        repo, setup, db_path, capsys) -> None:
+def test_withdraw_appeal_after_hearing_through_cli( repo, setup, db_path, capsys) -> None:
     from tests.factories import ACTOR, AT, cli_fails, cli_json
 
     _case, appeal = _appealed_case(repo, setup)
@@ -304,9 +303,9 @@ def test_withdraw_appeal_after_hearing_through_cli(
     withdraw_args = ("appeal", "withdraw", "--appeal-id", str(appeal["id"]),
                      "--withdrawn-on", "2026-09-21",
                      "--reason", "panel persuaded us")
-    operator_err = cli_fails(capsys, str(db_path), 1, *withdraw_args,
+    withdraw_operator_err = cli_fails(capsys, str(db_path), 1, *withdraw_args,
                              role="operator")
-    assert "role_forbidden" in operator_err
+    assert "role_forbidden" in withdraw_operator_err
     cli_withdrawal = cli_json(capsys, str(db_path), *withdraw_args)
     assert cli_withdrawal["outcome"] == "withdrawn_after_hearing"
     assert cli_withdrawal["refund_cents"] == 500
