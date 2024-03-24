@@ -104,8 +104,7 @@ def test_refund_preview_does_not_unwind(repo, setup) -> None:
     assert over["blockers"] == ["refund_exceeds_available:5501>5500"]
 
 
-def test_party_refund_preview_and_write_through_cli(
-        repo, setup, db_path, capsys) -> None:
+def test_party_refund_preview_and_write_through_cli( repo, setup, db_path, capsys) -> None:
     from tests.factories import cli_fails, cli_json, issued_invoice, team_payment
 
     cli_refund_invoice = issued_invoice(repo, setup, 4000, "2026-09-01")
@@ -125,8 +124,8 @@ def test_party_refund_preview_and_write_through_cli(
     assert "refund_fields" in missing_fields_err
     refund_args = ("party", "refund", "--amount", "25.00", "--team-id", team_id,
                    "--refunded-on", "2026-09-20", "--reason", "overpaid")
-    operator_err = cli_fails(capsys, refund_db, 1, *refund_args, role="operator")
-    assert "role_forbidden" in operator_err
+    refund_operator_err = cli_fails(capsys, refund_db, 1, *refund_args, role="operator")
+    assert "role_forbidden" in refund_operator_err
     outcome = cli_json(capsys, refund_db, *refund_args)
     assert outcome["party"] == "Alpha"
     assert outcome["refund_cents"] == 2500

@@ -155,17 +155,16 @@ def test_reinstate_refusals_name_every_blocker(repo, setup) -> None:
         "released")
 
 
-def test_reinstate_through_cli_supervisor_only(
-        repo, setup, db_path, capsys) -> None:
+def test_reinstate_through_cli_supervisor_only( repo, setup, db_path, capsys) -> None:
     from tests.factories import cli_fails, cli_json
 
     _player, registration = _released_registration(repo, setup, "Cli Returner")
     reinstate_args = ("registration", "reinstate", "--registration-id",
                       str(registration["id"]), "--reinstated-on", "2026-11-02",
                       "--reason", "returned")
-    operator_err = cli_fails(capsys, str(db_path), 1, *reinstate_args,
+    reinstate_operator_err = cli_fails(capsys, str(db_path), 1, *reinstate_args,
                              role="operator")
-    assert "role_forbidden" in operator_err
+    assert "role_forbidden" in reinstate_operator_err
     outcome = cli_json(capsys, str(db_path), *reinstate_args)
     assert outcome["registration"]["status"] == "approved"
     assert outcome["waived_codes"] == ["registration_closed"]
@@ -292,8 +291,7 @@ def test_complete_clearance_refusals(repo, setup) -> None:
         "valid")
 
 
-def test_expiry_sweep_through_cli_and_idempotent(
-        repo, setup, db_path, capsys) -> None:
+def test_expiry_sweep_through_cli_and_idempotent( repo, setup, db_path, capsys) -> None:
     from tests.factories import (
         cli_json,
         make_registered_player,

@@ -15,7 +15,7 @@ from dataclasses import asdict, dataclass
 from typing import NamedTuple
 
 from seasonline.discipline_appeals import appeal_refund
-from seasonline.errors import require_input, require_positive, require_reason, require_status
+from seasonline.errors import require_input, require_positive, require_status
 from seasonline.repository import Repository, atomic, json_ids
 from seasonline.sql_shapes import SUSPENSION_CASE_JOINS, json_in
 from seasonline.timeutil import parse_date
@@ -311,7 +311,6 @@ def withdraw_appeal(
     The refund is reported, not silently netted against anything:
     paying it out stays a money decision for the treasurer.
     """
-    require_reason(reason)
     withdrawn_day = parse_date(withdrawn_on, field="withdrawn_on")
     appeal_row = repo.get("appeal", appeal_id)
     require_status(appeal_row, ("lodged", "hearing"),
