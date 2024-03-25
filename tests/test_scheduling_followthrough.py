@@ -203,3 +203,42 @@ def test_official_travel_rest_refusals_and_empty() -> None:
     assert no_appointments.ok
     assert no_appointments.busiest_day is None
     assert no_appointments.total_travel_minutes == 0
+
+
+def test_official_travel_rest_domain_window(repo, setup) -> None:
+    from seasonline.scheduling_followthrough import official_travel_rest
+    from tests.factories import assign_official, make_fixture, make_official
+
+    travelling_ref = make_official(repo, "Travelling Ref", max_travel_km=50,
+                                   home_city="Northgate")
+    first_fixture = make_fixture(repo, setup, scheduled_on="2026-09-05",
+                                 kickoff_at="15:00")
+    assign_official(repo, first_fixture, travelling_ref, travel_km=80)
+    second_fixture = make_fixture(repo, setup, scheduled_on="2026-09-12",
+                                  kickoff_at="10:00", round_number=2)
+    assign_official(repo, second_fixture, travelling_ref, travel_km=20)
+    travel_view = official_travel_rest(repo, int(travelling_ref["id"]),
+                                       on="2026-09-05")
+    assert travel_view["official"] == "Travelling Ref"
+    assert travel_view["home_city"] == "Northgate"
+    assert travel_view["max_travel_km"] == 50
+    assert travel_view["total_travel_km"] == 100
+    assert travel_view["blockers"] == [
+        f"travel_exceeds_max:80>50:fixture{first_fixture['id']}"]
+    assert travel_view["ok"] is False
+    assert len(travel_view["legs"]) == 2
+
+
+def test_official_travel_rest_through_cli(repo, setup, db_path, capsys) -> None:
+    from tests.factories import cli_fails, cli_json, make_official
+
+    local_ref = make_official(repo, "Local Ref")
+    travel_view = cli_json(capsys, str(db_path), "official", "travel-rest",
+                           "--official-id", str(local_ref["id"]),
+                           "--on", "2026-09-05")
+    assert travel_view["ok"] is True
+    assert travel_view["legs"] == []
+    assert travel_view["max_travel_km"] is None
+    missing_err = cli_fails(capsys, str(db_path), 1, "official", "travel-rest",
+                            "--official-id", "4242", "--on", "2026-09-05")
+    assert "not_found" in missing_err

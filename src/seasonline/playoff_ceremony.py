@@ -25,7 +25,7 @@ from seasonline.timeutil import parse_date
 
 
 def _slot_outcomes(repo: Repository, bracket_id: int) -> tuple[SlotOutcome, ...]:
-    slot_rows = repo.store.query(
+    outcome_slots = repo.store.query(
         "SELECT round_name, status, home_team_id, away_team_id,"  # podium slots
         " winner_team_id, home_seed, away_seed FROM bracket_slots"
         " WHERE bracket_id = ? AND round_name IN ('final','third-place')"
@@ -33,7 +33,7 @@ def _slot_outcomes(repo: Repository, bracket_id: int) -> tuple[SlotOutcome, ...]
     return tuple(SlotOutcome(
         str(row["round_name"]), str(row["status"]), row["home_team_id"],
         row["away_team_id"], row["winner_team_id"], row["home_seed"],
-        row["away_seed"]) for row in slot_rows)
+        row["away_seed"]) for row in outcome_slots)
 
 
 def _final_on(repo: Repository, bracket_id: int) -> str | None:

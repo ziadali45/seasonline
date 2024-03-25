@@ -53,13 +53,13 @@ def booking_conflicts(
     parse_date(booked_on, field="booked_on")
     start, end = _window(starts_at, ends_at)
     booking_blockers = venue_gate_blockers(repo, venue_id, pitch, start, end)
-    bookings = repo.store.query(
+    conflicting_bookings = repo.store.query(
         "SELECT id, starts_at, ends_at, purpose FROM venue_bookings"
         " WHERE venue_id = ? AND pitch = ? AND booked_on = ?"
         " AND status = 'confirmed' AND id != ? ORDER BY starts_at",
         (venue_id, pitch, booked_on, exclude_booking_id or -1),
     )
-    for other in bookings:
+    for other in conflicting_bookings:
         other_start, other_end = _window(
             str(other["starts_at"]), str(other["ends_at"])
         )
@@ -141,21 +141,21 @@ def cancel_booking(repo: Repository, booking_id: int, *, actor: str, at: str, re
 def venue_availability(repo: Repository, venue_id: int, *, on: str,
                        kickoff_at: str, minutes: int = 120,
                        pitch: int = 1) -> dict[str, object]:
-    """Whether a venue pitch can host a fixture window, with blockers.
+    """Whether a availability_venue_row pitch can host a fixture window, with blockers.
 
-    Confirmed bookings and fixtures already placed are blackouts; venue
+    Confirmed bookings and fixtures already placed are blackouts; availability_venue_row
     status and opening hours gate the window before either is consulted.
     """
     availability_day = parse_date(on, field="on").isoformat()
     ends_at = _plus_minutes(kickoff_at, minutes)
     start, end = _window(kickoff_at, ends_at)
-    venue = repo.get("venue", venue_id)
+    availability_venue_row = repo.get("venue", venue_id)
     blockers = venue_gate_blockers(repo, venue_id, pitch, start, end)
     blockers.extend(booking_conflicts(
         repo, venue_id=venue_id, pitch=pitch, booked_on=availability_day,
         starts_at=kickoff_at, ends_at=ends_at))
     unique = list(dict.fromkeys(blockers))
-    return {"venue_id": venue_id, "venue": venue["name"],
+    return {"venue_id": venue_id, "venue": availability_venue_row["name"],
             "on": availability_day,
             "kickoff_at": kickoff_at, "minutes": minutes, "pitch": pitch,
             "available": not unique, "blockers": unique}

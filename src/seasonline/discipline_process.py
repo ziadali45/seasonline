@@ -24,7 +24,7 @@ def case_appeal_window(repo: Repository, case_id: int, *, decided_on: str,
     it; the deadline counts ``working_days`` working days after it
     (decision day excluded, weekends skipped).  ``open`` is inclusive
     of the deadline day.  Sanctions at stake are what an upheld
-    appeal would lift or waive: active suspensions, imposed/invoiced
+    appeal would lift or waive: active window_suspensions, imposed/invoiced
     fines and the recorded points deduction.  ``if_upheld`` and
     ``if_rejected`` spell both outcomes out in the same units, so an
     appellant sees exactly what lodging can and cannot change --
@@ -34,7 +34,7 @@ def case_appeal_window(repo: Repository, case_id: int, *, decided_on: str,
     decided = parse_date(decided_on, field="decided_on")
     appeal_assessed_on = as_of_date(as_of)
     deadline = appeal_deadline(decided, working_days)
-    suspensions = repo.store.query(
+    window_suspensions = repo.store.query(
         "SELECT id AS suspension_id, matches_banned, matches_served, status"
         " FROM suspensions WHERE case_id = ? ORDER BY id", (case_id,))
     fines = repo.store.query(
@@ -43,7 +43,7 @@ def case_appeal_window(repo: Repository, case_id: int, *, decided_on: str,
     appeals = repo.store.query(
         "SELECT id AS appeal_id, lodged_on, status, fee_cents FROM appeals"
         " WHERE case_id = ? ORDER BY id", (case_id,))
-    active_bans = [row for row in suspensions if row["status"] == "active"]
+    active_bans = [row for row in window_suspensions if row["status"] == "active"]
     matches_remaining = sum(
         max(0, int(row["matches_banned"]) - int(row["matches_served"] or 0))
         for row in active_bans)

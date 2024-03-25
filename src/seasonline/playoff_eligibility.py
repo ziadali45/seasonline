@@ -20,10 +20,10 @@ from seasonline.timeutil import parse_date
 def _bracket_team_ids(repo: Repository, bracket_id: int,
                       division_id: int) -> list[int]:
     """Teams named in slots, or every active division team pre-seeding."""
-    slot_rows = repo.store.query(
+    team_slots = repo.store.query(
         "SELECT home_team_id, away_team_id FROM bracket_slots"
         " WHERE bracket_id = ?", (bracket_id,))
-    named = sorted({int(row[key]) for row in slot_rows
+    named = sorted({int(row[key]) for row in team_slots
                     for key in ("home_team_id", "away_team_id")
                     if row[key] is not None})
     if named:
@@ -54,7 +54,7 @@ def bracket_eligibility(repo: Repository, bracket_id: int, *,lock_on: str) -> di
     eligibility_bracket, division = bracket_and_division(repo, bracket_id)
     team_ids = _bracket_team_ids(repo, bracket_id, int(division["id"]))
     teams = repo.get_many("team", team_ids)
-    registrations = repo.store.query(
+    bracket_registrations = repo.store.query(
         "SELECT r.team_id, r.player_id, r.status, r.registered_on,"
         " r.eligible_from, r.eligible_until, p.full_name AS player" + REGISTRATION_PLAYER_JOIN +
         " WHERE r.season_id = ?"
@@ -63,7 +63,7 @@ def bracket_eligibility(repo: Repository, bracket_id: int, *,lock_on: str) -> di
         (int(division["season_id"]), json_ids(team_ids)))
     by_team: dict[int, list[dict[str, object]]] = {
         team_id: [] for team_id in team_ids}
-    for registration in registrations:
+    for registration in bracket_registrations:
         verdict, reason = _verdict(registration, lock_date)
         by_team[int(registration["team_id"])].append({
             "player_id": registration["player_id"],
