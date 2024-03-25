@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import NamedTuple
 
 from seasonline.errors import require_input, require_positive
@@ -150,7 +151,7 @@ def venue_sharing_plan(
     """
     venue_row = repo.get("venue", venue_id)
     sharing_day = parse_date(on, field="on")
-    fixture_rows = repo.store.query(
+    sharing_fixtures = repo.store.query(
         "SELECT f.id AS fixture_id, f.division_id, f.kickoff_at, f.pitch,"
         " d.match_minutes AS duration_minutes, d.name AS division_name"
         " FROM fixtures f JOIN divisions d ON d.id = f.division_id"
@@ -169,14 +170,14 @@ def venue_sharing_plan(
                              str(row["kickoff_at"]),
                              int(row["duration_minutes"]),
                              int(row["pitch"]) if row["pitch"] else None)
-                  for row in fixture_rows],
+                  for row in sharing_fixtures],
         bookings=[BookingWindow(int(row["pitch"]), str(row["starts_at"]),
                                 str(row["ends_at"]),
                                 str(row["purpose"] or "booking"))
                   for row in booking_rows],
         turnaround_minutes=turnaround_minutes)
     division_names = {int(row["division_id"]): str(row["division_name"])
-                      for row in fixture_rows}
+                      for row in sharing_fixtures}
     return {
         "venue_id": venue_id, "venue": venue_row["name"],
         "on": sharing_day.isoformat(),
@@ -300,3 +301,53 @@ def assess_official_travel_rest(
         total_travel_minutes=sum(leg.travel_minutes for leg in travel_legs),
         busiest_day=busiest[0], busiest_day_matches=busiest[1],
         blockers=tuple(all_blockers))
+
+
+def official_travel_rest(
+        repo: Repository, official_id: int, *, on: str,
+        window_days: int = 7) -> dict[str, object]:
+    """Travel and rest judgement for an official's coming window.
+
+    The window opens the day before ``on`` so last night's finish
+    counts against this morning's kickoff, and runs ``window_days``
+    forward.  The official's own ``max_travel_km`` is the cap; an
+    official with none recorded is uncapped rather than capped at
+    zero, which would block every journey they are asked to make.
+    """
+    official_row = repo.get("official", official_id)
+    window_start = parse_date(on, field="on")
+    require_positive(window_days, "window_days",
+                     "window days must be positive")
+    first_day = (window_start - timedelta(days=1)).isoformat()
+    last_day = (window_start + timedelta(days=window_days)).isoformat()
+    assignment_rows = repo.store.query(
+        "SELECT a.fixture_id, a.travel_km, f.scheduled_on, f.kickoff_at,"
+        " d.match_minutes AS duration_minutes"
+        " FROM official_assignments a"
+        " JOIN fixtures f ON f.id = a.fixture_id"
+        " JOIN divisions d ON d.id = f.division_id"
+        " WHERE a.official_id = ?"
+        " AND a.status IN ('offered','confirmed','completed')"
+        " AND f.scheduled_on >= ? AND f.scheduled_on <= ?"
+        " ORDER BY f.scheduled_on, f.kickoff_at, a.id",
+        (official_id, first_day, last_day))
+    recorded_cap = official_row["max_travel_km"]
+    verdict = assess_official_travel_rest(
+        [OfficialAppointment(int(row["fixture_id"]),
+                             str(row["scheduled_on"]), str(row["kickoff_at"]),
+                             int(row["duration_minutes"]),
+                             int(row["travel_km"] or 0))
+         for row in assignment_rows],
+        max_travel_km=int(recorded_cap) if recorded_cap is not None else 10**9)
+    return {
+        "official_id": official_id, "official": official_row["full_name"],
+        "home_city": official_row["home_city"], "on": window_start.isoformat(),
+        "window_days": window_days,
+        "max_travel_km": recorded_cap,
+        "legs": [leg._asdict() for leg in verdict.legs],
+        "total_travel_km": verdict.total_travel_km,
+        "total_travel_minutes": verdict.total_travel_minutes,
+        "busiest_day": verdict.busiest_day,
+        "busiest_day_matches": verdict.busiest_day_matches,
+        "blockers": list(verdict.blockers), "ok": verdict.ok,
+    }

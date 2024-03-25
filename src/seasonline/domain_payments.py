@@ -169,15 +169,15 @@ def apply_late_fees(
     Idempotent per invoice per as_of month: a second run in the same month
     finds its own line and skips, rather than stacking fees silently.
     """
-    assessed_on = parse_date(as_of, field="as_of")
-    month = assessed_on.strftime("%Y-%m")
+    late_fee_on = parse_date(as_of, field="as_of")
+    month = late_fee_on.strftime("%Y-%m")
     created_late_fees: list[Row] = []
     overdue = repo.store.query(
         "SELECT i.id, i.balance_cents, s.late_fee_basis_points FROM invoices i"
         " JOIN fee_schedules s ON s.id = i.fee_schedule_id"
         " WHERE " + open_invoice_clause("i") + " AND i.due_on < ?"
         " AND i.balance_cents > 0 AND s.late_fee_basis_points > 0 ORDER BY i.id",
-        (assessed_on.isoformat(),),
+        (late_fee_on.isoformat(),),
     )
     marker = f"Late fee {month}"
     already = {
@@ -196,7 +196,7 @@ def apply_late_fees(
                                 quantity=1, unit_cents=fee, actor=actor, at=at)
         sync_invoice_status(repo, int(invoice["id"]),
                              actor=actor, at=at,
-                             as_of=assessed_on.isoformat())
+                             as_of=late_fee_on.isoformat())
         created_late_fees.append(line)
     return created_late_fees
 

@@ -42,7 +42,7 @@ def _player_team_fixtures(repo: Repository, player_id: int, *,
 
 
 def player_suspension_scope(repo: Repository, player_id: int, *,on: str) -> dict[str, object]:
-    """Active suspensions with competition scope and serving detail.
+    """Active scoped_suspensions with competition scope and serving detail.
 
     A suspension from a case tied to a fixture serves only in that
     fixture's division; one with no case fixture serves everywhere.
@@ -60,7 +60,7 @@ def player_suspension_scope(repo: Repository, player_id: int, *,on: str) -> dict
     """
     scope_day = parse_date(on, field="on")
     suspended_player = repo.get("player", player_id)
-    suspensions = repo.store.query(
+    scoped_suspensions = repo.store.query(
         "SELECT s.id AS suspension_id, s.case_id, s.starts_on, s.ends_on,"
         " s.matches_banned, s.matches_served, s.reason,"
         " c.offence, cf.division_id AS scope_division_id,"
@@ -78,7 +78,7 @@ def player_suspension_scope(repo: Repository, player_id: int, *,on: str) -> dict
         on=scope_day.isoformat(), upcoming=True)
     details: list[dict[str, object]] = []
     total_remaining = 0
-    for suspension in suspensions:
+    for suspension in scoped_suspensions:
         scope_value = suspension["scope_division_id"]
         scope_id = int(str(scope_value)) if scope_value is not None else None
         served_fixtures = [

@@ -32,7 +32,7 @@ from seasonline.timeutil import parse_date, parse_moment, parse_time
 
 
 def fixture_readiness( repo: Repository, fixture_id: int, *, as_of: str) -> dict[str, object]:
-    assessed_on = parse_date(as_of, field="as_of")
+    readiness_on = parse_date(as_of, field="as_of")
     fixture, matchday_division = repo.fixture_and_division(fixture_id)
     playing_ids = Repository.fixture_team_ids(fixture)
     team_ids = json_ids(playing_ids)
@@ -111,7 +111,7 @@ def fixture_readiness( repo: Repository, fixture_id: int, *, as_of: str) -> dict
         communications_sent=communications_sent > 0)
     kickoff = datetime.combine(parse_date(scheduled_on, field="scheduled_on"),
                                parse_time(str(fixture["kickoff_at"])))
-    assessed = datetime.combine(assessed_on, time.min)
+    assessed = datetime.combine(readiness_on, time.min)
     if assessed > kickoff:
         # The engine scores an assessment made before kickoff; after it
         # there is no honest score, so the fields say so instead.

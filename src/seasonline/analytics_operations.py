@@ -71,8 +71,8 @@ def division_season_summary(repo: Repository, division_id: int, *,as_of: str) ->
 
 
 def venue_season_summary(repo: Repository, venue_id: int, *,season_id: int) -> dict[str, object]:
-    """Hosting load, pitch use and booking income for one venue-season."""
-    venue = repo.get("venue", venue_id)
+    """Hosting load, pitch use and booking income for one summary_venue-season."""
+    summary_venue = repo.get("venue", venue_id)
     _team_season = repo.get("season", season_id)
     hosting = _aggregate(repo, """
         SELECT COUNT(f.id) AS fixtures,
@@ -94,8 +94,8 @@ def venue_season_summary(repo: Repository, venue_id: int, *,season_id: int) -> d
         (venue_id, season_id, season_id))
     fixtures = int(hosting.get("fixtures") or 0)
     match_days = int(hosting.get("match_days") or 0)
-    return { "venue_id": venue_id, "venue": venue["name"], "season_id": season_id,
-        "pitches": venue["pitches"], "fixtures": fixtures,
+    return { "venue_id": venue_id, "venue": summary_venue["name"], "season_id": season_id,
+        "pitches": summary_venue["pitches"], "fixtures": fixtures,
         "played": int(hosting.get("played") or 0),
         "postponed": int(hosting.get("postponed") or 0),
         "pitches_used": int(hosting.get("pitches_used") or 0),

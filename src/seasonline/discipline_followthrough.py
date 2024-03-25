@@ -163,9 +163,9 @@ def suspension_serving(
         " WHERE player_id = ? AND status = 'approved' ORDER BY team_id",
         (player_id,))
     team_ids = [int(row["team_id"]) for row in team_rows]
-    fixture_rows: list[dict[str, object]] = []
+    serving_fixtures: list[dict[str, object]] = []
     if team_ids:
-        fixture_rows = repo.store.query(
+        serving_fixtures = repo.store.query(
             "SELECT f.id AS fixture_id, f.division_id, f.scheduled_on, f.status"
             " FROM fixtures f WHERE (" + json_in("f.home_team_id")
             + " OR " + json_in("f.away_team_id") + ")"
@@ -179,7 +179,7 @@ def suspension_serving(
         fixtures=[ServingFixture(int(row["fixture_id"]),
                                  int(row["division_id"]),
                                  str(row["scheduled_on"]), str(row["status"]))
-                  for row in fixture_rows],
+                  for row in serving_fixtures],
         as_of=as_of)
     stored_served = int(suspension_row["matches_served"] or 0)
     return {
@@ -286,17 +286,17 @@ def appeal_effects(
     commits to it; withdrawal outcomes price the fee by hearing
     timing while the sanction itself stands either way.
     """
-    appeal_row = repo.get("appeal", appeal_id)
-    case_row = repo.get("discipline-case", int(appeal_row["case_id"]))
+    effects_appeal = repo.get("appeal", appeal_id)
+    case_row = repo.get("discipline-case", int(effects_appeal["case_id"]))
     banned_total, served_total, open_fine = _case_sanction_totals(
-        repo, int(appeal_row["case_id"]))
+        repo, int(effects_appeal["case_id"]))
     effects = assess_appeal_effects(
-        outcome=outcome, fee_cents=int(appeal_row["fee_cents"] or 0),
+        outcome=outcome, fee_cents=int(effects_appeal["fee_cents"] or 0),
         matches_banned=banned_total, matches_served=served_total,
         fine_cents=open_fine,
         points_deducted=int(case_row["points_deducted"] or 0))
-    return {"appeal_id": appeal_id, "case_id": int(appeal_row["case_id"]),
-            "appeal_status": appeal_row["status"], **asdict(effects)}
+    return {"appeal_id": appeal_id, "case_id": int(effects_appeal["case_id"]),
+            "appeal_status": effects_appeal["status"], **asdict(effects)}
 
 
 @atomic("withdraw_appeal", reason=True)
@@ -312,10 +312,10 @@ def withdraw_appeal(
     paying it out stays a money decision for the treasurer.
     """
     withdrawn_day = parse_date(withdrawn_on, field="withdrawn_on")
-    appeal_row = repo.get("appeal", appeal_id)
-    require_status(appeal_row, ("lodged", "hearing"),
+    withdrawn_appeal_row = repo.get("appeal", appeal_id)
+    require_status(withdrawn_appeal_row, ("lodged", "hearing"),
                    "appeal_not_open", "appeal")
-    hearing_value = appeal_row["hearing_on"]
+    hearing_value = withdrawn_appeal_row["hearing_on"]
     heard = (hearing_value is not None
              and withdrawn_day >= parse_date(str(hearing_value),
                                             field="hearing_on"))
@@ -325,7 +325,7 @@ def withdraw_appeal(
     withdrawn = repo.domain_transition(
         "appeal", appeal_id, "withdrawn", actor, at, reason=reason)
     repo.domain_transition(
-        "discipline-case", int(appeal_row["case_id"]), "decided", actor, at)
+        "discipline-case", int(withdrawn_appeal_row["case_id"]), "decided", actor, at)
     return {"appeal": withdrawn, "outcome": outcome,
             "refund_cents": effects["refund_cents"],
             "retained_cents": effects["retained_cents"],

@@ -47,7 +47,7 @@ def _venue_blockers(repo: Repository, venue_id: int, pitch: int,
                     scheduled_on: str, start: int, end: int) -> list[str]:
     """Shared venue gate plus confirmed-booking blackouts on the pitch."""
     found = venue_gate_blockers(repo, venue_id, pitch, start, end)
-    bookings = repo.store.query(
+    venue_bookings = repo.store.query(
         "SELECT starts_at, ends_at, purpose FROM venue_bookings"
         " WHERE venue_id = ? AND pitch = ? AND booked_on = ?"
         " AND status = 'confirmed' ORDER BY starts_at",
@@ -57,7 +57,7 @@ def _venue_blockers(repo: Repository, venue_id: int, pitch: int,
         Blackout(venue_id, day, minutes_of(parse_time(str(row["starts_at"]))),
                  minutes_of(parse_time(str(row["ends_at"]))),
                  str(row["purpose"] or "booked"))
-        for row in bookings)
+        for row in venue_bookings)
     found.extend(blackout_blockers(venue_id, day, start, end - start,
                                    blackouts))
     return found

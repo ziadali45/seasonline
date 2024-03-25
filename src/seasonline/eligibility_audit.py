@@ -111,7 +111,7 @@ def division_registration_audit(
         repo: Repository, division_id: int, *, on: str) -> dict[str, object]:
     """Batch re-check of every pending/approved registration in a division.
 
-    Four batch queries load registrations, season-wide clashes, roster
+    Four batch queries load audited_registrations, season-wide clashes, roster
     counts and active suspensions; rules then evaluate in memory with
     the same stable audit_codes as ``eligibility_findings``, plus
     ``consent_missing`` and ``shirt_duplicate`` which only stored rows
@@ -122,7 +122,7 @@ def division_registration_audit(
     audit_day = parse_date(on, field="on")
     division, season = repo.division_and_season(division_id)
     audit_season_id = int(season["id"])
-    registrations = repo.store.query(
+    audited_registrations = repo.store.query(
         "SELECT r.id AS registration_id, r.player_id, r.team_id, r.status,"
         " r.registered_on, r.shirt_number, r.consent_recorded,"
         " p.full_name, p.date_of_birth, p.status AS player_status,"
@@ -133,7 +133,7 @@ def division_registration_audit(
         " ORDER BY t.name, p.full_name, r.id", (division_id, audit_season_id))
     clashes: dict[int, list[str]] = {}
     for clash in repo.store.query(
-            "SELECT r.player_id, t.name AS team_name FROM registrations r"
+            "SELECT r.player_id, t.name AS team_name FROM audited_registrations r"
             + REGISTRATION_TEAM_JOIN + " WHERE r.season_id = ?"
             " AND r.status IN ('pending','approved')", (audit_season_id,)):
         clashes.setdefault(int(clash["player_id"]), []).append(
@@ -142,10 +142,10 @@ def division_registration_audit(
         "SELECT player_id FROM suspensions WHERE "
         + active_suspension_clause(),
         (audit_day.isoformat(), audit_day.isoformat()))}
-    roster_counts = Counter(int(item["team_id"]) for item in registrations)
+    roster_counts = Counter(int(item["team_id"]) for item in audited_registrations)
     shirt_counts = Counter(
         (int(item["team_id"]), int(item["shirt_number"]))
-        for item in registrations if item["shirt_number"] is not None)
+        for item in audited_registrations if item["shirt_number"] is not None)
     opens, closes = registration_window_dates(season)
     season_start = parse_date(str(season["starts_on"]))
     youth = is_youth_division(division)
@@ -154,7 +154,7 @@ def division_registration_audit(
     team_names: dict[int, str] = {}
     team_outcomes: dict[int, Counter[str]] = {}
     team_code_counts: dict[int, Counter[str]] = {}
-    for registration in registrations:
+    for registration in audited_registrations:
         audit_codes: list[str] = []
         if registration["player_status"] in ("retired", "archived"):
             audit_codes.append("player_status")
