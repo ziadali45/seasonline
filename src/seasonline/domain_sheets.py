@@ -162,32 +162,32 @@ def _covering_ids(repo: Repository, select_covering: str, fixture_on: str,
     """
     from seasonline.sql_shapes import json_in
 
-    rows = repo.store.query(
+    covering_rows = repo.store.query(
         select_covering + json_in("player_id"),
         (fixture_on, fixture_on, bound_ids))
-    return {int(row["player_id"]) for row in rows}
+    return {int(row["player_id"]) for row in covering_rows}
 
 
 def lineup_check(repo: Repository, fixture_id: int, *,team_id: int) -> dict[str, object]:
-    """Kickoff eligibility verdict for one team's sheet on a checked_fixture."""
+    """Kickoff eligibility verdict for one team's checked_sheet on a checked_fixture."""
     checked_fixture, checked_division = _fixture_for_team(repo, fixture_id, team_id)
     fixture_on = str(checked_fixture["scheduled_on"])
-    sheet = sheet_for(repo, fixture_id, team_id)
+    checked_sheet = sheet_for(repo, fixture_id, team_id)
     base: dict[str, object] = {"fixture_id": fixture_id, "team_id": team_id,
                                "fixture_on": fixture_on}
-    if sheet is None:
+    if checked_sheet is None:
         return {**base, "sheet_status": None, "ok": False,
                 "eligible_ids": [],
                 "blockers": [{"player_id": None, "code": "sheet_missing"}]}
-    starter_ids = parse_player_ids(str(sheet["starters"]), field="starters")
-    bench_ids = parse_player_ids(sheet["substitutes"], field="substitutes")
+    starter_ids = parse_player_ids(str(checked_sheet["starters"]), field="starters")
+    bench_ids = parse_player_ids(checked_sheet["substitutes"], field="substitutes")
     verdict = lineup_eligibility(
         _kickoff_facts(repo, starter_ids + bench_ids, team_id=team_id,
                        season_id=int(checked_division["season_id"]),
                        fixture_on=fixture_on),
         fixture_on)
-    return {**base, "sheet_status": sheet["status"],
-            "sheet_id": int(sheet["id"]), "ok": verdict.ok,
+    return {**base, "sheet_status": checked_sheet["status"],
+            "sheet_id": int(checked_sheet["id"]), "ok": verdict.ok,
             "starters": list(starter_ids), "substitutes": list(bench_ids),
             "eligible_ids": list(verdict.eligible_ids),
             "blockers": [{"player_id": pid, "code": code}
@@ -258,9 +258,9 @@ def record_substitution(
     repo: Repository, fixture_id: int, *, team_id: int,
     off_player_id: int, on_player_id: int, minute: int, actor: str,
     at: str, rolling: bool = False) -> Row:
-    """Record one substitution against the team's locked sheet.
+    """Record one substitution against the team's locked substitution_sheet.
 
-    The sheet must be locked (the lineup was judged eligible), the
+    The substitution_sheet must be locked (the lineup was judged eligible), the
     substitution_fixture confirmed or played, and the change legal under the
     substitution_division match length with the standard five-change, three-window
     limits unless the competition plays rolling substitutions.
@@ -268,14 +268,14 @@ def record_substitution(
     substitution_fixture, substitution_division = _fixture_for_team(repo, fixture_id, team_id)
     require_status(substitution_fixture, ("confirmed", "played"),
                    "fixture_not_in_play", "fixture")
-    sheet = sheet_for(repo, fixture_id, team_id)
-    if sheet is None or sheet["status"] != "locked":
+    substitution_sheet = sheet_for(repo, fixture_id, team_id)
+    if substitution_sheet is None or substitution_sheet["status"] != "locked":
         raise RefusalError("sheet_not_locked",
-            "substitutions need a locked team sheet for this substitution_fixture")
+            "substitutions need a locked team substitution_sheet for this substitution_fixture")
     limits = SubstitutionLimits(
         match_minutes=int(substitution_division["match_minutes"]), rolling=rolling)
     verdict = validate_change(
-        _change_state(repo, sheet, fixture_id, team_id,
+        _change_state(repo, substitution_sheet, fixture_id, team_id,
                       int(substitution_division["match_minutes"])),
         off_id=off_player_id, on_id=on_player_id, minute=minute,
         limits=limits)

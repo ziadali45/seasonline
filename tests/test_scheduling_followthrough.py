@@ -7,6 +7,7 @@ from seasonline.errors import InputError
 from seasonline.scheduling_followthrough import (
     BookingWindow,
     DayFixture,
+    KnockOnFixture,
     OfficialAppointment,
     assess_venue_sharing,
 )
@@ -242,3 +243,52 @@ def test_official_travel_rest_through_cli(repo, setup, db_path, capsys) -> None:
     missing_err = cli_fails(capsys, str(db_path), 1, "official", "travel-rest",
                             "--official-id", "4242", "--on", "2026-09-05")
     assert "not_found" in missing_err
+
+
+POSTPONED = KnockOnFixture(1, 10, 100, 200, 7, 1, "2026-09-05", (11, 12))
+
+
+def test_postponement_knockons_reasons_and_notify() -> None:
+    from seasonline.scheduling_followthrough import assess_postponement_knockons
+
+    verdict = assess_postponement_knockons(POSTPONED, (
+        KnockOnFixture(2, 10, 100, 300, 8, 1, "2026-09-06", (13,)),
+        KnockOnFixture(3, 20, 400, 500, 7, 1, "2026-09-05", (14,)),
+        KnockOnFixture(4, 20, 400, 500, 9, 2, "2026-09-12", (11,)),
+        KnockOnFixture(5, 20, 400, 500, 9, 2, "2026-09-20", (15,)),
+        POSTPONED,
+    ), rest_days=2)
+    assert [(row.fixture_id, row.reasons, row.days_apart)
+            for row in verdict.knock_ons] == [
+                (2, ("same_team_rest",), 1),
+                (3, ("same_venue_pitch",), 0),
+                (4, ("same_official",), 7)]
+    assert verdict.notify_team_ids == (100, 200, 300, 400, 500)
+    assert verdict.notify_official_ids == (11, 12, 13, 14)
+    assert verdict.notify_venue_ids == (7, 8, 9)
+
+
+def test_rebook_candidates_rank_feasible_least_shift() -> None:
+    from seasonline.scheduling_followthrough import (
+        RebookCandidate,
+        rank_rebook_candidates,
+    )
+
+    ranking = rank_rebook_candidates(POSTPONED, (
+        RebookCandidate("2026-09-06", "15:00", 7, 1, ("venue pitch booked",)),
+        RebookCandidate("2026-09-12", "15:00", 7, 1),
+        RebookCandidate("2026-09-08", "19:00", 7, 2),
+        RebookCandidate("2026-09-08", "15:00", 8, 1),
+    ))
+    assert [(row.scheduled_on, row.kickoff_at, row.venue_id)
+            for row in ranking.ranked] == [
+                ("2026-09-08", "15:00", 8), ("2026-09-08", "19:00", 7),
+                ("2026-09-12", "15:00", 7), ("2026-09-06", "15:00", 7)]
+    assert ranking.feasible_count == 3
+    assert ranking.best is not None
+    assert ranking.best.scheduled_on == "2026-09-08"
+    assert ranking.ok
+    hopeless = rank_rebook_candidates(POSTPONED, (
+        RebookCandidate("2026-09-06", "15:00", 7, 1, ("rest",)),))
+    assert hopeless.best is None
+    assert hopeless.blockers == ("no_feasible_slot",)

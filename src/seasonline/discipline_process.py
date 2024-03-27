@@ -24,7 +24,7 @@ def case_appeal_window(repo: Repository, case_id: int, *, decided_on: str,
     it; the deadline counts ``working_days`` working days after it
     (decision day excluded, weekends skipped).  ``open`` is inclusive
     of the deadline day.  Sanctions at stake are what an upheld
-    appeal would lift or waive: active window_suspensions, imposed/invoiced
+    appeal would lift or waive: active suspensions, imposed/invoiced
     fines and the recorded points deduction.  ``if_upheld`` and
     ``if_rejected`` spell both outcomes out in the same units, so an
     appellant sees exactly what lodging can and cannot change --

@@ -74,15 +74,15 @@ def eligibility_findings(
             f"age {age} above division maximum {division['max_age']}"}
     for band_code in age_band_codes(age, division):
         block(band_code, band_messages[band_code])
-    clash = repo.store.query_one(
+    registration_clash = repo.store.query_one(
         "SELECT r.id, t.name AS team_name FROM registrations r" + REGISTRATION_TEAM_JOIN +
         " WHERE r.player_id = ? AND r.season_id = ? AND r.status IN ('pending','approved')"
         " AND r.team_id != ?",
         (player_id, int(season["id"]), team_id),
     )
-    if clash is not None:
+    if registration_clash is not None:
         block("already_registered",
-              f"already registered with {clash['team_name']} this season")
+              f"already registered with {registration_clash['team_name']} this season")
     roster = repo.store.scalar_int(
         "SELECT COUNT(*) FROM registrations WHERE team_id = ? AND season_id = ?"
         " AND status IN ('pending','approved')",

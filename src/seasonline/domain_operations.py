@@ -74,15 +74,15 @@ def request_transfer(
     repo: Repository, *, player_id: int, to_team_id: int, requested_on: str,
     actor: str, at: str, fee_cents: int = 0, reason: str = "", ) -> Row:
     parse_date(requested_on, field="requested_on")
-    current = repo.store.query_one(
+    current_registration = repo.store.query_one(
         "SELECT * FROM registrations WHERE player_id = ? AND status = 'approved'"
         " ORDER BY id DESC LIMIT 1",
         (player_id,),
     )
-    if current is None:
+    if current_registration is None:
         raise RefusalError("transfer_no_registration",
                            "player has no approved registration to transfer from")
-    if int(current["team_id"]) == to_team_id:
+    if int(current_registration["team_id"]) == to_team_id:
         raise RefusalError("transfer_same_team", "player already plays for that team")
     open_transfer = repo.store.query_one(
         "SELECT id FROM transfers WHERE player_id = ?"
@@ -92,8 +92,8 @@ def request_transfer(
     if open_transfer is not None:
         raise RefusalError("transfer_open", "a transfer is already open for this player")
     return repo.create("transfer",
-        { "player_id": player_id, "from_team_id": int(current["team_id"]),
-            "to_team_id": to_team_id, "season_id": int(current["season_id"]),
+        { "player_id": player_id, "from_team_id": int(current_registration["team_id"]),
+            "to_team_id": to_team_id, "season_id": int(current_registration["season_id"]),
             "requested_on": requested_on, "fee_cents": fee_cents,
             "reason": reason or None,},
         actor=actor, at=at, status="requested",
@@ -113,16 +113,16 @@ def decide_transfer(
         return {"transfer": updated, "registration": None}
     effective = effective_on or str(transfer["requested_on"])
     parse_date(effective, field="effective_on")
-    current = repo.store.query_one(
+    transfer_registration = repo.store.query_one(
         "SELECT * FROM registrations WHERE player_id = ? AND team_id = ?"
         " AND season_id = ? AND status = 'approved'",
         (int(transfer["player_id"]), int(transfer["from_team_id"]),
          int(transfer["season_id"])),
     )
-    if current is None:
+    if transfer_registration is None:
         raise RefusalError("transfer_source_gone",
                            "source registration is no longer approved")
-    repo.domain_transition("registration", int(current["id"]), "transferred",
+    repo.domain_transition("registration", int(transfer_registration["id"]), "transferred",
         actor, at, reason=f"transfer {transfer_id}")
     registration = repo.create(
         "registration",
@@ -130,7 +130,7 @@ def decide_transfer(
             "team_id": int(transfer["to_team_id"]),
             "season_id": int(transfer["season_id"]),
             "registered_on": effective, "eligible_from": effective,
-            "consent_recorded": bool(current["consent_recorded"]),},
+            "consent_recorded": bool(transfer_registration["consent_recorded"]),},
         actor=actor, at=at, status="pending",
     )
     repo.update("transfer", transfer_id, {"effective_on": effective}, actor=actor, at=at)
