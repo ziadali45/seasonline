@@ -58,9 +58,9 @@ def _judge_write_off(repo: Repository, invoice: Row, *, amount_cents: int,
 def request_write_off(repo: Repository, invoice_id: int, *, amount_cents: int,
                       reason: str, requested_by: str, requested_on: str,
                       actor: str, at: str) -> Row:
-    """Open a write-off request against an open invoice balance."""
-    invoice = refresh_invoice(repo, invoice_id, at=at)
-    _judge_write_off(repo, invoice, amount_cents=amount_cents,
+    """Open a write-off request against an open requested_invoice balance."""
+    requested_invoice = refresh_invoice(repo, invoice_id, at=at)
+    _judge_write_off(repo, requested_invoice, amount_cents=amount_cents,
                      reason=reason, requested_by=requested_by,
                      requested_on=requested_on)
     return repo.create(
@@ -81,9 +81,9 @@ def decide_write_off(repo: Repository, request_id: int, *, approve: bool,
     refuse_status(request, ("approved", "rejected", "applied"),
                   "write_off_not_requested", "write-off request")
     invoice_id = int(request["invoice_id"])
-    invoice = refresh_invoice(repo, invoice_id, at=at)
+    decided_invoice = refresh_invoice(repo, invoice_id, at=at)
     verdict = _judge_write_off(
-        repo, invoice, amount_cents=int(request["amount_cents"]),
+        repo, decided_invoice, amount_cents=int(request["amount_cents"]),
         reason=str(request["reason"]),
         requested_by=str(request["requested_by"]),
         requested_on=str(request["requested_on"]),
@@ -95,7 +95,7 @@ def decide_write_off(repo: Repository, request_id: int, *, approve: bool,
         rejected = repo.domain_transition(
             "write-off-request", request_id, "rejected", actor, at,
             reason=notes.strip())
-        return {"request": rejected, "invoice": invoice, "credit_note": None,
+        return {"request": rejected, "invoice": decided_invoice, "credit_note": None,
                 "applied_cents": 0, "remaining_cents": verdict.balance_cents}
     repo.domain_transition("write-off-request", request_id, "approved",
                            actor, at, reason=notes.strip())
@@ -130,7 +130,7 @@ def write_off_queue(repo: Repository, *, as_of: str,
     params: tuple[object, ...] = ((queue_day.isoformat(), season_id)
                                   if season_id is not None
                                   else (queue_day.isoformat(),))
-    rows = repo.store.query(
+    queue_rows = repo.store.query(
         "SELECT w.id AS request_id, w.invoice_id, w.amount_cents,"
         " w.reason, w.requested_by, w.requested_on, w.status,"
         " i.season_id, i.balance_cents, i.due_on,"
@@ -144,21 +144,21 @@ def write_off_queue(repo: Repository, *, as_of: str,
         + season_filter +
         " ORDER BY w.requested_on, w.id", params)
     def queue_slice(status: str) -> tuple[int, int]:
-        """(count, cents) of queue rows in one status."""
-        chosen = [row for row in rows if row["status"] == status]
+        """(count, cents) of queue queue_rows in one status."""
+        chosen = [row for row in queue_rows if row["status"] == status]
         return len(chosen), sum(int(row["amount_cents"]) for row in chosen)
 
     requested_count, requested_cents = queue_slice("requested")
     approved_count, approved_cents = queue_slice("approved")
     return {
         "as_of": queue_day.isoformat(), "season_id": season_id,
-        "requests": rows,
-        "pending_count": len(rows),
-        "pending_cents": sum(int(row["amount_cents"]) for row in rows),
+        "requests": queue_rows,
+        "pending_count": len(queue_rows),
+        "pending_cents": sum(int(row["amount_cents"]) for row in queue_rows),
         "requested_count": requested_count,
         "requested_cents": requested_cents,
         "approved_count": approved_count,
         "approved_cents": approved_cents,
-        "oldest_requested_on": rows[0]["requested_on"] if rows else None,
-        "max_age_days": max((int(row["age_days"]) for row in rows),
+        "oldest_requested_on": queue_rows[0]["requested_on"] if queue_rows else None,
+        "max_age_days": max((int(row["age_days"]) for row in queue_rows),
                             default=0)}

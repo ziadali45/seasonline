@@ -73,8 +73,8 @@ def create_invoice(
     if due is None:
         days = 30
         if fee_schedule_id is not None:
-            schedule = repo.get("fee-schedule", fee_schedule_id)
-            days = int(schedule["due_days"])
+            invoice_schedule = repo.get("fee-schedule", fee_schedule_id)
+            days = int(invoice_schedule["due_days"])
         due = (issued + timedelta(days=days)).isoformat()
     parse_date(due, field="due_on")
     if due < issued_on:
@@ -163,21 +163,21 @@ _PARTIES = {
 def _generate_fees(
     repo: Repository, *, fee_schedule_id: int, issued_on: str,
     actor: str, at: str, applies_to: str, ) -> list[Row]:
-    """Invoice every party of one kind under a schedule, once each.
+    """Invoice every party of one kind under a generated_schedule, once each.
 
-    Regenerating skips parties already invoiced under this schedule rather
+    Regenerating skips parties already invoiced under this generated_schedule rather
     than double-charging them; the whole run is one transaction.
     """
     parse_date(issued_on, field="issued_on")
     column, party_sql = _PARTIES[applies_to]
-    schedule = repo.get("fee-schedule", fee_schedule_id)
-    require_status(schedule, ("active",), "schedule_not_active",
-                   "fee schedule")
-    if schedule["applies_to"] != applies_to:
+    generated_schedule = repo.get("fee-schedule", fee_schedule_id)
+    require_status(generated_schedule, ("active",), "schedule_not_active",
+                   "fee generated_schedule")
+    if generated_schedule["applies_to"] != applies_to:
         raise RefusalError( f"schedule_not_{applies_to}",
             f"schedule does not apply to {applies_to}s",
         )
-    season_id = int(schedule["season_id"])
+    season_id = int(generated_schedule["season_id"])
     parties = repo.store.query(party_sql, (season_id,))
     invoiced = {
         int(row[column])
@@ -186,13 +186,13 @@ def _generate_fees(
             f" AND {column} IS NOT NULL",
             (fee_schedule_id,),
         )}
-    shares = split_cents(int(schedule["amount_cents"]),
-                         int(schedule["instalments"]))
+    shares = split_cents(int(generated_schedule["amount_cents"]),
+                         int(generated_schedule["instalments"]))
     return [
         issue_schedule_invoice(
-            repo, schedule, party_name=str(party["name"]), shares=shares,
-            description=str(schedule["name"]),
-            line_label=f"{schedule['name']} instalment",
+            repo, generated_schedule, party_name=str(party["name"]), shares=shares,
+            description=str(generated_schedule["name"]),
+            line_label=f"{generated_schedule['name']} instalment",
             issued_on=issued_on, actor=actor, at=at,
             team_id=int(party["id"]) if column == "team_id" else None,
             player_id=int(party["id"]) if column == "player_id" else None)

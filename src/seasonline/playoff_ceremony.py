@@ -94,15 +94,15 @@ def schedule_ceremony(repo: Repository, bracket_id: int, *, held_on: str,
                       actor: str, at: str, venue_id: int | None = None,
                       notes: str = "") -> dict[str, object]:
     """Schedule a ceremony for a decided bracket; awards wait for holding."""
-    completion = _ready_completion(repo, bracket_id, held_on)
-    if completion["ceremony"] is not None:
+    scheduled_completion = _ready_completion(repo, bracket_id, held_on)
+    if scheduled_completion["ceremony"] is not None:
         raise RefusalError("ceremony_exists",
                            "this bracket already has an honours ceremony")
-    placements = _placements_of(completion)
+    placements = _placements_of(scheduled_completion)
     by_place = {int(str(p["place"])): int(str(p["team_id"]))
                 for p in placements}
     ceremony = repo.create("honours-ceremony",
-        {"season_id": int(str(completion["season_id"])),
+        {"season_id": int(str(scheduled_completion["season_id"])),
          "bracket_id": bracket_id, "held_on": held_on,
          "venue_id": venue_id, "champion_team_id": by_place.get(1),
          "runner_up_team_id": by_place.get(2),
@@ -121,16 +121,16 @@ def hold_ceremony(repo: Repository, ceremony_id: int, *, actor: str, at: str) ->
                   "ceremony_not_scheduled", "honours held_ceremony")
     held_on = str(held_ceremony["held_on"])
     bracket_id = int(held_ceremony["bracket_id"])
-    completion = _ready_completion(repo, bracket_id, held_on)
-    placements = _placements_of(completion)
-    season_id = int(str(completion["season_id"]))
+    held_completion = _ready_completion(repo, bracket_id, held_on)
+    placements = _placements_of(held_completion)
+    season_id = int(str(held_completion["season_id"]))
     held = repo.domain_transition(
         "honours-ceremony", ceremony_id, "held", actor, at)
     awards = [allocate_team_award(
         repo, season_id, name=str(placement["trophy"]),
         team_id=int(str(placement["team_id"])), awarded_on=held_on,
         actor=actor, at=at,
-        citation=f"{completion['bracket']} place {placement['place']}")
+        citation=f"{held_completion['bracket']} place {placement['place']}")
         for placement in placements]
     return {"ceremony": held, "awards": awards, "placements": placements,
             "bracket_id": bracket_id, "season_id": season_id,

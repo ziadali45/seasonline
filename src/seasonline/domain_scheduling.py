@@ -52,13 +52,13 @@ def _venue_blockers(repo: Repository, venue_id: int, pitch: int,
         " WHERE venue_id = ? AND pitch = ? AND booked_on = ?"
         " AND status = 'confirmed' ORDER BY starts_at",
         (venue_id, pitch, scheduled_on))
-    day = parse_date(scheduled_on, field="scheduled_on")
+    venue_day = parse_date(scheduled_on, field="scheduled_on")
     blackouts = tuple(
-        Blackout(venue_id, day, minutes_of(parse_time(str(row["starts_at"]))),
+        Blackout(venue_id, venue_day, minutes_of(parse_time(str(row["starts_at"]))),
                  minutes_of(parse_time(str(row["ends_at"]))),
                  str(row["purpose"] or "booked"))
         for row in venue_bookings)
-    found.extend(blackout_blockers(venue_id, day, start, end - start,
+    found.extend(blackout_blockers(venue_id, venue_day, start, end - start,
                                    blackouts))
     return found
 
@@ -191,7 +191,7 @@ def fixture_conflicts(
     schedule and reschedule inherit the refusal without repeating it.
     """
     conflict_division = repo.get("division", division_id)
-    day = parse_date(scheduled_on, field="scheduled_on")
+    conflict_day = parse_date(scheduled_on, field="scheduled_on")
     start, end = occupancy_window(kickoff_at, int(conflict_division["match_minutes"]),
                                   int(conflict_division["turnaround_minutes"]))
     fixture_blockers: list[str] = []
@@ -213,11 +213,11 @@ def fixture_conflicts(
         start=start, end=end, exclude_fixture_id=exclude_fixture_id))
     if min_rest_hours or not allow_double_header:
         fixture_blockers.extend(_rest_blockers(
-            repo, conflict_division, (home_team_id, away_team_id), day, start, end,
+            repo, conflict_division, (home_team_id, away_team_id), conflict_day, start, end,
             exclude_fixture_id, min_rest_hours, allow_double_header))
     fixture_blockers.extend(_rest_day_blockers(
         repo, division=conflict_division, teams=teams, home_team_id=home_team_id,
-        away_team_id=away_team_id, scheduled_on=scheduled_on, day=day,
+        away_team_id=away_team_id, scheduled_on=scheduled_on, day=conflict_day,
         exclude_fixture_id=exclude_fixture_id))
     return fixture_blockers
 

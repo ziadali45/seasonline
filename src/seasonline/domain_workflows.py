@@ -27,13 +27,13 @@ def decide_award(
     player_id: int | None = None, team_id: int | None = None,
     citation: str = "", ) -> Row:
     parse_date(awarded_on, field="awarded_on")
-    award = repo.get("award", award_id)
-    require_status(award, ("nominated", "shortlisted"), "award_not_open", "award")
-    category = str(award["category"])
+    decided_award = repo.get("award", award_id)
+    require_status(decided_award, ("nominated", "shortlisted"), "award_not_open", "award")
+    category = str(decided_award["category"])
     if category == "player" and player_id is None:
-        raise InputError("award_winner", "a player award needs a player")
+        raise InputError("award_winner", "a player decided_award needs a player")
     if category == "team" and team_id is None:
-        raise InputError("award_winner", "a team award needs a team")
+        raise InputError("award_winner", "a team decided_award needs a team")
     if player_id is not None:
         repo.get("player", player_id)
     repo.require_optional("team", team_id)
@@ -47,8 +47,8 @@ def decide_award(
 
 @atomic("shortlist_award")
 def shortlist_award(repo: Repository, award_id: int, *, actor: str, at: str) -> Row:
-    award = repo.get("award", award_id)
-    require_status(award, ("nominated",), "award_not_nominated", "award")
+    shortlisted_award = repo.get("award", award_id)
+    require_status(shortlisted_award, ("nominated",), "award_not_nominated", "award")
     return repo.domain_transition("award", award_id, "shortlisted", actor, at
     )
 
@@ -56,16 +56,16 @@ def shortlist_award(repo: Repository, award_id: int, *, actor: str, at: str) -> 
 @atomic("issue_kit")
 def issue_kit(repo: Repository, kit_item_id: int, *, quantity: int, actor: str, at: str,) -> Row:
     require_positive(quantity, "kit_quantity", "issue quantity must be positive")
-    item = repo.get("kit-item", kit_item_id)
-    refuse_status(item, ("damaged", "retired"), "kit_not_issuable", "kit")
-    on_hand = int(item["quantity"] or 0)
+    issued_item = repo.get("kit-item", kit_item_id)
+    refuse_status(issued_item, ("damaged", "retired"), "kit_not_issuable", "kit")
+    on_hand = int(issued_item["quantity"] or 0)
     if quantity > on_hand:
         raise RefusalError("kit_insufficient",
             f"only {on_hand} on hand, cannot issue {quantity}",
         )
     remaining = on_hand - quantity
     repo.update("kit-item", kit_item_id, {"quantity": remaining}, actor=actor, at=at)
-    if remaining == 0 and item["status"] == "in-stock":
+    if remaining == 0 and issued_item["status"] == "in-stock":
         return repo.domain_transition("kit-item", kit_item_id, "issued", actor, at
         )
     return repo.get("kit-item", kit_item_id)
@@ -78,14 +78,14 @@ def return_kit(
     if quantity <= 0 or damaged < 0 or damaged > quantity:
         raise InputError("kit_quantity", "returned quantity positive, damaged within it"
         )
-    item = repo.get("kit-item", kit_item_id)
-    if item["status"] == "retired":
+    returned_item = repo.get("kit-item", kit_item_id)
+    if returned_item["status"] == "retired":
         raise RefusalError("kit_retired", "retired kit cannot return")
     usable = quantity - damaged
     repo.update("kit-item", kit_item_id,
-        {"quantity": int(item["quantity"] or 0) + usable}, actor=actor, at=at,
+        {"quantity": int(returned_item["quantity"] or 0) + usable}, actor=actor, at=at,
     )
-    if item["status"] == "issued":
+    if returned_item["status"] == "issued":
         return repo.domain_transition("kit-item", kit_item_id, "in-stock", actor, at
         )
     return repo.get("kit-item", kit_item_id)

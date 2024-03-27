@@ -83,15 +83,15 @@ def advance_winner(repo: Repository, slot: Row, winner_team_id: int, *,
     repo.update("bracket-slot", int(target["id"]),
                 {side: winner_team_id, seed_side: winner_seed},
                 actor=actor, at=at)  # seed travels with the advancing team
-    fresh = repo.get("bracket-slot", int(target["id"]))
-    if fresh["home_team_id"] and fresh["away_team_id"] \
-            and fresh["status"] == "empty":
-        fresh = repo.domain_transition("bracket-slot", int(target["id"]),
+    advanced_slot = repo.get("bracket-slot", int(target["id"]))
+    if advanced_slot["home_team_id"] and advanced_slot["away_team_id"] \
+            and advanced_slot["status"] == "empty":
+        advanced_slot = repo.domain_transition("bracket-slot", int(target["id"]),
                                        "seeded", actor, at)
     bracket = repo.get("playoff-bracket", bracket_id)
     if bracket["status"] == "seeded":
         repo.domain_transition("playoff-bracket", bracket_id, "active", actor, at)
-    return fresh, None
+    return advanced_slot, None
 
 
 def _place_third_place_loser(repo: Repository, slot: Row,
@@ -115,9 +115,9 @@ def _place_third_place_loser(repo: Repository, slot: Row,
     target = consolation[0]
     repo.update("bracket-slot", int(target["id"]),
                 {f"{side}_team_id": loser_id, f"{side}_seed": loser_seed}, actor=actor, at=at)
-    fresh = repo.get("bracket-slot", int(target["id"]))
-    if fresh["home_team_id"] and fresh["away_team_id"] \
-            and fresh["status"] == "empty":
+    placed_slot = repo.get("bracket-slot", int(target["id"]))
+    if placed_slot["home_team_id"] and placed_slot["away_team_id"] \
+            and placed_slot["status"] == "empty":
         repo.domain_transition("bracket-slot", int(target["id"]), "seeded", actor, at)
 
 
