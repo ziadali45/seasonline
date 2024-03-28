@@ -155,12 +155,12 @@ def derived_drift(repo: Repository) -> list[dict[str, object]]:
 
 
 def drift_summary(repo: Repository) -> dict[str, object]:
-    rows = derived_drift(repo)
+    drift_rows = derived_drift(repo)
     by_entity: dict[str, int] = {}
-    for summary_row in rows:
+    for summary_row in drift_rows:
         by_entity[str(summary_row["entity"])] = by_entity.get(str(summary_row["entity"]), 0) + 1
-    return {"drift_rows": len(rows), "by_entity": by_entity,
-            "unreconciled": list(UNRECONCILED), "rows": rows}
+    return {"drift_rows": len(drift_rows), "by_entity": by_entity,
+            "unreconciled": list(UNRECONCILED), "rows": drift_rows}
 
 
 @atomic("repair_derived")
@@ -168,23 +168,23 @@ def repair_derived(repo: Repository, *, actor: str,at: str) -> dict[str, object]
     """Write every recomputed derived total, audited as one action.
 
     Repair is explicit and operator-invoked: drift is reported by
-    ``derived_drift`` first, and this writes exactly those rows, grouped
+    ``derived_drift`` first, and this writes exactly those repaired_rows, grouped
     per entity row, inside one transaction with a single audit entry
     naming the fields touched per entity.
     """
-    rows = derived_drift(repo)
+    repaired_rows = derived_drift(repo)
     grouped: dict[tuple[str, int], dict[str, object]] = {}
-    for repair_row in rows:
+    for repair_row in repaired_rows:
         key = (str(repair_row["entity"]), int(str(repair_row["entity_id"])))
         grouped.setdefault(key, {})[str(repair_row["field"])] = repair_row["computed"]
     for (entity, entity_id), values in sorted(grouped.items()):
         repo.set_derived(entity, entity_id, values, at=at)
-    if rows:
+    if repaired_rows:
         repo.store.audit(
             actor=actor, action="reconcile", entity="derived",
             entity_id=None, at=at,
-            detail={"repaired": len(rows),
+            detail={"repaired": len(repaired_rows),
                     "entities": sorted({entity for entity, _ in grouped})})
     remaining = derived_drift(repo)
-    return {"repaired": len(rows), "remaining_drift": len(remaining),
+    return {"repaired": len(repaired_rows), "remaining_drift": len(remaining),
             "entities_touched": len(grouped)}

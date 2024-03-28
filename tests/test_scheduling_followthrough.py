@@ -4,10 +4,10 @@ import random
 from itertools import pairwise
 
 from seasonline.errors import InputError
+from seasonline.scheduling_cascade import KnockOnFixture
 from seasonline.scheduling_followthrough import (
     BookingWindow,
     DayFixture,
-    KnockOnFixture,
     OfficialAppointment,
     assess_venue_sharing,
 )
@@ -245,11 +245,12 @@ def test_official_travel_rest_through_cli(repo, setup, db_path, capsys) -> None:
     assert "not_found" in missing_err
 
 
+
 POSTPONED = KnockOnFixture(1, 10, 100, 200, 7, 1, "2026-09-05", (11, 12))
 
 
 def test_postponement_knockons_reasons_and_notify() -> None:
-    from seasonline.scheduling_followthrough import assess_postponement_knockons
+    from seasonline.scheduling_cascade import assess_postponement_knockons
 
     verdict = assess_postponement_knockons(POSTPONED, (
         KnockOnFixture(2, 10, 100, 300, 8, 1, "2026-09-06", (13,)),
@@ -269,26 +270,45 @@ def test_postponement_knockons_reasons_and_notify() -> None:
 
 
 def test_rebook_candidates_rank_feasible_least_shift() -> None:
-    from seasonline.scheduling_followthrough import (
-        RebookCandidate,
-        rank_rebook_candidates,
-    )
+    from seasonline.scheduling_cascade import RebookCandidate, rank_rebook_candidates
 
     ranking = rank_rebook_candidates(POSTPONED, (
         RebookCandidate("2026-09-06", "15:00", 7, 1, ("venue pitch booked",)),
         RebookCandidate("2026-09-12", "15:00", 7, 1),
-        RebookCandidate("2026-09-08", "19:00", 7, 2),
-        RebookCandidate("2026-09-08", "15:00", 8, 1),
+        RebookCandidate("2026-09-06", "19:00", 7, 2),
+        RebookCandidate("2026-09-06", "15:00", 8, 1),
     ))
     assert [(row.scheduled_on, row.kickoff_at, row.venue_id)
             for row in ranking.ranked] == [
-                ("2026-09-08", "15:00", 8), ("2026-09-08", "19:00", 7),
+                ("2026-09-06", "15:00", 8), ("2026-09-06", "19:00", 7),
                 ("2026-09-12", "15:00", 7), ("2026-09-06", "15:00", 7)]
     assert ranking.feasible_count == 3
     assert ranking.best is not None
-    assert ranking.best.scheduled_on == "2026-09-08"
+    assert ranking.best.scheduled_on == "2026-09-06"
     assert ranking.ok
     hopeless = rank_rebook_candidates(POSTPONED, (
         RebookCandidate("2026-09-06", "15:00", 7, 1, ("rest",)),))
     assert hopeless.best is None
     assert hopeless.blockers == ("no_feasible_slot",)
+
+
+def test_cascade_rebook_preview_and_apply(repo, setup, db_path, capsys) -> None:
+    from tests.factories import cli_json, make_fixture
+
+    postponed_fixture = make_fixture(repo, setup, scheduled_on="2026-09-05",
+                                     kickoff_at="15:00", pitch=1)
+    make_fixture(repo, setup, scheduled_on="2026-09-12", kickoff_at="15:00",
+                 pitch=1, round_number=2)
+    cascade_args = ("fixture", "cascade-rebook", "--fixture-id",
+                    str(postponed_fixture["id"]), "--horizon-days", "14")
+    preview = cli_json(capsys, str(db_path), *cascade_args)
+    assert preview["applied"] is False
+    assert preview["feasible_count"] >= 1
+    assert preview["best"]["scheduled_on"] == "2026-09-06"
+    assert preview["notify_team_ids"] == sorted(
+        int(team["id"]) for team in setup["teams"])
+    applied = cli_json(capsys, str(db_path), *cascade_args, "--apply")
+    assert applied["applied"] is True
+    assert applied["applied_fixture"]["scheduled_on"] == "2026-09-06"
+    stored_fixture = repo.get("fixture", int(postponed_fixture["id"]))
+    assert stored_fixture["scheduled_on"] == "2026-09-06"
