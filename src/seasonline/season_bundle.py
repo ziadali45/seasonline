@@ -123,7 +123,7 @@ def write_season_bundle(repo: Repository, season_id: int, path: Path, *,
 
 def verify_season_bundle(repo: Repository, season_id: int,
                          path: Path) -> dict[str, Any]:
-    """Judge a season bundle against the live season it claims to archive.
+    """Judge a season verified_bundle against the live season it claims to archive.
 
     Three independent legs: the scope block names this season, every
     row validates against the specs, and the carried id sets equal
@@ -132,9 +132,9 @@ def verify_season_bundle(repo: Repository, season_id: int,
     """
     from seasonline import bundle_views
 
-    bundle = portability.read_bundle(path)
-    verified_tables = portability.bundle_tables(bundle)
-    scope_block = bundle.get("scope")
+    verified_bundle = portability.read_bundle(path)
+    verified_tables = portability.bundle_tables(verified_bundle)
+    scope_block = verified_bundle.get("scope")
     claimed = scope_block.get("season_id") if isinstance(scope_block, dict) else None
     scope_ok = (isinstance(scope_block, dict)
                 and scope_block.get("kind") == "season"
@@ -150,10 +150,10 @@ def verify_season_bundle(repo: Repository, season_id: int,
         if carried - expected_ids:
             extra[name] = sorted(carried - expected_ids)
     verdict = bundle_views.validate_bundle_data(
-        bundle, current_schema=repo.store.schema_version(),
+        verified_bundle, current_schema=repo.store.schema_version(),
         existing_ids=bundle_views.live_ids(repo))
     return {"season_id": season_id, "path": str(path),
-            "digest": portability.bundle_digest(bundle),
+            "digest": portability.bundle_digest(verified_bundle),
             "scope_ok": scope_ok, "claimed_season_id": claimed,
             "validation_ok": verdict["ok"],
             "problem_count": verdict["problem_count"],
@@ -172,9 +172,9 @@ def archive_summary(path: Path) -> dict[str, Any]:
     ``verify_season_bundle`` remains the stronger judgement against
     the live season; this one works on a handed-over file alone.
     """
-    bundle = portability.read_bundle(path)
-    archived_tables = portability.bundle_tables(bundle)
-    scope_block = bundle.get("scope")
+    summary_bundle = portability.read_bundle(path)
+    archived_tables = portability.bundle_tables(summary_bundle)
+    scope_block = summary_bundle.get("scope")
     claimed_counts: dict[str, Any] = {}
     if isinstance(scope_block, dict) and isinstance(scope_block.get("counts"), dict):
         claimed_counts = scope_block["counts"]
@@ -189,7 +189,7 @@ def archive_summary(path: Path) -> dict[str, Any]:
                       if isinstance(scope_block, dict) else None)
     season_present = any(isinstance(row, dict) and row.get("id") == claimed_season
                          for row in season_rows)
-    return {"path": str(path), **portability.bundle_header(bundle),
+    return {"path": str(path), **portability.bundle_header(summary_bundle),
             "scope_kind": (scope_block.get("kind")
                            if isinstance(scope_block, dict) else None),
             "season_id": claimed_season, "season_present": season_present,

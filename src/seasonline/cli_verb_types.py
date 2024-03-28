@@ -129,6 +129,9 @@ SHEET_ONLY = _only("sheet_id")
 SHEET_REASON = _with_reason("sheet_id")
 REGISTRATION_REASON = _with_reason("registration_id")
 SUSPENSION_AS_OF = (req("suspension_id", "int"), req("as_of", "date"))
+FIXTURE_CASCADE = (req("fixture_id", "int"),
+                   A("horizon_days", "int", default=14),
+                   A("apply", "bool"))
 OFFICIAL_ON = (req("official_id", "int"), req("on", "date"),
                A("window_days", "int", default=7))
 VENUE_ON = (req("venue_id", "int"), req("on", "date"),
