@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from seasonline.errors import InputError, refuse_input_if
+from seasonline.money import basis_points_of
 
 _ROLE_BASE_LEVEL = {"referee": 6, "assistant": 5, "fourth_official": 4}
 _ROLE_ORDER = ("referee", "assistant", "fourth_official")
@@ -163,7 +164,7 @@ def crew_completeness(division_tier: int, assigned_roles: tuple[str, ...]) -> Cr
     filled = sum(min(counts[role], needed) for role, needed in required)
     total_posts = sum(needed for _role, needed in required)
     return CrewStatus(division_tier, required, missing, surplus,
-                      not missing, filled * 10000 // total_posts)
+                      not missing, basis_points_of(filled, total_posts))
 
 
 def recommend_appointments(candidates: tuple[OfficialCandidate, ...], fixture: FixtureNeed,
