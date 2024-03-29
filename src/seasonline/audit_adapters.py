@@ -52,7 +52,7 @@ def team_roster_audit(repo: Repository, team_id: int, *,
     band = None
     if min_age is not None and max_age is not None:
         band = AgeBand(int(min_age), int(max_age))
-    season_start = parse_date(str(season["starts_on"]), field="starts_on")
+    roster_season_start = parse_date(str(season["starts_on"]), field="starts_on")
     players: list[dict[str, object]] = []
     roster: list[RosterPlayer] = []
     age_issues: list[str] = []
@@ -63,7 +63,7 @@ def team_roster_audit(repo: Repository, team_id: int, *,
             verdict = check_age_band(
                 parse_date(str(roster_row["date_of_birth"]),
                            field="date_of_birth"),
-                band, season_start, playing_up_years)
+                band, roster_season_start, playing_up_years)
             category = verdict.category
             if not verdict.eligible:
                 age_issues.append(

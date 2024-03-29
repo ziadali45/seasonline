@@ -45,7 +45,7 @@ def assess_write_off(*, invoice_status: str, balance_cents: int,
     requested = parse_date(requested_on, field="requested_on")
     decided = (parse_date(decided_on, field="decided_on")
                if decided_on is not None else None)
-    blockers = collect_blockers((
+    writeoff_blockers = collect_blockers((
         (invoice_status not in OPEN_INVOICE_STATUSES,
          f"invoice_not_open:{invoice_status}"),
         (balance_cents == 0, "balance_not_positive"),
@@ -61,4 +61,4 @@ def assess_write_off(*, invoice_status: str, balance_cents: int,
         amount_cents=amount_cents, balance_cents=balance_cents,
         remaining_cents=balance_cents - amount_cents,
         full=amount_cents == balance_cents and balance_cents > 0,
-        blockers=tuple(blockers))
+        writeoff_blockers=tuple(writeoff_blockers))

@@ -19,32 +19,32 @@ def _calendar() -> tuple[plan.PlannedFixture, ...]:
 
 
 def test_mirrored_calendar_shape_and_dates() -> None:
-    rows = _calendar()
-    assert len(rows) == 12
-    assert [row.round_number for row in rows] == [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6]
-    assert [row.leg for row in rows] == [1] * 6 + [2] * 6
-    assert rows[0].scheduled_on == date(2026, 9, 5)
-    assert rows[-1].scheduled_on == date(2026, 10, 10)
-    assert {row.kickoff_minutes for row in rows} == {900}
+    mirrored_rows = _calendar()
+    assert len(mirrored_rows) == 12
+    assert [row.round_number for row in mirrored_rows] == [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6]
+    assert [row.leg for row in mirrored_rows] == [1] * 6 + [2] * 6
+    assert mirrored_rows[0].scheduled_on == date(2026, 9, 5)
+    assert mirrored_rows[-1].scheduled_on == date(2026, 10, 10)
+    assert {row.kickoff_minutes for row in mirrored_rows} == {900}
 
 
 def test_every_pairing_meets_twice_home_and_away() -> None:
-    rows = _calendar()
-    assert set(plan.pairing_counts(rows).values()) == {2}
-    assert len(plan.pairing_counts(rows)) == 6
-    assert plan.home_counts(rows) == {11: 3, 22: 3, 33: 3, 44: 3}
-    assert plan.mirror_errors(rows) == ()
+    pairing_rows = _calendar()
+    assert set(plan.pairing_counts(pairing_rows).values()) == {2}
+    assert len(plan.pairing_counts(pairing_rows)) == 6
+    assert plan.home_counts(pairing_rows) == {11: 3, 22: 3, 33: 3, 44: 3}
+    assert plan.mirror_errors(pairing_rows) == ()
 
 
 def test_venue_swap_and_pitch_numbering() -> None:
-    rows = _calendar()
-    for original, mirror in zip(rows[:6], rows[6:], strict=True):
+    swapped_rows = _calendar()
+    for original, mirror in zip(swapped_rows[:6], swapped_rows[6:], strict=True):
         assert mirror.venue_id == VENUES[mirror.home_team_id]
         assert (mirror.home_team_id, mirror.away_team_id) == (
             original.away_team_id, original.home_team_id)
-    shared = [row for row in rows if row.venue_id == 101]
+    shared = [row for row in swapped_rows if row.venue_id == 101]
     assert shared and max(row.pitch for row in shared) == 2
-    assert all(row.pitch == 1 for row in rows if row.venue_id is None)
+    assert all(row.pitch == 1 for row in swapped_rows if row.venue_id is None)
 
 
 def test_odd_team_count_mirrors_with_byes() -> None:

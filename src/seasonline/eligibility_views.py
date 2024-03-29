@@ -57,14 +57,14 @@ def player_age_band(repo: Repository, player_id: int, *, team_id: int,
     player = repo.get("player", player_id)
     team, division, season = repo.team_context(team_id)
     born = parse_date(str(player["date_of_birth"]), field="date_of_birth")
-    season_start = parse_date(str(season["starts_on"]), field="starts_on")
-    age = age_on(born, season_start)
+    band_season_start = parse_date(str(season["starts_on"]), field="starts_on")
+    age = age_on(born, band_season_start)
     category = None
     min_age = division["min_age"]
     max_age = division["max_age"]
     if min_age is not None and max_age is not None:
         verdict = check_age_band(born, AgeBand(int(min_age), int(max_age)),
-                                 season_start, playing_up_years)
+                                 band_season_start, playing_up_years)
         category, eligible = verdict.category, verdict.eligible
         shortfall, excess = verdict.shortfall_years, verdict.excess_years
     elif min_age is not None and age < int(min_age):
@@ -81,7 +81,7 @@ def player_age_band(repo: Repository, player_id: int, *, team_id: int,
         "date_of_birth": born.isoformat(), "team_id": team_id,
         "team": team["name"], "division_id": division["id"],
         "division": division["name"], "season_id": season["id"],
-        "season_starts_on": season_start.isoformat(),
+        "season_starts_on": band_season_start.isoformat(),
         "age_at_season_start": age, "min_age": min_age, "max_age": max_age,
         "playing_up_years": playing_up_years, "category": category,
         "eligible": eligible, "shortfall_years": shortfall,
@@ -91,7 +91,7 @@ def player_age_band(repo: Repository, player_id: int, *, team_id: int,
         "last_in_band_day": ((_turns_on(born, int(max_age) + 1)
                               - timedelta(days=1)).isoformat()
                              if max_age is not None else None),
-        "birthday_on_season_start": _turns_on(born, age) == season_start,
+        "birthday_on_season_start": _turns_on(born, age) == band_season_start,
     }
 
 

@@ -37,19 +37,19 @@ def inspect_backup(path: Path) -> dict[str, Any]:
 
 def _inspect_open(path: Path) -> dict[str, Any]:
     with portability.open_backup_readonly(path) as store:
-        present = _present_tables(store)
+        inspected_tables = _present_tables(store)
         expected = {spec.table for spec in all_entities()} | {
             "audit_log", "schema_meta"}
-        missing = sorted(expected - present)
-        extra = sorted(present - expected - {"sqlite_sequence"})
+        missing = sorted(expected - inspected_tables)
+        extra = sorted(inspected_tables - expected - {"sqlite_sequence"})
         integrity = [str(row["integrity_check"]) for row in store.query(
             "PRAGMA integrity_check")]
         fk_violations = store.query("PRAGMA foreign_key_check")
-        counts = _table_counts(store, present)
+        counts = _table_counts(store, inspected_tables)
         audit_ok, audit_rows, audit_head = (False, 0, "")
-        if "audit_log" in present:
+        if "audit_log" in inspected_tables:
             audit_ok, audit_rows, audit_head = store.verify_audit_chain()
-        schema = store.schema_version() if "schema_meta" in present else 0
+        schema = store.schema_version() if "schema_meta" in inspected_tables else 0
     legs = {"audit_chain": audit_ok,
             "integrity": integrity == ["ok"],
             "foreign_keys": not fk_violations,
@@ -115,8 +115,8 @@ def restore_proof(repo: Repository, path: Path) -> dict[str, Any]:
 def _audit_hashes(path: Path) -> set[str]:
     """Every audit hash in a backup, read-only; empty when no log."""
     with portability.open_backup_readonly(path) as store:
-        present = _present_tables(store)
-        if "audit_log" not in present:
+        hashed_tables = _present_tables(store)
+        if "audit_log" not in hashed_tables:
             return set()
         return {str(row["hash"]) for row in store.query(
             "SELECT hash FROM audit_log")}

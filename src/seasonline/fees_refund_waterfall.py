@@ -70,13 +70,13 @@ def refund_waterfall(amount_cents: int,
                       f"source {source.source_id} availability is negative")
         parse_date(source.received_on, field="received_on")
     available = sum(source.available_cents for source in sources)
-    blockers = collect_blockers((
+    waterfall_blockers = collect_blockers((
         (not sources, "no_refund_sources"),
         (amount_cents > available,
          f"refund_exceeds_available:{amount_cents}>{available}"),))
-    if blockers:
+    if waterfall_blockers:
         return RefundVerdict(amount_cents, available, (),
-                             blockers=tuple(blockers))
+                             waterfall_blockers=tuple(waterfall_blockers))
     slices: list[RefundSlice] = []
     left = amount_cents
     for source in sorted(sources, key=_order):

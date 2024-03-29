@@ -56,7 +56,7 @@ def _components(items: Sequence[ArrearsItem]) -> list[Component]:
 def plan_settlement(items: Sequence[ArrearsItem], *, count: int,
                     first_due: str, cadence: str = "monthly",
                     as_of: str) -> SettlementVerdict:
-    """Plan instalments clearing ``items``; blockers name unusable arrears."""
+    """Plan instalments clearing ``items``; settlement_blockers name unusable arrears."""
     settlement_day = as_of_date(as_of)
     first = parse_date(first_due, field="first_due")
     ids = [item.invoice_id for item in items]
@@ -69,13 +69,13 @@ def plan_settlement(items: Sequence[ArrearsItem], *, count: int,
                       "settlement_late_fee",
                       f"invoice {item.invoice_id} late fee exceeds its balance")
     total = sum(item.balance_cents for item in items)
-    blockers = collect_blockers((
+    settlement_blockers = collect_blockers((
         (not items, "no_arrears"),
         (total == 0 and bool(items), "arrears_settled"),
         (first < settlement_day,
          f"first_due_before_as_of:{first_due}<{settlement_day.isoformat()}"),))
-    if blockers:
-        return SettlementVerdict(total, (), (), blockers=tuple(blockers))
+    if settlement_blockers:
+        return SettlementVerdict(total, (), (), settlement_blockers=tuple(settlement_blockers))
     instalments = instalment_plan(total, count, first, cadence=cadence)
     ordered = allocation_waterfall(total, _components(items)).allocations
     slices: list[SettlementSlice] = []

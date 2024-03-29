@@ -25,12 +25,12 @@ def _team(projection: dict, name: str) -> dict:
 
 
 def test_division_projection_on_demo(repo: Repository, demo: dict) -> None:
-    projection = engine_adapters.division_projection(
+    demo_projection = engine_adapters.division_projection(
         repo, 1, as_of="2026-09-30", top_n=1)
-    assert projection["fixtures_remaining"] == 4
-    assert projection["promotion_places"] == 0
-    assert projection["relegation_places"] == 1
-    leader = _team(projection, "Eastvale Rovers")
+    assert demo_projection["fixtures_remaining"] == 4
+    assert demo_projection["promotion_places"] == 0
+    assert demo_projection["relegation_places"] == 1
+    leader = _team(demo_projection, "Eastvale Rovers")
     assert (leader["position"], leader["points"], leader["played"]) == (1, 3, 1)
     assert (leader["remaining"], leader["minimum_points"],
             leader["maximum_points"]) == (2, 3, 9)
@@ -46,18 +46,18 @@ def test_division_projection_on_demo(repo: Repository, demo: dict) -> None:
     assert leader["champion_clinched"] is None  # no promotion zone defined
     assert leader["run_in_average_points"] == "1"
     assert leader["hardest_opponent"] == "Northgate United"
-    chaser = _team(projection, "Northgate United")
+    chaser = _team(demo_projection, "Northgate United")
     assert (chaser["maximum_points"], chaser["magic_number"],
             chaser["magic_achievable"]) == (7, 9, False)
     assert chaser["run_in_average_points"] == "3/2"
     assert chaser["easiest_opponent"] == "Westfield Town"
-    bottom = _team(projection, "Westfield Town")
+    bottom = _team(demo_projection, "Westfield Town")
     assert (bottom["points"], bottom["minimum_points"],
             bottom["maximum_points"], bottom["magic_number"]) == (0, 0, 6, 10)
     # Nobody has sealed or lost the title race yet: all four sides
     # are alive, no position is locked, and only the leader's magic
     # number is still achievable.
-    assert projection["summary"] == {
+    assert demo_projection["summary"] == {
         "teams": 4, "clinched_top_n": 0, "eliminated_top_n": 0,
         "alive_for_top_n": 4,
         "alive_teams": ["Eastvale Rovers", "Northgate United",
@@ -72,9 +72,9 @@ def test_division_projection_on_demo(repo: Repository, demo: dict) -> None:
 def test_division_projection_zone_verdicts_when_zones_defined(
         repo: Repository, demo: dict) -> None:
     repo.update("division", 1, {"promotion_places": 1}, actor=ACTOR, at=AT)
-    projection = engine_adapters.division_projection(
+    zoned_projection = engine_adapters.division_projection(
         repo, 1, as_of="2026-09-30", top_n=2)
-    leader = _team(projection, "Eastvale Rovers")
+    leader = _team(zoned_projection, "Eastvale Rovers")
     assert leader["champion_clinched"] is False
     assert leader["promotion_clinched"] is False
     assert leader["promotion_eliminated"] is False
@@ -87,7 +87,7 @@ def test_division_projection_zone_verdicts_when_zones_defined(
     # With both zones defined the summary counts zone certainty
     # explicitly: nobody is promoted, eliminated, relegated or safe
     # yet, and the top-two race is still open for every side.
-    zone_summary = projection["summary"]
+    zone_summary = zoned_projection["summary"]
     assert (zone_summary["zones_defined"],
             zone_summary["promotion_clinched"],
             zone_summary["promotion_eliminated"],
@@ -242,9 +242,9 @@ def test_invoice_instalment_plan_refusals(repo: Repository, demo: dict) -> None:
 def test_zone_counts_are_null_when_zones_undefined(repo, setup4) -> None:
     from tests.factories import division_id
 
-    projection = engine_adapters.division_projection(
+    unzoned_projection = engine_adapters.division_projection(
         repo, division_id=division_id(setup4), as_of="2026-09-06", top_n=2)
-    summary = projection["summary"]
+    summary = unzoned_projection["summary"]
     assert summary["zones_defined"] is False
     assert summary["promotion_clinched"] is None
     assert summary["relegation_avoided"] is None
