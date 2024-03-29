@@ -133,7 +133,7 @@ def division_registration_audit(
         " ORDER BY t.name, p.full_name, r.id", (division_id, audit_season_id))
     clashes: dict[int, list[str]] = {}
     for clash in repo.store.query(
-            "SELECT r.player_id, t.name AS team_name FROM audited_registrations r"
+            "SELECT r.player_id, t.name AS team_name FROM registrations r"
             + REGISTRATION_TEAM_JOIN + " WHERE r.season_id = ?"
             " AND r.status IN ('pending','approved')", (audit_season_id,)):
         clashes.setdefault(int(clash["player_id"]), []).append(

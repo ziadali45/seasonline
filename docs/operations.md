@@ -723,3 +723,37 @@ invented defaults:
   off-hours rows against an explicit working window. The chain is
   always judged over the whole log, even when activity is filtered
   to one actor.
+
+## Follow-through: eligibility, discipline, scheduling, communications
+
+- `registration reinstate` returns a released, rejected or expired
+  registration to approved at an explicit date. Eligibility is
+  re-judged live at that date; a closed registration window is waived
+  and reported, every other finding blocks, and eligibility is never
+  backdated.
+- `clearance expiry-sweep` expires valid medical clearances whose
+  expiry has passed at the as-of date (expiry on the day still
+  covers) and lists approved players left uncovered. Completing a
+  restricted clearance issues a full successor for the remaining
+  window only; cover is never extended by completion.
+- `suspension serving` recomputes a ban fixture by fixture across
+  competitions: a case-fixture suspension serves only in that
+  division, otherwise everywhere. Postponed fixtures never decrement
+  the ban, and stored versus recomputed served counts flag drift.
+- `appeal withdraw` withdraws a lodged or hearing appeal; the refund
+  share depends on whether the hearing date has passed (three
+  quarters before, one quarter after), the sanction stands, and the
+  case returns to decided.
+- `venue sharing-plan` lays one venue day out pitch by pitch,
+  respecting pre-assigned pitches, confirmed bookings and turnaround,
+  and reports unplaced fixtures with reasons instead of double-booking.
+- `official travel-rest` checks an official's window for travel time
+  between venues (exact ceiling minutes, never rounded down), rest
+  between days, daily appointment caps and their recorded travel cap.
+- `fixture cascade-rebook` previews a postponement's knock-ons
+  (rest-window neighbours, same pitch, shared officials), who must be
+  notified, and ranked rebooking slots; `--apply` takes the best
+  feasible slot through the ordinary reschedule conflict rules.
+- `communication trail` replays a communication's audit sequence and
+  actor chain, recounts its audience against the send-time snapshot
+  to flag recipient drift, and flags scheduled sends left overdue.
