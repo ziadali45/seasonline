@@ -13,6 +13,7 @@ from typing import Any
 
 from seasonline import trail_report
 from seasonline.errors import refuse_input_if
+from seasonline.money import basis_points_of
 from seasonline.repository import Repository
 from seasonline.sql_shapes import AUDIT_SELECT
 
@@ -171,8 +172,7 @@ def actor_activity(repo: Repository, actor_name: str) -> dict[str, Any]:
     by_entity = _activity_counts(repo, actor_name, "entity")
     return {"actor": actor_name, "rows": actor_rows,
             "whole_log_rows": whole_log,
-            "share_basis_points": (actor_rows * 10000 // whole_log
-                                   if whole_log else 0),
+            "share_basis_points": basis_points_of(actor_rows, whole_log),
             "first_audit_id": activity_totals.get("first_id"),
             "last_audit_id": activity_totals.get("last_id"),
             "first_at": activity_totals.get("first_at"), "last_at": activity_totals.get("last_at"),

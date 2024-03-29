@@ -59,6 +59,15 @@ def split_cents(total_cents: int, parts: int) -> list[int]:
     return allocate_cents(total_cents, [1] * parts)
 
 
+def basis_points_of(numerator: int, denominator: int) -> int:
+    """Exact rate in basis points, floored; zero denominator is 0.
+
+    Callers also return the raw counts, so the rate is never read
+    alone and a zero denominator cannot masquerade as a real zero.
+    """
+    return numerator * 10000 // denominator if denominator else 0
+
+
 def percent_cents(amount_cents: int, basis_points: int) -> int:
     """Return ``basis_points`` of ``amount_cents``, floored toward zero.
 

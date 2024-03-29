@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from typing import NamedTuple
 
 from seasonline.errors import require_input as _gate
+from seasonline.money import basis_points_of
 
 _REQUIRED_KINDS = {1: ("cardiac", "concussion_baseline", "musculoskeletal"),
                    2: ("cardiac", "musculoskeletal"), 3: ("cardiac",), 4: ("general",)}
@@ -150,7 +151,7 @@ def coverage_gaps(season_start: date, season_end: date,
     season_days = (season_end - season_start).days + 1
     longest = max(((end - start).days + 1 for start, end in gaps), default=0)
     return CoverageReport(gap_covered_days, season_days - gap_covered_days, tuple(gaps),
-                          gap_covered_days * 10000 // season_days, longest)
+                          basis_points_of(gap_covered_days, season_days), longest)
 
 def official_gate(level: int, required_level: int, qualification_expires_on: date,
                   last_assessment_on: date, match_on: date,
