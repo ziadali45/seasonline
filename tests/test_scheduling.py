@@ -190,10 +190,11 @@ def test_double_header_and_rest_hours_gate(repo: Repository, setup: dict,fixture
 
 
 def test_mirrored_generation_swaps_venues(repo: Repository, setup4: dict) -> None:
-    ids = setup_ids(setup4)
+    mirrored_ids = setup_ids(setup4)
     other = make_venue(repo, "North Ground", pitches=2)
     for team in setup4["teams"][:2]:
-        repo.update("team", int(team["id"]), {"home_venue_id": ids["venue"]}, actor=ACTOR, at=AT)
+        repo.update("team", int(team["id"]),
+                    {"home_venue_id": mirrored_ids["venue"]}, actor=ACTOR, at=AT)
     for team in setup4["teams"][2:]:
         repo.update("team", int(team["id"]),
                     {"home_venue_id": int(other["id"])}, actor=ACTOR, at=AT)
@@ -207,7 +208,7 @@ def test_mirrored_generation_swaps_venues(repo: Repository, setup4: dict) -> Non
     assert len(created) == 12
     first_leg = [row for row in created if row["round_number"] <= 3]
     second_leg = [row for row in created if row["round_number"] > 3]
-    home_venue = {int(team["id"]): (ids["venue"] if index < 2
+    home_venue = {int(team["id"]): (mirrored_ids["venue"] if index < 2
                                     else int(other["id"]))
                   for index, team in enumerate(setup4["teams"])}
     for original, mirror in zip(first_leg, second_leg, strict=True):
@@ -217,7 +218,7 @@ def test_mirrored_generation_swaps_venues(repo: Repository, setup4: dict) -> Non
 
 def test_reschedule_plan_and_official_recheck(repo: Repository, setup4: dict) -> None:
 
-    ids = setup_ids(setup4)
+    recheck_ids = setup_ids(setup4)
     fixtures = round_robin(repo, setup4)
     official = repo.create(
         "official", {"full_name": "Busy Ref", "qualification_level": 8}, actor=ACTOR, at=AT)
@@ -225,7 +226,7 @@ def test_reschedule_plan_and_official_recheck(repo: Repository, setup4: dict) ->
     plan = reschedule_plan(repo, fixtures[0], scheduled_on="2026-09-26")
     assert plan["feasible"] is True
     assert plan["notify_official_ids"] == [int(official["id"])]
-    assert ids["venue"] in plan["notify_venue_ids"]
+    assert recheck_ids["venue"] in plan["notify_venue_ids"]
     assert plan["affected"]
     # Moving onto the official's other fixture that day refuses.
     assign_official(repo, fixtures[2], official)
@@ -244,9 +245,10 @@ def test_reschedule_plan_and_official_recheck(repo: Repository, setup4: dict) ->
 
 
 def test_calendar_plan_flags_blacked_out_rows(repo: Repository, setup4: dict) -> None:
-    ids = setup_ids(setup4)
+    blackout_ids = setup_ids(setup4)
     for team in setup4["teams"]:
-        repo.update("team", int(team["id"]), {"home_venue_id": ids["venue"]}, actor=ACTOR, at=AT)
+        repo.update("team", int(team["id"]),
+                    {"home_venue_id": blackout_ids["venue"]}, actor=ACTOR, at=AT)
     def plan() -> dict:
         return calendar_preview(repo, setup4)
 
@@ -254,7 +256,7 @@ def test_calendar_plan_flags_blacked_out_rows(repo: Repository, setup4: dict) ->
     assert clean["conflicted_rows"] == 0
     assert all(row["conflicts"] == [] for row in clean["rows"])
     booking = repo.create("venue-booking", {
-        "venue_id": ids["venue"], "pitch": 1, "booked_on": "2026-09-05",
+        "venue_id": blackout_ids["venue"], "pitch": 1, "booked_on": "2026-09-05",
         "starts_at": "14:00", "ends_at": "18:00", "purpose": "County fair"},
         actor=ACTOR, at=AT, status="confirmed")
     blocked = plan()

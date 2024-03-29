@@ -203,7 +203,7 @@ def clearance_coverage(clearances: tuple[Clearance, ...], season_start: date,
         (max(c.valid_from, season_start), min(c.valid_until, season_end))
         for c in clearances
         if c.valid_until >= season_start and c.valid_from <= season_end))
-    covered = sum((end - start).days + 1 for start, end in merged)
+    clearance_covered_days = sum((end - start).days + 1 for start, end in merged)
     gaps: list[tuple[date, date, int]] = []
     cursor = season_start
     for start, end in merged:
@@ -219,8 +219,8 @@ def clearance_coverage(clearances: tuple[Clearance, ...], season_start: date,
               "within_7_days" if horizon <= 7 else "within_30_days" if horizon <= 30
               else "within_90_days" if horizon <= 90 else "beyond_90_days")
     season_days = (season_end - season_start).days + 1
-    return CoverageReport(covered, season_days, tuple(gaps), next_expiry, bucket,
-                          covered == season_days)
+    return CoverageReport(clearance_covered_days, season_days, tuple(gaps), next_expiry, bucket,
+                          clearance_covered_days == season_days)
 
 
 def suspension_status(bans: tuple[BanInterval, ...], on: date) -> SuspensionStatus:

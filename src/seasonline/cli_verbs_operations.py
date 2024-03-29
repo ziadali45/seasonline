@@ -14,6 +14,7 @@ from seasonline.cli_verb_types import (
     BOOKING_REASON,
     CASE_ONLY,
     CLEARANCE_REASON,
+    COMMUNICATION_AS_OF,
     COMMUNICATION_SENT,
     DIVISION_AS_OF,
     DIVISION_CAPACITY,
@@ -49,6 +50,8 @@ from seasonline.cli_verb_types import (
 OPERATIONS_VERBS: tuple[Verb, ...] = (
     S("communication send", "Send a communication to its audience",
          args=COMMUNICATION_SENT),
+    D("communication trail", "Audit trail, audience drift, overdue",
+         args=COMMUNICATION_AS_OF),
     D("transfer request", "Request a player transfer",
          args=(*PLAYER_TO_TEAM,
                req("requested_on", "date"), A("fee", "cents", default=0), A("reason"))),

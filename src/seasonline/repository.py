@@ -147,16 +147,16 @@ class Repository:
         filters: dict[str, Any] | None = None,
         order_by: str = "id",
         limit: int | None = None, ) -> list[Row]:
-        spec = lookup(entity_name)
+        listed_spec = lookup(entity_name)
         listing = ClauseBuilder()
         if status is not None:
-            validate_status(spec, status)
+            validate_status(listed_spec, status)
         listing.add_if(status is not None, "status = ?", status)
         for name, value in (filters or {}).items():
-            column, op = _filter_column(spec, name)
+            column, op = _filter_column(listed_spec, name)
             listing.add(f'"{column}" {_FILTER_OPS[op]} ?', value)
-        order = _order_column(spec, order_by)
-        sql = f'SELECT * FROM "{spec.table}"' + listing.where_sql
+        order = _order_column(listed_spec, order_by)
+        sql = f'SELECT * FROM "{listed_spec.table}"' + listing.where_sql
         sql += f' ORDER BY "{order}"'
         bound = listing.bound
         if limit is not None:
@@ -167,33 +167,33 @@ class Repository:
         return self.store.query(sql, bound)
 
     def count(self, entity_name: str, *, status: str | None = None) -> int:
-        spec = lookup(entity_name)
+        counted_spec = lookup(entity_name)
         if status is not None:
-            validate_status(spec, status)
+            validate_status(counted_spec, status)
         clause = " WHERE status = ?" if status is not None else ""
         return self.store.scalar_int(
-            f'SELECT COUNT(*) FROM "{spec.table}"{clause}',
+            f'SELECT COUNT(*) FROM "{counted_spec.table}"{clause}',
             (status,) if status is not None else ())
 
     # -- writes ---------------------------------------------------------
     def create(
         self, entity_name: str, payload: dict[str, Any], *, actor: str, at: str,
         status: str | None = None, ) -> Row:
-        spec = lookup(entity_name)
-        cleaned = validate_payload(spec, payload)
-        chosen = validate_status(spec, status or spec.initial_status)
+        created_spec = lookup(entity_name)
+        cleaned = validate_payload(created_spec, payload)
+        chosen = validate_status(created_spec, status or created_spec.initial_status)
         with self.store.transaction():
-            self._check_refs(spec, cleaned)
+            self._check_refs(created_spec, cleaned)
             columns = ["status", "created_at", "updated_at", *cleaned]
             marks = ", ".join("?" for _ in columns)
             names = ", ".join(f'"{name}"' for name in columns)
             try:
                 row_id = self.store.execute(
-                    f'INSERT INTO "{spec.table}" ({names}) VALUES ({marks})',
+                    f'INSERT INTO "{created_spec.table}" ({names}) VALUES ({marks})',
                     (chosen, at, at, *cleaned.values()),
                 )
             except sqlite3.IntegrityError as exc:
-                raise _integrity_refusal(spec, exc) from None
+                raise _integrity_refusal(created_spec, exc) from None
             self.store.audit(actor=actor, action="create", entity=entity_name,
                              entity_id=row_id, detail={"status": chosen}, at=at)
             return self.get(entity_name, row_id)
@@ -201,21 +201,21 @@ class Repository:
     def update(
         self, entity_name: str, row_id: int, payload: dict[str, Any],
         *, actor: str, at: str, ) -> Row:
-        spec = lookup(entity_name)
-        cleaned = validate_payload(spec, payload, partial=True)
+        updated_spec = lookup(entity_name)
+        cleaned = validate_payload(updated_spec, payload, partial=True)
         if not cleaned:
             raise InputError("update_empty", f"no fields to update on {entity_name}")
         with self.store.transaction():
             self.get(entity_name, row_id)  # re-read inside the write lock
-            self._check_refs(spec, cleaned)
+            self._check_refs(updated_spec, cleaned)
             assignments = ", ".join(f'"{name}" = ?' for name in cleaned)
             try:
                 self.store.execute(
-                    f'UPDATE "{spec.table}" SET {assignments}, updated_at = ? WHERE id = ?',
+                    f'UPDATE "{updated_spec.table}" SET {assignments}, updated_at = ? WHERE id = ?',
                     (*cleaned.values(), at, row_id),
                 )
             except sqlite3.IntegrityError as exc:
-                raise _integrity_refusal(spec, exc) from None
+                raise _integrity_refusal(updated_spec, exc) from None
             self.store.audit(actor=actor, action="update", entity=entity_name,
                              entity_id=row_id, detail={"fields": sorted(cleaned)}, at=at)
             return self.get(entity_name, row_id)
@@ -248,9 +248,9 @@ class Repository:
         self, entity_name: str, row_id: int, to_status: str, *, actor: str, at: str,
         reason: str = "", domain: bool = False, ) -> Row:
         """Move a row through its lifecycle; domain verbs pass ``domain=True``."""
-        spec = lookup(entity_name)
-        validate_status(spec, to_status)
-        if spec.domain_managed and not domain:
+        transition_spec = lookup(entity_name)
+        validate_status(transition_spec, to_status)
+        if transition_spec.domain_managed and not domain:
             raise RefusalError("domain_managed_transition",
                 f"{entity_name} state is domain-managed; use its domain verbs",
             )
@@ -259,12 +259,12 @@ class Repository:
             current = str(row["status"])
             if to_status == current:
                 raise RefusalError("transition_same", f"{entity_name} is already {to_status}")
-            if to_status not in spec.allowed_transitions(current):
+            if to_status not in transition_spec.allowed_transitions(current):
                 raise RefusalError("transition_invalid",
                     f"{entity_name} cannot move {current} -> {to_status}",
                 )
             self.store.execute(
-                f'UPDATE "{spec.table}" SET status = ?, updated_at = ? WHERE id = ?',
+                f'UPDATE "{transition_spec.table}" SET status = ?, updated_at = ? WHERE id = ?',
                 (to_status, at, row_id),
             )
             self.store.audit(actor=actor, action="transition", entity=entity_name,
@@ -275,8 +275,8 @@ class Repository:
     def set_derived(
         self, entity_name: str, row_id: int, values: dict[str, Any], *, at: str) -> None:
         """Domain-only write of derived columns (no audit: derived, not a decision)."""
-        spec = lookup(entity_name)
-        derived = {item.name for item in spec.derived_fields()}
+        derived_spec = lookup(entity_name)
+        derived = {item.name for item in derived_spec.derived_fields()}
         bad = sorted(set(values) - derived)
         if bad:
             raise InputError("not_derived", f"{entity_name} non-derived field(s): {bad}")
@@ -284,7 +284,7 @@ class Repository:
             return
         assignments = ", ".join(f'"{name}" = ?' for name in values)
         self.store.execute(
-            f'UPDATE "{spec.table}" SET {assignments}, updated_at = ? WHERE id = ?',
+            f'UPDATE "{derived_spec.table}" SET {assignments}, updated_at = ? WHERE id = ?',
             (*values.values(), at, row_id),
         )
 

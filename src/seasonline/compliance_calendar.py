@@ -146,11 +146,11 @@ def coverage_gaps(season_start: date, season_end: date,
         cursor = max(cursor, cover_end + timedelta(days=1))
     if cursor <= season_end:
         gaps.append((cursor, season_end))
-    covered = sum((end - start).days + 1 for start, end in merged)
+    gap_covered_days = sum((end - start).days + 1 for start, end in merged)
     season_days = (season_end - season_start).days + 1
     longest = max(((end - start).days + 1 for start, end in gaps), default=0)
-    return CoverageReport(covered, season_days - covered, tuple(gaps),
-                          covered * 10000 // season_days, longest)
+    return CoverageReport(gap_covered_days, season_days - gap_covered_days, tuple(gaps),
+                          gap_covered_days * 10000 // season_days, longest)
 
 def official_gate(level: int, required_level: int, qualification_expires_on: date,
                   last_assessment_on: date, match_on: date,
