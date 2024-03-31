@@ -93,3 +93,37 @@ def test_season_pace_monotone_in_completion_property() -> None:
             assert more.lines[0].delta_fixtures == line.delta_fixtures + 1
             assert more.lines[0].completion_basis_points >= (
                 line.completion_basis_points)
+
+
+def test_season_pace_domain_board_counts_live_fixtures(repo, setup) -> None:
+    from seasonline.season_reporting import season_pace
+    from tests.factories import cancel_fixture, make_fixture, postpone_fixture, record_result
+
+    played_fixture = make_fixture(repo, setup)
+    record_result(repo, played_fixture, 2, 1)
+    make_fixture(repo, setup, round_number=2, scheduled_on="2026-09-12")
+    postponed = make_fixture(repo, setup, round_number=3, scheduled_on="2026-09-19")
+    postpone_fixture(repo, postponed, "waterlogged pitch")
+    cancelled = make_fixture(repo, setup, round_number=4,
+                             scheduled_on="2026-09-26")
+    cancel_fixture(repo, cancelled, "venue withdrawn")  # leaves pace total
+    board = season_pace(repo, int(setup["season"]["id"]), as_of="2026-09-05")
+    assert board["season"] == setup["season"]["name"]
+    assert board["as_of"] == "2026-09-05"
+    assert (board["total_fixtures"], board["completed_fixtures"]) == (3, 1)
+    division_line = board["divisions"][0]
+    assert division_line["division_id"] == int(setup["division"]["id"])
+    assert division_line["postponed_fixtures"] == 1
+    assert division_line["remaining_fixtures"] == 2
+    assert division_line["state"] == "on_pace"  # delta 1 within tolerance
+    assert board["behind_division_ids"] == []
+    assert board["blockers"] == []
+
+
+def test_season_pace_domain_refuses_unknown_season(repo) -> None:
+    from seasonline.errors import RefusalError
+    from seasonline.season_reporting import season_pace
+    from tests.factories import refused
+
+    with refused("not_found", RefusalError):
+        season_pace(repo, 999999, as_of="2026-09-05")
