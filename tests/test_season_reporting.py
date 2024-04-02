@@ -127,3 +127,84 @@ def test_season_pace_domain_refuses_unknown_season(repo) -> None:
 
     with refused("not_found", RefusalError):
         season_pace(repo, 999999, as_of="2026-09-05")
+
+
+def test_division_forecast_exact_states() -> None:
+    from seasonline.season_reporting import assess_division_forecast
+
+    fits = assess_division_forecast(
+        as_of=date(2026, 9, 5), season_ends_on=date(2026, 12, 12),
+        remaining_fixtures=20, remaining_rounds=5,
+        last_scheduled_on=date(2026, 10, 3), round_gap_days=7)
+    # Four rounds beyond the calendar, spaced weekly from 2026-10-03.
+    assert fits.projected_finish_on == date(2026, 10, 31)
+    assert (fits.slack_days, fits.state, fits.ok) == (42, "fits", True)
+    tight = assess_division_forecast(
+        as_of=date(2026, 12, 1), season_ends_on=date(2026, 12, 12),
+        remaining_fixtures=4, remaining_rounds=2, last_scheduled_on=None)
+    assert tight.projected_finish_on == date(2026, 12, 15)
+    assert (tight.slack_days, tight.state) == (-3, "overruns")
+    assert tight.blockers == ("division_overruns_season",)
+    one_round = assess_division_forecast(
+        season_ends_on=date(2026, 12, 12), as_of=date(2026, 12, 1),
+        remaining_fixtures=2, remaining_rounds=1,
+        last_scheduled_on=date(2026, 12, 10))
+    assert (one_round.projected_finish_on, one_round.state) == (
+        date(2026, 12, 10), "tight")
+    complete = assess_division_forecast(
+        as_of=date(2026, 12, 1), season_ends_on=date(2026, 12, 12),  # complete case
+        remaining_fixtures=0, remaining_rounds=0, last_scheduled_on=None)
+    assert (complete.state, complete.projected_finish_on) == ("complete", None)
+
+
+def test_division_forecast_refusals_and_property() -> None:
+    from seasonline.season_reporting import assess_division_forecast
+
+    base = {"as_of": date(2026, 9, 5), "season_ends_on": date(2026, 12, 12),
+            "remaining_fixtures": 6, "remaining_rounds": 3,
+            "last_scheduled_on": None}
+    forecast_refusal_cases = (
+        ("forecast_fixtures", lambda: assess_division_forecast(
+            **{**base, "remaining_fixtures": -1})),
+        ("forecast_rounds", lambda: assess_division_forecast(
+            **{**base, "remaining_rounds": -1})),
+        ("forecast_gap", lambda: assess_division_forecast(
+            **{**base, "round_gap_days": 0})),
+        ("forecast_tight_slack", lambda: assess_division_forecast(
+            **{**base, "tight_slack_days": -1})),
+        ("forecast_round_fixtures", lambda: assess_division_forecast(
+            **{**base, "remaining_fixtures": 2, "remaining_rounds": 3})),
+    )
+    assert_refusals(forecast_refusal_cases, InputError)
+    forecast_rng = random.Random(20261227)
+    for _forecast_trial in range(150):
+        rounds = forecast_rng.randint(0, 12)
+        fixtures = rounds + forecast_rng.randint(0, 20) if rounds else 0
+        projected = assess_division_forecast(
+            as_of=date(2026, 9, 5), season_ends_on=date(2027, 5, 29),
+            remaining_fixtures=fixtures, remaining_rounds=rounds,
+            last_scheduled_on=None,
+            round_gap_days=forecast_rng.choice((3, 7, 14)))
+        if fixtures == 0:
+            assert projected.state == "complete"
+        if fixtures > 0:
+            assert projected.projected_finish_on is not None
+            assert projected.projected_finish_on >= date(2026, 9, 5)
+            assert (projected.state == "overruns") == (
+                (projected.slack_days or 0) < 0)
+
+
+def test_division_forecast_domain_board(repo, setup) -> None:
+    from seasonline.season_reporting import division_forecast
+    from tests.factories import make_fixture
+
+    make_fixture(repo, setup)  # round one on the calendar
+    make_fixture(repo, setup, round_number=2, scheduled_on="2026-09-12")  # round two
+    board = division_forecast(repo, int(setup["division"]["id"]),
+                              as_of="2026-09-01")
+    assert board["division"] == setup["division"]["name"]
+    assert (board["remaining_fixtures"], board["remaining_rounds"]) == (2, 2)
+    assert board["last_scheduled_on"] == "2026-09-12"
+    assert board["projected_finish_on"] == "2026-09-19"
+    assert board["state"] == "fits"
+    assert board["blockers"] == []  # forecast fits the season

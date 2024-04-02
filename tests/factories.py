@@ -125,16 +125,14 @@ def make_league(repo: Repository, **overrides: Any) -> dict[str, Any]:
 
 
 def make_season(repo: Repository, league_id: int, **overrides: Any) -> dict[str, Any]:
-    return _create(repo, "season", {
-        "league_id": league_id, "name": "2026-27", "starts_on": "2026-09-05",
-        "ends_on": "2027-05-29", "registration_opens_on": "2026-07-01",
+    return _create(repo, "season", { "league_id": league_id, "name": "2026-27", "starts_on":
+        "2026-09-05", "ends_on": "2027-05-29", "registration_opens_on": "2026-07-01",
         "registration_closes_on": "2026-09-30"}, overrides, "active")
 
 
 def make_division(repo: Repository, season_id: int, **overrides: Any) -> dict[str, Any]:
-    return _create(repo, "division", {
-        "season_id": season_id, "name": "Premier", "tier": 1, "roster_min": 2,
-        "roster_max": 4, "match_minutes": 90, "turnaround_minutes": 30,
+    return _create(repo, "division", { "season_id": season_id, "name": "Premier", "tier": 1,
+        "roster_min": 2, "roster_max": 4, "match_minutes": 90, "turnaround_minutes": 30,
         "rest_days": 2}, overrides, "active")
 
 
@@ -162,19 +160,16 @@ def set_division_fields(repo: Repository, setup: dict[str, Any], **fields: Any) 
 
 def make_suspension(repo: Repository, player: dict[str, Any], **overrides: Any) -> dict[str, Any]:
     """Active suspension for a player from 2026-09-01, two matches."""
-    return _create(repo, "suspension", {
-        "player_id": player["id"], "starts_on": "2026-09-01",
-        "matches_banned": 2, "reason": "violent conduct"},
-        overrides, "active")
+    return _create(repo, "suspension", { "player_id": player["id"], "starts_on": "2026-09-01",
+        "matches_banned": 2, "reason": "violent conduct"}, overrides, "active")
 
 
 def make_case(repo: Repository, player: dict[str, Any], team: dict[str, Any],
               offence: str = "dissent", reported_on: str = "2026-09-06",
               **kwargs: Any) -> dict[str, Any]:
     """Reported discipline case for a player/team with shared actor."""
-    return domain_discipline.report_case(
-        repo, offence=offence, reported_on=reported_on, actor=ACTOR, at=AT,
-        player_id=int(player["id"]), team_id=int(team["id"]), **kwargs)
+    return domain_discipline.report_case(repo, offence=offence, reported_on=reported_on,
+        actor=ACTOR, at=AT, player_id=int(player["id"]), team_id=int(team["id"]), **kwargs)
 
 
 def charge_case(repo: Repository, case: dict[str, Any],
@@ -266,23 +261,18 @@ def league_setup(
 
 def make_fixture(repo: Repository, setup: dict[str, Any], **overrides: Any) -> dict[str, Any]:
     """Alpha v Beta at the setup venue, 2026-09-05 15:00 unless overridden."""
-    return _defaults_call(domain_scheduling.schedule_fixture, repo, {
-        "division_id": int(setup["division"]["id"]),
-        "home_team_id": int(setup["teams"][0]["id"]),
-        "away_team_id": int(setup["teams"][1]["id"]),
-        "round_number": 1, "scheduled_on": "2026-09-05", "kickoff_at": "15:00",
-        "venue_id": int(setup["venue"]["id"]), "pitch": 1,
-    }
-                       , overrides)
+    return _defaults_call(domain_scheduling.schedule_fixture, repo, { "division_id":
+        int(setup["division"]["id"]), "home_team_id": int(setup["teams"][0]["id"]),
+        "away_team_id": int(setup["teams"][1]["id"]), "round_number": 1, "scheduled_on":
+        "2026-09-05", "kickoff_at": "15:00", "venue_id": int(setup["venue"]["id"]), "pitch": 1,
+        }, overrides)
 
 
 def round_robin(repo: Repository, setup: dict[str, Any], **overrides: Any) -> list[dict[str, Any]]:
     """Generate the setup division calendar at its venue, 2026-09-05 15:00."""
-    return _defaults_call(domain_calendar.generate_round_robin, repo, {
-        "division_id": int(setup["division"]["id"]),
-        "first_round_on": "2026-09-05", "kickoff_at": "15:00",
-        "venue_id": int(setup["venue"]["id"])}
-                       , overrides)
+    return _defaults_call(domain_calendar.generate_round_robin, repo, { "division_id":
+        int(setup["division"]["id"]), "first_round_on": "2026-09-05", "kickoff_at": "15:00",
+        "venue_id": int(setup["venue"]["id"])}, overrides)
 
 
 def calendar_preview(repo: Repository, setup: dict[str, Any]) -> dict[str, Any]:
@@ -294,29 +284,26 @@ def calendar_preview(repo: Repository, setup: dict[str, Any]) -> dict[str, Any]:
 def assign_official(repo: Repository, fixture: dict[str, Any],
                     official: dict[str, Any], **overrides: Any) -> dict[str, Any]:
     """Assign an official as referee with the shared actor/clock."""
-    return _defaults_call(domain_officials.assign_official, repo, {
-        "fixture_id": int(fixture["id"]), "official_id": int(official["id"]),
-        "assignment_role": "referee", }
-                       , overrides)
+    return _defaults_call(domain_officials.assign_official, repo, { "fixture_id":
+        int(fixture["id"]), "official_id": int(official["id"]), "assignment_role": "referee", },
+        overrides)
 
 
 def record_result(repo: Repository, fixture: dict[str, Any], home_score: int,
                   away_score: int, *, recorded_on: str = "2026-09-05",
                   **overrides: Any) -> dict[str, Any]:
     """Record a result for a fixture row with the shared actor/clock."""
-    return _row_call(domain_results.record_result, repo, fixture,
-                     home_score=home_score, away_score=away_score,
-                                      recorded_on=recorded_on, **overrides)
+    return _row_call(domain_results.record_result, repo, fixture, home_score=home_score,
+        away_score=away_score, recorded_on=recorded_on, **overrides)
 
 
 def record_event(repo: Repository, fixture: dict[str, Any],
                  team: dict[str, Any], event_type: str, minute: int,
                  player: dict[str, Any] | None = None) -> dict[str, Any]:
     """Record a match event with the shared actor/clock."""
-    return _row_call(domain_results.record_event, repo, fixture,
-                     team_id=int(team["id"]), event_type=event_type,
-                     minute=minute,
-                     player_id=int(player["id"]) if player is not None else None)
+    return _row_call(domain_results.record_event, repo, fixture, team_id=int(team["id"]),
+        event_type=event_type, minute=minute, player_id=int(player["id"]) if player is not None
+        else None)
 
 
 def _row_id(row_or_id: dict[str, Any] | int) -> int:
@@ -360,12 +347,10 @@ def fixture_conflicts(repo: Repository, setup: dict[str, Any], home: dict[str, A
     15:00) so a test names only the dimension it is probing -- pitch,
     kickoff, rest hours -- instead of re-spelling the whole proposal.
     """
-    return _defaults_call(domain_scheduling.fixture_conflicts, repo, {
-        "division_id": int(setup["division"]["id"]),
-        "home_team_id": _row_id(home), "away_team_id": _row_id(away),
-        "venue_id": int(setup["venue"]["id"]), "pitch": 1,
-        "scheduled_on": "2026-09-05", "kickoff_at": "15:00"}
-                       , overrides)
+    return _defaults_call(domain_scheduling.fixture_conflicts, repo, { "division_id":
+        int(setup["division"]["id"]), "home_team_id": _row_id(home), "away_team_id":
+        _row_id(away), "venue_id": int(setup["venue"]["id"]), "pitch": 1, "scheduled_on":
+        "2026-09-05", "kickoff_at": "15:00"}, overrides)
 
 
 def submit_sheet(repo: Repository, fixture: dict[str, Any],
@@ -404,11 +389,9 @@ def return_kit(repo: Repository, item: dict[str, Any], quantity: int,
 
 def request_booking(repo: Repository, setup: dict[str, Any], **overrides: Any) -> dict[str, Any]:
     """Request the setup venue pitch 1, 2026-09-06 10:00-12:00."""
-    return _defaults_call(domain_bookings.request_booking, repo, {
-        "venue_id": int(setup["venue"]["id"]), "booked_on": "2026-09-06",
-        "starts_at": "10:00", "ends_at": "12:00",
-        "pitch": 1, "purpose": "training"}
-                       , overrides)
+    return _defaults_call(domain_bookings.request_booking, repo, { "venue_id":
+        int(setup["venue"]["id"]), "booked_on": "2026-09-06", "starts_at": "10:00", "ends_at":
+        "12:00", "pitch": 1, "purpose": "training"}, overrides)
 
 
 def confirm_booking(repo: Repository, booking: dict[str, Any]) -> dict[str, Any]:
