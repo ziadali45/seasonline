@@ -96,6 +96,8 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
          args=(*SEASON_AS_OF, A("tolerance_fixtures", "int", default=1))),
     D("division forecast", "Division finish projection and season slack",
          args=(*DIVISION_AS_OF, A("round_gap_days", "int", default=7))),
+    D("season milestones", "Season milestone board at a date",
+         args=(*SEASON_AS_OF, A("warn_days", "int", default=14))),
     D("season honours-roll", "Season podium, trophies and pending ceremonies",
          args=SEASON_AS_OF),  # honours roll read
     S("season archive", "Archive a season when guards pass",

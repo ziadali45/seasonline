@@ -208,3 +208,73 @@ def test_division_forecast_domain_board(repo, setup) -> None:
     assert board["projected_finish_on"] == "2026-09-19"
     assert board["state"] == "fits"
     assert board["blockers"] == []  # forecast fits the season
+
+
+def test_season_milestones_exact_states() -> None:
+    from seasonline.season_reporting import SeasonMilestone, assess_season_milestones
+
+    board = assess_season_milestones(
+        as_of=date(2026, 9, 20), warn_days=14, milestones=(
+            SeasonMilestone("registration_close", date(2026, 9, 30), 18, 20),
+            SeasonMilestone("fixtures_complete", date(2026, 12, 12), 40, 100),
+            SeasonMilestone("playoffs_seeded", date(2026, 9, 10), 1, 2),
+            SeasonMilestone("honours_held", None, 0, 1),
+            SeasonMilestone("awards_open", date(2026, 9, 1), 3, 3)))
+    assert [(line.milestone_name, line.milestone_state, line.days_until_due)
+            for line in board.milestone_lines] == [
+                ("registration_close", "due_soon", 10),
+                ("fixtures_complete", "upcoming", 83),
+                ("playoffs_seeded", "overdue", -10),
+                ("honours_held", "unscheduled", None),
+                ("awards_open", "done", -19)]
+    assert board.milestone_lines[0].completion_basis_points == 9000
+    assert board.overdue_names == ("playoffs_seeded",)
+    assert board.due_soon_names == ("registration_close",)
+    assert board.done_names == ("awards_open",)
+    assert board.blockers == ("milestone_overdue:playoffs_seeded",)
+
+
+def test_season_milestones_refusals_and_property() -> None:
+    from seasonline.season_reporting import SeasonMilestone, assess_season_milestones
+
+    milestone_cases = (
+        ("milestone_warn_days", lambda: assess_season_milestones(
+            as_of=date(2026, 9, 20), milestones=(), warn_days=-1)),
+        ("milestone_duplicate", lambda: assess_season_milestones(
+            as_of = date(2026, 9, 20), milestones=(
+                SeasonMilestone("a", None, 0, 1),
+                SeasonMilestone("a", None, 0, 1)))),
+        ("milestone_counts", lambda: assess_season_milestones(
+            as_of=date(2026, 9, 20), milestones=(
+                SeasonMilestone("b", None, 2, 1),))),
+    )
+    assert_refusals(milestone_cases, InputError)
+    milestone_rng = random.Random(20261228)
+    for _milestone_trial in range(150):
+        total = milestone_rng.randint(0, 30)
+        done_count = milestone_rng.randint(0, total) if total else 0
+        due = date(2026, 9, 20) + timedelta(days=milestone_rng.randint(-30, 60))
+        judged = assess_season_milestones(
+            as_of=date(2026, 9, 20), warn_days=14,
+            milestones=(SeasonMilestone("probe", due, done_count, total),))
+        line = judged.milestone_lines[0]
+        assert 0 <= line.completion_basis_points <= 10000  # milestone share
+        assert (line.milestone_state == "done") == (done_count >= total)
+        assert (line.milestone_state == "overdue") == (
+            done_count < total and due < date(2026, 9, 20))
+
+
+def test_season_milestones_domain_board(repo, setup) -> None:
+    from seasonline.season_reporting import season_milestones
+    from tests.factories import make_fixture
+
+    make_fixture(repo, setup)  # one fixture for the milestone board
+    board = season_milestones(repo, int(setup["season"]["id"]),
+                              as_of="2026-09-01")  # before the first fixture
+    assert board["season"] == setup["season"]["name"]  # milestone board
+    assert board["first_fixture_on"] == "2026-09-05"
+    states = {row["name"]: row["state"] for row in board["milestones"]}
+    assert states["fixtures_complete"] == "due_soon"
+    assert states["playoffs_seeded"] == "done"  # no brackets to seed yet
+    assert states["honours_held"] == "done"  # no ceremonies scheduled yet
+    assert board["overdue"] == []
