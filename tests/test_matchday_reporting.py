@@ -82,3 +82,70 @@ def test_matchday_board_domain_rows(repo, setup) -> None:
                                division_id=int(setup["division"]["id"]))
     assert other_day["fixtures"] == []
     assert other_day["readiness_basis_points"] == 0
+
+
+def test_matchday_scoring_exact_summary() -> None:
+    from seasonline.matchday_reporting import (
+        MatchdayResultFacts,
+        assess_matchday_scoring,
+    )
+
+    scoring = assess_matchday_scoring(results=(
+        MatchdayResultFacts(1, 3, 0, 120, True),
+        MatchdayResultFacts(2, 1, 1, None, True),
+        MatchdayResultFacts(3, 0, 2, 80, False),
+        MatchdayResultFacts(4, 0, 0, 50, True)))
+    assert (scoring.matches_recorded, scoring.home_wins) == (4, 1)
+    assert (scoring.draws, scoring.away_wins) == (2, 1)
+    assert (scoring.home_goals, scoring.away_goals) == (4, 3)
+    assert scoring.clean_sheets == 4  # 1 + 0 + 1 + 2 across the four results
+    assert scoring.biggest_margin == 3
+    assert (scoring.total_attendance, scoring.attendance_counted) == (250, 3)
+    assert scoring.goals_per_match_basis_points == 17500
+    assert scoring.unverified_fixture_ids == (3,)
+    assert scoring.blockers == ("result_unverified:3",)
+
+
+def test_matchday_scoring_refusals_and_property() -> None:
+    from seasonline.matchday_reporting import (
+        MatchdayResultFacts,
+        assess_matchday_scoring,
+    )
+
+    scoring_cases = (
+        ("scoring_home_score", lambda: assess_matchday_scoring(
+            results=(MatchdayResultFacts(1, -1, 0, None, True),))),
+        ("scoring_away_score", lambda: assess_matchday_scoring(
+            results=(MatchdayResultFacts(1, 0, -2, None, True),))),
+        ("scoring_attendance", lambda: assess_matchday_scoring(
+            results=(MatchdayResultFacts(1, 1, 0, -5, True),))),
+    )
+    assert_refusals(scoring_cases, InputError)
+    scoring_rng = random.Random(20261230)
+    for _scoring_trial in range(150):
+        rows = tuple(MatchdayResultFacts(
+            index + 1, scoring_rng.randint(0, 5), scoring_rng.randint(0, 5),
+            scoring_rng.choice((None, scoring_rng.randint(0, 500))),
+            scoring_rng.choice((True, False)))
+            for index in range(scoring_rng.randint(0, 10)))
+        judged = assess_matchday_scoring(results=rows)
+        assert judged.home_wins + judged.draws + judged.away_wins == len(rows)
+        assert judged.home_goals == sum(row.home_score for row in rows)
+        assert len(judged.unverified_fixture_ids) == sum(
+            1 for row in rows if not row.result_verified)
+
+
+def test_matchday_scoring_domain_board(repo, setup) -> None:
+    from seasonline.matchday_reporting import matchday_scoring
+    from tests.factories import make_fixture, record_result
+
+    played = make_fixture(repo, setup)
+    record_result(repo, played, 2, 0, attendance=90)
+    board = matchday_scoring(repo, on="2026-09-05")
+    assert board["matches_recorded"] == 1
+    assert (board["home_wins"], board["home_goals"]) == (1, 2)
+    assert board["average_attendance"] == 90
+    assert board["unverified_fixture_ids"] == [int(played["id"])]
+    empty_scoring = matchday_scoring(repo, on="2026-09-06")
+    assert empty_scoring["matches_recorded"] == 0
+    assert empty_scoring["average_attendance"] is None

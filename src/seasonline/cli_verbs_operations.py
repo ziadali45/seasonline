@@ -103,6 +103,8 @@ OPERATIONS_VERBS: tuple[Verb, ...] = (
     D("matchday board", "Readiness board for every fixture on a date",
          args=(req("on", "date"), A("division_id", "int"),
                A("required_officials", "int", default=1))),
+    D("matchday scoring", "Scoring summary for results on a date",
+         args=(req("on", "date"), A("division_id", "int"))),
     S("fixture confirm", "Confirm a fixture when readiness is clear", args=FIXTURE_AS_OF),
     S("fees generate-players", "Invoice every approved player under a schedule",
          args=SCHEDULE_ISSUED),
