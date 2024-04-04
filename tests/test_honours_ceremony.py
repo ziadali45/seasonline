@@ -39,7 +39,7 @@ def test_ceremony_generic_verbs_exist_once() -> None:
         "honours-ceremony add", "honours-ceremony list",
         "honours-ceremony show", "honours-ceremony transition",
         "honours-ceremony update"]
-    assert len(verb_names) == len(set(verb_names)) == 373
+    assert len(verb_names) == len(set(verb_names)) == 374
 
 
 def test_migration_seven_creates_ceremonies_table(tmp_path: Path) -> None:
