@@ -143,9 +143,8 @@ def make_team(repo: Repository, division_id: int, name: str, **overrides: Any) -
 
 
 def make_player(repo: Repository, name: str, **overrides: Any) -> dict[str, Any]:
-    return _create(repo, "player", {
-        "full_name": name, "date_of_birth": "2004-03-10",
-        "email": f"{name.split()[0].lower()}@example.org"}, overrides, "active")
+    return _create(repo, "player", { "full_name": name, "date_of_birth": "2004-03-10", "email":
+        f"{name.split()[0].lower()}@example.org"}, overrides, "active")
 
 
 def make_venue(repo: Repository, name: str = "Arena", **overrides: Any) -> dict[str, Any]:
@@ -205,8 +204,7 @@ def division_id(setup: dict[str, Any]) -> int:
 
 def setup_ids(setup: dict[str, Any]) -> dict[str, int]:
     """Named ids of a league_setup, so tests stop re-spelling int(row["id"])."""
-    return {key: int(setup[key]["id"])
-            for key in ("league", "season", "division", "venue")}
+    return {key: int(setup[key]["id"]) for key in ("league", "season", "division", "venue")}
 
 
 def team_ids(setup: dict[str, Any]) -> list[int]:
