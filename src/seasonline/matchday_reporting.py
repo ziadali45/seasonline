@@ -170,3 +170,122 @@ def matchday_board(repo: Repository, *, on: str,
             for line in assessment.fixture_lines],
     }
     return board_report
+
+
+class MatchdayResultFacts(NamedTuple):
+    """One recorded result on the matchday scoring board."""
+
+    scoring_fixture_id: int  # fixture the result belongs to
+    home_score: int  # goals scored by the home team
+    away_score: int  # goals scored by the away team
+    attendance: int | None  # recorded crowd, if counted
+    result_verified: bool  # result verified rather than merely recorded
+
+
+@_matchday_dataclass(slots=True, frozen=True, eq=True)
+class MatchdayScoring(BlockerVerdict):
+    """Scoring summary for one matchday's recorded results."""
+
+    matches_recorded: int  # results counted on the board
+    home_wins: int  # matches won by the home team
+    draws: int  # matches drawn
+    away_wins: int  # matches won by the away team
+    home_goals: int  # goals scored by home teams
+    away_goals: int  # goals scored by away teams
+    clean_sheets: int  # team clean sheets across the board
+    biggest_margin: int  # largest winning margin in goals
+    total_attendance: int  # summed recorded attendance
+    attendance_counted: int  # results carrying an attendance figure
+    goals_per_match_basis_points: int  # goals per match, in basis points
+    unverified_fixture_ids: tuple[int, ...]  # results awaiting verification
+
+
+def assess_matchday_scoring(
+        *, results: Iterable[MatchdayResultFacts]) -> MatchdayScoring:
+    """Summarise one matchday's scoring from recorded results.
+
+    Unverified results still count toward the scoring picture -- the
+    goals were scored -- but they are named as blockers so the board
+    is never read as final while verification is outstanding.
+    Attendance averages only over results that counted a crowd.
+    """
+    scoring_rows = list(results)
+    for scoring_row in scoring_rows:
+        require_input(scoring_row.home_score >= 0, "scoring_home_score",
+                      "home score must not be negative")
+        require_input(scoring_row.away_score >= 0, "scoring_away_score",
+                      "away score must not be negative")
+        require_input(scoring_row.attendance is None
+                      or scoring_row.attendance >= 0, "scoring_attendance",
+                      "attendance must not be negative")
+    unverified = tuple(row.scoring_fixture_id for row in scoring_rows
+                       if not row.result_verified)
+    total_goals = sum(row.home_score + row.away_score for row in scoring_rows)
+    return MatchdayScoring(
+        matches_recorded=len(scoring_rows),
+        home_wins=sum(1 for row in scoring_rows
+                      if row.home_score > row.away_score),
+        draws=sum(1 for row in scoring_rows
+                  if row.home_score == row.away_score),
+        away_wins=sum(1 for row in scoring_rows
+                      if row.away_score > row.home_score),
+        home_goals=sum(row.home_score for row in scoring_rows),
+        away_goals=sum(row.away_score for row in scoring_rows),
+        clean_sheets=sum((row.away_score == 0) + (row.home_score == 0)
+                         for row in scoring_rows),
+        biggest_margin=max((abs(row.home_score - row.away_score)
+                            for row in scoring_rows), default=0),
+        total_attendance=sum(row.attendance or 0 for row in scoring_rows),
+        attendance_counted=sum(1 for row in scoring_rows
+                               if row.attendance is not None),
+        goals_per_match_basis_points=basis_points_of(
+            total_goals, len(scoring_rows)),
+        unverified_fixture_ids=unverified,
+        blockers=tuple(f"result_unverified:{fixture_id}"
+                       for fixture_id in unverified))
+
+
+def matchday_scoring(repo: Repository, *, on: str,
+                     division_id: int | None = None) -> dict[str, object]:
+    """Scoring board for results recorded on fixtures played ``on``.
+
+    Void results leave the board; disputed results count but read as
+    unverified, matching the pure assessor's blocker rule.
+    """
+    scoring_day = parse_date(on, field="on")  # explicit scoring date
+    if division_id is not None:  # scoring scoped to one division
+        repo.get("division", division_id)  # refuse unknown scoring division
+    result_rows = repo.store.query(
+        "SELECT r.fixture_id, r.home_score, r.away_score, r.attendance,"
+        " r.status AS result_status FROM results r"
+        " JOIN fixtures f ON f.id = r.fixture_id"  # fixture date scope
+        " WHERE f.scheduled_on = ? AND r.status != 'void'"
+        " AND (? IS NULL OR f.division_id = ?) ORDER BY f.kickoff_at, f.id",
+        (scoring_day.isoformat(), division_id, division_id))
+    scoring = assess_matchday_scoring(results=[
+        MatchdayResultFacts(
+            scoring_fixture_id=int(row["fixture_id"]),
+            home_score=int(row["home_score"]),
+            away_score=int(row["away_score"]),
+            attendance=(int(row["attendance"])
+                        if row["attendance"] is not None else None),
+            result_verified=str(row["result_status"]) == "verified")
+        for row in result_rows])
+    scoring_board: dict[str, object] = {
+        "on": scoring_day.isoformat(), "division_id": division_id,
+        "matches_recorded": scoring.matches_recorded,
+        "home_wins": scoring.home_wins, "draws": scoring.draws,
+        "away_wins": scoring.away_wins, "home_goals": scoring.home_goals,
+        "away_goals": scoring.away_goals,
+        "clean_sheets": scoring.clean_sheets,
+        "biggest_margin": scoring.biggest_margin,
+        "total_attendance": scoring.total_attendance,
+        "attendance_counted": scoring.attendance_counted,
+        "average_attendance": (scoring.total_attendance
+                               // scoring.attendance_counted
+                               if scoring.attendance_counted else None),
+        "goals_per_match_basis_points": scoring.goals_per_match_basis_points,
+        "unverified_fixture_ids": list(scoring.unverified_fixture_ids),
+        "blockers": list(scoring.blockers),  # unverified result blockers
+    }
+    return scoring_board
