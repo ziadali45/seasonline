@@ -30,7 +30,7 @@ def test_write_off_generic_verbs_exist_once() -> None:
                          "write-off-request show",
                          "write-off-request transition",
                          "write-off-request update"]
-    assert len(names) == len(set(names)) == 375
+    assert len(names) == len(set(names)) == 376
 
 
 def test_migration_eight_creates_write_off_table(tmp_path: Path) -> None:
