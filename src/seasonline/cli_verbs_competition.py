@@ -229,6 +229,7 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
     D("fees ageing", "Arrears ageing buckets with escalation stages",
          args=(*AS_OF, A("team_id", "int"), A("season_id", "int"))),
     D("fees escalation", "Escalation stage per open balance", args=AS_OF),
+    D("fees collection", "Season collection curve by ageing bucket", args=SEASON_AS_OF),
     S("invoice write-off-request", "Open a write-off request on an invoice",
          args=WRITE_OFF_REQUEST),
     S("write-off decide", "Approve and apply, or reject, a write-off request",
