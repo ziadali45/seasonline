@@ -81,3 +81,68 @@ def test_season_collection_domain_board(repo, setup) -> None:
     assert ageing["overdue_1_30"]["invoice_count"] == 1
     assert ageing["overdue_1_30"]["balance_cents"] == 9000
     assert invoice["id"] is not None
+
+
+def test_payer_concentration_exact_ranking() -> None:
+    from seasonline.fees_reporting import PartyBalance, assess_payer_concentration
+
+    concentration = assess_payer_concentration(top_n=2, parties=(
+        PartyBalance("team:2", "Beta", 40000, 30000),
+        PartyBalance("team:1", "Alpha", 90000, 60000),
+        PartyBalance("player:9", "Alex", 10000, 10000),
+        PartyBalance("team:3", "Gamma", 5000, 0)))
+    assert [(line.party_key, line.share_basis_points,
+             line.cumulative_basis_points)
+            for line in concentration.concentration_lines] == [
+                ("team:1", 6000, 6000), ("team:2", 3000, 9000),
+                ("player:9", 1000, 10000)]
+    assert concentration.payer_count == 3
+    assert concentration.total_balance_cents == 100000
+    assert concentration.top_share_basis_points == 9000
+    assert concentration.herfindahl_basis_points == 4600
+    assert concentration.blockers == ("payer_concentration_high",)
+
+
+def test_payer_concentration_refusals_and_property() -> None:
+    from seasonline.fees_reporting import PartyBalance, assess_payer_concentration
+
+    concentration_cases = (
+        ("concentration_top_n", lambda: assess_payer_concentration(
+            parties=(), top_n=0)),
+        ("concentration_threshold", lambda: assess_payer_concentration(
+            parties=(), concentration_threshold_basis_points=10001)),
+        ("concentration_billed", lambda: assess_payer_concentration(
+            parties=(PartyBalance("team:1", "Alpha", -1, 0),))),
+        ("concentration_balance", lambda: assess_payer_concentration(
+            parties=(PartyBalance("team:1", "Alpha", 100, -1),))),
+    )
+    assert_refusals(concentration_cases, InputError)
+    concentration_rng = random.Random(20270101)
+    for _concentration_trial in range(150):
+        rows = tuple(PartyBalance(
+            f"team:{index + 1}", f"Team {index + 1}",
+            balance := concentration_rng.randint(0, 50000), balance)
+            for index in range(concentration_rng.randint(0, 10)))
+        judged = assess_payer_concentration(parties=rows, top_n=3)
+        shares = [line.share_basis_points
+                   for line in judged.concentration_lines]
+        assert shares == sorted(shares, reverse=True)
+        assert judged.top_share_basis_points == sum(shares[:3])
+        assert 0 <= judged.herfindahl_basis_points <= 10000
+
+
+def test_season_payer_concentration_domain(repo, setup) -> None:
+    from seasonline.fees_reporting import season_payer_concentration
+    from tests.factories import issued_invoice
+
+    issued_invoice(repo, setup, 12000, "2026-09-01")
+    board = season_payer_concentration(
+        repo, int(setup["season"]["id"]), as_of="2026-09-20")
+    assert board["payer_count"] == 1
+    assert board["total_balance_cents"] == 12000
+    assert board["top_share_basis_points"] == 10000
+    assert board["parties"][0]["party"] == "Alpha"
+    early_board = season_payer_concentration(
+        repo, int(setup["season"]["id"]), as_of="2026-07-01")
+    assert early_board["payer_count"] == 0
+    assert early_board["blockers"] == []
