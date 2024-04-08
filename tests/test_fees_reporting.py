@@ -146,3 +146,64 @@ def test_season_payer_concentration_domain(repo, setup) -> None:
         repo, int(setup["season"]["id"]), as_of="2026-07-01")
     assert early_board["payer_count"] == 0
     assert early_board["blockers"] == []
+
+
+def test_due_horizon_exact_buckets() -> None:
+    from seasonline.fees_reporting import assess_due_horizon
+
+    horizon = assess_due_horizon(as_of=AS_OF, horizon_days=28, invoices=(
+        _invoice(1, date(2026, 11, 20), 10000),
+        _invoice(2, date(2026, 12, 1), 20000),
+        _invoice(3, date(2026, 12, 10), 30000, paid=10000),
+        _invoice(4, date(2026, 12, 29), 40000),
+        _invoice(5, date(2027, 2, 1), 50000),
+        _invoice(6, date(2026, 12, 5), 60000, paid=60000)))
+    assert [(bucket.horizon_bucket, bucket.horizon_balance_cents)
+            for bucket in horizon.horizon_buckets] == [
+                ("overdue", 10000), ("week_1", 20000), ("week_2", 20000),
+                ("week_3", 0), ("week_4", 40000),
+                ("beyond_horizon", 50000)]
+    assert horizon.due_within_horizon_cents == 80000
+    assert horizon.overdue_balance_cents == 10000
+    assert horizon.largest_due_cents == 50000
+    assert horizon.next_due_on == date(2026, 12, 1)
+    assert horizon.blockers == ("due_horizon_overdue",)
+
+
+def test_due_horizon_refusals_and_property() -> None:
+    from seasonline.fees_reporting import assess_due_horizon
+
+    horizon_cases = (
+        ("horizon_days", lambda: assess_due_horizon(
+            as_of=AS_OF, invoices=(), horizon_days=0)),
+    )
+    assert_refusals(horizon_cases, InputError)
+    horizon_rng = random.Random(20270102)
+    for _horizon_trial in range(150):
+        rows = tuple(_invoice(  # horizon property rows
+            index + 1, AS_OF + timedelta(days=horizon_rng.randint(-60, 90)),
+            horizon_rng.randint(0, 50000))
+            for index in range(horizon_rng.randint(0, 12)))
+        judged = assess_due_horizon(as_of=AS_OF, invoices=rows)
+        open_balance = sum(row.balance_cents for row in rows)
+        assert sum(bucket.horizon_balance_cents
+                   for bucket in judged.horizon_buckets) == open_balance
+        assert judged.due_within_horizon_cents <= open_balance
+        assert (judged.overdue_balance_cents > 0) == bool(judged.blockers)
+
+
+def test_season_due_horizon_domain(repo, setup) -> None:
+    from seasonline.fees_reporting import season_due_horizon
+    from tests.factories import issued_invoice
+
+    issued_invoice(repo, setup, 12000, "2026-09-01")  # due-horizon invoice
+    board = season_due_horizon(repo, int(setup["season"]["id"]),
+                               as_of="2026-08-20")  # before the due date
+    assert board["due_within_horizon_cents"] == 12000
+    assert board["overdue_balance_cents"] == 0
+    assert board["next_due_on"] == "2026-09-01"
+    assert board["blockers"] == []  # nothing overdue yet
+    late_board = season_due_horizon(repo, int(setup["season"]["id"]),
+                                    as_of="2026-09-20")  # after the due date
+    assert late_board["overdue_balance_cents"] == 12000
+    assert late_board["blockers"] == ["due_horizon_overdue"]
