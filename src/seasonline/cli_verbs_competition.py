@@ -232,6 +232,8 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
     D("fees collection", "Season collection curve by ageing bucket", args=SEASON_AS_OF),
     D("fees concentration", "Payer concentration of season balance",
          args=(*SEASON_AS_OF, A("top_n", "int", default=3))),
+    D("fees due-horizon", "Weekly due horizon for season balances",
+         args=(*SEASON_AS_OF, A("horizon_days", "int", default=28))),
     S("invoice write-off-request", "Open a write-off request on an invoice",
          args=WRITE_OFF_REQUEST),
     S("write-off decide", "Approve and apply, or reject, a write-off request",
