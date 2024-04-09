@@ -71,3 +71,61 @@ def test_season_expiry_horizon_domain(repo, setup) -> None:
                                        as_of="2026-11-01")
     assert late_board["expired_count"] == 1
     assert len(late_board["blockers"]) == 1
+
+
+def test_division_census_exact_bands() -> None:
+    from seasonline.eligibility_reporting import assess_division_census
+
+    census = assess_division_census(
+        ages=(14, 16, 17, 19, 22, 22, 30), min_age=16, max_age=24)
+    assert [(line.age_band, line.player_count, line.share_basis_points)
+            for line in census.census_lines] == [
+                ("under_16", 1, 1428), ("age_16_17", 2, 2857),
+                ("age_18_20", 1, 1428), ("age_21_24", 2, 2857),
+                ("age_25_plus", 1, 1428)]
+    assert census.player_total == 7
+    assert (census.youngest_age, census.oldest_age) == (14, 30)
+    assert census.outside_band_count == 2
+    assert census.blockers == ("census_outside_age_band",)
+
+
+def test_division_census_refusals_and_property() -> None:
+    from seasonline.eligibility_reporting import assess_division_census
+
+    census_cases = (
+        ("census_min_age", lambda: assess_division_census(
+            ages=(), min_age=-1)),
+        ("census_max_age", lambda: assess_division_census(
+            ages=(), max_age=-1)),
+        ("census_age_band", lambda: assess_division_census(
+            ages=(), min_age=20, max_age=18)),
+        ("census_age", lambda: assess_division_census(ages=(-3,))),
+    )
+    assert_refusals(census_cases, InputError)
+    census_rng = random.Random(20270104)
+    for _census_trial in range(150):
+        ages = tuple(census_rng.randint(10, 40)
+                     for _ in range(census_rng.randint(0, 30)))
+        judged = assess_division_census(ages=ages, min_age=16, max_age=24)
+        assert sum(line.player_count for line in judged.census_lines) == len(ages)
+        assert judged.outside_band_count == sum(
+            1 for age in ages if age < 16 or age > 24)
+        assert sum(line.share_basis_points
+                   for line in judged.census_lines) <= 10000
+
+
+def test_division_census_domain(repo, setup) -> None:
+    from seasonline.eligibility_reporting import division_census
+    from tests.factories import make_registered_player
+
+    make_registered_player(repo, "Alex Star", setup["teams"][0])
+    make_registered_player(repo, "Beth Ray", setup["teams"][1],
+                           date_of_birth="2010-06-15")
+    board = division_census(repo, int(setup["division"]["id"]),
+                            as_of="2026-10-01")  # census reading date
+    assert board["division"] == setup["division"]["name"]  # census board
+    assert board["player_total"] == 2
+    assert (board["youngest_age"], board["oldest_age"]) == (16, 22)
+    bands = {row["band"]: row["player_count"] for row in board["bands"]}
+    assert bands["age_16_17"] == 1 and bands["age_21_24"] == 1
+    assert board["blockers"] == []  # ages inside the band
