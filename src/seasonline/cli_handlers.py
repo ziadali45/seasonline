@@ -268,6 +268,7 @@ _BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("fees_concentration", fees_reporting.season_payer_concentration),
     ("fees_due_horizon", fees_reporting.season_due_horizon),
     ("season_expiry_horizon", eligibility_reporting.season_expiry_horizon),
+    ("division_census", eligibility_reporting.division_census),
     ("fixture_schedule", domain_scheduling.schedule_fixture),
     ("division_round_robin", domain_calendar.generate_round_robin),
     ("fixture_postpone", domain_scheduling.postpone_fixture),
