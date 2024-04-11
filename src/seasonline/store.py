@@ -37,7 +37,8 @@ _SQL_TYPES = {
     "int": "INTEGER",
     "cents": "INTEGER",
     "bool": "INTEGER",
-    "ref": "INTEGER",}
+    "ref": "INTEGER",
+}
 
 def _added_table(table: str, columns: str) -> str:
     """CREATE TABLE for a post-genesis entity: shared audit columns once."""

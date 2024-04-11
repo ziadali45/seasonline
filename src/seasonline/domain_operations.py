@@ -174,32 +174,39 @@ def offer_waitlist_place(
 def respond_waitlist_offer(
     repo: Repository, entry_id: int, *, accept: bool, on: str, actor: str, at: str,
     short_name: str = "", ) -> dict[str, object]:
+    """Accept or decline a waitlist offer in one transaction.
+
+    An expired offer is marked expired inside the transaction and
+    the refusal is raised only after that write commits -- raising
+    inside would roll the expiry back with the refusal.
+    """
     responded_day = parse_date(on, field="on").isoformat()
     expired = False
+    result: dict[str, object] = {}
     with repo.store.transaction():
         responded_entry = repo.get("waitlist-entry", entry_id)
         require_status(responded_entry, ("offered",), "waitlist_not_offered", "entry")
         offer_expiry = responded_entry["offer_expires_on"]
         if offer_expiry and responded_day > str(offer_expiry):
-            # Mark expired and commit that fact; raising inside the
-            # transaction would roll the expiry back with the refusal.
             repo.domain_transition("waitlist-entry", entry_id, "expired", actor, at)
             expired = True
+        elif not accept:
+            updated = repo.domain_transition(
+                "waitlist-entry", entry_id, "declined", actor, at)
+            result = {"entry": updated, "team": None}
+        elif accept:
+            team = repo.create(
+                "team",
+                {"division_id": int(responded_entry["division_id"]),
+                 "name": responded_entry["team_name"],
+                 "short_name": short_name
+                 or str(responded_entry["team_name"])[:3].upper(),
+                 "contact_name": responded_entry["contact_name"],
+                 "contact_email": responded_entry["contact_email"]},
+                actor=actor, at=at, status="forming")
+            updated = repo.domain_transition(
+                "waitlist-entry", entry_id, "accepted", actor, at)
+            result = {"entry": updated, "team": team}
     if expired:
         raise RefusalError("offer_expired", "the waitlist offer has expired")
-    with repo.store.transaction():
-        responded_entry = repo.get("waitlist-entry", entry_id)
-        if not accept:
-            updated = repo.domain_transition("waitlist-entry", entry_id, "declined", actor, at)
-            return {"entry": updated, "team": None}
-        team = repo.create(
-            "team",
-            { "division_id": int(responded_entry["division_id"]),
-                "name": responded_entry["team_name"],
-                "short_name": short_name or str(responded_entry["team_name"])[:3].upper(),
-                "contact_name": responded_entry["contact_name"],
-                "contact_email": responded_entry["contact_email"],},
-            actor=actor, at=at, status="forming",
-        )
-        updated = repo.domain_transition("waitlist-entry", entry_id, "accepted", actor, at)
-        return {"entry": updated, "team": team}
+    return result

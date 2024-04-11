@@ -169,7 +169,7 @@ def _generate_fees(
     than double-charging them; the whole run is one transaction.
     """
     parse_date(issued_on, field="issued_on")
-    column, party_sql = _PARTIES[applies_to]
+    column, party_sql = _PARTIES[applies_to]  # closed table, never caller text
     generated_schedule = repo.get("fee-schedule", fee_schedule_id)
     require_status(generated_schedule, ("active",), "schedule_not_active",
                    "fee generated_schedule")
