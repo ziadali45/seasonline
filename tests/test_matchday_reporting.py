@@ -149,3 +149,54 @@ def test_matchday_scoring_domain_board(repo, setup) -> None:
     empty_scoring = matchday_scoring(repo, on="2026-09-06")
     assert empty_scoring["matches_recorded"] == 0
     assert empty_scoring["average_attendance"] is None
+
+
+def test_team_workload_exact_congestion() -> None:
+    from seasonline.matchday_reporting import assess_team_workload
+
+    workload = assess_team_workload(
+        as_of="2026-09-01", window_days=14, min_rest_days=3,
+        fixture_dates=("2026-09-20", "2026-09-05", "2026-09-07",
+                       "2026-09-12"))
+    assert workload.fixtures_in_window == 3
+    assert workload.shortest_rest_days == 2
+    assert workload.congested_pairs == 1
+    assert workload.next_fixture_on == "2026-09-05"
+    assert workload.blockers == ("team_fixture_congestion",)
+    calm = assess_team_workload(as_of="2026-09-01", fixture_dates=())
+    assert calm.fixtures_in_window == 0 and calm.next_fixture_on is None
+    assert calm.ok
+
+
+def test_team_workload_refusals_and_property() -> None:
+    from seasonline.matchday_reporting import assess_team_workload
+
+    workload_cases = (
+        ("workload_window", lambda: assess_team_workload(
+            as_of="2026-09-01", fixture_dates=(), window_days=0)),
+        ("workload_rest", lambda: assess_team_workload(
+            as_of="2026-09-01", fixture_dates=(), min_rest_days=-1)),
+    )
+    assert_refusals(workload_cases, InputError)
+    workload_rng = random.Random(20270105)
+    for _workload_trial in range(120):
+        dates = tuple(
+            f"2026-09-{workload_rng.randint(1, 28):02d}"
+            for _ in range(workload_rng.randint(0, 8)))
+        judged = assess_team_workload(as_of="2026-09-01", fixture_dates=dates)
+        assert judged.fixtures_in_window <= len(dates)
+        assert (judged.congested_pairs > 0) == bool(judged.blockers)
+
+
+def test_team_workload_domain_board(repo, setup) -> None:
+    from seasonline.matchday_reporting import team_workload
+    from tests.factories import make_fixture
+
+    make_fixture(repo, setup)  # first workload fixture
+    make_fixture(repo, setup, round_number=2, scheduled_on="2026-09-08")
+    board = team_workload(repo, int(setup["teams"][0]["id"]),
+                          as_of="2026-09-01")  # workload reading date
+    assert board["team"] == "Alpha"
+    assert board["fixtures_in_window"] == 2
+    assert board["shortest_rest_days"] == 3
+    assert board["next_fixture_on"] == "2026-09-05"

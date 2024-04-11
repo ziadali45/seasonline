@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass as _matchday_dataclass
+from datetime import timedelta
+from itertools import pairwise
 from typing import NamedTuple
 
 from seasonline.errors import require_input
@@ -289,3 +291,71 @@ def matchday_scoring(repo: Repository, *, on: str,
         "blockers": list(scoring.blockers),  # unverified result blockers
     }
     return scoring_board
+
+
+@_matchday_dataclass(slots=True, frozen=True, eq=False)
+class TeamWorkload(BlockerVerdict):
+    """Fixture congestion for one team around the reading date."""
+
+    fixtures_in_window: int  # fixtures inside the workload window
+    shortest_rest_days: int | None  # shortest gap between fixtures
+    congested_pairs: int  # fixture pairs inside the rest minimum
+    next_fixture_on: str | None  # next fixture date at or after as_of
+
+
+def assess_team_workload(*, as_of: str, fixture_dates: Iterable[str],
+                         window_days: int = 14,
+                         min_rest_days: int = 3) -> TeamWorkload:
+    """Judge a team's fixture congestion from ``as_of``.
+
+    Fixtures inside ``window_days`` count toward workload; any pair
+    of consecutive fixtures closer than ``min_rest_days`` is a
+    congestion blocker, because rest rules will bite somewhere.
+    """
+    require_input(window_days >= 1, "workload_window",
+                  "workload window must be at least one day")
+    require_input(min_rest_days >= 0, "workload_rest",
+                  "minimum rest days must not be negative")
+    reading_day = parse_date(as_of, field="as_of")
+    ordered_dates = sorted(parse_date(value, field="scheduled_on")
+                           for value in fixture_dates)
+    in_window = [day for day in ordered_dates
+                 if reading_day <= day
+                 < reading_day + timedelta(days=window_days)]
+    gaps = [(later - earlier).days
+            for earlier, later in pairwise(ordered_dates)]
+    congested = sum(1 for gap in gaps if gap < min_rest_days)
+    future_dates = [day for day in ordered_dates if day >= reading_day]
+    return TeamWorkload(
+        fixtures_in_window=len(in_window),
+        shortest_rest_days=min(gaps) if gaps else None,
+        congested_pairs=congested,
+        next_fixture_on=(future_dates[0].isoformat()
+                         if future_dates else None),
+        blockers=(("team_fixture_congestion",) if congested else ()))
+
+
+def team_workload(repo: Repository, team_id: int, *, as_of: str,
+                  window_days: int = 14) -> dict[str, object]:
+    """Workload board for one team at ``as_of`` from stored fixtures."""
+    workload_team = repo.get("team", team_id)
+    division_row = repo.get("division", int(workload_team["division_id"]))
+    fixture_date_rows = repo.store.query(
+        "SELECT scheduled_on FROM fixtures"
+        " WHERE (home_team_id = ? OR away_team_id = ?)"
+        " AND status IN ('scheduled','confirmed','postponed')"
+        " ORDER BY scheduled_on, id", (team_id, team_id))
+    workload_assessment = assess_team_workload(
+        as_of=as_of, window_days=window_days,
+        min_rest_days=int(division_row["rest_days"] or 0),
+        fixture_dates=[str(row["scheduled_on"]) for row in fixture_date_rows])
+    workload_board: dict[str, object] = {
+        "team_id": team_id, "team": workload_team["name"], "as_of": as_of,
+        "window_days": window_days,  # workload window read
+        "fixtures_in_window": workload_assessment.fixtures_in_window,
+        "shortest_rest_days": workload_assessment.shortest_rest_days,
+        "congested_pairs": workload_assessment.congested_pairs,
+        "next_fixture_on": workload_assessment.next_fixture_on,
+        "blockers": list(workload_assessment.blockers),  # congestion blocker
+    }
+    return workload_board
