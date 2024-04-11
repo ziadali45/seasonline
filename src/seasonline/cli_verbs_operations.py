@@ -161,6 +161,8 @@ OPERATIONS_VERBS: tuple[Verb, ...] = (
     D("season expiry-horizon", "Eligibility expiry horizon for a season",
          args=(*SEASON_AS_OF, A("warn_days", "int", default=30))),
     D("division census", "Age census of approved division players", args=DIVISION_AS_OF),
+    D("team workload", "Fixture congestion board for one team",
+         args=(*TEAM_AS_OF, A("window_days", "int", default=14))),
     D("player suspension-scope", "Suspension scope and matches served detail", args=PLAYER_ON),
     D("case sanction-preview", "Tariff repeat escalation and plea preview",
          args=(*CASE_ONLY, A("plea_stage", default="after_evidence"))),
