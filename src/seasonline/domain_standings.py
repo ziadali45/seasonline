@@ -44,7 +44,7 @@ class TeamLine:
         return self.score_for - self.score_against
 
     def as_row(self, position: int, zone: str) -> dict[str, object]:
-        return { "position": position,
+        return {"position": position,
             "team_id": self.team_id,
             "team": self.name,
             "played": self.played,

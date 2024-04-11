@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from seasonline import trail_report
-from seasonline.errors import refuse_input_if
+from seasonline.errors import InputError, refuse_input_if
 from seasonline.money import basis_points_of
 from seasonline.repository import Repository
 from seasonline.sql_shapes import AUDIT_SELECT
@@ -142,10 +142,21 @@ def audit_entity(repo: Repository, *, entity: str,
             "actors": sorted({str(row["actor"]) for row in history_rows})}
 
 
-def _activity_counts(repo: Repository, actor_name: str, column: str) -> dict[str, int]:
-    """Counts grouped by one allowlisted audit column for one actor."""
+_ACTIVITY_GROUPINGS = {"entity": "entity", "action": "action",
+                       "day": "substr(at, 1, 10)"}
+
+
+def _activity_counts(repo: Repository, actor_name: str, grouping: str) -> dict[str, int]:
+    """Counts grouped by one allowlisted audit grouping for one actor.
+
+    The grouping key is looked up in a closed table; a caller cannot
+    smuggle SQL text through it, only choose a declared grouping.
+    """
+    expression = _ACTIVITY_GROUPINGS.get(grouping)
+    if expression is None:
+        raise InputError("audit_grouping", f"unknown audit grouping {grouping!r}")
     grouped = repo.store.query(
-        f"SELECT {column} AS label, COUNT(*) AS n FROM audit_log"
+        f"SELECT {expression} AS label, COUNT(*) AS n FROM audit_log"
         " WHERE actor = ? GROUP BY label ORDER BY n DESC, label",
         (actor_name,))
     return {str(entry["label"]): int(entry["n"]) for entry in grouped}
@@ -179,7 +190,7 @@ def actor_activity(repo: Repository, actor_name: str) -> dict[str, Any]:
             "by_action": _activity_counts(repo, actor_name, "action"),
             "by_entity": by_entity,
             "entities_touched": len(by_entity),
-            "by_day": _activity_counts(repo, actor_name, "substr(at, 1, 10)")}
+            "by_day": _activity_counts(repo, actor_name, "day")}
 
 
 def chain_head(repo: Repository, *, tail: int = 100) -> dict[str, Any]:
