@@ -61,4 +61,4 @@ def assess_write_off(*, invoice_status: str, balance_cents: int,
         amount_cents=amount_cents, balance_cents=balance_cents,
         remaining_cents=balance_cents - amount_cents,
         full=amount_cents == balance_cents and balance_cents > 0,
-        writeoff_blockers=tuple(writeoff_blockers))
+        blockers=tuple(writeoff_blockers))

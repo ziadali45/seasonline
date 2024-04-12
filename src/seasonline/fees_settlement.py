@@ -75,7 +75,7 @@ def plan_settlement(items: Sequence[ArrearsItem], *, count: int,
         (first < settlement_day,
          f"first_due_before_as_of:{first_due}<{settlement_day.isoformat()}"),))
     if settlement_blockers:
-        return SettlementVerdict(total, (), (), settlement_blockers=tuple(settlement_blockers))
+        return SettlementVerdict(total, (), (), blockers=tuple(settlement_blockers))
     instalments = instalment_plan(total, count, first, cadence=cadence)
     ordered = allocation_waterfall(total, _components(items)).allocations
     slices: list[SettlementSlice] = []
