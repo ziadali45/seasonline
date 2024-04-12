@@ -126,7 +126,7 @@ def fixture_readiness( repo: Repository, fixture_id: int, *, as_of: str) -> dict
             "completed_checks": list(report.completed),
             "scored_blockers": [
                 {"name": name, "severity": severity, "weight": weight}
-                for name, severity, weight in report.readiness_blockers],
+                for name, severity, weight in report.blockers],
             "minutes_to_kickoff": report.minutes_to_kickoff,
             "assessment_note": "hard readiness_blockers gate confirmation; the "
                                "score also weighs clearances, kit and "
