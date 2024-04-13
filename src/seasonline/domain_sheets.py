@@ -209,9 +209,10 @@ def lock_team_sheet(repo: Repository, sheet_id: int, *, actor: str,at: str) -> R
                            team_id=int(sheet["team_id"]))
     if not verdict["ok"]:
         blockers = verdict["blockers"]
+        blocker_rows = blockers if isinstance(blockers, list) else []
         detail = "; ".join(
             f"{entry['player_id']}:{entry['code']}"
-            for entry in blockers if isinstance(entry, dict))
+            for entry in blocker_rows if isinstance(entry, dict))
         raise RefusalError("sheet_lineup_ineligible", detail)
     return repo.transition_from("team-sheet", sheet_id, ("submitted",),
                                 "sheet_not_lockable", "locked", actor, at)

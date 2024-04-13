@@ -386,7 +386,7 @@ def season_milestones(repo: Repository, season_id: int, *, as_of: str,
                     " ON d.id = f.division_id WHERE d.season_id = ?")
     bracket_join = (" FROM playoff_brackets b JOIN divisions d"
                     " ON d.id = b.division_id WHERE d.season_id = ?")
-    counts_row: dict[str, object] = {
+    counts_row: dict[str, int] = {
         "approved_registrations": season_scalar(
             "SELECT COUNT(*) FROM registrations r JOIN teams t"
             " ON t.id = r.team_id JOIN divisions d ON d.id = t.division_id"
@@ -414,8 +414,8 @@ def season_milestones(repo: Repository, season_id: int, *, as_of: str,
         "SELECT MIN(f.scheduled_on) AS first_on,"
         " MAX(f.scheduled_on) AS last_on" + fixture_join
         + " AND f.status != 'cancelled'", (season_id,)) or {}
-    counts_row["first_fixture_on"] = fixture_dates.get("first_on")
-    counts_row["last_fixture_on"] = fixture_dates.get("last_on")
+    first_fixture_on = fixture_dates.get("first_on")
+    last_fixture_on = fixture_dates.get("last_on")
 
     def milestone_date(value: object) -> date | None:
         return parse_date(str(value), field="milestone_on") if value else None
@@ -424,23 +424,23 @@ def season_milestones(repo: Repository, season_id: int, *, as_of: str,
         as_of=milestone_day, warn_days=warn_days, milestones=(
             SeasonMilestone("registration_close",
                 milestone_date(milestone_season["registration_closes_on"]),
-                int(counts_row.get("approved_registrations") or 0),
+                counts_row["approved_registrations"],
                 max(int(counts_row.get("active_teams") or 0),
-                    int(counts_row.get("approved_registrations") or 0))),
+                    counts_row["approved_registrations"])),
             SeasonMilestone("fixtures_complete",
-                milestone_date(counts_row.get("last_fixture_on")),
-                int(counts_row.get("completed_fixtures") or 0),
-                int(counts_row.get("total_fixtures") or 0)),
+                milestone_date(last_fixture_on),
+                counts_row["completed_fixtures"],
+                counts_row["total_fixtures"]),
             SeasonMilestone("playoffs_seeded", milestone_date(milestone_season["ends_on"]),
-                int(counts_row.get("seeded_brackets") or 0),
-                int(counts_row.get("total_brackets") or 0)),
+                counts_row["seeded_brackets"],
+                counts_row["total_brackets"]),
             SeasonMilestone("honours_held", milestone_date(milestone_season["ends_on"]),
-                int(counts_row.get("held_ceremonies") or 0),
-                int(counts_row.get("total_ceremonies") or 0))))
+                counts_row["held_ceremonies"],
+                counts_row["total_ceremonies"])))
     milestone_board: dict[str, object] = {
         "season_id": season_id, "season": milestone_season["name"],
         "as_of": milestone_day.isoformat(), "warn_days": warn_days,
-        "first_fixture_on": counts_row.get("first_fixture_on"),
+        "first_fixture_on": first_fixture_on,
         "overdue": list(milestone_assessment.overdue_names),
         "due_soon": list(milestone_assessment.due_soon_names),
         "done": list(milestone_assessment.done_names),

@@ -136,7 +136,7 @@ def fixture_readiness( repo: Repository, fixture_id: int, *, as_of: str) -> dict
         for row in repo.store.query(
             "SELECT team_id, status, starters, substitutes, formation"
             " FROM team_sheets WHERE fixture_id = ?", (fixture_id,))}
-    team_sheets = []
+    team_sheets: list[dict[str, object]] = []
     for team_id in playing_ids:
         sheet = sheets.get(team_id)
         if sheet is None:

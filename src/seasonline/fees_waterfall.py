@@ -17,6 +17,7 @@ from seasonline.fees_allocation import (
 )
 from seasonline.repository import Repository
 from seasonline.sql_shapes import LATE_FEE_TOTAL, open_invoice_clause
+from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
 
@@ -32,7 +33,7 @@ def party_column(team_id: int | None, player_id: int | None,
 
 def resolve_party(repo: Repository, team_id: int | None,
                   player_id: int | None,
-                  code: str) -> tuple[str, int, dict]:
+                  code: str) -> tuple[str, int, Row]:
     """(column, id, row) for exactly one named party, or refuse.
 
     Waterfall, settlement and refund all name a party the same way;
@@ -45,7 +46,7 @@ def resolve_party(repo: Repository, team_id: int | None,
 
 
 def open_party_invoices(repo: Repository, column: str, party_id: int, *,
-                        overdue_before: str | None = None) -> list[dict]:
+                        overdue_before: str | None = None) -> list[Row]:
     """Open positive-balance invoices for a party, oldest due first."""
     overdue = " AND i.due_on < ?" if overdue_before else ""
     params: tuple[object, ...] = ((party_id, overdue_before)

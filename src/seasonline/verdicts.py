@@ -11,6 +11,7 @@ and a readiness report cannot drift on either.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from seasonline.errors import RefusalError, SeasonlineError
 
@@ -25,7 +26,7 @@ class BlockerVerdict:
     stays theirs, beside the shared readings.
     """
 
-    blockers: tuple = ()
+    blockers: tuple[Any, ...] = ()
 
     @property
     def ok(self) -> bool:

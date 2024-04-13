@@ -18,6 +18,7 @@ from seasonline.discipline_appeals import appeal_refund
 from seasonline.errors import require_input, require_positive, require_status
 from seasonline.repository import Repository, atomic, json_ids
 from seasonline.sql_shapes import SUSPENSION_CASE_JOINS, json_in
+from seasonline.store import Row
 from seasonline.timeutil import parse_date
 from seasonline.verdicts import BlockerVerdict
 
@@ -163,7 +164,7 @@ def suspension_serving(
         " WHERE player_id = ? AND status = 'approved' ORDER BY team_id",
         (player_id,))
     team_ids = [int(row["team_id"]) for row in team_rows]
-    serving_fixtures: list[dict[str, object]] = []
+    serving_fixtures: list[Row] = []
     if team_ids:
         serving_fixtures = repo.store.query(
             "SELECT f.id AS fixture_id, f.division_id, f.scheduled_on, f.status"
