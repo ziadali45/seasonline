@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from seasonline import domain_season
 from seasonline.errors import InputError, RefusalError
-from seasonline.matchday_changes import confirmation_state
+from seasonline.matchday_changes import ConfirmationState, confirmation_state
 from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
@@ -29,7 +29,7 @@ def _set_fixture_score(repo: Repository, fixture_id: int, home_score: int,
                      at=at)
 
 
-def _state_for(result: Row, on: str, field: str = "as_of"):
+def _state_for(result: Row, on: str, field: str = "as_of") -> ConfirmationState:
     """Confirmation state for a stored result at an ISO date."""
     return confirmation_state(
         str(result["status"]),

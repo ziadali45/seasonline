@@ -11,14 +11,19 @@ the withdrawal refund shape, so held-money totals never double count.
 from __future__ import annotations
 
 from seasonline.domain_fees import sync_invoice_status
-from seasonline.fees_refund_waterfall import RefundSource, refund_waterfall
+from seasonline.fees_refund_waterfall import (
+    RefundSource,
+    RefundVerdict,
+    refund_waterfall,
+)
 from seasonline.fees_waterfall import resolve_party
 from seasonline.repository import Repository, atomic, json_ids
+from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
 
 def _held_money(repo: Repository, column: str, party_id: int,
-                ) -> tuple[list[dict], list[RefundSource]]:
+                ) -> tuple[list[Row], list[RefundSource]]:
     """Payments plus refund sources for one party, in two bound queries."""
     payments = repo.store.query(
         "SELECT id, received_on, amount_cents, allocated_cents,"
@@ -55,7 +60,8 @@ def _slice_rows(verdict: object) -> list[dict[str, object]]:
 
 
 def _refund_verdict(repo: Repository, amount_cents: int,
-                    team_id: int | None, player_id: int | None) -> tuple:
+                    team_id: int | None, player_id: int | None
+                    ) -> tuple[str, int, Row, list[Row], RefundVerdict]:
     """Resolved party, held payments and waterfall verdict for a refund.
 
     The write and its preview judge the same held money; sharing this

@@ -18,6 +18,7 @@ from seasonline.domain_scheduling import reschedule_fixture
 from seasonline.errors import RefusalError, require_input, require_positive
 from seasonline.repository import Repository, atomic, json_ids
 from seasonline.sql_shapes import json_in
+from seasonline.store import Row
 from seasonline.timeutil import parse_date
 from seasonline.verdicts import BlockerVerdict
 
@@ -137,7 +138,8 @@ def rank_rebook_candidates(
     """
     original_day = parse_date(postponed.scheduled_on, field="scheduled_on")
 
-    def candidate_key(candidate: RebookCandidate) -> tuple:
+    def candidate_key(candidate: RebookCandidate
+                      ) -> tuple[bool, int, int, str, str, int, int]:
         candidate_day = parse_date(candidate.scheduled_on,
                                    field="scheduled_on")
         return (bool(candidate.conflicts), len(candidate.conflicts),
@@ -152,7 +154,7 @@ def rank_rebook_candidates(
                          blockers=() if feasible else ("no_feasible_slot",))
 
 
-def _knockon_row(row: dict[str, object],
+def _knockon_row(row: Row,
                  official_ids: tuple[int, ...] = ()) -> KnockOnFixture:
     return KnockOnFixture(
         int(row["fixture_id"]), int(row["division_id"]),
