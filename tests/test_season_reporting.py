@@ -211,7 +211,7 @@ def test_division_forecast_domain_board(repo, setup) -> None:
 
 
 def test_season_milestones_exact_states() -> None:
-    from seasonline.season_reporting import SeasonMilestone, assess_season_milestones
+    from seasonline.season_milestones import SeasonMilestone, assess_season_milestones
 
     board = assess_season_milestones(
         as_of=date(2026, 9, 20), warn_days=14, milestones=(
@@ -235,7 +235,7 @@ def test_season_milestones_exact_states() -> None:
 
 
 def test_season_milestones_refusals_and_property() -> None:
-    from seasonline.season_reporting import SeasonMilestone, assess_season_milestones
+    from seasonline.season_milestones import SeasonMilestone, assess_season_milestones
 
     milestone_cases = (
         ("milestone_warn_days", lambda: assess_season_milestones(
@@ -265,7 +265,7 @@ def test_season_milestones_refusals_and_property() -> None:
 
 
 def test_season_milestones_domain_board(repo, setup) -> None:
-    from seasonline.season_reporting import season_milestones
+    from seasonline.season_milestones import season_milestones
     from tests.factories import make_fixture
 
     make_fixture(repo, setup)  # one fixture for the milestone board

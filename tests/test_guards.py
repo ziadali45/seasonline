@@ -198,8 +198,9 @@ def test_commands_index_matches_registry() -> None:
 
 def test_atomic_actions_registered_and_unique() -> None:
     """Every @atomic domain write registers one audit action name; the
-    remaining explicit transaction blocks are the deliberate waitlist
-    expiry commit, bundle import and the repository write primitives;
+    remaining explicit transaction blocks are the waitlist response
+    (expiry committed before its refusal), bundle import and the
+    repository write primitives;
     every domain sweep runs under @atomic instead."""
     import re
     from pathlib import Path
@@ -218,7 +219,7 @@ def test_atomic_actions_registered_and_unique() -> None:
     assert len(declared) == len(set(declared)) >= 40
     assert set(declared) <= set(ATOMIC_ACTIONS)
     assert explicit == {
-        "domain_operations.py": 2, "portability.py": 1, "repository.py": 1,
+        "domain_operations.py": 1, "portability.py": 1, "repository.py": 1,
     }
 
 
