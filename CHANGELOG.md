@@ -4,10 +4,18 @@ All notable changes to Seasonline are recorded here. Versions follow
 semantic versioning; the version in `pyproject.toml` and
 `seasonline.__version__` move together with release tags.
 
-## Unreleased
+## 0.4.0 — 2026-12-26
 
-Playoff completion and fees closeout (355 commands; 38 entities,
-23 reports, 20 checks).
+Playoff completion, fees closeout and computed reporting depth
+(381 commands; 38 entities, 23 reports, 20 checks).
+
+- Computed reporting boards at explicit as-of dates, derived from
+  stored rows rather than catalogue entries: `season pace`,
+  `division forecast`, `season milestones`, `matchday readiness`,
+  `matchday scoring`, `matchday workload`, `season collection-curve`,
+  `season payer-concentration`, `season due-horizon`,
+  `season expiry-horizon` and `division age-census`, each judged by
+  a pure assessor naming its blockers as stable codes.
 
 - Honours ceremonies: `bracket honours` stores the podium on an
   `honours-ceremony` row and allocates trophy awards for champion,
@@ -31,6 +39,10 @@ Playoff completion and fees closeout (355 commands; 38 entities,
 - Season-end reconciliation: `season fees` proves the billed, paid,
   credited and balance identity plus allocation and credit-note
   identities, and names pending write-offs and drift as blockers.
+- Hardening: audit activity grouping resolves through a closed
+  allowlist instead of caller-supplied SQL text, waitlist responses
+  commit in one transaction, verdict dataclasses share one
+  `blockers` field, and strict type checking is clean.
 
 ## 0.3.0 — 2026-12-26
 
