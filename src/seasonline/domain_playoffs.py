@@ -66,8 +66,7 @@ def advance_winner(repo: Repository, slot: Row, winner_team_id: int, *,
         _place_third_place_loser(repo, slot, winner_team_id, actor=actor, at=at)
     current_size = size_for_round(str(slot["round_name"]))
     if current_size == 2:
-        repo.domain_transition(
-            "playoff-bracket", bracket_id, "complete", actor, at)
+        repo.domain_transition("playoff-bracket", bracket_id, "complete", actor, at)
         return None, winner_team_id
     next_slot_number = (int(slot["slot_number"]) + 1) // 2
     target = repo.store.query_one(
@@ -84,16 +83,15 @@ def advance_winner(repo: Repository, slot: Row, winner_team_id: int, *,
     repo.update("bracket-slot", int(target["id"]),
                 {side: winner_team_id, seed_side: winner_seed},
                 actor=actor, at=at)  # seed travels with the advancing team
-    fresh = repo.get("bracket-slot", int(target["id"]))
-    if fresh["home_team_id"] and fresh["away_team_id"] \
-            and fresh["status"] == "empty":
-        fresh = repo.domain_transition("bracket-slot", int(target["id"]),
+    advanced_slot = repo.get("bracket-slot", int(target["id"]))
+    if advanced_slot["home_team_id"] and advanced_slot["away_team_id"] \
+            and advanced_slot["status"] == "empty":
+        advanced_slot = repo.domain_transition("bracket-slot", int(target["id"]),
                                        "seeded", actor, at)
     bracket = repo.get("playoff-bracket", bracket_id)
     if bracket["status"] == "seeded":
-        repo.domain_transition(
-            "playoff-bracket", bracket_id, "active", actor, at)
-    return fresh, None
+        repo.domain_transition("playoff-bracket", bracket_id, "active", actor, at)
+    return advanced_slot, None
 
 
 def _place_third_place_loser(repo: Repository, slot: Row,
@@ -117,9 +115,9 @@ def _place_third_place_loser(repo: Repository, slot: Row,
     target = consolation[0]
     repo.update("bracket-slot", int(target["id"]),
                 {f"{side}_team_id": loser_id, f"{side}_seed": loser_seed}, actor=actor, at=at)
-    fresh = repo.get("bracket-slot", int(target["id"]))
-    if fresh["home_team_id"] and fresh["away_team_id"] \
-            and fresh["status"] == "empty":
+    placed_slot = repo.get("bracket-slot", int(target["id"]))
+    if placed_slot["home_team_id"] and placed_slot["away_team_id"] \
+            and placed_slot["status"] == "empty":
         repo.domain_transition("bracket-slot", int(target["id"]), "seeded", actor, at)
 
 
@@ -165,18 +163,17 @@ def create_bracket(
 
 @atomic("seed_bracket")
 def seed_bracket(
-    repo: Repository, bracket_id: int, *, as_of: str, actor: str, at: str
-) -> list[Row]:
+    repo: Repository, bracket_id: int, *, as_of: str, actor: str, at: str) -> list[Row]:
     """Fill first-round slots from the live standings top ``seeds``.
 
     Bye slots are decided on the spot and their winners advanced, so
     the returned rows include them with status ``bye``.
     """
-    bracket, division = bracket_and_division(repo, bracket_id)
-    require_status(bracket, ("draft",), "bracket_not_draft", "bracket")
+    seeded_bracket, division = bracket_and_division(repo, bracket_id)
+    require_status(seeded_bracket, ("draft",), "bracket_not_draft", "bracket")
     require_phase(repo, int(division["season_id"]), life.PLAYING_PHASES)
-    table = standings(repo, int(bracket["division_id"]), as_of=as_of)
-    entrants = int(bracket["seeds"])
+    table = standings(repo, int(seeded_bracket["division_id"]), as_of=as_of)
+    entrants = int(seeded_bracket["seeds"])
     if len(table) < entrants:
         raise RefusalError("bracket_teams",
             f"division has {len(table)} teams, bracket needs {entrants}")

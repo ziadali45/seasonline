@@ -8,6 +8,7 @@ returning a plausible-looking zero row for a typo.
 
 from __future__ import annotations
 
+from seasonline.money import basis_points_of
 from seasonline.repository import Repository
 from seasonline.store import Row
 
@@ -20,11 +21,10 @@ def _aggregate(repo: Repository, sql: str, params: tuple[object, ...]) -> Row:
 def _basis_points(numerator: int, denominator: int) -> int:
     """Exact rate in basis points, floored; zero denominator is 0, and the
     caller also returns the raw counts so the rate is never read alone."""
-    return numerator * 10000 // denominator if denominator else 0
+    return basis_points_of(numerator, denominator)
 
 
-def team_season_summary(repo: Repository, team_id: int, *,
-                        season_id: int) -> dict[str, object]:
+def team_season_summary(repo: Repository, team_id: int, *,season_id: int) -> dict[str, object]:
     """Playing, discipline, squad and money picture for one team-season."""
     team = repo.get("team", team_id)
     _division_season = repo.get("season", season_id)

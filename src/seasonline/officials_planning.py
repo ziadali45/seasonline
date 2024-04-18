@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from seasonline.errors import InputError, refuse_input_if
+from seasonline.money import basis_points_of
 
 _ROLE_BASE_LEVEL = {"referee": 6, "assistant": 5, "fourth_official": 4}
 _ROLE_ORDER = ("referee", "assistant", "fourth_official")
@@ -89,13 +90,13 @@ def _eligibility_reason(candidate: OfficialCandidate, fixture: FixtureNeed) -> s
     Empty availability means unavailable; malformed facts raise instead.
     """
     needed_level = required_level_for_role(fixture.division_tier, fixture.role)
-    checks = (
+    eligibility_checks = (
         (fixture.home_team_id == fixture.away_team_id, "fixture_same_team", "teams must differ"),
         (fixture.duration_minutes <= 0, "invalid_fixture", "duration must be positive"),
         (candidate.official_id <= 0, "invalid_candidate", "official_id must be positive"),
         (not 1 <= candidate.level <= 10, "invalid_candidate", "level outside 1..10"),
         (candidate.travel_km < 0, "invalid_candidate", "travel_km must not be negative"))
-    for failed, code, message in checks:
+    for failed, code, message in eligibility_checks:
         refuse_input_if(failed, code, message)
     for window_start, window_end in candidate.availability:
         if window_start >= window_end:
@@ -163,7 +164,7 @@ def crew_completeness(division_tier: int, assigned_roles: tuple[str, ...]) -> Cr
     filled = sum(min(counts[role], needed) for role, needed in required)
     total_posts = sum(needed for _role, needed in required)
     return CrewStatus(division_tier, required, missing, surplus,
-                      not missing, filled * 10000 // total_posts)
+                      not missing, basis_points_of(filled, total_posts))
 
 
 def recommend_appointments(candidates: tuple[OfficialCandidate, ...], fixture: FixtureNeed,

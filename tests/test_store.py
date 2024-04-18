@@ -36,6 +36,12 @@ def test_database_file_is_0600(db_path: Path) -> None:
         store.close()
 
 
+def _audit_league(store: Store, action: str, detail: dict, at: str) -> None:
+    """One league audit row by the secretary, the chain-test shape."""
+    store.audit(actor="sec", action=action, entity="league", entity_id=1,
+                detail=detail, at=at)
+
+
 def _insert_league(store: Store, name: str, code: str) -> int:
     """One league row through raw SQL, the store-level fixture shape."""
     return store.execute(
@@ -60,10 +66,8 @@ def test_nested_transaction_joins_outer(store: Store) -> None:
 
 def test_audit_chain_verifies_and_detects_tamper(store: Store) -> None:
     with store.transaction():
-        store.audit(actor="sec", action="create", entity="league", entity_id=1,
-                    detail={"a": 1}, at="2026-08-01T09:00:00Z")
-        store.audit(actor="sec", action="update", entity="league", entity_id=1,
-                    detail={"b": 2}, at="2026-08-01T09:01:00Z")
+        _audit_league(store, "create", {"a": 1}, "2026-08-01T09:00:00Z")
+        _audit_league(store, "update", {"b": 2}, "2026-08-01T09:01:00Z")
     ok, rows, head = store.verify_audit_chain()
     assert ok and rows == 2 and len(head) == 64
     store.execute("UPDATE audit_log SET detail = '{\"a\": 999}' WHERE id = 1")
@@ -110,10 +114,8 @@ def test_union_rows_combines_checks(store: Store) -> None:
 
 def test_audit_chain_links_genesis(store: Store) -> None:
     with store.transaction():
-        store.audit(actor="sec", action="create", entity="league",
-                    entity_id=1, detail={"code": "CL"}, at="2026-08-01T09:00:00Z")
-        store.audit(actor="sec", action="update", entity="league",
-                    entity_id=1, detail={}, at="2026-08-01T10:00:00Z")
+        _audit_league(store, "create", {"code": "CL"}, "2026-08-01T09:00:00Z")
+        _audit_league(store, "update", {}, "2026-08-01T10:00:00Z")
     rows = store.query("SELECT * FROM audit_log ORDER BY id")
     assert rows[0]["prev_hash"] == "0" * 64
     assert rows[1]["prev_hash"] == rows[0]["hash"]
@@ -123,8 +125,7 @@ def test_audit_chain_links_genesis(store: Store) -> None:
 
 def test_transaction_rollback_discards_audit(store: Store) -> None:
     with pytest.raises(RuntimeError), store.transaction():
-        store.audit(actor="sec", action="create", entity="league",
-                    entity_id=1, detail={}, at="2026-08-01T09:00:00Z")
+        _audit_league(store, "create", {}, "2026-08-01T09:00:00Z")
         raise RuntimeError("abort")
     assert store.scalar_int("SELECT COUNT(*) FROM audit_log") == 0
     ok, count, _ = store.verify_audit_chain()

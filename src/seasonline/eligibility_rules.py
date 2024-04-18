@@ -8,6 +8,7 @@ error with a stable code rather than being clamped or quietly corrected.
 
 
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -90,6 +91,22 @@ def age_on(born: date, on: date) -> int:
     """Whole years old on ``on``; a 29 Feb birthday falls on 1 Mar off-leap."""
     require_input(born <= on, "born_after_reference", f"born {born} after {on}")
     return on.year - born.year - int((on.month, on.day) < (born.month, born.day))
+
+
+def age_band_codes(age: int, division: Mapping[str, object]) -> tuple[str, ...]:
+    """Blocker band_codes for ``age`` against an optional inclusive band.
+
+    Registration findings and the division audit judge the same band;
+    the band_codes (and their order) live here so the two readings cannot
+    drift on boundary ages, which are inside the band.
+    """
+    min_age, max_age = division.get("min_age"), division.get("max_age")
+    band_codes: list[str] = []
+    if isinstance(min_age, int) and age < min_age:
+        band_codes.append("age_below_minimum")
+    if isinstance(max_age, int) and age > max_age:
+        band_codes.append("age_above_maximum")
+    return tuple(band_codes)
 
 
 def check_age_band(born: date, band: AgeBand, season_start: date,
@@ -186,7 +203,7 @@ def clearance_coverage(clearances: tuple[Clearance, ...], season_start: date,
         (max(c.valid_from, season_start), min(c.valid_until, season_end))
         for c in clearances
         if c.valid_until >= season_start and c.valid_from <= season_end))
-    covered = sum((end - start).days + 1 for start, end in merged)
+    clearance_covered_days = sum((end - start).days + 1 for start, end in merged)
     gaps: list[tuple[date, date, int]] = []
     cursor = season_start
     for start, end in merged:
@@ -202,8 +219,8 @@ def clearance_coverage(clearances: tuple[Clearance, ...], season_start: date,
               "within_7_days" if horizon <= 7 else "within_30_days" if horizon <= 30
               else "within_90_days" if horizon <= 90 else "beyond_90_days")
     season_days = (season_end - season_start).days + 1
-    return CoverageReport(covered, season_days, tuple(gaps), next_expiry, bucket,
-                          covered == season_days)
+    return CoverageReport(clearance_covered_days, season_days, tuple(gaps), next_expiry, bucket,
+                          clearance_covered_days == season_days)
 
 
 def suspension_status(bans: tuple[BanInterval, ...], on: date) -> SuspensionStatus:

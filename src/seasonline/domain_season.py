@@ -15,14 +15,17 @@ from dataclasses import asdict
 from seasonline import season_lifecycle as life
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository, atomic
-from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN
+from seasonline.sql_shapes import (
+    CASE_TEAM_LEFT_JOIN,
+    FIXTURE_DIVISION_JOIN,
+    OPEN_INVOICE_SQL,
+)
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
 _LIVE = "('scheduled','confirmed','played','postponed','forfeited')"
 _UNSETTLED = "('scheduled','confirmed','postponed')"
 _OPEN_CASES = "('reported','charged','hearing','appealed')"
-_OPEN_INVOICES = "('issued','part-paid','overdue')"
 
 
 def _fixture_count(condition: str) -> str:
@@ -65,19 +68,19 @@ def season_facts(repo: Repository, season_id: int) -> life.SeasonFacts:
          "(SELECT COUNT(*) FROM discipline_cases c"
          " LEFT JOIN fixtures f ON f.id = c.fixture_id"
          " LEFT JOIN divisions fd ON fd.id = f.division_id"
-         " LEFT JOIN teams t ON t.id = c.team_id"
+         + CASE_TEAM_LEFT_JOIN +
          " LEFT JOIN divisions td ON td.id = t.division_id"
          f" WHERE c.status IN {_OPEN_CASES}"
          " AND (fd.season_id = ? OR td.season_id = ?))"),
         ("open_balance_cents",
          "(SELECT COALESCE(SUM(balance_cents), 0) FROM invoices"
-         f" WHERE season_id = ? AND status IN {_OPEN_INVOICES}"
+         " WHERE season_id = ? AND " + OPEN_INVOICE_SQL +
          " AND balance_cents > 0)"),
         ("active_suspensions",
          "(SELECT COUNT(*) FROM suspensions s"
          " JOIN discipline_cases c ON c.id = s.case_id"
          " JOIN fixtures f ON f.id = c.fixture_id"
-         " JOIN divisions d ON d.id = f.division_id"
+         + FIXTURE_DIVISION_JOIN +
          " WHERE d.season_id = ? AND s.status = 'active')"),
         ("played_fixtures",
          _fixture_count("f.status IN ('played','forfeited')")),
@@ -113,16 +116,16 @@ def _dates(season: Row) -> life.SeasonDates:
 def season_phase(repo: Repository, season_id: int, *, as_of: str) -> dict[str, object]:
     """Current phase, reachable targets and each target's blockers."""
     season, phase = _season_and_phase(repo, season_id)
-    facts = season_facts(repo, season_id)
+    phase_facts = season_facts(repo, season_id)
     targets = {
-        target: list(life.blockers_for(target, facts, _dates(season),
+        target: list(life.blockers_for(target, phase_facts, _dates(season),
                                        parse_date(as_of, field="as_of")))
         for target in life.allowed_targets(phase)
     }
     return {"season_id": season_id, "season": season["name"], "phase": phase,
             "status": season["status"], "as_of": as_of,
             "next_phase": life.next_phase(phase), "targets": targets,
-            "facts": asdict(facts)}
+            "facts": asdict(phase_facts)}
 
 
 def _move(repo: Repository, season_id: int, target: str, *, as_of: str,
@@ -170,30 +173,25 @@ def advance_season(repo: Repository, season_id: int, *, as_of: str,
     if not wanted:
         raise RefusalError("season_phase_terminal",
                            "season is archived; no further phase")
-    return _move(repo, season_id, wanted, as_of=as_of, actor=actor, at=at,
-                 reason=reason)
+    return _move(repo, season_id, wanted, as_of=as_of, actor=actor, at=at,reason=reason)
 
 
 @atomic("archive_season", as_of=True)
 def archive_season(repo: Repository, season_id: int, *, as_of: str,
                    actor: str, at: str, reason: str = "") -> dict[str, object]:
     """Archive from complete, or early from setup/registration, guarded."""
-    return _move(repo, season_id, "archive", as_of=as_of, actor=actor, at=at,
-                 reason=reason)
+    return _move(repo, season_id, "archive", as_of=as_of, actor=actor, at=at,reason=reason)
 
 
 def phase_gate_blocker(repo: Repository, season_id: int,
                        allowed: tuple[str, ...]) -> str | None:
     """Blocker text when the season phase forbids a verb, else None."""
     _season, phase = _season_and_phase(repo, season_id)
-    if phase in allowed:
-        return None
-    return (f"season is in {phase}; this needs "
-            + " or ".join(allowed))
+    return None if phase in allowed else (
+        f"season is in {phase}; this needs " + " or ".join(allowed))
 
 
-def require_phase(repo: Repository, season_id: int,
-                  allowed: tuple[str, ...]) -> None:
+def require_phase(repo: Repository, season_id: int,allowed: tuple[str, ...]) -> None:
     """Raise the phase-gate refusal unless the season is in an allowed phase."""
     blocker = phase_gate_blocker(repo, season_id, allowed)
     if blocker:

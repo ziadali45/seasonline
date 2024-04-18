@@ -1,7 +1,18 @@
-from seasonline import domain_workflows
-from seasonline.errors import InputError
+from seasonline.errors import InputError, RefusalError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, refused
+from tests.factories import (
+    ACTOR,
+    AT,
+    assert_refusals,
+    complete_task,
+    decide_award,
+    issue_kit,
+    overdue_tasks,
+    refused,
+    resolve_incident,
+    return_kit,
+    shortlist_award,
+)
 
 
 def _award(repo: Repository, setup: dict, name: str, category: str) -> dict:
@@ -9,12 +20,6 @@ def _award(repo: Repository, setup: dict, name: str, category: str) -> dict:
         "season_id": setup["season"]["id"], "name": name,
         "category": category,
     }, actor=ACTOR, at=AT, status="nominated")
-
-
-def _decide(repo: Repository, award: dict, **overrides: object) -> dict:
-    args: dict = {"awarded_on": "2027-05-30", "actor": ACTOR, "at": AT}
-    return domain_workflows.decide_award(
-        repo, int(award["id"]), **{**args, **overrides})
 
 
 def _kit(repo: Repository, setup: dict, description: str,
@@ -28,32 +33,24 @@ def _kit(repo: Repository, setup: dict, description: str,
 def test_award_category_winner_validation(repo: Repository, setup: dict, player: dict) -> None:
     award = _award(repo, setup, "Player of the Season", "player")
     with refused("award_winner", InputError):
-        _decide(repo, award, team_id=int(setup["teams"][0]["id"]))
-    domain_workflows.shortlist_award(
-        repo, int(award["id"]), actor=ACTOR, at=AT
-    )
-    decided = _decide(repo, award, player_id=int(player["id"]),
+        decide_award(repo, award, team_id=int(setup["teams"][0]["id"]))
+    shortlist_award(repo, award)
+    decided = decide_award(repo, award, player_id=int(player["id"]),
                       citation="18 goals")
     assert decided["status"] == "awarded"
     assert decided["player_id"] == player["id"]
     with refused("award_not_open"):
-        _decide(repo, award, awarded_on="2027-05-31",
+        decide_award(repo, award, awarded_on="2027-05-31",
                 player_id=int(player["id"]))
 
 
 def test_kit_issue_return_stock(repo: Repository, setup: dict) -> None:
     item = _kit(repo, setup, "Home shirts", "shirts", 15)
     with refused("kit_insufficient"):
-        domain_workflows.issue_kit(
-            repo, int(item["id"]), quantity=16, actor=ACTOR, at=AT
-        )
-    issued = domain_workflows.issue_kit(
-        repo, int(item["id"]), quantity=15, actor=ACTOR, at=AT
-    )
+        issue_kit(repo, item, 16)
+    issued = issue_kit(repo, item, 15)
     assert issued["quantity"] == 0 and issued["status"] == "issued"
-    returned = domain_workflows.return_kit(
-        repo, int(item["id"]), quantity=15, actor=ACTOR, at=AT, damaged=2
-    )
+    returned = return_kit(repo, item, 15, damaged=2)
     assert returned["quantity"] == 13 and returned["status"] == "in-stock"
 
 
@@ -63,12 +60,8 @@ def test_incident_resolution_required(repo: Repository) -> None:
         "description": "Floodlight failure",
     }, actor=ACTOR, at=AT, status="reported")
     with refused("resolution_required", InputError):
-        domain_workflows.resolve_incident(
-            repo, int(incident["id"]), resolution="  ", actor=ACTOR, at=AT
-        )
-    resolved = domain_workflows.resolve_incident(
-        repo, int(incident["id"]), resolution="Generator replaced", actor=ACTOR, at=AT,
-    )
+        resolve_incident(repo, incident, "  ")
+    resolved = resolve_incident(repo, incident, "Generator replaced")
     assert resolved["status"] == "resolved"
     assert resolved["resolution"] == "Generator replaced"
 
@@ -81,58 +74,38 @@ def test_task_overdue_and_complete(repo: Repository) -> None:
     repo.create("task", {
         "title": "Order medals", "due_on": "2026-12-01",
     }, actor=ACTOR, at=AT, status="open")
-    rows = domain_workflows.overdue_tasks(repo, as_of="2026-09-11")
+    rows = overdue_tasks(repo, "2026-09-11")
     assert len(rows) == 1
     assert rows[0]["title"] == "Book cup final venue"
     assert rows[0]["days_overdue"] == 10
-    done = domain_workflows.complete_task(
-        repo, int(old["id"]), actor=ACTOR, at=AT
-    )
+    done = complete_task(repo, old)
     assert done["status"] == "done"
-    assert domain_workflows.overdue_tasks(repo, as_of="2026-09-11") == []
+    assert overdue_tasks(repo, "2026-09-11") == []
 
 
 def test_team_award_and_withdrawn_paths(repo: Repository, setup: dict) -> None:
     award = _award(repo, setup, "Fair Play Award", "team")
     with refused("award_winner", InputError):
-        _decide(repo, award)
-    decided = _decide(repo, award, team_id=int(setup["teams"][1]["id"]),
+        decide_award(repo, award)
+    decided = decide_award(repo, award, team_id=int(setup["teams"][1]["id"]),
                       citation="fewest disciplinary points")
     assert decided["team_id"] == setup["teams"][1]["id"]
     with refused("award_not_nominated"):
-        domain_workflows.shortlist_award(
-            repo, int(award["id"]), actor=ACTOR, at=AT
-        )
+        shortlist_award(repo, award)
 
 
 def test_kit_damaged_and_retired_refusals(repo: Repository, setup: dict) -> None:
     item = _kit(repo, setup, "Balls", "balls", 5)
-    with refused("kit_quantity", InputError):
-        domain_workflows.return_kit(
-            repo, int(item["id"]), quantity=3, actor=ACTOR, at=AT, damaged=4
-        )
-    with refused("kit_quantity", InputError):
-        domain_workflows.issue_kit(
-            repo, int(item["id"]), quantity=0, actor=ACTOR, at=AT
-        )
+    assert_refusals([("kit_quantity", lambda: return_kit(repo, item, 3, damaged=4)),
+        ("kit_quantity", lambda: issue_kit(repo, item, 0))])
     repo.domain_transition("kit-item", int(item["id"]), "retired", ACTOR, AT)
-    with refused("kit_not_issuable"):
-        domain_workflows.issue_kit(
-            repo, int(item["id"]), quantity=1, actor=ACTOR, at=AT
-        )
-    with refused("kit_retired"):
-        domain_workflows.return_kit(
-            repo, int(item["id"]), quantity=1, actor=ACTOR, at=AT
-        )
+    assert_refusals([("kit_not_issuable", lambda: issue_kit(repo, item, 1)),
+        ("kit_retired", lambda: return_kit(repo, item, 1))], RefusalError)
 
 
 def test_task_complete_twice_refused(repo: Repository) -> None:
     task = repo.create("task", {"title": "Print programmes"},
                        actor=ACTOR, at=AT, status="in-progress")
-    assert domain_workflows.complete_task(
-        repo, int(task["id"]), actor=ACTOR, at=AT
-    )["status"] == "done"
+    assert complete_task(repo, task)["status"] == "done"
     with refused("task_not_open"):
-        domain_workflows.complete_task(
-            repo, int(task["id"]), actor=ACTOR, at=AT
-        )
+        complete_task(repo, task)

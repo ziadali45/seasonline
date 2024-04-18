@@ -14,6 +14,7 @@ from seasonline.domain_eligibility import (
     is_youth_division,
     registration_window_dates,
 )
+from seasonline.eligibility_rules import age_band_codes
 from seasonline.eligibility_windows import deadline_status, registration_quote
 from seasonline.repository import Repository
 from seasonline.sql_shapes import (
@@ -27,7 +28,7 @@ from seasonline.timeutil import age_on, parse_date
 def season_registration_window(
         repo: Repository, season_id: int, *, on: str, grace_days: int = 0,
         base_fee_cents: int = 0) -> dict[str, object]:
-    """Registration window phase, late fee and live counts at ``on``.
+    """Registration window phase, late fee and live window_counts at ``on``.
 
     The window dates come from the season; ``grace_days`` and
     ``base_fee_cents`` are operator policy supplied per call (the
@@ -40,7 +41,7 @@ def season_registration_window(
     opens, closes = registration_window_dates(window_season)
     quote = registration_quote(opens, closes, grace_days, base_fee_cents, window_day)
     deadline = deadline_status(closes, window_day)
-    counts = repo.store.query_one(
+    window_counts = repo.store.query_one(
         "SELECT SUM(status = 'pending') AS pending,"
         " SUM(status = 'approved') AS approved,"
         " SUM(status = 'rejected') AS rejected FROM registrations"
@@ -53,9 +54,9 @@ def season_registration_window(
             "days_late": quote.days_late,
             "days_until_close": quote.days_until_close,
             "deadline_status": deadline.status,
-            "registrations_pending": int(counts.get("pending") or 0),
-            "registrations_approved": int(counts.get("approved") or 0),
-            "registrations_rejected": int(counts.get("rejected") or 0)}
+            "registrations_pending": int(window_counts.get("pending") or 0),
+            "registrations_approved": int(window_counts.get("approved") or 0),
+            "registrations_rejected": int(window_counts.get("rejected") or 0)}
 
 
 def division_waitlist_order(
@@ -110,9 +111,9 @@ def division_registration_audit(
         repo: Repository, division_id: int, *, on: str) -> dict[str, object]:
     """Batch re-check of every pending/approved registration in a division.
 
-    Four batch queries load registrations, season-wide clashes, roster
+    Four batch queries load audited_registrations, season-wide clashes, roster
     counts and active suspensions; rules then evaluate in memory with
-    the same stable codes as ``eligibility_findings``, plus
+    the same stable audit_codes as ``eligibility_findings``, plus
     ``consent_missing`` and ``shirt_duplicate`` which only stored rows
     can exhibit.  This catches drift the write path should have
     prevented -- an age band tightened after approval, an import that
@@ -121,7 +122,7 @@ def division_registration_audit(
     audit_day = parse_date(on, field="on")
     division, season = repo.division_and_season(division_id)
     audit_season_id = int(season["id"])
-    registrations = repo.store.query(
+    audited_registrations = repo.store.query(
         "SELECT r.id AS registration_id, r.player_id, r.team_id, r.status,"
         " r.registered_on, r.shirt_number, r.consent_recorded,"
         " p.full_name, p.date_of_birth, p.status AS player_status,"
@@ -133,7 +134,7 @@ def division_registration_audit(
     clashes: dict[int, list[str]] = {}
     for clash in repo.store.query(
             "SELECT r.player_id, t.name AS team_name FROM registrations r"
-            " JOIN teams t ON t.id = r.team_id WHERE r.season_id = ?"
+            + REGISTRATION_TEAM_JOIN + " WHERE r.season_id = ?"
             " AND r.status IN ('pending','approved')", (audit_season_id,)):
         clashes.setdefault(int(clash["player_id"]), []).append(
             str(clash["team_name"]))
@@ -141,10 +142,10 @@ def division_registration_audit(
         "SELECT player_id FROM suspensions WHERE "
         + active_suspension_clause(),
         (audit_day.isoformat(), audit_day.isoformat()))}
-    roster_counts = Counter(int(item["team_id"]) for item in registrations)
+    roster_counts = Counter(int(item["team_id"]) for item in audited_registrations)
     shirt_counts = Counter(
         (int(item["team_id"]), int(item["shirt_number"]))
-        for item in registrations if item["shirt_number"] is not None)
+        for item in audited_registrations if item["shirt_number"] is not None)
     opens, closes = registration_window_dates(season)
     season_start = parse_date(str(season["starts_on"]))
     youth = is_youth_division(division)
@@ -153,50 +154,47 @@ def division_registration_audit(
     team_names: dict[int, str] = {}
     team_outcomes: dict[int, Counter[str]] = {}
     team_code_counts: dict[int, Counter[str]] = {}
-    for registration in registrations:
-        codes: list[str] = []
+    for registration in audited_registrations:
+        audit_codes: list[str] = []
         if registration["player_status"] in ("retired", "archived"):
-            codes.append("player_status")
+            audit_codes.append("player_status")
         if registration["team_status"] in ("withdrawn", "archived", "suspended"):
-            codes.append("team_status")
+            audit_codes.append("team_status")
         registered = parse_date(str(registration["registered_on"]))
         if registered < opens:
-            codes.append("registration_not_open")
+            audit_codes.append("registration_not_open")
         if registered > closes:
-            codes.append("registration_closed")
+            audit_codes.append("registration_closed")
         age = age_on(parse_date(str(registration["date_of_birth"])), season_start)
-        if division["min_age"] is not None and age < int(division["min_age"]):
-            codes.append("age_below_minimum")
-        if division["max_age"] is not None and age > int(division["max_age"]):
-            codes.append("age_above_maximum")
+        audit_codes.extend(age_band_codes(age, division))
         others = [name for name in clashes.get(int(registration["player_id"]), [])
                   if name != registration["team_name"]]
         if others:
-            codes.append("already_registered")
+            audit_codes.append("already_registered")
         if roster_counts[int(registration["team_id"])] > int(division["roster_max"]):
-            codes.append("roster_full")
+            audit_codes.append("roster_full")
         if int(registration["player_id"]) in suspended:
-            codes.append("player_suspended")
+            audit_codes.append("player_suspended")
         if youth and not registration["consent_recorded"]:
-            codes.append("consent_missing")
+            audit_codes.append("consent_missing")
         shirt = registration["shirt_number"]
         if shirt is not None and shirt_counts.get(
                 (int(registration["team_id"]), int(shirt)), 0) > 1:
-            codes.append("shirt_duplicate")
-        for code in codes:
+            audit_codes.append("shirt_duplicate")
+        for code in audit_codes:
             by_code[code] = by_code.get(code, 0) + 1
         audit_team_id = int(registration["team_id"])
         team_names[audit_team_id] = str(registration["team_name"])
         outcomes = team_outcomes.setdefault(audit_team_id, Counter())
         outcomes["checked"] += 1
-        outcomes["clean" if not codes else "flagged"] += 1
-        team_code_counts.setdefault(audit_team_id, Counter()).update(codes)
+        outcomes["clean" if not audit_codes else "flagged"] += 1
+        team_code_counts.setdefault(audit_team_id, Counter()).update(audit_codes)
         rows.append({"registration_id": registration["registration_id"],
                      "player_id": registration["player_id"],
                      "player": registration["full_name"],
                      "team": registration["team_name"],
-                     "status": registration["status"], "codes": codes,
-                     "clean": not codes})
+                     "status": registration["status"], "codes": audit_codes,
+                     "clean": not audit_codes})
     summaries = [
         {"team_id": summary_team_id, "team": team_names[summary_team_id],
          "checked": team_outcomes[summary_team_id]["checked"],

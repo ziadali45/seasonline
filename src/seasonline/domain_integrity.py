@@ -8,18 +8,21 @@ silently -- repair is an operator decision with an audit trail.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from typing import NamedTuple
 
 from seasonline.repository import Repository
 from seasonline.sql_shapes import (
+    EVENT_FIXTURE_JOIN,
     FIXTURE_TEAMS_JOIN,
     REGISTRATION_COUNT,
+    REGISTRATION_PLAYER_LEFT_JOIN,
+    REGISTRATION_TEAM_LEFT_JOIN,
     TEAM_DIVISION_JOIN,
+    upcoming_fixture_clause,
 )
 
 
-@dataclass(frozen=True)
-class Check:
+class Check(NamedTuple):
     name: str
     description: str
     sql: str
@@ -27,9 +30,8 @@ class Check:
 
 CHECKS: tuple[Check, ...] = (
     Check("orphan-registrations", "registrations naming a missing player or team",
-          REGISTRATION_COUNT +
-          " LEFT JOIN players p ON p.id = r.player_id"
-          " LEFT JOIN teams t ON t.id = r.team_id"
+          REGISTRATION_COUNT + REGISTRATION_PLAYER_LEFT_JOIN
+          + REGISTRATION_TEAM_LEFT_JOIN +
           " WHERE p.id IS NULL OR t.id IS NULL"),
     Check("double-registration", "players approved with two teams in one season",
           "SELECT COUNT(*) FROM (SELECT player_id, season_id FROM registrations"
@@ -72,7 +74,7 @@ CHECKS: tuple[Check, ...] = (
           "SELECT COUNT(*) FROM suspensions"
           " WHERE status = 'active' AND case_id IS NULL"),
     Check("banned-player-event", "match events by players under active suspension",
-          "SELECT COUNT(*) FROM match_events e JOIN fixtures f ON f.id = e.fixture_id"
+          "SELECT COUNT(*) FROM match_events e" + EVENT_FIXTURE_JOIN +
           " JOIN suspensions s ON s.player_id = e.player_id AND s.status = 'active'"
           " WHERE e.player_id IS NOT NULL AND f.scheduled_on >= s.starts_on"
           " AND (s.ends_on IS NULL OR f.scheduled_on <= s.ends_on)"),
@@ -88,8 +90,8 @@ CHECKS: tuple[Check, ...] = (
           " ON b.venue_id = a.venue_id AND b.pitch = a.pitch AND b.id > a.id"
           " WHERE a.venue_id IS NOT NULL AND a.scheduled_on = b.scheduled_on"
           " AND a.kickoff_at = b.kickoff_at"
-          " AND a.status IN ('scheduled','confirmed')"
-          " AND b.status IN ('scheduled','confirmed')"),
+          " AND " + upcoming_fixture_clause("a") +
+          " AND " + upcoming_fixture_clause("b")),
     Check("expired-clearance-approved", "approved players whose clearance has expired",
           REGISTRATION_COUNT +
           " JOIN medical_clearances m ON m.player_id = r.player_id"

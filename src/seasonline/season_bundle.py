@@ -123,7 +123,7 @@ def write_season_bundle(repo: Repository, season_id: int, path: Path, *,
 
 def verify_season_bundle(repo: Repository, season_id: int,
                          path: Path) -> dict[str, Any]:
-    """Judge a season bundle against the live season it claims to archive.
+    """Judge a season verified_bundle against the live season it claims to archive.
 
     Three independent legs: the scope block names this season, every
     row validates against the specs, and the carried id sets equal
@@ -132,9 +132,9 @@ def verify_season_bundle(repo: Repository, season_id: int,
     """
     from seasonline import bundle_views
 
-    bundle = portability.read_bundle(path)
-    carried_tables = portability.bundle_tables(bundle)
-    scope_block = bundle.get("scope")
+    verified_bundle = portability.read_bundle(path)
+    verified_tables = portability.bundle_tables(verified_bundle)
+    scope_block = verified_bundle.get("scope")
     claimed = scope_block.get("season_id") if isinstance(scope_block, dict) else None
     scope_ok = (isinstance(scope_block, dict)
                 and scope_block.get("kind") == "season"
@@ -143,17 +143,17 @@ def verify_season_bundle(repo: Repository, season_id: int,
     missing: dict[str, list[int]] = {}
     extra: dict[str, list[int]] = {}
     for name, expected_ids in sorted(expected.items()):
-        carried = {int(row["id"]) for row in carried_tables.get(name) or []
+        carried = {int(row["id"]) for row in verified_tables.get(name) or []
                    if isinstance(row, dict) and type(row.get("id")) is int}
         if expected_ids - carried:
             missing[name] = sorted(expected_ids - carried)
         if carried - expected_ids:
             extra[name] = sorted(carried - expected_ids)
     verdict = bundle_views.validate_bundle_data(
-        bundle, current_schema=repo.store.schema_version(),
+        verified_bundle, current_schema=repo.store.schema_version(),
         existing_ids=bundle_views.live_ids(repo))
     return {"season_id": season_id, "path": str(path),
-            "digest": portability.bundle_digest(bundle),
+            "digest": portability.bundle_digest(verified_bundle),
             "scope_ok": scope_ok, "claimed_season_id": claimed,
             "validation_ok": verdict["ok"],
             "problem_count": verdict["problem_count"],
@@ -172,27 +172,24 @@ def archive_summary(path: Path) -> dict[str, Any]:
     ``verify_season_bundle`` remains the stronger judgement against
     the live season; this one works on a handed-over file alone.
     """
-    bundle = portability.read_bundle(path)
-    carried_tables = portability.bundle_tables(bundle)
-    scope_block = bundle.get("scope")
+    summary_bundle = portability.read_bundle(path)
+    archived_tables = portability.bundle_tables(summary_bundle)
+    scope_block = summary_bundle.get("scope")
     claimed_counts: dict[str, Any] = {}
     if isinstance(scope_block, dict) and isinstance(scope_block.get("counts"), dict):
         claimed_counts = scope_block["counts"]
     actual_counts = {name: len(rows) if isinstance(rows, list) else -1
-                     for name, rows in sorted(carried_tables.items())}
+                     for name, rows in sorted(archived_tables.items())}
     count_mismatches = {
         name: {"claimed": claimed_counts.get(name), "actual": actual}
         for name, actual in actual_counts.items()
         if claimed_counts.get(name) != actual}
-    season_rows = carried_tables.get("season") or []
+    season_rows = archived_tables.get("season") or []
     claimed_season = (scope_block.get("season_id")
                       if isinstance(scope_block, dict) else None)
     season_present = any(isinstance(row, dict) and row.get("id") == claimed_season
                          for row in season_rows)
-    return {"path": str(path), "digest": portability.bundle_digest(bundle),
-            "format": bundle.get("format"),
-            "schema_version": bundle.get("schema_version"),
-            "exported_at": bundle.get("exported_at"),
+    return {"path": str(path), **portability.bundle_header(summary_bundle),
             "scope_kind": (scope_block.get("kind")
                            if isinstance(scope_block, dict) else None),
             "season_id": claimed_season, "season_present": season_present,
@@ -212,27 +209,27 @@ def archive_readiness(repo: Repository, season_id: int,
 
     Composes the file-only summary (scope claim versus carried
     tables) with the live verification (scope, validation and exact
-    id closure) into named blockers, so a handover check is one
+    id closure) into named archive_blockers, so a handover check is one
     answer instead of two reports reconciled by eye.  Ready means
     the archive is internally consistent and complete for this
     season; anything else names the failing leg.
     """
     archive_claim = archive_summary(path)
     live_verification = verify_season_bundle(repo, season_id, path)
-    blockers: list[str] = []
+    archive_blockers: list[str] = []
     if not archive_claim["consistent"]:
-        blockers.append("archive_inconsistent")
+        archive_blockers.append("archive_inconsistent")
     if not live_verification["scope_ok"]:
-        blockers.append("scope_mismatch")
+        archive_blockers.append("scope_mismatch")
     if not live_verification["validation_ok"]:
-        blockers.append(f"validation_problems:{live_verification['problem_count']}")
+        archive_blockers.append(f"validation_problems:{live_verification['problem_count']}")
     if live_verification["missing"]:
-        blockers.append("missing_rows:" + ",".join(sorted(live_verification["missing"])))
+        archive_blockers.append("missing_rows:" + ",".join(sorted(live_verification["missing"])))
     if live_verification["extra"]:
-        blockers.append("extra_rows:" + ",".join(sorted(live_verification["extra"])))
+        archive_blockers.append("extra_rows:" + ",".join(sorted(live_verification["extra"])))
     return {"season_id": season_id, "path": str(path),
-            "digest": archive_claim["digest"], "ready": not blockers,
-            "blockers": blockers, "rows": archive_claim["rows"],
+            "digest": archive_claim["digest"], "ready": not archive_blockers,
+            "blockers": archive_blockers, "rows": archive_claim["rows"],
             "expected_rows": live_verification["expected_rows"],
             "consistent": archive_claim["consistent"],
             "scope_ok": live_verification["scope_ok"],

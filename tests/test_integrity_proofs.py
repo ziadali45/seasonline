@@ -22,10 +22,8 @@ def test_proof_one_check_names_tables(repo: Repository, demo: dict) -> None:
         integrity_proofs.check_proof(repo, check="no-such-check")
 
 
-def test_proof_failing_check_is_named(repo: Repository, setup: dict,
-                                      fixture: dict) -> None:
-    repo.store.execute(
-        "UPDATE fixtures SET away_team_id = home_team_id WHERE id = ?",
+def test_proof_failing_check_is_named(repo: Repository, setup: dict,fixture: dict) -> None:
+    repo.store.execute("UPDATE fixtures SET away_team_id = home_team_id WHERE id = ?",
         (int(fixture["id"]),))
     proof = integrity_proofs.check_proof(repo, check="fixture-self-play")
     assert proof["clean"] is False and proof["violations"] == 1
@@ -33,18 +31,18 @@ def test_proof_failing_check_is_named(repo: Repository, setup: dict,
 
 
 def test_repair_proof_clean_after_repair(repo: Repository, demo: dict) -> None:
-    reconcile_demo(repo)
+    clean_repair = reconcile_demo(repo)
+    assert clean_repair["remaining_drift"] == 0
     proof = integrity_proofs.repair_proof(repo)
     assert proof["clean"] is True and proof["drift_rows"] == 0
     assert proof["writes"] == [] and proof["unreconciled"]
 
 
-def test_repair_proof_groups_drift_without_writing(repo: Repository,
-                                                   demo: dict) -> None:
-    reconcile_demo(repo)
+def test_repair_proof_groups_drift_without_writing(repo: Repository,demo: dict) -> None:
+    grouped_repair = reconcile_demo(repo)
+    assert grouped_repair["remaining_drift"] == 0
     repo.store.execute("UPDATE teams SET points = points + 7 WHERE id = 1")
-    repo.store.execute(
-        "UPDATE invoices SET balance_cents = balance_cents + 5 WHERE id = 1")
+    repo.store.execute("UPDATE invoices SET balance_cents = balance_cents + 5 WHERE id = 1")
     proof = integrity_proofs.repair_proof(repo)
     assert proof["clean"] is False and proof["drift_rows"] >= 2
     team_write = next(write for write in proof["writes"]

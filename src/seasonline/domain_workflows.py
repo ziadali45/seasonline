@@ -8,7 +8,14 @@ resolution, and overdue tasks are computed at an explicit date.
 
 from __future__ import annotations
 
-from seasonline.errors import InputError, RefusalError, require_reason, require_status
+from seasonline.errors import (
+    InputError,
+    RefusalError,
+    refuse_status,
+    require_positive,
+    require_reason,
+    require_status,
+)
 from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
@@ -20,19 +27,17 @@ def decide_award(
     player_id: int | None = None, team_id: int | None = None,
     citation: str = "", ) -> Row:
     parse_date(awarded_on, field="awarded_on")
-    award = repo.get("award", award_id)
-    require_status(award, ("nominated", "shortlisted"), "award_not_open", "award")
-    category = str(award["category"])
+    decided_award = repo.get("award", award_id)
+    require_status(decided_award, ("nominated", "shortlisted"), "award_not_open", "award")
+    category = str(decided_award["category"])
     if category == "player" and player_id is None:
-        raise InputError("award_winner", "a player award needs a player")
+        raise InputError("award_winner", "a player decided_award needs a player")
     if category == "team" and team_id is None:
-        raise InputError("award_winner", "a team award needs a team")
+        raise InputError("award_winner", "a team decided_award needs a team")
     if player_id is not None:
         repo.get("player", player_id)
-    if team_id is not None:
-        repo.get("team", team_id)
-    repo.update(
-        "award", award_id,
+    repo.require_optional("team", team_id)
+    repo.update("award", award_id,
         {"player_id": player_id, "team_id": team_id,
          "awarded_on": awarded_on, "citation": citation or None}, actor=actor, at=at,
     )
@@ -42,29 +47,25 @@ def decide_award(
 
 @atomic("shortlist_award")
 def shortlist_award(repo: Repository, award_id: int, *, actor: str, at: str) -> Row:
-    award = repo.get("award", award_id)
-    if award["status"] != "nominated":
-        raise RefusalError("award_not_nominated", f"award is {award['status']}"
-        )
+    shortlisted_award = repo.get("award", award_id)
+    require_status(shortlisted_award, ("nominated",), "award_not_nominated", "award")
     return repo.domain_transition("award", award_id, "shortlisted", actor, at
     )
 
 
 @atomic("issue_kit")
 def issue_kit(repo: Repository, kit_item_id: int, *, quantity: int, actor: str, at: str,) -> Row:
-    if quantity <= 0:
-        raise InputError("kit_quantity", "issue quantity must be positive")
-    item = repo.get("kit-item", kit_item_id)
-    if item["status"] in ("damaged", "retired"):
-        raise RefusalError("kit_not_issuable", f"kit is {item['status']}")
-    on_hand = int(item["quantity"] or 0)
+    require_positive(quantity, "kit_quantity", "issue quantity must be positive")
+    issued_item = repo.get("kit-item", kit_item_id)
+    refuse_status(issued_item, ("damaged", "retired"), "kit_not_issuable", "kit")
+    on_hand = int(issued_item["quantity"] or 0)
     if quantity > on_hand:
         raise RefusalError("kit_insufficient",
             f"only {on_hand} on hand, cannot issue {quantity}",
         )
     remaining = on_hand - quantity
     repo.update("kit-item", kit_item_id, {"quantity": remaining}, actor=actor, at=at)
-    if remaining == 0 and item["status"] == "in-stock":
+    if remaining == 0 and issued_item["status"] == "in-stock":
         return repo.domain_transition("kit-item", kit_item_id, "issued", actor, at
         )
     return repo.get("kit-item", kit_item_id)
@@ -77,15 +78,14 @@ def return_kit(
     if quantity <= 0 or damaged < 0 or damaged > quantity:
         raise InputError("kit_quantity", "returned quantity positive, damaged within it"
         )
-    item = repo.get("kit-item", kit_item_id)
-    if item["status"] == "retired":
+    returned_item = repo.get("kit-item", kit_item_id)
+    if returned_item["status"] == "retired":
         raise RefusalError("kit_retired", "retired kit cannot return")
     usable = quantity - damaged
-    repo.update(
-        "kit-item", kit_item_id,
-        {"quantity": int(item["quantity"] or 0) + usable}, actor=actor, at=at,
+    repo.update("kit-item", kit_item_id,
+        {"quantity": int(returned_item["quantity"] or 0) + usable}, actor=actor, at=at,
     )
-    if item["status"] == "issued":
+    if returned_item["status"] == "issued":
         return repo.domain_transition("kit-item", kit_item_id, "in-stock", actor, at
         )
     return repo.get("kit-item", kit_item_id)
@@ -97,9 +97,8 @@ def resolve_incident(
     actor: str, at: str, ) -> Row:
     require_reason(resolution, code="resolution_required")
     incident = repo.get("incident", incident_id)
-    if incident["status"] not in ("reported", "investigating"):
-        raise RefusalError("incident_not_open", f"incident is {incident['status']}"
-        )
+    require_status(incident, ("reported", "investigating"),
+                   "incident_not_open", "incident")
     repo.update("incident", incident_id, {"resolution": resolution}, actor=actor, at=at)
     return repo.domain_transition("incident", incident_id, "resolved", actor, at
     )
@@ -107,9 +106,8 @@ def resolve_incident(
 
 @atomic("complete_task")
 def complete_task(repo: Repository, task_id: int, *, actor: str, at: str) -> Row:
-    task = repo.get("task", task_id)
-    require_status(task, ("open", "in-progress"), "task_not_open", "task")
-    return repo.domain_transition("task", task_id, "done", actor, at)
+    return repo.transition_from("task", task_id, ("open", "in-progress"),
+                                "task_not_open", "done", actor, at)
 
 
 def overdue_tasks(repo: Repository, *, as_of: str) -> list[Row]:

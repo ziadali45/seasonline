@@ -134,7 +134,7 @@ class SeasonDates:
 
 def _archive_blockers(facts: SeasonFacts) -> list[str]:
     """Archive refuses while discipline, money or play is still open."""
-    checks = (
+    archive_checks = (
         (facts.open_cases, "open_discipline_cases"),
         (facts.open_balance_cents, "unsettled_fees_cents"),
         (facts.active_suspensions, "active_suspensions"),
@@ -143,7 +143,7 @@ def _archive_blockers(facts: SeasonFacts) -> list[str]:
         (facts.awards_open, "undecided_awards"),
         (facts.brackets_open, "open_brackets"),
     )
-    return [f"{code}:{count}" for count, code in checks if count > 0]
+    return [f"{code}:{count}" for count, code in archive_checks if count > 0]
 
 
 def blockers_for(target: str, facts: SeasonFacts, dates: SeasonDates,

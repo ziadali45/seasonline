@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from seasonline.specs import F, choice, declare, derived, ref, req
+from seasonline.specs import SEASON_NAME, F, choice, declare, derived, ref, req
 
 declare("fee-schedule", (
-        ref("season_id", "season", required=True), req("name"),
+        *SEASON_NAME,
         choice("applies_to", ("team", "player", "official"), default="team"),
         req("amount_cents", "cents", minimum=0),
         F("due_days", "int", default=30, minimum=0, maximum=365),
@@ -75,4 +75,17 @@ declare("sponsor", (
     ),
     statuses=("prospect", "active", "expired", "archived"),
     unique=(("name",),), domain_managed=False
+)
+
+declare("write-off-request", (
+        ref("invoice_id", "invoice", required=True),
+        req("amount_cents", "cents", minimum=1), req("reason"),
+        req("requested_by"), req("requested_on", "date"),
+        F("decided_by"), F("decided_on", "date"), F("decision_notes"),
+        ref("credit_note_id", "credit-note"),
+    ),
+    statuses=("requested", "approved", "rejected", "applied"),
+    transitions={"requested": ("approved", "rejected"),
+                 "approved": ("applied",), "rejected": (), "applied": ()},
+    label_field="reason",
 )

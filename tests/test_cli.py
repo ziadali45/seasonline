@@ -294,9 +294,6 @@ def test_officials_plan_and_eligibility_verbs(
     assert verdict["eligible"] is True
     assert verdict["conflicts"] == []
 
-
-def test_venue_availability_and_timeline_verbs(
-        seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
     payload = _json(capsys, seeded, "venue", "availability",
                     "--venue-id", "1", "--on", "2026-09-12",
                     "--kickoff-at", "15:00")
@@ -313,9 +310,6 @@ def test_venue_availability_and_timeline_verbs(
         ("registration", "fixtures"), ("fixtures", "play")]
     assert all(move["actor"] == "secretary" for move in moves)
 
-
-def test_reschedule_plan_verb_reports_audience(
-        seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
     payload = _json(capsys, seeded, "fixture", "reschedule-plan",
                     "--fixture-id", "3", "--scheduled-on", "2026-09-20",
                     "--kickoff-at", "15:00")
@@ -326,3 +320,53 @@ def test_reschedule_plan_verb_reports_audience(
     assert payload["notify_team_ids"] == [1, 2, 3, 4]
     assert payload["notify_venue_ids"] == [1]
     assert [row["fixture_id"] for row in payload["affected"]] == [5, 6]
+
+    fixtures = _json(capsys, seeded, "fixture", "list")
+    rows = fixtures if isinstance(fixtures, list) else fixtures["rows"]
+    fixture = next(row for row in rows if row["status"] == "scheduled")
+    team_id = int(fixture["home_team_id"])
+    base = (team_id - 1) * 6
+    starters = ",".join(str(base + index) for index in range(1, 6))
+    sheet = _json(capsys, seeded, "team-sheet", "submit",
+                  "--fixture-id", str(fixture["id"]),
+                  "--team-id", str(team_id), "--starters", starters,
+                  "--submitted-on", "2026-09-11",
+                  "--substitutes", str(base + 6),
+                  "--captain-player-id", str(base + 1))
+    assert sheet["status"] == "submitted"
+    verdict = _json(capsys, seeded, "fixture", "lineup-check",
+                    "--fixture-id", str(fixture["id"]),
+                    "--team-id", str(team_id))
+    assert verdict["ok"] is False
+    assert {blocker["code"] for blocker in verdict["blockers"]} == {
+        "clearance_not_valid"}
+    err = _fails(capsys, seeded, 1, "team-sheet", "lock",
+                 "--sheet-id", str(sheet["id"]))
+    assert "sheet_lineup_ineligible" in err
+    err = _fails(capsys, seeded, 1, "fixture", "substitution",
+                 "--fixture-id", str(fixture["id"]),
+                 "--team-id", str(team_id),
+                 "--off-player-id", str(base + 1),
+                 "--on-player-id", str(base + 6), "--minute", "60")
+    assert "fixture_not_in_play" in err
+    withdrawn = _json(capsys, seeded, "team-sheet", "withdraw",
+                      "--sheet-id", str(sheet["id"]),
+                      "--reason", "wrong captain named")
+    assert withdrawn["status"] == "withdrawn"
+    incident = _json(capsys, seeded, "incident", "report",
+                     "--fixture-id", str(fixture["id"]),
+                     "--severity", "serious",
+                     "--description", "Floodlight failure",
+                     "--reported-by", "Match delegate",
+                     "--occurred-on", "2026-09-12",
+                     "--reported-at", "2026-09-12T16:40:00")
+    assert incident["effective_severity"] == "high"
+    assert incident["acknowledge_by"] == "2026-09-12T17:40:00"
+    confirmation = _json(capsys, seeded, "result", "confirmation",
+                         "--result-id", "1", "--as-of", "2026-09-13")
+    assert confirmation["state"] == "confirmation_overdue"
+    corrected = _json(capsys, seeded, "result", "correct",
+                      "--result-id", "1", "--home-score", "2",
+                      "--away-score", "2", "--corrected-on", "2026-09-10",
+                      "--reason", "referee report amended")
+    assert (corrected["home_score"], corrected["away_score"]) == (2, 2)

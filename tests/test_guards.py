@@ -166,7 +166,7 @@ def test_verb_registry_roles_and_handlers() -> None:
 def test_spec_registry_sanity() -> None:
     entities = all_entities()
     names = {entity.name for entity in entities}
-    assert len(names) == len(entities) == 35
+    assert len(names) == len(entities) == 38
     for entity in entities:
         assert entity.statuses, entity.name
         assert len(set(entity.statuses)) == len(entity.statuses)
@@ -198,8 +198,10 @@ def test_commands_index_matches_registry() -> None:
 
 def test_atomic_actions_registered_and_unique() -> None:
     """Every @atomic domain write registers one audit action name; the
-    remaining explicit transaction blocks are per-row sweeps (each row its
-    own boundary) plus the deliberate waitlist expiry commit."""
+    remaining explicit transaction blocks are the waitlist response
+    (expiry committed before its refusal), bundle import and the
+    repository write primitives;
+    every domain sweep runs under @atomic instead."""
     import re
     from pathlib import Path
 
@@ -217,9 +219,7 @@ def test_atomic_actions_registered_and_unique() -> None:
     assert len(declared) == len(set(declared)) >= 40
     assert set(declared) <= set(ATOMIC_ACTIONS)
     assert explicit == {
-        "domain_compliance.py": 1, "domain_discipline.py": 1,
-        "domain_operations.py": 2, "domain_payments.py": 1,
-        "domain_calendar.py": 1, "portability.py": 1, "repository.py": 1,
+        "domain_operations.py": 1, "portability.py": 1, "repository.py": 1,
     }
 
 
@@ -236,3 +236,33 @@ def test_duplication_filter_skips_parenthesized_imports(tmp_path: Path) -> None:
         "from pkg import (\n    ACTOR,\n    AT,\n)\nvalue = ACTOR\n",
         encoding="utf-8")
     assert module.filtered_lines(sample) == ["value = ACTOR"]
+
+
+def test_season_name_shape_is_shared_by_season_scoped_entities() -> None:
+    from seasonline.specs import SEASON_NAME, entity
+
+    assert [field.name for field in SEASON_NAME] == ["season_id", "name"]
+    assert SEASON_NAME[0].ref == "season" and SEASON_NAME[0].required
+    for scoped_entity in ("division", "fee-schedule", "award"):
+        opening_fields = entity(scoped_entity).fields[:2]
+        assert [field.name for field in opening_fields] == [
+            "season_id", "name"]
+        assert opening_fields[0].ref == "season"
+        assert opening_fields[1].required
+
+
+def test_invoice_plan_verbs_share_count_and_first_due_shape() -> None:
+    from seasonline.cli_registry import all_verbs
+    from seasonline.cli_verb_types import INVOICE_COUNT_FIRST_DUE
+
+    shared_names = [arg.name for arg in INVOICE_COUNT_FIRST_DUE]
+    assert shared_names == ["invoice_id", "count", "first_due"]
+    plan_verbs = {verb.name: verb for verb in all_verbs()
+                  if verb.name.startswith("invoice plan")
+                  or verb.name == "invoice instalment-plan"}
+    assert set(plan_verbs) == {"invoice instalment-plan",
+                               "invoice plan-status",
+                               "invoice plan-reschedule"}
+    for plan_verb in plan_verbs.values():
+        opening_args = [arg.name for arg in plan_verb.args[:3]]
+        assert opening_args == shared_names

@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-35 entities, 23 reports, 20 integrity checks, 327 commands.
+38 entities, 23 reports, 20 integrity checks, 381 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
@@ -92,10 +92,30 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    cap (`--max-matches-per-day`, default 2). `official eligibility`
    reports the same verdict without writing. Fees plus travel at
    45 cents/km land on the official's statement.
-5. **Record results** — `result record` / `verify` / `dispute` / `void`
-   (void returns the fixture to scheduled for replay), `fixture forfeit`,
-   `fixture abandon`, and match events (goals, cards, substitutions) that
-   require an approved registration.
+5. **Matchday and results** — `team-sheet submit` lodges a side's
+   starters, substitutes, captain and formation for a fixture (shape is
+   judged exactly against the division roster limits); `fixture
+   lineup-check` judges every named player at kickoff — approved
+   registration covering the fixture date, no active suspension, a valid
+   medical clearance — with a stable code per ineligible player, and
+   `team-sheet lock` refuses until that verdict is clear. A withdrawn
+   sheet (`team-sheet withdraw`, reason required) resubmits corrected on
+   the same row. `fixture substitution` records a change against the
+   locked sheet under the standard five-substitution, three-window limits
+   (half-time and same-minute changes share a window; a substituted
+   player returns only with `--rolling`). `incident report` stores a
+   matchday incident and returns its triage deadlines and follow-up
+   actions from the stored severity, escalated for safeguarding or a
+   stopped match; `incident resolve` closes it with a resolution.
+   `result record` / `verify` / `dispute` / `void` run the result
+   workflow (void returns the fixture to scheduled for replay);
+   `result confirmation` shows the confirm-by (7 days) and
+   dispute/correct-by (14 days) windows at an explicit date, and
+   `result correct` amends a score inside that window with a reason —
+   the fixture score moves in the same transaction and a verified result
+   reopens as disputed for re-verification. `fixture forfeit`,
+   `fixture abandon`, and match events (goals, cards) that require an
+   approved registration complete the picture.
 6. **Read the table** — `standings` computes the table as a pure function of
    played results: points, head-to-head points among tied teams, head-to-head
    difference, overall difference, scores for, disciplinary points, then
@@ -170,6 +190,44 @@ single engine; `integrity check` verifies cross-entity invariants
 as a versioned JSON bundle with per-row savepoints and honest partial
 reporting; `backup`, `audit verify` and `restore` are audit-chain gated.
 Database, backup and export files are written `0600`.
+
+## Playoff honours and fees closeout
+
+A decided bracket becomes stored honours through the ceremony, not by
+typing award rows by hand. `bracket honours --bracket-id N --held-on D`
+(supervisor, optional `--venue-id` and `--notes`) refuses while the
+final or an existing third-place slot is undecided, before the final's
+date, or outside the playoffs, awards and complete phases; the refusal
+names every blocker (`honours_blocked`). On success it stores one
+`honours-ceremony` row naming champion, runner-up and third place and
+allocates one decided team award per podium place under its trophy
+name (`<Bracket> Champions`, `<Bracket> Runners-up`,
+`<Bracket> Third place`). A bracket without a third-place slot simply
+has a two-place podium. `season honours-roll --season-id N --as-of D`
+reads the whole season back: every podium place with its trophy,
+ceremony date and award status, plus the complete brackets still
+awaiting a ceremony, so missing honours are named rather than omitted.
+
+Fees closeout is the money mirror. `invoice write-off-request`
+(supervisor) opens a forgiveness request against an open invoice
+balance; `write-off decide` approves and applies it, or rejects it,
+with separation of duties enforced -- the decider must differ from
+the requester (`approver_same_as_requester`) and the amount is
+re-judged against the live balance at decision time, never clamped.
+Approval applies a credit note for the forgiven amount; a full
+write-off marks the invoice `written-off` rather than `paid`, because
+the money was forgiven, not received. `fees settlement-plan` cuts a
+party's overdue balances into dated instalments and shows which
+invoice components each instalment reaches, late fees before
+principal, oldest first -- the same order `payment waterfall`
+previews. A party refund unwinds held money in the opposite spirit:
+unallocated money first, then allocated money newest-first, recorded
+as a `refunded` payment row so held totals never double count.
+`season fees` closes the loop with reconciliation identities --
+billed equals paid plus credited plus balance, invoice paid equals
+active allocations, invoice credited equals applied credit notes --
+and names pending write-offs and any drift as blockers beside the
+unsettled-fees figure behind the archive gate.
 
 ## Observability
 

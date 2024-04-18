@@ -13,20 +13,17 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from seasonline.errors import InputError, StorageError
+from seasonline import portability
+from seasonline.errors import StorageError
 from seasonline.repository import Repository
 from seasonline.specs import all_entities
 from seasonline.store import MIGRATIONS, Store
 
 
-def _open_backup(path: Path) -> Store:
-    if not path.exists():
-        raise InputError("backup_missing", f"no backup at {path}")
-    try:
-        return Store.open_readonly(path)
-    except sqlite3.Error as exc:
-        raise StorageError("backup_unreadable",
-                           f"backup cannot be opened: {exc}") from None
+def _present_tables(store: Store) -> set[str]:
+    """Table names physically present in an opened backup file."""
+    return {str(row["name"]) for row in store.query(
+        "SELECT name FROM sqlite_master WHERE type = 'table'")}
 
 
 def inspect_backup(path: Path) -> dict[str, Any]:
@@ -39,21 +36,20 @@ def inspect_backup(path: Path) -> dict[str, Any]:
 
 
 def _inspect_open(path: Path) -> dict[str, Any]:
-    with _open_backup(path) as store:
-        present = {str(row["name"]) for row in store.query(
-            "SELECT name FROM sqlite_master WHERE type = 'table'")}
+    with portability.open_backup_readonly(path) as store:
+        inspected_tables = _present_tables(store)
         expected = {spec.table for spec in all_entities()} | {
             "audit_log", "schema_meta"}
-        missing = sorted(expected - present)
-        extra = sorted(present - expected - {"sqlite_sequence"})
+        missing = sorted(expected - inspected_tables)
+        extra = sorted(inspected_tables - expected - {"sqlite_sequence"})
         integrity = [str(row["integrity_check"]) for row in store.query(
             "PRAGMA integrity_check")]
         fk_violations = store.query("PRAGMA foreign_key_check")
-        counts = _table_counts(store, present)
+        counts = _table_counts(store, inspected_tables)
         audit_ok, audit_rows, audit_head = (False, 0, "")
-        if "audit_log" in present:
+        if "audit_log" in inspected_tables:
             audit_ok, audit_rows, audit_head = store.verify_audit_chain()
-        schema = store.schema_version() if "schema_meta" in present else 0
+        schema = store.schema_version() if "schema_meta" in inspected_tables else 0
     legs = {"audit_chain": audit_ok,
             "integrity": integrity == ["ok"],
             "foreign_keys": not fk_violations,
@@ -118,10 +114,9 @@ def restore_proof(repo: Repository, path: Path) -> dict[str, Any]:
 
 def _audit_hashes(path: Path) -> set[str]:
     """Every audit hash in a backup, read-only; empty when no log."""
-    with _open_backup(path) as store:
-        present = {str(row["name"]) for row in store.query(
-            "SELECT name FROM sqlite_master WHERE type = 'table'")}
-        if "audit_log" not in present:
+    with portability.open_backup_readonly(path) as store:
+        hashed_tables = _present_tables(store)
+        if "audit_log" not in hashed_tables:
             return set()
         return {str(row["hash"]) for row in store.query(
             "SELECT hash FROM audit_log")}
@@ -183,7 +178,7 @@ def restore_readiness(repo: Repository, path: Path) -> dict[str, Any]:
     """One readiness verdict for restoring a backup over the live store.
 
     Composes the inspection legs and the restore proof into named
-    blockers: a backup that fails a leg, or whose audit head is not
+    restore_blockers: a backup that fails a leg, or whose audit head is not
     in the live chain (divergent history), is not ready; a verified
     ancestor is ready with its rollback cost stated in rows lost and
     gained.  Library view for embedding; the admin ``restore`` verb
@@ -191,14 +186,14 @@ def restore_readiness(repo: Repository, path: Path) -> dict[str, Any]:
     """
     inspection = inspect_backup(path)
     proof = restore_proof(repo, path)
-    blockers: list[str] = []
+    restore_blockers: list[str] = []
     if not inspection["ok"]:
-        blockers.append("backup_legs_failed:" + ",".join(inspection["failed_legs"]))
+        restore_blockers.append("backup_legs_failed:" + ",".join(inspection["failed_legs"]))
     if not proof["backup_head_in_live_chain"]:
-        blockers.append("audit_head_not_in_live_chain")
+        restore_blockers.append("audit_head_not_in_live_chain")
     if not proof["live_audit_ok"]:
-        blockers.append("live_audit_chain_broken")
-    return {"path": str(path), "ready": not blockers, "blockers": blockers,
+        restore_blockers.append("live_audit_chain_broken")
+    return {"path": str(path), "ready": not restore_blockers, "blockers": restore_blockers,
             "backup_ok": inspection["ok"],
             "failed_legs": inspection["failed_legs"],
             "same_head": proof["same_head"],

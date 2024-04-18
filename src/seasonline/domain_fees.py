@@ -11,18 +11,21 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from seasonline.errors import InputError, RefusalError, require_status
+from seasonline.errors import InputError, RefusalError, require_positive, require_status
 from seasonline.money import split_cents, stored_balance_cents
 from seasonline.repository import Repository, atomic
-from seasonline.sql_shapes import APPROVED_SEASON_REGISTRATIONS
+from seasonline.sql_shapes import (
+    APPROVED_SEASON_REGISTRATIONS,
+    OPEN_INVOICE_STATUSES,
+)
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
-OPEN_INVOICE = ("issued", "part-paid", "overdue")
+OPEN_INVOICE = OPEN_INVOICE_STATUSES
 
 
 def refresh_invoice(repo: Repository, invoice_id: int, *, at: str) -> Row:
-    totals = repo.store.query_one(
+    invoice_totals = repo.store.query_one(
         "SELECT"
         " (SELECT COALESCE(SUM(amount_cents),0) FROM invoice_lines"
         "   WHERE invoice_id = ? AND status = 'active') AS total,"
@@ -32,9 +35,9 @@ def refresh_invoice(repo: Repository, invoice_id: int, *, at: str) -> Row:
         "   WHERE invoice_id = ? AND status = 'applied') AS credited",
         (invoice_id, invoice_id, invoice_id),
     ) or {}
-    total = int(totals.get("total") or 0)
-    paid = int(totals.get("paid") or 0)
-    credited = int(totals.get("credited") or 0)
+    total = int(invoice_totals.get("total") or 0)
+    paid = int(invoice_totals.get("paid") or 0)
+    credited = int(invoice_totals.get("credited") or 0)
     balance = total - paid - credited
     repo.set_derived(
         "invoice", invoice_id,
@@ -70,8 +73,8 @@ def create_invoice(
     if due is None:
         days = 30
         if fee_schedule_id is not None:
-            schedule = repo.get("fee-schedule", fee_schedule_id)
-            days = int(schedule["due_days"])
+            invoice_schedule = repo.get("fee-schedule", fee_schedule_id)
+            days = int(invoice_schedule["due_days"])
         due = (issued + timedelta(days=days)).isoformat()
     parse_date(due, field="due_on")
     if due < issued_on:
@@ -79,8 +82,7 @@ def create_invoice(
     return repo.create("invoice",
         { "season_id": season_id, "team_id": team_id, "player_id": player_id,
             "fee_schedule_id": fee_schedule_id, "issued_on": issued_on,
-            "due_on": due, "description": description,
-        },
+            "due_on": due, "description": description,},
         actor=actor, at=at, status="draft",
     )
 
@@ -89,11 +91,10 @@ def create_invoice(
 def add_invoice_line(
     repo: Repository, invoice_id: int, *, description: str, quantity: int,
     unit_cents: int, actor: str, at: str, ) -> Row:
-    if quantity <= 0:
-        raise InputError("line_quantity", "quantity must be positive")
-    invoice = repo.get("invoice", invoice_id)
+    require_positive(quantity, "line_quantity", "quantity must be positive")
+    line_invoice = repo.get("invoice", invoice_id)
     require_status(
-        invoice, ("draft", "issued", "part-paid", "overdue"),
+        line_invoice, ("draft", "issued", "part-paid", "overdue"),
         "invoice_not_editable", "invoice",
     )
     line = repo.create(
@@ -162,21 +163,21 @@ _PARTIES = {
 def _generate_fees(
     repo: Repository, *, fee_schedule_id: int, issued_on: str,
     actor: str, at: str, applies_to: str, ) -> list[Row]:
-    """Invoice every party of one kind under a schedule, once each.
+    """Invoice every party of one kind under a generated_schedule, once each.
 
-    Regenerating skips parties already invoiced under this schedule rather
+    Regenerating skips parties already invoiced under this generated_schedule rather
     than double-charging them; the whole run is one transaction.
     """
     parse_date(issued_on, field="issued_on")
-    column, party_sql = _PARTIES[applies_to]
-    schedule = repo.get("fee-schedule", fee_schedule_id)
-    require_status(schedule, ("active",), "schedule_not_active",
-                   "fee schedule")
-    if schedule["applies_to"] != applies_to:
+    column, party_sql = _PARTIES[applies_to]  # closed table, never caller text
+    generated_schedule = repo.get("fee-schedule", fee_schedule_id)
+    require_status(generated_schedule, ("active",), "schedule_not_active",
+                   "fee generated_schedule")
+    if generated_schedule["applies_to"] != applies_to:
         raise RefusalError( f"schedule_not_{applies_to}",
             f"schedule does not apply to {applies_to}s",
         )
-    season_id = int(schedule["season_id"])
+    season_id = int(generated_schedule["season_id"])
     parties = repo.store.query(party_sql, (season_id,))
     invoiced = {
         int(row[column])
@@ -185,13 +186,13 @@ def _generate_fees(
             f" AND {column} IS NOT NULL",
             (fee_schedule_id,),
         )}
-    shares = split_cents(int(schedule["amount_cents"]),
-                         int(schedule["instalments"]))
+    shares = split_cents(int(generated_schedule["amount_cents"]),
+                         int(generated_schedule["instalments"]))
     return [
         issue_schedule_invoice(
-            repo, schedule, party_name=str(party["name"]), shares=shares,
-            description=str(schedule["name"]),
-            line_label=f"{schedule['name']} instalment",
+            repo, generated_schedule, party_name=str(party["name"]), shares=shares,
+            description=str(generated_schedule["name"]),
+            line_label=f"{generated_schedule['name']} instalment",
             issued_on=issued_on, actor=actor, at=at,
             team_id=int(party["id"]) if column == "team_id" else None,
             player_id=int(party["id"]) if column == "player_id" else None)

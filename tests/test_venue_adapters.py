@@ -39,8 +39,7 @@ def test_pitch_plan_counts_played_wear( repo: Repository, setup: dict, fixture: 
             fixture_minutes=(60, 60, 60), weekly_cap=1)
 
 
-def test_booking_quote_peak_discount_and_refusals(
-        repo: Repository, setup: dict) -> None:
+def test_booking_quote_peak_discount_and_refusals( repo: Repository, setup: dict) -> None:
     venue_id = int(setup["venue"]["id"])
     # Monday 2026-09-07 18:00 is peak; two pitches earn 500bp off.
     quote = venue_adapters.venue_booking_quote(
@@ -66,8 +65,7 @@ def test_booking_quote_peak_discount_and_refusals(
             floodlights_requested=True)
 
 
-def test_capacity_plan_split_and_headroom(
-        repo: Repository, setup: dict) -> None:
+def test_capacity_plan_split_and_headroom( repo: Repository, setup: dict) -> None:
     ground = make_venue(repo, "Capacity Ground", capacity=1000)
     plan = venue_adapters.venue_capacity_plan(
         repo, int(ground["id"]), safety_bp=9000, standing_bp=4000,

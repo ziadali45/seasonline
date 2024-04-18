@@ -14,8 +14,7 @@ def _digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def test_inspect_clean_backup(repo: Repository, store: Store,
-                              tmp_path: Path, demo: dict) -> None:
+def test_inspect_clean_backup(repo: Repository, store: Store,tmp_path: Path, demo: dict) -> None:
     clean_backup = tmp_path / "clean.db"
     portability.backup_database(store, clean_backup)
     before = _digest(clean_backup)
@@ -28,8 +27,7 @@ def test_inspect_clean_backup(repo: Repository, store: Store,
 
 
 def test_inspect_tampered_audit_fails_one_leg(repo: Repository, store: Store,
-                                              tmp_path: Path,
-                                              demo: dict) -> None:
+                                              tmp_path: Path,demo: dict) -> None:
     tampered_backup = tmp_path / "tampered.db"
     portability.backup_database(store, tampered_backup)
     with Store.open(tampered_backup) as tamper:
@@ -78,8 +76,7 @@ def test_compare_identical_backups(repo: Repository, store: Store,
     assert compared["audit_rows_delta"] == 0 and compared["both_ok"] is True
 
 
-def test_compare_ancestor_backup(repo: Repository, store: Store,
-                                 tmp_path: Path, demo: dict) -> None:
+def test_compare_ancestor_backup(repo: Repository, store: Store,tmp_path: Path, demo: dict) -> None:
     older = tmp_path / "older.db"
     newer = tmp_path / "newer.db"
     portability.backup_database(store, older)
@@ -117,3 +114,28 @@ def test_restore_readiness_blocked_tampered(repo: Repository, store: Store,
     assert restore_blocked["ready"] is False
     assert restore_blocked["backup_ok"] is False
     assert restore_blocked["blockers"][0].startswith("backup_legs_failed:")
+
+
+def test_bundle_header_is_the_one_identity_block(repo: Repository,demo: dict) -> None:
+    bundle = portability.export_bundle(repo, exported_at="2026-09-03T08:00:00Z")
+    header = portability.bundle_header(bundle)
+    assert header["format"] == "seasonline-bundle/1"
+    assert header["exported_at"] == "2026-09-03T08:00:00Z"
+    assert header["schema_version"] == repo.store.schema_version()
+    assert header["digest"] == portability.bundle_digest(bundle)
+    assert len(header["digest"]) == 64
+    sparse = portability.bundle_header({"tables": {}})
+    assert sparse["format"] is None and sparse["exported_at"] is None
+    assert sparse["schema_version"] is None
+
+
+def test_open_backup_readonly_refusals_match_verify(tmp_path: Path) -> None:
+    missing = tmp_path / "absent-zz.db"
+    with refused("backup_missing", InputError, "absent-zz.db"):
+        portability.open_backup_readonly(missing)
+    with refused("backup_missing", InputError, "absent-zz.db"):
+        portability.verify_backup(missing)
+    junk = tmp_path / "junk-zz.db"
+    junk.write_bytes(b"definitely not sqlite")
+    with refused("backup_unreadable", StorageError):
+        backup_views.inspect_backup(junk)

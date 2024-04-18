@@ -206,27 +206,27 @@ def _assess_slot(postponed: FixtureCandidate, others: Sequence[FixtureCandidate]
     slot_end = slot.kickoff_minutes + postponed.duration_minutes
     _plan_check(0 <= slot.kickoff_minutes <= 1439 and slot.pitch >= 1 and slot_end <= 1440,
            "plan_slot_shape", f"slot {slot} has an unusable kickoff or pitch")
-    reasons: list[str] = []
+    slot_reasons: list[str] = []
     margins: list[int] = []
     for other in others:
         shares_pitch = (other.venue_id, other.pitch, other.day) == (slot.venue_id, slot.pitch,
                                                                     slot.day)
         if shares_pitch and other.kickoff_minutes < slot_end \
                 and slot.kickoff_minutes < other.end_minutes:
-            reasons.append(f"venue_booked:{other.fixture_id}")
+            slot_reasons.append(f"venue_booked:{other.fixture_id}")
         for side in postponed.team_ids:
             if side in other.team_ids:
                 gap_days = abs((slot.day - other.day).days)
                 if gap_days == 0:
-                    reasons.append(f"team_busy:{side}:{other.fixture_id}")
+                    slot_reasons.append(f"team_busy:{side}:{other.fixture_id}")
                 elif gap_days - 1 < min_rest_days:
-                    reasons.append(f"rest_shortfall:{side}:{min_rest_days - gap_days + 1}")
+                    slot_reasons.append(f"rest_shortfall:{side}:{min_rest_days - gap_days + 1}")
                 margins.append(gap_days - 1 - min_rest_days)
     travel, unknown = _slot_travel(postponed, slot, home_venues, distances)
     margin = min(margins) if margins else None
     spare = min(margin, 10) if margin is not None else 10
-    return SlotAssessment(slot, not (reasons + unknown), 100 + 4 * spare - travel // 5,
-                          tuple(sorted(set(reasons + unknown))), margin, travel)
+    return SlotAssessment(slot, not (slot_reasons + unknown), 100 + 4 * spare - travel // 5,
+                          tuple(sorted(set(slot_reasons + unknown))), margin, travel)
 
 
 def _slot_travel(postponed: FixtureCandidate, slot: SlotCandidate,

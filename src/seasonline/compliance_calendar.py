@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from typing import NamedTuple
 
 from seasonline.errors import require_input as _gate
+from seasonline.money import basis_points_of
 
 _REQUIRED_KINDS = {1: ("cardiac", "concussion_baseline", "musculoskeletal"),
                    2: ("cardiac", "musculoskeletal"), 3: ("cardiac",), 4: ("general",)}
@@ -146,11 +147,11 @@ def coverage_gaps(season_start: date, season_end: date,
         cursor = max(cursor, cover_end + timedelta(days=1))
     if cursor <= season_end:
         gaps.append((cursor, season_end))
-    covered = sum((end - start).days + 1 for start, end in merged)
+    gap_covered_days = sum((end - start).days + 1 for start, end in merged)
     season_days = (season_end - season_start).days + 1
     longest = max(((end - start).days + 1 for start, end in gaps), default=0)
-    return CoverageReport(covered, season_days - covered, tuple(gaps),
-                          covered * 10000 // season_days, longest)
+    return CoverageReport(gap_covered_days, season_days - gap_covered_days, tuple(gaps),
+                          basis_points_of(gap_covered_days, season_days), longest)
 
 def official_gate(level: int, required_level: int, qualification_expires_on: date,
                   last_assessment_on: date, match_on: date,
@@ -166,16 +167,16 @@ def official_gate(level: int, required_level: int, qualification_expires_on: dat
     _gate(1 <= required_level <= 10, "invalid_required_level", "required level outside 1..10")
     _gate(assessment_max_age_days > 0, "invalid_assessment_age_limit", "age limit must be > 0")
     age_days = (match_on - last_assessment_on).days
-    reasons: list[str] = []
+    gate_reasons: list[str] = []
     if level < required_level:
-        reasons.append("level_below_required")
+        gate_reasons.append("level_below_required")
     if match_on > qualification_expires_on:
-        reasons.append("qualification_expired")
+        gate_reasons.append("qualification_expired")
     if age_days < 0:
-        reasons.append("assessment_in_future")
+        gate_reasons.append("assessment_in_future")
     elif age_days > assessment_max_age_days:
-        reasons.append("assessment_stale")
-    return OfficialGate(not reasons, tuple(reasons),
+        gate_reasons.append("assessment_stale")
+    return OfficialGate(not gate_reasons, tuple(gate_reasons),
                         (qualification_expires_on - match_on).days, age_days,
                         last_assessment_on + timedelta(days=assessment_max_age_days))
 

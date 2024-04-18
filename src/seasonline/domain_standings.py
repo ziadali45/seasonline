@@ -11,10 +11,15 @@ stable deterministic order.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import NamedTuple
 
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
-from seasonline.sql_shapes import CARD_POINTS_CASE
+from seasonline.sql_shapes import (
+    CARD_POINTS_CASE,
+    CASE_TEAM_JOIN,
+    EVENT_FIXTURE_JOIN,
+)
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -39,7 +44,7 @@ class TeamLine:
         return self.score_for - self.score_against
 
     def as_row(self, position: int, zone: str) -> dict[str, object]:
-        return { "position": position,
+        return {"position": position,
             "team_id": self.team_id,
             "team": self.name,
             "played": self.played,
@@ -56,11 +61,14 @@ class TeamLine:
             "zone": zone,}
 
 
-@dataclass(frozen=True)
-class Scoring:
+class Scoring(NamedTuple):
     win: int = 3
     draw: int = 1
     loss: int = 0
+
+
+DEFAULT_SCORING = Scoring()
+
 
 def scoring_of(season: Row) -> Scoring:
     """Season scoring rules as the value object ``compute_table`` consumes."""
@@ -118,7 +126,7 @@ def compute_table(
     teams: list[tuple[int, str]],
     results: list[tuple[int, int, int, int]],
     *,
-    scoring: Scoring = Scoring(),
+    scoring: Scoring = DEFAULT_SCORING,
     deductions: dict[int, int] | None = None,
     disciplinary: dict[int, int] | None = None, ) -> list[TeamLine]:
     """Build the ordered table.
@@ -228,7 +236,7 @@ def deduction_totals(repo: Repository, division_id: int) -> dict[int, int]:
     """
     return {int(row["team_id"]): int(row["total"]) for row in repo.store.query(
         "SELECT c.team_id, SUM(c.points_deducted) AS total"
-        " FROM discipline_cases c JOIN teams t ON t.id = c.team_id"
+        " FROM discipline_cases c" + CASE_TEAM_JOIN +
         " WHERE t.division_id = ? AND c.status = 'decided'"
         " AND c.team_id IS NOT NULL GROUP BY c.team_id", (division_id,))}
 
@@ -238,7 +246,7 @@ def disciplinary_totals(repo: Repository, division_id: int) -> dict[int, int]:
     return {int(row["team_id"]): int(row["total"]) for row in repo.store.query(
         "SELECT e.team_id, SUM(" + CARD_POINTS_CASE + ") AS total"
         " FROM match_events e"
-        " JOIN fixtures f ON f.id = e.fixture_id WHERE f.division_id = ?"
+        + EVENT_FIXTURE_JOIN + " WHERE f.division_id = ?"
         " AND e.event_type IN ('yellow-card','red-card')"
         " AND e.status != 'void' GROUP BY e.team_id", (division_id,))}
 
@@ -286,8 +294,7 @@ def team_form(repo: Repository, team_id: int, *, as_of: str, limit: int = 5) -> 
     )
 
 
-def season_outcomes(
-    repo: Repository, division_id: int, *, as_of: str) -> dict[str, object]:
+def season_outcomes( repo: Repository, division_id: int, *, as_of: str) -> dict[str, object]:
     """Champion/promotion/relegation picture at ``as_of``.
 
     ``complete`` is true only when no scheduled/confirmed/postponed fixture

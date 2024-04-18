@@ -43,7 +43,7 @@ def _separator(upper: MiniLine, lower: MiniLine,
                table: dict[int, dict[str, object]]) -> str:
     """First tiebreak key separating two adjacent mini-table lines."""
     upper_row, lower_row = table[upper.team_id], table[lower.team_id]
-    checks = (
+    separator_checks = (
         ("head_to_head_points", upper.points, lower.points),
         ("head_to_head_difference", upper.difference, lower.difference),
         ("head_to_head_scored", upper.scored, lower.scored),
@@ -54,14 +54,13 @@ def _separator(upper: MiniLine, lower: MiniLine,
         ("disciplinary", -table_cell(upper_row, "disciplinary"),
          -table_cell(lower_row, "disciplinary")),
     )
-    for label, upper_value, lower_value in checks:
+    for label, upper_value, lower_value in separator_checks:
         if upper_value != lower_value:
             return label
     return "team_name"
 
 
-def division_tied_groups(repo: Repository, division_id: int, *,
-                         as_of: str) -> dict[str, object]:
+def division_tied_groups(repo: Repository, division_id: int, *,as_of: str) -> dict[str, object]:
     """Points-tied groups with their head-to-head mini-tables exposed.
 
     The live table already orders tied teams by this mini-league; this
@@ -100,8 +99,7 @@ def division_tied_groups(repo: Repository, division_id: int, *,
                     "overall_difference": row["difference"],
                     "separated_from_next_by": (
                         _separator(line, mini[place + 1], by_id)
-                        if place + 1 < len(mini) else None),
-                })
+                        if place + 1 < len(mini) else None),})
             groups.append({
                 "points": members[0]["points"],
                 "teams": [row["team"] for row in members],
@@ -109,8 +107,7 @@ def division_tied_groups(repo: Repository, division_id: int, *,
                 "matches_between": sum(
                     1 for home, away, _hs, _as in results
                     if home in member_ids and away in member_ids),
-                "mini_table": lines,
-            })
+                "mini_table": lines,})
         index = end
     return {"tied_group_count": len(groups), "groups": groups,
             "division_id": division_id, "division": division["name"],
@@ -192,8 +189,7 @@ def team_form_splits(repo: Repository, team_id: int, *, as_of: str,
             "venue": "home" if at_home else "away",
             "opponent_id": away_id if at_home else home_id,
             "scored": scored, "conceded": conceded,
-            "letter": "W" if scored > conceded else "L" if scored < conceded else "D",
-        })
+            "letter": "W" if scored > conceded else "L" if scored < conceded else "D",})
     letters = [str(entry["letter"]) for entry in entries]
     return {"team_id": team_id, "team": team["name"], "division_id": division_id,
             "as_of": as_of, "window": window,

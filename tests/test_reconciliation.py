@@ -45,7 +45,8 @@ def test_repair_writes_computed_values_and_audits(repo: Repository, demo: dict) 
 
 
 def test_corrupted_totals_are_detected_with_delta(repo: Repository, demo: dict) -> None:
-    reconcile_demo(repo)
+    baseline_repair = reconcile_demo(repo)
+    assert baseline_repair["remaining_drift"] == 0
     repo.set_derived("invoice", 1, {"balance_cents": 49999}, at=AT)
     repo.set_derived("team", 2, {"registered_players": 99}, at=AT)
     repo.set_derived("fixture", 5, {"home_score": 7}, at=AT)
@@ -55,6 +56,7 @@ def test_corrupted_totals_are_detected_with_delta(repo: Repository, demo: dict) 
     stale = drift[("fixture", 5, "home_score")]
     assert stale["stored"] == 7 and stale["computed"] is None
     assert stale["delta"] is None
-    reconcile_demo(repo)
+    corrupted_repair = reconcile_demo(repo)
+    assert corrupted_repair["remaining_drift"] == 0
     assert derived_drift(repo) == []
     assert repo.get("fixture", 5)["home_score"] is None

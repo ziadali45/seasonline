@@ -22,8 +22,12 @@ from seasonline.officials_planning import (
     recommend_appointments,
 )
 from seasonline.repository import Repository
-from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, ClauseBuilder
-from seasonline.timeutil import parse_date, parse_time
+from seasonline.sql_shapes import (
+    ASSIGNMENT_FIXTURE_JOIN,
+    ClauseBuilder,
+    assignment_fixture_join,
+)
+from seasonline.timeutil import as_of_date, parse_date, parse_time
 
 _ENGINE_ROLE = {"referee": "referee", "assistant": "assistant",
                 "assistant-1": "assistant", "assistant-2": "assistant",
@@ -53,17 +57,17 @@ def official_recommendations(
     adapter reason codes before scoring.  Division tiers above six
     have no published crew shape and refuse in the engine.
     """
-    fixture, official_division = repo.fixture_and_division(fixture_id)
-    kickoff = _kickoff_moment(fixture)
+    recommended_fixture, official_division = repo.fixture_and_division(fixture_id)
+    kickoff = _kickoff_moment(recommended_fixture)
     duration = int(official_division["match_minutes"])
     window_end = kickoff + timedelta(
         minutes=duration + int(official_division["turnaround_minutes"]))
     assignments = repo.store.query(
         "SELECT a.official_id, a.fixture_id, a.assignment_role, a.status,"
         " f.scheduled_on, f.kickoff_at, d.match_minutes,"
-        " d.turnaround_minutes FROM official_assignments a"
-        " JOIN fixtures f ON f.id = a.fixture_id" + FIXTURE_DIVISION_JOIN +
-        " WHERE a.status IN ('offered', 'confirmed', 'completed')"
+        " d.turnaround_minutes"
+        + assignment_fixture_join(
+            "a.status IN ('offered', 'confirmed', 'completed')") +
         " ORDER BY a.official_id, f.scheduled_on, f.kickoff_at, a.id")
     familiar: dict[int, set[int]] = {}
     last_end: dict[int, datetime] = {}
@@ -72,14 +76,14 @@ def official_recommendations(
     crew_roles: list[str] = []
     assessors = 0
     for row in assignments:
-        official_id = int(row["official_id"])
+        recommended_official_id = int(row["official_id"])
         start = datetime.combine(
             parse_date(str(row["scheduled_on"]), field="scheduled_on"),
             parse_time(str(row["kickoff_at"])))
         end = start + timedelta(minutes=int(row["match_minutes"])
                                 + int(row["turnaround_minutes"]))
         if int(row["fixture_id"]) == fixture_id:
-            already.add(official_id)
+            already.add(recommended_official_id)
             mapped = _ENGINE_ROLE.get(str(row["assignment_role"]))
             if mapped is None:
                 assessors += 1
@@ -87,14 +91,14 @@ def official_recommendations(
                 crew_roles.append(mapped)
         if int(row["fixture_id"]) != fixture_id:
             if start < window_end and kickoff < end:
-                busy.add(official_id)
+                busy.add(recommended_official_id)
             if (row["status"] in ("confirmed", "completed")
                     and end <= kickoff
-                    and end > last_end.get(official_id, datetime.min)):
-                last_end[official_id] = end
+                    and end > last_end.get(recommended_official_id, datetime.min)):
+                last_end[recommended_official_id] = end
     for row in repo.store.query("SELECT a.official_id, f.home_team_id, f.away_team_id"
             " FROM official_assignments a"
-            " JOIN fixtures f ON f.id = a.fixture_id"
+            + ASSIGNMENT_FIXTURE_JOIN +
             " WHERE a.status = 'completed'"):
         familiar.setdefault(int(row["official_id"]), set()).update(
             (int(row["home_team_id"]), int(row["away_team_id"])))
@@ -104,31 +108,31 @@ def official_recommendations(
     refused: list[tuple[int, str]] = []
     day_start = datetime.combine(kickoff.date(), time.min)
     for official in officials:
-        official_id = int(official["id"])
-        distance = travel_km.get(official_id)
+        recommended_official_id = int(official["id"])
+        distance = travel_km.get(recommended_official_id)
         cap = official["max_travel_km"]
-        refusal = ("already_assigned" if official_id in already else
+        refusal = ("already_assigned" if recommended_official_id in already else
                    "travel_unknown" if distance is None else
                    "travel_over_max"
                    if cap is not None and distance > int(cap) else None)
         if refusal is not None:
-            refused.append((official_id, refusal))
+            refused.append((recommended_official_id, refusal))
         if refusal is None and distance is not None:
             affiliated = official["affiliated_team_id"]
             candidates.append(OfficialCandidate(
-                official_id=official_id,
+                official_id=recommended_official_id,
                 level=int(official["qualification_level"]),
                 travel_km=distance,
                 affiliated_team_id=(None if affiliated is None
                                     else int(affiliated)),
-                familiar_team_ids=frozenset(familiar.get(official_id, ())),
-                availability=() if official_id in busy else (
+                familiar_team_ids=frozenset(familiar.get(recommended_official_id, ())),
+                availability=() if recommended_official_id in busy else (
                     (day_start, day_start + timedelta(days=1)),),
-                last_assignment_end=last_end.get(official_id),
+                last_assignment_end=last_end.get(recommended_official_id),
                 status=str(official["status"])))
     need = FixtureNeed(division_tier=int(official_division["tier"]),
-                       home_team_id=int(fixture["home_team_id"]),
-                       away_team_id=int(fixture["away_team_id"]),
+                       home_team_id=int(recommended_fixture["home_team_id"]),
+                       away_team_id=int(recommended_fixture["away_team_id"]),
                        kickoff=kickoff,
                        role=_ENGINE_ROLE.get(role, role),
                        duration_minutes=duration)
@@ -136,8 +140,7 @@ def official_recommendations(
                                             limit=limit)
     refused.extend(recommendation.refused)
     crew = crew_completeness(int(official_division["tier"]), tuple(crew_roles))
-    return {
-        "fixture_id": fixture_id, "role": role,
+    return {"fixture_id": fixture_id, "role": role,
         "division_tier": int(official_division["tier"]),
         "ranked": [{"official_id": score.official_id,
                     "official": names[score.official_id],
@@ -147,9 +150,9 @@ def official_recommendations(
                     "rest_points": score.rest_points,
                     "familiarity_points": score.familiarity_points}
                    for score in recommendation.ranked],
-        "refused": [{"official_id": official_id,
-                     "official": names[official_id], "reason": reason}
-                    for official_id, reason in sorted(refused)],
+        "refused": [{"official_id": recommended_official_id,
+                     "official": names[recommended_official_id], "reason": reason}
+                    for recommended_official_id, reason in sorted(refused)],
         "crew": {"required": [list(pair) for pair in crew.required],
                  "missing": [list(pair) for pair in crew.missing],
                  "surplus": [list(pair) for pair in crew.surplus],
@@ -175,11 +178,10 @@ def arrears_ageing_report(repo: Repository, *, as_of: str,
     netting against other teams.  Team/season filters are checked for
     existence so a typo is a refusal, not an empty report.
     """
-    assessed = parse_date(as_of, field="as_of")
+    ageing_assessed_on = as_of_date(as_of)
     ageing_filter = ClauseBuilder(
         "status IN ('issued', 'part-paid', 'overdue')", "balance_cents > 0")
-    if team_id is not None:
-        repo.get("team", team_id)
+    repo.require_optional("team", team_id)
     ageing_filter.add_if(team_id is not None, "team_id = ?", team_id)
     if season_id is not None:
         _arrears_season = repo.get("season", season_id)
@@ -189,7 +191,7 @@ def arrears_ageing_report(repo: Repository, *, as_of: str,
         + ageing_filter.where_sql + " ORDER BY due_on, id", ageing_filter.bound)
     ageing = arrears_ageing(
         [(str(row["id"]), parse_date(str(row["due_on"]), field="due_on"),
-          int(row["balance_cents"])) for row in arrears_rows], as_of=assessed)
+          int(row["balance_cents"])) for row in arrears_rows], as_of=ageing_assessed_on)
     amounts = (ageing.current_cents, ageing.days_1_30_cents,
                ageing.days_31_60_cents, ageing.days_61_90_cents,
                ageing.over_90_cents)
@@ -215,7 +217,7 @@ def expiry_report(repo: Repository, *, as_of: str,
     merged by band -- a document and a clearance sharing an id stay
     distinct items.
     """
-    assessed = parse_date(as_of, field="as_of")
+    expiry_assessed_on = as_of_date(as_of)
     sources = (
         ("document", "SELECT id, expires_on FROM documents"
                      " WHERE status IN ('valid', 'expiring')"
@@ -225,20 +227,20 @@ def expiry_report(repo: Repository, *, as_of: str,
                       " ORDER BY expires_on, id"))
     details: dict[tuple[str, int], str] = {}
     merged: dict[str, tuple[int | None, list[dict[str, object]]]] = {}
-    order: list[str] = []
+    expiry_sequence: list[str] = []
     for kind, sql in sources:
         expiry_items: list[ExpiryItem] = []
         for row in repo.store.query(sql):
             details[(kind, int(row["id"]))] = str(row["expires_on"])
             expiry_items.append(ExpiryItem(int(row["id"]), kind, parse_date(
                 str(row["expires_on"]), field="expires_on")))
-        for bucket in expiry_forecast(tuple(expiry_items), assessed,
+        for bucket in expiry_forecast(tuple(expiry_items), expiry_assessed_on,
                                       horizons):
             entry = merged.get(bucket.label)
             if entry is None:
                 entry = (bucket.horizon_days, [])
                 merged[bucket.label] = entry
-                order.append(bucket.label)
+                expiry_sequence.append(bucket.label)
             for subject_id in bucket.subject_ids:
                 expires_on = details[(kind, subject_id)]
                 entry[1].append({
@@ -246,9 +248,9 @@ def expiry_report(repo: Repository, *, as_of: str,
                     "expires_on": expires_on,
                     "days_until": (parse_date(expires_on,
                                               field="expires_on")
-                                   - assessed).days})
+                                   - expiry_assessed_on).days})
     buckets: list[dict[str, object]] = []
-    for label in order:
+    for label in expiry_sequence:
         horizon_days, bucket_items = merged[label]
         bucket_items.sort(key=lambda item: (str(item["expires_on"]),
                                             str(item["kind"]),

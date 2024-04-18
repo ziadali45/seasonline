@@ -2,8 +2,10 @@
 
 Confirmation is gated on every blocker being clear: a venue, a confirmed
 referee, both squads at or above the division roster minimum, and no
-approved player under an active suspension on the fixture date.  Readiness
-is computed live at an explicit date and returned as data, so operators see
+approved player under an active suspension on the fixture date.  Team
+sheet status per side is reported alongside, informational only: a
+missing or unlocked sheet does not block confirmation.  Readiness is
+computed live at an explicit date and returned as data, so operators see
 the full list rather than fixing one refusal at a time.
 """
 
@@ -11,39 +13,42 @@ from __future__ import annotations
 
 from datetime import datetime, time
 
-from seasonline.errors import RefusalError, require_status
-from seasonline.matchday_planning import ReadinessFacts, readiness_checklist
+from seasonline.errors import InputError, RefusalError, require_status
+from seasonline.matchday_planning import (
+    ReadinessFacts,
+    incident_follow_up,
+    readiness_checklist,
+)
 from seasonline.repository import Repository, atomic, json_ids
 from seasonline.sql_shapes import (
     APPROVED_SEASON_REGISTRATIONS,
     REGISTRATION_COUNT,
+    SUSPENSION_PLAYER_JOIN,
+    SUSPENSION_REGISTRATION_JOIN,
     json_in,
 )
 from seasonline.store import Row
-from seasonline.timeutil import parse_date, parse_time
+from seasonline.timeutil import parse_date, parse_moment, parse_time
 
 
-def fixture_readiness(
-    repo: Repository, fixture_id: int, *, as_of: str) -> dict[str, object]:
-    assessed_on = parse_date(as_of, field="as_of")
+def fixture_readiness( repo: Repository, fixture_id: int, *, as_of: str) -> dict[str, object]:
+    readiness_on = parse_date(as_of, field="as_of")
     fixture, matchday_division = repo.fixture_and_division(fixture_id)
-    team_ids = json_ids((int(fixture["home_team_id"]),
-                         int(fixture["away_team_id"])))
-    blockers: list[str] = []
+    playing_ids = Repository.fixture_team_ids(fixture)
+    team_ids = json_ids(playing_ids)
+    readiness_blockers: list[str] = []
     if fixture["status"] not in ("scheduled", "confirmed"):
-        blockers.append(f"fixture is {fixture['status']}")
+        readiness_blockers.append(f"fixture is {fixture['status']}")
     if fixture["venue_id"] is None:
-        blockers.append("no venue assigned")
+        readiness_blockers.append("no venue assigned")
     referee = repo.store.query_one(
         "SELECT id FROM official_assignments WHERE fixture_id = ?"
         " AND assignment_role = 'referee' AND status = 'confirmed'",
         (fixture_id,),
     )
     if referee is None:
-        blockers.append("no confirmed referee")
-    teams = repo.get_many(
-        "team", [int(fixture["home_team_id"]), int(fixture["away_team_id"])]
-    )
+        readiness_blockers.append("no confirmed referee")
+    teams = repo.get_many("team", playing_ids)
     counts = {
         int(row["team_id"]): int(row["approved"])
         for row in repo.store.query("SELECT team_id, COUNT(*) AS approved FROM registrations"
@@ -53,19 +58,18 @@ def fixture_readiness(
             (int(matchday_division["season_id"]), team_ids),
         )}
     minimum = int(matchday_division["roster_min"])
-    for team_id in (int(fixture["home_team_id"]), int(fixture["away_team_id"])):
+    for team_id in playing_ids:
         approved = counts.get(team_id, 0)
         if approved < minimum:
             name = teams[team_id]["name"] if team_id in teams else team_id
-            blockers.append(
-                f"{name} has {approved} approved players,"
+            readiness_blockers.append(f"{name} has {approved} approved players,"
                 f" division minimum is {minimum}"
             )
     suspended = repo.store.query(
         "SELECT p.full_name FROM suspensions s"
-        " JOIN registrations r ON r.player_id = s.player_id"
+        + SUSPENSION_REGISTRATION_JOIN +
         "   AND r.status = 'approved' AND r.season_id = ?"
-        " JOIN players p ON p.id = s.player_id"
+        + SUSPENSION_PLAYER_JOIN +
         " WHERE s.status = 'active' AND s.starts_on <= ?"
         " AND (s.ends_on IS NULL OR s.ends_on >= ?)"
         " AND " + json_in("r.team_id") +
@@ -74,8 +78,7 @@ def fixture_readiness(
          fixture["scheduled_on"], team_ids),
     )
     for row in suspended:
-        blockers.append(
-            f"{row['full_name']} is suspended on {fixture['scheduled_on']}"
+        readiness_blockers.append(f"{row['full_name']} is suspended on {fixture['scheduled_on']}"
         )
     season_id = int(matchday_division["season_id"])
     scheduled_on = str(fixture["scheduled_on"])
@@ -102,14 +105,13 @@ def fixture_readiness(
         officials_confirmed=referee is not None,
         squads_registered=all(
             counts.get(team_id, 0) >= minimum
-            for team_id in (int(fixture["home_team_id"]),
-                            int(fixture["away_team_id"]))),
+            for team_id in playing_ids),
         clearances_valid=missing_clearances == 0 and not suspended,
         kit_issued=kit_teams == 2,
         communications_sent=communications_sent > 0)
     kickoff = datetime.combine(parse_date(scheduled_on, field="scheduled_on"),
                                parse_time(str(fixture["kickoff_at"])))
-    assessed = datetime.combine(assessed_on, time.min)
+    assessed = datetime.combine(readiness_on, time.min)
     if assessed > kickoff:
         # The engine scores an assessment made before kickoff; after it
         # there is no honest score, so the fields say so instead.
@@ -126,11 +128,34 @@ def fixture_readiness(
                 {"name": name, "severity": severity, "weight": weight}
                 for name, severity, weight in report.blockers],
             "minutes_to_kickoff": report.minutes_to_kickoff,
-            "assessment_note": "hard blockers gate confirmation; the "
+            "assessment_note": "hard readiness_blockers gate confirmation; the "
                                "score also weighs clearances, kit and "
                                "communications"}
+    sheets = {
+        int(row["team_id"]): row
+        for row in repo.store.query(
+            "SELECT team_id, status, starters, substitutes, formation"
+            " FROM team_sheets WHERE fixture_id = ?", (fixture_id,))}
+    team_sheets: list[dict[str, object]] = []
+    for team_id in playing_ids:
+        sheet = sheets.get(team_id)
+        if sheet is None:
+            team_sheets.append({"team_id": team_id, "sheet_status": None,
+                                "starters": 0, "substitutes": 0,
+                                "formation": None})
+        else:
+            team_sheets.append({
+                "team_id": team_id, "sheet_status": sheet["status"],
+                "starters": len(str(sheet["starters"]).split(",")),
+                "substitutes": (len(str(sheet["substitutes"]).split(","))
+                                if sheet["substitutes"] else 0),
+                "formation": sheet["formation"]})
     return {"fixture_id": fixture_id, "scheduled_on": scheduled_on,
-            "ready": not blockers, "blockers": blockers, **score}
+            "ready": not readiness_blockers, "blockers": readiness_blockers,
+            "team_sheets": team_sheets,
+            "sheets_locked": sum(1 for row in team_sheets
+                                 if row["sheet_status"] == "locked"),
+            **score}
 
 
 @atomic("confirm_fixture")
@@ -147,3 +172,51 @@ def confirm_fixture(repo: Repository, fixture_id: int, *, as_of: str, actor: str
         )
     return repo.domain_transition("fixture", fixture_id, "confirmed", actor, at
     )
+
+
+@atomic("report_incident")
+def report_incident(
+    repo: Repository, fixture_id: int | None = None, *, severity: str,
+    description: str, reported_by: str, occurred_on: str, reported_at: str,
+    actor: str, at: str, safeguarding: bool = False,
+    match_stopped: bool = False, venue_id: int | None = None) -> dict[str, object]:
+    """Record a matchday incident and return it with its triage deadlines.
+
+    The venue defaults to the fixture venue; naming a different venue for
+    a fixture incident refuses, as does an occurrence after the report.
+    """
+    if not description.strip():
+        raise InputError("incident_description_required",
+                         "incident description must not be blank")
+    if not reported_by.strip():
+        raise InputError("incident_reporter_required",
+                         "incident reported_by must not be blank")
+    occurred = parse_date(occurred_on, field="occurred_on")
+    reported = parse_moment(reported_at, field="reported_at")
+    if occurred > reported.date():
+        raise RefusalError("incident_occurred_after_report",
+                           f"occurred {occurred} after report {reported.date()}")
+    follow_up = incident_follow_up(severity, reported,
+                                   safeguarding=safeguarding,
+                                   match_stopped=match_stopped)
+    if fixture_id is not None:
+        fixture = repo.get("fixture", fixture_id)
+        fixture_venue = fixture["venue_id"]
+        if venue_id is not None and fixture_venue is not None \
+                and venue_id != int(fixture_venue):
+            raise RefusalError("incident_venue_mismatch",
+                               "incident venue is not the fixture venue")
+        if venue_id is None and fixture_venue is not None:
+            venue_id = int(fixture_venue)
+    incident = repo.create("incident", {
+        "fixture_id": fixture_id, "venue_id": venue_id,
+        "occurred_on": occurred.isoformat(), "severity": severity,
+        "description": description.strip(),
+        "reported_by": reported_by.strip(),
+    }, actor=actor, at=at, status="reported")
+    triage = follow_up.triage
+    return {**incident, "effective_severity": triage.severity,
+            "acknowledge_by": triage.acknowledge_by.isoformat(),
+            "resolve_by": triage.resolve_by.isoformat(),
+            "escalate_to": triage.escalate_to,
+            "follow_up_actions": list(follow_up.actions)}
