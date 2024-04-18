@@ -21,7 +21,14 @@ from seasonline.eligibility_windows import (
 )
 from seasonline.errors import require_input
 from seasonline.repository import Repository
-from seasonline.sql_shapes import active_suspension_clause
+from seasonline.sql_shapes import (
+    EVENT_FIXTURE_JOIN,
+    FIXTURE_DIVISION_JOIN,
+    REGISTRATION_PLAYER_NAME_JOIN,
+    REGISTRATION_TEAM_JOIN,
+    SUSPENSION_REGISTRATION_JOIN,
+    active_suspension_clause,
+)
 from seasonline.timeutil import age_on, parse_date
 
 
@@ -50,14 +57,14 @@ def player_age_band(repo: Repository, player_id: int, *, team_id: int,
     player = repo.get("player", player_id)
     team, division, season = repo.team_context(team_id)
     born = parse_date(str(player["date_of_birth"]), field="date_of_birth")
-    season_start = parse_date(str(season["starts_on"]), field="starts_on")
-    age = age_on(born, season_start)
+    band_season_start = parse_date(str(season["starts_on"]), field="starts_on")
+    age = age_on(born, band_season_start)
     category = None
     min_age = division["min_age"]
     max_age = division["max_age"]
     if min_age is not None and max_age is not None:
         verdict = check_age_band(born, AgeBand(int(min_age), int(max_age)),
-                                 season_start, playing_up_years)
+                                 band_season_start, playing_up_years)
         category, eligible = verdict.category, verdict.eligible
         shortfall, excess = verdict.shortfall_years, verdict.excess_years
     elif min_age is not None and age < int(min_age):
@@ -70,12 +77,11 @@ def player_age_band(repo: Repository, player_id: int, *, team_id: int,
         category, eligible, shortfall, excess = "unbanded", True, 0, 0
     if category is None:
         category, eligible, shortfall, excess = "in_band", True, 0, 0
-    return {
-        "player_id": player_id, "player": player["full_name"],
+    return {"player_id": player_id, "player": player["full_name"],
         "date_of_birth": born.isoformat(), "team_id": team_id,
         "team": team["name"], "division_id": division["id"],
         "division": division["name"], "season_id": season["id"],
-        "season_starts_on": season_start.isoformat(),
+        "season_starts_on": band_season_start.isoformat(),
         "age_at_season_start": age, "min_age": min_age, "max_age": max_age,
         "playing_up_years": playing_up_years, "category": category,
         "eligible": eligible, "shortfall_years": shortfall,
@@ -85,7 +91,7 @@ def player_age_band(repo: Repository, player_id: int, *, team_id: int,
         "last_in_band_day": ((_turns_on(born, int(max_age) + 1)
                               - timedelta(days=1)).isoformat()
                              if max_age is not None else None),
-        "birthday_on_season_start": _turns_on(born, age) == season_start,
+        "birthday_on_season_start": _turns_on(born, age) == band_season_start,
     }
 
 
@@ -109,12 +115,12 @@ def team_squad_readiness(repo: Repository, team_id: int, *, as_of: str,
     approved = repo.store.query(
         "SELECT p.id AS player_id, p.full_name, p.position,"
         " r.shirt_number FROM registrations r"
-        " JOIN players p ON p.id = r.player_id"
+        + REGISTRATION_PLAYER_NAME_JOIN +
         " WHERE r.team_id = ? AND r.season_id = ? AND r.status = 'approved'"
         " ORDER BY p.full_name, p.id", (team_id, squad_season_id))
     suspended_ids = {int(row["player_id"]) for row in repo.store.query(
         "SELECT DISTINCT s.player_id FROM suspensions s"
-        " JOIN registrations r ON r.player_id = s.player_id"
+        + SUSPENSION_REGISTRATION_JOIN +
         " WHERE r.team_id = ? AND r.season_id = ? AND r.status = 'approved'"
         " AND " + active_suspension_clause("s"),
         (team_id, squad_season_id, readiness_day.isoformat(), readiness_day.isoformat()))}
@@ -165,8 +171,7 @@ def team_squad_readiness(repo: Repository, team_id: int, *, as_of: str,
 
 def player_transfer_check(repo: Repository, player_id: int, *,
                           to_team_id: int, on: str,
-                          clearance_certificate: bool = False
-                          ) -> dict[str, object]:
+                          clearance_certificate: bool = False) -> dict[str, object]:
     """Transfer verdict for a move to ``to_team_id`` on ``on``.
 
     The destination season's registration window is the transfer
@@ -184,7 +189,7 @@ def player_transfer_check(repo: Repository, player_id: int, *,
     transfer_season_id = int(season["id"])
     current = repo.store.query_one(
         "SELECT r.team_id, t.name AS team_name FROM registrations r"
-        " JOIN teams t ON t.id = r.team_id WHERE r.player_id = ?"
+        + REGISTRATION_TEAM_JOIN + " WHERE r.player_id = ?"
         " AND r.status = 'approved' ORDER BY r.id DESC LIMIT 1", (player_id,))
     from_name = str(current["team_name"]) if current else ""
     completed = repo.store.scalar_int(
@@ -195,8 +200,8 @@ def player_transfer_check(repo: Repository, player_id: int, *,
         " AS for_other,"
         " COUNT(DISTINCT CASE WHEN e.team_id = ? THEN e.fixture_id END)"
         " AS for_destination FROM match_events e"
-        " JOIN fixtures f ON f.id = e.fixture_id"
-        " JOIN divisions d ON d.id = f.division_id"
+        + EVENT_FIXTURE_JOIN
+        + FIXTURE_DIVISION_JOIN +
         " WHERE e.player_id = ? AND d.season_id = ? AND e.status != 'void'",
         (to_team_id, to_team_id, player_id, transfer_season_id)) or {}
     for_other = int(appearances.get("for_other") or 0)

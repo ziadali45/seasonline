@@ -1,6 +1,13 @@
 
 from seasonline.domain_standings import Scoring, compute_table
-from tests.factories import refused
+from tests.factories import (
+    counted_results,
+    dispute_result,
+    record_result,
+    refused,
+    season_outcomes,
+    void_result,
+)
 
 TEAMS = [(1, "Alpha"), (2, "Beta"), (3, "Gamma"), (4, "Delta")]
 
@@ -68,7 +75,6 @@ def test_empty_results_name_order_stable() -> None:
 
 
 def test_season_outcomes_provisional_then_complete() -> None:
-    from seasonline import domain_results, domain_standings
     from seasonline.repository import Repository
     from seasonline.store import Store
     from tests.factories import ACTOR, AT, division_id, league_setup, round_robin
@@ -76,29 +82,23 @@ def test_season_outcomes_provisional_then_complete() -> None:
     with Store.open(":memory:") as store:
         repo = Repository(store)
         setup = league_setup(repo, ("Alpha", "Beta", "Gamma", "Delta"))
-        repo.update(
-            "division", division_id(setup),
+        repo.update("division", division_id(setup),
             {"promotion_places": 1, "relegation_places": 1}, actor=ACTOR, at=AT,
         )
         fixtures = round_robin(repo, setup)
-        outcomes = domain_standings.season_outcomes(
-            repo, division_id(setup), as_of="2026-09-01"
-        )
+        outcomes = season_outcomes(repo, setup, "2026-09-01")
         assert outcomes["complete"] is False
         assert outcomes["champion"] is None
         assert outcomes["fixtures_remaining"] == 6
         strength = {int(team["id"]): 4 - index
                     for index, team in enumerate(setup["teams"])}
         for calendar_fixture in fixtures:
-            domain_results.record_result(
-                repo, int(calendar_fixture["id"]),
-                home_score=strength[int(calendar_fixture["home_team_id"])],
-                away_score=strength[int(calendar_fixture["away_team_id"])],
-                recorded_on=str(calendar_fixture["scheduled_on"]), actor=ACTOR, at=AT,
-            )
-        outcomes = domain_standings.season_outcomes(
-            repo, division_id(setup), as_of="2026-10-01"
-        )
+            record_result(
+                repo, calendar_fixture,
+                strength[int(calendar_fixture["home_team_id"])],
+                strength[int(calendar_fixture["away_team_id"])],
+                recorded_on=str(calendar_fixture["scheduled_on"]))
+        outcomes = season_outcomes(repo, setup, "2026-10-01")
         assert outcomes["complete"] is True
         assert outcomes["champion"] == "Alpha"
         assert outcomes["promoted"] == ["Alpha"]
@@ -107,24 +107,20 @@ def test_season_outcomes_provisional_then_complete() -> None:
 
 
 def test_counted_results_excludes_void_and_future(repo, setup, fixture) -> None:
-    from seasonline import domain_results, domain_standings
-    from tests.factories import ACTOR, AT, division_id, record_result
-
-    division = division_id(setup)
-    assert domain_standings.counted_results(repo, division, as_of="2026-09-04") == []
+    from seasonline import domain_standings
+    from tests.factories import record_result
+    assert counted_results(repo, setup, "2026-09-04") == []
     result = record_result(repo, fixture, 2, 1)
-    rows = domain_standings.counted_results(repo, division, as_of="2026-09-05")
+    rows = counted_results(repo, setup, "2026-09-05")
     assert [(row["fixture_id"], row["result_status"], row["fixture_status"])
             for row in rows] == [(fixture["id"], "recorded", "played")]
     assert domain_standings.result_tuples(rows) == [
         (int(fixture["home_team_id"]), int(fixture["away_team_id"]), 2, 1)]
-    domain_results.dispute_result(repo, int(result["id"]), actor=ACTOR, at=AT,
-                                  reason="score queried by away captain")
-    disputed = domain_standings.counted_results(repo, division, as_of="2026-09-05")
+    dispute_result(repo, result, "score queried by away captain")
+    disputed = counted_results(repo, setup, "2026-09-05")
     assert [row["result_status"] for row in disputed] == ["disputed"]
-    domain_results.void_result(repo, int(result["id"]), actor=ACTOR, at=AT,
-                               reason="fixture was a friendly, not league")
-    assert domain_standings.counted_results(repo, division, as_of="2026-09-05") == []
+    void_result(repo, result, "fixture was a friendly, not league")
+    assert counted_results(repo, setup, "2026-09-05") == []
 
 
 def test_scoring_of_and_table_cell_refusals(repo, setup) -> None:

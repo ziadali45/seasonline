@@ -29,6 +29,18 @@ class PricedSanction:
     prior_count: int = 0
 
 
+def priced_sanction_row(priced: PricedSanction) -> dict[str, object]:
+    """Render a priced sanction as the plain row both tariff views emit.
+
+    Case preview and tariff quote show the same adjusted sanction; one
+    rendering keeps matches, exact fine cents, points, multiplier and
+    prior count from being spelled (and drifting) in both adapters.
+    """
+    return {"matches": priced.matches, "fine_cents": priced.fine_cents,
+            "points": priced.points, "multiplier_bp": priced.multiplier_bp,
+            "prior_count": priced.prior_count}
+
+
 @_dc(frozen=True, slots=True, eq=True)
 class CardAssessment:
     yellow_bans: int

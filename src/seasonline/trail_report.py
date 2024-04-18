@@ -17,6 +17,7 @@ from seasonline.audit_analytics import (
     velocity_bursts,
 )
 from seasonline.repository import Repository
+from seasonline.sql_shapes import AUDIT_SELECT
 from seasonline.store import GENESIS_HASH
 from seasonline.timeutil import parse_time
 
@@ -30,8 +31,7 @@ def audit_trail_report(repo: Repository, *, actor: str | None = None,
                        burst_threshold: int = 50,
                        burst_window_minutes: int = 60,
                        day_start: str = "07:00", day_end: str = "19:00",
-                       workdays: tuple[int, ...] = (0, 1, 2, 3, 4)
-                       ) -> dict[str, object]:
+                       workdays: tuple[int, ...] = (0, 1, 2, 3, 4)) -> dict[str, object]:
     """Summarise the audit log, optionally for one actor's activity.
 
     Reversals pair a create with a same-actor void/cancel/reverse
@@ -42,16 +42,14 @@ def audit_trail_report(repo: Repository, *, actor: str | None = None,
     report, not a refusal -- the chain verdict still covers everyone.
     """
     rows = [dict(row) for row in repo.store.query(
-        "SELECT id, at, actor, action, entity, entity_id, detail,"
-        " prev_hash, hash FROM audit_log ORDER BY id")]
+        AUDIT_SELECT + " ORDER BY id")]
     mine = [row for row in rows
             if actor is None or row["actor"] == actor]
     summary = activity_summary(mine)
     chain = chain_gaps(rows, genesis=GENESIS_HASH)
     verified_ok, verified_rows, verified_head = (
         repo.store.verify_audit_chain())
-    return {
-        "actor": actor, "total_rows": len(rows),
+    return {"actor": actor, "total_rows": len(rows),
         "row_count": len(mine),
         "chain": {"ok": chain.ok, "head_hash": chain.head_hash,
                   "gaps": [{"audit_id": gap.audit_id, "kind": gap.kind,

@@ -12,9 +12,14 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from seasonline.errors import InputError, RefusalError
+from seasonline.errors import InputError, require_status
 from seasonline.repository import Repository, atomic
-from seasonline.sql_shapes import APPROVED_SEASON_REGISTRATIONS, REGISTRATION_TEAM_JOIN
+from seasonline.sql_shapes import (
+    APPROVED_SEASON_REGISTRATIONS,
+    COVERING_CLEARANCE_EXISTS,
+    REGISTRATION_PLAYER_NAME_JOIN,
+    REGISTRATION_TEAM_JOIN,
+)
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -35,6 +40,7 @@ def document_status_on(expires_on: str | None, *, as_of: str,
     return "valid"
 
 
+@atomic("refresh_documents", as_of=True)
 def refresh_documents(
     repo: Repository, *, as_of: str, actor: str, at: str,
     warn_days: int = DEFAULT_WARN_DAYS, ) -> dict[str, int]:
@@ -43,23 +49,21 @@ def refresh_documents(
     if warn_days < 0:
         raise InputError("warn_days", "warning window must not be negative")
     counts = {"expiring": 0, "expired": 0, "valid": 0, "unchanged": 0}
-    with repo.store.transaction():
-        documents = repo.store.query(
-            "SELECT id, status, expires_on FROM documents"
-            " WHERE status != 'superseded' AND expires_on IS NOT NULL"
-            " ORDER BY id"
+    documents = repo.store.query(
+        "SELECT id, status, expires_on FROM documents"
+        " WHERE status != 'superseded' AND expires_on IS NOT NULL"
+        " ORDER BY id"
+    )
+    for document in documents:
+        target = document_status_on(
+            str(document["expires_on"]), as_of=sweep_on, warn_days=warn_days
         )
-        for document in documents:
-            target = document_status_on(
-                str(document["expires_on"]), as_of=sweep_on, warn_days=warn_days
-            )
-            if target == document["status"]:
-                counts["unchanged"] += 1
-            if target != document["status"]:
-                repo.domain_transition(
-                    "document", int(document["id"]), target, actor, at,
-                    reason=f"expiry sweep {sweep_on}")
-                counts[target] += 1
+        if target == document["status"]:
+            counts["unchanged"] += 1
+        if target != document["status"]:
+            repo.domain_transition("document", int(document["id"]), target, actor, at,
+                reason=f"expiry sweep {sweep_on}")
+            counts[target] += 1
     return counts
 
 
@@ -83,16 +87,14 @@ def record_clearance(
         filters={"player_id": player_id},
     )
     for old in previous:
-        repo.domain_transition(
-            "medical-clearance", int(old["id"]), "expired", actor, at,
+        repo.domain_transition("medical-clearance", int(old["id"]), "expired", actor, at,
             reason="superseded by new clearance",
         )
     return repo.create("medical-clearance",
         { "player_id": player_id, "cleared_on": cleared_on,
             "expires_on": expires_on, "provider": provider or None,
             "clearance_type": clearance_type,
-            "restrictions": restrictions or None,
-        },
+            "restrictions": restrictions or None,},
         actor=actor, at=at, status="valid",
     )
 
@@ -109,18 +111,14 @@ def clearance_on(repo: Repository, player_id: int, *, on: str) -> Row | None:
 
 
 def players_without_clearance(
-    repo: Repository, *, season_id: int, as_of: str
-) -> list[Row]:
+    repo: Repository, *, season_id: int, as_of: str) -> list[Row]:
     """Approved players in a season with no clearance covering ``as_of``."""
     covering_on = parse_date(as_of, field="as_of").isoformat()
     return repo.store.query("SELECT p.id AS player_id, p.full_name, t.name AS team"
         " FROM registrations r"
-        " JOIN players p ON p.id = r.player_id" + REGISTRATION_TEAM_JOIN +
+        + REGISTRATION_PLAYER_NAME_JOIN + REGISTRATION_TEAM_JOIN +
         APPROVED_SEASON_REGISTRATIONS +
-        " AND NOT EXISTS ("
-        "   SELECT 1 FROM medical_clearances m"
-        "   WHERE m.player_id = p.id AND m.status = 'valid'"
-        "   AND m.cleared_on <= ? AND m.expires_on >= ?)"
+        " AND " + COVERING_CLEARANCE_EXISTS +
         " ORDER BY t.name, p.full_name",
         (season_id, covering_on, covering_on),
     )
@@ -128,14 +126,11 @@ def players_without_clearance(
 
 @atomic("revoke_clearance")
 def revoke_clearance(
-    repo: Repository, clearance_id: int, *, actor: str, at: str, reason: str
-) -> Row:
+    repo: Repository, clearance_id: int, *, actor: str, at: str, reason: str) -> Row:
     if not reason.strip():
         raise InputError("reason_required", "revoking needs a reason")
     clearance = repo.get("medical-clearance", clearance_id)
-    if clearance["status"] != "valid":
-        raise RefusalError("clearance_not_valid", f"clearance is {clearance['status']}"
-        )
+    require_status(clearance, ("valid",), "clearance_not_valid", "clearance")
     return repo.domain_transition("medical-clearance", clearance_id, "revoked", actor, at,
         reason=reason,
     )

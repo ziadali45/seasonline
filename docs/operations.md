@@ -121,10 +121,54 @@ the list is empty. The same report carries a wider checklist score out of
 communications, with severity-ordered scored blockers and minutes to
 kickoff; the score is advisory and never widens or narrows the hard gate.
 Assessing after kickoff returns a null score with the reason, not a
-clamped one. Officials are assigned with `official assign` —
+clamped one. The readiness report also carries each side's team-sheet
+status (`team_sheets`, `sheets_locked`): informational only, because a
+sheet is lodged close to kickoff and its absence must not block
+confirmation. Officials are assigned with `official assign` —
 affiliation, qualification level, role-taken and double-booking conflicts
 refuse — then `assignment respond` and `assignment complete` (fee plus
 travel at 45 cents/km).
+
+## Team sheets, substitutions and incidents
+
+`team-sheet submit --fixture-id N --team-id N --starters 1,2,3
+--submitted-on D` lodges one side's sheet; `--substitutes`,
+`--captain-player-id`, `--formation` (lines such as `4-4-2`, judged with
+the goalkeeper against the starter count) and `--notes` complete it.
+Submission judges shape only — starter and bench counts against the
+division roster limits, no player named twice, the captain starting —
+and refuses a sheet lodged after the fixture date or for a team not
+playing. Eligibility is judged at kickoff: `fixture lineup-check
+--fixture-id N --team-id N` returns a verdict naming every ineligible
+player with a stable code (`registration_not_approved`,
+`registration_window`, `player_suspended`, `clearance_not_valid`,
+`player_not_active`, or `sheet_missing` when no sheet is lodged), and
+`team-sheet lock --sheet-id N` refuses with those codes until the sheet
+is clear. `team-sheet withdraw --sheet-id N --reason R` withdraws a
+submitted or locked sheet; resubmitting reuses the same row so the
+audit trail keeps the whole lodging history.
+
+`fixture substitution --fixture-id N --team-id N --off-player-id N
+--on-player-id N --minute M` records a change against the locked sheet
+of a confirmed or played fixture. Five substitutions in three windows
+are allowed inside the division match length plus stoppage; a change at
+the half-time minute consumes no window and same-minute changes share
+one. The player coming off must be on the pitch, the player coming on
+must be on the bench, and a substituted player may not return unless
+`--rolling` is given. Illegal changes refuse as
+`substitution_not_legal` naming every blocker code.
+
+`incident report --severity serious --description D --reported-by NAME
+--occurred-on D --reported-at YYYY-MM-DDTHH:MM:SS` records an incident,
+optionally against `--fixture-id` (the venue then defaults to the
+fixture venue; naming a different `--venue-id` refuses). Stored
+severities map explicitly — minor, moderate, serious, critical — to the
+triage scale, and the reply carries `effective_severity`,
+`acknowledge_by`, `resolve_by`, `escalate_to` and `follow_up_actions`.
+`--safeguarding` raises the effective severity to at least high and
+prepends a safeguarding referral; `--match-stopped` raises it one
+further level, capped at critical. `incident resolve` closes an open
+incident with a recorded resolution.
 
 ## Results and standings
 
@@ -155,7 +199,20 @@ ones included and void ones excluded, minus applied deductions equals
 the net points standing in the table), checks forfeit scores
 against the season configuration in either orientation (mismatches are
 flagged, never reinterpreted) and lists void results excluded.
-`result impact --result-id N --as-of D` previews a correction
+Result confirmation runs on explicit windows from the recorded date:
+`result confirmation --result-id N --as-of D` reports the state
+(`awaiting_confirmation`, `confirmation_overdue`, `confirmed`,
+`disputed`, `locked`, `closed` or `void`), the confirm-by date seven
+days after recording and the dispute-by date fourteen days after, with
+`can_confirm` / `can_dispute` / `can_correct` at that date, both bounds
+inclusive. `result correct --result-id N --home-score H --away-score A
+--corrected-on D --reason R` amends the score inside the dispute
+window: the fixture derived score moves in the same transaction, the
+correction is appended to the result notes, a verified result returns
+to disputed for re-verification, and an unchanged score, a half-time
+score above the corrected full-time score, or a correction after the
+window each refuse with their own code. `result impact --result-id N
+--as-of D` previews a correction
 (`--home-score`/`--away-score`) or `--void` with before/after positions
 and points, writing nothing.
 
@@ -287,6 +344,81 @@ unallocated, never clamped. `payment reverse`, `credit-note issue`,
 `invoice void` (refused with payments), `fees late` (monthly, idempotent)
 and `arrears` complete the ledger. Amounts are USD integer cents; typed
 amounts parse as exact decimals and fractional cents refuse.
+
+
+### Honours ceremonies and the season roll
+
+Once a bracket's final (and third-place slot, when the bracket has
+one) is decided and the season has reached the playoffs phase, hold
+the ceremony with `bracket honours --bracket-id N --held-on D`
+(supervisor; `--venue-id` and `--notes` optional). The ceremony
+refuses with `honours_blocked` naming each blocker -- an incomplete
+bracket, an undecided final or third-place slot, a held-on date
+before the final, or the wrong season phase -- and a second ceremony
+for the same bracket refuses with `ceremony_exists`. Success stores
+the podium on one `honours-ceremony` row and allocates a decided
+team award per place under its trophy name. To plan the presentation
+first, `ceremony schedule --bracket-id N --held-on D` (supervisor)
+stores the podium as a `scheduled` ceremony without allocating
+awards; `ceremony hold --ceremony-id N` then holds it and allocates
+the trophies, `ceremony cancel --ceremony-id N --reason TEXT`
+cancels a scheduled ceremony, and `ceremony reschedule
+--ceremony-id N --held-on D` moves a scheduled or cancelled one
+(re-scheduling a cancelled ceremony returns it to `scheduled`; a
+held ceremony refuses both). `bracket completion --bracket-id N
+--as-of D` shows the podium, every ceremony blocker and any stored
+ceremony before any of those writes. Check the result with
+`season honours-roll --season-id N --as-of D`, which lists every
+place, trophy, ceremony and award for the season and names complete
+brackets still awaiting a ceremony as pending. The roll is read at
+an explicit `--as-of`: ceremonies held after that date do not appear.
+
+### Write-offs, settlement plans and refunds
+
+Forgiving a balance is a two-officer workflow. Open the request with
+`invoice write-off-request --invoice-id N --amount C --reason TEXT
+--requested-by NAME --requested-on D` (supervisor): the invoice must
+be open, the amount must not exceed its balance, and no other
+request may already be open on it. Decide with `write-off decide
+--request-id N --decided-by NAME --decided-on D` (add `--approve
+false` to reject, `--notes` for the record). The decider must differ
+from the requester (`approver_same_as_requester`), the decision must not predate the request, and
+approval re-judges the amount against the balance as it stands that
+day -- a payment landing in between can make the request excessive,
+which refuses instead of clamping. Approval applies a credit note;
+when the write-off covers the whole balance the invoice becomes
+`written-off`, otherwise it stays open for the remainder.
+
+For a party in arrears, `fees settlement-plan --count C --first-due D
+--as-of D --team-id N` (or `--player-id`) cuts the overdue total
+into exact dated instalments and shows, per instalment, which
+invoice components it reaches: late fees first, then principal,
+oldest due first. It writes nothing; record each payment with
+`payment record` as it arrives and re-cut the plan whenever balances
+move. A settled party refuses with `settlement_blocked` naming
+`no_arrears`.
+
+Refunding held money unwinds unallocated payments first (oldest
+first), then allocations newest-first, shrinking or reversing each
+allocation and re-syncing its invoice; the cash leg is a `refunded`
+payment row. A refund above the total held refuses with
+`refund_blocked` naming both figures. Run it with `party refund
+--amount C --team-id N --refunded-on D --reason TEXT` (supervisor;
+`--player-id` instead of `--team-id` for a player), or add
+`--preview` to see the exact slices and available total without
+unwinding anything -- the preview needs no date or reason because
+it writes nothing, and an excessive preview reports its blocker
+instead of refusing. The decider's work list is `write-off queue
+--as-of D` (optionally `--season-id N`): pending requests oldest
+first with age in days, requested and approved totals kept apart
+so a stalled approval is visible.
+
+Before archiving, read `season fees --season-id N --as-of D`: beside
+open, overdue, draft and written-off counts it reconciles the season
+ledger -- billed against paid, credited and balance; invoice paid
+against active allocations; invoice credited against applied credit
+notes -- and lists pending write-off requests and any drift as
+blockers. `fees_settled` is true only when every blocker is clear.
 
 ## Reports, integrity, portability
 
@@ -591,3 +723,37 @@ invented defaults:
   off-hours rows against an explicit working window. The chain is
   always judged over the whole log, even when activity is filtered
   to one actor.
+
+## Follow-through: eligibility, discipline, scheduling, communications
+
+- `registration reinstate` returns a released, rejected or expired
+  registration to approved at an explicit date. Eligibility is
+  re-judged live at that date; a closed registration window is waived
+  and reported, every other finding blocks, and eligibility is never
+  backdated.
+- `clearance expiry-sweep` expires valid medical clearances whose
+  expiry has passed at the as-of date (expiry on the day still
+  covers) and lists approved players left uncovered. Completing a
+  restricted clearance issues a full successor for the remaining
+  window only; cover is never extended by completion.
+- `suspension serving` recomputes a ban fixture by fixture across
+  competitions: a case-fixture suspension serves only in that
+  division, otherwise everywhere. Postponed fixtures never decrement
+  the ban, and stored versus recomputed served counts flag drift.
+- `appeal withdraw` withdraws a lodged or hearing appeal; the refund
+  share depends on whether the hearing date has passed (three
+  quarters before, one quarter after), the sanction stands, and the
+  case returns to decided.
+- `venue sharing-plan` lays one venue day out pitch by pitch,
+  respecting pre-assigned pitches, confirmed bookings and turnaround,
+  and reports unplaced fixtures with reasons instead of double-booking.
+- `official travel-rest` checks an official's window for travel time
+  between venues (exact ceiling minutes, never rounded down), rest
+  between days, daily appointment caps and their recorded travel cap.
+- `fixture cascade-rebook` previews a postponement's knock-ons
+  (rest-window neighbours, same pitch, shared officials), who must be
+  notified, and ranked rebooking slots; `--apply` takes the best
+  feasible slot through the ordinary reschedule conflict rules.
+- `communication trail` replays a communication's audit sequence and
+  actor chain, recounts its audience against the send-time snapshot
+  to flag recipient drift, and flags scheduled sends left overdue.

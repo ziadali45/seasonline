@@ -10,10 +10,18 @@ An upheld appeal lifts the suspension and waives the fine.
 from __future__ import annotations
 
 from seasonline.discipline_appeals import appeal_deadline
-from seasonline.errors import InputError, RefusalError, require_reason, require_status
+from seasonline.errors import (
+    InputError,
+    RefusalError,
+    refuse_status,
+    require_reason,
+    require_status,
+)
 from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import (
-    CARD_POINTS_CASE,
+    CARD_TOTALS_COLUMNS,
+    EVENT_FIXTURE_JOIN,
+    EVENT_PLAYER_JOIN,
     FIXTURE_DIVISION_JOIN,
     SUSPENSION_CASE_JOINS,
     active_suspension_clause,
@@ -44,8 +52,7 @@ def report_case(
     return repo.create("discipline-case",
         { "player_id": player_id, "team_id": team_id, "fixture_id": fixture_id,
             "offence": offence, "reported_on": reported_on,
-            "description": description or None,
-        },
+            "description": description or None,},
         actor=actor, at=at, status="reported",
     )
 
@@ -58,7 +65,7 @@ def charge_case(repo: Repository, case_id: int, *, actor: str, at: str,
     charged_case = repo.get("discipline-case", case_id)
     require_status(charged_case, ("reported",), "case_not_reported", "case")
     if hearing_on:
-        clash = repo.store.query_one(
+        hearing_clash = repo.store.query_one(
             "SELECT id FROM discipline_cases WHERE hearing_on = ? AND id != ?"
             " AND status IN ('charged','hearing')"
             " AND ((? IS NOT NULL AND player_id = ?)"
@@ -66,10 +73,10 @@ def charge_case(repo: Repository, case_id: int, *, actor: str, at: str,
             (hearing_on, case_id, charged_case["player_id"],
              charged_case["player_id"], charged_case["team_id"],
              charged_case["team_id"]))
-        if clash is not None:
+        if hearing_clash is not None:
             raise RefusalError("hearing_conflict",
                 f"subject already has a hearing on {hearing_on} "
-                f"(case {clash['id']})")
+                f"(case {hearing_clash['id']})")
         repo.update("discipline-case", case_id, {"hearing_on": hearing_on}, actor=actor, at=at)
     return repo.domain_transition("discipline-case", case_id, "charged", actor, at)
 
@@ -92,20 +99,19 @@ def decide_case(
         raise InputError("ban_negative", "matches banned must not be negative")
     if ban and decided_case["player_id"] is None:
         raise RefusalError("ban_needs_player", "a match ban needs a player subject")
-    repo.update(
-        "discipline-case", case_id,
+    repo.update("discipline-case", case_id,
         {"fine_cents": fine_cents, "points_deducted": points_deducted,
          "decision_notes": notes or None}, actor=actor, at=at,
     )
     decided = repo.domain_transition("discipline-case", case_id, "decided", actor, at)
     suspension = None
+    case_reason = f"{decided_case['offence']} case {case_id}"
     if ban:
         suspension = repo.create(
             "suspension",
             { "player_id": int(decided_case["player_id"]), "case_id": case_id,
                 "starts_on": decided_on, "matches_banned": ban,
-                "reason": f"{decided_case['offence']} case {case_id}",
-            }, actor=actor, at=at, status="active",
+                "reason": case_reason,}, actor=actor, at=at, status="active",
         )
     fine = None
     if fine_cents:
@@ -114,8 +120,7 @@ def decide_case(
             { "team_id": decided_case["team_id"], "player_id": decided_case["player_id"],
                 "case_id": case_id, "imposed_on": decided_on,
                 "amount_cents": fine_cents,
-                "reason": f"{decided_case['offence']} case {case_id}",
-            },
+                "reason": case_reason,},
             actor=actor, at=at, status="imposed",
         )
     return {"case": decided, "suspension": suspension, "fine": fine,
@@ -125,8 +130,7 @@ def decide_case(
 @atomic("dismiss_case", reason=True)
 def dismiss_case(repo: Repository, case_id: int, *, actor: str, at: str, reason: str) -> Row:
     dismissed_case = repo.get("discipline-case", case_id)
-    if dismissed_case["status"] in ("decided", "dismissed"):
-        raise RefusalError("case_closed", f"case is {dismissed_case['status']}")
+    refuse_status(dismissed_case, ("decided", "dismissed"), "case_closed", "case")
     return repo.domain_transition("discipline-case", case_id, "dismissed", actor, at, reason=reason)
 
 
@@ -202,6 +206,7 @@ def player_banned_on(repo: Repository, player_id: int, *, on: str) -> Row | None
     )
 
 
+@atomic("refresh_suspensions", as_of=True)
 def refresh_suspensions(repo: Repository, *, as_of: str, actor: str, at: str) -> int:
     """Mark suspensions served once the player's team has played enough.
 
@@ -214,39 +219,36 @@ def refresh_suspensions(repo: Repository, *, as_of: str, actor: str, at: str) ->
     """
     served_through = parse_date(as_of, field="as_of").isoformat()
     completed = 0
-    with repo.store.transaction():
-        active = repo.store.query(
-            "SELECT s.id, s.player_id, s.starts_on, s.matches_banned,"
-            " (SELECT COUNT(*) FROM fixtures f"
-            "   JOIN registrations r ON r.team_id IN (f.home_team_id, f.away_team_id)"
-            "   WHERE r.player_id = s.player_id AND r.status = 'approved'"
-            "   AND f.status IN ('played','forfeited')"
-            "   AND (cf.division_id IS NULL OR f.division_id = cf.division_id)"
-            "   AND f.scheduled_on >= s.starts_on AND f.scheduled_on <= ?) AS served"
-            " FROM suspensions s" + SUSPENSION_CASE_JOINS
-            + " WHERE s.status = 'active'",
-            (served_through,),
-        )
-        for suspension_row in active:
-            served = int(suspension_row["served"] or 0)
-            repo.set_derived("suspension", int(suspension_row["id"]),
-                             {"matches_served": served}, at=at)
-            if served >= int(suspension_row["matches_banned"]):
-                repo.domain_transition("suspension", int(suspension_row["id"]),
-                                       "served", actor, at)
-                completed += 1
+    active = repo.store.query(
+        "SELECT s.id, s.player_id, s.starts_on, s.matches_banned,"
+        " (SELECT COUNT(*) FROM fixtures f"
+        "   JOIN registrations r ON r.team_id IN (f.home_team_id, f.away_team_id)"
+        "   WHERE r.player_id = s.player_id AND r.status = 'approved'"
+        "   AND f.status IN ('played','forfeited')"
+        "   AND (cf.division_id IS NULL OR f.division_id = cf.division_id)"
+        "   AND f.scheduled_on >= s.starts_on AND f.scheduled_on <= ?) AS served"
+        " FROM suspensions s" + SUSPENSION_CASE_JOINS
+        + " WHERE s.status = 'active'",
+        (served_through,),
+    )
+    for suspension_row in active:
+        served = int(suspension_row["served"] or 0)
+        repo.set_derived("suspension", int(suspension_row["id"]),
+                         {"matches_served": served}, at=at)
+        if served >= int(suspension_row["matches_banned"]):
+            repo.domain_transition("suspension", int(suspension_row["id"]),
+                                   "served", actor, at)
+            completed += 1
     return completed
 
 
 def card_totals(repo: Repository, *, season_id: int) -> list[Row]:
     """Yellow/red counts per player in a season, worst first."""
     return repo.store.query("SELECT p.id AS player_id, p.full_name,"
-        " SUM(e.event_type = 'yellow-card') AS yellows,"
-        " SUM(e.event_type = 'red-card') AS reds,"
-        " SUM(" + CARD_POINTS_CASE + ") AS points"
+        + CARD_TOTALS_COLUMNS +
         " FROM match_events e"
-        " JOIN players p ON p.id = e.player_id"
-        " JOIN fixtures f ON f.id = e.fixture_id" + FIXTURE_DIVISION_JOIN +
+        + EVENT_PLAYER_JOIN
+        + EVENT_FIXTURE_JOIN + FIXTURE_DIVISION_JOIN +
         " WHERE d.season_id = ? AND e.status != 'void'"
         " AND e.event_type IN ('yellow-card','red-card')"
         " GROUP BY p.id ORDER BY points DESC, p.full_name",

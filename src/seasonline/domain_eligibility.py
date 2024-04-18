@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from seasonline.eligibility_rules import age_band_codes
 from seasonline.errors import RefusalError, require_reason
 from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import (
@@ -36,8 +37,7 @@ def is_youth_division(division: Row) -> bool:
 
 
 def eligibility_findings(
-    repo: Repository, *, player_id: int, team_id: int, on: date
-) -> list[dict[str, object]]:
+    repo: Repository, *, player_id: int, team_id: int, on: date) -> list[dict[str, object]]:
     """Every blocker for registering ``player_id`` with ``team_id`` on ``on``.
 
     Each finding carries a stable ``code`` (for scripts and batch audits)
@@ -67,21 +67,22 @@ def eligibility_findings(
         block("registration_closed", f"registration closed {closes.isoformat()}")
     age = age_on(parse_date(str(player["date_of_birth"])),
                  parse_date(str(season["starts_on"])))
-    if division["min_age"] is not None and age < int(division["min_age"]):
-        block("age_below_minimum",
-              f"age {age} below division minimum {division['min_age']}")
-    if division["max_age"] is not None and age > int(division["max_age"]):
-        block("age_above_maximum",
-              f"age {age} above division maximum {division['max_age']}")
-    clash = repo.store.query_one(
+    band_messages = {
+        "age_below_minimum":
+            f"age {age} below division minimum {division['min_age']}",
+        "age_above_maximum":
+            f"age {age} above division maximum {division['max_age']}"}
+    for band_code in age_band_codes(age, division):
+        block(band_code, band_messages[band_code])
+    registration_clash = repo.store.query_one(
         "SELECT r.id, t.name AS team_name FROM registrations r" + REGISTRATION_TEAM_JOIN +
         " WHERE r.player_id = ? AND r.season_id = ? AND r.status IN ('pending','approved')"
         " AND r.team_id != ?",
         (player_id, int(season["id"]), team_id),
     )
-    if clash is not None:
+    if registration_clash is not None:
         block("already_registered",
-              f"already registered with {clash['team_name']} this season")
+              f"already registered with {registration_clash['team_name']} this season")
     roster = repo.store.scalar_int(
         "SELECT COUNT(*) FROM registrations WHERE team_id = ? AND season_id = ?"
         " AND status IN ('pending','approved')",
@@ -100,11 +101,26 @@ def eligibility_findings(
 
 
 def eligibility_reasons(
-    repo: Repository, *, player_id: int, team_id: int, on: date
-) -> list[str]:
+    repo: Repository, *, player_id: int, team_id: int, on: date) -> list[str]:
     """All reasons a player cannot register for a team on ``on`` (empty = ok)."""
     return [str(finding["message"]) for finding in eligibility_findings(
         repo, player_id=player_id, team_id=team_id, on=on)]
+
+
+def shirt_holder(repo: Repository, *, team_id: int, season_id: int,
+                 shirt_number: int,
+                 exclude_registration_id: int = 0) -> int | None:
+    """Registration id holding ``shirt_number`` on a team, if any.
+
+    Registration and reinstatement ask the same question; the
+    reinstatement form excludes the returning registration itself.
+    """
+    holder = repo.store.query_one(
+        "SELECT id FROM registrations WHERE team_id = ? AND season_id = ?"
+        " AND shirt_number = ? AND status IN ('pending','approved')"
+        " AND id != ?",
+        (team_id, season_id, shirt_number, exclude_registration_id))
+    return int(holder["id"]) if holder is not None else None
 
 
 @atomic("register_player")
@@ -118,11 +134,9 @@ def register_player(
         raise RefusalError("registration_ineligible", "; ".join(reasons))
     _team, _division, season = repo.team_context(team_id)
     if shirt_number is not None:
-        taken = repo.store.query_one(
-            "SELECT id FROM registrations WHERE team_id = ? AND season_id = ?"
-            " AND shirt_number = ? AND status IN ('pending','approved')",
-            (team_id, int(season["id"]), shirt_number),
-        )
+        taken = shirt_holder(repo, team_id=team_id,
+                             season_id=int(season["id"]),
+                             shirt_number=shirt_number)
         if taken is not None:
             raise RefusalError("shirt_taken", f"shirt {shirt_number} already taken on this team")
     row = repo.create(
@@ -131,11 +145,10 @@ def register_player(
             "season_id": int(season["id"]), "registered_on": registered_on,
             "eligible_from": registered_on,
             "shirt_number": shirt_number,
-            "consent_recorded": consent_recorded,
-        },
+            "consent_recorded": consent_recorded,},
         actor=actor, at=at, status="pending",
     )
-    _refresh_team_counts(repo, team_id, at=at)
+    refresh_team_counts(repo, team_id, at=at)
     return row
 
 
@@ -155,24 +168,24 @@ def decide_registration(
             raise RefusalError("consent_missing",
                 "youth division registration needs recorded guardian consent",
             )
-        updated = repo.domain_transition("registration", registration_id, "approved", actor, at)
+        decided_registration = repo.domain_transition(
+            "registration", registration_id, "approved", actor, at)
     if not approve:
         require_reason(reason)
-        updated = repo.domain_transition("registration", registration_id, "rejected",
-            actor, at, reason=reason)
-    _refresh_team_counts(repo, int(row["team_id"]), at=at)
-    return updated
+        decided_registration = repo.domain_transition(
+            "registration", registration_id, "rejected", actor, at, reason=reason)
+    refresh_team_counts(repo, int(row["team_id"]), at=at)
+    return decided_registration
 
 
 @atomic("release_player", reason=True)
 def release_player(
-    repo: Repository, registration_id: int, *, actor: str, at: str, reason: str
-) -> Row:
+    repo: Repository, registration_id: int, *, actor: str, at: str, reason: str) -> Row:
     row = repo.get("registration", registration_id)
-    updated = repo.domain_transition("registration", registration_id, "released",
-        actor, at, reason=reason)
-    _refresh_team_counts(repo, int(row["team_id"]), at=at)
-    return updated
+    released_registration = repo.domain_transition(
+        "registration", registration_id, "released", actor, at, reason=reason)
+    refresh_team_counts(repo, int(row["team_id"]), at=at)
+    return released_registration
 
 
 def squad(repo: Repository, team_id: int, *, season_id: int) -> list[Row]:
@@ -193,23 +206,23 @@ def squad(repo: Repository, team_id: int, *, season_id: int) -> list[Row]:
 
 def roster_status(repo: Repository, team_id: int, *, season_id: int) -> dict[str, object]:
     team, division, _season = repo.team_context(team_id)
-    counts = repo.store.query_one(
+    roster_counts = repo.store.query_one(
         "SELECT SUM(status = 'approved') AS approved, SUM(status = 'pending') AS pending"
         " FROM registrations WHERE team_id = ? AND season_id = ?",
         (team_id, season_id),
     ) or {}
-    approved = int(counts.get("approved") or 0)
+    approved = int(roster_counts.get("approved") or 0)
     return { "team_id": team_id,
         "team": team["name"],
         "approved": approved,
-        "pending": int(counts.get("pending") or 0),
+        "pending": int(roster_counts.get("pending") or 0),
         "roster_min": int(division["roster_min"]),
         "roster_max": int(division["roster_max"]),
         "meets_minimum": approved >= int(division["roster_min"]),
         "places_left": int(division["roster_max"]) - approved,}
 
 
-def _refresh_team_counts(repo: Repository, team_id: int, *, at: str) -> None:
+def refresh_team_counts(repo: Repository, team_id: int, *, at: str) -> None:
     count = repo.store.scalar_int(
         "SELECT COUNT(*) FROM registrations WHERE team_id = ? AND status = 'approved'",
         (team_id,),

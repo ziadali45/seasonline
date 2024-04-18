@@ -5,6 +5,8 @@ import pytest
 from seasonline.errors import InputError
 from seasonline.timeutil import (
     age_on,
+    as_of_date,
+    check_slot,
     days_between,
     minutes_of,
     overlaps,
@@ -74,8 +76,7 @@ def test_days_between_signed() -> None:
 
 @pytest.mark.parametrize(("minutes", "expected"), [
     (0, "00:00"), (65, "01:05"), (900, "15:00"), (1439, "23:59"),
-    (1440, "24:00"),
-])
+    (1440, "24:00"),])
 def test_time_of_formats_minutes(minutes: int, expected: str) -> None:
     assert time_of(minutes) == expected
 
@@ -84,3 +85,43 @@ def test_time_of_formats_minutes(minutes: int, expected: str) -> None:
 def test_time_of_refuses_past_midnight(minutes: int) -> None:
     with refused("time_range", InputError):
         time_of(minutes)
+
+
+def test_as_of_date_normalizes_padded_spelling() -> None:
+    assert as_of_date(" 2026-09-05 ") == date(2026, 9, 5)
+    assert as_of_date("2026-09-05").isoformat() == "2026-09-05"
+    with refused("date_format", InputError, message="as_of"):
+        as_of_date("05/09/2026")
+    with refused("date_invalid", InputError, message="as_of"):
+        as_of_date("2026-02-30")
+
+
+def test_as_of_date_round_trips_every_day_of_a_leap_year() -> None:
+    from datetime import timedelta
+
+    leap_start = date(2028, 1, 1)
+    for offset in range(366):
+        expected_day = leap_start + timedelta(days=offset)
+        assert as_of_date(expected_day.isoformat()) == expected_day
+
+
+def test_check_slot_refuses_bad_date_or_kickoff() -> None:
+    check_slot("2026-09-05", "15:00")
+    with refused("date_format", InputError, message="scheduled_on"):
+        check_slot("05-09-2026", "15:00")
+    with refused("time_format", InputError, message="kickoff_at"):
+        check_slot("2026-09-05", "3pm")
+    with refused("time_invalid", InputError, message="kickoff_at"):
+        check_slot("2026-09-05", "25:00")
+
+
+def test_parsers_trim_surrounding_whitespace() -> None:
+    from seasonline.money import parse_cents
+    from seasonline.timeutil import parse_moment
+
+    assert parse_date("\t2026-09-05\n") == date(2026, 9, 5)
+    assert parse_time(" 15:30 ") == time(15, 30)
+    assert parse_moment(" 2026-09-05T15:30:00Z ").hour == 15
+    assert parse_cents(" 12.34 ") == 1234
+    with refused("amount_blank", InputError):
+        parse_cents("   ")

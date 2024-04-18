@@ -38,6 +38,18 @@ from seasonline.standings_projection import (
 from seasonline.timeutil import parse_date
 
 
+def _zone_count(teams: list[dict[str, object]], key: str,
+                zones_defined: bool) -> int | None:
+    """How many teams carry a zone verdict, or None when zones are off.
+
+    Undefined zones report null, never zero: zero would claim the zone
+    exists and nobody clinched it, which the division never declared.
+    """
+    if not zones_defined:
+        return None
+    return sum(1 for team in teams if team[key])
+
+
 def division_projection(repo: Repository, division_id: int, *, as_of: str,
                         top_n: int) -> dict[str, object]:
     """Points ranges, top-N certainty and magic numbers for a division.
@@ -119,8 +131,7 @@ def division_projection(repo: Repository, division_id: int, *, as_of: str,
             "run_in_opponents": len(strength.opponents),
             "run_in_average_points": str(strength.average_opponent_points),
             "hardest_opponent": names.get(strength.hardest_opponent_id or -1),
-            "easiest_opponent": names.get(strength.easiest_opponent_id or -1),
-        })
+            "easiest_opponent": names.get(strength.easiest_opponent_id or -1),})
     clinched = [team for team in teams if team["clinched_top_n"]]
     eliminated = [team for team in teams if team["eliminated_top_n"]]
     alive = [team for team in teams
@@ -140,18 +151,9 @@ def division_projection(repo: Repository, division_id: int, *, as_of: str,
         "magic_numbers_achievable": sum(
             1 for team in teams if team["magic_achievable"]),
         "zones_defined": zones_defined,
-        "promotion_clinched": (
-            sum(1 for team in teams if team["promotion_clinched"])
-            if zones_defined else None),
-        "promotion_eliminated": (
-            sum(1 for team in teams if team["promotion_eliminated"])
-            if zones_defined else None),
-        "relegation_certain": (
-            sum(1 for team in teams if team["relegation_certain"])
-            if zones_defined else None),
-        "relegation_avoided": (
-            sum(1 for team in teams if team["relegation_avoided"])
-            if zones_defined else None),
+        **{key: _zone_count(teams, key, zones_defined) for key in (
+            "promotion_clinched", "promotion_eliminated",
+            "relegation_certain", "relegation_avoided")},
     }
     return {"division_id": division_id, "as_of": as_of, "top_n": top_n,
             "promotion_places": promotion, "relegation_places": relegation,
@@ -181,11 +183,7 @@ def case_tariff(repo: Repository, offence: str, *, prior_count: int = 0,
         "adjustment": "repeat_escalation" if prior_count else "factors",
         "base": {"matches": base.matches, "fine_cents": base.fine_cents,
                  "points": base.points},
-        "adjusted": {"matches": priced.matches,
-                     "fine_cents": priced.fine_cents,
-                     "points": priced.points,
-                     "multiplier_bp": priced.multiplier_bp,
-                     "prior_count": priced.prior_count},
+        "adjusted": discipline_tariff.priced_sanction_row(priced),
         "known_offences": list(discipline_tariff.known_offences()),}
 
 
@@ -245,25 +243,25 @@ def invoice_instalment_plan(repo: Repository, invoice_id: int, *,
                             count: int, first_due: str,
                             cadence: str = "monthly",
                             first_uplift: int = 0) -> dict[str, object]:
-    """Preview an exact instalment split of an invoice's live balance.
+    """Preview an exact instalment split of an plan_invoice's live balance.
 
     The plan is computed from the balance at preview time and writes
     nothing; payments still allocate through ``payment record``.  A
-    closed invoice or a zero balance has nothing to split and refuses
+    closed plan_invoice or a zero balance has nothing to split and refuses
     rather than producing a plan of zeroes.
     """
-    invoice = repo.get("invoice", invoice_id)
-    if invoice["status"] in ("void", "written-off"):
+    plan_invoice = repo.get("invoice", invoice_id)
+    if plan_invoice["status"] in ("void", "written-off"):
         raise RefusalError("invoice_not_open",
-                           f"invoice {invoice_id} is {invoice['status']}")
-    balance = stored_balance_cents(invoice)
+                           f"invoice {invoice_id} is {plan_invoice['status']}")
+    balance = stored_balance_cents(plan_invoice)
     if balance <= 0:
         raise RefusalError("invoice_no_balance",
                            f"invoice {invoice_id} has no balance to split")
     plan = instalment_plan(balance, count,
                            parse_date(first_due, field="first_due"),
                            cadence=cadence, first_uplift_cents=first_uplift)
-    return {"invoice_id": invoice_id, "status": invoice["status"],
+    return {"invoice_id": invoice_id, "status": plan_invoice["status"],
             "balance_cents": balance, "count": count, "cadence": cadence,
             "total_cents": sum(item.amount_cents for item in plan),
             "instalments": [{"number": item.instalment_number,

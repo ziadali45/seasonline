@@ -13,10 +13,14 @@ listed in ``UNRECONCILED`` so the exclusion is explicit, not forgotten.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from typing import NamedTuple
 
 from seasonline.repository import Repository, atomic
-from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, FIXTURE_LIVE_RESULT_JOIN
+from seasonline.sql_shapes import (
+    FIXTURE_DIVISION_JOIN,
+    FIXTURE_LIVE_RESULT_JOIN,
+    FIXTURES_WITH_DIVISION,
+)
 
 UNRECONCILED = (
     "sponsor.invoiced_cents (no invoice-to-sponsor link exists)",
@@ -29,8 +33,7 @@ UNRECONCILED = (
 )
 
 
-@dataclass(frozen=True)
-class DerivedRule:
+class DerivedRule(NamedTuple):
     entity: str
     table: str
     field: str
@@ -53,7 +56,7 @@ RULES: tuple[DerivedRule, ...] = (
           "  THEN s.points_win"
           " WHEN r.home_score = r.away_score THEN s.points_draw"
           " ELSE s.points_loss END), 0)"
-          " FROM fixtures f JOIN divisions d ON d.id = f.division_id"
+          + FIXTURES_WITH_DIVISION +
           " JOIN seasons s ON s.id = d.season_id" + FIXTURE_LIVE_RESULT_JOIN +
           " WHERE x.id IN (f.home_team_id, f.away_team_id))"
           " - (SELECT COALESCE(SUM(points_deducted), 0)"
@@ -145,45 +148,43 @@ def derived_drift(repo: Repository) -> list[dict[str, object]]:
             "entity": drift_row["entity"], "entity_id": drift_row["entity_id"],
             "field": drift_row["field"], "stored": stored, "computed": computed,
             "delta": (int(computed) - int(stored))
-            if stored is not None and computed is not None else None,
-        })
+            if stored is not None and computed is not None else None,})
     drift.sort(key=lambda item: (str(item["entity"]), int(str(item["entity_id"])),
                                  str(item["field"])))
     return drift
 
 
 def drift_summary(repo: Repository) -> dict[str, object]:
-    rows = derived_drift(repo)
+    drift_rows = derived_drift(repo)
     by_entity: dict[str, int] = {}
-    for summary_row in rows:
+    for summary_row in drift_rows:
         by_entity[str(summary_row["entity"])] = by_entity.get(str(summary_row["entity"]), 0) + 1
-    return {"drift_rows": len(rows), "by_entity": by_entity,
-            "unreconciled": list(UNRECONCILED), "rows": rows}
+    return {"drift_rows": len(drift_rows), "by_entity": by_entity,
+            "unreconciled": list(UNRECONCILED), "rows": drift_rows}
 
 
 @atomic("repair_derived")
-def repair_derived(repo: Repository, *, actor: str,
-                   at: str) -> dict[str, object]:
+def repair_derived(repo: Repository, *, actor: str,at: str) -> dict[str, object]:
     """Write every recomputed derived total, audited as one action.
 
     Repair is explicit and operator-invoked: drift is reported by
-    ``derived_drift`` first, and this writes exactly those rows, grouped
+    ``derived_drift`` first, and this writes exactly those repaired_rows, grouped
     per entity row, inside one transaction with a single audit entry
     naming the fields touched per entity.
     """
-    rows = derived_drift(repo)
+    repaired_rows = derived_drift(repo)
     grouped: dict[tuple[str, int], dict[str, object]] = {}
-    for repair_row in rows:
+    for repair_row in repaired_rows:
         key = (str(repair_row["entity"]), int(str(repair_row["entity_id"])))
         grouped.setdefault(key, {})[str(repair_row["field"])] = repair_row["computed"]
     for (entity, entity_id), values in sorted(grouped.items()):
         repo.set_derived(entity, entity_id, values, at=at)
-    if rows:
+    if repaired_rows:
         repo.store.audit(
             actor=actor, action="reconcile", entity="derived",
             entity_id=None, at=at,
-            detail={"repaired": len(rows),
+            detail={"repaired": len(repaired_rows),
                     "entities": sorted({entity for entity, _ in grouped})})
     remaining = derived_drift(repo)
-    return {"repaired": len(rows), "remaining_drift": len(remaining),
+    return {"repaired": len(repaired_rows), "remaining_drift": len(remaining),
             "entities_touched": len(grouped)}

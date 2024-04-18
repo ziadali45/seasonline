@@ -1,18 +1,22 @@
 """Allocation waterfall preview: late fees first, principal oldest."""
 
-from seasonline import domain_fees, fees_waterfall
+from seasonline import fees_waterfall
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, issued_invoice, league_setup, refused
+from tests.factories import (
+    add_invoice_line,
+    issued_invoice,
+    league_setup,
+    refused,
+)
 
 
 def test_waterfall_pays_late_fees_first(repo: Repository) -> None:
     fall_setup = league_setup(repo)
     older = issued_invoice(repo, fall_setup, 5000, "2026-09-01")
     newer = issued_invoice(repo, fall_setup, 8000, "2026-10-01")
-    domain_fees.add_invoice_line(
-        repo, int(newer["id"]), description="Late fee 2026-11", quantity=1,
-        unit_cents=400, actor=ACTOR, at=AT)
+    add_invoice_line(repo, newer, description="Late fee 2026-11",
+                     quantity=1, unit_cents=400)
     outcome = fees_waterfall.payment_waterfall(
         repo, amount_cents=6000, team_id=int(fall_setup["teams"][0]["id"]))
     allocations = [(row["invoice_id"], row["kind"], row["amount_cents"])

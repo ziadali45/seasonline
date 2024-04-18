@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
+from seasonline.sql_shapes import FIXTURES_WITH_DIVISION
 from seasonline.timeutil import parse_date, parse_time
 from seasonline.venue_planning import (
     PitchState,
@@ -27,7 +28,7 @@ def venue_pitch_plan(repo: Repository, venue_id: int, *,
     matches this week counts scheduled, confirmed, played and
     forfeited fixtures inside the seven days from ``week_start``.
     Fixtures stored on a pitch beyond the venue's pitch count are
-    listed as issues and excluded from both tallies rather than
+    listed as pitch_issues and excluded from both tallies rather than
     silently widening the venue.  The rotation engine refuses when
     the weekly cap leaves too few slots.
     """
@@ -37,18 +38,18 @@ def venue_pitch_plan(repo: Repository, venue_id: int, *,
     pitch_count = int(availability_venue["pitches"])
     pitch_rows = repo.store.query("SELECT f.id, f.pitch, f.scheduled_on, f.status,"
         " d.match_minutes + d.turnaround_minutes AS occupancy"
-        " FROM fixtures f JOIN divisions d ON d.id = f.division_id"
+        + FIXTURES_WITH_DIVISION +
         " WHERE f.venue_id = ?"
         " AND f.status IN ('scheduled', 'confirmed', 'played',"
         "                  'forfeited')"
         " ORDER BY f.scheduled_on, f.id", (venue_id,))
     wear = {pitch: 0 for pitch in range(1, pitch_count + 1)}
     weekly = {pitch: 0 for pitch in range(1, pitch_count + 1)}
-    issues: list[str] = []
+    pitch_issues: list[str] = []
     for row in pitch_rows:
         pitch = int(row["pitch"])
         if pitch > pitch_count:
-            issues.append(f"pitch_beyond_venue:{row['id']}:{pitch}")
+            pitch_issues.append(f"pitch_beyond_venue:{row['id']}:{pitch}")
         if pitch <= pitch_count:
             played_on = parse_date(str(row["scheduled_on"]),
                                    field="scheduled_on")
@@ -62,7 +63,7 @@ def venue_pitch_plan(repo: Repository, venue_id: int, *,
         fixture_minutes, weekly_cap)
     return {"venue_id": venue_id, "venue": availability_venue["name"],
             "week_start": week_start, "weekly_cap": weekly_cap,
-            "issues": issues,
+            "issues": pitch_issues,
             "pitches": [{"pitch": pitch, "wear_minutes": wear[pitch],
                          "matches_this_week": weekly[pitch]}
                         for pitch in range(1, pitch_count + 1)],
@@ -80,8 +81,7 @@ def venue_booking_quote(repo: Repository, venue_id: int, *,
                         pitch_count: int, base_hourly_cents: int,
                         peak_hourly_cents: int,
                         floodlight_hourly_cents: int = 0,
-                        floodlights_requested: bool = False
-                        ) -> dict[str, object]:
+                        floodlights_requested: bool = False) -> dict[str, object]:
     """Price a pitch booking at a stored venue; writes nothing.
 
     Rates are caller-supplied tariff facts the store does not hold;
@@ -118,8 +118,7 @@ def venue_booking_quote(repo: Repository, venue_id: int, *,
 def venue_capacity_plan(repo: Repository, venue_id: int, *,
                         safety_bp: int, standing_bp: int,
                         buffer_bp: int, away_bp: int,
-                        expected_attendance: int | None = None
-                        ) -> dict[str, object]:
+                        expected_attendance: int | None = None) -> dict[str, object]:
     """Segregation split for a stored venue capacity.
 
     The capacity comes from the venue row; a venue with no recorded

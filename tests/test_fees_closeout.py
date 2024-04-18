@@ -2,14 +2,14 @@
 
 from datetime import date
 
-from seasonline import domain_fees, domain_season, season_lifecycle
+from seasonline import season_lifecycle
 from seasonline.repository import Repository
 from tests.factories import (
-    ACTOR,
-    AT,
+    create_invoice,
     issued_invoice,
     league_setup,
     season_closeout,
+    season_facts,
     team_payment,
 )
 
@@ -23,7 +23,7 @@ def test_closeout_blockers_clear_when_paid(repo: Repository) -> None:
     assert outcome["overdue_invoices"] == 1
     assert outcome["blockers"] == ["unsettled_fees_cents:10000"]
     assert outcome["fees_settled"] is False
-    facts = domain_season.season_facts(repo, season_id)
+    facts = season_facts(repo, season_id)
     dates = season_lifecycle.SeasonDates(
         starts_on=date(2026, 9, 5), ends_on=date(2027, 5, 29),
         registration_opens_on=date(2026, 7, 1),
@@ -39,14 +39,35 @@ def test_closeout_blockers_clear_when_paid(repo: Repository) -> None:
 
 def test_closeout_names_drafts_and_unallocated(repo: Repository) -> None:
     draft_setup = league_setup(repo)
-    season_id = int(draft_setup["season"]["id"])
-    domain_fees.create_invoice(
-        repo, season_id=season_id, issued_on="2026-09-01",
-        description="Draft fee", actor=ACTOR, at=AT,
-        team_id=int(draft_setup["teams"][0]["id"]))
+    create_invoice(repo, draft_setup, description="Draft fee",
+                   issued_on="2026-09-01",
+                   team_id=int(draft_setup["teams"][0]["id"]))
     team_payment(repo, draft_setup, 2500)
     outcome = season_closeout(repo, draft_setup)
     assert outcome["draft_invoices"] == 1
     assert outcome["unallocated_payments_cents"] == 2500
     assert outcome["blockers"] == [
         "draft_invoices:1", "unallocated_payments_cents:2500"]
+
+
+def test_closeout_reconciliation_identities_and_write_offs( repo: Repository) -> None:
+    from tests.factories import write_off_decide, write_off_request
+
+    recon_setup = league_setup(repo)
+    invoice = issued_invoice(repo, recon_setup, 10000, "2026-09-01")
+    team_payment(repo, recon_setup, 3000, invoice_id=int(invoice["id"]))
+    applied = write_off_request(repo, invoice, amount_cents=2000)
+    write_off_decide(repo, applied)
+    pending_invoice = issued_invoice(repo, recon_setup, 5000, "2026-09-01")
+    write_off_request(repo, pending_invoice, amount_cents=1500)
+    outcome = season_closeout(repo, recon_setup)
+    recon = outcome["reconciliation"]
+    assert (recon["billed_cents"], recon["paid_cents"]) == (15000, 3000)
+    assert (recon["credited_cents"], recon["balance_cents"]) == (2000, 10000)
+    assert (recon["invoice_drift_cents"], recon["allocation_drift_cents"],
+            recon["credit_drift_cents"]) == (0, 0, 0)
+    assert recon["applied_write_off_cents"] == 2000
+    assert (recon["pending_write_off_requests"],
+            recon["pending_write_off_cents"]) == (1, 1500)
+    assert "pending_write_off_cents:1500" in outcome["blockers"]
+    assert outcome["fees_settled"] is False

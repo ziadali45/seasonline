@@ -5,8 +5,7 @@ from seasonline.money import allocate_cents, format_cents, parse_cents, percent_
 from tests.factories import refused
 
 
-@pytest.mark.parametrize(
-    ("text", "cents"),
+@pytest.mark.parametrize(("text", "cents"),
     [("12", 1200), ("12.3", 1230), ("12.34", 1234), ("-5.00", -500), ("0.01", 1), (" 7.50 ", 750)],
 )
 def test_parse_cents_exact(text: str, cents: int) -> None:

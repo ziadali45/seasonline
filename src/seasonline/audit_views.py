@@ -12,15 +12,16 @@ from __future__ import annotations
 from typing import Any
 
 from seasonline import trail_report
-from seasonline.errors import refuse_input_if
+from seasonline.errors import InputError, refuse_input_if
+from seasonline.money import basis_points_of
 from seasonline.repository import Repository
+from seasonline.sql_shapes import AUDIT_SELECT
 
 
 def audit_trail(repo: Repository, *, actor_name: str | None = None,
                 reversal_window_minutes: int = 1440,
                 burst_threshold: int = 50, burst_window_minutes: int = 60,
-                day_start: str = "07:00", day_end: str = "19:00"
-                ) -> dict[str, Any]:
+                day_start: str = "07:00", day_end: str = "19:00") -> dict[str, Any]:
     """Trail analytics with operator-facing parameter validation.
 
     Thresholds must be positive and the working window a real
@@ -122,9 +123,7 @@ def audit_entity(repo: Repository, *, entity: str,
     refuse_input_if(entity_id < 1, "audit_entity_id",
                     f"entity_id {entity_id} below one")
     history_rows = repo.store.query(
-        "SELECT id, at, actor, action, entity, entity_id, detail,"
-        " prev_hash, hash FROM audit_log"
-        " WHERE entity = ? AND entity_id = ? ORDER BY id",
+        AUDIT_SELECT + " WHERE entity = ? AND entity_id = ? ORDER BY id",
         (entity, entity_id))
     entries = entity_history(history_rows, entity, entity_id)
     current = repo.find(entity, entity_id)
@@ -143,10 +142,21 @@ def audit_entity(repo: Repository, *, entity: str,
             "actors": sorted({str(row["actor"]) for row in history_rows})}
 
 
-def _activity_counts(repo: Repository, actor_name: str, column: str) -> dict[str, int]:
-    """Counts grouped by one allowlisted audit column for one actor."""
+_ACTIVITY_GROUPINGS = {"entity": "entity", "action": "action",
+                       "day": "substr(at, 1, 10)"}
+
+
+def _activity_counts(repo: Repository, actor_name: str, grouping: str) -> dict[str, int]:
+    """Counts grouped by one allowlisted audit grouping for one actor.
+
+    The grouping key is looked up in a closed table; a caller cannot
+    smuggle SQL text through it, only choose a declared grouping.
+    """
+    expression = _ACTIVITY_GROUPINGS.get(grouping)
+    if expression is None:
+        raise InputError("audit_grouping", f"unknown audit grouping {grouping!r}")
     grouped = repo.store.query(
-        f"SELECT {column} AS label, COUNT(*) AS n FROM audit_log"
+        f"SELECT {expression} AS label, COUNT(*) AS n FROM audit_log"
         " WHERE actor = ? GROUP BY label ORDER BY n DESC, label",
         (actor_name,))
     return {str(entry["label"]): int(entry["n"]) for entry in grouped}
@@ -164,24 +174,23 @@ def actor_activity(repo: Repository, actor_name: str) -> dict[str, Any]:
     """
     refuse_input_if(not actor_name.strip(), "audit_actor_blank",
                     "actor name must not be blank")
-    totals = repo.store.query_one(
+    activity_totals = repo.store.query_one(
         "SELECT COUNT(*) AS actor_rows, MIN(id) AS first_id, MAX(id) AS last_id,"
         " MIN(at) AS first_at, MAX(at) AS last_at FROM audit_log WHERE actor = ?",
         (actor_name,)) or {}
     whole_log = repo.store.scalar_int("SELECT COUNT(*) FROM audit_log")
-    actor_rows = int(totals.get("actor_rows") or 0)
+    actor_rows = int(activity_totals.get("actor_rows") or 0)
     by_entity = _activity_counts(repo, actor_name, "entity")
     return {"actor": actor_name, "rows": actor_rows,
             "whole_log_rows": whole_log,
-            "share_basis_points": (actor_rows * 10000 // whole_log
-                                   if whole_log else 0),
-            "first_audit_id": totals.get("first_id"),
-            "last_audit_id": totals.get("last_id"),
-            "first_at": totals.get("first_at"), "last_at": totals.get("last_at"),
+            "share_basis_points": basis_points_of(actor_rows, whole_log),
+            "first_audit_id": activity_totals.get("first_id"),
+            "last_audit_id": activity_totals.get("last_id"),
+            "first_at": activity_totals.get("first_at"), "last_at": activity_totals.get("last_at"),
             "by_action": _activity_counts(repo, actor_name, "action"),
             "by_entity": by_entity,
             "entities_touched": len(by_entity),
-            "by_day": _activity_counts(repo, actor_name, "substr(at, 1, 10)")}
+            "by_day": _activity_counts(repo, actor_name, "day")}
 
 
 def chain_head(repo: Repository, *, tail: int = 100) -> dict[str, Any]:

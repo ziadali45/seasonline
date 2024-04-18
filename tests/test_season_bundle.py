@@ -18,8 +18,7 @@ def test_scope_counts_demo_season(repo: Repository, demo: dict) -> None:
     assert scope["rows"] == sum(counts.values())
 
 
-def test_bundle_is_import_shaped_and_valid(repo: Repository,
-                                            demo: dict) -> None:
+def test_bundle_is_import_shaped_and_valid(repo: Repository,demo: dict) -> None:
     bundle = season_bundle.season_bundle(
         repo, int(demo["season_id"]), exported_at="2026-12-26T00:00:00Z")
     assert bundle["scope"]["kind"] == "season"
@@ -37,8 +36,7 @@ def test_scope_refuses_unknown_season(repo: Repository, demo: dict) -> None:
         season_bundle.season_scope(repo, 0)
 
 
-def test_write_season_bundle_mode_and_digest(repo: Repository, demo: dict,
-                                             tmp_path) -> None:
+def test_write_season_bundle_mode_and_digest(repo: Repository, demo: dict,tmp_path) -> None:
     import stat
 
     from seasonline import portability
@@ -72,8 +70,7 @@ def test_verify_clean_archive(repo: Repository, demo: dict, tmp_path) -> None:
     assert report["expected_rows"] > 50
 
 
-def test_verify_names_missing_and_wrong_scope(repo: Repository, demo: dict,
-                                              tmp_path) -> None:
+def test_verify_names_missing_and_wrong_scope(repo: Repository, demo: dict,tmp_path) -> None:
     import json
 
     clean_archive = _exported(repo, demo, tmp_path)
@@ -88,8 +85,7 @@ def test_verify_names_missing_and_wrong_scope(repo: Repository, demo: dict,
     assert report["missing"]["fixture"] == [dropped["id"]]
 
 
-def test_archive_summary_consistent(repo: Repository, demo: dict,
-                                    tmp_path) -> None:
+def test_archive_summary_consistent(repo: Repository, demo: dict,tmp_path) -> None:
     tampered_archive = _exported(repo, demo, tmp_path)
     consistent_summary = season_bundle.archive_summary(tampered_archive)
     assert consistent_summary["consistent"] is True
@@ -102,8 +98,7 @@ def test_archive_summary_consistent(repo: Repository, demo: dict,
     assert len(consistent_summary["digest"]) == 64
 
 
-def test_archive_summary_names_count_mismatch(repo: Repository, demo: dict,
-                                              tmp_path) -> None:
+def test_archive_summary_names_count_mismatch(repo: Repository, demo: dict,tmp_path) -> None:
     import json
 
     summary_archive = _exported(repo, demo, tmp_path)
@@ -127,8 +122,7 @@ def test_archive_readiness_ready(repo: Repository, demo: dict, tmp_path) -> None
     assert "sponsor" in archive_ready["excluded_entities"]
 
 
-def test_archive_readiness_blocked_missing(repo: Repository, demo: dict,
-                                           tmp_path) -> None:
+def test_archive_readiness_blocked_missing(repo: Repository, demo: dict,tmp_path) -> None:
     import json
 
     blocked_archive = _exported(repo, demo, tmp_path)
@@ -143,15 +137,13 @@ def test_archive_readiness_blocked_missing(repo: Repository, demo: dict,
     assert archive_blocked["missing"]["fixture"]
 
 
-def test_archive_readiness_unknown_season_refuses(repo: Repository,
-                                                  demo: dict, tmp_path) -> None:
+def test_archive_readiness_unknown_season_refuses(repo: Repository,demo: dict, tmp_path) -> None:
     archive_path = _exported(repo, demo, tmp_path)
     with refused("season_not_found", RefusalError):
         season_bundle.archive_readiness(repo, 999, archive_path)
 
 
-def test_archive_readiness_scope_mismatch_blocked(repo: Repository,
-                                                  demo: dict, tmp_path) -> None:
+def test_archive_readiness_scope_mismatch_blocked(repo: Repository,demo: dict, tmp_path) -> None:
     import json
 
     scoped_archive = _exported(repo, demo, tmp_path)

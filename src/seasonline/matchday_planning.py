@@ -7,6 +7,7 @@ from dataclasses import dataclass as _dc
 from datetime import date, datetime, timedelta
 
 from seasonline.errors import InputError as MatchdayInputError
+from seasonline.verdicts import BlockerVerdict
 
 _READINESS_SPECS = (("venue", 25, "critical"), ("officials", 25, "critical"),
                     ("squads", 20, "major"), ("clearances", 15, "critical"),
@@ -14,6 +15,14 @@ _READINESS_SPECS = (("venue", 25, "critical"), ("officials", 25, "critical"),
 _SEVERITY_RANK = {"critical": 0, "major": 1, "minor": 2}
 _ESCALATION_MINUTES = {"kit": 60, "communications": 120}
 _SEVERITY_ORDER = ("low", "medium", "high", "critical")
+STORED_SEVERITIES = {"minor": "low", "moderate": "medium",
+                     "serious": "high", "critical": "critical"}
+_FOLLOW_UP_ACTIONS = {
+    "low": ("log_and_monitor",),
+    "medium": ("notify_league_manager", "collect_statements"),
+    "high": ("notify_operations_lead", "collect_statements", "fixture_review"),
+    "critical": ("notify_league_director", "collect_statements",
+                 "fixture_review", "safety_stand_down")}
 _INCIDENT_MATRIX = {"low": (1440, 10080, "duty_officer"),
                     "medium": (240, 2880, "league_manager"),
                     "high": (60, 720, "operations_lead"),
@@ -31,10 +40,9 @@ class ReadinessFacts:
 
 
 @_dc(slots=True, frozen=True)
-class ReadinessReport:
+class ReadinessReport(BlockerVerdict):
     verdict: str
     score: int
-    blockers: tuple[tuple[str, str, int], ...]  # (name, severity, weight), severity-ordered
     completed: tuple[str, ...]
     minutes_to_kickoff: int  # at assessment time
 
@@ -105,7 +113,8 @@ def readiness_checklist(facts: ReadinessFacts, kickoff: datetime,
                                     key=lambda b: (_SEVERITY_RANK[b[1]], -b[2])))  # ties keep order
     verdict = "ready" if not ordered_blockers else (
         "conditional" if all(b[1] == "minor" for b in ordered_blockers) else "blocked")
-    return ReadinessReport(verdict, score, ordered_blockers, tuple(completed), minutes_left)
+    return ReadinessReport(verdict, score, tuple(completed), minutes_left,
+                           blockers=ordered_blockers)
 
 
 def expiry_forecast(items: tuple[ExpiryItem, ...], as_of: date,
@@ -163,11 +172,41 @@ def triage_incident(severity: str, reported_at: datetime, safeguarding: bool = F
                           reported_at + timedelta(minutes=resolve_mins), owner)
 
 
+@_dc(frozen=True, slots=True)
+class IncidentFollowUp:
+    stored_severity: str
+    triage: IncidentTriage
+    actions: tuple[str, ...]
+
+
+def incident_follow_up(stored_severity: str, reported_at: datetime,
+                       safeguarding: bool = False,
+                       match_stopped: bool = False) -> IncidentFollowUp:
+    """Triage a stored incident severity and name its follow-up actions.
+
+    Stored severities (minor/moderate/serious/critical) map explicitly to
+    the triage scale; a triage-scale word is refused, never coerced.
+    Safeguarding prepends a referral action ahead of the severity list.
+    """
+    if stored_severity not in STORED_SEVERITIES:
+        raise MatchdayInputError(
+            "unknown_stored_severity",
+            f"stored severity {stored_severity!r} is not one of "
+            f"{sorted(STORED_SEVERITIES)}")
+    triage = triage_incident(STORED_SEVERITIES[stored_severity], reported_at,
+                             safeguarding=safeguarding,
+                             match_stopped=match_stopped)
+    actions = _FOLLOW_UP_ACTIONS[triage.severity]
+    if safeguarding:
+        actions = ("safeguarding_referral", *actions)
+    return IncidentFollowUp(stored_severity, triage, actions)
+
+
 def critical_path(tasks: tuple[PlanTask, ...], project_start: datetime) -> CriticalPath:
     """Earliest finishes, slack and the critical chain over task dependencies.
     A task starts when its slowest dependency finishes; slack is how long
     it can slip before delaying the project, so critical tasks have zero
-    slack and order by earliest start then id.  Cycles are refused.
+    slack and critical_sequence by earliest start then id.  Cycles are refused.
     """
     if not tasks:
         raise MatchdayInputError("empty_task_plan", "at least one task is required")
@@ -192,12 +231,12 @@ def critical_path(tasks: tuple[PlanTask, ...], project_start: datetime) -> Criti
         for dependency in plan_task.depends_on:
             dependents[dependency].append(plan_task.task_id)
     ready = sorted(task_id for task_id, degree in indegree.items() if degree == 0)
-    order: list[str] = []
+    critical_sequence: list[str] = []
     earliest_start: dict[str, int] = {}
     earliest_end: dict[str, int] = {}
     while ready:
         current = ready.pop(0)
-        order.append(current)
+        critical_sequence.append(current)
         start_offset = max((earliest_end[dep] for dep in by_id[current].depends_on), default=0)
         earliest_start[current] = start_offset
         earliest_end[current] = start_offset + by_id[current].duration_minutes
@@ -206,11 +245,11 @@ def critical_path(tasks: tuple[PlanTask, ...], project_start: datetime) -> Criti
             if indegree[follower] == 0:
                 ready.append(follower)
         ready.sort()
-    if len(order) != len(tasks):
+    if len(critical_sequence) != len(tasks):
         raise MatchdayInputError("task_cycle", "task dependencies contain a cycle")
     project_minutes = max(earliest_end.values())
     tail: dict[str, int] = {}
-    for current in reversed(order):
+    for current in reversed(critical_sequence):
         tail[current] = by_id[current].duration_minutes + max(
             (tail[follower] for follower in dependents[current]), default=0)
     slack = {task_id: project_minutes - (earliest_start[task_id] + tail[task_id])

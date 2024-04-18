@@ -7,8 +7,7 @@ from seasonline.cli import run
 from tests.factories import cli_json as _verb
 
 
-def test_fees_verbs_on_demo(demo_db: str,
-                            capsys: pytest.CaptureFixture[str]) -> None:
+def test_fees_verbs_on_demo(demo_db: str,capsys: pytest.CaptureFixture[str]) -> None:
     escalation = _verb(capsys, demo_db, "fees", "escalation",
                        "--as-of", "2026-10-01")
     assert escalation["open_balance_cents"] == 200000
@@ -32,8 +31,7 @@ def test_fees_verbs_on_demo(demo_db: str,
     assert plan["catch_up_cents"] == 25000
 
 
-def test_bracket_verbs_on_demo(demo_db: str,
-                               capsys: pytest.CaptureFixture[str]) -> None:
+def test_bracket_verbs_on_demo(demo_db: str,capsys: pytest.CaptureFixture[str]) -> None:
     created = _verb(capsys, demo_db, "bracket", "create",
                     "--division-id", "1", "--name", "Demo Cup",
                     "--seeds", "3", "--legs", "2", "--away-goals")
@@ -51,8 +49,7 @@ def test_bracket_verbs_on_demo(demo_db: str,
     assert eligibility["total_locked_out"] == 0
 
 
-def test_more_fees_verbs_on_demo(demo_db: str,
-                                capsys: pytest.CaptureFixture[str]) -> None:
+def test_more_fees_verbs_on_demo(demo_db: str,capsys: pytest.CaptureFixture[str]) -> None:
     rescheduled = _verb(
         capsys, demo_db, "invoice", "plan-reschedule",
         "--invoice-id", "1", "--count", "2", "--first-due", "2026-09-19",
@@ -96,8 +93,7 @@ def test_bracket_tie_and_award_refusal_cli(
     assert winner["advanced_to"] is not None
 
 
-def test_catalogue_counts_cli(demo_db: str,
-                              capsys: pytest.CaptureFixture[str]) -> None:
+def test_catalogue_counts_cli(demo_db: str,capsys: pytest.CaptureFixture[str]) -> None:
     demo_health = _verb(capsys, demo_db, "health")
     assert demo_health["entities"]["team"] == 4
     catalogue = _verb(capsys, demo_db, "commands")

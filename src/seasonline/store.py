@@ -37,7 +37,16 @@ _SQL_TYPES = {
     "int": "INTEGER",
     "cents": "INTEGER",
     "bool": "INTEGER",
-    "ref": "INTEGER",}
+    "ref": "INTEGER",
+}
+
+def _added_table(table: str, columns: str) -> str:
+    """CREATE TABLE for a post-genesis entity: shared audit columns once."""
+    return (f'CREATE TABLE IF NOT EXISTS "{table}" ('
+            '"id" INTEGER PRIMARY KEY AUTOINCREMENT, '
+            '"status" TEXT NOT NULL, "created_at" TEXT NOT NULL, '
+            f'"updated_at" TEXT NOT NULL, {columns})')
+
 
 # Append-only migration ledger.  Each entry is (version, description, sql).
 # Version 1 creates every spec table; later versions only add, never rewrite.
@@ -50,6 +59,29 @@ MIGRATIONS: tuple[tuple[int, str, str], ...] = (
      "CREATE INDEX IF NOT EXISTS registrations_season_idx ON registrations(season_id, status)"),
     (5, "invoice team due index",
      "CREATE INDEX IF NOT EXISTS invoices_team_due_idx ON invoices(team_id, due_on)"),
+    (6, "team sheet table", _added_table("team_sheets",
+        '"fixture_id" INTEGER NOT NULL REFERENCES "fixtures"(id), '
+        '"team_id" INTEGER NOT NULL REFERENCES "teams"(id), '
+        '"submitted_on" TEXT NOT NULL, "formation" TEXT, '
+        '"captain_player_id" INTEGER REFERENCES "players"(id), '
+        '"starters" TEXT NOT NULL, "substitutes" TEXT, "notes" TEXT, '
+        'UNIQUE ("fixture_id", "team_id")')),
+    (7, "honours ceremony table", _added_table("honours_ceremonies",
+        '"season_id" INTEGER NOT NULL REFERENCES "seasons"(id), '
+        '"bracket_id" INTEGER NOT NULL REFERENCES "playoff_brackets"(id), '
+        '"held_on" TEXT NOT NULL, '
+        '"venue_id" INTEGER REFERENCES "venues"(id), '
+        '"champion_team_id" INTEGER REFERENCES "teams"(id), '
+        '"runner_up_team_id" INTEGER REFERENCES "teams"(id), '
+        '"third_place_team_id" INTEGER REFERENCES "teams"(id), '
+        '"notes" TEXT, UNIQUE ("bracket_id")')),
+    (8, "write-off request table", _added_table("write_off_requests",
+        '"invoice_id" INTEGER NOT NULL REFERENCES "invoices"(id), '
+        '"amount_cents" INTEGER NOT NULL CHECK ("amount_cents" >= 1), '
+        '"reason" TEXT NOT NULL, "requested_by" TEXT NOT NULL, '
+        '"requested_on" TEXT NOT NULL, "decided_by" TEXT, '
+        '"decided_on" TEXT, "decision_notes" TEXT, '
+        '"credit_note_id" INTEGER REFERENCES "credit_notes"(id)')),
 )
 
 GENESIS_HASH = "0" * 64
@@ -178,10 +210,7 @@ class Store:
         if versions != list(range(1, len(versions) + 1)):
             raise StorageError("migration_gap", "migration versions must be contiguous from 1")
         self._conn.execute(META_DDL)
-        row = self._conn.execute(
-            "SELECT value FROM schema_meta WHERE key = 'schema_version'"
-        ).fetchone()
-        current = int(row[0]) if row else 0
+        current = self._schema_version_value()
         if current > versions[-1]:
             raise StorageError("schema_too_new",
                 f"database schema {current} is newer than supported {versions[-1]}",
@@ -202,11 +231,15 @@ class Store:
                     (str(version),),
                 )
 
-    def schema_version(self) -> int:
+    def _schema_version_value(self) -> int:
+        """Stored schema version, 0 before the first migration stamps it."""
         row = self._conn.execute(
             "SELECT value FROM schema_meta WHERE key = 'schema_version'"
         ).fetchone()
         return int(row[0]) if row else 0
+
+    def schema_version(self) -> int:
+        return self._schema_version_value()
 
     # -- transactions ---------------------------------------------------
     @contextmanager

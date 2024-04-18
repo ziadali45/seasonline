@@ -6,7 +6,6 @@ from seasonline import (
     discipline_process,
     discipline_views,
     domain_discipline,
-    domain_scheduling,
 )
 from seasonline.repository import Repository
 from tests.factories import (
@@ -15,6 +14,7 @@ from tests.factories import (
     charge_case,
     decide_case,
     division_id,
+    lodge_appeal,
     make_case,
     make_division,
     make_player,
@@ -22,24 +22,18 @@ from tests.factories import (
     make_team,
     record_event,
     record_result,
+    schedule_fixture,
 )
-
-
-def _fixture(repo: Repository, setup: dict, division_id: int, home: int,
-             away: int, on: str, round_number: int, pitch: int = 1) -> dict:
-    return domain_scheduling.schedule_fixture(
-        repo, division_id=division_id, home_team_id=home, away_team_id=away,
-        round_number=round_number, scheduled_on=on, kickoff_at="15:00",
-        actor=ACTOR, at=AT, venue_id=int(setup["venue"]["id"]), pitch=pitch)
 
 
 def test_suspension_scope_counts_only_case_division(repo: Repository,
                                                     setup: dict,
-                                                    alpha: dict,
-                                                    beta: dict) -> None:
+                                                    alpha: dict,beta: dict) -> None:
     player = make_registered_player(repo, "Scoped Player", alpha)
-    first = _fixture(repo, setup, division_id(setup),
-                     int(alpha["id"]), int(beta["id"]), "2026-09-05", 1)
+    first = schedule_fixture(repo, setup, division_id=division_id(setup),
+                 home=alpha,
+                 away=beta,
+                 scheduled_on="2026-09-05", round_number=1)
     record_result(repo, first, 1, 0)
     case = domain_discipline.report_case(
         repo, offence="violent-conduct", reported_on="2026-09-06",
@@ -58,12 +52,15 @@ def test_suspension_scope_counts_only_case_division(repo: Repository,
         "player_id": player["id"], "team_id": gamma["id"],
         "season_id": setup["season"]["id"], "registered_on": "2026-08-15",
         "consent_recorded": True}, actor=ACTOR, at=AT, status="approved")
-    reserve = _fixture(repo, setup, int(second_division["id"]),
-                       int(gamma["id"]), int(delta["id"]), "2026-09-12", 1,
-                       pitch=2)
+    reserve = schedule_fixture(repo, setup, division_id=int(second_division["id"]),
+                 home=gamma,
+                 away=delta,
+                 scheduled_on="2026-09-12", round_number=1, pitch=2)
     record_result(repo, reserve, 2, 0, recorded_on="2026-09-12")
-    league = _fixture(repo, setup, division_id(setup),
-                      int(beta["id"]), int(alpha["id"]), "2026-09-19", 2)
+    league = schedule_fixture(repo, setup, division_id=division_id(setup),
+                 home=beta,
+                 away=alpha,
+                 scheduled_on="2026-09-19", round_number=2)
     record_result(repo, league, 0, 1, recorded_on="2026-09-19")
     view = discipline_views.player_suspension_scope(
         repo, int(player["id"]), on="2026-09-20")
@@ -82,11 +79,13 @@ def test_suspension_scope_counts_only_case_division(repo: Repository,
             detail["serving_drift"]) == (0, None, False, True)
     # Scheduling the next Premier fixture projects completion onto it;
     # a Reserve fixture the same week does not count toward the ban.
-    _fixture(repo, setup, int(second_division["id"]),
-             int(delta["id"]), int(gamma["id"]), "2026-09-26", 2, pitch=2)
-    return_fixture = _fixture(repo, setup, division_id(setup),
-                              int(alpha["id"]), int(beta["id"]),
-                              "2026-10-03", 3)
+    schedule_fixture(repo, setup, division_id=int(second_division["id"]),
+                 home=delta,
+                 away=gamma,
+                 scheduled_on="2026-09-26", round_number=2, pitch=2)
+    return_fixture = schedule_fixture(
+        repo, setup, division_id=division_id(setup), home=alpha, away=beta,
+        scheduled_on="2026-10-03", round_number=3)
     projected = discipline_views.player_suspension_scope(
         repo, int(player["id"]), on="2026-09-20")
     projected_detail = projected["active_suspensions"][0]
@@ -103,8 +102,7 @@ def test_suspension_scope_counts_only_case_division(repo: Repository,
 
 
 def test_sanction_preview_repeat_escalation_and_plea(repo: Repository,
-                                                     setup: dict,
-                                                     alpha: dict) -> None:
+                                                     setup: dict,alpha: dict) -> None:
     player = make_player(repo, "Repeat Offender")
     prior = make_case(repo, player, alpha)
     decide_case(repo, prior, decided_on="2026-09-08", matches_banned=1,
@@ -139,8 +137,7 @@ def test_sanction_preview_unmapped_offence(repo: Repository, alpha: dict) -> Non
 
 
 def test_card_accumulation_preview_apply_idempotent(repo: Repository,
-                                                    setup: dict, alpha: dict,
-                                                    beta: dict) -> None:
+                                                    setup: dict, alpha: dict,beta: dict) -> None:
     from seasonline.errors import InputError
     from tests.factories import refused
 
@@ -148,16 +145,20 @@ def test_card_accumulation_preview_apply_idempotent(repo: Repository,
     season_id = int(setup["season"]["id"])
     for index, on in enumerate(
             ("2026-09-05", "2026-09-12", "2026-09-19", "2026-09-26")):
-        fixture_row = _fixture(repo, setup, division_id(setup),
-                               int(alpha["id"]), int(beta["id"]), on, index + 1)
+        fixture_row = schedule_fixture(repo, setup, division_id=division_id(setup),
+                 home=alpha,
+                 away=beta,
+                 scheduled_on=on, round_number=index + 1)
         record_event(repo, fixture_row, alpha, "yellow-card",
                      30 + index, player)
     preview = discipline_views.player_card_accumulation(
         repo, int(player["id"]), season_id=season_id)
     assert (preview["yellows"], preview["yellow_bans_outstanding"],
             preview["cards_to_next_ban"], preview["applied"]) == (4, 0, 1, False)
-    fifth = _fixture(repo, setup, division_id(setup),
-                     int(beta["id"]), int(alpha["id"]), "2026-10-03", 5)
+    fifth = schedule_fixture(repo, setup, division_id=division_id(setup),
+                 home=beta,
+                 away=alpha,
+                 scheduled_on="2026-10-03", round_number=5)
     record_event(repo, fifth, alpha, "yellow-card", 44, player)
     with refused("accumulation_date_required", InputError):
         discipline_views.player_card_accumulation(
@@ -178,8 +179,7 @@ def test_card_accumulation_preview_apply_idempotent(repo: Repository,
             again["applied"]) == (1, 0, False)
 
 
-def test_appeal_window_deadline_and_late_lodge(repo: Repository,
-                                               alpha: dict) -> None:
+def test_appeal_window_deadline_and_late_lodge(repo: Repository,alpha: dict) -> None:
     from tests.factories import refused
 
     player = make_player(repo, "Appealing Player")
@@ -209,14 +209,12 @@ def test_appeal_window_deadline_and_late_lodge(repo: Repository,
         repo, int(case["id"]), decided_on="2026-09-11", as_of="2026-09-19")
     assert (closed["open"], closed["days_remaining"]) == (False, -1)
     with refused("appeal_late", message="after deadline 2026-09-18"):
-        domain_discipline.lodge_appeal(
-            repo, int(case["id"]), lodged_on="2026-09-19",
-            grounds="new video evidence", actor=ACTOR, at=AT,
-            decided_on="2026-09-11")
-    appeal = domain_discipline.lodge_appeal(
-        repo, int(case["id"]), lodged_on="2026-09-18",
-        grounds="new video evidence", actor=ACTOR, at=AT,
-        decided_on="2026-09-11", fee_cents=1000)
+        lodge_appeal(repo, case, lodged_on="2026-09-19",
+                     grounds="new video evidence",
+                     decided_on="2026-09-11")
+    appeal = lodge_appeal(repo, case, lodged_on="2026-09-18",
+                          grounds="new video evidence",
+                          decided_on="2026-09-11", fee_cents=1000)
     assert appeal["status"] == "lodged"
     reopened = discipline_process.case_appeal_window(
         repo, int(case["id"]), decided_on="2026-09-11", as_of="2026-09-18")
@@ -224,8 +222,7 @@ def test_appeal_window_deadline_and_late_lodge(repo: Repository,
 
 
 def test_hearing_board_notice_conflicts_and_charge_refusal(repo: Repository,
-                                                           alpha: dict,
-                                                           beta: dict) -> None:
+                                                           alpha: dict,beta: dict) -> None:
     from tests.factories import refused
 
     hearing_player = make_player(repo, "Hearing Player")

@@ -13,7 +13,12 @@ from seasonline.discipline_tariff import assess_cards
 from seasonline.domain_discipline import BAN_BY_OFFENCE
 from seasonline.errors import InputError
 from seasonline.repository import Repository, atomic
-from seasonline.sql_shapes import SUSPENSION_CASE_JOINS, active_suspension_clause
+from seasonline.sql_shapes import (
+    EVENT_FIXTURE_JOIN,
+    FIXTURE_DIVISION_JOIN,
+    SUSPENSION_CASE_JOINS,
+    active_suspension_clause,
+)
 from seasonline.timeutil import parse_date
 
 
@@ -36,8 +41,7 @@ def _player_team_fixtures(repo: Repository, player_id: int, *,
         (player_id, statuses[0], statuses[1], on))
 
 
-def player_suspension_scope(repo: Repository, player_id: int, *,
-                            on: str) -> dict[str, object]:
+def player_suspension_scope(repo: Repository, player_id: int, *,on: str) -> dict[str, object]:
     """Active suspensions with competition scope and serving detail.
 
     A suspension from a case tied to a fixture serves only in that
@@ -56,7 +60,7 @@ def player_suspension_scope(repo: Repository, player_id: int, *,
     """
     scope_day = parse_date(on, field="on")
     suspended_player = repo.get("player", player_id)
-    suspensions = repo.store.query(
+    scoped_suspensions = repo.store.query(
         "SELECT s.id AS suspension_id, s.case_id, s.starts_on, s.ends_on,"
         " s.matches_banned, s.matches_served, s.reason,"
         " c.offence, cf.division_id AS scope_division_id,"
@@ -74,7 +78,7 @@ def player_suspension_scope(repo: Repository, player_id: int, *,
         on=scope_day.isoformat(), upcoming=True)
     details: list[dict[str, object]] = []
     total_remaining = 0
-    for suspension in suspensions:
+    for suspension in scoped_suspensions:
         scope_value = suspension["scope_division_id"]
         scope_id = int(str(scope_value)) if scope_value is not None else None
         served_fixtures = [
@@ -123,8 +127,7 @@ _TARIFF_ALIASES = {"crowd_trouble": "crowd_disorder"}
 
 
 def case_sanction_preview(repo: Repository, case_id: int, *,
-                          plea_stage: str = "after_evidence"
-                          ) -> dict[str, object]:
+                          plea_stage: str = "after_evidence") -> dict[str, object]:
     """Tariff sanction preview for a case, with repeat escalation.
 
     Prior decided cases for the same subject (player, else team)
@@ -157,11 +160,7 @@ def case_sanction_preview(repo: Repository, case_id: int, *,
         outcome = plea_discount(priced.fine_cents, priced.matches, plea_stage)
         base = {"matches": tariff.matches, "fine_cents": tariff.fine_cents,
                 "points": tariff.points}
-        escalated = {"matches": priced.matches,
-                     "fine_cents": priced.fine_cents,
-                     "points": priced.points,
-                     "multiplier_bp": priced.multiplier_bp,
-                     "prior_count": priced.prior_count}
+        escalated = discipline_tariff.priced_sanction_row(priced)
         plea = {"stage": outcome.stage, "discount_bp": outcome.discount_bp,
                 "fine_payable_cents": outcome.fine_payable_cents,
                 "matches_after_plea": outcome.matches_after_plea}
@@ -178,8 +177,7 @@ def case_sanction_preview(repo: Repository, case_id: int, *,
 def player_card_accumulation(repo: Repository, player_id: int, *,
                              season_id: int, threshold: int = 5,
                              apply: bool = False, on: str | None = None,
-                             actor: str = "", at: str = ""
-                             ) -> dict[str, object]:
+                             actor: str = "", at: str = "") -> dict[str, object]:
     """Yellow-card accumulation verdict, optionally applying the ban.
 
     Every ``threshold`` yellows in the season earns a one-match ban.
@@ -194,8 +192,8 @@ def player_card_accumulation(repo: Repository, player_id: int, *,
     card_counts = repo.store.query_one(
         "SELECT SUM(e.event_type = 'yellow-card') AS yellows,"
         " SUM(e.event_type = 'red-card') AS reds FROM match_events e"
-        " JOIN fixtures f ON f.id = e.fixture_id"
-        " JOIN divisions d ON d.id = f.division_id"
+        + EVENT_FIXTURE_JOIN
+        + FIXTURE_DIVISION_JOIN +
         " WHERE e.player_id = ? AND d.season_id = ? AND e.status != 'void'"
         " AND e.event_type IN ('yellow-card','red-card')",
         (player_id, season_id)) or {}
@@ -229,8 +227,7 @@ def player_card_accumulation(repo: Repository, player_id: int, *,
             "suspension",
             {"player_id": player_id, "case_id": created_case["id"],
              "starts_on": applied_on, "matches_banned": assessment.yellow_bans,
-             "reason": f"card accumulation: {yellows} yellows"},
-            actor=actor, at=at, status="active")
+             "reason": f"card accumulation: {yellows} yellows"},actor=actor, at=at, status="active")
     return {"player_id": player_id, "player": accumulation_player["full_name"],
             "season_id": season_id, "season": accumulation_season["name"],
             "threshold": threshold, "yellows": yellows, "reds": reds,

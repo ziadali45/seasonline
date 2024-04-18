@@ -110,8 +110,7 @@ def validate_bundle(tables: Mapping[str, Sequence[object]],
          if entity in specs else (RowProblem(entity, -1, "", "unknown_entity", entity),)))
 
 def duplicate_natural_keys(entity: str, rows: Sequence[Row], key_fields: Sequence[str],
-                           existing: Iterable[tuple[object, ...]] = (),
-                           ) -> tuple[DuplicateKey, ...]:
+                           existing: Iterable[tuple[object, ...]] = ()) -> tuple[DuplicateKey, ...]:
     _fail(_blank(entity), "natural_key_entity_blank", "entity name blank")
     _fail(not key_fields, "natural_key_fields_empty", f"{entity} key has no fields")
     _fail(any(_blank(f) for f in key_fields), "natural_key_field_blank", f"{entity} blank field")
@@ -145,15 +144,18 @@ def dependency_order(dependencies: Mapping[str, Sequence[str]]) -> tuple[str, ..
         _fail(len(set(deps)) != len(deps), "dependency_duplicate", f"{entity} deps {list(deps)}")
         unknown = sorted(set(deps) - set(dependencies))
         _fail(bool(unknown), "dependency_unknown", f"{entity} depends on {unknown}")
-    remaining: dict[str, set[str]] = {name: set(deps) for name, deps in dependencies.items()}
-    order: list[str] = []
-    while remaining:
-        ready = [name for name, waiting in remaining.items() if not waiting]
-        _fail(not ready, "dependency_cycle", f"cycle among {sorted(remaining)}")
+    unresolved_entities: dict[str, set[str]] = {
+        name: set(deps) for name, deps in dependencies.items()}
+    dependency_sequence: list[str] = []
+    while unresolved_entities:
+        ready = [name for name, waiting in unresolved_entities.items() if not waiting]
+        _fail(not ready, "dependency_cycle", f"cycle among {sorted(unresolved_entities)}")
         chosen = min(ready)
-        order.append(chosen)
-        remaining = {n: w - {chosen} for n, w in remaining.items() if n != chosen}
-    return tuple(order)
+        dependency_sequence.append(chosen)
+        unresolved_entities = {
+            n: w - {chosen} for n, w in unresolved_entities.items()
+            if n != chosen}
+    return tuple(dependency_sequence)
 
 def plan_id_remap(tables: Mapping[str, Sequence[Row]],
                   starts: Mapping[str, int] | None = None) -> dict[str, dict[int, int]]:

@@ -30,21 +30,30 @@ DISCIPLINE_VERBS = (
 )
 
 
+def _read(relative: str) -> str:
+    return (ROOT / relative).read_text(encoding="utf-8")
+
+
+def _assert_documented(verbs: tuple[str, ...], *sources: str) -> None:
+    """Every verb is registered and named in at least one source text."""
+    registered = {verb.name for verb in all_verbs()}
+    for verb in verbs:
+        assert verb in registered, verb
+        assert any(f"`{verb}" in source for source in sources), verb
+
 
 
 def test_documented_verbs_exist_and_are_documented() -> None:
-    registered = {verb.name for verb in all_verbs()}
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    operations = (ROOT / "docs" / "operations.md").read_text(encoding="utf-8")
-    commands = (ROOT / "docs" / "commands.md").read_text(encoding="utf-8")
+    readme, operations, commands = (_read("README.md"),
+                                    _read("docs/operations.md"),
+                                    _read("docs/commands.md"))
+    _assert_documented(STANDINGS_ELIGIBILITY_VERBS + DISCIPLINE_VERBS,
+                       readme, operations)
     for verb in STANDINGS_ELIGIBILITY_VERBS + DISCIPLINE_VERBS:
-        assert verb in registered, verb
-        assert f"`{verb}" in readme or f"`{verb}" in operations, verb
         assert f"seasonline {verb}`" in commands, verb
 
 
-def test_standings_views_on_seeded_demo(
-        demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
+def test_standings_views_on_seeded_demo( demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
     tied = _payload(capsys, demo_db, "division", "tied-groups",
                     "--division-id", "1", "--as-of", "2026-09-30")
     assert tied["division"] == "Premier Division"
@@ -89,8 +98,7 @@ def test_eligibility_views_on_seeded_demo(
     assert waitlist["waiting"] == [] and waitlist["next_to_offer"] is None
 
 
-def test_discipline_views_on_seeded_demo(
-        demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
+def test_discipline_views_on_seeded_demo( demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
     board = _payload(capsys, demo_db, "case", "hearing-board",
                      "--on", "2026-09-10")
     assert board["hearing_count"] == 0 and board["ready_count"] == 0
@@ -126,19 +134,6 @@ PORTABILITY_VERBS = (
 )
 
 
-def test_portability_verbs_documented() -> None:
-    registered = {verb.name for verb in all_verbs()}
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    operations = (ROOT / "docs" / "operations.md").read_text(encoding="utf-8")
-    architecture = (ROOT / "docs" / "architecture.md").read_text(encoding="utf-8")
-    for verb in PORTABILITY_VERBS:
-        assert verb in registered, verb
-        assert f"`{verb}" in operations, verb
-    for module in ("bundle_views.py", "backup_views.py", "audit_views.py",
-                   "integrity_proofs.py", "season_bundle.py"):
-        assert module in architecture, module
-    assert "Portability, backups and audit evidence" in readme
-
 
 LIBRARY_VIEWS = (
     "bundle_views.import_readiness", "backup_views.restore_readiness",
@@ -147,11 +142,76 @@ LIBRARY_VIEWS = (
     "season_bundle.archive_summary", "season_bundle.archive_readiness",
 )
 
+MATCHDAY_VERBS = (
+    "team-sheet submit", "team-sheet lock", "team-sheet withdraw",
+    "fixture lineup-check", "fixture substitution", "incident report",
+    "result correct", "result confirmation",
+)
 
-def test_library_readiness_views_documented() -> None:
-    operations = (ROOT / "docs" / "operations.md").read_text(encoding="utf-8")
+def test_portability_verbs_documented() -> None:
+    readme, operations, architecture = (_read("README.md"),
+                                        _read("docs/operations.md"),
+                                        _read("docs/architecture.md"))
+    _assert_documented(PORTABILITY_VERBS, operations)
+    for module in ("bundle_views.py", "backup_views.py", "audit_views.py",
+                   "integrity_proofs.py", "season_bundle.py"):
+        assert module in architecture, module
+    assert "Portability, backups and audit evidence" in readme
+
+
+
+
+
+    operations = _read("docs/operations.md")
     for view in LIBRARY_VIEWS:
         assert f"`{view}`" in operations, view
         module_name, _, function_name = view.partition(".")
         module = __import__(f"seasonline.{module_name}", fromlist=[function_name])
         assert callable(getattr(module, function_name)), view
+
+
+    readme = _read("README.md")
+    operations = _read("docs/operations.md")
+    architecture = _read("docs/architecture.md")
+    commands = _read("docs/commands.md")
+    _assert_documented(MATCHDAY_VERBS, readme, operations)
+    for verb in MATCHDAY_VERBS:
+        assert f"seasonline {verb}`" in commands, verb
+    for module in ("domain_sheets.py", "matchday_sheets.py",
+                   "matchday_changes.py", "matchday_planning.py"):
+        assert module in architecture, module
+    for phrase in ("five-substitution, three-window",
+                   "confirm-by (7 days)",
+                   "dispute/correct-by (14 days)"):
+        assert phrase in readme, phrase
+    for code in ("sheet_missing", "clearance_not_valid",
+                 "substitution_not_legal"):
+        assert f"`{code}`" in operations, code
+
+
+CLOSEOUT_VERBS = (
+    "bracket honours", "season honours-roll",
+    "invoice write-off-request", "write-off decide",
+    "fees settlement-plan",
+)
+
+
+def test_closeout_verbs_documented() -> None:
+    readme = _read("README.md")
+    operations = _read("docs/operations.md")
+    architecture = _read("docs/architecture.md")
+    commands = _read("docs/commands.md")
+    _assert_documented(CLOSEOUT_VERBS, readme, operations)
+    for verb in CLOSEOUT_VERBS:
+        assert f"seasonline {verb}`" in commands, verb
+    for module in ("playoff_honours.py", "playoff_ceremony.py",
+                   "fees_writeoff.py", "writeoff_workflow.py",
+                   "fees_settlement.py", "settlement_plan.py",
+                   "fees_refund_waterfall.py", "refund_party.py",
+                   "fees_closeout.py"):
+        assert module in architecture, module
+    assert "Playoff honours and fees closeout" in readme
+    for code in ("honours_blocked", "ceremony_exists",
+                 "approver_same_as_requester", "settlement_blocked",
+                 "refund_blocked"):
+        assert f"`{code}`" in operations, code

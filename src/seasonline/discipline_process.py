@@ -12,7 +12,8 @@ from collections import Counter
 from seasonline.discipline_appeals import appeal_deadline
 from seasonline.errors import require_input
 from seasonline.repository import Repository
-from seasonline.timeutil import parse_date
+from seasonline.sql_shapes import CASE_PLAYER_LEFT_JOIN, CASE_TEAM_LEFT_JOIN
+from seasonline.timeutil import as_of_date, parse_date
 
 
 def case_appeal_window(repo: Repository, case_id: int, *, decided_on: str,
@@ -31,9 +32,9 @@ def case_appeal_window(repo: Repository, case_id: int, *, decided_on: str,
     """
     appeal_case = repo.get("discipline-case", case_id)
     decided = parse_date(decided_on, field="decided_on")
-    assessed = parse_date(as_of, field="as_of")
+    appeal_assessed_on = as_of_date(as_of)
     deadline = appeal_deadline(decided, working_days)
-    suspensions = repo.store.query(
+    window_suspensions = repo.store.query(
         "SELECT id AS suspension_id, matches_banned, matches_served, status"
         " FROM suspensions WHERE case_id = ? ORDER BY id", (case_id,))
     fines = repo.store.query(
@@ -42,7 +43,7 @@ def case_appeal_window(repo: Repository, case_id: int, *, decided_on: str,
     appeals = repo.store.query(
         "SELECT id AS appeal_id, lodged_on, status, fee_cents FROM appeals"
         " WHERE case_id = ? ORDER BY id", (case_id,))
-    active_bans = [row for row in suspensions if row["status"] == "active"]
+    active_bans = [row for row in window_suspensions if row["status"] == "active"]
     matches_remaining = sum(
         max(0, int(row["matches_banned"]) - int(row["matches_served"] or 0))
         for row in active_bans)
@@ -64,8 +65,8 @@ def case_appeal_window(repo: Repository, case_id: int, *, decided_on: str,
             "status": appeal_case["status"], "decided_on": decided_on,
             "as_of": as_of, "working_days": working_days,
             "appeal_deadline": deadline.isoformat(),
-            "open": assessed <= deadline,
-            "days_remaining": (deadline - assessed).days,
+            "open": appeal_assessed_on <= deadline,
+            "days_remaining": (deadline - appeal_assessed_on).days,
             "points_deducted": appeal_case["points_deducted"],
             "active_suspensions": active_bans,
             "fines_at_stake_cents": fines_at_stake,
@@ -75,8 +76,7 @@ def case_appeal_window(repo: Repository, case_id: int, *, decided_on: str,
                 row["status"] in ("lodged", "hearing") for row in appeals)}
 
 
-def case_hearing_board(repo: Repository, *, on: str,
-                       min_notice_days: int = 7) -> dict[str, object]:
+def case_hearing_board(repo: Repository, *, on: str,min_notice_days: int = 7) -> dict[str, object]:
     """Hearings scheduled on ``on`` with notice and conflict flags.
 
     Cases and appeals both sit on hearing days; a player or team with
@@ -92,8 +92,8 @@ def case_hearing_board(repo: Repository, *, on: str,
         "SELECT c.id AS case_id, c.offence, c.status, c.player_id,"
         " c.team_id, c.reported_on, c.hearing_on,"
         " p.full_name AS player, t.name AS team FROM discipline_cases c"
-        " LEFT JOIN players p ON p.id = c.player_id"
-        " LEFT JOIN teams t ON t.id = c.team_id"
+        + CASE_PLAYER_LEFT_JOIN
+        + CASE_TEAM_LEFT_JOIN +
         " WHERE c.hearing_on = ? AND c.status IN ('charged','hearing')"
         " ORDER BY c.id", (on,))
     appeal_rows = repo.store.query(
@@ -113,11 +113,11 @@ def case_hearing_board(repo: Repository, *, on: str,
         subject = (("player", hearing_row["player_id"])
                    if hearing_row["player_id"] is not None
                    else ("team", hearing_row["team_id"]))
-        issues: list[str] = []
+        hearing_issues: list[str] = []
         if notice < min_notice_days:
-            issues.append(f"notice_short:{notice}<{min_notice_days}")
+            hearing_issues.append(f"notice_short:{notice}<{min_notice_days}")
         if subjects[subject] > 1:
-            issues.append(f"subject_double_booked:{subject[0]}:{subject[1]}")
+            hearing_issues.append(f"subject_double_booked:{subject[0]}:{subject[1]}")
         hearings.append({
             "kind": "case", "case_id": hearing_row["case_id"],
             "appeal_id": None, "offence": hearing_row["offence"],
@@ -126,12 +126,12 @@ def case_hearing_board(repo: Repository, *, on: str,
             "player": hearing_row["player"], "team_id": hearing_row["team_id"],
             "team": hearing_row["team"],
             "reported_on": hearing_row["reported_on"],
-            "notice_days": notice, "issues": issues, "ready": not issues})
+            "notice_days": notice, "issues": hearing_issues, "ready": not hearing_issues})
     for appeal_row in appeal_rows:
         subject = (("player", appeal_row["player_id"])
                    if appeal_row["player_id"] is not None
                    else ("team", appeal_row["team_id"]))
-        issues = ([f"subject_double_booked:{subject[0]}:{subject[1]}"]
+        hearing_issues = ([f"subject_double_booked:{subject[0]}:{subject[1]}"]
                   if subjects[subject] > 1 else [])
         hearings.append({
             "kind": "appeal", "case_id": appeal_row["case_id"],
@@ -140,7 +140,7 @@ def case_hearing_board(repo: Repository, *, on: str,
             "player_id": appeal_row["player_id"], "player": None,
             "team_id": appeal_row["team_id"], "team": None,
             "reported_on": appeal_row["lodged_on"], "notice_days": None,
-            "issues": issues, "ready": not issues})
+            "issues": hearing_issues, "ready": not hearing_issues})
     return {"on": on, "min_notice_days": min_notice_days,
             "hearing_count": len(hearings),
             "ready_count": sum(1 for item in hearings if item["ready"]),

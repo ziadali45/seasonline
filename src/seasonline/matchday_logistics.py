@@ -8,6 +8,7 @@ import itertools
 from datetime import datetime
 
 import seasonline.errors as _seasonline_errors
+from seasonline.money import basis_points_of
 
 _SEGMENTS = ("team", "player", "official")
 
@@ -99,7 +100,7 @@ def pitch_utilisation(bookings: tuple[PitchBooking, ...], pitch_id: str, open_mi
             shortfalls.append((earlier.ends_minute, later.starts_minute, gap_minutes))
     booked = sum(b.ends_minute - b.starts_minute for b in mine)
     window = close_minute - open_minute
-    return PitchUtilisation(pitch_id, window, booked, booked * 10000 // window,
+    return PitchUtilisation(pitch_id, window, booked, basis_points_of(booked, window),
                             tuple(gaps), tuple(shortfalls))
 
 

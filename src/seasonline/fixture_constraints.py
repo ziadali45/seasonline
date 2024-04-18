@@ -13,6 +13,7 @@ from datetime import date
 
 from seasonline.errors import collect_blockers
 from seasonline.errors import require_input as _check
+from seasonline.verdicts import BlockerVerdict
 
 
 @dataclass(frozen=True, slots=True)  # a venue window that refuses fixtures
@@ -76,21 +77,21 @@ def rest_blockers(candidate: TeamFixture, existing: Sequence[TeamFixture], *,
     """
     _check(min_rest_hours >= 0, "rest_hours_negative",
            "minimum rest hours cannot be negative")
-    found: list[str] = []
+    rest_reasons: list[str] = []
     candidate_day = candidate.starts_at_minutes // 1440
     for other in [item for item in existing
                   if item.team_id == candidate.team_id
                   and item.fixture_id != candidate.fixture_id]:
         same_day = other.starts_at_minutes // 1440 == candidate_day
         if same_day and not allow_double_header:
-            found.append(f"double_header:{other.fixture_id}")
+            rest_reasons.append(f"double_header:{other.fixture_id}")
         gap = (candidate.starts_at_minutes - other.ends_at_minutes
                if other.ends_at_minutes <= candidate.starts_at_minutes
                else other.starts_at_minutes - candidate.ends_at_minutes)
         if gap < min_rest_hours * 60:
-            found.append(f"rest_shortfall_hours:{other.fixture_id}"
+            rest_reasons.append(f"rest_shortfall_hours:{other.fixture_id}"
                          f":{(min_rest_hours * 60 - gap + 59) // 60}")
-    return tuple(sorted(set(found)))
+    return tuple(sorted(set(rest_reasons)))
 
 
 # Minimum qualification level by division tier and assignment role.
@@ -160,11 +161,10 @@ class CascadeFixture:
 
 
 @dataclass(frozen=True, slots=True)  # verdict on moving one fixture
-class CascadePlan:
+class CascadePlan(BlockerVerdict):
     """Blockers at the new slot, downstream fixtures touched, who to tell."""
 
     fixture_id: int  # fixture proposed for moving
-    blockers: tuple[str, ...]  # reasons the new slot itself refuses
     affected: tuple[tuple[int, tuple[str, ...]], ...]  # fixture -> reasons
     notify_team_ids: tuple[int, ...]  # both sides plus affected sides
     notify_official_ids: tuple[int, ...]  # appointed officials touched
@@ -183,7 +183,7 @@ def reschedule_cascade(moving: CascadeFixture, *, new_day: date,
     double-headers and rest shortfalls against every other fixture.
     Downstream fixtures sharing a team or official within ``cascade_days``
     of the new day, or the venue on the new day, are listed as affected
-    with reasons, and the notification audience is derived from them.
+    with cascade_reasons, and the notification audience is derived from them.
     """
     _check(cascade_days >= 0, "cascade_window", "cascade window is negative")
     _check(new_pitch >= 1, "cascade_pitch", "pitch must be positive")
@@ -206,26 +206,26 @@ def reschedule_cascade(moving: CascadeFixture, *, new_day: date,
                                       min_rest_hours=min_rest_hours))
     affected: list[tuple[int, tuple[str, ...]]] = []
     for row in others:
-        reasons: list[str] = []
+        cascade_reasons: list[str] = []
         shared_teams = {moving.home_team_id, moving.away_team_id} & {
             row.home_team_id, row.away_team_id}
         near = abs((row.day - new_day).days) <= cascade_days
         if shared_teams and near:
-            reasons.append("shared_team:" + ",".join(
+            cascade_reasons.append("shared_team:" + ",".join(
                 str(team) for team in sorted(shared_teams)))
         shared_officials = set(moving.official_ids) & set(row.official_ids)
         if shared_officials and near:
-            reasons.append("shared_official:" + ",".join(
+            cascade_reasons.append("shared_official:" + ",".join(
                 str(official) for official in sorted(shared_officials)))
         if (new_venue_id is not None and row.venue_id == new_venue_id
                 and row.day == new_day):
-            reasons.append("same_venue_day")
+            cascade_reasons.append("same_venue_day")
             overlap = (new_kickoff_minutes < row.kickoff_minutes + duration_minutes
                        and row.kickoff_minutes < new_kickoff_minutes + duration_minutes)
             if row.pitch == new_pitch and overlap:
                 blockers.append(f"venue_pitch_booked:{row.fixture_id}")
-        if reasons:
-            affected.append((row.fixture_id, tuple(reasons)))
+        if cascade_reasons:
+            affected.append((row.fixture_id, tuple(cascade_reasons)))
     affected.sort()
     by_id = {row.fixture_id: row for row in others}
     notify_teams = {moving.home_team_id, moving.away_team_id}
@@ -236,6 +236,8 @@ def reschedule_cascade(moving: CascadeFixture, *, new_day: date,
         notify_officials.update(touched.official_ids)
     venues = {venue for venue in (moving.venue_id, new_venue_id)
               if venue is not None}
-    return CascadePlan(moving.fixture_id, tuple(sorted(set(blockers))),
-                       tuple(affected), tuple(sorted(notify_teams)),
-                       tuple(sorted(notify_officials)), tuple(sorted(venues)))
+    return CascadePlan(moving.fixture_id, tuple(affected),
+                       tuple(sorted(notify_teams)),
+                       tuple(sorted(notify_officials)),
+                       tuple(sorted(venues)),
+                       blockers=tuple(sorted(set(blockers))))

@@ -38,9 +38,17 @@ chmod 0600.
 
 One module per workflow area: eligibility, scheduling, standings (a pure
 tiebreak function over results), results, discipline, fees, payments,
-officials, playoffs, bookings, compliance, matchday readiness, operations
-(communications/transfers/waitlist), workflows (awards/kit/incidents/tasks),
-integrity checks and reports. Reports and integrity checks are data rows
+officials, playoffs, bookings, compliance, matchday readiness and team
+sheets (`domain_sheets.py`: submit/lock/withdraw, kickoff lineup checks
+over set-based registration, suspension and clearance reads, and
+substitutions replayed from the sheet plus recorded change events),
+operations (communications/transfers/waitlist), workflows
+(awards/kit/incidents/tasks), integrity checks and reports. The pure
+matchday arithmetic sits beside it: `matchday_sheets.py` (sheet shape
+and kickoff eligibility verdicts), `matchday_changes.py` (substitution
+limits, windows and return rules, plus result confirmation windows) and
+`matchday_planning.py` (readiness scoring and incident triage, including
+the stored-severity mapping and follow-up actions). Reports and integrity checks are data rows
 behind one engine/runner — adding one is a row, not a new function shape.
 That catalogue discipline keeps duplication flat: `scripts/
 check_duplication.py` measures filtered duplicate lines, repeated 6-line
@@ -52,6 +60,28 @@ transitions one spelling (`Repository.domain_transition`), and fee
 generation one path for team/player parties. When a shape repeats, the
 conversion deletes the copies in the same commit that introduces the shared
 home.
+
+Playoff completion and fees closeout follow the same pure/domain
+split. `playoff_honours.py` judges a podium from slot outcomes
+(champion, runner-up, third place, trophy names, ceremony blockers)
+with no storage access; `playoff_ceremony.py` reads the bracket,
+records the `honours-ceremony` row and allocates trophy awards
+through the shared award allocation in `playoff_awards.py`, and
+renders the season honours roll from set-based reads.
+`fees_writeoff.py` judges a write-off request (open invoice, amount
+within balance, one open request, separation of duties, decision
+not before request); `writeoff_workflow.py` stores the request and,
+on approval, applies it as a credit note inside one transaction.
+`fees_settlement.py` plans arrears instalments reusing the exact
+instalment split and allocation waterfall, `settlement_plan.py`
+gathers a party's overdue invoices for it, and
+`fees_refund_waterfall.py` slices a refund across held money --
+unallocated oldest-first, allocated newest-first -- for
+`refund_party.py` to unwind atomically. `fees_closeout.py` then
+reconciles the season ledger identities and names pending
+write-offs and drift as archive blockers. New entities arrive with
+append-only migrations (`honours_ceremonies`, `write_off_requests`)
+whose DDL shares one audit-column home in `store.py`.
 
 ## Errors and exit codes
 

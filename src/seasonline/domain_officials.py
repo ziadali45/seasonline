@@ -10,14 +10,24 @@ from __future__ import annotations
 
 from typing import Any
 
-from seasonline.errors import InputError, RefusalError, require_reason
+from seasonline.errors import (
+    InputError,
+    RefusalError,
+    refuse_status,
+    require_reason,
+    require_status,
+)
 from seasonline.fixture_constraints import (
     OfficialFacts,
     official_blockers,
     required_official_level,
 )
 from seasonline.repository import Repository, atomic
-from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, FIXTURE_TEAMS_JOIN
+from seasonline.sql_shapes import (
+    FIXTURE_TEAMS_JOIN,
+    assignment_fixture_join,
+    upcoming_fixture_clause,
+)
 from seasonline.store import Row
 from seasonline.timeutil import occupancy_window, overlaps, parse_date
 
@@ -61,8 +71,7 @@ def official_eligibility(repo: Repository, *, fixture_id: int,
 
 
 def _day_load(repo: Repository, fixture: Row, division: Row,
-              official_id: int | None = None,
-              ) -> tuple[dict[int, int], dict[int, list[int]]]:
+              official_id: int | None = None) -> tuple[dict[int, int], dict[int, list[int]]]:
     """Same-day assignment counts and overlapping fixture ids per official.
 
     One query for a single official or the whole panel; the overlap test
@@ -73,9 +82,8 @@ def _day_load(repo: Repository, fixture: Row, division: Row,
                                   int(division["turnaround_minutes"]))
     load_rows = repo.store.query(
         "SELECT a.official_id, a.fixture_id, f.kickoff_at, d.match_minutes,"
-        " d.turnaround_minutes FROM official_assignments a"
-        " JOIN fixtures f ON f.id = a.fixture_id" + FIXTURE_DIVISION_JOIN +
-        " WHERE f.scheduled_on = ?"
+        " d.turnaround_minutes"
+        + assignment_fixture_join("f.scheduled_on = ?") +
         " AND a.status IN ('offered','confirmed','completed') AND f.id != ?"
         + (" AND a.official_id = ?" if official_id is not None else ""),
         (fixture["scheduled_on"], fixture["id"])
@@ -85,47 +93,57 @@ def _day_load(repo: Repository, fixture: Row, division: Row,
     for assignment_row in load_rows:
         holder = int(assignment_row["official_id"])
         held[holder] = held.get(holder, 0) + 1
-        other_start, other_end = occupancy_window(
+        held_start, held_end = occupancy_window(
             str(assignment_row["kickoff_at"]), int(assignment_row["match_minutes"]),
             int(assignment_row["turnaround_minutes"]))
-        if overlaps(start, end, other_start, other_end):
+        if overlaps(start, end, held_start, held_end):
             overlapping.setdefault(holder, []).append(int(assignment_row["fixture_id"]))
     return held, overlapping
 
 
-def assignment_conflicts(
-    repo: Repository, *, fixture_id: int, official_id: int, assignment_role: str,
-    max_matches_per_day: int = 2,
-) -> list[str]:
-    """Grade, affiliation, daily-cap, role-taken and overlap conflicts."""
-    assignment_fixture, assignment_division = repo.fixture_and_division(fixture_id)
-    official = repo.get("official", official_id)
-    conflicts: list[str] = []
-    if assignment_fixture["status"] in ("played", "forfeited", "cancelled", "abandoned"):
-        conflicts.append(f"fixture is {assignment_fixture['status']}")
-    held, overlapping = _day_load(repo, assignment_fixture, assignment_division, official_id)
-    facts = OfficialFacts(
+def _official_facts(official: Row, held: dict[int, int]) -> OfficialFacts:
+    """Planning facts for one official row plus its day load.
+
+    Single-eligibility and crew-plan paths judge the same official the
+    same way; one builder keeps status, grade, affiliation and load
+    from being spelled (and drifting) at both call sites.
+    """
+    official_id = int(official["id"])
+    return OfficialFacts(
         official_id=official_id, status=str(official["status"]),
         qualification_level=int(official["qualification_level"]),
         affiliated_team_id=official.get("affiliated_team_id"),
         assignments_that_day=held.get(official_id, 0))
+
+
+def assignment_conflicts(
+    repo: Repository, *, fixture_id: int, official_id: int, assignment_role: str,
+    max_matches_per_day: int = 2) -> list[str]:
+    """Grade, affiliation, daily-cap, role-taken and overlap assignment_blockers."""
+    assignment_fixture, assignment_division = repo.fixture_and_division(fixture_id)
+    official = repo.get("official", official_id)
+    assignment_blockers: list[str] = []
+    if assignment_fixture["status"] in ("played", "forfeited", "cancelled", "abandoned"):
+        assignment_blockers.append(f"fixture is {assignment_fixture['status']}")
+    held, overlapping = _day_load(repo, assignment_fixture, assignment_division, official_id)
+    facts = _official_facts(official, held)
     for blocker in official_blockers(
             facts, division_tier=int(assignment_division["tier"]),
             assignment_role=assignment_role,
             home_team_id=int(assignment_fixture["home_team_id"]),
             away_team_id=int(assignment_fixture["away_team_id"]),
             max_matches_per_day=max_matches_per_day):
-        conflicts.append(_blocker_message(blocker, assignment_role))
+        assignment_blockers.append(_blocker_message(blocker, assignment_role))
     taken = repo.store.query_one(
         "SELECT id FROM official_assignments WHERE fixture_id = ?"
         " AND assignment_role = ? AND status IN ('offered','confirmed','completed')",
         (fixture_id, assignment_role),
     )
     if taken is not None:
-        conflicts.append(f"{assignment_role} already assigned on this fixture")
+        assignment_blockers.append(f"{assignment_role} already assigned on this fixture")
     for other_id in overlapping.get(official_id, []):
-        conflicts.append(f"official already covers fixture {other_id} then")
-    return conflicts
+        assignment_blockers.append(f"official already covers fixture {other_id} then")
+    return assignment_blockers
 
 
 @atomic("assign_official")
@@ -145,8 +163,7 @@ def assign_official(
     return repo.create("official-assignment",
         { "fixture_id": fixture_id, "official_id": official_id,
             "assignment_role": assignment_role, "fee_cents": fee_cents,
-            "travel_km": travel_km,
-        },
+            "travel_km": travel_km,},
         actor=actor, at=at, status="offered",
     )
 
@@ -157,19 +174,17 @@ def respond_assignment(
     on: str, reason: str = "", ) -> Row:
     responded_on = parse_date(on, field="on").isoformat()
     assignment = repo.get("official-assignment", assignment_id)
-    if assignment["status"] != "offered":
-        raise RefusalError("assignment_not_offered",
-                           f"assignment is {assignment['status']}")
+    require_status(assignment, ("offered",), "assignment_not_offered", "assignment")
     if accept:
         repo.update("official-assignment", assignment_id,
                     {"confirmed_on": responded_on}, actor=actor, at=at)
         return repo.domain_transition("official-assignment", assignment_id, "confirmed",
             actor, at)
     require_reason(reason)
-    repo.update("official-assignment", assignment_id, {"decline_reason": reason},
-                actor=actor, at=at)
-    return repo.domain_transition("official-assignment", assignment_id, "declined",
-        actor, at, reason=reason)
+    repo.update("official-assignment", assignment_id,
+                {"decline_reason": reason}, actor=actor, at=at)
+    return repo.domain_transition(
+        "official-assignment", assignment_id, "declined", actor, at, reason=reason)
 
 
 @atomic("complete_assignment")
@@ -177,9 +192,8 @@ def complete_assignment(
     repo: Repository, assignment_id: int, *, actor: str, at: str, no_show: bool = False
 ) -> dict[str, object]:
     assignment = repo.get("official-assignment", assignment_id)
-    if assignment["status"] not in ("offered", "confirmed"):
-        raise RefusalError("assignment_not_completable",
-                           f"assignment is {assignment['status']}")
+    require_status(assignment, ("offered", "confirmed"),
+                   "assignment_not_completable", "assignment")
     target = "no-show" if no_show else "completed"
     updated = repo.domain_transition("official-assignment", assignment_id, target, actor, at)
     fee = 0
@@ -203,7 +217,7 @@ def unassigned_fixtures(repo: Repository, *, division_id: int, as_of: str) -> li
     unassigned_from = parse_date(as_of, field="as_of").isoformat()
     return repo.store.query("SELECT f.id AS fixture_id, f.scheduled_on, f.kickoff_at,"
         " h.name AS home_team, a.name AS away_team FROM fixtures f" + FIXTURE_TEAMS_JOIN +
-        " WHERE f.division_id = ? AND f.status IN ('scheduled','confirmed')"
+        " WHERE f.division_id = ? AND " + upcoming_fixture_clause() +
         " AND f.scheduled_on >= ? AND NOT EXISTS ("
         "   SELECT 1 FROM official_assignments oa WHERE oa.fixture_id = f.id"
         "   AND oa.assignment_role = 'referee' AND oa.status IN ('offered','confirmed'))"
@@ -212,8 +226,7 @@ def unassigned_fixtures(repo: Repository, *, division_id: int, as_of: str) -> li
     )
 
 
-def official_statement(
-    repo: Repository, official_id: int, *, season_id: int) -> dict[str, object]:
+def official_statement( repo: Repository, official_id: int, *, season_id: int) -> dict[str, object]:
     """Completed-assignment fees and travel owed for one season.
 
     Travel is derived from kilometres at the standing rate, never typed;
@@ -223,9 +236,7 @@ def official_statement(
     statement_rows = repo.store.query("SELECT a.assignment_role, a.status, COUNT(*) AS assignments,"
         " COALESCE(SUM(a.fee_cents), 0) AS fees_cents,"
         " COALESCE(SUM(a.travel_km), 0) AS travel_km"
-        " FROM official_assignments a"
-        " JOIN fixtures f ON f.id = a.fixture_id" + FIXTURE_DIVISION_JOIN +
-        " WHERE a.official_id = ? AND d.season_id = ?"
+        + assignment_fixture_join("a.official_id = ? AND d.season_id = ?") +
         " GROUP BY a.assignment_role, a.status"
         " ORDER BY a.assignment_role, a.status",
         (official_id, season_id),
@@ -271,9 +282,9 @@ def officials_plan(repo: Repository, *, fixture_id: int,
     if limit < 1:
         raise InputError("plan_limit", "limit must be at least one")
     officials_fixture, officials_division = repo.fixture_and_division(fixture_id)
-    if officials_fixture["status"] in ("played", "forfeited", "cancelled", "abandoned"):
-        raise RefusalError("fixture_not_assignable",
-                           f"officials_fixture is {officials_fixture['status']}")
+    refuse_status(officials_fixture,
+                  ("played", "forfeited", "cancelled", "abandoned"),
+                  "fixture_not_assignable", "officials_fixture")
     panel = repo.list_rows("official", status="active", order_by="full_name")
     held, overlapping = _day_load(repo, officials_fixture, officials_division)
     clashing = set(overlapping)
@@ -288,22 +299,18 @@ def officials_plan(repo: Repository, *, fixture_id: int,
         needed = required_official_level(int(officials_division["tier"]), role)
         candidates: list[dict[str, Any]] = []
         for official in panel:
-            official_id = int(official["id"])
-            facts = OfficialFacts(
-                official_id=official_id, status=str(official["status"]),
-                qualification_level=int(official["qualification_level"]),
-                affiliated_team_id=official.get("affiliated_team_id"),
-                assignments_that_day=held.get(official_id, 0))
+            planned_official_id = int(official["id"])
+            facts = _official_facts(official, held)
             blockers = official_blockers(
                 facts, division_tier=int(officials_division["tier"]),
                 assignment_role=role,
                 home_team_id=int(officials_fixture["home_team_id"]),
                 away_team_id=int(officials_fixture["away_team_id"]),
                 max_matches_per_day=max_matches_per_day)
-            if not blockers and official_id not in clashing \
-                    and official_id not in assigned_here:
+            if not blockers and planned_official_id not in clashing \
+                    and planned_official_id not in assigned_here:
                 candidates.append({
-                    "official_id": official_id, "name": official["full_name"],
+                    "official_id": planned_official_id, "name": official["full_name"],
                     "level": facts.qualification_level,
                     "held_that_day": facts.assignments_that_day})
         candidates.sort(key=lambda row: (int(row["held_that_day"]),
