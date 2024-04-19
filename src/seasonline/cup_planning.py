@@ -197,3 +197,108 @@ def rest_summaries(slots: Sequence[CupFixtureSlot], *,
                 (row.rest_shortfall_days for row in own), default=0)))
     return tuple(sorted(summaries, key=lambda row: (-row.summary_violations,
                                                     row.summary_team_id)))
+
+
+class DisplacementPair(NamedTuple):
+    """One league fixture squeezed by one cup fixture for a team."""
+
+    displaced_team_id: int
+    displaced_league_on: date
+    displaced_cup_on: date
+    displaced_gap_days: int
+    displaced_side: str
+
+
+class DisplacementLine(NamedTuple):
+    """Displacement roll-up for one team in a cup week plan."""
+
+    displacement_team_id: int
+    displacement_league_fixtures: int
+    displacement_cup_fixtures: int
+    displacement_squeezed: int
+    displacement_share_basis_points: int
+    displacement_verdict: str
+
+
+def cup_displacement(slots: Sequence[CupFixtureSlot], *,
+                     cup_competition: str = "cup",
+                     league_competition: str = "league",
+                     min_gap_days: int = 3) -> tuple[DisplacementPair, ...]:
+    """League fixtures falling inside the cup buffer for their team.
+
+    A league fixture is displaced when a cup fixture for the same
+    team sits within ``min_gap_days`` dates either side of it; the
+    pair names which side the cup tie falls on (``before``,
+    ``after`` or ``same_day``) because moving the league game away
+    from a cup tie already played is a different conversation from
+    protecting a team before one.  Each squeezed league fixture
+    pairs with its nearest cup tie only, so one cup week cannot
+    inflate the count by naming every tie in the buffer.
+    """
+    _cup_bad(not 0 <= min_gap_days <= 14, "cup_displacement_gap",
+             "displacement buffer must lie in 0..14 days")
+    _cup_bad(cup_competition == league_competition, "cup_displacement_names",
+             "cup and league competitions must differ")
+    displacement_ordered = _checked_slots(slots)
+    pairs: list[DisplacementPair] = []
+    for league_slot in displacement_ordered:
+        if league_slot.slot_competition != league_competition:
+            continue  # only league fixtures can be displaced by the cup
+        cup_dates = [slot.slot_on for slot in displacement_ordered
+                     if slot.slot_team_id == league_slot.slot_team_id
+                     and slot.slot_competition == cup_competition
+                     and abs((slot.slot_on - league_slot.slot_on).days)
+                     <= min_gap_days]
+        if not cup_dates:
+            continue  # no cup tie inside the buffer; fixture stands
+        nearest = min(cup_dates,
+                      key=lambda day: (abs((day - league_slot.slot_on).days), day))
+        signed_gap = (nearest - league_slot.slot_on).days
+        pairs.append(DisplacementPair(
+            displaced_team_id=league_slot.slot_team_id,
+            displaced_league_on=league_slot.slot_on,
+            displaced_cup_on=nearest,
+            displaced_gap_days=abs(signed_gap),
+            displaced_side=("same_day" if signed_gap == 0
+                            else "after" if signed_gap > 0 else "before")))
+    return tuple(sorted(pairs, key=lambda row: (row.displaced_gap_days,
+                                                row.displaced_team_id,
+                                                row.displaced_league_on)))
+
+
+def displacement_lines(slots: Sequence[CupFixtureSlot], *, min_gap_days: int = 3,
+                       cup_competition: str = "cup", league_competition: str = "league",
+                       ) -> tuple[DisplacementLine, ...]:
+    """Per-team squeezed share of the league calendar.
+
+    The share is squeezed league fixtures over all league fixtures
+    for the team in basis points; a team with no league fixture in
+    the judged slots reports zero share with a ``no_league`` verdict
+    rather than dividing by an empty calendar.
+    """
+    pairs = cup_displacement(slots, cup_competition=cup_competition,
+                             league_competition=league_competition,
+                             min_gap_days=min_gap_days)
+    line_ordered = _checked_slots(slots)
+    lines: list[DisplacementLine] = []
+    for line_team_id in sorted({slot.slot_team_id for slot in line_ordered}):
+        league_total = sum(1 for slot in line_ordered
+                           if (slot.slot_team_id, slot.slot_competition)
+                           == (line_team_id, league_competition))
+        cup_total = sum(1 for slot in line_ordered
+                        if slot.slot_team_id == line_team_id
+                        and slot.slot_competition == cup_competition)
+        squeezed = sum(1 for pair in pairs
+                       if pair.displaced_team_id == line_team_id)
+        verdict = ("no_league" if league_total == 0
+                   else "displaced" if squeezed else "clear")
+        lines.append(DisplacementLine(
+            displacement_team_id=line_team_id,
+            displacement_league_fixtures=league_total,
+            displacement_cup_fixtures=cup_total,
+            displacement_squeezed=squeezed,
+            displacement_share_basis_points=basis_points_of(squeezed,
+                                                            league_total),
+            displacement_verdict=verdict))
+    return tuple(sorted(lines, key=lambda row: (-row.displacement_squeezed,
+                                                row.displacement_team_id)))

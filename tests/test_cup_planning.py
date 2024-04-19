@@ -92,3 +92,39 @@ def test_rest_minimum_refusals():
                       lambda: rest_violations([_slot(1, "league", 5)], min_rest_days=-1)),
                      ("cup_rest_minimum",
                       lambda: rest_violations([_slot(1, "league", 5)], min_rest_days=15))])
+
+
+def test_cup_displacement_pairs_nearest_cup_tie_and_side():
+    from seasonline.cup_planning import cup_displacement, displacement_lines
+
+    squeezed_slots = [_slot(1, "league", 5), _slot(1, "cup", 7), _slot(1, "league", 12),
+             _slot(1, "cup", 11), _slot(1, "league", 26), _slot(2, "cup", 6),
+             _slot(2, "league", 20)]
+    pairs = cup_displacement(squeezed_slots, min_gap_days=3)
+    assert [(row.displaced_team_id, row.displaced_league_on.day,
+             row.displaced_cup_on.day, row.displaced_gap_days,
+             row.displaced_side) for row in pairs] == [
+        (1, 12, 11, 1, "before"), (1, 5, 7, 2, "after")]
+    lines = displacement_lines(squeezed_slots, min_gap_days=3)
+    assert [(row.displacement_team_id, row.displacement_league_fixtures,
+             row.displacement_squeezed,
+             row.displacement_share_basis_points,
+             row.displacement_verdict) for row in lines] == [
+        (1, 3, 2, 6666, "displaced"), (2, 1, 0, 0, "clear")]
+
+
+def test_cup_displacement_same_day_and_no_league_verdict():
+    from seasonline.cup_planning import cup_displacement, displacement_lines
+
+    slots = [_slot(8, "league", 10), _slot(8, "cup", 10), _slot(9, "cup", 10)]
+    pairs = cup_displacement(slots, min_gap_days=0)
+    assert [(row.displaced_gap_days, row.displaced_side) for row in pairs] == [
+        (0, "same_day")]
+    cup_only = next(row for row in displacement_lines(slots)
+                    if row.displacement_team_id == 9)
+    assert (cup_only.displacement_share_basis_points,
+            cup_only.displacement_verdict) == (0, "no_league")
+    assert_refusals([("cup_displacement_gap",
+                      lambda: cup_displacement(slots, min_gap_days=15)),
+                     ("cup_displacement_names",
+                      lambda: cup_displacement(slots, cup_competition="league"))])
