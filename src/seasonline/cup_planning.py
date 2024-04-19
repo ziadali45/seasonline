@@ -11,6 +11,7 @@ is a typed refusal rather than a silently repaired calendar.
 
 from collections.abc import Sequence
 from datetime import date, timedelta
+from itertools import pairwise
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _cup_bad
@@ -108,3 +109,91 @@ def congestion_profile(slots: Sequence[CupFixtureSlot], *, window_days: int = 14
             congestion_verdict=verdict))
     return tuple(sorted(lines, key=lambda line: (-line.busiest_window_count,
                                                  line.congested_team_id)))
+
+
+class RestViolation(NamedTuple):
+    """One too-short gap between consecutive fixtures for a team."""
+
+    rest_team_id: int
+    rest_previous_on: date
+    rest_previous_competition: str
+    rest_next_on: date
+    rest_next_competition: str
+    rest_gap_days: int
+    rest_shortfall_days: int
+    rest_cross_competition: bool
+
+
+class RestSummary(NamedTuple):
+    """Rest position for one team across the combined calendar."""
+
+    summary_team_id: int
+    summary_fixtures: int
+    summary_minimum_gap_days: int | None
+    summary_violations: int
+    summary_cross_competition_violations: int
+    summary_worst_shortfall_days: int
+
+
+def rest_violations(slots: Sequence[CupFixtureSlot], *,
+                    min_rest_days: int = 2) -> tuple[RestViolation, ...]:
+    """Consecutive-fixture gaps shorter than the rest minimum.
+
+    The gap is whole dates between fixtures, so Saturday to Tuesday
+    is three days with two clear rest dates between them; a gap is a
+    violation when it does not exceed ``min_rest_days``, meaning the
+    team gets fewer clear dates than the minimum demands.  Same-date
+    fixtures in two competitions gap zero and always violate.
+    Violations sort worst shortfall first, then team, then date, so
+    the tightest turnaround is the first row an operator reads.
+    """
+    _cup_bad(not 0 <= min_rest_days <= 14, "cup_rest_minimum",
+             "minimum rest must lie in 0..14 days")
+    rest_ordered = _checked_slots(slots)
+    rest_found: list[RestViolation] = []
+    for earlier, later in pairwise(rest_ordered):
+        if earlier.slot_team_id != later.slot_team_id:
+            continue  # sorted by team first; a new team starts a new chain
+        gap = (later.slot_on - earlier.slot_on).days
+        if gap <= min_rest_days:
+            rest_found.append(RestViolation(
+                rest_team_id=earlier.slot_team_id,
+                rest_previous_on=earlier.slot_on,
+                rest_previous_competition=earlier.slot_competition,
+                rest_next_on=later.slot_on,
+                rest_next_competition=later.slot_competition,
+                rest_gap_days=gap,
+                rest_shortfall_days=min_rest_days + 1 - gap,
+                rest_cross_competition=(
+                    earlier.slot_competition != later.slot_competition)))
+    return tuple(sorted(rest_found, key=lambda row: (-row.rest_shortfall_days,
+                                                row.rest_team_id,
+                                                row.rest_previous_on)))
+
+
+def rest_summaries(slots: Sequence[CupFixtureSlot], *,
+                   min_rest_days: int = 2) -> tuple[RestSummary, ...]:
+    """Per-team rest roll-up: tightest gap and violation counts.
+
+    A team with a single fixture has no gap to judge, so its minimum
+    is ``None`` rather than a fabricated zero; zero would read as a
+    same-day double-header that never happened.
+    """
+    violations = rest_violations(slots, min_rest_days=min_rest_days)
+    summary_ordered = _checked_slots(slots)
+    summaries: list[RestSummary] = []
+    for summary_id in sorted({slot.slot_team_id for slot in summary_ordered}):
+        mine = [slot for slot in summary_ordered if slot.slot_team_id == summary_id]
+        gaps = [(later.slot_on - earlier.slot_on).days
+                for earlier, later in pairwise(mine)]
+        own = [row for row in violations if row.rest_team_id == summary_id]
+        summaries.append(RestSummary(
+            summary_team_id=summary_id, summary_fixtures=len(mine),
+            summary_minimum_gap_days=min(gaps) if gaps else None,
+            summary_violations=len(own),
+            summary_cross_competition_violations=sum(
+                1 for row in own if row.rest_cross_competition),
+            summary_worst_shortfall_days=max(
+                (row.rest_shortfall_days for row in own), default=0)))
+    return tuple(sorted(summaries, key=lambda row: (-row.summary_violations,
+                                                    row.summary_team_id)))
