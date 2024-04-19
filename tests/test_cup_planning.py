@@ -55,3 +55,40 @@ def test_congestion_refusals_are_typed():
         ("cup_slot_competition", lambda: congestion_profile([_slot(1, " ", 5)])),
         ("cup_slot_duplicate", lambda: congestion_profile(good + good)),
     ])
+
+
+def test_rest_violations_span_competition_boundaries():
+    from seasonline.cup_planning import rest_summaries, rest_violations
+
+    slots = [_slot(1, "league", 5), _slot(1, "cup", 7), _slot(1, "league", 12),
+             _slot(1, "cup", 13), _slot(2, "league", 5), _slot(2, "league", 12)]
+    found = rest_violations(slots, min_rest_days=2)
+    assert [(row.rest_previous_on.day, row.rest_next_on.day, row.rest_gap_days,
+             row.rest_shortfall_days, row.rest_cross_competition) for row in found] == [
+        (12, 13, 1, 2, True), (5, 7, 2, 1, True)]
+    summaries = rest_summaries(slots, min_rest_days=2)
+    assert [(row.summary_team_id, row.summary_minimum_gap_days,
+             row.summary_violations, row.summary_cross_competition_violations,
+             row.summary_worst_shortfall_days) for row in summaries] == [
+        (1, 1, 2, 2, 2), (2, 7, 0, 0, 0)]
+
+
+def test_rest_gap_exactly_above_minimum_is_clear_and_single_is_none():
+    from seasonline.cup_planning import rest_summaries, rest_violations
+
+    slots = [_slot(4, "league", 1), _slot(4, "cup", 4), _slot(5, "cup", 9)]
+    assert rest_violations(slots, min_rest_days=2) == ()
+    single = next(row for row in rest_summaries(slots) if row.summary_team_id == 5)
+    assert (single.summary_fixtures, single.summary_minimum_gap_days) == (1, None)
+    same_day = rest_violations([_slot(6, "league", 3), _slot(6, "cup", 3)],
+                               min_rest_days=0)
+    assert [(row.rest_gap_days, row.rest_shortfall_days) for row in same_day] == [(0, 1)]
+
+
+def test_rest_minimum_refusals():
+    from seasonline.cup_planning import rest_violations
+
+    assert_refusals([("cup_rest_minimum",
+                      lambda: rest_violations([_slot(1, "league", 5)], min_rest_days=-1)),
+                     ("cup_rest_minimum",
+                      lambda: rest_violations([_slot(1, "league", 5)], min_rest_days=15))])
