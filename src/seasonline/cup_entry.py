@@ -122,3 +122,88 @@ def cup_entry_field(entrants: Sequence[CupEntrant], *, min_tier: int = 1,
         field_eligible_basis_points=basis_points_of(len(eligible), len(checked)),
         field_tiers_present=tuple(sorted({entrant.entrant_tier
                                           for entrant, _ in eligible})))
+
+
+def _seeded_lines(field: EntryField) -> list[EntryLine]:
+    """Eligible lines in seed order; refused entrants never seed."""
+    return [line for line in field.field_lines if line.entry_eligible]
+
+
+class SeedingPot(NamedTuple):
+    """One draw pot: a contiguous band of seed ranks."""
+
+    pot_number: int
+    pot_team_ids: tuple[int, ...]
+    pot_names: tuple[str, ...]
+    pot_best_rank: int
+    pot_worst_rank: int
+
+
+class ByeAllocation(NamedTuple):
+    """Preliminary-round shape for a field that is not a power of two."""
+
+    bye_field_size: int
+    bye_bracket_size: int
+    bye_count: int
+    bye_team_ids: tuple[int, ...]
+    bye_preliminary_ties: int
+    bye_preliminary_team_ids: tuple[int, ...]
+
+
+def seeding_pots(field: EntryField, *, pot_count: int = 4) -> tuple[SeedingPot, ...]:
+    """Split the eligible field into near-equal pots by seed rank.
+
+    Pots differ by at most one team, larger pots first, so a draw
+    taking one side per pot never starves the last pot.  Refused
+    entrants never enter a pot.  Asking for more pots than eligible
+    teams refuses: an empty pot would break the one-per-pot draw
+    the pots exist to serve.
+    """
+    _entry_bad(not 1 <= pot_count <= 16, "cup_pot_count",
+               "pot count must lie in 1..16")
+    seeded = _seeded_lines(field)
+    _entry_bad(not seeded, "cup_pots_no_field",
+               "no eligible entrants to seed into pots")
+    _entry_bad(pot_count > len(seeded), "cup_pots_above_field",
+               f"{pot_count} pots for {len(seeded)} eligible teams")
+    base_size, larger = divmod(len(seeded), pot_count)
+    pots: list[SeedingPot] = []
+    cursor = 0
+    for pot_index in range(pot_count):
+        pot_size = base_size + (1 if pot_index < larger else 0)
+        band = seeded[cursor:cursor + pot_size]
+        cursor += pot_size
+        pots.append(SeedingPot(
+            pot_number=pot_index + 1,
+            pot_team_ids=tuple(line.entry_team_id for line in band),
+            pot_names=tuple(line.entry_name for line in band),
+            pot_best_rank=band[0].entry_seed_rank or 0,
+            pot_worst_rank=band[-1].entry_seed_rank or 0))
+    return tuple(pots)
+
+
+def bye_allocation(field: EntryField) -> ByeAllocation:
+    """Byes to the next power of two, awarded to the top seeds.
+
+    A field of ``n`` needs the smallest bracket of ``2^k >= n``;
+    the ``2^k - n`` byes go to the highest seed ranks, and the
+    remaining sides play ``(n - byes) / 2`` preliminary ties.  A
+    field already a power of two has no byes and no preliminary
+    round; a single eligible team is champion by walkover, with
+    bracket size one and no ties at all.
+    """
+    bye_seeded = _seeded_lines(field)
+    _entry_bad(not bye_seeded, "cup_byes_no_field",
+               "no eligible entrants to allocate byes over")
+    bracket_size = 1
+    while bracket_size < len(bye_seeded):
+        bracket_size *= 2
+    bye_count = bracket_size - len(bye_seeded)
+    preliminary = bye_seeded[bye_count:]
+    return ByeAllocation(
+        bye_field_size=len(bye_seeded), bye_bracket_size=bracket_size,
+        bye_count=bye_count,
+        bye_team_ids=tuple(line.entry_team_id for line in bye_seeded[:bye_count]),
+        bye_preliminary_ties=len(preliminary) // 2,
+        bye_preliminary_team_ids=tuple(line.entry_team_id
+                                       for line in preliminary))
