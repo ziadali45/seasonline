@@ -56,3 +56,46 @@ def test_entry_refusals_are_typed():
                       lambda: cup_entry_field([_entrant(1, "A", 1, 0)])),
                      ("cup_entrant_name",
                       lambda: cup_entry_field([_entrant(1, " ", 1, 1)]))])
+
+
+def _field_of(count: int):
+    from seasonline.cup_entry import cup_entry_field as build_field
+
+    return build_field([_entrant(index + 1, f"Team{index + 1:02d}", 1, index + 1)
+                        for index in range(count)])
+
+
+def test_seeding_pots_are_near_equal_larger_first():
+    from seasonline.cup_entry import seeding_pots
+
+    pots = seeding_pots(_field_of(10), pot_count=4)
+    assert [(pot.pot_number, pot.pot_team_ids, pot.pot_best_rank,
+             pot.pot_worst_rank) for pot in pots] == [
+        (1, (1, 2, 3), 1, 3), (2, (4, 5, 6), 4, 6),
+        (3, (7, 8), 7, 8), (4, (9, 10), 9, 10)]
+    assert [pot.pot_names for pot in seeding_pots(_field_of(4), pot_count=4)] == [
+        ("Team01",), ("Team02",), ("Team03",), ("Team04",)]
+    assert_refusals([("cup_pot_count",
+                      lambda: seeding_pots(_field_of(4), pot_count=0)),
+                     ("cup_pots_above_field",
+                      lambda: seeding_pots(_field_of(3), pot_count=4))])
+
+
+def test_bye_allocation_top_seeds_rest_preliminary_plays():
+    from seasonline.cup_entry import bye_allocation
+
+    allocation = bye_allocation(_field_of(12))
+    assert (allocation.bye_field_size, allocation.bye_bracket_size,
+            allocation.bye_count) == (12, 16, 4)
+    assert allocation.bye_team_ids == (1, 2, 3, 4)
+    assert (allocation.bye_preliminary_ties,
+            allocation.bye_preliminary_team_ids) == (4, (5, 6, 7, 8, 9, 10, 11, 12))
+    exact = bye_allocation(_field_of(8))
+    assert (exact.bye_count, exact.bye_preliminary_ties) == (0, 4)
+    walkover = bye_allocation(_field_of(1))
+    assert (walkover.bye_bracket_size, walkover.bye_count,
+            walkover.bye_preliminary_ties) == (1, 0, 0)
+    for size in range(2, 33):
+        shaped = bye_allocation(_field_of(size))
+        assert shaped.bye_count + 2 * shaped.bye_preliminary_ties == size
+        assert shaped.bye_bracket_size >= size > shaped.bye_bracket_size // 2
