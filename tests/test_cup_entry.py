@@ -99,3 +99,30 @@ def test_bye_allocation_top_seeds_rest_preliminary_plays():
         shaped = bye_allocation(_field_of(size))
         assert shaped.bye_count + 2 * shaped.bye_preliminary_ties == size
         assert shaped.bye_bracket_size >= size > shaped.bye_bracket_size // 2
+
+
+def test_preliminary_draw_pairs_strongest_with_weakest():
+    from seasonline.cup_entry import preliminary_draw
+
+    ties = preliminary_draw(_field_of(12))
+    assert [(tie.tie_home_rank, tie.tie_away_rank, tie.tie_rank_gap)
+            for tie in ties] == [(5, 12, 7), (6, 11, 5), (7, 10, 3), (8, 9, 1)]
+    assert ties[0].tie_home_name == "Team05"
+    assert preliminary_draw(_field_of(1)) == ()
+    assert [(tie.tie_home_rank, tie.tie_away_rank)
+            for tie in preliminary_draw(_field_of(8))] == [
+        (1, 8), (2, 7), (3, 6), (4, 5)]
+
+
+def test_pot_group_draw_snakes_and_balances_rank_sums():
+    from seasonline.cup_entry import pot_group_draw
+
+    groups = pot_group_draw(_field_of(12), group_count=4)
+    assert [group.group_team_ids for group in groups] == [
+        (1, 8, 9), (2, 7, 10), (3, 6, 11), (4, 5, 12)]
+    assert [group.group_rank_sum for group in groups] == [18, 19, 20, 21]
+    assert groups[0].group_names == ("Team01", "Team08", "Team09")
+    assert_refusals([("cup_group_count",
+                      lambda: pot_group_draw(_field_of(12), group_count=1)),
+                     ("cup_groups_remainder",
+                      lambda: pot_group_draw(_field_of(10), group_count=4))])
