@@ -123,3 +123,79 @@ def movement_plan(table: Sequence[MovementTeam], *, promotion_places: int,
         plan_staying_ids=tuple(line.fate_team_id for line in lines
                                if line.fate == "stays"),
         plan_complete=complete)
+
+
+class ReprievePlan(NamedTuple):
+    """Movement after withdrawals: who leaves, who is reprieved."""
+
+    reprieve_lines: tuple[MovementLine, ...]
+    reprieve_withdrawn_ids: tuple[int, ...]
+    reprieve_reprieved_ids: tuple[int, ...]
+    reprieve_promoted_ids: tuple[int, ...]
+    reprieve_relegated_ids: tuple[int, ...]
+    reprieve_vacancies: int
+    reprieve_unfilled_vacancies: int
+
+
+def reprieve_plan(table: Sequence[MovementTeam], *, promotion_places: int,
+                  relegation_places: int,
+                  playoff_places: int = 0) -> ReprievePlan:
+    """Adjust a movement plan for sides that withdraw.
+
+    A withdrawn side leaves whatever its position.  Each withdrawal
+    from outside the relegation places opens a vacancy in the
+    division, filled by reprieving the highest-placed relegated
+    side that has not itself withdrawn, in table order.  A
+    withdrawn promoted side passes its promotion to the best
+    remaining side below the promotion places that is neither
+    withdrawn nor reprieved-into-staying by position alone -- the
+    playoff slots are the queue, then the stayers.  Vacancies no
+    relegated side can fill stay unfilled and are counted, never
+    papered over by inventing a team.
+    """
+    base = movement_plan(table, promotion_places=promotion_places,
+                         relegation_places=relegation_places,
+                         playoff_places=playoff_places)
+    reprieve_ordered = _checked_table(table)
+    withdrawn = {team.movement_team_id for team in reprieve_ordered
+                 if team.movement_withdrawn}
+    fate_of = {line.fate_team_id: line.fate for line in base.plan_lines}
+    vacancies = sum(1 for team_id in withdrawn
+                    if fate_of[team_id] != "relegated")
+    reprieved: list[int] = []
+    for team_id in base.plan_relegated_ids:
+        if len(reprieved) >= vacancies:
+            break  # every vacancy filled; lower relegated sides still go
+        if team_id not in withdrawn:
+            reprieved.append(team_id)
+    promoted = [team_id for team_id in base.plan_promoted_ids
+                if team_id not in withdrawn]  # withdrawn champions pass it down
+    promotion_queue = [team_id for team_id in
+                       base.plan_playoff_ids + base.plan_staying_ids
+                       if team_id not in withdrawn]
+    while len(promoted) < promotion_places and promotion_queue:
+        promoted.append(promotion_queue.pop(0))
+    relegated = [team_id for team_id in base.plan_relegated_ids
+                 if team_id not in withdrawn and team_id not in reprieved]
+    reprieve_lines: list[MovementLine] = []
+    for line in base.plan_lines:
+        fate, reason = line.fate, line.fate_reason
+        if line.fate_team_id in withdrawn:
+            fate, reason = "withdrawn", "withdrew"
+        elif line.fate_team_id in reprieved:
+            fate, reason = "stays", "reprieved"
+        elif line.fate_team_id in promoted and fate != "promoted":
+            fate, reason = "promoted", "promotion_passed_down"
+        reprieve_lines.append(MovementLine(fate_team_id=line.fate_team_id,
+                                  fate_name=line.fate_name,
+                                  fate_position=line.fate_position,
+                                  fate=fate, fate_reason=reason))
+    return ReprievePlan(
+        reprieve_lines=tuple(reprieve_lines),
+        reprieve_withdrawn_ids=tuple(team.movement_team_id for team in reprieve_ordered
+                                     if team.movement_team_id in withdrawn),
+        reprieve_reprieved_ids=tuple(reprieved),
+        reprieve_promoted_ids=tuple(promoted),
+        reprieve_relegated_ids=tuple(relegated),
+        reprieve_vacancies=vacancies,
+        reprieve_unfilled_vacancies=vacancies - len(reprieved))
