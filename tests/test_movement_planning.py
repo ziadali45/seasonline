@@ -57,3 +57,43 @@ def test_movement_plan_refusals_are_typed():
                      ("movement_team_duplicate", lambda: movement_plan(
                          [MovementTeam(1, "A", 1, 9), MovementTeam(1, "B", 2, 4)],
                          promotion_places=0, relegation_places=0))])
+
+
+def test_reprieve_fills_vacancy_from_highest_relegated():
+    from seasonline.movement_planning import reprieve_plan
+
+    plan = reprieve_plan(_table(12, withdrawn=(8,)), promotion_places=2,
+                         relegation_places=3, playoff_places=4)
+    assert (plan.reprieve_withdrawn_ids, plan.reprieve_vacancies) == ((8,), 1)
+    assert plan.reprieve_reprieved_ids == (10,)
+    assert plan.reprieve_relegated_ids == (11, 12)
+    assert plan.reprieve_promoted_ids == (1, 2)
+    assert plan.reprieve_unfilled_vacancies == 0
+    reasons = {line.fate_team_id: (line.fate, line.fate_reason)
+               for line in plan.reprieve_lines}
+    assert reasons[8] == ("withdrawn", "withdrew")
+    assert reasons[10] == ("stays", "reprieved")
+
+
+def test_reprieve_promotion_passes_down_and_relegated_withdrawal_no_vacancy():
+    from seasonline.movement_planning import reprieve_plan
+
+    plan = reprieve_plan(_table(12, withdrawn=(1, 12)), promotion_places=2,
+                         relegation_places=3, playoff_places=4)  # two withdrawals
+    assert plan.reprieve_promoted_ids == (2, 3)
+    assert plan.reprieve_vacancies == 1
+    assert plan.reprieve_reprieved_ids == (10,)  # highest relegated
+    assert plan.reprieve_relegated_ids == (11,)
+    passed = next(line for line in plan.reprieve_lines if line.fate_team_id == 3)
+    assert (passed.fate, passed.fate_reason) == ("promoted",
+                                                 "promotion_passed_down")
+
+
+def test_reprieve_unfilled_when_every_relegated_side_withdraws():
+    from seasonline.movement_planning import reprieve_plan
+
+    plan = reprieve_plan(_table(8, withdrawn=(4, 7, 8)), promotion_places=1,
+                         relegation_places=2)
+    assert (plan.reprieve_vacancies, plan.reprieve_reprieved_ids,
+            plan.reprieve_unfilled_vacancies) == (1, (), 1)
+    assert plan.reprieve_relegated_ids == ()
