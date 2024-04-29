@@ -97,3 +97,44 @@ def test_reprieve_unfilled_when_every_relegated_side_withdraws():
     assert (plan.reprieve_vacancies, plan.reprieve_reprieved_ids,
             plan.reprieve_unfilled_vacancies) == (1, (), 1)
     assert plan.reprieve_relegated_ids == ()
+
+
+def test_tier_balance_verdicts_and_headroom():
+    from seasonline.movement_planning import tier_balance
+
+    exact = tier_balance(2, current_size=12, arriving=3, departing=3,
+                         capacity=12)
+    assert (exact.balance_next_size, exact.balance_headroom,
+            exact.balance_verdict) == (12, 0, "exact")
+    over = tier_balance(1, current_size=12, arriving=4, departing=2, capacity=12)
+    assert (over.balance_next_size, over.balance_headroom,
+            over.balance_verdict) == (14, -2, "over_capacity")
+    thin = tier_balance(3, current_size=12, arriving=0, departing=7, capacity=12)
+    assert (thin.balance_next_size, thin.balance_verdict) == (5, "underfilled")
+    fine = tier_balance(3, current_size=12, arriving=1, departing=3, capacity=12)
+    assert (fine.balance_next_size, fine.balance_verdict) == (10,
+                                                              "within_capacity")
+    assert_refusals([("movement_balance_departures", lambda: tier_balance(
+                         1, current_size=4, arriving=0, departing=5, capacity=12)),
+                     ("movement_balance_capacity", lambda: tier_balance(
+                         1, current_size=4, arriving=0, departing=0, capacity=0))])
+
+
+def test_composition_preview_stayers_arrivals_departures():
+    from seasonline.movement_planning import composition_preview
+
+    plan = movement_plan(_table(8), promotion_places=1, relegation_places=2,
+                         playoff_places=2)
+    preview = composition_preview(plan, arriving_names=("Newtown", "Oldham"))
+    assert preview.composition_staying_names == ("Side04", "Side05", "Side06")
+    assert preview.composition_departing_names == (
+        "Side01", "Side02", "Side03", "Side07", "Side08")
+    assert preview.composition_next_names == (
+        "Side04", "Side05", "Side06", "Newtown", "Oldham")
+    assert preview.composition_next_size == 5
+    assert_refusals([("movement_arriving_stays",
+                      lambda: composition_preview(plan,
+                                                  arriving_names=("Side04",))),
+                     ("movement_arriving_duplicate",
+                      lambda: composition_preview(
+                          plan, arriving_names=("Newtown", "Newtown")))])
