@@ -1,0 +1,70 @@
+"""Live adapter tests: cup/movement engines over stored rows."""
+
+from seasonline.competition_adapters import season_congestion
+from seasonline.repository import Repository
+from tests.factories import (
+    cli_json,
+    league_setup,
+    make_division,
+    make_team,
+    refused,
+)
+
+
+def _cup_setup(repo: Repository) -> dict:
+    """Alpha/Beta in Premier, same clubs again in a Cup division."""
+    from tests.factories import make_fixture, make_league, make_season, make_venue
+
+    league = make_league(repo)
+    season = make_season(repo, int(league["id"]))
+    premier = make_division(repo, int(season["id"]))
+    venue = make_venue(repo)
+    premier_teams = [make_team(repo, int(premier["id"]), name, club_name=name)
+                     for name in ("Alpha", "Beta")]
+    cup = make_division(repo, int(season["id"]), name="Cup", tier=1)
+    cup_teams = [make_team(repo, int(cup["id"]), f"{name} Cup",
+                           club_name=name) for name in ("Alpha", "Beta")]
+    setup = {"season": season, "division": premier, "venue": venue,
+             "teams": premier_teams, "cup": cup}
+    plan = [(premier, premier_teams, "2026-09-05"),
+            (cup, cup_teams, "2026-09-07"),
+            (premier, premier_teams, "2026-09-12"),
+            (cup, cup_teams, "2026-09-13"),
+            (premier, premier_teams, "2026-09-26")]
+    for index, (division, teams, on) in enumerate(plan, start=1):
+        make_fixture(repo, setup, division_id=int(division["id"]),
+                     home_team_id=int(teams[0]["id"]),
+                     away_team_id=int(teams[1]["id"]),
+                     round_number=index, scheduled_on=on)
+    return setup
+
+
+def test_season_congestion_combines_league_and_cup_calendars(
+        repo: Repository) -> None:
+    setup = _cup_setup(repo)
+    board = season_congestion(repo, int(setup["season"]["id"]),
+                              as_of="2026-09-01", window_days=14,
+                              max_fixtures=4, min_rest_days=2)
+    assert board["league_competition"] == "Premier"
+    assert board["clubs_overloaded"] == 0
+    alpha = next(club for club in board["clubs"] if club["club"] == "Alpha")
+    assert (alpha["fixtures"], alpha["cup_fixtures"]) == (5, 2)
+    assert (alpha["busiest_window_count"], alpha["verdict"]) == (4, "at_limit")
+    assert alpha["busiest_competitions"] == ["Cup", "Premier"]
+    assert (alpha["minimum_gap_days"], alpha["rest_violations"]) == (1, 2)
+    assert alpha["displaced_league_fixtures"] == 2
+    assert board["rest_violation_count"] == 4
+    assert {row["cross_competition"] for row in board["violations"]} == {True}
+
+
+def test_season_congestion_refuses_empty_calendar(repo: Repository) -> None:
+    empty_setup = league_setup(repo)
+    with refused("congestion_no_fixtures"):
+        season_congestion(repo, int(empty_setup["season"]["id"]), as_of="2026-09-01")
+
+
+def test_season_congestion_cli_verb(capsys, demo_db: str) -> None:
+    payload = cli_json(capsys, demo_db, "season", "congestion",
+                       "--season-id", "1", "--as-of", "2026-09-01")
+    assert payload["season_id"] == 1
+    assert payload["clubs"]

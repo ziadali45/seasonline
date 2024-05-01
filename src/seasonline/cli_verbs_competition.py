@@ -98,6 +98,12 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
          args=(*DIVISION_AS_OF, A("round_gap_days", "int", default=7))),
     D("season milestones", "Season milestone board at a date",
          args=(*SEASON_AS_OF, A("warn_days", "int", default=14))),
+    D("season congestion", "Club congestion across league and cup divisions",
+         args=(*SEASON_AS_OF, A("window_days", "int", default=14),
+               A("max_fixtures", "int", default=4),
+               A("min_rest_days", "int", default=2),
+               A("cup_competition", default="Cup"),
+               A("league_competition", default=""))),
     D("season honours-roll", "Season podium, trophies and pending ceremonies",
          args=SEASON_AS_OF),  # honours roll read
     S("season archive", "Archive a season when guards pass",
