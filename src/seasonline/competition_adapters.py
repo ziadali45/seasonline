@@ -12,7 +12,14 @@ calendar exactly as the engines promise.  Nothing here writes.
 
 from __future__ import annotations
 
-from seasonline.cup_entry import CupEntrant, cup_entry_field
+from seasonline.cup_entry import (
+    CupEntrant,
+    EntryField,
+    bye_allocation,
+    cup_entry_field,
+    preliminary_draw,
+    seeding_pots,
+)
 from seasonline.cup_planning import (
     CupFixtureSlot,
     congestion_profile,
@@ -177,13 +184,22 @@ def _season_entrants(repo: Repository, season_id: int, *,
     return entrants
 
 
+def _judged_entry_field(repo: Repository, season_id: int, *, as_of: str,
+                        min_tier: int, max_tier: int,
+                        min_registered_players: int) -> EntryField:
+    """One home for judging a season's entrants against the gates."""
+    return cup_entry_field(
+        _season_entrants(repo, season_id, as_of=as_of), min_tier=min_tier,
+        max_tier=max_tier, min_registered_players=min_registered_players)
+
+
 def season_cup_entry(repo: Repository, season_id: int, *, as_of: str,
                      min_tier: int = 1, max_tier: int = 3,
                      min_registered_players: int = 11) -> dict[str, object]:
     """Cup entry field for a season: eligible seeds and named refusals."""
-    field = cup_entry_field(
-        _season_entrants(repo, season_id, as_of=as_of), min_tier=min_tier,
-        max_tier=max_tier, min_registered_players=min_registered_players)
+    field = _judged_entry_field(
+        repo, season_id, as_of=as_of, min_tier=min_tier, max_tier=max_tier,
+        min_registered_players=min_registered_players)
     return {"season_id": season_id, "as_of": as_of, "min_tier": min_tier,
             "max_tier": max_tier,
             "min_registered_players": min_registered_players,
@@ -196,3 +212,39 @@ def season_cup_entry(repo: Repository, season_id: int, *, as_of: str,
                        "blockers": list(line.entry_blockers),
                        "seed_rank": line.entry_seed_rank}
                       for line in field.field_lines]}
+
+
+PotsBoard = dict[str, object]
+
+
+def season_cup_pots(repo: Repository, season_id: int, *, as_of: str,
+                    pot_count: int = 4, min_tier: int = 1, max_tier: int = 3,
+                    min_registered_players: int = 11) -> PotsBoard:
+    """Seeding pots, byes and preliminary draw for the cup field.
+
+    The entry field is judged first; pots and byes read only the
+    eligible seeds, so a refused side can never appear in a pot by
+    being named in the draw the operator prints.
+    """
+    pots_field = _judged_entry_field(repo, season_id, as_of=as_of,
+                                     min_tier=min_tier, max_tier=max_tier,
+                                     min_registered_players=min_registered_players,
+                                     )
+    pots = seeding_pots(pots_field, pot_count=pot_count)
+    allocation = bye_allocation(pots_field)
+    names = {line.entry_team_id: line.entry_name
+             for line in pots_field.field_lines}
+    return {"season_id": season_id, "as_of": as_of, "pot_count": pot_count,
+            "eligible": pots_field.field_eligible,
+            "refused": pots_field.field_refused,
+            "pots": [{"pot": pot.pot_number, "teams": list(pot.pot_names),
+                      "best_rank": pot.pot_best_rank,
+                      "worst_rank": pot.pot_worst_rank} for pot in pots],
+            "bracket_size": allocation.bye_bracket_size,
+            "bye_teams": [names[team_id]
+                          for team_id in allocation.bye_team_ids],
+            "preliminary_ties": [{
+                "tie": tie.tie_number, "home": tie.tie_home_name,
+                "home_rank": tie.tie_home_rank, "away": tie.tie_away_name,
+                "away_rank": tie.tie_away_rank, "rank_gap": tie.tie_rank_gap}
+                for tie in preliminary_draw(pots_field)]}
