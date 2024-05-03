@@ -92,3 +92,27 @@ def test_season_cup_entry_cli_verb(capsys, demo_db: str) -> None:
                        "--min-registered-players", "0")
     assert payload["eligible"] >= 1
     assert payload["teams"][0]["seed_rank"] == 1
+
+
+def test_season_cup_pots_and_preliminary_draw(repo: Repository) -> None:
+    from seasonline.competition_adapters import season_cup_pots
+
+    pots_setup = _cup_setup(repo)
+    board = season_cup_pots(repo, int(pots_setup["season"]["id"]),
+                            as_of="2026-09-30", pot_count=2,
+                            min_registered_players=0)
+    assert [pot["teams"] for pot in board["pots"]] == [
+        board["pots"][0]["teams"], board["pots"][1]["teams"]]
+    assert sorted(team for pot in board["pots"] for team in pot["teams"]) == [
+        "Alpha", "Alpha Cup", "Beta", "Beta Cup"]
+    assert (board["bracket_size"], board["bye_teams"]) == (4, [])
+    assert [(tie["home_rank"], tie["away_rank"])
+            for tie in board["preliminary_ties"]] == [(1, 4), (2, 3)]
+
+
+def test_season_cup_pots_cli_verb(capsys, demo_db: str) -> None:
+    payload = cli_json(capsys, demo_db, "season", "cup-pots",
+                       "--season-id", "1", "--as-of", "2026-09-30",  # pots board
+                       "--pot-count", "2", "--min-registered-players", "0")
+    assert len(payload["pots"]) == 2
+    assert payload["eligible"] == 4
