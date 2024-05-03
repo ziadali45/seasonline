@@ -104,6 +104,10 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
                A("min_rest_days", "int", default=2),
                A("cup_competition", default="Cup"),
                A("league_competition", default=""))),
+    D("season cup-entry", "Cup entry field with tier gates and seed ranks",
+         args=(*SEASON_AS_OF, A("min_tier", "int", default=1),
+               A("max_tier", "int", default=3),
+               A("min_registered_players", "int", default=11))),
     D("season honours-roll", "Season podium, trophies and pending ceremonies",
          args=SEASON_AS_OF),  # honours roll read
     S("season archive", "Archive a season when guards pass",
