@@ -12,6 +12,7 @@ calendar exactly as the engines promise.  Nothing here writes.
 
 from __future__ import annotations
 
+from seasonline.cup_entry import CupEntrant, cup_entry_field
 from seasonline.cup_planning import (
     CupFixtureSlot,
     congestion_profile,
@@ -132,3 +133,66 @@ def season_congestion(repo: Repository, season_id: int, *, as_of: str,
                                     if club["verdict"] == "overloaded"),
             "rest_violation_count": len(violations),
             "clubs": clubs, "violations": violations}
+
+
+def _season_entrants(repo: Repository, season_id: int, *,
+                     as_of: str) -> list[CupEntrant]:
+    """Every team in the season as a cup entrant, position included.
+
+    Position is the live table position in the team's own division
+    at ``as_of``; registered players are approved registrations for
+    the season, counted in one grouped query for the whole season
+    rather than a query per team.
+    """
+    from seasonline import domain_standings
+
+    entry_season = repo.get("season", season_id)
+    entry_divisions = repo.store.query(
+        "SELECT id, tier FROM divisions WHERE season_id = ? ORDER BY tier, id",
+        (int(entry_season["id"]),))
+    if not entry_divisions:
+        raise RefusalError("cup_entry_no_divisions",
+                           f"season {season_id} has no divisions")
+    squad_counts = {int(row["team_id"]): int(row["squad"]) for row in
+                    repo.store.query(
+                        "SELECT team_id, COUNT(*) AS squad FROM registrations"
+                        " WHERE season_id = ? AND status = 'approved' GROUP BY team_id",
+                        (season_id,))}
+    team_status = {int(row["id"]): str(row["status"]) for row in repo.store.query(
+        "SELECT t.id, t.status FROM teams t"
+        " JOIN divisions d ON d.id = t.division_id WHERE d.season_id = ?",
+        (int(entry_season["id"]),))}
+    entrants: list[CupEntrant] = []
+    for division in entry_divisions:
+        table = domain_standings.standings(
+            repo, int(division["id"]), as_of=as_of)
+        for table_row in table:
+            team_id = domain_standings.table_cell(table_row, "team_id")  # entrant id
+            entrants.append(CupEntrant(
+                entrant_team_id=team_id, entrant_name=str(table_row["team"]),
+                entrant_tier=int(division["tier"]),
+                entrant_position=domain_standings.table_cell(table_row, "position"),
+                entrant_registered_players=squad_counts.get(team_id, 0),
+                entrant_withdrawn=team_status.get(team_id) == "withdrawn"))
+    return entrants
+
+
+def season_cup_entry(repo: Repository, season_id: int, *, as_of: str,
+                     min_tier: int = 1, max_tier: int = 3,
+                     min_registered_players: int = 11) -> dict[str, object]:
+    """Cup entry field for a season: eligible seeds and named refusals."""
+    field = cup_entry_field(
+        _season_entrants(repo, season_id, as_of=as_of), min_tier=min_tier,
+        max_tier=max_tier, min_registered_players=min_registered_players)
+    return {"season_id": season_id, "as_of": as_of, "min_tier": min_tier,
+            "max_tier": max_tier,
+            "min_registered_players": min_registered_players,
+            "eligible": field.field_eligible, "refused": field.field_refused,
+            "eligible_basis_points": field.field_eligible_basis_points,
+            "tiers_present": list(field.field_tiers_present),
+            "teams": [{"team_id": line.entry_team_id, "team": line.entry_name,
+                       "tier": line.entry_tier,
+                       "eligible": line.entry_eligible,
+                       "blockers": list(line.entry_blockers),
+                       "seed_rank": line.entry_seed_rank}
+                      for line in field.field_lines]}

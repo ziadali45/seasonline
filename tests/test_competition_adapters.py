@@ -68,3 +68,27 @@ def test_season_congestion_cli_verb(capsys, demo_db: str) -> None:
                        "--season-id", "1", "--as-of", "2026-09-01")
     assert payload["season_id"] == 1
     assert payload["clubs"]
+
+
+def test_season_cup_entry_gates_by_tier_and_squad(repo: Repository) -> None:
+    from seasonline.competition_adapters import season_cup_entry
+
+    entry_setup = _cup_setup(repo)
+    board = season_cup_entry(repo, int(entry_setup["season"]["id"]),
+                             as_of="2026-09-30", min_registered_players=0)
+    assert (board["eligible"], board["refused"]) == (4, 0)
+    assert [team["seed_rank"] for team in board["teams"]] == [1, 2, 3, 4]
+    strict = season_cup_entry(repo, int(entry_setup["season"]["id"]),
+                              as_of="2026-09-30")
+    assert (strict["eligible"], strict["refused"]) == (0, 4)
+    assert {tuple(team["blockers"]) for team in strict["teams"]} == {
+        ("squad_short:0/11",)}
+    assert strict["eligible_basis_points"] == 0
+
+
+def test_season_cup_entry_cli_verb(capsys, demo_db: str) -> None:
+    payload = cli_json(capsys, demo_db, "season", "cup-entry",
+                       "--season-id", "1", "--as-of", "2026-09-30",
+                       "--min-registered-players", "0")
+    assert payload["eligible"] >= 1
+    assert payload["teams"][0]["seed_rank"] == 1

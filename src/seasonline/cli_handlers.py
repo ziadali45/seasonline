@@ -43,7 +43,8 @@ _ARG_ALIASES = {"amount_cents": "amount", "base_fee_cents": "base_fee",
 # Domain functions bound declaratively below; tests audit every binding
 # against the verb registry so a renamed flag cannot silently mis-bind.
 BOUND: dict[str, Callable[..., Any]] = {}
-_KEEP_FALSY = {"warn_days"}  # 0 is a real warning horizon, not "unset"
+_KEEP_FALSY = {"warn_days", "min_registered_players", "playoff_places",
+               "promotion_places", "relegation_places"}  # 0 is a real value
 
 
 def bind(name: str, func: Callable[..., Any]) -> Handler:
