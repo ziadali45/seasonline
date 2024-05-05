@@ -30,7 +30,7 @@ def test_write_off_generic_verbs_exist_once() -> None:
                          "write-off-request show",
                          "write-off-request transition",
                          "write-off-request update"]
-    assert len(names) == len(set(names)) == 384  # write-off verb census
+    assert len(names) == len(set(names)) == 385  # write-off verb census
 
 
 def test_migration_eight_creates_write_off_table(tmp_path: Path) -> None:

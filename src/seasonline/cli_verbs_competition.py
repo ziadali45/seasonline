@@ -110,6 +110,9 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
     D("season cup-pots", "Cup seeding pots, byes and preliminary draw",
          args=(*SEASON_AS_OF, A("pot_count", "int", default=4),
                *CUP_ENTRY_GATES)),
+    D("division movement", "Promotion/relegation plan with reprieves",
+         args=(*DIVISION_AS_OF, A("playoff_places", "int", default=0),
+               A("promotion_places", "int"), A("relegation_places", "int"))),
     D("season honours-roll", "Season podium, trophies and pending ceremonies",
          args=SEASON_AS_OF),  # honours roll read
     S("season archive", "Archive a season when guards pass",
