@@ -28,6 +28,11 @@ from seasonline.cup_planning import (
     rest_violations,
 )
 from seasonline.errors import RefusalError
+from seasonline.movement_planning import (
+    MovementTeam,
+    movement_plan,
+    reprieve_plan,
+)
 from seasonline.repository import Repository
 from seasonline.sql_shapes import FIXTURE_TEAMS_JOIN, FIXTURES_WITH_DIVISION
 from seasonline.timeutil import parse_date
@@ -248,3 +253,76 @@ def season_cup_pots(repo: Repository, season_id: int, *, as_of: str,
                 "home_rank": tie.tie_home_rank, "away": tie.tie_away_name,
                 "away_rank": tie.tie_away_rank, "rank_gap": tie.tie_rank_gap}
                 for tie in preliminary_draw(pots_field)]}
+
+
+def _division_movement_table(repo: Repository, division_id: int, *,
+                             as_of: str) -> list[MovementTeam]:
+    """Live division table as movement teams, withdrawal included."""
+    from seasonline import domain_standings
+
+    status_rows = {int(row["id"]): str(row["status"]) for row in repo.store.query(
+        "SELECT id, status FROM teams WHERE division_id = ?",
+        (int(division_id),))}
+    return [MovementTeam(
+        movement_team_id=domain_standings.table_cell(row, "team_id"),
+        movement_name=str(row["team"]),
+        movement_position=domain_standings.table_cell(row, "position"),
+        movement_points=domain_standings.table_cell(row, "points"),
+        movement_withdrawn=status_rows.get(
+            domain_standings.table_cell(row, "team_id")) == "withdrawn")
+        for row in domain_standings.standings(repo, division_id, as_of=as_of)]
+
+
+MovementBoard = dict[str, object]
+
+
+def division_movement(repo: Repository, division_id: int, *, as_of: str,
+                      playoff_places: int = 0,
+                      promotion_places: int | None = None,
+                      relegation_places: int | None = None) -> MovementBoard:
+    """Movement plan and reprieves for one division at ``as_of``.
+
+    Places default to the division's declared promotion/relegation
+    places; explicit overrides preview a different charter without
+    editing the division.  ``complete`` is false while fixtures
+    remain, so a mid-season board reads as a preview.
+    """
+    division = repo.get("division", division_id)
+    promoted_places = (int(division["promotion_places"])
+                       if promotion_places is None else promotion_places)
+    relegated_places = (int(division["relegation_places"])
+                        if relegation_places is None else relegation_places)
+    movement_table = _division_movement_table(repo, division_id, as_of=as_of)
+    if not movement_table:
+        raise RefusalError("movement_no_teams",
+                           f"division {division_id} has no teams")
+    remaining = repo.store.scalar_int(
+        "SELECT COUNT(*) FROM fixtures WHERE division_id = ?"
+        " AND status IN ('scheduled','confirmed','postponed')",
+        (int(division["id"]),))
+    places = {"promotion_places": promoted_places,
+              "relegation_places": relegated_places,
+              "playoff_places": playoff_places}
+    plan = movement_plan(movement_table, complete=remaining == 0, **places)
+    reprieves = reprieve_plan(movement_table, **places)
+    names = {team.movement_team_id: team.movement_name
+             for team in movement_table}
+    return {"division_id": division_id, "division": division["name"],
+            "tier": int(division["tier"]), "as_of": as_of,
+            "complete": plan.plan_complete,
+            "fixtures_remaining": remaining,  # movement preview depth
+            **places,
+            "promoted": [names[team_id] for team_id in plan.plan_promoted_ids],
+            "promotion_playoff": [names[team_id]
+                                  for team_id in plan.plan_playoff_ids],
+            "relegated": [names[team_id]
+                          for team_id in plan.plan_relegated_ids],
+            "staying": [names[team_id] for team_id in plan.plan_staying_ids],
+            "withdrawn": [names[team_id]
+                          for team_id in reprieves.reprieve_withdrawn_ids],
+            "reprieved": [names[team_id]
+                          for team_id in reprieves.reprieve_reprieved_ids],
+            "unfilled_vacancies": reprieves.reprieve_unfilled_vacancies,
+            "teams": [{"position": line.fate_position, "team": line.fate_name,
+                       "fate": line.fate, "reason": line.fate_reason}
+                      for line in reprieves.reprieve_lines]}

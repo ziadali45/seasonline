@@ -116,3 +116,28 @@ def test_season_cup_pots_cli_verb(capsys, demo_db: str) -> None:
                        "--pot-count", "2", "--min-registered-players", "0")
     assert len(payload["pots"]) == 2
     assert payload["eligible"] == 4
+
+
+def test_division_movement_plan_with_playoff_slots(repo: Repository) -> None:
+    from seasonline.competition_adapters import division_movement
+    from tests.factories import played_division
+
+    played_setup = played_division(repo)  # Alpha top, Delta bottom
+    board = division_movement(
+        repo, int(played_setup["division"]["id"]), as_of="2026-12-31",
+        playoff_places=2, promotion_places=1, relegation_places=0)
+    assert board["complete"] is True
+    assert board["promoted"] == ["Alpha"]
+    assert board["promotion_playoff"] == ["Beta", "Gamma"]
+    assert board["relegated"] == []
+    assert board["staying"] == ["Delta"]
+    assert [team["fate"] for team in board["teams"]] == [
+        "promoted", "promotion_playoff", "promotion_playoff", "stays"]
+
+
+def test_division_movement_cli_verb(capsys, demo_db: str) -> None:
+    payload = cli_json(capsys, demo_db, "division", "movement",
+                       "--division-id", "1", "--as-of", "2026-12-31",
+                       "--promotion-places", "1", "--relegation-places", "1")
+    assert len(payload["promoted"]) == 1
+    assert len(payload["relegated"]) == 1
