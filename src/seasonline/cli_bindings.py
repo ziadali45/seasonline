@@ -100,6 +100,7 @@ BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("season_cup_entry", competition_adapters.season_cup_entry),
     ("season_cup_pots", competition_adapters.season_cup_pots),
     ("division_movement", competition_adapters.division_movement),
+    ("season_composition", competition_adapters.season_composition),
     ("matchday_board", matchday_reporting.matchday_board),
     ("matchday_scoring", matchday_scoring.matchday_scoring),
     ("fees_collection", fees_reporting.season_collection),

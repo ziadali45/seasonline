@@ -141,3 +141,35 @@ def test_division_movement_cli_verb(capsys, demo_db: str) -> None:
                        "--promotion-places", "1", "--relegation-places", "1")
     assert len(payload["promoted"]) == 1
     assert len(payload["relegated"]) == 1
+
+
+def test_season_composition_swaps_promoted_and_relegated(repo) -> None:
+    from seasonline.competition_adapters import season_composition
+    from tests.factories import make_division, make_team, played_division
+
+    top_setup = played_division(repo)
+    season_id = int(top_setup["season"]["id"])
+    repo.update("division", int(top_setup["division"]["id"]),
+                {"promotion_places": 0, "relegation_places": 1},
+                actor="secretary", at="2026-08-01T09:00:00Z")
+    lower = make_division(repo, season_id, name="Championship", tier=2,
+                          promotion_places=1, relegation_places=0)
+    for name in ("Echo", "Foxtrot", "Golf", "Hotel"):
+        make_team(repo, int(lower["id"]), name)
+    board = season_composition(repo, season_id, as_of="2026-12-31")
+    assert [tier["division"] for tier in board["tiers"]] == [
+        "Premier", "Championship"]
+    premier, championship = board["tiers"]
+    assert premier["departing"] == ["Delta"]
+    assert premier["arriving"] == ["Echo"]
+    assert premier["next_size"] == 4
+    assert championship["arriving"] == ["Delta"]
+    assert championship["departing"] == ["Echo"]
+    assert board["balanced"] is True
+
+
+def test_season_composition_cli_verb(capsys, demo_db: str) -> None:
+    payload = cli_json(capsys, demo_db, "season", "composition",
+                       "--season-id", "1", "--as-of", "2026-12-31")
+    assert payload["tiers"]
+    assert payload["tiers"][0]["next_size"] >= 1
