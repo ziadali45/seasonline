@@ -29,9 +29,12 @@ from seasonline.cup_planning import (
 )
 from seasonline.errors import RefusalError
 from seasonline.movement_planning import (
+    MovementPlan,
     MovementTeam,
+    composition_preview,
     movement_plan,
     reprieve_plan,
+    tier_balance,
 )
 from seasonline.repository import Repository
 from seasonline.sql_shapes import FIXTURE_TEAMS_JOIN, FIXTURES_WITH_DIVISION
@@ -326,3 +329,73 @@ def division_movement(repo: Repository, division_id: int, *, as_of: str,
             "teams": [{"position": line.fate_position, "team": line.fate_name,
                        "fate": line.fate, "reason": line.fate_reason}
                       for line in reprieves.reprieve_lines]}
+
+
+def season_composition(repo: Repository, season_id: int, *, as_of: str,
+                       playoff_places: int = 0) -> dict[str, object]:
+    """Next-season composition preview for every tier of a season.
+
+    Each division's movement plan feeds its neighbours: promoted
+    sides arrive in the tier above, relegated sides in the tier
+    below, and the top tier's promoted sides leave the structure
+    while the bottom tier's relegated sides drop out of it.  Tier
+    balance judges each division against its current size as
+    capacity, so a charter that unbalances a tier names itself.
+    """
+    composition_season = repo.get("season", season_id)
+    composition_divisions = repo.store.query(
+        "SELECT id, name, tier, promotion_places, relegation_places"
+        " FROM divisions WHERE season_id = ? ORDER BY tier, id",
+        (int(season_id),))
+    if not composition_divisions:
+        raise RefusalError("composition_no_divisions",
+                           f"season {composition_season['id']} has no divisions to compose")
+    plans: dict[int, MovementPlan] = {}
+    names_by_division: dict[int, dict[int, str]] = {}
+    for division in composition_divisions:
+        division_table = _division_movement_table(
+            repo, int(division["id"]), as_of=as_of)  # composition table
+        plans[int(division["id"])] = movement_plan(
+            division_table,
+            promotion_places=int(division["promotion_places"]),
+            relegation_places=int(division["relegation_places"]),
+            playoff_places=playoff_places)  # composition charter
+        names_by_division[int(division["id"])] = {
+            team.movement_team_id: team.movement_name
+            for team in division_table}
+    tiers: list[dict[str, object]] = []
+    for index, division in enumerate(composition_divisions):
+        tier_division_id = int(division["id"])
+        plan = plans[tier_division_id]
+        arrivals: list[str] = []
+        if index > 0:
+            above = composition_divisions[index - 1]
+            arrivals.extend(names_by_division[int(above["id"])][team_id]
+                            for team_id in plans[int(above["id"])]
+                            .plan_relegated_ids)
+        if index + 1 < len(composition_divisions):
+            below = composition_divisions[index + 1]
+            arrivals.extend(names_by_division[int(below["id"])][team_id]
+                            for team_id in plans[int(below["id"])]
+                            .plan_promoted_ids)
+        preview = composition_preview(plan, arriving_names=arrivals)
+        balance = tier_balance(
+            int(division["tier"]),
+            current_size=len(names_by_division[tier_division_id]),
+            arriving=len(arrivals),
+            departing=len(preview.composition_departing_names),
+            capacity=len(names_by_division[tier_division_id]))
+        tiers.append({
+            "division_id": tier_division_id, "division": division["name"],
+            "tier": int(division["tier"]),
+            "staying": list(preview.composition_staying_names),
+            "arriving": list(preview.composition_arriving_names),
+            "departing": list(preview.composition_departing_names),
+            "next_season": list(preview.composition_next_names),
+            "next_size": preview.composition_next_size,
+            "balance_verdict": balance.balance_verdict,
+            "headroom": balance.balance_headroom})
+    return {"season_id": int(composition_season["id"]), "as_of": as_of,
+            "playoff_places": playoff_places, "tiers": tiers,
+            "balanced": all(tier["balance_verdict"] in
+                            ("exact", "within_capacity") for tier in tiers)}
