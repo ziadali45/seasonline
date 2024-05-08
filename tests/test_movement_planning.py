@@ -12,7 +12,7 @@ def _table(count: int, withdrawn: tuple[int, ...] = ()) -> list[MovementTeam]:
 
 def test_movement_plan_places_playoff_slots_and_stayers():
     plan = movement_plan(_table(12), promotion_places=2, relegation_places=3,
-                         playoff_places=4)
+                         playoff_places=4)  # four playoff slots
     assert plan.plan_promoted_ids == (1, 2)
     assert plan.plan_playoff_ids == (3, 4, 5, 6)
     assert plan.plan_relegated_ids == (10, 11, 12)
@@ -138,3 +138,21 @@ def test_composition_preview_stayers_arrivals_departures():
                      ("movement_arriving_duplicate",
                       lambda: composition_preview(
                           plan, arriving_names=("Newtown", "Newtown")))])
+
+
+def test_promotion_playoff_ties_seed_strongest_against_weakest():
+    from seasonline.movement_planning import promotion_playoff_ties
+
+    ties = promotion_playoff_ties(_table(12), promotion_places=2,
+                                  playoff_places=4)
+    assert [(tie.playoff_home_position, tie.playoff_away_position,
+             tie.playoff_second_leg_host_id) for tie in ties] == [
+        (6, 3, 3), (5, 4, 4)]
+    assert ties[0].playoff_home_name == "Side06"
+    assert_refusals([("movement_playoff_shape", lambda: promotion_playoff_ties(
+                         _table(12), promotion_places=2, playoff_places=3)),
+                     ("movement_playoff_withdrawn",
+                      lambda: promotion_playoff_ties(
+                          _table(12, withdrawn=(4,)), promotion_places=2, playoff_places=4)),
+                     ("movement_playoff_slots", lambda: promotion_playoff_ties(
+                         _table(5), promotion_places=2, playoff_places=4))])  # past end

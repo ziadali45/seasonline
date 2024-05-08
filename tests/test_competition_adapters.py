@@ -173,3 +173,19 @@ def test_season_composition_cli_verb(capsys, demo_db: str) -> None:
                        "--season-id", "1", "--as-of", "2026-12-31")
     assert payload["tiers"]
     assert payload["tiers"][0]["next_size"] >= 1
+
+
+def test_division_promotion_playoff_board_and_cli(repo, capsys, demo_db) -> None:
+    from seasonline.movement_adapters import division_promotion_playoff
+    from tests.factories import played_division
+
+    playoff_setup = played_division(repo)
+    board = division_promotion_playoff(
+        repo, int(playoff_setup["division"]["id"]), as_of="2026-12-31",
+        playoff_places=2, promotion_places=1)
+    assert [(tie["first_leg_home"], tie["away"]) for tie in board["ties"]] == [
+        ("Gamma", "Beta")]
+    payload = cli_json(capsys, demo_db, "division", "promotion-playoff",
+                       "--division-id", "1", "--as-of", "2026-12-31",  # playoff board
+                       "--playoff-places", "2", "--promotion-places", "1")
+    assert len(payload["ties"]) == 1
