@@ -17,6 +17,7 @@ from seasonline.movement_planning import (
     MovementTeam,
     composition_preview,
     movement_plan,
+    promotion_playoff_ties,
     reprieve_plan,
     tier_balance,
 )
@@ -164,3 +165,28 @@ def season_composition(repo: Repository, season_id: int, *, as_of: str,
             "playoff_places": playoff_places, "tiers": tiers,
             "balanced": all(tier["balance_verdict"] in
                             ("exact", "within_capacity") for tier in tiers)}
+
+
+PlayoffBoard = dict[str, object]
+
+
+def division_promotion_playoff(repo: Repository, division_id: int, *,
+                               as_of: str, playoff_places: int = 4,
+                               promotion_places: int | None = None) -> PlayoffBoard:
+    """Promotion-playoff seeding for one division at ``as_of``."""
+    playoff_division = repo.get("division", division_id)
+    automatic = (int(playoff_division["promotion_places"])
+                 if promotion_places is None else promotion_places)  # charter
+    ties = promotion_playoff_ties(
+        _division_movement_table(repo, division_id, as_of=as_of),
+        promotion_places=automatic, playoff_places=playoff_places)
+    return {"division_id": division_id,
+            "division": playoff_division["name"], "as_of": as_of,
+            "promotion_places": automatic, "playoff_places": playoff_places,
+            "ties": [{"tie": tie.playoff_tie_number,
+                      "first_leg_home": tie.playoff_home_name,
+                      "first_leg_home_position": tie.playoff_home_position,
+                      "away": tie.playoff_away_name,
+                      "away_position": tie.playoff_away_position,
+                      "second_leg_host": tie.playoff_away_name}
+                     for tie in ties]}
