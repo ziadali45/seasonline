@@ -22,7 +22,7 @@ from seasonline.verdicts import BlockerVerdict
 class DayFixture(NamedTuple):
     """One fixture wanting a pitch on the shared day."""
 
-    fixture_id: int
+    fixture_id: int  # fixture wanting a pitch that day
     division_id: int
     kickoff_at: str
     duration_minutes: int
@@ -41,7 +41,7 @@ class BookingWindow(NamedTuple):
 class PitchAssignment(NamedTuple):
     """Where one fixture landed, or why it could not."""
 
-    fixture_id: int
+    fixture_id: int  # fixture placed, or refused a pitch
     pitch: int | None
     reason: str
 

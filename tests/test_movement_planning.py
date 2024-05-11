@@ -156,3 +156,19 @@ def test_promotion_playoff_ties_seed_strongest_against_weakest():
                           _table(12, withdrawn=(4,)), promotion_places=2, playoff_places=4)),
                      ("movement_playoff_slots", lambda: promotion_playoff_ties(
                          _table(5), promotion_places=2, playoff_places=4))])  # past end
+
+
+def test_reprieve_property_every_team_has_exactly_one_fate():
+    from seasonline.movement_planning import reprieve_plan
+
+    for withdrawn in ((), (1,), (6,), (11, 12), (2, 7, 12)):
+        plan = reprieve_plan(_table(12, withdrawn=withdrawn),
+                             promotion_places=2, relegation_places=3,
+                             playoff_places=4)
+        fates = [line.fate for line in plan.reprieve_lines]
+        assert len(fates) == 12
+        assert fates.count("withdrawn") == len(withdrawn)
+        assert len(plan.reprieve_promoted_ids) == 2
+        assert (len(plan.reprieve_reprieved_ids)
+                + plan.reprieve_unfilled_vacancies
+                == plan.reprieve_vacancies)

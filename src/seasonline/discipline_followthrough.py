@@ -29,7 +29,7 @@ UPCOMING_FIXTURE_STATUSES = ("scheduled", "confirmed")
 class ServingFixture(NamedTuple):
     """One fixture of the suspended player's team, as stored."""
 
-    fixture_id: int
+    fixture_id: int  # team fixture that may serve the ban
     division_id: int
     scheduled_on: str
     status: str
@@ -38,7 +38,7 @@ class ServingFixture(NamedTuple):
 class ServingEntry(NamedTuple):
     """One ledger line: a fixture counted, or ignored with its reason."""
 
-    fixture_id: int
+    fixture_id: int  # fixture this ledger line judges
     division_id: int
     scheduled_on: str
     counted: bool
