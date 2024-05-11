@@ -17,6 +17,7 @@ from seasonline.cup_entry import (
     EntryField,
     bye_allocation,
     cup_entry_field,
+    pot_group_draw,
     preliminary_draw,
     seeding_pots,
 )
@@ -28,6 +29,7 @@ from seasonline.cup_planning import (
     rest_violations,
 )
 from seasonline.errors import RefusalError
+from seasonline.money import basis_points_of
 from seasonline.repository import Repository
 from seasonline.sql_shapes import FIXTURE_TEAMS_JOIN, FIXTURES_WITH_DIVISION
 from seasonline.timeutil import parse_date
@@ -257,3 +259,36 @@ from seasonline.movement_adapters import (  # noqa: E402
 )
 
 __all__ = ["division_movement", "season_composition"]
+
+
+GroupsBoard = dict[str, object]
+
+
+def season_cup_groups(repo: Repository, season_id: int, *, as_of: str,
+                      group_count: int = 4, min_tier: int = 1, max_tier: int = 3,
+                      min_registered_players: int = 11) -> GroupsBoard:
+    """One-per-pot group draw for the eligible cup field.
+
+    Groups snake across pots so rank sums stay near-equal; the
+    spread between strongest and weakest group is reported in
+    basis points of the mean rank sum, so an operator can see how
+    balanced the draw actually is before publishing it.
+    """
+    groups_field = _judged_entry_field(repo, season_id, as_of=as_of,
+                                       min_tier=min_tier, max_tier=max_tier,
+                                       min_registered_players=min_registered_players,
+                                       )
+    groups = pot_group_draw(groups_field, group_count=group_count)
+    rank_sums = [group.group_rank_sum for group in groups]
+    mean_sum = sum(rank_sums) // len(rank_sums)
+    return {"season_id": int(season_id), "as_of": as_of,
+            "group_count": group_count,
+            "eligible": groups_field.field_eligible,
+            "refused": groups_field.field_refused,
+            "rank_sum_spread": max(rank_sums) - min(rank_sums),
+            "spread_basis_points": basis_points_of(
+                max(rank_sums) - min(rank_sums), mean_sum),
+            "groups": [{"group": group.group_number,
+                        "teams": list(group.group_names),
+                        "rank_sum": group.group_rank_sum}
+                       for group in groups]}
