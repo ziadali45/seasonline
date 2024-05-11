@@ -155,7 +155,21 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    records the champion once the season reaches playoffs, `bracket summary` tracks alive and eliminated teams, `bracket winner`
    advances winners slot by slot,
    and `bracket show` renders the rounds with seeds.
-9. **Money** — `fees generate` / `fees generate-players` issue invoices in exact
+9. **Cup and movement** — a club fielding sides in a league and a cup
+   division of the same season (one `club_name`) is judged on the combined
+   calendar: `season congestion` reports each club's busiest rolling
+   window, rest violations spanning competitions, and league fixtures
+   squeezed by the cup. `season cup-entry` gates entrants by division
+   tier and registered squad depth, naming every blocker; `season
+   cup-pots` seeds the eligible field into pots with byes to the top
+   seeds and a strongest-against-weakest preliminary draw. Between
+   divisions, `division movement` plans automatic promotion, the
+   promotion-playoff slots and relegation with reprieves when a side
+   withdraws, `division promotion-playoff` seeds those slots, and
+   `season composition` previews next season's membership tier by tier
+   with the capacity balance each charter leaves behind. All of these
+   are computed previews: nothing moves until an operator acts.
+10. **Money** — `fees generate` / `fees generate-players` issue invoices in exact
    instalments (no cent created or destroyed), `fees prorate` charges a
    mid-season joiner the remaining-days share in exact cents,
    `invoice refund` returns the unused fraction on withdrawal before
@@ -172,13 +186,13 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    FIFO or to a named invoice, reversals and credit notes are capped at the
    balance, late fees accrue monthly and idempotently, and `team statement`
    / arrears reports close the loop.
-10. **Operations** — venue bookings checked against confirmed bookings and
+11. **Operations** — venue bookings checked against confirmed bookings and
     fixture turnaround windows, document expiry sweeps, medical-clearance
     coverage, matchday readiness blockers, communications by audience,
     transfers as one atomic move, waitlist offers with expiry, awards, kit
     stock, incidents and tasks.
 
-11. **Analytics** — `team analytics`, `player analytics`,
+12. **Analytics** — `team analytics`, `player analytics`,
     `division analytics`, `venue analytics` and `league health` summarise
     playing, discipline, money, coverage and operational backlog with exact
     counts beside every basis-point rate.

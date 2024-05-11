@@ -24,7 +24,7 @@ from seasonline.verdicts import BlockerVerdict
 class OfficialAppointment(NamedTuple):
     """One appointment an official must travel to and rest from."""
 
-    fixture_id: int
+    fixture_id: int  # appointed fixture the official travels to
     scheduled_on: str
     kickoff_at: str
     duration_minutes: int
@@ -34,7 +34,7 @@ class OfficialAppointment(NamedTuple):
 class TravelLeg(NamedTuple):
     """Travel and rest judgement for one appointment in sequence."""
 
-    fixture_id: int
+    fixture_id: int  # appointment this travel leg judges
     travel_minutes: int
     gap_minutes: int | None
     blockers: tuple[str, ...]

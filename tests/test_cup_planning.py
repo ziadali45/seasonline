@@ -128,3 +128,17 @@ def test_cup_displacement_same_day_and_no_league_verdict():
                       lambda: cup_displacement(slots, min_gap_days=15)),
                      ("cup_displacement_names",
                       lambda: cup_displacement(slots, cup_competition="league"))])
+
+
+def test_congestion_property_wider_window_never_counts_less():
+    slots = [_slot(1, "league", day) for day in (1, 4, 8, 11, 15, 22)]
+    slots += [_slot(1, "cup", day) for day in (6, 13, 20)]
+    counts = [congestion_profile(slots, window_days=window,
+                                 max_fixtures=31)[0].busiest_window_count
+              for window in (3, 7, 14, 21, 30)]
+    assert counts == sorted(counts)
+    assert counts[-1] == 9
+    for limit in (1, 2, 3, 5, 9):
+        line = congestion_profile(slots, window_days=30,
+                                  max_fixtures=limit)[0]
+        assert line.congestion_basis_points == 9 * 10000 // limit
