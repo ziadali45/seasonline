@@ -189,3 +189,22 @@ def test_division_promotion_playoff_board_and_cli(repo, capsys, demo_db) -> None
                        "--division-id", "1", "--as-of", "2026-12-31",  # playoff board
                        "--playoff-places", "2", "--promotion-places", "1")
     assert len(payload["ties"]) == 1
+
+
+def test_season_cup_groups_snake_draw(repo, capsys, demo_db) -> None:
+    from seasonline.competition_adapters import season_cup_groups
+
+    groups_setup = _cup_setup(repo)
+    board = season_cup_groups(repo, int(groups_setup["season"]["id"]),
+                              as_of="2026-09-30", group_count=2,
+                              min_registered_players=0)
+    assert [group["rank_sum"] for group in board["groups"]] == [5, 5]
+    assert board["rank_sum_spread"] == 0
+    assert board["spread_basis_points"] == 0
+    assert sorted(team for group in board["groups"]
+                  for team in group["teams"]) == [
+        "Alpha", "Alpha Cup", "Beta", "Beta Cup"]  # every club once
+    payload = cli_json(capsys, demo_db, "season", "cup-groups",
+                       "--season-id", "1", "--as-of", "2026-09-30",  # groups board
+                       "--group-count", "2", "--min-registered-players", "0")
+    assert len(payload["groups"]) == 2
