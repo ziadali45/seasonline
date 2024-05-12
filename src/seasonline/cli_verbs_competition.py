@@ -121,6 +121,10 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
     D("season cup-groups", "Cup group draw, one per pot, snake order",
          args=(*SEASON_AS_OF, A("group_count", "int", default=4),
                *CUP_ENTRY_GATES)),  # group draw gates
+    D("season cup-calendar", "Cup readiness: congestion, entry, draw",
+         args=(*SEASON_AS_OF, A("cup_competition", default="Cup"),
+               A("group_count", "int", default=4),
+               A("min_registered_players", "int", default=11))),
     D("season honours-roll", "Season podium, trophies and pending ceremonies",
          args=SEASON_AS_OF),  # honours roll read
     S("season archive", "Archive a season when guards pass",

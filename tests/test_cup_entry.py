@@ -126,3 +126,14 @@ def test_pot_group_draw_snakes_and_balances_rank_sums():
                       lambda: pot_group_draw(_field_of(12), group_count=1)),
                      ("cup_groups_remainder",
                       lambda: pot_group_draw(_field_of(10), group_count=4))])
+
+
+def test_pot_group_draw_property_groups_partition_the_field():
+    from seasonline.cup_entry import pot_group_draw
+
+    for size, groups_count in ((8, 2), (12, 3), (12, 4), (16, 4), (20, 5)):
+        groups = pot_group_draw(_field_of(size), group_count=groups_count)
+        drawn = [team_id for group in groups for team_id in group.group_team_ids]
+        assert sorted(drawn) == list(range(1, size + 1))
+        sums = [group.group_rank_sum for group in groups]
+        assert max(sums) - min(sums) <= groups_count
