@@ -292,3 +292,43 @@ def season_cup_groups(repo: Repository, season_id: int, *, as_of: str,
                         "teams": list(group.group_names),
                         "rank_sum": group.group_rank_sum}
                        for group in groups]}
+
+
+CalendarBoard = dict[str, object]
+
+
+def season_cup_calendar(repo: Repository, season_id: int, *, as_of: str,
+                        cup_competition: str = "Cup", group_count: int = 4,
+                        min_registered_players: int = 11,
+                        ) -> CalendarBoard:
+    """One readiness board for running a cup beside the league.
+
+    Composes the congestion, entry, pots and group boards at one
+    date and names the blockers an operator must clear before the
+    cup can start: overloaded clubs, refused entrants, and rest
+    violations across competitions.  ``ready`` is true only with
+    no blockers; the component boards ride along so the verdict
+    can always be traced to the rows behind it.
+    """
+    squad_gate = {"min_registered_players": min_registered_players}
+    congestion = season_congestion(repo, season_id, as_of=as_of,
+                                   cup_competition=cup_competition)  # calendar congestion
+    entry = season_cup_entry(repo, season_id, as_of=as_of, **squad_gate)
+    pots = season_cup_pots(repo, season_id, as_of=as_of, **squad_gate)
+    groups = season_cup_groups(repo, season_id, as_of=as_of,
+                               group_count=group_count, **squad_gate)
+    calendar_blockers = [f"{label}:{count}" for label, count in (
+        ("clubs_overloaded", congestion["clubs_overloaded"]),
+        ("rest_violations", congestion["rest_violation_count"]),
+        ("entrants_refused", entry["refused"])) if count]
+    return {"season_id": int(season_id), "as_of": as_of,  # calendar
+            "cup_competition": cup_competition,  # judged cup division
+            "ready": not calendar_blockers,
+            "blockers": calendar_blockers,
+            "eligible": entry["eligible"], "refused": entry["refused"],
+            "clubs_overloaded": congestion["clubs_overloaded"],
+            "rest_violation_count": congestion["rest_violation_count"],
+            "bracket_size": pots["bracket_size"],
+            "group_spread_basis_points": groups["spread_basis_points"],
+            "congestion": congestion, "entry": entry,
+            "pots": pots, "groups": groups}

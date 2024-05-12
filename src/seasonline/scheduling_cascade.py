@@ -26,7 +26,7 @@ from seasonline.verdicts import BlockerVerdict
 class KnockOnFixture(NamedTuple):
     """A fixture near a postponed one, as stored."""
 
-    fixture_id: int
+    fixture_id: int  # fixture in the cascade calendar
     division_id: int
     home_team_id: int
     away_team_id: int
@@ -39,7 +39,7 @@ class KnockOnFixture(NamedTuple):
 class KnockOn(NamedTuple):
     """One neighbouring fixture a postponement touches, with reasons."""
 
-    fixture_id: int
+    fixture_id: int  # cascade fixture judged
     reasons: tuple[str, ...]
     days_apart: int
 
@@ -48,7 +48,7 @@ class KnockOn(NamedTuple):
 class PostponementKnockOns(BlockerVerdict):
     """Who a postponement touches: fixtures, teams, officials, venues."""
 
-    fixture_id: int
+    fixture_id: int  # affected fixture in the cascade
     knock_ons: tuple[KnockOn, ...]
     notify_team_ids: tuple[int, ...]
     notify_official_ids: tuple[int, ...]

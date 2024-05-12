@@ -3,6 +3,8 @@
 from seasonline.competition_adapters import season_congestion
 from seasonline.repository import Repository
 from tests.factories import (
+    ACTOR,
+    AT,
     cli_json,
     league_setup,
     make_division,
@@ -151,7 +153,7 @@ def test_season_composition_swaps_promoted_and_relegated(repo) -> None:
     season_id = int(top_setup["season"]["id"])
     repo.update("division", int(top_setup["division"]["id"]),
                 {"promotion_places": 0, "relegation_places": 1},
-                actor="secretary", at="2026-08-01T09:00:00Z")
+                actor=ACTOR, at=AT)
     lower = make_division(repo, season_id, name="Championship", tier=2,
                           promotion_places=1, relegation_places=0)
     for name in ("Echo", "Foxtrot", "Golf", "Hotel"):
@@ -208,3 +210,91 @@ def test_season_cup_groups_snake_draw(repo, capsys, demo_db) -> None:
                        "--season-id", "1", "--as-of", "2026-09-30",  # groups board
                        "--group-count", "2", "--min-registered-players", "0")
     assert len(payload["groups"]) == 2
+
+
+def test_season_cup_calendar_composes_readiness(repo, capsys, demo_db) -> None:
+    from seasonline.competition_adapters import season_cup_calendar
+
+    calendar_setup = _cup_setup(repo)
+    board = season_cup_calendar(repo, int(calendar_setup["season"]["id"]),
+                                as_of="2026-09-01", group_count=2,
+                                min_registered_players=0)
+    assert board["ready"] is False
+    assert board["blockers"] == ["rest_violations:4"]
+    assert (board["eligible"], board["refused"]) == (4, 0)  # calendar field
+    assert board["bracket_size"] == 4
+    assert board["congestion"]["clubs"]
+    assert board["groups"]["groups"]
+    payload = cli_json(capsys, demo_db, "season", "cup-calendar",
+                       "--season-id", "1", "--as-of", "2026-09-01",
+                       "--group-count", "2", "--min-registered-players", "0")  # calendar cli
+    assert payload["eligible"] == 4  # calendar cli
+    assert isinstance(payload["ready"], bool)
+
+
+def test_division_movement_live_reprieve_for_withdrawn_team(repo) -> None:
+    from seasonline.movement_adapters import division_movement
+    from tests.factories import played_division
+
+    reprieve_setup = played_division(repo)
+    gamma = reprieve_setup["teams"][2]
+    repo.transition("team", int(gamma["id"]), "withdrawn",
+                    actor=ACTOR, at=AT)
+    board = division_movement(  # reprieve board
+        repo, int(reprieve_setup["division"]["id"]), as_of="2026-12-31",
+        promotion_places=1, relegation_places=1)
+    assert board["withdrawn"] == ["Gamma"]
+    assert board["reprieved"] == ["Delta"]
+    assert board["unfilled_vacancies"] == 0
+    fates = {team["team"]: team["fate"] for team in board["teams"]}
+    assert fates == {"Alpha": "promoted", "Beta": "stays",
+                     "Gamma": "withdrawn", "Delta": "stays"}
+
+
+def test_season_cup_entry_withdrawn_team_is_refused_by_name(repo) -> None:
+    from seasonline.competition_adapters import season_cup_entry
+    from tests.factories import league_setup
+
+    withdrawn_setup = league_setup(repo)
+    repo.transition("team", int(withdrawn_setup["teams"][1]["id"]),
+                    "withdrawn", actor=ACTOR, at=AT)
+    board = season_cup_entry(repo, int(withdrawn_setup["season"]["id"]),
+                             as_of="2026-09-30", min_registered_players=0)  # withdrawn field
+    beta = next(team for team in board["teams"] if team["team"] == "Beta")
+    assert (beta["eligible"], beta["blockers"], beta["seed_rank"]) == (
+        False, ["withdrawn"], None)
+    assert (board["eligible"], board["refused"]) == (1, 1)
+
+
+def test_season_congestion_overload_verdict_at_tight_limit(repo) -> None:
+    overload_setup = _cup_setup(repo)
+    board = season_congestion(repo, int(overload_setup["season"]["id"]),
+                              as_of="2026-09-01", window_days=14,  # tight limit
+                              max_fixtures=3, min_rest_days=2)
+    assert board["clubs_overloaded"] == 2
+    overloaded_alpha = next(club for club in board["clubs"]
+                            if club["club"] == "Alpha")
+    assert overloaded_alpha["verdict"] == "overloaded"
+    assert overloaded_alpha["congestion_basis_points"] == 13333
+    assert overloaded_alpha["windows_over_limit"] >= 1
+
+
+def test_season_composition_unbalanced_charter_names_itself(repo) -> None:
+    from seasonline.movement_adapters import season_composition
+    from tests.factories import make_division, make_team, played_division
+
+    charter_setup = played_division(repo)
+    season_id = int(charter_setup["season"]["id"])
+    repo.update("division", int(charter_setup["division"]["id"]),
+                {"promotion_places": 0, "relegation_places": 0},
+                actor=ACTOR, at=AT)  # charter places
+    charter_lower = make_division(repo, season_id, name="Championship", tier=2,
+                          promotion_places=2, relegation_places=0)
+    for charter_name in ("Echo", "Foxtrot", "Golf", "Hotel"):
+        make_team(repo, int(charter_lower["id"]), charter_name)
+    board = season_composition(repo, season_id, as_of="2026-12-31")  # charter
+    premier = board["tiers"][0]
+    assert premier["next_size"] == 6
+    assert premier["balance_verdict"] == "over_capacity"
+    assert premier["headroom"] == -2
+    assert board["balanced"] is False

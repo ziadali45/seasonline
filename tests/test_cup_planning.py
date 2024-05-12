@@ -142,3 +142,15 @@ def test_congestion_property_wider_window_never_counts_less():
         line = congestion_profile(slots, window_days=30,
                                   max_fixtures=limit)[0]
         assert line.congestion_basis_points == 9 * 10000 // limit
+
+
+def test_displacement_property_wider_buffer_squeezes_at_least_as_many():
+    from seasonline.cup_planning import displacement_lines
+
+    slots = [_slot(1, "league", day) for day in (1, 8, 15, 22)]
+    slots += [_slot(1, "cup", day) for day in (5, 18)]
+    squeezed = [displacement_lines(slots, min_gap_days=buffer)[0]
+                .displacement_squeezed for buffer in (0, 2, 4, 7)]
+    assert squeezed == sorted(squeezed)
+    assert squeezed[0] == 0
+    assert squeezed[-1] == 4
