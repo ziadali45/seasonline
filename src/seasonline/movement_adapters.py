@@ -15,10 +15,12 @@ from seasonline.errors import RefusalError
 from seasonline.movement_planning import (
     MovementPlan,
     MovementTeam,
-    composition_preview,
     movement_plan,
-    promotion_playoff_ties,
     reprieve_plan,
+)
+from seasonline.movement_preview import (
+    composition_preview,
+    promotion_playoff_ties,
     tier_balance,
 )
 from seasonline.repository import Repository
