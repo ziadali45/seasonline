@@ -120,3 +120,49 @@ def test_pathway_property_partition_and_spans() -> None:
             assert 0 <= line.line_days_eligible <= season_days
             if line.line_category == "in_band":
                 assert line.line_days_eligible == season_days
+
+
+def test_season_youth_pathway_board_over_registrations(repo, setup) -> None:
+    from seasonline.youth_adapters import season_youth_pathway
+    from tests.factories import make_player, register_for
+
+    pathway_teams = setup["teams"]
+    for index, member in enumerate(_squad()):
+        youth_player = make_player(
+            repo, member.pathway_name,
+            date_of_birth=member.pathway_born.isoformat())
+        register_for(repo, youth_player, pathway_teams[index % 2])
+    board = season_youth_pathway(
+        repo, int(setup["season"]["id"]), as_of="2026-09-10",
+        cutoff_on=CUTOFF.isoformat())
+    assert (board["in_band"], board["ages_out_mid_season"]) == (2, 1)
+    assert (board["too_old"], board["too_young"]) == (1, 1)
+    assert board["eligible_basis_points"] == 6000
+    assert board["earliest_born"] == "2012-09-02"
+    ageing = next(row for row in board["players"]
+                  if row["category"] == "ages_out_mid_season")
+    assert ageing["eligible_until"] == "2026-11-19"
+
+
+def test_season_youth_pathway_refusals(repo, setup) -> None:
+    from seasonline.errors import RefusalError
+    from seasonline.youth_adapters import season_youth_pathway
+    from tests.factories import refused
+
+    pathway_season_id = int(setup["season"]["id"])
+    with refused("pathway_no_players", RefusalError):
+        season_youth_pathway(repo, pathway_season_id, as_of="2026-09-10")
+    with refused("pathway_read_before_cutoff", RefusalError):
+        season_youth_pathway(repo, pathway_season_id, as_of="2026-08-01",
+                             cutoff_on="2026-09-01")
+
+
+def test_season_youth_pathway_cli_verb(capsys, demo_db: str) -> None:
+    from tests.factories import cli_json
+
+    payload = cli_json(capsys, demo_db, "season", "youth-pathway",
+                       "--season-id", "1", "--as-of", "2026-10-01",
+                       "--min-age", "4", "--max-age", "23")
+    assert payload["min_age"] == 4
+    assert payload["players"]
+    assert payload["eligible_basis_points"] == 3333

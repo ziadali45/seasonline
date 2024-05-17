@@ -77,6 +77,7 @@ from seasonline import (
     table_audit,
     table_views,
     writeoff_workflow,
+    youth_adapters,
 )
 
 # Bound verbs declared once as (handler key, domain function) rows; the
@@ -108,6 +109,7 @@ BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
      movement_adapters.division_promotion_playoff),
     ("season_cup_groups", cup_adapters.season_cup_groups),
     ("season_cup_calendar", competition_adapters.season_cup_calendar),
+    ("season_youth_pathway", youth_adapters.season_youth_pathway),
     ("matchday_board", matchday_reporting.matchday_board),
     ("matchday_scoring", matchday_scoring.matchday_scoring),
     ("fees_collection", fees_reporting.season_collection),

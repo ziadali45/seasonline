@@ -106,6 +106,10 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
          args=(*SEASON_AS_OF, A("cup_competition", default="Cup"),
                A("group_count", "int", default=4),
                A("min_registered_players", "int", default=11))),
+    D("season youth-pathway", "Age-band pathway at the birthday cutoff",
+         args=(*SEASON_AS_OF, A("min_age", "int", default=12),
+               A("max_age", "int", default=13), A("cutoff_on", "date"),
+               A("band_step", "int", default=2))),
     D("season honours-roll", "Season podium, trophies and pending ceremonies",
          args=SEASON_AS_OF),  # honours roll read
     S("season archive", "Archive a season when guards pass",
