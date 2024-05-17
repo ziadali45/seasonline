@@ -108,6 +108,10 @@ CARD_TOTALS_COLUMNS = (" SUM(e.event_type = 'yellow-card') AS yellows,"
                        " SUM(" + CARD_POINTS_CASE + ") AS points")
 # Approved registrations of one season, alias ``r``, season id bound.
 APPROVED_SEASON_REGISTRATIONS = " WHERE r.season_id = ? AND r.status = 'approved'"
+# Approved registrations of one team in one season, alias ``r``;
+# bind team id then season id.
+APPROVED_TEAM_SEASON_REGISTRATIONS = (
+    " WHERE r.team_id = ? AND r.season_id = ? AND r.status = 'approved'")
 # Registration alias ``r`` to its player alias ``p``.
 REGISTRATION_PLAYER_JOIN = " FROM registrations r JOIN players p ON p.id = r.player_id"
 # Count of registrations alias ``r``; callers add their filters.
@@ -179,8 +183,7 @@ def active_suspension_clause(alias: str = "") -> str:
             f" AND ({prefix}ends_on IS NULL OR {prefix}ends_on >= ?)")
 
 
-_JSON_ID_COLUMNS = ("team_id", "r.team_id", "fixture_id", "id",
-                    "player_id",
+_JSON_ID_COLUMNS = ("team_id", "r.team_id", "fixture_id", "id", "player_id",
                     "home_team_id", "away_team_id",
                     "f.home_team_id", "f.away_team_id")
 

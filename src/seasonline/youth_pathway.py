@@ -9,13 +9,23 @@ instead of discovering it at a team-sheet check.  Every refusal is
 typed; no date is ever clamped into the season to make it fit.
 """
 
+import calendar
 from collections.abc import Sequence
 from datetime import date, timedelta
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _path_bad
 from seasonline.money import basis_points_of
-from seasonline.timeutil import age_on
+from seasonline.timeutil import age_on, turns_on
+
+__all__ = (
+    "PathwayBoard",
+    "PathwayLine",
+    "PathwayPlayer",
+    "cutoff_birth_window",
+    "pathway_board",
+    "turns_on",
+)
 
 
 class PathwayPlayer(NamedTuple):
@@ -54,15 +64,6 @@ class PathwayBoard(NamedTuple):
     board_latest_born: date
 
 
-def turns_on(born: date, years: int) -> date:
-    """Date a player turns ``years``; 29 Feb birthdays fall on 1 Mar
-    in non-leap years, matching ``age_on`` exactly."""
-    try:
-        return date(born.year + years, born.month, born.day)
-    except ValueError:
-        return date(born.year + years, 3, 1)
-
-
 def cutoff_birth_window(cutoff_on: date, *, min_age: int,
                         max_age: int) -> tuple[date, date]:
     """Earliest and latest birth dates inside the band at the cutoff.
@@ -83,10 +84,9 @@ def cutoff_birth_window(cutoff_on: date, *, min_age: int,
 
 def _shift_years(day: date, years: int) -> date:
     """Same month/day ``years`` away; 29 Feb lands on 28 Feb."""
-    try:
-        return date(day.year + years, day.month, day.day)
-    except ValueError:
+    if (day.month, day.day) == (2, 29) and not calendar.isleap(day.year + years):
         return date(day.year + years, 2, 28)
+    return date(day.year + years, day.month, day.day)
 
 
 def _checked_players(players: Sequence[PathwayPlayer],
@@ -141,14 +141,13 @@ def pathway_board(players: Sequence[PathwayPlayer], *, cutoff_on: date,
         age_at_cutoff = age_on(born, cutoff_on) if born <= cutoff_on else -1
         ages_out_on = turns_on(born, max_age + 1)
         turns_min_on = turns_on(born, min_age)
+        category = "in_band"
         if age_at_cutoff > max_age:
             category = "too_old_at_cutoff"
         elif age_at_cutoff < min_age:
             category = "too_young_at_cutoff"
         elif ages_out_on <= season_end:
             category = "ages_out_mid_season"
-        else:
-            category = "in_band"
         span_from = max(season_start, turns_min_on)
         span_until = min(season_end, ages_out_on - timedelta(days=1))
         eligible_from: date | None = span_from if span_from <= span_until else None

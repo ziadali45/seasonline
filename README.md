@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-38 entities, 23 reports, 20 integrity checks, 389 commands.
+38 entities, 23 reports, 20 integrity checks, 390 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
@@ -69,7 +69,10 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    `player transfer-check` the transfer window, clearance and cup-tied lock,
    `registration audit` a batch re-check of a whole division, and
    `division waitlist-order` the promotion queue `waitlist offer` cannot
-   skip.
+   skip. Youth bands are judged at a birthday cutoff, not on matchday:
+   `season youth-pathway` places every approved player in band, ageing
+   out mid-season (with the exact last eligible day), too old or too
+   young at the cutoff, and names the next band each player steps to.
 3. **Schedule fixtures** — `division round-robin` builds a single or double
    round-robin (circle method, byes for odd team counts) all-or-nothing;
    `--mirror-venues` makes the second leg the venue-swapped replay of the

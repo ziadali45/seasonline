@@ -8,6 +8,7 @@ parsing and arithmetic on ISO dates/times.
 
 from __future__ import annotations
 
+import calendar
 import re
 from datetime import date, datetime, time
 
@@ -22,10 +23,10 @@ def parse_date(text: str, *, field: str = "date") -> date:
     date_text = stripped_text(text)
     if not _DATE_RE.match(date_text):
         raise InputError("date_format", f"{field} {text!r} must be YYYY-MM-DD")
-    try:
-        return date.fromisoformat(date_text)
-    except ValueError:
-        raise InputError("date_invalid", f"{field} {text!r} is not a real calendar date") from None
+    year, month, day = (int(part) for part in date_text.split("-"))
+    if not 1 <= month <= 12 or not 1 <= day <= calendar.monthrange(year, month)[1]:
+        raise InputError("date_invalid", f"{field} {text!r} is not a real calendar date")
+    return date(year, month, day)
 
 
 def parse_time(text: str, *, field: str = "time") -> time:
@@ -104,6 +105,14 @@ def age_on(born: date, on: date) -> int:
     if (on.month, on.day) < (born.month, born.day):
         years -= 1
     return years
+
+
+def turns_on(born: date, years: int) -> date:
+    """Date a player turns ``years``; 29 Feb birthdays fall on 1 Mar
+    in non-leap years, matching ``age_on`` exactly."""
+    if (born.month, born.day) == (2, 29) and not calendar.isleap(born.year + years):
+        return date(born.year + years, 3, 1)
+    return date(born.year + years, born.month, born.day)
 
 
 def overlaps(start_a: int, end_a: int, start_b: int, end_b: int) -> bool:
