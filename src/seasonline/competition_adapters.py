@@ -12,9 +12,8 @@ calendar exactly as the engines promise.  Nothing here writes.
 
 from __future__ import annotations
 
-from seasonline.cup_planning import (
-    CupFixtureSlot,
-    congestion_profile,
+from seasonline.cup_planning import CupFixtureSlot, congestion_profile
+from seasonline.cup_rest import (
     displacement_lines,
     rest_summaries,
     rest_violations,
