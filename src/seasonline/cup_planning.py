@@ -14,6 +14,7 @@ from datetime import date, timedelta
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _cup_bad
+from seasonline.lazy_exports import lazy_reexport
 from seasonline.money import basis_points_of
 
 
@@ -118,10 +119,5 @@ _REST_NAMES = frozenset({
 
 
 def __getattr__(name: str) -> object:
-    """Rest names re-exported lazily: ``cup_rest`` imports this module
-    for the slot types, so an eager re-export would be circular."""
-    if name in _REST_NAMES:
-        from seasonline import cup_rest
-
-        return getattr(cup_rest, name)
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    """Moved names re-exported lazily; see ``lazy_exports``."""
+    return lazy_reexport("seasonline.cup_rest", _REST_NAMES, name, __name__)

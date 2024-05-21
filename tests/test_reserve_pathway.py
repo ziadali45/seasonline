@@ -99,3 +99,51 @@ def test_reserve_pathway_property_partitions() -> None:
                 + callup_board.callup_registered) == len(callups)
         for line in callup_board.callup_lines:
             assert line.callup_line_remaining >= 0
+
+
+def _dual_setup(repo, setup):
+    from tests.factories import ACTOR, AT, make_division, make_player, make_team
+
+    youth_division = make_division(
+        repo, int(setup["season"]["id"]), name="Under-14", tier=2,
+        min_age=12, max_age=13)
+    youth_team = make_team(repo, int(youth_division["id"]), "Alpha U14",
+                           club_name="Alpha")
+    dual_player = make_player(repo, "Dual Kid", date_of_birth="2013-03-10")
+    for team in (youth_team, setup["teams"][0]):
+        dual_payload = {"player_id": dual_player["id"], "team_id": team["id"],
+                        "season_id": int(setup["season"]["id"]),
+                        "registered_on": "2026-08-15", "consent_recorded": True}
+        repo.create("registration", dual_payload, actor=ACTOR, at=AT,
+                    status="approved")
+    return dual_player
+
+
+def test_season_dual_registration_board(repo, setup) -> None:
+    from seasonline.youth_adapters import season_dual_registration
+
+    _dual_setup(repo, setup)
+    board = season_dual_registration(
+        repo, int(setup["season"]["id"]), as_of="2026-10-01")
+    assert (board["clear"], board["blocked"]) == (1, 0)
+    assert board["dual_players"][0]["youth_team"] == "Alpha U14"
+    assert board["dual_players"][0]["senior_team"] == "Alpha"
+    assert board["dual_players"][0]["combined_appearances"] == 0
+
+
+def test_season_dual_registration_refuses_empty(repo, setup) -> None:
+    from seasonline.errors import RefusalError
+    from seasonline.youth_adapters import season_dual_registration
+    from tests.factories import refused
+
+    with refused("dual_no_registrations", RefusalError):
+        season_dual_registration(repo, int(setup["season"]["id"]),
+                                 as_of="2026-10-02")
+
+
+def test_season_dual_registration_cli_refusal(capsys, demo_db: str) -> None:
+    from tests.factories import cli_fails
+
+    output = cli_fails(capsys, demo_db, 1, "season", "dual-registration",
+                       "--season-id", "1", "--as-of", "2026-10-03")
+    assert "dual_no_registrations" in output

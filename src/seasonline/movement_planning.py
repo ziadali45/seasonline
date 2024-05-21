@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _move_bad
+from seasonline.lazy_exports import lazy_reexport
 
 
 class MovementTeam(NamedTuple):
@@ -209,11 +210,5 @@ _PREVIEW_NAMES = frozenset({
 
 
 def __getattr__(name: str) -> object:
-    """Preview names re-exported lazily: ``movement_preview`` imports
-    this module for the plan types, so an eager re-export here would
-    be circular whichever module a caller imports first."""
-    if name in _PREVIEW_NAMES:
-        from seasonline import movement_preview
-
-        return getattr(movement_preview, name)
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    """Moved names re-exported lazily; see ``lazy_exports``."""
+    return lazy_reexport("seasonline.movement_preview", _PREVIEW_NAMES, name, __name__)
