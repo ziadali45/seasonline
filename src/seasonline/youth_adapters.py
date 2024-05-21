@@ -10,11 +10,17 @@ Nothing here writes.
 
 from __future__ import annotations
 
+from typing import Any
+
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
 from seasonline.sql_shapes import (
     APPROVED_SEASON_REGISTRATIONS,
+    FIXTURE_DIVISION_JOIN,
     REGISTRATION_PLAYER_JOIN,
+    REGISTRATION_PLAYER_NAME_JOIN,
+    REGISTRATION_TEAM_JOIN,
+    TEAM_DIVISION_JOIN,
 )
 from seasonline.timeutil import parse_date
 from seasonline.youth_pathway import PathwayPlayer, pathway_board
@@ -82,3 +88,80 @@ def season_youth_pathway(repo: Repository, season_id: int, *, as_of: str,
                 "next_band_max_age": line.line_next_band_max_age,
                 "days_eligible": line.line_days_eligible,
             } for line in board.board_lines]}
+
+
+DualBoardView = dict[str, object]
+
+
+def season_dual_registration(repo: Repository, season_id: int, *,
+                             as_of: str, combined_cap: int = 30,
+                             senior_share_cap_bp: int = 6000) -> DualBoardView:
+    """Dual youth/senior registrations in a season, judged at the caps.
+
+    A player approved for two teams of the season is dual-registered
+    when one side plays in a youth division (``max_age`` at most 18)
+    and the other does not; two senior sides are a transfer problem,
+    not a pathway, and stay off this board.  Appearances are match
+    events in distinct fixtures per team, batch-counted for the
+    whole season.  Consent reads from the youth registration.
+    """
+    from seasonline.reserve_pathway import DualEntry, dual_registration_board
+
+    dual_season = repo.get("season", season_id)
+    parse_date(as_of, field="as_of")
+    dual_rows = repo.store.query(
+        "SELECT r.player_id, p.full_name, r.team_id, t.name AS team_name,"
+        " d.max_age, r.consent_recorded FROM registrations r"
+        + REGISTRATION_PLAYER_NAME_JOIN + REGISTRATION_TEAM_JOIN
+        + TEAM_DIVISION_JOIN + APPROVED_SEASON_REGISTRATIONS
+        + " ORDER BY r.player_id, r.team_id", (int(dual_season["id"]),))
+    appearance_rows = repo.store.query(
+        "SELECT e.player_id, e.team_id,"
+        " COUNT(DISTINCT e.fixture_id) AS appearances FROM match_events e"
+        " JOIN fixtures f ON f.id = e.fixture_id" + FIXTURE_DIVISION_JOIN
+        + " WHERE d.season_id = ? AND e.status != 'void' AND e.player_id IS NOT NULL"
+        " GROUP BY e.player_id, e.team_id", (int(dual_season["id"]),))
+    appearances = {(int(row["player_id"]), int(row["team_id"])):
+                   int(row["appearances"]) for row in appearance_rows}
+    by_player: dict[int, list[dict[str, Any]]] = {}
+    for row in dual_rows:
+        by_player.setdefault(int(row["player_id"]), []).append(row)
+    dual_entries: list[DualEntry] = []
+    for player_id, player_regs in sorted(by_player.items()):
+        youth_regs = [row for row in player_regs
+                      if row["max_age"] is not None and int(row["max_age"]) <= 18]
+        senior_regs = [row for row in player_regs if row not in youth_regs]
+        if len(youth_regs) != 1 or len(senior_regs) != 1:
+            continue  # not exactly one youth and one senior side
+        youth_reg, senior_reg = youth_regs[0], senior_regs[0]
+        dual_entries.append(DualEntry(
+            dual_player_id=player_id, dual_name=str(youth_reg["full_name"]),
+            dual_youth_team=str(youth_reg["team_name"]),
+            dual_senior_team=str(senior_reg["team_name"]),
+            dual_youth_appearances=appearances.get(
+                (player_id, int(youth_reg["team_id"])), 0),
+            dual_senior_appearances=appearances.get(
+                (player_id, int(senior_reg["team_id"])), 0),
+            dual_consent_recorded=bool(youth_reg["consent_recorded"])))
+    if not dual_entries:
+        raise RefusalError("dual_no_registrations",
+            f"season {season_id} has no dual youth/senior registrations")
+    dual_board = dual_registration_board(
+        dual_entries, combined_cap=combined_cap,
+        senior_share_cap_bp=senior_share_cap_bp)
+    entry_by_id = {entry.dual_player_id: entry for entry in dual_entries}
+    return {"season_id": int(dual_season["id"]), "as_of": as_of,
+            "combined_cap": combined_cap,
+            "senior_share_cap_bp": senior_share_cap_bp,
+            "clear": dual_board.dual_clear, "blocked": dual_board.dual_blocked,
+            "clear_basis_points": dual_board.dual_clear_basis_points,
+            "dual_players": [{
+                "player_id": line.dual_line_player_id,
+                "player": line.dual_line_name,
+                "youth_team": entry_by_id[line.dual_line_player_id].dual_youth_team,
+                "senior_team": entry_by_id[line.dual_line_player_id].dual_senior_team,
+                "combined_appearances": line.dual_line_combined,
+                "senior_basis_points": line.dual_line_senior_basis_points,
+                "status": line.dual_line_status,
+                "blockers": list(line.dual_line_blockers),
+            } for line in dual_board.dual_lines]}
