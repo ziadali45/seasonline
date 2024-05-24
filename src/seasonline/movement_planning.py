@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _move_bad
-from seasonline.lazy_exports import lazy_reexport
+from seasonline.lazy_exports import make_lazy_getattr
 
 
 class MovementTeam(NamedTuple):
@@ -203,12 +203,10 @@ def reprieve_plan(table: Sequence[MovementTeam], *, promotion_places: int,
 
 
 
-_PREVIEW_NAMES = frozenset({
+_PREVIEW_NAMES = (
     "CompositionPreview", "PlayoffTie", "TierBalance",
     "composition_preview", "promotion_playoff_ties", "tier_balance",
-})
+)
 
 
-def __getattr__(name: str) -> object:
-    """Moved names re-exported lazily; see ``lazy_exports``."""
-    return lazy_reexport("seasonline.movement_preview", _PREVIEW_NAMES, name, __name__)
+__getattr__ = make_lazy_getattr("seasonline.movement_preview", _PREVIEW_NAMES, __name__)
