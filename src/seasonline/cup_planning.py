@@ -14,7 +14,7 @@ from datetime import date, timedelta
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _cup_bad
-from seasonline.lazy_exports import lazy_reexport
+from seasonline.lazy_exports import make_lazy_getattr
 from seasonline.money import basis_points_of
 
 
@@ -111,13 +111,11 @@ def congestion_profile(slots: Sequence[CupFixtureSlot], *, window_days: int = 14
                                                  line.congested_team_id)))
 
 
-_REST_NAMES = frozenset({
+_REST_NAMES = (
     "DisplacementLine", "DisplacementPair", "RestSummary", "RestViolation",
     "cup_displacement", "displacement_lines", "rest_summaries",
     "rest_violations",
-})
+)
 
 
-def __getattr__(name: str) -> object:
-    """Moved names re-exported lazily; see ``lazy_exports``."""
-    return lazy_reexport("seasonline.cup_rest", _REST_NAMES, name, __name__)
+__getattr__ = make_lazy_getattr("seasonline.cup_rest", _REST_NAMES, __name__)
