@@ -113,6 +113,11 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
     D("season dual-registration", "Dual youth/senior registrations at caps",
          args=(*SEASON_AS_OF, A("combined_cap", "int", default=30),
                A("senior_share_cap_bp", "int", default=6000))),
+    D("season transfer-window", "Transfer window calendar at a date",
+         args=SEASON_AS_OF),
+    D("player free-agent-check", "Free-agent exception after window close",
+         args=(req("player_id", "int"), req("season_id", "int"),
+               req("as_of", "date"))),
     D("season honours-roll", "Season podium, trophies and pending ceremonies",
          args=SEASON_AS_OF),  # honours roll read
     S("season archive", "Archive a season when guards pass",

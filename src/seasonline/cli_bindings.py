@@ -76,6 +76,7 @@ from seasonline import (
     settlement_plan,
     table_audit,
     table_views,
+    transfer_adapters,
     writeoff_workflow,
     youth_adapters,
 )
@@ -112,6 +113,9 @@ BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("season_youth_pathway", youth_adapters.season_youth_pathway),
     ("season_dual_registration",
      youth_adapters.season_dual_registration),
+    ("season_transfer_window", transfer_adapters.season_transfer_window),
+    ("player_free_agent_check",
+     transfer_adapters.player_free_agent_check),
     ("matchday_board", matchday_reporting.matchday_board),
     ("matchday_scoring", matchday_scoring.matchday_scoring),
     ("fees_collection", fees_reporting.season_collection),
