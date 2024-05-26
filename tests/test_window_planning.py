@@ -78,13 +78,13 @@ def test_window_refusals() -> None:
             [SUMMER._replace(transfer_window_name=" ")], as_of=date(2026, 8, 2))),
         ("window_span", lambda: window_calendar(
             [SUMMER._replace(window_closes_on=date(2026, 6, 1))],
-            as_of=date(2026, 8, 1))),
+            as_of=date(2026, 8, 4))),
         ("window_duplicate", lambda: window_calendar(
             [SUMMER, SUMMER], as_of=date(2026, 8, 3))),
         ("window_overlap", lambda: window_calendar(
             [SUMMER, TransferWindow("Extra", date(2026, 8, 15),
                                     date(2026, 10, 1))],
-            as_of=date(2026, 8, 1))),
+            as_of=date(2026, 8, 5))),
         ("window_extension_days", lambda: deadline_extension(
             SUMMER, submitted_on=date(2026, 8, 1), extension_days=15)),
         ("window_submitted_before_open", lambda: deadline_extension(
@@ -109,3 +109,48 @@ def test_window_property_one_open_at_most() -> None:
         assert len(open_lines) <= 1
         assert (judged.calendar_open_name is None) == (not open_lines)
         assert window_trial >= 0
+
+
+def test_season_transfer_window_board(repo, setup) -> None:
+    from seasonline.transfer_adapters import season_transfer_window
+
+    board = season_transfer_window(repo, int(setup["season"]["id"]),
+                                   as_of="2026-08-15")
+    assert board["open_window"] == "Registration"
+    assert board["next_opening"] == "2027-01-01"
+    assert [row["status"] for row in board["windows"]] == ["open", "upcoming"]
+    closed = season_transfer_window(repo, int(setup["season"]["id"]),
+                                    as_of="2026-11-02")
+    assert closed["open_window"] is None
+
+
+def test_player_free_agent_check_board(repo, setup) -> None:
+    from seasonline.transfer_adapters import player_free_agent_check
+    from tests.factories import ACTOR, AT, make_player
+
+    free_player = make_player(repo, "Free Agent", date_of_birth="2004-03-10")
+    released_payload = {"player_id": free_player["id"],
+                        "team_id": setup["teams"][0]["id"],
+                        "season_id": setup["season"]["id"],
+                        "registered_on": "2026-08-01",
+                        "eligible_until": "2026-09-15"}
+    repo.create("registration", released_payload, actor=ACTOR, at=AT,
+                status="released")
+    board = player_free_agent_check(
+        repo, int(free_player["id"]), season_id=int(setup["season"]["id"]),
+        as_of=date(2026, 11, 1).isoformat())
+    assert board["eligible"] is True
+    assert board["released_on"] == "2026-09-15"
+    assert board["days_since_release"] == 47
+
+
+def test_transfer_window_cli_verbs(capsys, demo_db: str) -> None:
+    from tests.factories import cli_json
+
+    payload = cli_json(capsys, demo_db, "season", "transfer-window",
+                       "--season-id", "1", "--as-of", "2026-08-15")
+    assert payload["windows"]
+    check = cli_json(capsys, demo_db, "player", "free-agent-check",
+                     "--player-id", "1", "--season-id", "1",
+                     "--as-of", "2026-11-03")
+    assert check["player_id"] == 1
