@@ -102,3 +102,32 @@ def test_loan_property_counts() -> None:
         judged = loan_limit_board(entries, club="Alpha")
         assert judged.loan_in_count + judged.loan_out_count == len(entries)
         assert judged.loan_same_division_in <= judged.loan_in_count
+
+
+def test_team_loan_board_over_loan_transfers(repo, setup) -> None:
+    from seasonline.transfer_adapters import team_loan_board
+    from tests.factories import ACTOR, AT, make_player
+
+    alpha, beta = setup["teams"]
+    for name in ("Borrowed One", "Borrowed Two"):
+        loan_player = make_player(repo, name, date_of_birth="2005-05-05")
+        repo.create("transfer", {
+            "player_id": loan_player["id"], "from_team_id": beta["id"],
+            "to_team_id": alpha["id"], "season_id": int(setup["season"]["id"]),
+            "requested_on": "2026-08-20", "reason": "loan"},
+            actor=ACTOR, at=AT, status="completed")
+    board = team_loan_board(repo, int(alpha["id"]),
+                            season_id=int(setup["season"]["id"]),
+                            as_of="2026-09-15", max_same_division_in=1)
+    assert (board["loans_in"], board["same_division_in"]) == (2, 2)
+    assert board["blockers"] == ["same_division_over_cap:2/1"]
+    assert board["verdict"] == "blocked"
+
+
+def test_team_loan_board_cli_verb(capsys, demo_db: str) -> None:
+    from tests.factories import cli_json
+
+    payload = cli_json(capsys, demo_db, "team", "loan-board", "--team-id", "1",
+                       "--season-id", "1", "--as-of", "2026-09-15")
+    assert payload["verdict"] == "within_limits"
+    assert payload["loans"] == []

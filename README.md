@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-38 entities, 23 reports, 20 integrity checks, 393 commands.
+38 entities, 23 reports, 20 integrity checks, 394 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
@@ -78,7 +78,9 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    Transfer windows derive from the season: `season transfer-window`
    shows the registration and winter windows at a date, and
    `player free-agent-check` judges the released-before-close
-   exception once the window has shut.
+   exception once the window has shut. `team loan-board` counts transfers
+   recorded with reason `loan` against the in, out and same-division
+   loan caps.
 3. **Schedule fixtures** — `division round-robin` builds a single or double
    round-robin (circle method, byes for odd team counts) all-or-nothing;
    `--mirror-venues` makes the second leg the venue-swapped replay of the
