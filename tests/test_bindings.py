@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import inspect
 
+from seasonline.cli_handlers import (
+    _ARG_ALIASES as ALIASES,
+)
 from seasonline.cli_handlers import _BOUND_TABLE, _SPECIAL_HANDLERS, BOUND, HANDLERS, bind
 from seasonline.cli_registry import ADMIN_VERBS, DOMAIN_VERBS
 from tests.factories import ACTOR, AT
-
-ALIASES = {"amount_cents": "amount", "base_fee_cents": "base_fee",
-           "cost_cents": "cost", "fee_cents": "fee",
-           "fine_cents": "fine", "unit_cents": "unit"}
 
 
 def test_every_bound_parameter_is_a_declared_flag() -> None:
@@ -68,7 +67,7 @@ def test_bind_alias_defaults_and_falsy_fallback() -> None:
 
 def test_bound_table_keys_are_unique_and_disjoint_from_special() -> None:
     table_keys = [name for name, _func in _BOUND_TABLE]
-    assert len(table_keys) == 173  # bound census
+    assert len(table_keys) == 176  # bound census
     assert len(set(table_keys)) == len(table_keys)
     assert not set(table_keys) & set(_SPECIAL_HANDLERS)
     assert len(_SPECIAL_HANDLERS) == 22

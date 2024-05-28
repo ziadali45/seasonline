@@ -144,3 +144,60 @@ def team_loan_board(repo: Repository, team_id: int, *, season_id: int,
                        "counterpart": entry.loan_counterpart,
                        "same_division": entry.loan_same_division}
                       for entry in entries]}
+
+
+def transfer_sell_on(repo: Repository, transfer_id: int, *,
+                     resale_fee_cents: int, sell_on_bp: int,
+                     basis: str = "profit") -> TransferBoard:
+    """Sell-on due on a resale of a stored transfer's player."""
+    from seasonline.transfer_clauses import sell_on_amount
+
+    sell_transfer = repo.get("transfer", transfer_id)
+    result = sell_on_amount(int(sell_transfer["fee_cents"]), resale_fee_cents,
+                            sell_on_bp, basis=basis)
+    return {"transfer_id": transfer_id, "basis": basis,
+            "original_fee_cents": int(sell_transfer["fee_cents"]),
+            "resale_fee_cents": resale_fee_cents, "sell_on_bp": sell_on_bp,
+            "basis_cents": result.basis_cents, "due_cents": result.due_cents,
+            "net_resale_cents": result.net_resale_cents}
+
+
+def transfer_buy_back(repo: Repository, transfer_id: int, *,
+                      seasons_elapsed: int, depreciation_bp: int,
+                      floor_cents: int = 0,
+                      premium_bp: int = 0) -> TransferBoard:
+    """Buy-back clause price for a stored transfer at a season count."""
+    from seasonline.transfer_clauses import buy_back_price
+
+    buyback_transfer = repo.get("transfer", transfer_id)
+    price = buy_back_price(int(buyback_transfer["fee_cents"]), seasons_elapsed,
+                           depreciation_bp, floor_cents=floor_cents,
+                           premium_bp=premium_bp)
+    return {"transfer_id": transfer_id,
+            "original_fee_cents": int(buyback_transfer["fee_cents"]),
+            "seasons_elapsed": seasons_elapsed,
+            "depreciation_bp": depreciation_bp, "floor_cents": floor_cents,
+            "premium_bp": premium_bp, "buy_back_cents": price}
+
+
+def player_training_compensation(repo: Repository, player_id: int, *,
+                                 as_of: str, youth_years: int,
+                                 senior_years: int, youth_rate_cents: int,
+                                 senior_rate_cents: int,
+                                 cap_cents: int | None = None) -> TransferBoard:
+    """Training compensation for a player, age judged at ``as_of``."""
+    from seasonline.timeutil import age_on
+    from seasonline.transfer_clauses import training_compensation
+
+    training_player = repo.get("player", player_id)
+    born = parse_date(str(training_player["date_of_birth"]),
+                      field="date_of_birth")
+    age = age_on(born, parse_date(as_of, field="as_of"))
+    result = training_compensation(
+        age, youth_years, senior_years, youth_rate_cents=youth_rate_cents,
+        senior_rate_cents=senior_rate_cents, cap_cents=cap_cents)
+    return {"player_id": player_id, "player": training_player["full_name"],
+            "as_of": as_of, "age_years": age, "eligible": result.eligible,
+            "youth_cents": result.youth_cents,
+            "senior_cents": result.senior_cents,
+            "total_cents": result.total_cents}

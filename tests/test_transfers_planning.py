@@ -211,3 +211,40 @@ def test_refusal_codes_are_stable_and_distinct() -> None:
                                                                 incoming_homegrown=True)),
     ("squad_homegrown_minimum", lambda: registration_impact(20, 25, 8, 26,
                                                              incoming_homegrown=True)),])
+
+
+def test_clause_verbs_over_stored_rows(repo, setup) -> None:
+    from seasonline.transfer_adapters import (
+        player_training_compensation,
+        transfer_buy_back,
+        transfer_sell_on,
+    )
+    from tests.factories import ACTOR, AT, make_player
+
+    clause_player = make_player(repo, "Clause Kid", date_of_birth="2008-03-10")
+    clause_transfer = repo.create("transfer", {
+        "player_id": clause_player["id"], "from_team_id": setup["teams"][0]["id"],
+        "to_team_id": setup["teams"][1]["id"],
+        "season_id": int(setup["season"]["id"]), "requested_on": "2026-08-20",
+        "fee_cents": 100000}, actor=ACTOR, at=AT, status="completed")
+    sell_on = transfer_sell_on(repo, int(clause_transfer["id"]),
+                               resale_fee_cents=150000, sell_on_bp=2000)
+    assert (sell_on["basis_cents"], sell_on["due_cents"]) == (50000, 10000)
+    buy_back = transfer_buy_back(repo, int(clause_transfer["id"]),
+                                 seasons_elapsed=2, depreciation_bp=1000)
+    assert buy_back["buy_back_cents"] == 80000
+    training = player_training_compensation(
+        repo, int(clause_player["id"]), as_of="2026-09-01", youth_years=3,
+        senior_years=2, youth_rate_cents=1000, senior_rate_cents=2000)
+    assert training["age_years"] == 18
+    assert training["total_cents"] == 7000
+
+
+def test_clause_cli_verbs(capsys, demo_db: str) -> None:
+    from tests.factories import cli_json
+
+    training = cli_json(capsys, demo_db, "player", "training-compensation",
+                        "--player-id", "1", "--as-of", "2026-09-01",
+                        "--youth-years", "2", "--senior-years", "1",
+                        "--youth-rate", "10.00", "--senior-rate", "20.00")
+    assert training["player_id"] == 1
