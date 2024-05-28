@@ -97,3 +97,50 @@ def player_free_agent_check(repo: Repository, player_id: int, *,
             "eligible": verdict.free_agent_eligible,
             "blockers": list(verdict.free_agent_blockers),
             "days_since_release": verdict.free_agent_days_since_release}
+
+
+def team_loan_board(repo: Repository, team_id: int, *, season_id: int,
+                    as_of: str, max_in: int = 4, max_out: int = 8,
+                    max_same_division_in: int = 2) -> TransferBoard:
+    """Loan caps for a team, from transfers recorded as loans.
+
+    A transfer whose reason is ``loan`` is a loan move; completed
+    and approved loans touching the team count, direction from the
+    team's side, same-division when both teams share a division.
+    """
+    from seasonline.loan_rules import LoanEntry, loan_limit_board
+
+    loan_team = repo.get("team", team_id)
+    loan_reading_day = parse_date(as_of, field="as_of")
+    del loan_reading_day  # reading date validated, board is current-state
+    loan_rows = repo.store.query(
+        "SELECT p.full_name, tr.from_team_id, tr.to_team_id,"
+        " ft.name AS from_name, tt.name AS to_name,"
+        " ft.division_id AS from_division, tt.division_id AS to_division"
+        " FROM transfers tr JOIN players p ON p.id = tr.player_id"
+        " JOIN teams ft ON ft.id = tr.from_team_id"
+        " JOIN teams tt ON tt.id = tr.to_team_id"
+        " WHERE tr.season_id = ? AND tr.reason = 'loan'"
+        " AND tr.status IN ('approved', 'completed')"
+        " AND (tr.from_team_id = ? OR tr.to_team_id = ?)"
+        " ORDER BY tr.id", (int(season_id), team_id, team_id))
+    entries = [LoanEntry(
+        loan_player=str(row["full_name"]),
+        loan_direction="in" if int(row["to_team_id"]) == team_id else "out",
+        loan_counterpart=str(row["from_name"] if int(row["to_team_id"]) == team_id
+                             else row["to_name"]),
+        loan_same_division=row["from_division"] == row["to_division"])
+        for row in loan_rows]
+    board = loan_limit_board(entries, club=str(loan_team["name"]),
+                             max_in=max_in, max_out=max_out,
+                             max_same_division_in=max_same_division_in)
+    return {"team_id": team_id, "team": loan_team["name"],
+            "season_id": int(season_id), "as_of": as_of,
+            "loans_in": board.loan_in_count, "loans_out": board.loan_out_count,
+            "same_division_in": board.loan_same_division_in,
+            "verdict": board.loan_verdict, "blockers": list(board.loan_blockers),
+            "loans": [{"player": entry.loan_player,
+                       "direction": entry.loan_direction,
+                       "counterpart": entry.loan_counterpart,
+                       "same_division": entry.loan_same_division}
+                      for entry in entries]}

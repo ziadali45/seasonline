@@ -118,6 +118,11 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
     D("player free-agent-check", "Free-agent exception after window close",
          args=(req("player_id", "int"), req("season_id", "int"),
                req("as_of", "date"))),
+    D("team loan-board", "Loan caps from transfers recorded as loans",
+         args=(req("team_id", "int"), req("season_id", "int"),
+               req("as_of", "date"), A("max_in", "int", default=4),
+               A("max_out", "int", default=8),
+               A("max_same_division_in", "int", default=2))),
     D("season honours-roll", "Season podium, trophies and pending ceremonies",
          args=SEASON_AS_OF),  # honours roll read
     S("season archive", "Archive a season when guards pass",
