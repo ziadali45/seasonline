@@ -137,6 +137,13 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
                req("youth_years", "int"), req("senior_years", "int"),
                req("youth_rate", "cents"), req("senior_rate", "cents"),
                A("cap", "cents"))),
+    D("season deadline-queue", "Deadline-day deal queue by readiness",
+         args=(req("season_id", "int"), req("deadline_on", "date"))),
+    D("team registration-impact", "Squad and homegrown impact of a signing",
+         args=(req("team_id", "int"), req("season_id", "int"),
+               A("squad_limit", "int", default=25),
+               A("homegrown_minimum", "int", default=8),
+               A("incoming_homegrown", "bool"))),
     D("season honours-roll", "Season podium, trophies and pending ceremonies",
          args=SEASON_AS_OF),  # honours roll read
     S("season archive", "Archive a season when guards pass",
