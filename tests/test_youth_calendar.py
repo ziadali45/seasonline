@@ -69,3 +69,33 @@ def test_blackout_property_partition() -> None:
         judged = blackout_board(fixtures, [EXAMS, HOLIDAY], buffer_days=1)
         assert judged.blackout_blocked + judged.blackout_clear == len(fixtures)
         assert judged.blackout_merged_days == 21
+
+
+def test_season_exam_blackout_board(repo, setup) -> None:
+    from seasonline.youth_adapters import season_exam_blackout
+    from tests.factories import make_division, make_fixture, make_team
+
+    blackout_division = make_division(
+        repo, int(setup["season"]["id"]), name="Under-15", tier=3,
+        min_age=12, max_age=14)
+    youth_teams = [make_team(repo, int(blackout_division["id"]), name)
+                   for name in ("Alpha U14", "Beta U14")]
+    make_fixture(repo, setup, division_id=int(blackout_division["id"]),
+                 home_team_id=int(youth_teams[0]["id"]),
+                 away_team_id=int(youth_teams[1]["id"]),
+                 scheduled_on="2027-05-15")
+    board = season_exam_blackout(
+        repo, int(setup["season"]["id"]), as_of="2027-05-01",
+        exam_starts_on="2027-05-10", exam_ends_on="2027-05-21")
+    assert (board["blocked"], board["clear"]) == (1, 0)
+    assert board["fixtures"][0]["windows"] == ["Exams"]
+
+
+def test_season_exam_blackout_cli_refusal(capsys, demo_db: str) -> None:
+    from tests.factories import cli_fails
+
+    output = cli_fails(capsys, demo_db, 1, "season", "exam-blackout",
+                       "--season-id", "1", "--as-of", "2026-09-02",
+                       "--exam-starts-on", "2027-05-10",
+                       "--exam-ends-on", "2027-05-21")
+    assert "blackout_no_youth_fixtures" in output

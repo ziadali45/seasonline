@@ -144,6 +144,10 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
                A("squad_limit", "int", default=25),
                A("homegrown_minimum", "int", default=8),
                A("incoming_homegrown", "bool"))),
+    D("season exam-blackout", "Youth fixtures in an exam blackout window",
+         args=(*SEASON_AS_OF, req("exam_starts_on", "date"),
+               req("exam_ends_on", "date"),
+               A("buffer_days", "int", default=0))),
     D("season honours-roll", "Season podium, trophies and pending ceremonies",
          args=SEASON_AS_OF),  # honours roll read
     S("season archive", "Archive a season when guards pass",

@@ -17,6 +17,8 @@ from seasonline.repository import Repository
 from seasonline.sql_shapes import (
     APPROVED_SEASON_REGISTRATIONS,
     FIXTURE_DIVISION_JOIN,
+    FIXTURE_TEAMS_JOIN,
+    FIXTURES_WITH_DIVISION,
     REGISTRATION_PLAYER_JOIN,
     REGISTRATION_PLAYER_NAME_JOIN,
     REGISTRATION_TEAM_JOIN,
@@ -165,3 +167,59 @@ def season_dual_registration(repo: Repository, season_id: int, *,
                 "status": line.dual_line_status,
                 "blockers": list(line.dual_line_blockers),
             } for line in dual_board.dual_lines]}
+
+
+def season_exam_blackout(repo: Repository, season_id: int, *, as_of: str,
+                         exam_starts_on: str, exam_ends_on: str,
+                         buffer_days: int = 0) -> YouthPathwayBoard:
+    """Youth fixtures landing in an exam blackout window.
+
+    Youth divisions are those with ``max_age`` at most 18; fixtures
+    from ``as_of`` onward in those divisions are judged against
+    the declared exam window plus its buffer.
+    """
+    from seasonline.youth_calendar import (
+        BlackoutWindow,
+        YouthFixture,
+        blackout_board,
+    )
+
+    blackout_season = repo.get("season", season_id)
+    blackout_rows = repo.store.query(
+        "SELECT f.id, d.name AS division, f.scheduled_on,"
+        " h.name AS home_name, a.name AS away_name" + FIXTURES_WITH_DIVISION
+        + FIXTURE_TEAMS_JOIN
+        + " WHERE d.season_id = ? AND d.max_age IS NOT NULL AND d.max_age <= 18"
+        " AND f.scheduled_on >= ? AND f.status IN"
+        " ('scheduled', 'confirmed', 'postponed') ORDER BY f.scheduled_on, f.id",
+        (int(blackout_season["id"]), parse_date(as_of, field="as_of").isoformat()))
+    if not blackout_rows:
+        raise RefusalError("blackout_no_youth_fixtures",
+            f"season {season_id} has no youth fixtures from {as_of}")
+    board = blackout_board(
+        [YouthFixture(youth_fixture_id=int(row["id"]),
+                      youth_division=str(row["division"]),
+                      youth_on=parse_date(str(row["scheduled_on"])),
+                      youth_home=str(row["home_name"]),
+                      youth_away=str(row["away_name"]))
+         for row in blackout_rows],
+        [BlackoutWindow(window_name="Exams",
+                        window_starts_on=parse_date(exam_starts_on,
+                                                    field="exam_starts_on"),
+                        window_ends_on=parse_date(exam_ends_on,
+                                                  field="exam_ends_on"))],
+        buffer_days=buffer_days)
+    names = {int(row["id"]): (str(row["home_name"]), str(row["away_name"]))
+             for row in blackout_rows}
+    return {"season_id": int(blackout_season["id"]), "as_of": as_of,
+            "exam_starts_on": exam_starts_on, "exam_ends_on": exam_ends_on,
+            "buffer_days": buffer_days, "blocked": board.blackout_blocked,
+            "clear": board.blackout_clear,
+            "clear_basis_points": board.blackout_clear_basis_points,
+            "fixtures": [{"fixture_id": line.blackout_fixture_id,
+                          "scheduled_on": line.blackout_on.isoformat(),
+                          "home": names[line.blackout_fixture_id][0],
+                          "away": names[line.blackout_fixture_id][1],
+                          "status": line.blackout_status,
+                          "windows": list(line.blackout_windows)}
+                         for line in board.blackout_lines]}
