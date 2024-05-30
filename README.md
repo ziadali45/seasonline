@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-38 entities, 23 reports, 20 integrity checks, 397 commands.
+38 entities, 23 reports, 20 integrity checks, 399 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
@@ -83,7 +83,10 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    loan caps. Clause pricing reads stored rows: `transfer
    sell-on` and `transfer buy-back` price a stored transfer's fee,
    and `player training-compensation` prices youth and senior
-   training years at the player's age on the reading date.
+   training years at the player's age on the reading date. `season deadline-queue`
+   orders deadline-day deals by medical, clearance and paperwork
+   gates, and `team registration-impact` shows squad slots and the
+   homegrown quota before and after a signing.
 3. **Schedule fixtures** — `division round-robin` builds a single or double
    round-robin (circle method, byes for odd team counts) all-or-nothing;
    `--mirror-venues` makes the second leg the venue-swapped replay of the

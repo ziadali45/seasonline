@@ -149,7 +149,7 @@ def test_registration_impact_breaches_are_reported_not_refused():
 LOAN = {"max_duration_days": 400, "weekly_wage_cents": 1000, "parent_share_bp": 5000}
 RATES = {"youth_rate_cents": 1000, "senior_rate_cents": 2000}
 
-def test_refusal_codes_are_stable_and_distinct() -> None:
+def test_transfer_refusal_codes_are_stable_and_distinct() -> None:
     assert_refusals([("transfer_fee", lambda: transfer_package(0, 3, D(2026, 8, 1))),
     ("transfer_instalments", lambda: transfer_package(1000, 21, D(2026, 8, 1))),
     ("transfer_interval", lambda: transfer_package(1000, 3, D(2026, 8, 1), interval_months=0)),
@@ -205,12 +205,12 @@ def test_refusal_codes_are_stable_and_distinct() -> None:
     ("queue_after_deadline", lambda: deadline_day_queue([("late", -1, True, True, True)])),
     ("squad_limit", lambda: registration_impact(0, 0, 0, 0, incoming_homegrown=True)),
     ("squad_size", lambda: registration_impact(-1, 25, 0, 8, incoming_homegrown=True)),
-    ("squad_homegrown_negative", lambda: registration_impact(20, 25, -1, 8,
-                                                              incoming_homegrown=True)),
-    ("squad_homegrown_above_size", lambda: registration_impact(20, 25, 21, 8,
-                                                                incoming_homegrown=True)),
-    ("squad_homegrown_minimum", lambda: registration_impact(20, 25, 8, 26,
-                                                             incoming_homegrown=True)),])
+    ("squad_homegrown_negative", lambda: registration_impact(
+        20, 25, -1, 8, incoming_homegrown=True)),
+    ("squad_homegrown_above_size", lambda: registration_impact(
+        20, 25, 21, 8, incoming_homegrown=True)),
+    ("squad_homegrown_minimum", lambda: registration_impact(
+        20, 25, 8, 26, incoming_homegrown=True)),])
 
 
 def test_clause_verbs_over_stored_rows(repo, setup) -> None:
@@ -248,3 +248,32 @@ def test_clause_cli_verbs(capsys, demo_db: str) -> None:
                         "--youth-years", "2", "--senior-years", "1",
                         "--youth-rate", "10.00", "--senior-rate", "20.00")
     assert training["player_id"] == 1
+
+
+def test_deadline_queue_and_registration_impact(repo, setup) -> None:
+    from seasonline.transfer_adapters import (
+        season_deadline_queue,
+        team_registration_impact,
+    )
+    from tests.factories import ACTOR, AT, make_player, register_for
+
+    queue_player = make_player(repo, "Queue Kid", date_of_birth="2008-03-10")
+    register_for(repo, queue_player, setup["teams"][0])
+    queue_payload = {"player_id": queue_player["id"],
+                     "from_team_id": setup["teams"][0]["id"],
+                     "to_team_id": int(setup["teams"][1]["id"]),
+                     "season_id": setup["season"]["id"],
+                     "requested_on": "2026-09-01", "effective_on": "2026-09-02"}
+    repo.create("transfer", queue_payload, actor=ACTOR, at=AT,
+                status="requested")
+    queue = season_deadline_queue(repo, int(setup["season"]["id"]),
+                                  deadline_on="2026-09-01")
+    assert queue["deals"][0]["missing_gates"] == ["medical"]
+    assert (queue["ready"], queue["blocked"]) == (0, 1)
+    impact = team_registration_impact(
+        repo, int(setup["teams"][0]["id"]),
+        season_id=int(setup["season"]["id"]), squad_limit=25,
+        homegrown_minimum=1, incoming_homegrown=bool(1))
+    assert (impact["size_before"], impact["size_after"]) == (1, 2)
+    assert (impact["homegrown_before"], impact["homegrown_after"]) == (1, 2)
+    assert impact["compliant_after"] is True
