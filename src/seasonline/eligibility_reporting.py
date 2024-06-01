@@ -161,8 +161,6 @@ def season_expiry_horizon(repo: Repository, season_id: int, *, as_of: str,
     return horizon_board  # expiry horizon reading
 
 
-_MOVED_NAMES = ("AGE_BANDS", "AgeBandLine", "DivisionCensus",
-                "assess_division_census", "division_census")
-
-__getattr__ = make_lazy_getattr("seasonline.eligibility_census", _MOVED_NAMES,
-                               __name__)
+__getattr__ = make_lazy_getattr("seasonline.eligibility_census",
+    ("AGE_BANDS", "AgeBandLine", "DivisionCensus", "assess_division_census",
+     "division_census"), __name__)
