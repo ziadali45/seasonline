@@ -10,13 +10,12 @@ squad depth, batch-counted in one grouped query; nothing writes.
 
 from __future__ import annotations
 
+from seasonline.cup_draw import pot_group_draw, preliminary_draw
 from seasonline.cup_entry import (
     CupEntrant,
     EntryField,
     bye_allocation,
     cup_entry_field,
-    pot_group_draw,
-    preliminary_draw,
     seeding_pots,
 )
 from seasonline.errors import RefusalError
