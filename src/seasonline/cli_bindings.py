@@ -15,6 +15,7 @@ from typing import Any
 
 from seasonline import (
     analytics_operations,
+    appeal_followthrough,
     audit_views,
     bundle_views,
     clearance_followthrough,
@@ -266,7 +267,7 @@ BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("registration_audit", eligibility_audit.division_registration_audit),
     ("player_suspension_scope", discipline_views.player_suspension_scope),
     ("suspension_serving", discipline_followthrough.suspension_serving),
-    ("appeal_withdraw", discipline_followthrough.withdraw_appeal),
+    ("appeal_withdraw", appeal_followthrough.withdraw_appeal),
     ("venue_sharing_plan", scheduling_followthrough.venue_sharing_plan),
     ("official_travel_rest", officials_travel.official_travel_rest),
     ("fixture_cascade_rebook", scheduling_cascade.cascade_rebook),
