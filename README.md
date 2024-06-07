@@ -224,6 +224,17 @@ as a versioned JSON bundle with per-row savepoints and honest partial
 reporting; `backup`, `audit verify` and `restore` are audit-chain gated.
 Database, backup and export files are written `0600`.
 
+## Youth pathways and transfer windows
+
+Youth and reserve pathways are computed boards over stored rows, never
+stored state: age bands judged at a birthday cutoff with mid-season
+ageing-out dates, dual youth/senior registrations against appearance
+caps, and youth fixtures named inside exam blackout windows. Transfer
+depth reads the same way -- window calendar, free-agent exception,
+loan caps, sell-on and buy-back clause pricing, training
+compensation, the deadline-day queue and registration impact -- each
+refusing out-of-rule input with a stable code instead of clamping it.
+
 ## Playoff honours and fees closeout
 
 A decided bracket becomes stored honours through the ceremony, not by

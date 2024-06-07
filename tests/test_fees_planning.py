@@ -105,7 +105,7 @@ def test_team_forecast_discount_floors_per_player() -> None:
         8000, 4000)
 
 
-def test_planning_refusal_codes() -> None:
+def test_fees_planning_refusal_codes() -> None:
     assert_refusals([("plan_total", lambda: instalment_plan(0, 3, date(2026, 1, 1))),
         ("plan_count", lambda: instalment_plan(1000, 0, date(2026, 1, 1))),
         ("plan_cadence", lambda: instalment_plan(1000, 3, date(2026, 1, 1), cadence="daily")),

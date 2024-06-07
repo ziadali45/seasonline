@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from seasonline.errors import require_input
+from seasonline.timeutil import age_on as _completed_years
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,7 +91,7 @@ class SuspensionStatus:
 def age_on(born: date, on: date) -> int:
     """Whole years old on ``on``; a 29 Feb birthday falls on 1 Mar off-leap."""
     require_input(born <= on, "born_after_reference", f"born {born} after {on}")
-    return on.year - born.year - int((on.month, on.day) < (born.month, born.day))
+    return _completed_years(born, on)
 
 
 def age_band_codes(age: int, division: Mapping[str, object]) -> tuple[str, ...]:
