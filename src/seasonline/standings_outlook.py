@@ -74,7 +74,7 @@ class MiniLine:
     points: int  # mini-league points under the scoring rules
 
     @property  # mini-league goal difference
-    def difference(self) -> int:
+    def mini_difference(self) -> int:
         """Mini-league score difference, the second ordering key."""
         return self.scored - self.conceded
 
@@ -185,7 +185,7 @@ def head_to_head_order(rows: Sequence[ProjectionRow],
             away[6] += scoring.loss if outcome > 0 else scoring.win if outcome < 0 else scoring.draw
     lines = [MiniLine(t, c[0], c[1], c[2], c[3], c[4], c[5], c[6]) for t, c in tally.items()]
     return tuple(sorted(lines, key=lambda line: (
-        -line.points, -line.difference, -line.scored, -group[line.team_id].difference,
+        -line.points, -line.mini_difference, -line.scored, -group[line.team_id].difference,
         -group[line.team_id].scored, group[line.team_id].disciplinary,
         group[line.team_id].name, line.team_id)))
 
