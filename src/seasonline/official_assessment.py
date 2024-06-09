@@ -13,6 +13,7 @@ from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _assess_bad
 from seasonline.money import basis_points_of
+from seasonline.timeutil import add_months, parse_date
 
 MAX_MARK_MILLI = 10_000
 
@@ -133,3 +134,73 @@ def aggregate_marks(marks: Sequence[ObserverMark],
         aggregate_high_milli=kept_scores[-1],
         aggregate_consistency_bp=basis_points_of(consistent, len(kept_scores)),
         aggregate_band=_mark_band(mean_milli))
+
+
+class GradeVerdict(NamedTuple):
+    """Promotion, retention or relegation judgement for one grade."""
+
+    grade_current: int
+    grade_recommended: int
+    grade_outcome: str
+    grade_blockers: tuple[str, ...]
+    grade_fitness_valid_until: str
+    grade_fitness_days_left: int
+
+
+def _grade_thresholds(current_grade: int) -> tuple[int, int, int]:
+    """(min observed matches, promotion mean, relegation mean) by grade.
+
+    Higher grades demand more observed matches and a higher mean;
+    the relegation floor sits 700 milli below the promotion mean so
+    one ordinary season neither promotes nor relegates by itself.
+    """
+    promotion_mean = min(9200, 7800 + 200 * current_grade)
+    return 4 + current_grade, promotion_mean, promotion_mean - 700
+
+
+def grade_verdict(current_grade: int, aggregate: MarkAggregate, *,
+                  fitness_passed_on: str, as_of: str,
+                  fitness_valid_months: int = 12) -> GradeVerdict:
+    """Judge a grade against observed marks and fitness validity.
+
+    Promotion needs the grade's minimum observed matches, the
+    promotion mean and a fitness test still valid at ``as_of``
+    (valid through the same day ``fitness_valid_months`` later).
+    Relegation needs the same evidence base with a mean under the
+    relegation floor; too few matches is ``insufficient_evidence``
+    and changes nothing, however good or bad the marks look.  The
+    top grade cannot promote and the bottom cannot relegate.
+    """
+    _assess_bad(not 1 <= current_grade <= 10, "assessment_grade_range",
+                "official grade must lie in 1..10")
+    _assess_bad(not 1 <= fitness_valid_months <= 36,
+                "assessment_fitness_validity",
+                "fitness validity must lie in 1..36 months")
+    fitness_day = parse_date(fitness_passed_on, field="fitness_passed_on")
+    judged_day = parse_date(as_of, field="as_of")
+    _assess_bad(fitness_day > judged_day, "assessment_fitness_future",
+                "fitness test cannot be passed after the reading date")
+    valid_until = add_months(fitness_day, fitness_valid_months)
+    fitness_days_left = (valid_until - judged_day).days
+    min_matches, promotion_mean, relegation_mean = _grade_thresholds(current_grade)
+    grade_blockers = tuple(
+        blocker for blocker in (
+            f"observed_matches:{aggregate.aggregate_matches}/{min_matches}"
+            if aggregate.aggregate_matches < min_matches else "",
+            f"mean_mark:{aggregate.aggregate_mean_milli}/{promotion_mean}"
+            if aggregate.aggregate_mean_milli < promotion_mean else "",
+            f"fitness_expired:{-fitness_days_left}d"
+            if fitness_days_left < 0 else "") if blocker)
+    outcome, recommended = (
+        ("insufficient_evidence", current_grade)
+        if aggregate.aggregate_matches < min_matches
+        else ("relegate", current_grade - 1)
+        if aggregate.aggregate_mean_milli < relegation_mean and current_grade > 1
+        else ("promote", current_grade + 1)
+        if not grade_blockers and current_grade < 10
+        else ("retain", current_grade))
+    return GradeVerdict(
+        grade_current=current_grade, grade_recommended=recommended,
+        grade_outcome=outcome, grade_blockers=grade_blockers,
+        grade_fitness_valid_until=valid_until.isoformat(),
+        grade_fitness_days_left=fitness_days_left)
