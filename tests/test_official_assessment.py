@@ -105,3 +105,60 @@ def test_aggregate_property_order_independent_and_bounded() -> None:
         assert property_judged.aggregate_kept + len(property_judged.aggregate_trimmed_match_ids) \
             == property_judged.aggregate_matches == len(marks)
         assert assessment_trial >= 0
+
+
+def _aggregate(matches: int, mean: int):
+    from seasonline.official_assessment import MarkAggregate
+
+    return MarkAggregate(matches, matches, (), mean, mean, mean, mean,
+                         10000, "sound")
+
+
+def _verdict(grade: int, matches: int, mean: int, *,
+             fitness_passed_on: str = "2026-08-31",
+             as_of: str = "2027-05-01", fitness_valid_months: int = 12):
+    from seasonline.official_assessment import grade_verdict
+
+    return grade_verdict(grade, _aggregate(matches, mean),
+                         fitness_passed_on=fitness_passed_on, as_of=as_of,
+                         fitness_valid_months=fitness_valid_months)
+
+
+def test_grade_promotion_relegation_and_evidence_floor() -> None:
+    # Grade 5: min 9 matches, promotion mean 8800, relegation below 8100.
+    promoted = _verdict(5, 9, 8800)
+    assert (promoted.grade_outcome, promoted.grade_recommended) == ("promote", 6)
+    assert promoted.grade_blockers == ()
+    assert promoted.grade_fitness_valid_until == "2027-08-31"
+    relegated = _verdict(5, 12, 8099)
+    assert (relegated.grade_outcome, relegated.grade_recommended) == ("relegate", 4)
+    thin = _verdict(5, 8, 9900)
+    assert thin.grade_outcome == "insufficient_evidence"
+    assert thin.grade_blockers == ("observed_matches:8/9",)
+    retained = _verdict(5, 9, 8500)
+    assert retained.grade_outcome == "retain"
+    assert retained.grade_blockers == ("mean_mark:8500/8800",)
+
+
+def test_grade_fitness_expiry_blocks_promotion_not_retention() -> None:
+    expired = _verdict(5, 9, 9000, fitness_passed_on="2025-01-31",
+                       as_of="2026-02-01")
+    assert expired.grade_outcome == "retain"
+    assert expired.grade_fitness_valid_until == "2026-01-31"
+    assert expired.grade_fitness_days_left == -1
+    assert expired.grade_blockers == ("fitness_expired:1d",)
+    top = _verdict(10, 20, 9900)
+    assert (top.grade_outcome, top.grade_recommended) == ("retain", 10)
+    bottom = _verdict(1, 9, 5000)
+    assert (bottom.grade_outcome, bottom.grade_recommended) == ("retain", 1)
+
+
+def test_grade_refusals() -> None:
+    grade_cases = (
+        ("assessment_grade_range", lambda: _verdict(0, 9, 9000)),
+        ("assessment_fitness_validity",
+         lambda: _verdict(5, 9, 9000, fitness_valid_months=37)),
+        ("assessment_fitness_future",
+         lambda: _verdict(5, 9, 9000, fitness_passed_on="2027-06-01")),
+    )
+    assert_refusals(grade_cases, InputError)

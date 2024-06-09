@@ -115,6 +115,21 @@ def turns_on(born: date, years: int) -> date:
     return date(born.year + years, born.month, born.day)
 
 
+def add_months(anchor_day: date, months: int) -> date:
+    """Add months keeping the anchor day, clamped only inside short months.
+
+    Anchoring (31 Jan -> 28 Feb -> 31 Mar) stops a month-end schedule
+    from drifting earlier every month, which chained addition would
+    cause.  Instalment plans and fitness-test validity share this one
+    month arithmetic rather than spelling it twice.
+    """
+    month_index = anchor_day.year * 12 + (anchor_day.month - 1) + months
+    shifted_year, shifted_month = divmod(month_index, 12)
+    shifted_day = min(anchor_day.day,
+                      calendar.monthrange(shifted_year, shifted_month + 1)[1])
+    return date(shifted_year, shifted_month + 1, shifted_day)
+
+
 def overlaps(start_a: int, end_a: int, start_b: int, end_b: int) -> bool:
     """Half-open interval overlap in minutes; touching endpoints do not clash."""
     return start_a < end_b and start_b < end_a
