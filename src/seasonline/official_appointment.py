@@ -14,6 +14,7 @@ from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _appoint_bad
 from seasonline.fixture_constraints import required_official_level
+from seasonline.money import basis_points_of
 from seasonline.timeutil import parse_date
 
 CONFLICT_RELATIONS = ("member", "family", "former-player", "employee", "sponsor")
@@ -105,7 +106,7 @@ def appointment_gate(grade: int, *, division_tier: int,
     harder matches may go short.  Cooling-off runs from the day the
     interest ended; the day it completes is clear.
     """
-    _checked_grade(grade)
+    grade = _checked_grade(grade)
     _appoint_bad(not home_club.strip() or not away_club.strip(),
                  "appointment_club_blank", "match clubs must be named")
     _appoint_bad(home_club == away_club, "appointment_clubs_same",
@@ -124,3 +125,117 @@ def appointment_gate(grade: int, *, division_tier: int,
         gate_required_level=required_level, gate_headroom=headroom,
         gate_eligible=not gate_blockers, gate_blockers=gate_blockers,
         gate_development=headroom >= 3 and division_tier >= 4)
+
+
+class OfferRecord(NamedTuple):
+    """One appointment offer and how the official answered it."""
+
+    offer_official_id: int
+    offer_match_on: str
+    offer_status: str
+    offer_responded_on: str | None = None
+
+
+class DeclinePattern(NamedTuple):
+    """Availability behaviour of one official over judged offers."""
+
+    pattern_official_id: int
+    pattern_offers: int
+    pattern_declines: int
+    pattern_decline_bp: int
+    pattern_late_declines: int
+    pattern_no_shows: int
+    pattern_completed: int
+    pattern_flags: tuple[str, ...]
+
+
+OFFER_STATUSES = ("offered", "confirmed", "declined", "completed", "no-show")
+
+
+def decline_patterns(offers: Sequence[OfferRecord], *,
+                     late_decline_days: int = 2,
+                     chronic_decline_bp: int = 4000,
+                     chronic_min_offers: int = 5) -> tuple[DeclinePattern, ...]:
+    """Per-official decline behaviour, worst decline rate first.
+
+    A decline answered within ``late_decline_days`` of the match is
+    late: the panel loses its replacement window.  ``chronic_decliner``
+    needs both the rate and a minimum offer base, so one decline from
+    two offers flags nobody; two no-shows flag ``unreliable`` at any
+    base.  Pending offers count in the base but in no outcome.
+    """
+    _appoint_bad(not offers, "appointment_offers_empty",
+                "at least one appointment offer is required")
+    _appoint_bad(not 0 <= late_decline_days <= 30,
+                 "appointment_late_decline_days",
+                 "late-decline window must lie in 0..30 days")
+    _appoint_bad(not 1 <= chronic_decline_bp <= 10_000,
+                 "appointment_chronic_bp",
+                 "chronic decline rate must lie in 1..10000bp")
+    _appoint_bad(not 1 <= chronic_min_offers <= 100,
+                 "appointment_chronic_offers",
+                 "chronic minimum offers must lie in 1..100")
+    by_official: dict[int, list[OfferRecord]] = {}
+    for offer in offers:
+        _appoint_bad(offer.offer_official_id < 1, "appointment_offer_official",
+                     "offer official id must be positive")
+        _appoint_bad(offer.offer_status not in OFFER_STATUSES,
+                     "appointment_offer_status",
+                     f"offer status must be one of {OFFER_STATUSES}")
+        parse_date(offer.offer_match_on, field="offer_match_on")
+        if offer.offer_responded_on is not None:
+            responded_day = parse_date(offer.offer_responded_on,
+                                       field="offer_responded_on")
+            match_day = parse_date(offer.offer_match_on, field="offer_match_on")
+            _appoint_bad(responded_day > match_day,
+                         "appointment_response_after_match",
+                         "an offer cannot be answered after the match")
+        by_official.setdefault(offer.offer_official_id, []).append(offer)
+    patterns: list[DeclinePattern] = []
+    for pattern_id, judged_offers in by_official.items():
+        declines = [offer for offer in judged_offers
+                    if offer.offer_status == "declined"]
+        late_declines = sum(
+            1 for offer in declines if offer.offer_responded_on is not None
+            and (parse_date(offer.offer_match_on, field="offer_match_on")
+                 - parse_date(offer.offer_responded_on,
+                              field="offer_responded_on")).days
+            <= late_decline_days)
+        no_shows = sum(1 for offer in judged_offers
+                       if offer.offer_status == "no-show")
+        decline_bp = basis_points_of(len(declines), len(judged_offers))
+        pattern_flags = tuple(flag for flag in (
+            "chronic_decliner" if decline_bp >= chronic_decline_bp
+            and len(judged_offers) >= chronic_min_offers else "",
+            "late_declines" if late_declines >= 2 else "",
+            "unreliable" if no_shows >= 2 else "") if flag)
+        patterns.append(DeclinePattern(
+            pattern_official_id=pattern_id, pattern_offers=len(judged_offers),
+            pattern_declines=len(declines), pattern_decline_bp=decline_bp,
+            pattern_late_declines=late_declines, pattern_no_shows=no_shows,
+            pattern_completed=sum(1 for offer in judged_offers
+                                  if offer.offer_status == "completed"),
+            pattern_flags=pattern_flags))
+    return tuple(sorted(patterns, key=lambda pattern: (
+        -pattern.pattern_decline_bp, -pattern.pattern_no_shows,
+        pattern.pattern_official_id)))
+
+
+def unavailable_on(unavailable: Sequence[tuple[str, str]], *,
+                   match_on: str) -> tuple[str, str] | None:
+    """Declared unavailability range covering ``match_on``, if any.
+
+    Ranges are inclusive at both ends; overlapping declarations are
+    legal (a holiday inside a work trip) and the earliest-starting
+    covering range is named so the answer is order-independent.
+    """
+    judged_match_day = parse_date(match_on, field="match_on")
+    covering: list[tuple[str, str]] = []
+    for range_start, range_end in unavailable:
+        start_day = parse_date(range_start, field="unavailable_from")
+        end_day = parse_date(range_end, field="unavailable_until")
+        _appoint_bad(start_day > end_day, "appointment_unavailable_span",
+                     "unavailability starts after it ends")
+        if start_day <= judged_match_day <= end_day:
+            covering.append((range_start, range_end))
+    return min(covering) if covering else None
