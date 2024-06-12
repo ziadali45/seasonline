@@ -1,0 +1,87 @@
+"""Appointment gate: grade floors, eligible tiers, conflict cooling-off."""
+
+import random
+
+from seasonline.errors import InputError
+from seasonline.official_appointment import (
+    ConflictDeclaration,
+    appointment_gate,
+    eligible_tiers,
+)
+from tests.factories import assert_refusals
+
+
+def _gate(grade: int, tier: int = 1, role: str = "referee", *,
+          home_club: str = "Alpha", away_club: str = "Beta",
+          declarations: tuple[ConflictDeclaration, ...] = (),
+          cooling_off_days: int = 365):
+    return appointment_gate(
+        grade, division_tier=tier, assignment_role=role,
+        home_club=home_club, away_club=away_club, match_on="2027-03-01",
+        declarations=declarations, cooling_off_days=cooling_off_days)
+
+
+def test_grade_floor_and_headroom_by_tier_and_role() -> None:
+    top = _gate(5, tier=1)
+    assert (top.gate_required_level, top.gate_headroom) == (5, 0)
+    assert top.gate_eligible is True
+    short = _gate(4, tier=1)
+    assert short.gate_eligible is False
+    assert short.gate_blockers == ("grade_below_floor:4<5",)
+    assistant = _gate(4, tier=1, role="assistant-1")
+    assert assistant.gate_required_level == 4
+    assert assistant.gate_eligible is True
+    senior = _gate(9, tier=6)
+    assert senior.gate_development is True
+    assert _gate(9, tier=2).gate_development is False
+
+
+def test_eligible_tiers_are_a_suffix() -> None:
+    assert eligible_tiers(5, "referee") == tuple(range(1, 11))
+    assert eligible_tiers(3, "referee") == tuple(range(3, 11))
+    assert eligible_tiers(1, "referee", max_tier=6) == (5, 6)
+    assert eligible_tiers(4, "assistant-1", max_tier=4) == (1, 2, 3, 4)
+
+
+def test_conflict_current_and_cooling_off() -> None:
+    current = _gate(6, declarations=(ConflictDeclaration("Beta", "family"),))
+    assert current.gate_blockers == ("conflict_current:Beta:family",)
+    cooling = _gate(6, declarations=(
+        ConflictDeclaration("Alpha", "former-player", "2026-03-02"),))
+    assert cooling.gate_blockers == ("conflict_cooling_off:Alpha:1d_left",)
+    cooled = _gate(6, declarations=(
+        ConflictDeclaration("Alpha", "former-player", "2026-03-01"),))
+    assert cooled.gate_eligible is True
+    unrelated = _gate(6, declarations=(ConflictDeclaration("Gamma", "member"),))
+    assert unrelated.gate_eligible is True
+    waived_by_policy = _gate(6, cooling_off_days=0, declarations=(
+        ConflictDeclaration("Alpha", "employee", "2027-02-01"),))
+    assert waived_by_policy.gate_eligible is True
+
+
+def test_appointment_refusals() -> None:
+    appointment_cases = (
+        ("appointment_grade_range", lambda: _gate(11)),
+        ("appointment_max_tier", lambda: eligible_tiers(5, "referee", max_tier=21)),
+        ("appointment_club_blank", lambda: _gate(6, home_club=" ")),
+        ("appointment_clubs_same", lambda: _gate(6, away_club="Alpha")),
+        ("appointment_cooling_off", lambda: _gate(6, cooling_off_days=3651)),
+        ("appointment_conflict_club",
+         lambda: _gate(6, declarations=(ConflictDeclaration(" ", "member"),))),
+        ("appointment_conflict_relation",
+         lambda: _gate(6, declarations=(ConflictDeclaration("Alpha", "fan"),))),
+        ("appointment_conflict_future", lambda: _gate(6, declarations=(
+            ConflictDeclaration("Alpha", "member", "2027-04-01"),))),
+    )
+    assert_refusals(appointment_cases, InputError)
+
+
+def test_appointment_property_grade_monotonicity() -> None:
+    rng = random.Random(260502)
+    for appointment_trial in range(60):
+        tier = rng.randint(1, 10)
+        role = rng.choice(("referee", "assistant-1", "fourth-official"))
+        verdicts = [_gate(grade, tier=tier, role=role).gate_eligible
+                    for grade in range(1, 11)]
+        assert verdicts == sorted(verdicts)
+        assert appointment_trial >= 0
