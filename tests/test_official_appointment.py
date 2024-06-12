@@ -85,3 +85,64 @@ def test_appointment_property_grade_monotonicity() -> None:
                     for grade in range(1, 11)]
         assert verdicts == sorted(verdicts)
         assert appointment_trial >= 0
+
+
+def _offer(official: int, status: str, match_on: str = "2027-03-06",
+           responded_on: str | None = None):
+    from seasonline.official_appointment import OfferRecord
+
+    return OfferRecord(official, match_on, status, responded_on)
+
+
+def test_decline_patterns_flags_and_order() -> None:
+    from seasonline.official_appointment import decline_patterns
+
+    offers = [_offer(1, "declined", responded_on="2027-03-05"),
+              _offer(1, "declined", responded_on="2027-03-04"),
+              _offer(1, "declined", responded_on="2027-02-01"),
+              _offer(1, "completed"), _offer(1, "completed"),
+              _offer(2, "no-show"), _offer(2, "no-show"),
+              _offer(2, "completed"),
+              _offer(3, "declined"), _offer(3, "offered")]
+    patterns = decline_patterns(offers)
+    assert [pattern.pattern_official_id for pattern in patterns] == [1, 3, 2]
+    chronic = patterns[0]
+    assert (chronic.pattern_offers, chronic.pattern_declines) == (5, 3)
+    assert chronic.pattern_decline_bp == 6000
+    assert chronic.pattern_late_declines == 2
+    assert chronic.pattern_flags == ("chronic_decliner", "late_declines")
+    assert patterns[1].pattern_flags == ()
+    assert patterns[2].pattern_flags == ("unreliable",)
+    assert patterns[2].pattern_completed == 1
+
+
+def test_unavailable_ranges_inclusive_and_earliest_named() -> None:
+    from seasonline.official_appointment import unavailable_on
+
+    ranges = (("2027-03-05", "2027-03-10"), ("2027-03-01", "2027-03-20"))
+    assert unavailable_on(ranges, match_on="2027-03-10") == ranges[1]
+    assert unavailable_on(ranges, match_on="2027-03-21") is None
+    assert unavailable_on((), match_on="2027-03-10") is None
+
+
+def test_decline_pattern_refusals() -> None:
+    from seasonline.official_appointment import decline_patterns, unavailable_on
+
+    pattern_cases = (
+        ("appointment_offers_empty", lambda: decline_patterns([])),
+        ("appointment_late_decline_days",
+         lambda: decline_patterns([_offer(1, "completed")], late_decline_days=31)),
+        ("appointment_chronic_bp",
+         lambda: decline_patterns([_offer(1, "completed")], chronic_decline_bp=0)),
+        ("appointment_chronic_offers",
+         lambda: decline_patterns([_offer(1, "completed")], chronic_min_offers=0)),
+        ("appointment_offer_official",
+         lambda: decline_patterns([_offer(0, "completed")])),
+        ("appointment_offer_status",
+         lambda: decline_patterns([_offer(1, "maybe")])),
+        ("appointment_response_after_match", lambda: decline_patterns(
+            [_offer(1, "declined", responded_on="2027-03-07")])),
+        ("appointment_unavailable_span", lambda: unavailable_on(
+            (("2027-03-10", "2027-03-01"),), match_on="2027-03-05")),
+    )
+    assert_refusals(pattern_cases, InputError)
