@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-38 entities, 23 reports, 20 integrity checks, 400 commands.
+38 entities, 23 reports, 20 integrity checks, 401 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
@@ -110,7 +110,10 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    a role already taken, double-booking, and appointments past the daily
    cap (`--max-matches-per-day`, default 2). `official eligibility`
    reports the same verdict without writing. Fees plus travel at
-   45 cents/km land on the official's statement.
+   45 cents/km land on the official's statement. `season
+   official-assessment` reads the panel back: grade against the tiers
+   it covers, season offers, declines and no-shows with chronic-
+   decliner and unreliable flags, and declared club affiliation.
 5. **Matchday and results** — `team-sheet submit` lodges a side's
    starters, substitutes, captain and formation for a fixture (shape is
    judged exactly against the division roster limits); `fixture
