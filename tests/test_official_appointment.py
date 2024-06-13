@@ -146,3 +146,23 @@ def test_decline_pattern_refusals() -> None:
             (("2027-03-10", "2027-03-01"),), match_on="2027-03-05")),
     )
     assert_refusals(pattern_cases, InputError)
+
+
+def test_season_official_assessment_board(repo, setup) -> None:
+    from seasonline.official_adapters import season_official_assessment
+    from tests.factories import ACTOR, AT, make_fixture, make_official
+
+    senior = make_official(repo, "Senior Ref", qualification_level=6)
+    make_official(repo, "Unused Ref", qualification_level=2)
+    fixture = make_fixture(repo, setup)
+    repo.create("official-assignment", {
+        "fixture_id": fixture["id"], "official_id": senior["id"],
+        "assignment_role": "referee"}, actor=ACTOR, at=AT, status="completed")
+    board = season_official_assessment(
+        repo, int(setup["season"]["id"]), as_of="2027-06-01")
+    assert board["panel_size"] == 2
+    assert board["unused"] == 1
+    by_name = {entry["official"]: entry for entry in board["officials"]}
+    assert by_name["Senior Ref"]["completed"] == 1
+    assert by_name["Senior Ref"]["eligible_referee_tiers"][0] == 1
+    assert by_name["Unused Ref"]["eligible_referee_tiers"] == [4, 5, 6, 7, 8, 9, 10]

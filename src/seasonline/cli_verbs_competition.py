@@ -148,6 +148,8 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
          args=(*SEASON_AS_OF, req("exam_starts_on", "date"),
                req("exam_ends_on", "date"),
                A("buffer_days", "int", default=0))),
+    D("season official-assessment", "Grade coverage and decline patterns",
+         args=SEASON_AS_OF),
     D("season honours-roll", "Season podium, trophies and pending ceremonies",
          args=SEASON_AS_OF),  # honours roll read
     S("season archive", "Archive a season when guards pass",
