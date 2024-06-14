@@ -1,0 +1,63 @@
+"""Venue certification ladder and inspection/hosting judgements."""
+
+import random
+
+from seasonline.errors import InputError
+from seasonline.venue_certification import VenueFacts, certify_venue
+from tests.factories import assert_refusals
+
+
+def test_certification_levels_and_next_blockers() -> None:
+    stadium = certify_venue(VenueFacts(8000, 750, "grass", 2, 6))
+    assert stadium.certified_level == "A"
+    assert stadium.certified_next_level is None
+    assert stadium.certified_next_blockers == ()
+    town = certify_venue(VenueFacts(2500, 250, "artificial", 1, 4))
+    assert town.certified_level == "B"
+    assert town.certified_next_level == "A"
+    assert town.certified_next_blockers == (
+        "capacity:2500/5000", "floodlights:250/500lux",
+        "surface:artificial_not_for_A", "pitches:1/2")
+    village = certify_venue(VenueFacts(300, 0, "grass", 1, 2))
+    assert village.certified_level == "D"
+    assert village.certified_next_blockers == (
+        "capacity:300/500", "floodlights:0/100lux")
+    field = certify_venue(VenueFacts(0, 0, "hard", 1, 0))
+    assert field.certified_level == "E"
+    assert field.certified_next_level == "D"
+
+
+def test_certification_boundary_capacity_and_lux() -> None:
+    exact_b = certify_venue(VenueFacts(2000, 200, "hybrid", 1, 4))
+    assert exact_b.certified_level == "B"
+    one_short = certify_venue(VenueFacts(1999, 200, "hybrid", 1, 4))
+    assert one_short.certified_level == "C"
+    assert one_short.certified_next_blockers == ("capacity:1999/2000",)
+
+
+def test_certification_refusals() -> None:
+    certification_cases = (
+        ("venue_capacity_negative",
+         lambda: certify_venue(VenueFacts(-1, 0, "grass", 1))),
+        ("venue_floodlight_lux",
+         lambda: certify_venue(VenueFacts(100, 5001, "grass", 1))),
+        ("venue_surface", lambda: certify_venue(VenueFacts(100, 0, "mud", 1))),
+        ("venue_pitches_range",
+         lambda: certify_venue(VenueFacts(100, 0, "grass", 0))),
+        ("venue_changing_rooms",
+         lambda: certify_venue(VenueFacts(100, 0, "grass", 1, 41))),
+    )
+    assert_refusals(certification_cases, InputError)
+
+
+def test_certification_property_capacity_monotonicity() -> None:
+    rng = random.Random(260503)
+    order = "ABCDE"
+    for certification_trial in range(60):
+        lux = rng.choice((0, 100, 200, 500, 900))
+        surface = rng.choice(("grass", "hybrid", "artificial", "hard"))
+        levels = [order.index(certify_venue(
+            VenueFacts(capacity, lux, surface, 2, 4)).certified_level)
+            for capacity in (0, 100, 500, 2000, 5000, 9000)]
+        assert levels == sorted(levels, reverse=True)
+        assert certification_trial >= 0
