@@ -9,9 +9,12 @@ division tier may only be hosted at or above its certified floor.
 Nothing is derated or upgraded silently.
 """
 
+from collections.abc import Sequence
+from datetime import timedelta
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _venue_bad
+from seasonline.timeutil import add_months, parse_date
 
 SURFACES = ("grass", "hybrid", "artificial", "hard")
 
@@ -87,3 +90,83 @@ def certify_venue(facts: VenueFacts) -> Certification:
         certified_next_blockers=(_level_blockers(facts, next_row)
                                  if next_row else ()),
         certified_capacity=facts.facts_capacity)
+
+
+class InspectionItem(NamedTuple):
+    """One checklist item: scored 0..100, critical items gate alone."""
+
+    item_name: str
+    item_score: int
+    item_critical: bool = False
+    item_weight_bp: int = 1000
+
+
+class InspectionVerdict(NamedTuple):
+    """Checklist outcome with expiry and remedial deadlines."""
+
+    inspection_score_bp: int
+    inspection_passed: bool
+    inspection_failed_items: tuple[str, ...]
+    inspection_critical_failures: tuple[str, ...]
+    inspection_valid_until: str
+    inspection_days_left: int
+    inspection_remedial_due_on: str | None
+
+
+def inspection_verdict(items: Sequence[InspectionItem], *,
+                       inspected_on: str, as_of: str,
+                       pass_score: int = 70,
+                       valid_months: int = 12,
+                       remedial_days: int = 30) -> InspectionVerdict:
+    """Score an inspection checklist and date its consequences.
+
+    The weighted score is basis points of the maximum; weights need
+    not sum to 10000 because the score normalises by their total.
+    Passing needs the weighted mean at ``pass_score`` and no
+    critical item below it -- a failed floodlight test cannot be
+    averaged away by tidy changing rooms.  Validity runs
+    ``valid_months`` from inspection; failed items set a remedial
+    deadline ``remedial_days`` after inspection.
+    """
+    _venue_bad(not items, "venue_inspection_empty",
+               "an inspection needs at least one checklist item")
+    _venue_bad(not 1 <= pass_score <= 100, "venue_inspection_pass_score",
+               "pass score must lie in 1..100")
+    _venue_bad(not 1 <= valid_months <= 60, "venue_inspection_validity",
+               "inspection validity must lie in 1..60 months")
+    _venue_bad(not 1 <= remedial_days <= 365, "venue_remedial_days",
+               "remedial window must lie in 1..365 days")
+    item_names = [item.item_name for item in items]
+    _venue_bad(any(not name.strip() for name in item_names),
+               "venue_inspection_item_blank", "checklist items must be named")
+    _venue_bad(len(set(item_names)) != len(item_names),
+               "venue_inspection_item_duplicate",
+               "each checklist item is scored once")
+    _venue_bad(any(not 0 <= item.item_score <= 100 for item in items),
+               "venue_inspection_score_range", "item scores lie in 0..100")
+    _venue_bad(any(not 1 <= item.item_weight_bp <= 10_000 for item in items),
+               "venue_inspection_weight", "item weights lie in 1..10000bp")
+    inspected_day = parse_date(inspected_on, field="inspected_on")
+    inspection_reading_day = parse_date(as_of, field="as_of")
+    _venue_bad(inspected_day > inspection_reading_day, "venue_inspection_future",
+               "an inspection cannot be judged before it happens")
+    weight_total = sum(item.item_weight_bp for item in items)
+    score_bp = (sum(item.item_score * item.item_weight_bp for item in items)
+                * 100 // weight_total)
+    failed_items = tuple(item.item_name for item in items
+                         if item.item_score < pass_score)
+    critical_failures = tuple(item.item_name for item in items
+                              if item.item_critical
+                              and item.item_score < pass_score)
+    valid_until = add_months(inspected_day, valid_months)
+    return InspectionVerdict(
+        inspection_score_bp=score_bp,
+        inspection_passed=score_bp >= pass_score * 100
+        and not critical_failures,
+        inspection_failed_items=failed_items,
+        inspection_critical_failures=critical_failures,
+        inspection_valid_until=valid_until.isoformat(),
+        inspection_days_left=(valid_until - inspection_reading_day).days,
+        inspection_remedial_due_on=(
+            (inspected_day + timedelta(days=remedial_days)).isoformat()
+            if failed_items else None))

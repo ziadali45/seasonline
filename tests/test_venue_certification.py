@@ -61,3 +61,64 @@ def test_certification_property_capacity_monotonicity() -> None:
             for capacity in (0, 100, 500, 2000, 5000, 9000)]
         assert levels == sorted(levels, reverse=True)
         assert certification_trial >= 0
+
+
+def _inspection(items: list, *, inspected_on: str = "2026-08-15",
+                as_of: str = "2027-01-15", pass_score: int = 70,
+                valid_months: int = 12, remedial_days: int = 30):
+    from seasonline.venue_certification import inspection_verdict
+
+    return inspection_verdict(items, inspected_on=inspected_on, as_of=as_of,
+                              pass_score=pass_score,
+                              valid_months=valid_months,
+                              remedial_days=remedial_days)
+
+
+def test_inspection_weighted_score_and_critical_gate() -> None:
+    from seasonline.venue_certification import InspectionItem
+
+    judged = _inspection([
+        InspectionItem("pitch", 90, item_weight_bp=5000),
+        InspectionItem("floodlights", 60, item_critical=True,
+                       item_weight_bp=3000),
+        InspectionItem("changing rooms", 80, item_weight_bp=2000)])
+    # (90*5000 + 60*3000 + 80*2000) * 100 // 10000 = 7900bp
+    assert judged.inspection_score_bp == 7900
+    assert judged.inspection_passed is False
+    assert judged.inspection_failed_items == ("floodlights",)
+    assert judged.inspection_critical_failures == ("floodlights",)
+    assert judged.inspection_valid_until == "2027-08-15"
+    assert judged.inspection_days_left == 212
+    assert judged.inspection_remedial_due_on == "2026-09-14"
+    clean = _inspection([InspectionItem("pitch", 70, item_critical=True)])
+    assert clean.inspection_passed is True
+    assert clean.inspection_remedial_due_on is None
+
+
+def test_inspection_expiry_and_refusals() -> None:
+    from seasonline.venue_certification import InspectionItem
+
+    expired = _inspection([InspectionItem("pitch", 95)],
+                          inspected_on="2025-01-31", as_of="2026-02-01")
+    assert expired.inspection_days_left == -1
+    assert expired.inspection_valid_until == "2026-01-31"
+    inspection_cases = (
+        ("venue_inspection_empty", lambda: _inspection([])),
+        ("venue_inspection_pass_score",
+         lambda: _inspection([InspectionItem("pitch", 90)], pass_score=0)),
+        ("venue_inspection_validity",
+         lambda: _inspection([InspectionItem("pitch", 90)], valid_months=61)),
+        ("venue_remedial_days",
+         lambda: _inspection([InspectionItem("pitch", 90)], remedial_days=0)),
+        ("venue_inspection_item_blank",
+         lambda: _inspection([InspectionItem(" ", 90)])),
+        ("venue_inspection_item_duplicate", lambda: _inspection(
+            [InspectionItem("pitch", 90), InspectionItem("pitch", 80)])),
+        ("venue_inspection_score_range",
+         lambda: _inspection([InspectionItem("pitch", 101)])),
+        ("venue_inspection_weight", lambda: _inspection(
+            [InspectionItem("pitch", 90, item_weight_bp=0)])),
+        ("venue_inspection_future", lambda: _inspection(
+            [InspectionItem("pitch", 90)], inspected_on="2027-02-01")),
+    )
+    assert_refusals(inspection_cases, InputError)
