@@ -170,3 +170,58 @@ def inspection_verdict(items: Sequence[InspectionItem], *,
         inspection_remedial_due_on=(
             (inspected_day + timedelta(days=remedial_days)).isoformat()
             if failed_items else None))
+
+
+# Highest division tier each certification level may host (tier 1 top).
+_HOSTING_FLOOR = {"A": 1, "B": 2, "C": 4, "D": 6, "E": 8}
+
+
+class HostingVerdict(NamedTuple):
+    """Whether a certified venue may host a tier, at what capacity."""
+
+    hosting_eligible: bool
+    hosting_blockers: tuple[str, ...]
+    hosting_safe_capacity: int
+    hosting_derated_places: int
+    hosting_highest_tier: int
+
+
+def hosting_verdict(certification: Certification, *, division_tier: int,
+                    safety_bp: int = 9000,
+                    inspection: InspectionVerdict | None = None,
+                    expected_attendance: int | None = None) -> HostingVerdict:
+    """Judge hosting a division tier at a certified venue.
+
+    Level A hosts tier 1, B tier 2, C tiers 3-4, D tiers 5-6 and E
+    tier 7 and below.  Safe capacity derates the certified capacity
+    by ``safety_bp`` (floored, remainder named as derated places);
+    an expired or failed inspection blocks hosting outright, and an
+    expected crowd beyond safe capacity blocks with the overage.
+    """
+    _venue_bad(not 1 <= division_tier <= 20, "venue_hosting_tier",
+               "division tier must lie in 1..20")
+    _venue_bad(not 1 <= safety_bp <= 10_000, "venue_safety_bp",
+               "safety derating must lie in 1..10000bp")
+    _venue_bad(expected_attendance is not None and expected_attendance < 0,
+               "venue_expected_attendance",
+               "expected attendance must not be negative")
+    highest_tier = _HOSTING_FLOOR[certification.certified_level]
+    safe_capacity = certification.certified_capacity * safety_bp // 10_000
+    hosting_blockers = tuple(blocker for blocker in (
+        f"certification:{certification.certified_level}_hosts_tier_"
+        f"{highest_tier}_and_below"
+        if division_tier < highest_tier else "",
+        "inspection_failed" if inspection is not None
+        and not inspection.inspection_passed else "",
+        f"inspection_expired:{-inspection.inspection_days_left}d"
+        if inspection is not None and inspection.inspection_days_left < 0
+        else "",
+        f"attendance_over_safe_capacity:{expected_attendance}/{safe_capacity}"
+        if expected_attendance is not None
+        and expected_attendance > safe_capacity else "") if blocker)
+    return HostingVerdict(
+        hosting_eligible=not hosting_blockers,
+        hosting_blockers=hosting_blockers,
+        hosting_safe_capacity=safe_capacity,
+        hosting_derated_places=certification.certified_capacity - safe_capacity,
+        hosting_highest_tier=highest_tier)
