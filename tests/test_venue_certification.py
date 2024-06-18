@@ -122,3 +122,48 @@ def test_inspection_expiry_and_refusals() -> None:
             [InspectionItem("pitch", 90)], inspected_on="2027-02-01")),
     )
     assert_refusals(inspection_cases, InputError)
+
+
+def test_hosting_tier_floor_and_safety_derating() -> None:
+    from seasonline.venue_certification import hosting_verdict
+
+    hosting_town = certify_venue(VenueFacts(2500, 250, "artificial", 1, 4))
+    tier_two = hosting_verdict(hosting_town, division_tier=2,
+                               expected_attendance=2250)
+    assert tier_two.hosting_eligible is True
+    assert tier_two.hosting_safe_capacity == 2250
+    assert tier_two.hosting_derated_places == 250
+    assert tier_two.hosting_highest_tier == 2
+    top_flight = hosting_verdict(hosting_town, division_tier=1)
+    assert top_flight.hosting_blockers == (
+        "certification:B_hosts_tier_2_and_below",)
+    crowded = hosting_verdict(hosting_town, division_tier=3,
+                              expected_attendance=2251)
+    assert crowded.hosting_blockers == (
+        "attendance_over_safe_capacity:2251/2250",)
+    hosting_village = certify_venue(VenueFacts(300, 0, "grass", 1, 2))
+    assert hosting_verdict(hosting_village, division_tier=7).hosting_eligible is True
+    assert hosting_verdict(hosting_village, division_tier=5).hosting_eligible is False
+
+
+def test_hosting_inspection_gates_and_refusals() -> None:
+    from seasonline.venue_certification import InspectionItem, hosting_verdict
+
+    hosting_stadium = certify_venue(VenueFacts(8000, 750, "grass", 2, 6))
+    failed = _inspection([InspectionItem("floodlights", 40, item_critical=True)])
+    blocked = hosting_verdict(hosting_stadium, division_tier=1, inspection=failed)
+    assert blocked.hosting_blockers == ("inspection_failed",)
+    stale_inspection = _inspection(
+        [InspectionItem("pitch", 95)], inspected_on="2025-01-31",
+        as_of="2026-02-01", valid_months=12)
+    stale = hosting_verdict(hosting_stadium, division_tier=1, inspection=stale_inspection)
+    assert stale.hosting_blockers == ("inspection_expired:1d",)
+    hosting_cases = (
+        ("venue_hosting_tier",
+         lambda: hosting_verdict(hosting_stadium, division_tier=21)),
+        ("venue_safety_bp",
+         lambda: hosting_verdict(hosting_stadium, division_tier=1, safety_bp=0)),
+        ("venue_expected_attendance", lambda: hosting_verdict(
+            hosting_stadium, division_tier=1, expected_attendance=-1)),
+    )
+    assert_refusals(hosting_cases, InputError)
