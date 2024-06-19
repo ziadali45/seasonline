@@ -167,3 +167,23 @@ def test_hosting_inspection_gates_and_refusals() -> None:
             hosting_stadium, division_tier=1, expected_attendance=-1)),
     )
     assert_refusals(hosting_cases, InputError)
+
+
+def test_venue_certification_adapter_over_stored_row(repo) -> None:
+    from seasonline.venue_adapters import venue_certification
+    from tests.factories import make_venue
+
+    ground = make_venue(repo, "Town Ground", capacity=2500, surface="Artificial",
+                        pitches=1, floodlights=True)
+    board = venue_certification(repo, int(ground["id"]), as_of="2027-01-15",
+                                division_tier=2, floodlight_lux=250,
+                                changing_rooms=4)
+    assert board["certified_level"] == "B"
+    assert board["hosting_eligible"] is True
+    assert board["safe_capacity"] == 2250
+    bare = make_venue(repo, "Bare Field")
+    from seasonline.errors import RefusalError
+    from tests.factories import refused
+
+    with refused("venue_capacity_unknown", RefusalError):
+        venue_certification(repo, int(bare["id"]), as_of="2027-01-15")
