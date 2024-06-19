@@ -8,6 +8,11 @@ from seasonline.errors import RefusalError
 from seasonline.repository import Repository
 from seasonline.sql_shapes import FIXTURES_WITH_DIVISION
 from seasonline.timeutil import parse_date, parse_time
+from seasonline.venue_certification import (
+    VenueFacts,
+    certify_venue,
+    hosting_verdict,
+)
 from seasonline.venue_planning import (
     PitchState,
     assign_fixtures_to_pitches,
@@ -148,3 +153,48 @@ def venue_capacity_plan(repo: Repository, venue_id: int, *,
             "away_places": split.away_places,
             "expected_attendance": expected_attendance,
             "headroom": headroom}
+
+
+def venue_certification(repo: Repository, venue_id: int, *, as_of: str,
+                        division_tier: int = 1, floodlight_lux: int = 0,
+                        changing_rooms: int = 2, safety_bp: int = 9000,
+                        expected_attendance: int | None = None,
+                        ) -> dict[str, object]:  # certification board
+    """Certification and hosting verdict for a stored venue.
+
+    Capacity, surface and pitches come from the venue row; floodlight
+    lux and changing rooms are caller-supplied inspection facts the
+    store does not hold (the row records only that floodlights
+    exist).  A venue with no recorded capacity or surface refuses
+    rather than certifying around invented facts.  ``as_of`` is
+    validated and echoed; certification itself is dateless until an
+    inspection verdict is supplied to the hosting engine.
+    """
+    certification_day = parse_date(as_of, field="as_of")
+    certifying_venue = repo.get("venue", venue_id)
+    if certifying_venue["capacity"] is None:
+        raise RefusalError("venue_capacity_unknown",
+                           f"venue {certifying_venue['name']} lacks a capacity")
+    if not certifying_venue["surface"]:
+        raise RefusalError("surface_unknown",
+                           f"venue {certifying_venue['name']} has no surface")
+    certification = certify_venue(VenueFacts(
+        facts_capacity=int(certifying_venue["capacity"]),
+        facts_floodlight_lux=floodlight_lux,
+        facts_surface=str(certifying_venue["surface"]).strip().lower(),
+        facts_pitches=int(certifying_venue["pitches"]),
+        facts_changing_rooms=changing_rooms))
+    hosting = hosting_verdict(
+        certification, division_tier=division_tier, safety_bp=safety_bp,
+        expected_attendance=expected_attendance)
+    return {"venue_id": venue_id, "venue": certifying_venue["name"],
+            "as_of": certification_day.isoformat(), "division_tier": division_tier,
+            "certified_level": certification.certified_level,
+            "next_level": certification.certified_next_level,
+            "next_level_blockers": list(certification.certified_next_blockers),
+            "capacity": certification.certified_capacity,
+            "safe_capacity": hosting.hosting_safe_capacity,
+            "derated_places": hosting.hosting_derated_places,
+            "highest_hostable_tier": hosting.hosting_highest_tier,
+            "hosting_eligible": hosting.hosting_eligible,
+            "hosting_blockers": list(hosting.hosting_blockers)}

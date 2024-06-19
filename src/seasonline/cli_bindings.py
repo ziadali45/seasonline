@@ -83,6 +83,7 @@ from seasonline import (
     table_audit,
     table_views,
     transfer_adapters,
+    venue_adapters,
     writeoff_workflow,
     youth_adapters,
 )
@@ -273,6 +274,7 @@ BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("suspension_serving", discipline_followthrough.suspension_serving),
     ("appeal_withdraw", appeal_followthrough.withdraw_appeal),
     ("venue_sharing_plan", scheduling_followthrough.venue_sharing_plan),
+    ("venue_certification", venue_adapters.venue_certification),
     ("official_travel_rest", officials_travel.official_travel_rest),
     ("fixture_cascade_rebook", scheduling_cascade.cascade_rebook),
     ("case_sanction_preview", discipline_views.case_sanction_preview),

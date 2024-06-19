@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-38 entities, 23 reports, 20 integrity checks, 401 commands.
+38 entities, 23 reports, 20 integrity checks, 402 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
@@ -208,7 +208,11 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    FIFO or to a named invoice, reversals and credit notes are capped at the
    balance, late fees accrue monthly and idempotently, and `team statement`
    / arrears reports close the loop.
-11. **Operations** — venue bookings checked against confirmed bookings and
+11. **Operations** — `venue certification` grades a ground A–E on
+    capacity, floodlight lux, surface, pitches and changing rooms,
+    names the blockers for the level above, and judges whether it may
+    host a division tier at its safety-derated capacity; venue
+    bookings checked against confirmed bookings and
     fixture turnaround windows, document expiry sweeps, medical-clearance
     coverage, matchday readiness blockers, communications by audience,
     transfers as one atomic move, waitlist offers with expiry, awards, kit
