@@ -63,3 +63,84 @@ def test_package_quote_property_prorated_never_exceeds_season() -> None:
         quoted = _quote(starts_on=f"2026-{start_month:02d}-01")
         assert 0 < quoted.quote_prorated_cents <= quoted.quote_season_cents
         assert quote_trial >= 0
+
+
+def _deal(sponsor: str, category: str, rights: tuple, *,
+          deal_starts_on: str = "2026-08-01",
+          deal_ends_on: str = "2027-05-31", deal_exclusive: bool = True):
+    from seasonline.sponsorship import SponsorDeal
+
+    return SponsorDeal(sponsor, category, rights, deal_starts_on,
+                       deal_ends_on, deal_exclusive)
+
+
+def test_exclusivity_conflicts_by_category_right_and_naming() -> None:
+    from seasonline.sponsorship import exclusivity_conflicts
+
+    deals = [_deal("BankCo", "banking", ("naming", "board")),
+             _deal("InsureCo", "insurance", ("naming",)),
+             _deal("BankTwo", "banking", ("programme",)),
+             _deal("ShirtCo", "apparel", ("shirt",)),
+             _deal("KitCo", "retail", ("shirt",), deal_exclusive=False)]
+    assert exclusivity_conflicts(deals) == (
+        "naming_conflict:BankCo/InsureCo",
+        "category_exclusive:banking:BankCo/BankTwo",
+        "right_exclusive:shirt:ShirtCo/KitCo")
+    later = _deal("BankTwo", "banking", ("programme",),
+                  deal_starts_on="2027-08-01", deal_ends_on="2028-05-31")
+    assert exclusivity_conflicts([deals[0], later]) == ()
+    open_pair = [_deal("A", "banking", ("board",), deal_exclusive=False),
+                 _deal("B", "banking", ("programme",), deal_exclusive=False)]
+    assert exclusivity_conflicts(open_pair) == ()
+
+
+def test_sponsor_instalments_and_late_charge_exact() -> None:
+    from seasonline.sponsorship import sponsor_instalments, sponsor_late_charge
+
+    plan = sponsor_instalments(100_001, 3, first_due_on="2026-08-31")
+    assert [row.instalment_cents for row in plan] == [33334, 33334, 33333]
+    assert [row.instalment_due_on for row in plan] == [
+        "2026-08-31", "2026-11-30", "2027-02-28"]
+    assert sum(row.instalment_cents for row in plan) == 100_001
+    def late_at(day: str) -> int:
+        return sponsor_late_charge(100_000, due_on="2026-09-01", as_of=day)
+    assert late_at("2026-09-15") == 0
+    assert late_at("2026-09-16") == 1500
+    assert late_at("2026-11-15") == 4500  # 61 days past grace: 3 started months
+
+
+def test_sponsor_deal_and_instalment_refusals() -> None:
+    from seasonline.sponsorship import (
+        exclusivity_conflicts,
+        sponsor_instalments,
+        sponsor_late_charge,
+    )
+
+    deal_cases = (
+        ("sponsor_deal_name",
+         lambda: exclusivity_conflicts([_deal(" ", "banking", ("board",))])),
+        ("sponsor_deal_category",
+         lambda: exclusivity_conflicts([_deal("A", " ", ("board",))])),
+        ("sponsor_right_unknown",
+         lambda: exclusivity_conflicts([_deal("A", "banking", ("tattoo",))])),
+        ("sponsor_deal_span", lambda: exclusivity_conflicts([_deal(
+            "A", "banking", ("board",), deal_starts_on="2027-01-01",
+            deal_ends_on="2026-01-01")])),
+        ("sponsor_deal_duplicate", lambda: exclusivity_conflicts(
+            [_deal("A", "banking", ("board",)),
+             _deal("A", "retail", ("shirt",))])),
+        ("sponsor_instalment_total",
+         lambda: sponsor_instalments(0, 3, first_due_on="2026-08-01")),
+        ("sponsor_instalment_count",
+         lambda: sponsor_instalments(1000, 25, first_due_on="2026-08-01")),
+        ("sponsor_instalment_interval", lambda: sponsor_instalments(
+            1000, 3, first_due_on="2026-08-01", interval_months=13)),
+        ("sponsor_late_amount", lambda: sponsor_late_charge(
+            0, due_on="2026-09-01", as_of="2026-10-01")),
+        ("sponsor_late_grace", lambda: sponsor_late_charge(
+            1000, due_on="2026-09-01", as_of="2026-10-01", grace_days=91)),
+        ("sponsor_late_rate", lambda: sponsor_late_charge(
+            1000, due_on="2026-09-01", as_of="2026-10-01",
+            late_bp_per_month=2001)),
+    )
+    assert_refusals(deal_cases, InputError)
