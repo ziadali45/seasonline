@@ -144,3 +144,62 @@ def test_sponsor_deal_and_instalment_refusals() -> None:
             late_bp_per_month=2001)),
     )
     assert_refusals(deal_cases, InputError)
+
+
+def test_renewal_uplift_less_loyalty() -> None:
+    from seasonline.sponsorship import renewal_quote
+
+    new_sponsor = renewal_quote(1_000_000, seasons_held=0)
+    assert new_sponsor.renewal_cents == 1_050_000
+    assert new_sponsor.renewal_change_bp == 500
+    loyal = renewal_quote(1_000_000, seasons_held=3)
+    assert loyal.renewal_loyalty_bp == 300
+    assert loyal.renewal_cents == 1_020_000
+    capped = renewal_quote(1_000_000, seasons_held=30)
+    assert capped.renewal_loyalty_bp == 1000
+    assert capped.renewal_cents == 950_000
+    assert capped.renewal_change_bp == -500
+
+
+def test_invoiced_reconciliation_statuses_and_gaps() -> None:
+    from seasonline.sponsorship import invoiced_reconciliation
+
+    settled = invoiced_reconciliation(850_000, 850_000, 850_000)
+    assert settled.reconciliation_status == "settled"
+    assert settled.reconciliation_invoiced_bp == 10_000
+    part = invoiced_reconciliation(850_000, 425_000, 400_000)
+    assert part.reconciliation_status == "part_invoiced"
+    assert part.reconciliation_uninvoiced_cents == 425_000
+    assert part.reconciliation_outstanding_cents == 25_000
+    assert part.reconciliation_invoiced_bp == 5000
+    awaiting = invoiced_reconciliation(850_000, 850_000, 0)
+    assert awaiting.reconciliation_status == "awaiting_payment"
+    over = invoiced_reconciliation(850_000, 900_000, 900_000)
+    assert over.reconciliation_status == "over_invoiced"
+    assert over.reconciliation_uninvoiced_cents == -50_000
+    overpaid = invoiced_reconciliation(850_000, 850_000, 860_000)
+    assert overpaid.reconciliation_status == "over_paid"
+    assert overpaid.reconciliation_outstanding_cents == -10_000
+
+
+def test_renewal_and_reconciliation_refusals() -> None:
+    from seasonline.sponsorship import invoiced_reconciliation, renewal_quote
+
+    renewal_cases = (
+        ("sponsor_renewal_base", lambda: renewal_quote(0, seasons_held=1)),
+        ("sponsor_renewal_seasons",
+         lambda: renewal_quote(1000, seasons_held=51)),
+        ("sponsor_renewal_uplift",
+         lambda: renewal_quote(1000, seasons_held=1, uplift_bp=5001)),
+        ("sponsor_renewal_loyalty", lambda: renewal_quote(
+            1000, seasons_held=1, loyalty_bp_per_season=1001)),
+        ("sponsor_renewal_loyalty_cap", lambda: renewal_quote(
+            1000, seasons_held=1, loyalty_cap_bp=5001)),
+        ("sponsor_reconciliation_package",
+         lambda: invoiced_reconciliation(0, 0, 0)),
+        ("sponsor_reconciliation_invoiced",
+         lambda: invoiced_reconciliation(1000, -1, 0)),
+        ("sponsor_reconciliation_paid",
+         lambda: invoiced_reconciliation(1000, 0, -1)),
+    )
+    assert_refusals(renewal_cases, InputError)
