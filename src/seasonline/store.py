@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sqlite3
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
@@ -35,6 +36,9 @@ from seasonline.store_schema import (
 )
 
 Row = dict[str, Any]
+
+_ALTER_ADD_COLUMN = re.compile(
+    r'ALTER TABLE "(\w+)" ADD COLUMN "(\w+)"')
 
 __all__ = ["AUDIT_DDL", "GENESIS_HASH", "META_DDL", "MIGRATIONS",
            "Row", "Store", "create_table_sql"]
@@ -120,12 +124,29 @@ class Store:
                         self._conn.execute(create_table_sql(entity))
                     self._conn.execute(AUDIT_DDL)
                 elif sql:
-                    self._conn.execute(sql)
+                    self._apply_migration_sql(sql)
                 self._conn.execute(
                     "INSERT INTO schema_meta(key, value) VALUES ('schema_version', ?) "
                     "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                     (str(version),),
                 )
+
+    def _apply_migration_sql(self, sql: str) -> None:
+        """Run one migration statement, tolerating an existing column.
+
+        Version 1 DDL is generated from current specs, so a fresh
+        database already has columns later ALTER migrations add to
+        older databases; adding one twice must not fail the open.
+        """
+        alter = _ALTER_ADD_COLUMN.match(sql)
+        already_added = False
+        if alter:
+            table, column = alter.groups()
+            existing = {str(row[1]) for row in self._conn.execute(
+                f'PRAGMA table_info("{table}")')}
+            already_added = column in existing
+        if not already_added:
+            self._conn.execute(sql)
 
     def _schema_version_value(self) -> int:
         """Stored schema version, 0 before the first migration stamps it."""

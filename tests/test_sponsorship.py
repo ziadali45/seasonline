@@ -203,3 +203,44 @@ def test_renewal_and_reconciliation_refusals() -> None:
          lambda: invoiced_reconciliation(1000, 0, -1)),
     )
     assert_refusals(renewal_cases, InputError)
+
+
+def test_sponsor_invoice_link_maintains_invoiced_cents(repo, setup) -> None:
+    from seasonline.domain_fees import add_invoice_line, create_invoice, issue_invoice
+    from seasonline.domain_payments import void_invoice
+    from tests.factories import ACTOR, AT
+
+    sponsor = repo.create("sponsor", {"name": "BankCo",
+                                      "package_name": "official",
+                                      "amount_cents": 850_000},
+                          actor=ACTOR, at=AT, status="active")
+    invoice = create_invoice(repo, season_id=int(setup["season"]["id"]),
+                             issued_on="2026-08-01",
+                             description="Sponsorship instalment 1",
+                             actor=ACTOR, at=AT, sponsor_id=int(sponsor["id"]))
+    add_invoice_line(repo, int(invoice["id"]), description="Board rights",
+                     quantity=1, unit_cents=425_000, actor=ACTOR, at=AT)
+    assert repo.get("sponsor", int(sponsor["id"]))["invoiced_cents"] in (0, None)
+    issue_invoice(repo, int(invoice["id"]), actor=ACTOR, at=AT,
+                  as_of="2026-08-01")
+    assert repo.get("sponsor", int(sponsor["id"]))["invoiced_cents"] == 425_000
+    void_invoice(repo, int(invoice["id"]), actor=ACTOR, at=AT,
+                 reason="issued in error")
+    assert repo.get("sponsor", int(sponsor["id"]))["invoiced_cents"] == 0
+
+
+def test_invoice_sponsor_migration_upgrades_older_database(tmp_path) -> None:
+    from seasonline.store import MIGRATIONS, Store
+
+    assert MIGRATIONS[-1][:2] == (9, "invoice sponsor link")
+    db_file = tmp_path / "older.db"
+    with Store.open(db_file) as fresh_store:
+        assert fresh_store.schema_version() == 9
+        fresh_store.execute("ALTER TABLE invoices DROP COLUMN sponsor_id")
+        fresh_store.execute(
+            "UPDATE schema_meta SET value = '8' WHERE key = 'schema_version'")
+    with Store.open(db_file) as upgraded_store:
+        assert upgraded_store.schema_version() == 9
+        columns = {row["name"] for row in upgraded_store.query(
+            "PRAGMA table_info(invoices)", ())}
+        assert "sponsor_id" in columns

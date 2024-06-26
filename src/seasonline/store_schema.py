@@ -64,6 +64,9 @@ MIGRATIONS: tuple[tuple[int, str, str], ...] = (
         '"requested_on" TEXT NOT NULL, "decided_by" TEXT, '
         '"decided_on" TEXT, "decision_notes" TEXT, '
         '"credit_note_id" INTEGER REFERENCES "credit_notes"(id)')),
+    (9, "invoice sponsor link",
+     'ALTER TABLE "invoices" ADD COLUMN "sponsor_id"'
+     ' INTEGER REFERENCES "sponsors"(id)'),
 )
 
 GENESIS_HASH = "0" * 64

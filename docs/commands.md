@@ -189,7 +189,7 @@ fractional cents are refused.
 | `seasonline integrity repair-proof` | supervisor | Preview derived-total repair writes | `--entity` (optional) |
 | `seasonline invoice add` | operator | Create a invoice | - |
 | `seasonline invoice add-line` | operator | Add a line to a draft/issued invoice | `--invoice-id`, `--description`, `--quantity`, `--unit` |
-| `seasonline invoice create` | operator | Create a draft invoice | `--season-id`, `--issued-on`, `--description`, `--team-id` (optional), `--player-id` (optional), `--due-on` (optional), `--fee-schedule-id` (optional) |
+| `seasonline invoice create` | operator | Create a draft invoice | `--season-id`, `--issued-on`, `--description`, `--team-id` (optional), `--player-id` (optional), `--sponsor-id` (optional), `--due-on` (optional), `--fee-schedule-id` (optional) |
 | `seasonline invoice instalment-plan` | operator | Preview an exact split of the balance | `--invoice-id`, `--count`, `--first-due`, `--cadence` (optional), `--first-uplift` (optional) |
 | `seasonline invoice issue` | operator | Issue a draft invoice | `--invoice-id`, `--as-of` |
 | `seasonline invoice list` | operator | List invoice rows | - |

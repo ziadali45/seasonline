@@ -18,7 +18,8 @@ declare("fee-schedule", (
 
 declare("invoice", (
         ref("season_id", "season", required=True), ref("team_id", "team"),
-        ref("player_id", "player"), ref("fee_schedule_id", "fee-schedule"),
+        ref("player_id", "player"), ref("sponsor_id", "sponsor"),
+        ref("fee_schedule_id", "fee-schedule"),
         req("issued_on", "date"), req("due_on", "date"), req("description"),
         derived("total_cents", "cents"), derived("paid_cents", "cents"),
         derived("credited_cents", "cents"), derived("balance_cents", "cents"),
