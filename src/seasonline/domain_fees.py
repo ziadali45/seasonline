@@ -62,13 +62,30 @@ def sync_invoice_status(repo: Repository, invoice_id: int, *, actor: str, at: st
     return synced_invoice
 
 
+def refresh_sponsor_invoiced(repo: Repository, sponsor_id: int, *, at: str) -> None:
+    """Recompute a sponsor's invoiced total from its linked invoices.
+
+    Draft and void invoices never counted; every issued state does,
+    including written-off, because the sponsor was billed.  This is
+    the one definition reconciliation recomputes against.
+    """
+    invoiced_total = repo.store.scalar_int(
+        "SELECT COALESCE(SUM(total_cents), 0) FROM invoices"
+        " WHERE sponsor_id = ? AND status NOT IN ('draft', 'void')",
+        (sponsor_id,))
+    repo.set_derived("sponsor", sponsor_id,
+                     {"invoiced_cents": invoiced_total}, at=at)
+
+
 def create_invoice(
     repo: Repository, *, season_id: int, issued_on: str, description: str,
     actor: str, at: str, team_id: int | None = None, player_id: int | None = None,
-    due_on: str | None = None, fee_schedule_id: int | None = None, ) -> Row:
+    sponsor_id: int | None = None, due_on: str | None = None,
+    fee_schedule_id: int | None = None, ) -> Row:
     issued = parse_date(issued_on, field="issued_on")
-    if team_id is None and player_id is None:
-        raise InputError("invoice_party", "an invoice needs a team or a player")
+    if team_id is None and player_id is None and sponsor_id is None:
+        raise InputError("invoice_party",
+                         "an invoice needs a team, a player or a sponsor")
     due = due_on
     if due is None:
         days = 30
@@ -81,7 +98,8 @@ def create_invoice(
         raise InputError("invoice_due", "due date is before the issue date")
     return repo.create("invoice",
         { "season_id": season_id, "team_id": team_id, "player_id": player_id,
-            "fee_schedule_id": fee_schedule_id, "issued_on": issued_on,
+            "sponsor_id": sponsor_id, "fee_schedule_id": fee_schedule_id,
+            "issued_on": issued_on,
             "due_on": due, "description": description,},
         actor=actor, at=at, status="draft",
     )
@@ -105,6 +123,8 @@ def add_invoice_line(
     repo.set_derived("invoice-line", int(line["id"]),
                      {"amount_cents": quantity * unit_cents}, at=at)
     refresh_invoice(repo, invoice_id, at=at)
+    if line_invoice.get("sponsor_id") is not None:
+        refresh_sponsor_invoiced(repo, int(line_invoice["sponsor_id"]), at=at)
     return repo.get("invoice-line", int(line["id"]))
 
 
@@ -115,7 +135,11 @@ def issue_invoice(repo: Repository, invoice_id: int, *, actor: str, at: str, as_
     if int(issued_invoice["total_cents"] or 0) <= 0:
         raise RefusalError("invoice_empty", "cannot issue an invoice with no value")
     repo.domain_transition("invoice", invoice_id, "issued", actor, at)
-    return sync_invoice_status(repo, invoice_id, actor=actor, at=at, as_of=as_of)
+    issued_row = sync_invoice_status(repo, invoice_id, actor=actor, at=at,
+                                     as_of=as_of)  # issued sponsor row
+    if issued_row.get("sponsor_id") is not None:
+        refresh_sponsor_invoiced(repo, int(issued_row["sponsor_id"]), at=at)
+    return issued_row
 
 
 
