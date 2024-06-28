@@ -5,13 +5,13 @@ exactly (parts always sum to the whole), percentages are basis points
 floored once, dates are explicit, and bad inputs are typed refusals.
 """
 
-import calendar
 from collections.abc import Sequence
 from datetime import date
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _tr_bad
 from seasonline.lazy_exports import make_lazy_getattr
+from seasonline.timeutil import add_months
 
 
 class TransferPackage(NamedTuple):
@@ -44,14 +44,6 @@ class RegistrationImpact(NamedTuple):
     compliant_after: bool
 
 
-def _months_later(anchor: date, months: int) -> date:
-    """Anchor-day month addition, shortening only inside a shorter month.
-    """
-    index = anchor.year * 12 + anchor.month - 1 + months
-    year, month_zero = divmod(index, 12)
-    return date(year, month_zero + 1,
-                min(anchor.day, calendar.monthrange(year, month_zero + 1)[1]))
-
 def transfer_package(fee_cents: int, instalment_count: int, first_due: date, *,
                      interval_months: int = 6,
                      appearance_bonus_cap_cents: int = 0) -> TransferPackage:
@@ -65,7 +57,7 @@ def transfer_package(fee_cents: int, instalment_count: int, first_due: date, *,
     _tr_bad(not 1 <= interval_months <= 24, "transfer_interval", "interval must lie in 1..24m")
     _tr_bad(appearance_bonus_cap_cents < 0, "transfer_bonus_cap", "bonus cap below zero")
     base, remainder = divmod(fee_cents, instalment_count)
-    schedule = tuple((_months_later(first_due, interval_months * step),
+    schedule = tuple((add_months(first_due, interval_months * step),
                       base + (1 if step < remainder else 0))
                      for step in range(instalment_count))
     return TransferPackage(schedule, fee_cents, appearance_bonus_cap_cents,
