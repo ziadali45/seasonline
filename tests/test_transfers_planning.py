@@ -277,3 +277,42 @@ def test_deadline_queue_and_registration_impact(repo, setup) -> None:
     assert (impact["size_before"], impact["size_after"]) == (1, 2)
     assert (impact["homegrown_before"], impact["homegrown_after"]) == (1, 2)
     assert impact["compliant_after"] is True
+
+
+def test_transfer_terms_adapters_over_stored_rows(repo, setup) -> None:
+    from seasonline.transfer_terms_adapters import (
+        player_appearance_bonus,
+        team_loan_terms,
+        transfer_package_board,
+    )
+    from tests.factories import ACTOR, AT, make_fixture, make_player
+
+    terms_alpha, terms_beta = setup["teams"]
+    player = make_player(repo, "Bonus Kid", date_of_birth="2005-05-05")
+    transfer = repo.create("transfer", {
+        "player_id": player["id"], "from_team_id": terms_beta["id"],
+        "to_team_id": terms_alpha["id"], "season_id": int(setup["season"]["id"]),
+        "requested_on": "2026-08-20", "fee_cents": 100_001},
+        actor=ACTOR, at=AT, status="completed")  # stored fee
+    package = transfer_package_board(
+        repo, int(transfer["id"]), instalment_count=2,
+        first_due="2026-09-01", appearance_bonus_cap_cents=5000)
+    assert [row["cents"] for row in package["instalments"]] == [50001, 50000]
+    assert package["maximum_cents"] == 105_001
+    terms_fixture = make_fixture(repo, setup)
+    repo.create("team-sheet", {
+        "fixture_id": terms_fixture["id"], "team_id": terms_alpha["id"],
+        "submitted_on": "2026-09-04", "starters": str(player["id"])},
+        actor=ACTOR, at=AT, status="locked")
+    bonus = player_appearance_bonus(
+        repo, int(player["id"]), season_id=int(setup["season"]["id"]),
+        per_block_cents=1000, block_appearances=1, cap_cents=5000)
+    assert (bonus["appearances"], bonus["bonus_cents"]) == (1, 1000)
+    terms = team_loan_terms(
+        repo, int(terms_alpha["id"]), season_id=int(setup["season"]["id"]),
+        starts_on="2026-09-01", ends_on="2027-01-31",
+        max_duration_days=200, weekly_wage_cents=100_001,
+        parent_share_bp=6000)
+    assert terms["parent_wage_cents"] == 60_000
+    assert terms["borrowing_wage_cents"] == 40_001
+    assert terms["excluded_parent_fixtures"] == [terms_fixture["scheduled_on"]]
