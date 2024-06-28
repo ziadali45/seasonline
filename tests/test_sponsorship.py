@@ -205,8 +205,21 @@ def test_renewal_and_reconciliation_refusals() -> None:
     assert_refusals(renewal_cases, InputError)
 
 
-def test_sponsor_invoice_link_maintains_invoiced_cents(repo, setup) -> None:
+def _issued_sponsor_invoice(repo, setup, sponsor_id: int, cents: int):
     from seasonline.domain_fees import add_invoice_line, create_invoice, issue_invoice
+    from tests.factories import ACTOR, AT
+
+    sponsor_invoice = create_invoice(
+        repo, season_id=int(setup["season"]["id"]), issued_on="2026-08-01",
+        description="Sponsorship instalment", actor=ACTOR, at=AT,
+        sponsor_id=sponsor_id)
+    add_invoice_line(repo, int(sponsor_invoice["id"]),
+                     description="Board rights", quantity=1,
+                     unit_cents=cents, actor=ACTOR, at=AT)
+    return sponsor_invoice, issue_invoice
+
+
+def test_sponsor_invoice_link_maintains_invoiced_cents(repo, setup) -> None:
     from seasonline.domain_payments import void_invoice
     from tests.factories import ACTOR, AT
 
@@ -214,12 +227,8 @@ def test_sponsor_invoice_link_maintains_invoiced_cents(repo, setup) -> None:
                                       "package_name": "official",
                                       "amount_cents": 850_000},
                           actor=ACTOR, at=AT, status="active")
-    invoice = create_invoice(repo, season_id=int(setup["season"]["id"]),
-                             issued_on="2026-08-01",
-                             description="Sponsorship instalment 1",
-                             actor=ACTOR, at=AT, sponsor_id=int(sponsor["id"]))
-    add_invoice_line(repo, int(invoice["id"]), description="Board rights",
-                     quantity=1, unit_cents=425_000, actor=ACTOR, at=AT)
+    invoice, issue_invoice = _issued_sponsor_invoice(
+        repo, setup, int(sponsor["id"]), 425_000)  # draft, not yet invoiced
     assert repo.get("sponsor", int(sponsor["id"]))["invoiced_cents"] in (0, None)
     issue_invoice(repo, int(invoice["id"]), actor=ACTOR, at=AT,
                   as_of="2026-08-01")
@@ -244,3 +253,30 @@ def test_invoice_sponsor_migration_upgrades_older_database(tmp_path) -> None:
         columns = {row["name"] for row in upgraded_store.query(
             "PRAGMA table_info(invoices)", ())}
         assert "sponsor_id" in columns
+
+
+def test_sponsor_board_over_stored_sponsors_and_invoices(repo, setup) -> None:
+    from seasonline.sponsorship_adapters import sponsor_board
+    from tests.factories import ACTOR, AT
+
+    window = {"starts_on": "2026-08-01", "ends_on": "2027-05-31"}
+    sponsor = repo.create("sponsor", {
+        "name": "BankCo", "package_name": "banking",
+        "amount_cents": 850_000, **window}, actor=ACTOR, at=AT,
+        status="active")
+    repo.create("sponsor", {
+        "name": "BankTwo", "package_name": "banking",
+        "amount_cents": 100_000, **window}, actor=ACTOR, at=AT,
+        status="active")  # second banking sponsor
+    board_invoice, issue_board_invoice = _issued_sponsor_invoice(
+        repo, setup, int(sponsor["id"]), 425_000)
+    issue_board_invoice(repo, int(board_invoice["id"]), actor=ACTOR, at=AT,
+                  as_of="2026-08-02")  # board reads it as invoiced
+    board = sponsor_board(repo, as_of="2026-09-01")
+    assert board["sponsor_count"] == 2
+    assert board["invoiced_cents"] == 425_000
+    assert board["exclusivity_conflicts"] == [
+        "category_exclusive:banking:BankCo/BankTwo"]
+    bank = board["sponsors"][0]
+    assert bank["reconciliation_status"] == "part_invoiced"
+    assert bank["uninvoiced_cents"] == 425_000

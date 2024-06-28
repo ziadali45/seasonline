@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-38 entities, 23 reports, 20 integrity checks, 402 commands.
+38 entities, 23 reports, 20 integrity checks, 403 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
@@ -207,7 +207,11 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    `payment record` allocates
    FIFO or to a named invoice, reversals and credit notes are capped at the
    balance, late fees accrue monthly and idempotently, and `team statement`
-   / arrears reports close the loop.
+   / arrears reports close the loop. Sponsors bill through the
+   same invoices (`invoice create --sponsor-id N`): issuing, adding
+   a line or voiding maintains the sponsor's invoiced total, and
+   `sponsor board --as-of D` reconciles package, invoiced and paid
+   per sponsor with category-exclusivity conflicts named.
 11. **Operations** — `venue certification` grades a ground A–E on
     capacity, floodlight lux, surface, pitches and changing rooms,
     names the blockers for the level above, and judges whether it may

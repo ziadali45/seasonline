@@ -67,7 +67,7 @@ def test_bind_alias_defaults_and_falsy_fallback() -> None:
 
 def test_bound_table_keys_are_unique_and_disjoint_from_special() -> None:
     table_keys = [name for name, _func in _BOUND_TABLE]
-    assert len(table_keys) == 181  # bound census
+    assert len(table_keys) == 182  # bound census
     assert len(set(table_keys)) == len(table_keys)
     assert not set(table_keys) & set(_SPECIAL_HANDLERS)
     assert len(_SPECIAL_HANDLERS) == 22
@@ -153,7 +153,7 @@ def test_bound_functions_keep_domain_module_identity() -> None:
     assert by_key["arrears"].__module__ == "seasonline.domain_payments"
     assert by_key["fees_ageing"].__module__ == "seasonline.fees_ageing"
     assert by_key["bracket_tie"].__module__ == "seasonline.playoff_ties"
-    assert by_key["team_sheet_lock"].__module__ == "seasonline.domain_sheets"
+    assert by_key["team_sheet_lock"].__module__ == "seasonline.sheets_locking"
     assert by_key["invoice_void"].__module__ == "seasonline.domain_payments"
     assert by_key["case_tariff"].__module__ == "seasonline.engine_adapters"
     assert by_key["audit_trail"].__module__ == "seasonline.audit_views"
