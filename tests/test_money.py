@@ -2,7 +2,7 @@ import pytest
 
 from seasonline.errors import InputError
 from seasonline.money import allocate_cents, format_cents, parse_cents, percent_cents, split_cents
-from tests.factories import refused
+from tests.factories import assert_refusals, refused
 
 
 @pytest.mark.parametrize(("text", "cents"),
@@ -12,13 +12,14 @@ def test_parse_cents_exact(text: str, cents: int) -> None:
     assert parse_cents(text) == cents
 
 
-@pytest.mark.parametrize(("text", "code"), [
-    ("12.345", "amount_fractional_cents"), ("1,000.00", "amount_format"),
-    ("$12.00", "amount_format"), ("", "amount_blank"), ("abc", "amount_format"),
-    ("1_000", "amount_format"), ("NaN", "amount_format"), ("inf", "amount_format"),])
-def test_parse_cents_refuses(text: str, code: str) -> None:
-    with refused(code, InputError):
-        parse_cents(text)
+def test_parse_cents_refuses() -> None:
+    money_cases = [
+        (code, lambda text=text: parse_cents(text)) for text, code in [
+            ("12.345", "amount_fractional_cents"), ("1,000.00", "amount_format"),
+            ("$12.00", "amount_format"), ("", "amount_blank"),
+            ("abc", "amount_format"), ("1_000", "amount_format"),
+            ("NaN", "amount_format"), ("inf", "amount_format")]]
+    assert_refusals(money_cases, InputError)
 
 
 def test_fractional_cent_code() -> None:
@@ -77,18 +78,18 @@ def test_parse_cents_exact_values(text: str, cents: int) -> None:
     assert parse_cents(format_cents(cents)) == cents
 
 
-@pytest.mark.parametrize(("text", "code"), [
-    ("", "amount_blank"), (" ", "amount_blank"),
-    ("abc", "amount_format"), ("1,000.00", "amount_format"),
-    ("$5.00", "amount_format"), ("5.005", "amount_fractional_cents"),
-    ("5.", "amount_format"), (".5", "amount_format"),
-    ("1e3", "amount_format"), ("NaN", "amount_format"),
-    ("inf", "amount_format"), ("-inf", "amount_format"),
-    ("5.00.1", "amount_format"), ("--5", "amount_format"),
-    ("5 dollars", "amount_format"),])
-def test_parse_cents_refuses_inexact_or_decorated(text: str, code: str) -> None:
-    with refused(code, InputError):
-        parse_cents(text)
+def test_parse_cents_refuses_inexact_or_decorated() -> None:
+    decorated_cases = [
+        (code, lambda text=text: parse_cents(text)) for text, code in [
+            ("", "amount_blank"), (" ", "amount_blank"),
+            ("abc", "amount_format"), ("1,000.00", "amount_format"),
+            ("$5.00", "amount_format"), ("5.005", "amount_fractional_cents"),
+            ("5.", "amount_format"), (".5", "amount_format"),
+            ("1e3", "amount_format"), ("NaN", "amount_format"),
+            ("inf", "amount_format"), ("-inf", "amount_format"),
+            ("5.00.1", "amount_format"), ("--5", "amount_format"),
+            ("5 dollars", "amount_format")]]
+    assert_refusals(decorated_cases, InputError)
 
 
 def test_format_cents_signs_and_padding() -> None:

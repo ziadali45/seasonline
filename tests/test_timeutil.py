@@ -14,19 +14,19 @@ from seasonline.timeutil import (
     parse_time,
     time_of,
 )
-from tests.factories import refused
+from tests.factories import assert_refusals, refused
 
 
-@pytest.mark.parametrize(("bad", "code"), [
-    ("2026-9-5", "date_format"), ("05/09/2026", "date_format"),
-    ("05-09-2026", "date_format"), ("2026/09/05", "date_format"),
-    ("20260905", "date_format"), ("", "date_format"),
-    ("tomorrow", "date_format"), ("2026-02-30", "date_invalid"),
-    ("2026-13-01", "date_invalid"),])
-def test_parse_date_refuses_non_iso_and_impossible(bad: str, code: str) -> None:
+def test_parse_date_refuses_non_iso_and_impossible() -> None:
     assert parse_date("2026-09-05") == date(2026, 9, 5)
-    with refused(code, InputError):
-        parse_date(bad)
+    date_cases = [
+        (code, lambda bad=bad: parse_date(bad)) for bad, code in [
+            ("2026-9-5", "date_format"), ("05/09/2026", "date_format"),
+            ("05-09-2026", "date_format"), ("2026/09/05", "date_format"),
+            ("20260905", "date_format"), ("", "date_format"),
+            ("tomorrow", "date_format"), ("2026-02-30", "date_invalid"),
+            ("2026-13-01", "date_invalid")]]
+    assert_refusals(date_cases, InputError)
 
 
 @pytest.mark.parametrize(("bad", "code"), [

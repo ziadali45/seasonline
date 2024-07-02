@@ -250,6 +250,24 @@ loan caps, sell-on and buy-back clause pricing, training
 compensation, the deadline-day queue and registration impact -- each
 refusing out-of-rule input with a stable code instead of clamping it.
 
+## Officials, venues and sponsorship
+
+Assessment depth judges officials beyond appointment: observer marks
+aggregate by weighted criteria with outlier trimming, grade promotion
+and relegation read observed-match minima, mean thresholds and
+fitness-test validity, appointment gates add conflict-of-interest
+cooling-off, and decline patterns flag chronic decliners and
+no-shows (`season official-assessment`). Venues certify A-E on
+capacity, floodlight lux, surface, pitches and changing rooms;
+inspection checklists score weighted items with critical gates,
+expiry and remedial deadlines, and `venue certification` judges
+hosting a tier at safety-derated capacity. Sponsorship packages
+price naming, shirt, board and programme rights from a rate card
+pro-rated over the season, with category exclusivity, instalment
+invoicing, late terms and renewal uplift; sponsor invoices link to
+the sponsor, so `sponsor board` reconciles package, invoiced and
+paid from the ledger itself.
+
 ## Playoff honours and fees closeout
 
 A decided bracket becomes stored honours through the ceremony, not by
