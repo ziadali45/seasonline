@@ -78,10 +78,13 @@ def sponsor_board(repo: Repository, *, as_of: str) -> SponsorBoard:
                 deal_ends_on=str(sponsor_row["ends_on"])))
         if not (sponsor_row["starts_on"] and sponsor_row["ends_on"]):
             undated_names.append(str(sponsor_row["name"]))
-    board_totals = {total_key: sum(int(board_entry[total_key])
-                                   for board_entry in board_sponsors)
-                    for total_key in ("package_cents", "invoiced_cents",
-                                      "paid_cents")}
+    board_totals = {
+        "package_cents": sum(int(row["amount_cents"] or 0)
+                             for row in sponsor_rows),
+        "invoiced_cents": sum(int(row["invoiced_cents"] or 0)
+                              for row in sponsor_rows),
+        "paid_cents": sum(paid_by_sponsor.get(int(row["id"]), 0)
+                          for row in sponsor_rows)}
     return {"as_of": board_day, "sponsors": board_sponsors,
             "sponsor_count": len(board_sponsors), **board_totals,
             "exclusivity_conflicts": list(exclusivity_conflicts(dated_deals)),
