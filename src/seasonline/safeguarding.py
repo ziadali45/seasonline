@@ -1,0 +1,159 @@
+"""Safeguarding concern triage: categories, floors and deadlines.
+
+A concern is judged by what kind of harm it alleges before how
+serious the reporter rated it: some categories can never sit at
+the bottom of the scale however calmly they were reported, and a
+child or vulnerable adult being involved raises the floor again.
+Deadlines then read off the effective severity alone, so two
+concerns at one severity carry one timetable whoever reported
+them.  Nothing here reads a clock; the report date is explicit.
+"""
+
+from collections.abc import Sequence
+from datetime import date, timedelta
+from typing import NamedTuple
+
+from seasonline.errors import refuse_input_if as _concern_bad
+from seasonline.money import basis_points_of
+
+CONCERN_SEVERITIES = ("low", "medium", "high", "critical")
+
+# Category -> (severity floor, first actions in order, referral home).
+# The floor is policy, not arithmetic: sexual harm and physical
+# harm start at high because the response they need does not wait
+# for a reporter to grade them, while an unsafe-environment report
+# may genuinely be a broken fence latch at low.
+_CATEGORY_POLICY: dict[str, tuple[str, tuple[str, ...], str]] = {
+    "physical_harm": ("high", ("separate_parties", "medical_check",
+                                "preserve_evidence"), "statutory_services"),
+    "sexual_harm": ("high", ("separate_parties", "preserve_evidence",
+                              "do_not_interview"), "statutory_services"),
+    "emotional_harm": ("medium", ("record_account", "support_plan"),
+                       "league_safeguarding_lead"),
+    "neglect": ("medium", ("record_account", "welfare_check"),
+                "league_safeguarding_lead"),
+    "bullying": ("medium", ("record_account", "separate_parties"),
+                 "club_welfare_officer"),
+    "discrimination": ("medium", ("record_account", "notify_equality_lead"),
+                       "league_safeguarding_lead"),
+    "unsafe_environment": ("low", ("make_safe", "record_account"),
+                           "venue_safety_officer"),
+    "financial_exploitation": ("medium", ("freeze_payments",
+                                          "record_account"),
+                               "league_safeguarding_lead"),
+    "online_harm": ("medium", ("preserve_evidence", "record_account"),
+                    "league_safeguarding_lead"),
+    "other": ("low", ("record_account",), "club_welfare_officer"),
+}
+
+CONCERN_CATEGORIES = tuple(_CATEGORY_POLICY)
+
+# Effective severity -> (acknowledge hours, risk assessment days,
+# referral days, review days).  Critical acknowledges the same
+# day and refers the same day; low still gets a dated review so
+# a quiet concern cannot age unnoticed in a drawer.
+_DEADLINE_TABLE: dict[str, tuple[int, int, int, int]] = {
+    "low": (72, 14, 14, 28),
+    "medium": (24, 7, 7, 14),
+    "high": (4, 2, 2, 7),
+    "critical": (1, 1, 1, 3),
+}
+
+
+class ConcernTriage(NamedTuple):
+    """One concern judged: effective severity and its timetable."""
+
+    concern_category: str
+    concern_reported_severity: str
+    concern_effective_severity: str
+    concern_floor_applied: bool
+    concern_acknowledge_by: date
+    concern_risk_assessment_by: date
+    concern_referral_by: date
+    concern_review_by: date
+    concern_first_actions: tuple[str, ...]
+    concern_referral_to: str
+    concern_immediate_danger: bool
+
+
+def _severity_at_least(severity: str, floor: str) -> str:
+    """The higher of two severities on the concern scale."""
+    return CONCERN_SEVERITIES[max(CONCERN_SEVERITIES.index(severity),
+                                  CONCERN_SEVERITIES.index(floor))]
+
+
+def triage_concern(category: str, severity: str, *, reported_on: date,
+                   child_involved: bool = False,
+                   vulnerable_adult: bool = False,
+                   immediate_danger: bool = False) -> ConcernTriage:
+    """Judge one safeguarding concern and date every response step.
+
+    The category floor applies first, then a child or vulnerable
+    adult raises the floor to at least medium (high for the harm
+    categories whose floor already sits there), and immediate
+    danger pins the concern at critical with same-day deadlines
+    whatever the category.  Acknowledge is measured in hours but
+    reported as a date: under 24 hours means the report date
+    itself for high and critical, so the board never shows a
+    deadline already past at breakfast.
+    """
+    _concern_bad(category not in _CATEGORY_POLICY, "concern_category",
+                 f"unknown concern category {category!r}")
+    _concern_bad(severity not in CONCERN_SEVERITIES, "concern_severity",
+                 f"unknown concern severity {severity!r}")
+    floor, actions, referral_home = _CATEGORY_POLICY[category]
+    effective = _severity_at_least(severity, floor)
+    if child_involved or vulnerable_adult:
+        effective = _severity_at_least(effective, "medium")
+    if immediate_danger:
+        effective = "critical"
+    ack_hours, risk_days, referral_days, review_days = (
+        _DEADLINE_TABLE[effective])
+    first_actions = actions
+    if immediate_danger:
+        first_actions = ("contact_emergency_services", *actions)
+    return ConcernTriage(
+        concern_category=category,
+        concern_reported_severity=severity,
+        concern_effective_severity=effective,
+        concern_floor_applied=effective != severity,
+        concern_acknowledge_by=reported_on + timedelta(hours=ack_hours),
+        concern_risk_assessment_by=reported_on + timedelta(days=risk_days),
+        concern_referral_by=reported_on + timedelta(days=referral_days),
+        concern_review_by=reported_on + timedelta(days=review_days),
+        concern_first_actions=first_actions,
+        concern_referral_to=("statutory_services" if immediate_danger
+                             else referral_home),
+        concern_immediate_danger=immediate_danger)
+
+
+class ConcernMixLine(NamedTuple):
+    """One category's share of a concern intake, in basis points."""
+
+    mix_category: str
+    mix_concerns: int
+    mix_share_bp: int
+    mix_high_or_critical: int
+
+
+def concern_mix(triages: Sequence[ConcernTriage]) -> tuple[ConcernMixLine, ...]:
+    """Category mix of triaged concerns, busiest category first.
+
+    Shares are basis points of the whole intake floored once, so
+    they may sum under 10000; the raw counts sit beside them and
+    are the numbers a board should quote.
+    """
+    _concern_bad(not triages, "concern_mix_empty",
+                 "at least one triaged concern is required")
+    by_category: dict[str, list[ConcernTriage]] = {}
+    for triage in triages:
+        by_category.setdefault(triage.concern_category, []).append(triage)
+    lines = [ConcernMixLine(
+        mix_category=category, mix_concerns=len(group),
+        mix_share_bp=basis_points_of(len(group), len(triages)),
+        mix_high_or_critical=sum(
+            1 for item in group
+            if item.concern_effective_severity in ("high", "critical")))
+        for category, group in by_category.items()]
+    return tuple(sorted(lines, key=lambda line: (-line.mix_concerns,
+                                                 line.mix_category)))
