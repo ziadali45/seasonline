@@ -48,7 +48,9 @@ _LEVELS = (
 )
 
 
-def _level_blockers(facts: VenueFacts, level_row: tuple) -> tuple[str, ...]:
+def _level_blockers(facts: VenueFacts,
+                    level_row: tuple[str, int, int, tuple[str, ...], int, int],
+                    ) -> tuple[str, ...]:
     """Every requirement of one level the venue fails, with numbers."""
     level, min_capacity, min_lux, surfaces, min_pitches, min_rooms = level_row
     return tuple(blocker for blocker in (
