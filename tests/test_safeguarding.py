@@ -51,7 +51,8 @@ def test_immediate_danger_pins_critical_same_day() -> None:
     assert triage.concern_effective_severity == "critical"
     assert triage.concern_referral_by == date(2027, 3, 2)
     assert triage.concern_first_actions[0] == "contact_emergency_services"
-    assert triage.concern_referral_to == "statutory_services"
+    assert (triage.concern_referral_to, triage.concern_immediate_danger) == (
+        "statutory_services", True)
 
 
 def test_concern_mix_exact_shares() -> None:
@@ -69,13 +70,14 @@ def test_concern_mix_exact_shares() -> None:
 
 
 def test_triage_refusals_and_deadline_order_property() -> None:
-    assert_refusals([
+    refusal_cases = [
         ("concern_category", lambda: triage_concern(
             "rudeness", "low", reported_on=REPORTED)),
         ("concern_severity", lambda: triage_concern(
             "bullying", "severe", reported_on=REPORTED)),
         ("concern_mix_empty", lambda: concern_mix([])),
-    ], InputError)
+    ]
+    assert_refusals(refusal_cases, InputError)
     rng = random.Random(20270301)
     for _ in range(200):
         triage = triage_concern(

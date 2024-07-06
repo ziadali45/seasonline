@@ -17,33 +17,37 @@ from seasonline.errors import refuse_input_if as _concern_bad
 from seasonline.money import basis_points_of
 
 CONCERN_SEVERITIES = ("low", "medium", "high", "critical")
+_LEAD_HOME = "league_safeguarding_lead"
 
-# Category -> (severity floor, first actions in order, referral home).
-# The floor is policy, not arithmetic: sexual harm and physical
-# harm start at high because the response they need does not wait
-# for a reporter to grade them, while an unsafe-environment report
-# may genuinely be a broken fence latch at low.
-_CATEGORY_POLICY: dict[str, tuple[str, tuple[str, ...], str]] = {
+# Category -> (severity floor, first actions in order).  The floor
+# is policy, not arithmetic: sexual harm and physical harm start
+# at high because the response they need does not wait for a
+# reporter to grade them, while an unsafe-environment report may
+# genuinely be a broken fence latch at low.  Referral homes are
+# grouped below the table: statutory for the harm categories, the
+# club welfare officer for bullying and the residual bucket, the
+# venue safety officer for environment, the league lead for rest.
+_CATEGORY_POLICY: dict[str, tuple[str, tuple[str, ...]]] = {
     "physical_harm": ("high", ("separate_parties", "medical_check",
-                                "preserve_evidence"), "statutory_services"),
+                               "preserve_evidence")),
     "sexual_harm": ("high", ("separate_parties", "preserve_evidence",
-                              "do_not_interview"), "statutory_services"),
-    "emotional_harm": ("medium", ("record_account", "support_plan"),
-                       "league_safeguarding_lead"),
-    "neglect": ("medium", ("record_account", "welfare_check"),
-                "league_safeguarding_lead"),
-    "bullying": ("medium", ("record_account", "separate_parties"),
-                 "club_welfare_officer"),
-    "discrimination": ("medium", ("record_account", "notify_equality_lead"),
-                       "league_safeguarding_lead"),
-    "unsafe_environment": ("low", ("make_safe", "record_account"),
-                           "venue_safety_officer"),
+                             "do_not_interview")),
+    "emotional_harm": ("medium", ("record_account", "support_plan")),
+    "neglect": ("medium", ("record_account", "welfare_check")),
+    "bullying": ("medium", ("record_account", "separate_parties")),
+    "discrimination": ("medium", ("record_account",
+                                  "notify_equality_lead")),
+    "unsafe_environment": ("low", ("make_safe", "record_account")),
     "financial_exploitation": ("medium", ("freeze_payments",
-                                          "record_account"),
-                               "league_safeguarding_lead"),
-    "online_harm": ("medium", ("preserve_evidence", "record_account"),
-                    "league_safeguarding_lead"),
-    "other": ("low", ("record_account",), "club_welfare_officer"),
+                                          "record_account")),
+    "online_harm": ("medium", ("preserve_evidence", "record_account")),
+    "other": ("low", ("record_account",)),
+}
+_REFERRAL_HOME = {
+    **{name: "statutory_services"
+       for name in ("physical_harm", "sexual_harm")},
+    **{name: "club_welfare_officer" for name in ("bullying", "other")},
+    "unsafe_environment": "venue_safety_officer",
 }
 
 CONCERN_CATEGORIES = tuple(_CATEGORY_POLICY)
@@ -101,17 +105,17 @@ def triage_concern(category: str, severity: str, *, reported_on: date,
                  f"unknown concern category {category!r}")
     _concern_bad(severity not in CONCERN_SEVERITIES, "concern_severity",
                  f"unknown concern severity {severity!r}")
-    floor, actions, referral_home = _CATEGORY_POLICY[category]
+    floor, actions = _CATEGORY_POLICY[category]
+    referral_home = _REFERRAL_HOME.get(category, _LEAD_HOME)
     effective = _severity_at_least(severity, floor)
     if child_involved or vulnerable_adult:
         effective = _severity_at_least(effective, "medium")
-    if immediate_danger:
-        effective = "critical"
-    ack_hours, risk_days, referral_days, review_days = (
-        _DEADLINE_TABLE[effective])
     first_actions = actions
     if immediate_danger:
+        effective = "critical"
         first_actions = ("contact_emergency_services", *actions)
+    ack_hours, risk_days, referral_days, review_days = (
+        _DEADLINE_TABLE[effective])
     return ConcernTriage(
         concern_category=category,
         concern_reported_severity=severity,
