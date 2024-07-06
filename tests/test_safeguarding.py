@@ -90,3 +90,45 @@ def test_triage_refusals_and_deadline_order_property() -> None:
         assert CONCERN_SEVERITIES.index(
             triage.concern_effective_severity) >= CONCERN_SEVERITIES.index(
                 triage.concern_reported_severity)
+
+
+def test_referral_escalation_ladder_exact() -> None:
+    from seasonline.safeguarding import referral_escalation
+
+    quiet = referral_escalation("club_welfare_officer", "medium",
+                                as_of=REPORTED, days_waiting=3)
+    assert (quiet.escalation_to, quiet.escalation_moved) == (
+        "club_welfare_officer", False)
+    assert quiet.escalation_response_by == date(2027, 3, 8)
+    missed = referral_escalation("club_welfare_officer", "high",
+                                 as_of=REPORTED, days_waiting=9,
+                                 missed_deadline=True, repeat_concern=True)
+    assert missed.escalation_to == "emergency_services"
+    assert missed.escalation_reasons == (
+        "deadline_missed", "repeat_concern", "silence_over_limit:9/7")
+    assert missed.escalation_at_top is True
+    conflicted = referral_escalation("club_welfare_officer", "low",
+                                     as_of=REPORTED, days_waiting=0,
+                                     conflict_of_interest=True)
+    assert conflicted.escalation_to == "league_safeguarding_lead"
+    danger = referral_escalation("league_safeguarding_lead", "low",
+                                 as_of=REPORTED, days_waiting=0,
+                                 immediate_danger=True)
+    assert danger.escalation_to == "emergency_services"
+    assert danger.escalation_response_by == REPORTED
+
+
+def test_referral_escalation_refusals() -> None:
+    from seasonline.safeguarding import referral_escalation
+
+    escalation_cases = [
+        ("referral_rung", lambda: referral_escalation(
+            "head_coach", "low", as_of=REPORTED, days_waiting=0)),
+        ("referral_severity", lambda: referral_escalation(
+            "club_welfare_officer", "severe", as_of=REPORTED,
+            days_waiting=0)),
+        ("referral_waiting", lambda: referral_escalation(
+            "club_welfare_officer", "low", as_of=REPORTED,
+            days_waiting=-1)),
+    ]
+    assert_refusals(tuple(escalation_cases), InputError)

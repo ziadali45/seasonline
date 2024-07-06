@@ -161,3 +161,74 @@ def concern_mix(triages: Sequence[ConcernTriage]) -> tuple[ConcernMixLine, ...]:
         for category, group in by_category.items()]
     return tuple(sorted(lines, key=lambda line: (-line.mix_concerns,
                                                  line.mix_category)))
+
+
+REFERRAL_LADDER = ("club_welfare_officer", "league_safeguarding_lead",
+                   "statutory_services", "emergency_services")
+
+# Ladder rung -> days that rung may hold a concern before silence
+# itself escalates it.  Higher rungs answer faster because a
+# concern only reaches them when waiting has already failed.
+_RUNG_RESPONSE_DAYS = {"club_welfare_officer": 7,
+                       "league_safeguarding_lead": 3,
+                       "statutory_services": 2,
+                       "emergency_services": 0}
+
+
+class ReferralEscalation(NamedTuple):
+    """Where a concern sits on the referral ladder and why it moves."""
+
+    escalation_from: str
+    escalation_to: str
+    escalation_moved: bool
+    escalation_reasons: tuple[str, ...]
+    escalation_response_by: date
+    escalation_at_top: bool
+
+
+def referral_escalation(current_rung: str, severity: str, *,
+                        as_of: date, days_waiting: int,
+                        missed_deadline: bool = False,
+                        repeat_concern: bool = False,
+                        conflict_of_interest: bool = False,
+                        immediate_danger: bool = False) -> ReferralEscalation:
+    """Judge whether a concern climbs the referral ladder at ``as_of``.
+
+    Reasons accumulate in ladder order -- immediate danger jumps
+    straight to emergency services, a conflict of interest (the
+    subject is the welfare officer, say) skips the conflicted
+    rung, and missed deadlines, repeats and plain silence each
+    climb one rung.  A concern already at the top stays there
+    with its reasons named, never wraps or drops.
+    """
+    _concern_bad(current_rung not in REFERRAL_LADDER, "referral_rung",
+                 f"unknown referral rung {current_rung!r}")
+    _concern_bad(severity not in CONCERN_SEVERITIES, "referral_severity",
+                 f"unknown referral severity {severity!r}")
+    _concern_bad(not 0 <= days_waiting <= 3650, "referral_waiting",
+                 "days waiting must lie in 0..3650")
+    rung_index = REFERRAL_LADDER.index(current_rung)
+    climb_reasons: list[str] = []
+    if immediate_danger is True:
+        climb_reasons.append("immediate_danger")
+        rung_index = len(REFERRAL_LADDER) - 1
+    silence_limit = _RUNG_RESPONSE_DAYS[current_rung]
+    climb_triggers = (
+        (conflict_of_interest, "conflict_of_interest"),
+        (missed_deadline, "deadline_missed"),
+        (repeat_concern, "repeat_concern"),
+        (days_waiting > silence_limit and severity in ("high", "critical"),
+         f"silence_over_limit:{days_waiting}/{silence_limit}"),
+    )
+    for trigger_fired, trigger_reason in climb_triggers:
+        if trigger_fired:
+            climb_reasons.append(trigger_reason)
+            rung_index = min(rung_index + 1, len(REFERRAL_LADDER) - 1)
+    destination = REFERRAL_LADDER[rung_index]
+    return ReferralEscalation(
+        escalation_from=current_rung, escalation_to=destination,
+        escalation_moved=destination != current_rung,
+        escalation_reasons=tuple(climb_reasons),
+        escalation_response_by=as_of + timedelta(
+            days=_RUNG_RESPONSE_DAYS[destination]),
+        escalation_at_top=destination == REFERRAL_LADDER[-1])
