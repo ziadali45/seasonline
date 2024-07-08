@@ -232,3 +232,117 @@ def referral_escalation(current_rung: str, severity: str, *,
         escalation_response_by=as_of + timedelta(
             days=_RUNG_RESPONSE_DAYS[destination]),
         escalation_at_top=destination == REFERRAL_LADDER[-1])
+
+
+CONCERN_STATUSES = ("reported", "acknowledged", "investigating",
+                    "referred", "closed")
+
+
+class ConcernCase(NamedTuple):
+    """One open or closed concern on the ageing board."""
+
+    case_id: int
+    case_category: str
+    case_severity: str
+    case_reported_on: date
+    case_status: str
+    case_last_action_on: date
+
+
+class ConcernAgeLine(NamedTuple):
+    """Ageing verdict for one concern at the reading date."""
+
+    age_case_id: int
+    age_days: int
+    age_bucket: str
+    age_overdue_steps: tuple[str, ...]
+    age_days_since_action: int
+    age_stale: bool
+
+
+class ConcernAgeingBoard(NamedTuple):
+    """Every concern aged at one date, oldest open case first."""
+
+    ageing_lines: tuple[ConcernAgeLine, ...]
+    ageing_open: int
+    ageing_overdue: int
+    ageing_stale: int
+    ageing_overdue_bp: int
+    ageing_oldest_open_days: int
+
+
+def _age_bucket(age_days: int) -> str:
+    """Ageing bucket label; boundaries belong to the younger bucket."""
+    if age_days <= 7:
+        return "week"
+    if age_days <= 30:
+        return "month"
+    return "quarter" if age_days <= 90 else "over_quarter"
+
+
+def concern_ageing(cases: Sequence[ConcernCase], *,
+                   as_of: date) -> ConcernAgeingBoard:
+    """Age concern cases against their triage timetables at ``as_of``.
+
+    Overdue steps read off the same deadlines triage issued:
+    unacknowledged past the acknowledge date, still investigating
+    past referral, or open past review.  Closed cases age for
+    the record but can be neither overdue nor stale -- a closed
+    case is history, not backlog.  Stale means no recorded action
+    inside the severity's review interval.
+    """
+    _concern_bad(not cases, "concern_ageing_empty",
+                 "at least one concern case is required")
+    _concern_bad(any(item.case_id < 1 for item in cases),
+                 "concern_ageing_id", "concern case id must be positive")
+    case_ids = [item.case_id for item in cases]
+    _concern_bad(len(set(case_ids)) != len(case_ids),
+                 "concern_ageing_duplicate", "a concern case ages once")
+    _concern_bad(any(item.case_status not in CONCERN_STATUSES
+                     for item in cases), "concern_ageing_status",
+                 f"concern status must be one of {CONCERN_STATUSES}")
+    _concern_bad(any(item.case_reported_on > as_of for item in cases),
+                 "concern_ageing_future",
+                 "a concern cannot be reported after the reading date")
+    _concern_bad(any(item.case_last_action_on < item.case_reported_on
+                     or item.case_last_action_on > as_of for item in cases),
+                 "concern_ageing_action",
+                 "last action must lie between report and reading date")
+    ageing_lines: list[ConcernAgeLine] = []
+    for concern_case in cases:
+        timetable = triage_concern(concern_case.case_category,
+                                   concern_case.case_severity,
+                                   reported_on=concern_case.case_reported_on)
+        overdue_steps: list[str] = []
+        if concern_case.case_status == "reported" and (
+                as_of > timetable.concern_acknowledge_by):
+            overdue_steps.append("acknowledge")
+        if concern_case.case_status in ("acknowledged", "investigating") and (
+                as_of > timetable.concern_referral_by):
+            overdue_steps.append("referral")
+        if concern_case.case_status != "closed" and (
+                as_of > timetable.concern_review_by):
+            overdue_steps.append("review")
+        since_action = (as_of - concern_case.case_last_action_on).days
+        review_interval = _DEADLINE_TABLE[
+            timetable.concern_effective_severity][3]
+        ageing_lines.append(ConcernAgeLine(
+            age_case_id=concern_case.case_id,
+            age_days=(as_of - concern_case.case_reported_on).days,
+            age_bucket=_age_bucket(
+                (as_of - concern_case.case_reported_on).days),
+            age_overdue_steps=tuple(overdue_steps),
+            age_days_since_action=since_action,
+            age_stale=(concern_case.case_status != "closed"
+                       and since_action > review_interval)))
+    ageing_lines.sort(key=lambda line: (-line.age_days, line.age_case_id))
+    open_cases = [item for item in cases if item.case_status != "closed"]
+    overdue_count = sum(1 for line in ageing_lines if line.age_overdue_steps)
+    return ConcernAgeingBoard(
+        ageing_lines=tuple(ageing_lines), ageing_open=len(open_cases),
+        ageing_overdue=overdue_count,
+        ageing_stale=sum(1 for line in ageing_lines if line.age_stale),
+        ageing_overdue_bp=basis_points_of(overdue_count, len(cases)),
+        ageing_oldest_open_days=max(
+            ((as_of - item.case_reported_on).days for item in open_cases),
+            default=0))

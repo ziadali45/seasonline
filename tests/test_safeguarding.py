@@ -132,3 +132,47 @@ def test_referral_escalation_refusals() -> None:
             days_waiting=-1)),
     ]
     assert_refusals(tuple(escalation_cases), InputError)
+
+
+def test_concern_ageing_exact_board() -> None:
+    from seasonline.safeguarding import ConcernCase, concern_ageing
+
+    board = concern_ageing([
+        ConcernCase(1, "bullying", "medium", date(2027, 2, 1),
+                    "reported", date(2027, 2, 1)),
+        ConcernCase(2, "other", "low", date(2027, 2, 25),
+                    "acknowledged", date(2027, 2, 26)),
+        ConcernCase(3, "neglect", "high", date(2026, 11, 1),
+                    "closed", date(2026, 12, 1)),
+    ], as_of=date(2027, 3, 1))
+    by_id = {line.age_case_id: line for line in board.ageing_lines}
+    assert by_id[1].age_days == 28
+    assert by_id[1].age_bucket == "month"
+    assert by_id[1].age_overdue_steps == ("acknowledge", "review")
+    assert by_id[1].age_stale is True
+    assert by_id[2].age_overdue_steps == ()
+    assert by_id[3].age_bucket == "over_quarter"
+    assert by_id[3].age_overdue_steps == ()
+    assert (board.ageing_open, board.ageing_overdue,
+            board.ageing_stale) == (2, 1, 1)
+    assert board.ageing_overdue_bp == 3333
+    assert board.ageing_oldest_open_days == 28
+
+
+def test_concern_ageing_refusals() -> None:
+    from seasonline.safeguarding import ConcernCase, concern_ageing
+
+    ageing_case = ConcernCase(1, "bullying", "medium", REPORTED,
+                              "reported", REPORTED)
+    ageing_cases = [
+        ("concern_ageing_empty", lambda: concern_ageing(
+            [], as_of=REPORTED)),
+        ("concern_ageing_duplicate", lambda: concern_ageing(
+            [ageing_case, ageing_case], as_of=REPORTED)),
+        ("concern_ageing_status", lambda: concern_ageing(
+            [ageing_case._replace(case_status="pending")],
+            as_of=REPORTED)),
+        ("concern_ageing_future", lambda: concern_ageing(
+            [ageing_case], as_of=date(2027, 2, 1))),
+    ]
+    assert_refusals(tuple(ageing_cases), InputError)
