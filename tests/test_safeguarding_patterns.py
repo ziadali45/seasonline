@@ -1,0 +1,75 @@
+"""Repeat-concern patterns: person, venue and team clusters."""
+
+import random
+from datetime import date, timedelta
+
+from seasonline.errors import InputError
+from seasonline.safeguarding_patterns import ConcernRecord, repeat_patterns
+from tests.factories import assert_refusals
+
+AS_OF = date(2027, 3, 1)
+
+
+def _record(case_id: int, person: str, venue: str, team: str,
+            reported: date, severity: str = "medium",
+            category: str = "bullying") -> ConcernRecord:
+    return ConcernRecord(case_id, person, venue, team, category,
+                         severity, reported)
+
+
+def test_repeat_patterns_exact_clusters() -> None:
+    board = repeat_patterns([
+        _record(1, "Coach A", "Arena", "Alpha", date(2027, 1, 5)),
+        _record(2, "Coach A", "Arena", "Beta", date(2027, 2, 1),
+                severity="high", category="emotional_harm"),
+        _record(3, "Coach A", "Other Ground", "Alpha", date(2027, 2, 20)),
+        _record(4, "Parent B", "Arena", "Alpha", date(2026, 6, 1)),
+        _record(5, "Parent B", "", "Gamma", date(2027, 2, 25)),
+    ], as_of=AS_OF, window_days=180, threshold=3)
+    assert (board.pattern_records, board.pattern_in_window) == (5, 4)
+    by_key = {(line.pattern_dimension, line.pattern_key): line
+              for line in board.pattern_lines}
+    person = by_key[("person", "Coach A")]
+    assert person.pattern_concerns == 3
+    assert person.pattern_span_days == 46
+    assert person.pattern_worst_severity == "high"
+    assert person.pattern_categories == ("bullying", "emotional_harm")
+    assert person.pattern_level == "watch"
+    assert ("venue", "Arena") not in by_key  # only two in window
+    assert board.pattern_flagged_keys == 1
+    assert board.pattern_flagged_bp == 2500
+
+
+def test_critical_cluster_escalates_and_refusals() -> None:
+    critical_board = repeat_patterns([
+        _record(1, "Coach A", "Arena", "Alpha", AS_OF, severity="critical"),
+        _record(2, "Coach A", "Arena", "Alpha", AS_OF),
+        _record(3, "Coach A", "Arena", "Alpha", AS_OF),
+    ], as_of=AS_OF)
+    assert critical_board.pattern_escalated_keys == 3
+    pattern_cases = [
+        ("pattern_records_empty", lambda: repeat_patterns(
+            [], as_of=AS_OF)),
+        ("pattern_threshold", lambda: repeat_patterns(
+            [_record(1, "A", "V", "T", AS_OF)], as_of=AS_OF, threshold=1)),
+        ("pattern_duplicate", lambda: repeat_patterns(
+            [_record(1, "A", "V", "T", AS_OF),
+             _record(1, "B", "V", "T", AS_OF)], as_of=AS_OF)),
+        ("pattern_future", lambda: repeat_patterns(
+            [_record(1, "A", "V", "T", AS_OF + timedelta(days=1))],
+            as_of=AS_OF)),
+    ]
+    assert_refusals(tuple(pattern_cases), InputError)
+
+
+def test_pattern_counts_never_exceed_window_property() -> None:
+    rng = random.Random(20270302)
+    records = [_record(index + 1, f"Person {rng.randrange(4)}",
+                       f"Venue {rng.randrange(3)}",
+                       f"Team {rng.randrange(3)}",
+                       AS_OF - timedelta(days=rng.randrange(400)))
+               for index in range(60)]
+    board = repeat_patterns(records, as_of=AS_OF, threshold=4)
+    for line in board.pattern_lines:
+        assert 4 <= line.pattern_concerns <= board.pattern_in_window
+        assert line.pattern_first_on <= line.pattern_latest_on <= AS_OF
