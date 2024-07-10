@@ -346,3 +346,78 @@ def concern_ageing(cases: Sequence[ConcernCase], *,
         ageing_oldest_open_days=max(
             ((as_of - item.case_reported_on).days for item in open_cases),
             default=0))
+
+
+class ClosureFacts(NamedTuple):
+    """What a concern file holds when closure is proposed."""
+
+    closure_category: str
+    closure_severity: str
+    closure_status: str
+    closure_referral_made: bool
+    closure_risk_assessed: bool
+    closure_support_plan: bool
+    closure_reporter_informed: bool
+    closure_subject_informed: bool
+    closure_actions_complete: bool
+    closure_review_held: bool
+    closure_days_open: int
+
+
+class ClosureVerdict(NamedTuple):
+    """Closure checklist verdict with every missing item named."""
+
+    closure_ready: bool
+    closure_missing: tuple[str, ...]
+    closure_required: tuple[str, ...]
+    closure_minimum_days: int
+    closure_early: bool
+
+
+def closure_checklist(facts: ClosureFacts) -> ClosureVerdict:
+    """Judge whether a concern may close, item by item.
+
+    Every concern needs its actions complete, a review held and
+    the reporter informed.  High and critical concerns add a
+    referral actually made, a risk assessment and a support
+    plan; the subject is informed unless the category is one
+    where informing them could endanger someone (sexual and
+    physical harm, where statutory services own that decision).
+    A minimum open period by severity stops same-day closure of
+    serious concerns however tidy the paperwork looks.
+    """
+    _concern_bad(facts.closure_category not in _CATEGORY_POLICY,
+                 "closure_category", "closure category is not known")
+    _concern_bad(facts.closure_severity not in CONCERN_SEVERITIES,
+                 "closure_severity", "closure severity is not on scale")
+    _concern_bad(facts.closure_status not in CONCERN_STATUSES,
+                 "closure_status", "closure status is not a concern status")
+    _concern_bad(not 0 <= facts.closure_days_open <= 3650,
+                 "closure_days_open", "days open must lie in 0..3650")
+    serious = facts.closure_severity in ("high", "critical")
+    checklist = (
+        ("actions_complete", facts.closure_actions_complete, True),
+        ("review_held", facts.closure_review_held, True),
+        ("reporter_informed", facts.closure_reporter_informed, True),
+        ("referral_made", facts.closure_referral_made, serious),
+        ("risk_assessed", facts.closure_risk_assessed, serious),
+        ("support_plan", facts.closure_support_plan, serious),
+        ("subject_informed", facts.closure_subject_informed,
+         facts.closure_category not in ("sexual_harm", "physical_harm")),
+    )
+    required = tuple(name for name, _done, needed in checklist if needed)
+    missing = tuple(name for name, done, needed in checklist
+                    if needed and not done)
+    if facts.closure_status == "closed":
+        missing = (*missing, "already_closed")
+    minimum_days = {"low": 0, "medium": 7, "high": 14,
+                    "critical": 28}[facts.closure_severity]
+    early = facts.closure_days_open < minimum_days
+    if early:
+        missing = (*missing,
+                   f"minimum_open_period:{facts.closure_days_open}"
+                   f"/{minimum_days}")
+    return ClosureVerdict(
+        closure_ready=not missing, closure_missing=missing,
+        closure_required=required, closure_minimum_days=minimum_days,
+        closure_early=early)
