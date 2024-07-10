@@ -176,3 +176,46 @@ def test_concern_ageing_refusals() -> None:
             [ageing_case], as_of=date(2027, 2, 1))),
     ]
     assert_refusals(tuple(ageing_cases), InputError)
+
+
+def test_closure_checklist_exact_items() -> None:
+    from seasonline.safeguarding import ClosureFacts, closure_checklist
+
+    ready = closure_checklist(ClosureFacts(
+        "bullying", "medium", "investigating", False, False, False,
+        True, True, True, True, 10))
+    assert ready.closure_ready is True
+    assert ready.closure_required == (
+        "actions_complete", "review_held", "reporter_informed",
+        "subject_informed")
+    blocked = closure_checklist(ClosureFacts(
+        "sexual_harm", "critical", "referred", True, False, False,
+        True, False, True, False, 5))
+    assert blocked.closure_ready is False
+    assert blocked.closure_missing == (
+        "review_held", "risk_assessed", "support_plan",
+        "minimum_open_period:5/28")
+    assert blocked.closure_early is True
+    closed = closure_checklist(ClosureFacts(
+        "other", "low", "closed", False, False, False,
+        True, True, True, True, 40))
+    assert closed.closure_missing == ("already_closed",)
+
+
+def test_closure_checklist_refusals() -> None:
+    from seasonline.safeguarding import ClosureFacts, closure_checklist
+
+    closure_facts = ClosureFacts(
+        closure_category="bullying", closure_severity="medium",
+        closure_status="investigating", closure_referral_made=False,
+        closure_risk_assessed=False, closure_support_plan=False,
+        closure_reporter_informed=True, closure_subject_informed=True,
+        closure_actions_complete=True, closure_review_held=True,
+        closure_days_open=10)
+    closure_cases = [
+        ("closure_category", lambda: closure_checklist(
+            closure_facts._replace(closure_category="rudeness"))),
+        ("closure_days_open", lambda: closure_checklist(
+            closure_facts._replace(closure_days_open=-1))),
+    ]
+    assert_refusals(tuple(closure_cases), InputError)
