@@ -73,3 +73,31 @@ def test_pattern_counts_never_exceed_window_property() -> None:
     for line in board.pattern_lines:
         assert 4 <= line.pattern_concerns <= board.pattern_in_window
         assert line.pattern_first_on <= line.pattern_latest_on <= AS_OF
+
+
+def test_anonymised_aggregate_suppresses_small_cells() -> None:
+    from seasonline.safeguarding_patterns import anonymised_aggregate
+
+    records = [_record(index + 1, "A", "V", "T", AS_OF)
+               for index in range(6)]
+    records += [_record(10 + offset, "B", "V", "T", AS_OF,
+                        severity="critical", category="sexual_harm")
+                for offset in range(2)]
+    report = anonymised_aggregate(records, minimum_cell=5)
+    cells = {(cell.cell_category, cell.cell_severity): cell
+             for cell in report.aggregate_cells}
+    published = cells[("bullying", "medium")]
+    assert (published.cell_concerns, published.cell_share_bp) == (6, 7500)
+    hidden = cells[("sexual_harm", "critical")]
+    assert hidden.cell_suppressed is True
+    assert hidden.cell_concerns is None and hidden.cell_share_bp is None
+    assert cells[("neglect", "low")].cell_concerns == 0
+    assert (report.aggregate_total, report.aggregate_published,
+            report.aggregate_suppressed_cells,
+            report.aggregate_suppressed_concerns) == (8, 6, 1, 2)
+    aggregate_cases = [
+        ("aggregate_records_empty", lambda: anonymised_aggregate([])),
+        ("aggregate_minimum_cell", lambda: anonymised_aggregate(
+            records, minimum_cell=1)),
+    ]
+    assert_refusals(tuple(aggregate_cases), InputError)
