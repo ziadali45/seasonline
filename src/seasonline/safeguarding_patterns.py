@@ -64,6 +64,13 @@ def _key_of(record: ConcernRecord, dimension: str) -> str:
             "team": record.record_team}[dimension]
 
 
+def _checked_records(records: Sequence[ConcernRecord], *,
+                     empty_code: str) -> None:
+    """Shared intake guards: non-empty, known category and severity."""
+    _pattern_bad(not records, empty_code,
+                 "at least one concern record is required")
+
+
 def repeat_patterns(records: Sequence[ConcernRecord], *, as_of: date,
                     window_days: int = 180,
                     threshold: int = 3) -> PatternBoard:
@@ -75,8 +82,7 @@ def repeat_patterns(records: Sequence[ConcernRecord], *, as_of: date,
     Blank keys never cluster -- three reports with no venue named
     are missing data, not a dangerous ground.
     """
-    _pattern_bad(not records, "pattern_records_empty",
-                 "at least one concern record is required")
+    _checked_records(records, empty_code="pattern_records_empty")
     _pattern_bad(not 1 <= window_days <= 3650, "pattern_window",
                  "pattern window must lie in 1..3650 days")
     _pattern_bad(not 2 <= threshold <= 50, "pattern_threshold",
@@ -131,3 +137,69 @@ def repeat_patterns(records: Sequence[ConcernRecord], *, as_of: date,
             1 for line in pattern_lines if line.pattern_level == "escalate"),
         pattern_flagged_bp=basis_points_of(len(pattern_lines),
                                            len(in_window)))
+
+
+class AggregateCell(NamedTuple):
+    """One published cell, or its suppression marker."""
+
+    cell_category: str
+    cell_severity: str
+    cell_concerns: int | None
+    cell_suppressed: bool
+    cell_share_bp: int | None
+
+
+class AggregateReport(NamedTuple):
+    """Anonymised category-by-severity table safe to publish."""
+
+    aggregate_cells: tuple[AggregateCell, ...]
+    aggregate_total: int
+    aggregate_published: int
+    aggregate_suppressed_cells: int
+    aggregate_suppressed_concerns: int
+    aggregate_minimum_cell: int
+
+
+def anonymised_aggregate(records: Sequence[ConcernRecord], *,
+                         minimum_cell: int = 5) -> AggregateReport:
+    """Category-by-severity counts with small cells suppressed.
+
+    A cell below ``minimum_cell`` publishes as suppressed with no
+    count and no share -- in a small league, "two sexual-harm
+    concerns, both critical" identifies people.  The total still
+    publishes, and suppressed concerns are counted in aggregate
+    so the table reconciles without naming where they sit.  A
+    category with no concerns at all publishes an honest zero:
+    zero identifies nobody.
+    """
+    _checked_records(records, empty_code="aggregate_records_empty")
+    _pattern_bad(not 2 <= minimum_cell <= 50, "aggregate_minimum_cell",
+                 "minimum publishable cell must lie in 2..50")
+    counts: dict[tuple[str, str], int] = {}
+    for aggregate_record in records:
+        cell_key = (aggregate_record.record_category,
+                    aggregate_record.record_severity)
+        counts[cell_key] = counts.get(cell_key, 0) + 1
+    aggregate_cells: list[AggregateCell] = []
+    suppressed_cells = 0
+    suppressed_concerns = 0
+    for category in CONCERN_CATEGORIES:
+        for severity in CONCERN_SEVERITIES:
+            cell_count = counts.get((category, severity), 0)
+            suppressed = 0 < cell_count < minimum_cell
+            if suppressed:
+                suppressed_cells += 1
+                suppressed_concerns += cell_count
+            aggregate_cells.append(AggregateCell(
+                cell_category=category, cell_severity=severity,
+                cell_concerns=None if suppressed else cell_count,
+                cell_suppressed=suppressed,
+                cell_share_bp=(None if suppressed else basis_points_of(
+                    cell_count, len(records)))))
+    return AggregateReport(
+        aggregate_cells=tuple(aggregate_cells),
+        aggregate_total=len(records),
+        aggregate_published=len(records) - suppressed_concerns,
+        aggregate_suppressed_cells=suppressed_cells,
+        aggregate_suppressed_concerns=suppressed_concerns,
+        aggregate_minimum_cell=minimum_cell)
