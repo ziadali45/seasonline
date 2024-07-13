@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-38 entities, 23 reports, 20 integrity checks, 406 commands.
+38 entities, 23 reports, 20 integrity checks, 407 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
@@ -133,6 +133,11 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    matchday incident and returns its triage deadlines and follow-up
    actions from the stored severity, escalated for safeguarding or a
    stopped match; `incident resolve` closes it with a resolution.
+   `incident concern-board --as-of D` ages every incident against
+   the safeguarding timetable for an operator-declared category,
+   flags repeat reporters and venues inside a window, and
+   publishes an anonymised severity aggregate with small cells
+   suppressed rather than identifying anyone.
    `result record` / `verify` / `dispute` / `void` run the result
    workflow (void returns the fixture to scheduled for replay);
    `result confirmation` shows the confirm-by (7 days) and

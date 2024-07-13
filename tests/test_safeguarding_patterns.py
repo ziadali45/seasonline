@@ -101,3 +101,23 @@ def test_anonymised_aggregate_suppresses_small_cells() -> None:
             records, minimum_cell=1)),
     ]
     assert_refusals(tuple(aggregate_cases), InputError)
+
+
+def test_incident_concern_board_over_stored_rows(repo, setup) -> None:
+    from seasonline.safeguarding_adapters import incident_concern_board
+    from tests.factories import make_fixture, report_incident
+
+    fixture = make_fixture(repo, setup)
+    for day in ("2026-09-05", "2026-09-12", "2026-09-19"):
+        report_incident(repo, fixture, occurred_on=day,
+                        reported_at=f"{day}T16:40:00",
+                        venue_id=int(setup["venue"]["id"]))
+    board = incident_concern_board(repo, as_of="2026-10-01",
+                                   category="unsafe_environment")
+    assert board["incidents"] == 3
+    assert board["open"] == 3
+    assert board["overdue"] == 3
+    pattern_keys = {(line["dimension"], line["key"])
+                    for line in board["patterns"]}
+    assert ("person", "Match delegate") in pattern_keys
+    assert board["aggregate"]["suppressed_concerns"] == 3
