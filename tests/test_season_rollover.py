@@ -46,3 +46,24 @@ def test_rollover_refusals() -> None:
             [RolloverCount("team", 2, 3)], as_of=ENDS, season_ends_on=ENDS)),
     ]
     assert_refusals(tuple(rollover_cases), InputError)
+
+
+def test_archive_completeness_exact_gaps() -> None:
+    from seasonline.season_rollover import archive_completeness
+
+    audit = archive_completeness(
+        [RolloverCount("fixture", 132), RolloverCount("result", 132),
+         RolloverCount("award", 5)],
+        [RolloverCount("fixture", 132), RolloverCount("result", 130),
+         RolloverCount("incident", 2)])
+    assert audit.audit_complete is False
+    assert audit.audit_problem_entities == ("award", "incident", "result")
+    assert audit.audit_completeness_bp == 9739
+    by_entity = {line.audit_entity: line for line in audit.audit_lines}
+    assert by_entity["result"].audit_missing == 2
+    assert by_entity["incident"].audit_extra == 2
+    assert by_entity["fixture"].audit_status == "complete"
+    exact = archive_completeness([RolloverCount("team", 4)],
+                                 [RolloverCount("team", 4)])
+    assert exact.audit_complete is True
+    assert exact.audit_completeness_bp == 10000
