@@ -190,3 +190,93 @@ def archive_completeness(expected: Sequence[RolloverCount],
         audit_archived_rows=sum(archived_by.values()),
         audit_completeness_bp=basis_points_of(matched_rows, expected_total),
         audit_complete=not problems, audit_problem_entities=problems)
+
+
+class FinalTableLine(NamedTuple):
+    """One team's final position in its division table."""
+
+    final_team: str
+    final_division: str
+    final_tier: int
+    final_position: int
+    final_points: int
+
+
+class SeedLine(NamedTuple):
+    """Where one team seeds next season, and why it moved."""
+
+    seed_team: str
+    seed_from_division: str
+    seed_to_tier: int
+    seed_number: int
+    seed_movement: str
+
+
+def next_season_seeding(finals: Sequence[FinalTableLine], *,
+                        promotion_places: int = 2,
+                        relegation_places: int = 2,
+                        tier_count: int = 3) -> tuple[SeedLine, ...]:
+    """Seed next season's tiers from final tables, tier by tier.
+
+    The top ``promotion_places`` of each tier below the first go
+    up, the bottom ``relegation_places`` of each tier above the
+    last go down, and everyone else stays; nobody promotes out
+    of the top tier or relegates out of the bottom one.  Seed
+    numbers inside a destination tier order by movement first
+    (stayers, then promoted, then relegated) and final position
+    within each group, so the fixture draw reads top-down.
+    """
+    _rollover_bad(not finals, "seeding_finals_empty",
+                  "at least one final table line is required")
+    _rollover_bad(not 0 <= promotion_places <= 10, "seeding_promotion",
+                  "promotion places must lie in 0..10")
+    _rollover_bad(not 0 <= relegation_places <= 10, "seeding_relegation",
+                  "relegation places must lie in 0..10")
+    _rollover_bad(not 1 <= tier_count <= 20, "seeding_tiers",
+                  "tier count must lie in 1..20")
+    _rollover_bad(any(not line.final_team.strip()
+                      or not line.final_division.strip()
+                      for line in finals), "seeding_names",
+                  "seeded team and division names must be non-blank")
+    _rollover_bad(any(not 1 <= line.final_tier <= tier_count
+                      for line in finals), "seeding_tier_range",
+                  "final tier must lie within the tier count")
+    _rollover_bad(any(line.final_position < 1 or line.final_points < 0
+                      for line in finals), "seeding_position",
+                  "final position and points must be plausible")
+    team_names = [line.final_team for line in finals]
+    _rollover_bad(len(set(team_names)) != len(team_names),
+                  "seeding_team_duplicate", "a team seeds once")
+    by_tier: dict[int, list[FinalTableLine]] = {}
+    for final_line in finals:
+        by_tier.setdefault(final_line.final_tier, []).append(final_line)
+    for tier_lines in by_tier.values():
+        positions = sorted(line.final_position for line in tier_lines)
+        _rollover_bad(positions != list(range(1, len(tier_lines) + 1)),
+                      "seeding_positions_gap",
+                      "final positions run 1..n inside each tier")
+    movement_rank = {"stayed": 0, "promoted": 1, "relegated": 2}
+    placed: list[tuple[int, int, int, FinalTableLine, str]] = []
+    for tier, tier_lines in by_tier.items():
+        ordered = sorted(tier_lines, key=lambda line: line.final_position)
+        for final_line in ordered:
+            movement, destination = "stayed", tier
+            if tier > 1 and final_line.final_position <= promotion_places:
+                movement, destination = "promoted", tier - 1
+            elif tier < tier_count and final_line.final_position > (
+                    len(ordered) - relegation_places):
+                movement, destination = "relegated", tier + 1
+            placed.append((destination, movement_rank[movement],
+                           final_line.final_position, final_line, movement))
+    placed.sort(key=lambda item: (item[0], item[1], item[2],
+                                  item[3].final_team))
+    seed_lines: list[SeedLine] = []
+    counters: dict[int, int] = {}
+    for destination, _rank, _position, final_line, movement in placed:
+        counters[destination] = counters.get(destination, 0) + 1
+        seed_lines.append(SeedLine(
+            seed_team=final_line.final_team,
+            seed_from_division=final_line.final_division,
+            seed_to_tier=destination,
+            seed_number=counters[destination], seed_movement=movement))
+    return tuple(seed_lines)

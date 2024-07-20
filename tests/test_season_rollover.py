@@ -67,3 +67,29 @@ def test_archive_completeness_exact_gaps() -> None:
                                  [RolloverCount("team", 4)])
     assert exact.audit_complete is True
     assert exact.audit_completeness_bp == 10000
+
+
+def test_next_season_seeding_exact_movements() -> None:
+    from seasonline.season_rollover import FinalTableLine, next_season_seeding
+
+    finals = [FinalTableLine(f"T{tier}-{pos}", f"Div{tier}", tier, pos,
+                             50 - pos)
+              for tier in (1, 2) for pos in range(1, 7)]
+    seeds = next_season_seeding(finals, promotion_places=2,
+                                relegation_places=2, tier_count=2)
+    by_team = {line.seed_team: line for line in seeds}
+    assert by_team["T2-1"].seed_movement == "promoted"
+    assert by_team["T2-1"].seed_to_tier == 1
+    assert by_team["T1-6"].seed_movement == "relegated"
+    assert by_team["T1-6"].seed_to_tier == 2
+    assert by_team["T1-1"].seed_movement == "stayed"
+    assert by_team["T2-6"].seed_movement == "stayed"  # bottom tier
+    tier_one = [line for line in seeds if line.seed_to_tier == 1]
+    assert [line.seed_number for line in tier_one] == [1, 2, 3, 4, 5, 6]
+    assert tier_one[0].seed_team == "T1-1"
+    seeding_cases = [
+        ("seeding_finals_empty", lambda: next_season_seeding([])),
+        ("seeding_positions_gap", lambda: next_season_seeding(
+            [FinalTableLine("A", "D1", 1, 2, 10)])),
+    ]
+    assert_refusals(tuple(seeding_cases), InputError)
