@@ -93,3 +93,21 @@ def test_next_season_seeding_exact_movements() -> None:
             [FinalTableLine("A", "D1", 1, 2, 10)])),
     ]
     assert_refusals(tuple(seeding_cases), InputError)
+
+
+def test_rollover_and_seeding_verbs_over_stored_rows(repo, setup) -> None:
+    from seasonline.season_rollover_adapters import (
+        season_rollover,
+        season_seeding,
+    )
+    from tests.factories import make_fixture, record_result
+
+    fixture = make_fixture(repo, setup)
+    record_result(repo, fixture, 2, 0)
+    season_id = int(setup["season"]["id"])
+    plan = season_rollover(repo, season_id, as_of="2027-06-01")
+    assert plan["ready"] is True
+    assert plan["archive_rows"] >= 2
+    seeding = season_seeding(repo, season_id, as_of="2027-06-01")
+    assert seeding["seeds"][0]["team"] == "Alpha"
+    assert seeding["seeds"][0]["movement"] == "stayed"
