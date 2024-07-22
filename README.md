@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-38 entities, 23 reports, 20 integrity checks, 407 commands.
+38 entities, 23 reports, 20 integrity checks, 410 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
@@ -310,6 +310,24 @@ billed equals paid plus credited plus balance, invoice paid equals
 active allocations, invoice credited equals applied credit notes --
 and names pending write-offs and any drift as blockers beside the
 unsettled-fees figure behind the archive gate.
+
+## Safeguarding, rollover and records
+
+Concern triage judges category before reported severity: sexual
+and physical harm floor at high, a child or vulnerable adult
+floors at medium, immediate danger pins critical, and each
+effective severity carries acknowledge, risk-assessment,
+referral and review deadlines. Referral climbs a ladder from
+club welfare officer to emergency services on conflict, missed
+deadlines, repeats and silence; ageing boards name overdue steps
+and stale cases, repeat patterns flag the same person, venue or
+team inside a window, closure needs its checklist complete, and
+published aggregates suppress small cells. At season end,
+`season rollover-plan` classifies every entity carry, reset or
+archive with open-work blockers, `season seeding` seeds next
+season's tiers from the final tables, and `league record-book`
+sums goals and event appearances across archived seasons with
+best seasons and scoring streaks beside the totals.
 
 ## Observability
 
