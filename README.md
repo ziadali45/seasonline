@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-38 entities, 23 reports, 20 integrity checks, 410 commands.
+38 entities, 23 reports, 20 integrity checks, 412 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
@@ -254,6 +254,10 @@ depth reads the same way -- window calendar, free-agent exception,
 loan caps, sell-on and buy-back clause pricing, training
 compensation, the deadline-day queue and registration impact -- each
 refusing out-of-rule input with a stable code instead of clamping it.
+`team homegrown-credits` counts club and association training years
+from registration history against the quota, and `team
+reserve-callup` names reserves at or over the senior-appearance cap
+before the next call-up needs senior registration.
 
 ## Officials, venues and sponsorship
 
