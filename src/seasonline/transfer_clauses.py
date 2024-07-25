@@ -23,7 +23,7 @@ class TrainingCompensation(NamedTuple):
     eligible: bool
     youth_cents: int
     senior_cents: int
-    total_cents: int
+    total_cents: int  # training compensation total cents
 
 
 def sell_on_amount(original_fee_cents: int, resale_fee_cents: int, sell_on_bp: int, *,

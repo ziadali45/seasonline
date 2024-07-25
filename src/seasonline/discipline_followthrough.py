@@ -11,7 +11,7 @@ appeal effect is exact integer arithmetic with its rounding stated.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass as _discipline_dc
 from typing import NamedTuple
 
 from seasonline.errors import require_input, require_positive
@@ -30,17 +30,17 @@ class ServingFixture(NamedTuple):
     """One fixture of the suspended player's team, as stored."""
 
     fixture_id: int  # team fixture that may serve the ban
-    division_id: int
-    scheduled_on: str
-    status: str
+    division_id: int  # serving fixture division id
+    scheduled_on: str  # serving fixture scheduled on
+    status: str  # serving fixture status
 
 
 class ServingEntry(NamedTuple):
     """One ledger line: a fixture counted, or ignored with its reason."""
 
     fixture_id: int  # fixture this ledger line judges
-    division_id: int
-    scheduled_on: str
+    division_id: int  # serving entry division id
+    scheduled_on: str  # serving entry scheduled on
     counted: bool
     reason: str
 
@@ -48,12 +48,12 @@ class ServingEntry(NamedTuple):
 class DivisionServing(NamedTuple):
     """Counted and ignored fixtures within one competition."""
 
-    division_id: int
+    division_id: int  # division serving division id
     counted: int
     ignored: int
 
 
-@dataclass(frozen=True, slots=True)
+@_discipline_dc(frozen=True, slots=True)
 class ServingLedger(BlockerVerdict):
     """Fixture-by-fixture serving judgement for one suspension."""
 

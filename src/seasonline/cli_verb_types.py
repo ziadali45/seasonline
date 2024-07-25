@@ -12,7 +12,7 @@ from typing import NamedTuple
 
 
 class Arg(NamedTuple):
-    name: str
+    name: str  # arg name
     kind: str = "text"  # text | int | cents | date | time | bool
     required: bool = False
     default: object = None

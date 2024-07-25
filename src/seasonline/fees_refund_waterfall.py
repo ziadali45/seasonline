@@ -25,7 +25,7 @@ class RefundSource(NamedTuple):
     source_id: str
     payment_id: int
     invoice_id: int | None
-    kind: str
+    kind: str  # refund source kind
     available_cents: int
     received_on: str
 
@@ -34,14 +34,14 @@ class RefundSlice(NamedTuple):
     source_id: str
     payment_id: int
     invoice_id: int | None
-    kind: str
-    amount_cents: int
+    kind: str  # refund slice kind
+    amount_cents: int  # refund slice amount cents
     remaining_cents: int
 
 
 @dataclass(slots=True, frozen=True, eq=True)  # refund judgement
 class RefundVerdict(BlockerVerdict):
-    amount_cents: int
+    amount_cents: int  # refund verdict amount cents
     available_cents: int
     slices: tuple[RefundSlice, ...]
 

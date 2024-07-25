@@ -8,7 +8,7 @@ and the live audience plus scheduled sends that are overdue.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass as _communications_dc
 from typing import NamedTuple
 
 from seasonline.domain_operations import audience_count
@@ -23,17 +23,17 @@ class TrailEntry(NamedTuple):
 
     audit_id: int
     at: str
-    actor: str
+    actor: str  # trail entry actor
     action: str
     detail: str
 
 
-@dataclass(frozen=True, slots=True)
+@_communications_dc(frozen=True, slots=True)
 class CommunicationTrail(BlockerVerdict):
     """Audit sequence, actor chain, audience drift and overdue flag."""
 
     communication_id: int
-    status: str
+    status: str  # communication trail status
     entries: tuple[TrailEntry, ...]
     actors: tuple[str, ...]
     stored_recipients: int

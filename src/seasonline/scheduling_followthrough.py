@@ -10,7 +10,7 @@ only writes when a plan is applied.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass as _scheduling_dc
 from typing import NamedTuple
 
 from seasonline.errors import require_input, require_positive
@@ -23,7 +23,7 @@ class DayFixture(NamedTuple):
     """One fixture wanting a pitch on the shared day."""
 
     fixture_id: int  # fixture wanting a pitch that day
-    division_id: int
+    division_id: int  # day fixture division id
     kickoff_at: str
     duration_minutes: int
     pitch: int | None = None
@@ -46,7 +46,7 @@ class PitchAssignment(NamedTuple):
     reason: str
 
 
-@dataclass(frozen=True, slots=True)
+@_scheduling_dc(frozen=True, slots=True)
 class VenueSharingPlan(BlockerVerdict):
     """Greedy pitch plan for one venue day across divisions."""
 

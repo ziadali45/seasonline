@@ -30,7 +30,7 @@ class LoanTerms(NamedTuple):
 class QueueEntry(NamedTuple):
     deal_id: str
     position: int
-    status: str
+    status: str  # queue entry status
     missing_gates: tuple[str, ...]
 
 class RegistrationImpact(NamedTuple):

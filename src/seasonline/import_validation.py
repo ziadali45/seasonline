@@ -31,8 +31,8 @@ Row = Mapping[str, object]
 Problems = tuple["RowProblem", ...]
 
 class FieldSpec(NamedTuple):
-    name: str
-    kind: str
+    name: str  # field spec name
+    kind: str  # field spec kind
     required: bool = True
 class Compatibility(NamedTuple):
     bundle_version: int

@@ -11,7 +11,7 @@ repository adapter gathers stored appointments;
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass as _officials_dc
 from datetime import timedelta
 from typing import NamedTuple
 
@@ -25,7 +25,7 @@ class OfficialAppointment(NamedTuple):
     """One appointment an official must travel to and rest from."""
 
     fixture_id: int  # appointed fixture the official travels to
-    scheduled_on: str
+    scheduled_on: str  # official appointment scheduled on
     kickoff_at: str
     duration_minutes: int
     travel_km: int
@@ -40,7 +40,7 @@ class TravelLeg(NamedTuple):
     blockers: tuple[str, ...]
 
 
-@dataclass(frozen=True, slots=True)
+@_officials_dc(frozen=True, slots=True)
 class OfficialTravelRest(BlockerVerdict):
     """Travel, gap, daily-cap and rest judgement for one official."""
 

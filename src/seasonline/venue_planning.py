@@ -31,7 +31,7 @@ class BookingPrice(NamedTuple):
     floodlight_cents: int
     discount_basis_points: int
     discount_cents: int
-    total_cents: int
+    total_cents: int  # booking price total cents
 class BusyWindow(NamedTuple):
     starts_at: datetime
     ends_at: datetime

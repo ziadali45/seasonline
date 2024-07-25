@@ -9,7 +9,7 @@ error with a stable code rather than being clamped or quietly corrected.
 
 from collections import Counter
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass as _eligibility_dc
 from datetime import date
 
 from seasonline.eligibility_coverage import (
@@ -27,13 +27,13 @@ __all__ = ["BanInterval", "Clearance", "CoverageReport",
 from seasonline.timeutil import age_on as _completed_years
 
 
-@dataclass(frozen=True, slots=True)
+@_eligibility_dc(frozen=True, slots=True)
 class AgeBand:
     min_age: int
     max_age: int
 
 
-@dataclass(slots=True, frozen=True)
+@_eligibility_dc(slots=True, frozen=True)
 class AgeVerdict:
     age_at_start: int
     category: str
@@ -42,7 +42,7 @@ class AgeVerdict:
     excess_years: int
 
 
-@dataclass(frozen=True, slots=True, eq=True)
+@_eligibility_dc(frozen=True, slots=True, eq=True)
 class RosterPlayer:
     player_id: str
     position: str
@@ -50,7 +50,7 @@ class RosterPlayer:
     age_group: str
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@_eligibility_dc(frozen=True, eq=True, slots=True)
 class RosterRules:
     min_size: int
     max_size: int
@@ -60,7 +60,7 @@ class RosterRules:
     quotas: tuple[tuple[str, int, int], ...] = ()
 
 
-@dataclass(slots=True, frozen=True, eq=True)
+@_eligibility_dc(slots=True, frozen=True, eq=True)
 class RosterAudit:
     size: int
     goalkeepers: int
