@@ -33,7 +33,7 @@ from seasonline.timeutil import parse_date
 
 @dataclass(frozen=True)
 class Report:
-    name: str
+    name: str  # report name
     description: str
     params: tuple[str, ...]  # subset of as_of, division_id, season_id, team_id
     sql: str

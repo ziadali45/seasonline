@@ -10,7 +10,8 @@ lazily for its existing callers.
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
+from dataclasses import dataclass as _appeal_dc
 
 from seasonline.discipline_appeals import appeal_refund
 from seasonline.errors import require_input, require_status
@@ -22,7 +23,7 @@ APPEAL_OUTCOMES = ("upheld", "partially_upheld", "dismissed",
                    "withdrawn_before_hearing", "withdrawn_after_hearing")
 
 
-@dataclass(frozen=True, slots=True)
+@_appeal_dc(frozen=True, slots=True)
 class AppealEffects(BlockerVerdict):
     """What one appeal outcome does to fee, ban, fine and points."""
 

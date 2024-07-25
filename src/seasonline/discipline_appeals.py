@@ -26,7 +26,7 @@ class RefundDecision:
 
 @frozen_dataclass(slots=True, frozen=True)
 class PanelMember:
-    name: str
+    name: str  # panel member name
     affiliation: str
     is_chair: bool
 

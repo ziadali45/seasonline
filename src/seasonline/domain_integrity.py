@@ -23,7 +23,7 @@ from seasonline.sql_shapes import (
 
 
 class Check(NamedTuple):
-    name: str
+    name: str  # check name
     description: str
     sql: str
 

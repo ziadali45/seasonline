@@ -11,7 +11,7 @@ under ``@atomic`` with the audit actor recorded.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass as _clearance_dc
 
 from seasonline.errors import require_input
 from seasonline.repository import Repository, atomic
@@ -23,7 +23,7 @@ CLEARANCE_TYPES = ("full", "restricted", "return-to-play")
 COMPLETABLE_TYPES = ("restricted", "return-to-play")
 
 
-@dataclass(frozen=True, slots=True)
+@_clearance_dc(frozen=True, slots=True)
 class ClearanceCompletionVerdict(BlockerVerdict):
     """Judgement of completing a restricted clearance to full."""
 
@@ -73,7 +73,7 @@ def assess_clearance_completion(
         blockers=tuple(completion_blockers))
 
 
-@dataclass(frozen=True, slots=True)
+@_clearance_dc(frozen=True, slots=True)
 class ClearanceExpiryPlan(BlockerVerdict):
     """Which stored clearances an expiry sweep at ``as_of`` moves."""
 

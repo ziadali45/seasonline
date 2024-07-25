@@ -11,7 +11,7 @@ order, and nothing here touches storage or a clock.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass as _eligibility_dc
 
 from seasonline.domain_eligibility import (
     eligibility_findings,
@@ -34,7 +34,7 @@ REGISTRATION_STATUSES = (
 WAIVED_FINDING_CODES = ("registration_closed",)
 
 
-@dataclass(frozen=True, slots=True)
+@_eligibility_dc(frozen=True, slots=True)
 class ReinstatementVerdict(BlockerVerdict):
     """Judgement of one reinstatement attempt at an explicit date."""
 

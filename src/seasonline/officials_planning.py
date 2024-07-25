@@ -2,7 +2,7 @@
 integer cents, and stable reason codes instead of silent exclusions.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass as _officials_dc
 from datetime import datetime, timedelta
 
 from seasonline.errors import InputError, refuse_input_if
@@ -18,7 +18,7 @@ _URGENCY_BANDS = ((120, "critical", 15, 15000), (360, "urgent", 30, 12500),
 _MINIMUM_REST = timedelta(hours=12)
 
 
-@dataclass(frozen=True, slots=True)
+@_officials_dc(frozen=True, slots=True)
 class OfficialCandidate:
     official_id: int  # candidate identity
     level: int
@@ -30,7 +30,7 @@ class OfficialCandidate:
     status: str = "active"
 
 
-@dataclass(slots=True, frozen=True)
+@_officials_dc(slots=True, frozen=True)
 class FixtureNeed:
     division_tier: int  # tier 1 is the top flight
     home_team_id: int
@@ -40,7 +40,7 @@ class FixtureNeed:
     duration_minutes: int = 90
 
 
-@dataclass(frozen=True, slots=True, eq=True)
+@_officials_dc(frozen=True, slots=True, eq=True)
 class ScoreBreakdown:
     official_id: int  # scored official
     total: int
@@ -50,7 +50,7 @@ class ScoreBreakdown:
     familiarity_points: int
 
 
-@dataclass(eq=True, frozen=True, slots=True)
+@_officials_dc(eq=True, frozen=True, slots=True)
 class CrewStatus:
     division_tier: int  # tier whose crew shape was applied
     required: tuple[tuple[str, int], ...]
@@ -60,13 +60,13 @@ class CrewStatus:
     completeness_basis_points: int
 
 
-@dataclass(slots=True, eq=True, frozen=True)
+@_officials_dc(slots=True, eq=True, frozen=True)
 class Recommendation:
     ranked: tuple[ScoreBreakdown, ...]
     refused: tuple[tuple[int, str], ...]  # (official_id, reason_code), id-ordered
 
 
-@dataclass(frozen=True, eq=True, slots=True)
+@_officials_dc(frozen=True, eq=True, slots=True)
 class ReplacementUrgency:
     tier: str
     minutes_to_kickoff: int

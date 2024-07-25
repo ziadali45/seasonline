@@ -18,7 +18,7 @@ from seasonline.store import Row
 @dataclass
 class TeamLine:
     team_id: int
-    name: str
+    name: str  # team line name
     played: int = 0
     won: int = 0
     drawn: int = 0

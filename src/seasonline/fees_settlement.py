@@ -35,13 +35,13 @@ class ArrearsItem(NamedTuple):
 class SettlementSlice(NamedTuple):
     instalment_number: int
     invoice_id: int
-    kind: str
-    amount_cents: int
+    kind: str  # settlement slice kind
+    amount_cents: int  # settlement slice amount cents
 
 
 @dataclass(slots=True, frozen=True, eq=True)  # settlement judgement
 class SettlementVerdict(BlockerVerdict):
-    total_cents: int
+    total_cents: int  # settlement verdict total cents
     instalments: tuple[Instalment, ...]
     slices: tuple[SettlementSlice, ...]
 

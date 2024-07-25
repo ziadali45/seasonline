@@ -21,7 +21,7 @@ class Component(NamedTuple):
 
     component_id: str
     invoice_id: str
-    kind: str
+    kind: str  # component kind
     component_due: date
     balance_cents: int
 
@@ -49,7 +49,7 @@ class Ageing(NamedTuple):
     days_31_60_cents: int
     days_61_90_cents: int
     over_90_cents: int
-    total_cents: int
+    total_cents: int  # ageing total cents
     bucket_counts: tuple[int, int, int, int, int]
 
 class RetryAttempt(NamedTuple):

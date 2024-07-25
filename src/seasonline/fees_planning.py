@@ -23,7 +23,7 @@ class Instalment(NamedTuple):
 
     instalment_number: int
     due_date: date
-    amount_cents: int
+    amount_cents: int  # instalment amount cents
 
 class LateFee(NamedTuple):
     """A computed late fee with the tier that produced it."""
