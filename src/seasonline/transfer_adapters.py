@@ -19,6 +19,7 @@ from seasonline.transfer_deadline import (
 )
 from seasonline.window_planning import (
     TransferWindow,
+    deadline_extension,
     free_agent_eligibility,
     window_calendar,
 )
@@ -207,3 +208,39 @@ def player_training_compensation(repo: Repository, player_id: int, *,
             "total_cents": result.total_cents}
 
 __all__ = ["season_deadline_queue", "team_registration_impact"]
+
+
+def transfer_deadline_extension(repo: Repository, transfer_id: int, *,
+                                submitted_on: str,
+                                deal_sheet_on: str | None = None,
+                                extension_days: int = 2) -> TransferBoard:
+    """Deadline-extension verdict for a stored transfer submission.
+
+    The judged window is the season window the submission falls
+    in or most recently closed; a deal sheet lodged by that
+    window's close earns the extension days to complete.
+    """
+    extension_transfer = repo.get("transfer", transfer_id)
+    extension_season = repo.get("season",
+                                int(extension_transfer["season_id"]))
+    submitted_day = parse_date(submitted_on, field="submitted_on")
+    windows = _season_windows(extension_season)
+    judged_window = windows[0]
+    for window in windows:
+        if submitted_day >= window.window_opens_on:
+            judged_window = window
+    verdict = deadline_extension(
+        judged_window, submitted_on=submitted_day,
+        deal_sheet_on=(parse_date(deal_sheet_on, field="deal_sheet_on")
+                       if deal_sheet_on else None),
+        extension_days=extension_days)
+    return {"transfer_id": transfer_id,
+            "player_id": extension_transfer["player_id"],
+            "season_id": extension_transfer["season_id"],
+            "window": judged_window.transfer_window_name,
+            "window_closes_on": judged_window.window_closes_on.isoformat(),
+            "submitted_on": submitted_on, "deal_sheet_on": deal_sheet_on,
+            "extension_days": extension_days,
+            "status": verdict.deadline_status,
+            "effective_close": verdict.deadline_effective_close.isoformat(),
+            "days_late": verdict.deadline_days_late}

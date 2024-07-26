@@ -34,7 +34,7 @@ def test_team_sheet_generic_verbs_exist_once() -> None:
         "team-sheet add", "team-sheet list", "team-sheet lock",
         "team-sheet show", "team-sheet submit", "team-sheet transition",
         "team-sheet update", "team-sheet withdraw"]
-    assert len(names) == len(set(names)) == 412  # sheets verb census
+    assert len(names) == len(set(names)) == 413  # sheets verb census
 
 
 def test_migration_six_creates_team_sheets_on_old_database( tmp_path: Path) -> None:
