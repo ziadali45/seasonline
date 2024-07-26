@@ -21,7 +21,10 @@ alphabetical order is display only.
 ## Store and repository
 
 `store.py` is the only module that talks to sqlite3. Migrations are
-append-only and contiguity-checked. Every multi-row write runs inside one
+append-only and contiguity-checked; the version-1 DDL is generated
+from the current specs, so a fresh database starts at today's shape and
+later ALTER migrations only add columns to older databases (adding an
+already-present column is tolerated by design). Every multi-row write runs inside one
 `BEGIN IMMEDIATE` transaction and re-reads state inside the lock
 (check-then-write is one boundary). SQL uses bound parameters only;
 IN-lists go through `json_each`; identifiers come from the spec allowlist.

@@ -141,7 +141,7 @@ def dry_run_bundle(repo: Repository, bundle: dict[str, Any], *, actor: str,
 def dry_run_bundle_file(repo: Repository, path: Path, *, actor: str,
                         at: str) -> dict[str, Any]:
     """Dry-run a bundle file against the live store, writing nothing."""
-    return dry_run_bundle(repo, portability.read_bundle(path),actor=actor, at=at)
+    return dry_run_bundle(repo, portability.read_bundle(path), actor=actor, at=at)
 
 # Comparison/retry/readiness live in bundle_compare; re-exported here
 # so callers keep the one bundle_views import home they already use.
