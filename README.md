@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-38 entities, 23 reports, 20 integrity checks, 412 commands.
+38 entities, 23 reports, 20 integrity checks, 413 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
@@ -87,8 +87,8 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    parent-club fixtures, and `transfer
    sell-on` and `transfer buy-back` price a stored transfer's fee,
    and `player training-compensation` prices youth and senior
-   training years at the player's age on the reading date. `season deadline-queue`
-   orders deadline-day deals by medical, clearance and paperwork
+   training years at the player's age on the reading date. `transfer deadline-extension` judges a deal sheet lodged by
+   the close, and `season deadline-queue` orders deadline-day deals by medical, clearance and paperwork
    gates, and `team registration-impact` shows squad slots and the
    homegrown quota before and after a signing. Youth fixtures are
    protected from exam weeks: `season exam-blackout` names every

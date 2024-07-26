@@ -316,3 +316,17 @@ def test_transfer_terms_adapters_over_stored_rows(repo, setup) -> None:
     assert terms["parent_wage_cents"] == 60_000
     assert terms["borrowing_wage_cents"] == 40_001
     assert terms["excluded_parent_fixtures"] == [terms_fixture["scheduled_on"]]
+
+
+def test_transfer_deadline_extension_verb(repo, setup) -> None:
+    from seasonline.transfer_adapters import transfer_deadline_extension
+    from tests.factories import make_registered_player, request_transfer
+
+    player = make_registered_player(repo, "Deadline Deal", setup["teams"][0])
+    transfer = request_transfer(repo, player, setup["teams"][1])
+    verdict = transfer_deadline_extension(
+        repo, int(transfer["id"]), submitted_on="2026-10-02",
+        deal_sheet_on="2026-09-30", extension_days=2)
+    assert verdict["status"] == "extension_granted"
+    assert verdict["effective_close"] == "2026-10-02"
+    assert verdict["days_late"] == 0
