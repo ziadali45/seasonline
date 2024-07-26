@@ -90,7 +90,7 @@ def submit_team_sheet(
     if existing is not None:
         # A withdrawn sheet is corrected by resubmission on the same
         # row, so the audit trail keeps the whole lodging history.
-        repo.update("team-sheet", int(existing["id"]), payload,actor=actor, at=at)
+        repo.update("team-sheet", int(existing["id"]), payload, actor=actor, at=at)
         return repo.domain_transition("team-sheet", int(existing["id"]),
                                       "submitted", actor, at)
     return repo.create("team-sheet", payload, actor=actor, at=at,

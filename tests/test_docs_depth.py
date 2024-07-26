@@ -159,9 +159,7 @@ def test_portability_verbs_documented() -> None:
     assert "Portability, backups and audit evidence" in readme
 
 
-
-
-
+def test_library_views_documented() -> None:
     operations = _read("docs/operations.md")
     for view in LIBRARY_VIEWS:
         assert f"`{view}`" in operations, view
@@ -170,6 +168,7 @@ def test_portability_verbs_documented() -> None:
         assert callable(getattr(module, function_name)), view
 
 
+def test_matchday_verbs_documented() -> None:
     readme = _read("README.md")
     operations = _read("docs/operations.md")
     architecture = _read("docs/architecture.md")

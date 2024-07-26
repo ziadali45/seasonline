@@ -74,9 +74,9 @@ def _conflict_blockers(declarations: Sequence[ConflictDeclaration], *,
         _appoint_bad(declaration.declaration_relation not in CONFLICT_RELATIONS,
                      "appointment_conflict_relation",
                      f"conflict relation must be one of {CONFLICT_RELATIONS}")
-        if declaration.declaration_club not in match_clubs:
-            pass  # an interest in a third club does not touch this match
-        elif declaration.declaration_ended_on is None:
+        # An interest in a third club does not touch this match.
+        if declaration.declaration_club in match_clubs \
+                and declaration.declaration_ended_on is None:
             conflict_blockers.append(f"conflict_current:{declaration.declaration_club}"
                             f":{declaration.declaration_relation}")
         if declaration.declaration_club in match_clubs \
