@@ -34,9 +34,9 @@ def test_write_off_generic_verbs_exist_once() -> None:
 
 
 def test_migration_eight_creates_write_off_table(tmp_path: Path) -> None:
-    assert MIGRATIONS[-1][:2] == (8, "write-off request table")
+    assert (8, "write-off request table") in [m[:2] for m in MIGRATIONS]
     with Store.open(tmp_path / "writeoff.db") as write_off_store:
-        assert write_off_store.schema_version() == 8
+        assert write_off_store.schema_version() == MIGRATIONS[-1][0]
         pragma = write_off_store.query("PRAGMA table_info(write_off_requests)")
     assert [str(col["name"]) for col in pragma] == [
         "id", "status", "created_at", "updated_at", "invoice_id",

@@ -17,6 +17,19 @@ from pathlib import Path
 from typing import Any
 
 from seasonline import portability
+from seasonline.bundle_compare import (
+    compare_bundle_files,
+    compare_bundles,
+    import_readiness,
+    retry_bundle,
+)
+from seasonline.bundle_validation import (
+    live_ids,
+    plan_bundle_data,
+    plan_bundle_file,
+    validate_bundle_data,
+    validate_bundle_file,
+)
 from seasonline.errors import InputError, refuse_input_if
 from seasonline.repository import Repository
 from seasonline.specs import Entity, all_entities, dependency_order
@@ -145,19 +158,6 @@ def dry_run_bundle_file(repo: Repository, path: Path, *, actor: str,
 
 # Comparison/retry/readiness live in bundle_compare; re-exported here
 # so callers keep the one bundle_views import home they already use.
-from seasonline.bundle_compare import (  # noqa: E402
-    compare_bundle_files,
-    compare_bundles,
-    import_readiness,
-    retry_bundle,
-)
-from seasonline.bundle_validation import (  # noqa: E402
-    live_ids,
-    plan_bundle_data,
-    plan_bundle_file,
-    validate_bundle_data,
-    validate_bundle_file,
-)
 
 __all__ = ["compare_bundle_files", "compare_bundles", "import_readiness",
            "live_ids", "plan_bundle_data", "plan_bundle_file",

@@ -21,13 +21,17 @@ from seasonline.scheduling_blockers import (
     _team_blockers,
     _venue_blockers,
 )
+from seasonline.scheduling_reschedule import (
+    official_move_blockers as _official_move_blockers,
+)
+from seasonline.scheduling_reschedule import reschedule_plan
 from seasonline.store import Row
 from seasonline.timeutil import (
     occupancy_window,
     parse_date,
 )
 
-__all__ = ["LIVE_STATUSES"]
+__all__ = ["LIVE_STATUSES", "reschedule_plan"]
 
 
 def fixture_conflicts(
@@ -146,7 +150,3 @@ def cancel_fixture(repo: Repository, fixture_id: int, *, actor: str, at: str, re
 
 # The read-only move preview lives in scheduling_reschedule;
 # re-exported here so scheduling callers keep one import home.
-from seasonline.scheduling_reschedule import (  # noqa: E402
-    official_move_blockers as _official_move_blockers,
-)
-from seasonline.scheduling_reschedule import reschedule_plan  # noqa: E402,F401

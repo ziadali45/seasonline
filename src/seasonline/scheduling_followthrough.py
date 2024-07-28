@@ -14,6 +14,13 @@ from dataclasses import dataclass as _scheduling_dc
 from typing import NamedTuple
 
 from seasonline.errors import require_input, require_positive
+from seasonline.officials_travel import (
+    OfficialAppointment,
+    OfficialTravelRest,
+    TravelLeg,
+    assess_official_travel_rest,
+    official_travel_rest,
+)
 from seasonline.repository import Repository
 from seasonline.timeutil import minutes_of, parse_date, parse_time
 from seasonline.verdicts import BlockerVerdict
@@ -195,13 +202,6 @@ def venue_sharing_plan(
 
 # Travel/rest lives in officials_travel; re-exported here so
 # scheduling callers keep the one import home they already use.
-from seasonline.officials_travel import (  # noqa: E402
-    OfficialAppointment,
-    OfficialTravelRest,
-    TravelLeg,
-    assess_official_travel_rest,
-    official_travel_rest,
-)
 
 __all__ = ["OfficialAppointment", "OfficialTravelRest", "TravelLeg",
            "assess_official_travel_rest", "official_travel_rest"]
