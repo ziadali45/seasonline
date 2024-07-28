@@ -266,3 +266,33 @@ def test_invoice_plan_verbs_share_count_and_first_due_shape() -> None:
     for plan_verb in plan_verbs.values():
         opening_args = [arg.name for arg in plan_verb.args[:3]]
         assert opening_args == shared_names
+
+
+def test_no_bottom_of_file_imports_in_src() -> None:
+    offenders = [path.name for path in SRC.glob("*.py")
+                 if "noqa: E402" in path.read_text(encoding="utf-8")]
+    assert offenders == []
+
+
+def test_latest_changelog_counts_match_registries() -> None:
+    """Changelog counts describe their release; README describes now.
+
+    Entities/reports/checks are catalogue-stable, so the latest entry
+    must match them exactly.  Commands only grow between releases, so
+    the latest entry may lag the live registry but never exceed it;
+    the release entry itself is written with the exact live count and
+    the README canonical line is guarded exact by the test above.
+    """
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    latest = re.search(r"^## \S+ —", changelog, re.MULTILINE)
+    assert latest is not None
+    counts = re.search(
+        r"\((\d+) commands; (\d+) entities, (\d+) reports, (\d+) checks\)",
+        changelog[latest.start():],
+    )
+    assert counts is not None, "latest changelog entry lacks catalogue counts"
+    commands, entities, reports, checks = (int(g) for g in counts.groups())
+    assert (entities, reports, checks) == (
+        len(all_entities()), len(REPORTS), len(CHECKS),
+    )
+    assert commands <= len(all_verbs())

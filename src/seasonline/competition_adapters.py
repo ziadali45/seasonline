@@ -12,6 +12,11 @@ calendar exactly as the engines promise.  Nothing here writes.
 
 from __future__ import annotations
 
+from seasonline.cup_adapters import (
+    season_cup_entry,
+    season_cup_groups,
+    season_cup_pots,
+)
 from seasonline.cup_planning import CupFixtureSlot, congestion_profile
 from seasonline.cup_rest import (
     displacement_lines,
@@ -19,6 +24,10 @@ from seasonline.cup_rest import (
     rest_violations,
 )
 from seasonline.errors import RefusalError
+from seasonline.movement_adapters import (
+    division_movement,
+    season_composition,
+)
 from seasonline.repository import Repository
 from seasonline.sql_shapes import FIXTURE_TEAMS_JOIN, FIXTURES_WITH_DIVISION
 from seasonline.timeutil import parse_date
@@ -135,18 +144,9 @@ def season_congestion(repo: Repository, season_id: int, *, as_of: str,
 
 # Cup entry/pots/groups live in cup_adapters; re-exported here so
 # competition callers keep the one import home they already use.
-from seasonline.cup_adapters import (  # noqa: E402
-    season_cup_entry,
-    season_cup_groups,
-    season_cup_pots,
-)
 
 # Movement boards live in movement_adapters; re-exported here so
 # competition callers keep the one import home they already use.
-from seasonline.movement_adapters import (  # noqa: E402
-    division_movement,
-    season_composition,
-)
 
 __all__ = [
     "division_movement",

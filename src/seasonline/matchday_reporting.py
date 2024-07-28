@@ -13,6 +13,15 @@ from dataclasses import dataclass as _matchday_dataclass
 from typing import NamedTuple
 
 from seasonline.errors import require_input
+from seasonline.matchday_scoring import (
+    MatchdayResultFacts,
+    MatchdayScoring,
+    TeamWorkload,
+    assess_matchday_scoring,
+    assess_team_workload,
+    matchday_scoring,
+    team_workload,
+)
 from seasonline.money import basis_points_of
 from seasonline.repository import Repository
 from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN
@@ -176,15 +185,6 @@ def matchday_board(repo: Repository, *, on: str,
 
 # Scoring/workload live in matchday_scoring; re-exported here so
 # matchday callers keep the one import home they already use.
-from seasonline.matchday_scoring import (  # noqa: E402
-    MatchdayResultFacts,
-    MatchdayScoring,
-    TeamWorkload,
-    assess_matchday_scoring,
-    assess_team_workload,
-    matchday_scoring,
-    team_workload,
-)
 
 __all__ = ["MatchdayResultFacts", "MatchdayScoring", "TeamWorkload",
            "assess_matchday_scoring", "assess_team_workload",
