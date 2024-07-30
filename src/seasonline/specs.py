@@ -22,7 +22,7 @@ KINDS = ("text", "int", "cents", "date", "time", "bool", "ref", "choice")
 
 @dataclass(frozen=True)
 class Field:
-    name: str
+    name: str  # field name
     kind: str = "text"
     required: bool = False
     default: object = None
@@ -43,7 +43,7 @@ class Field:
 
 @dataclass(frozen=True)
 class Entity:
-    name: str
+    name: str  # entity name
     fields: tuple[Field, ...]
     statuses: tuple[str, ...] = ("active", "archived")
     transitions: dict[str, tuple[str, ...]] = field(default_factory=dict)

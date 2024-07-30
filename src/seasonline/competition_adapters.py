@@ -1,0 +1,199 @@
+"""Live adapters binding cup and movement engines to stored rows.
+
+The pure engines reason over plain slots, entrants and tables; this
+module is the one place that reads repository rows into those
+values.  A club playing a league and a cup at once is one
+``club_name`` (falling back to the team name) fielding a team in
+more than one division of the season, and the competition a
+fixture belongs to is its division's name -- so a cup division
+named ``Cup`` beside a league division is judged on the combined
+calendar exactly as the engines promise.  Nothing here writes.
+"""
+
+from __future__ import annotations
+
+from seasonline.cup_adapters import (
+    season_cup_entry,
+    season_cup_groups,
+    season_cup_pots,
+)
+from seasonline.cup_planning import CupFixtureSlot, congestion_profile
+from seasonline.cup_rest import (
+    displacement_lines,
+    rest_summaries,
+    rest_violations,
+)
+from seasonline.errors import RefusalError
+from seasonline.movement_adapters import (
+    division_movement,
+    season_composition,
+)
+from seasonline.repository import Repository
+from seasonline.sql_shapes import FIXTURE_TEAMS_JOIN, FIXTURES_WITH_DIVISION
+from seasonline.timeutil import parse_date
+
+
+def _season_club_slots(repo: Repository, season_id: int, *,
+                       as_of: str) -> tuple[list[CupFixtureSlot], dict[int, str]]:
+    """Fixture slots per club across every division of a season.
+
+    Cancelled and abandoned fixtures leave the calendar; everything
+    from ``as_of`` onward counts, played or still to play, because
+    congestion already suffered is part of the load being judged.
+    Clubs key on the smallest team id they field in the season, so
+    engine rows name one stable id per club.
+    """
+    repo.get("season", season_id)
+    from_day = parse_date(as_of, field="as_of").isoformat()
+    club_fixture_rows = repo.store.query(
+        "SELECT f.scheduled_on, d.name AS competition,"
+        " h.id AS home_id, h.name AS home_name, h.club_name AS home_club,"
+        " a.id AS away_id, a.name AS away_name, a.club_name AS away_club"
+        + FIXTURES_WITH_DIVISION + FIXTURE_TEAMS_JOIN +
+        " WHERE d.season_id = ? AND f.scheduled_on >= ?"
+        " AND f.status IN ('scheduled','confirmed','postponed',"
+        " 'played','forfeited') ORDER BY f.scheduled_on, f.id",
+        (season_id, from_day))
+    club_ids: dict[str, int] = {}
+    club_names: dict[int, str] = {}
+    slots: list[CupFixtureSlot] = []
+    seen: set[tuple[int, str, str]] = set()
+    for row in club_fixture_rows:
+        for side in ("home", "away"):
+            club = str(row[f"{side}_club"] or row[f"{side}_name"])
+            team_id = int(row[f"{side}_id"])
+            club_ids[club] = min(club_ids.get(club, team_id), team_id)
+            club_names[club_ids[club]] = club
+            key = (club_ids[club], str(row["competition"]),
+                   str(row["scheduled_on"]))
+            if key in seen:
+                continue  # same club, competition and date: one slot
+            seen.add(key)
+            slots.append(CupFixtureSlot(
+                slot_team_id=club_ids[club],
+                slot_competition=str(row["competition"]),
+                slot_on=parse_date(str(row["scheduled_on"]),
+                                   field="scheduled_on")))
+    return slots, club_names
+
+
+def season_congestion(repo: Repository, season_id: int, *, as_of: str,
+                      window_days: int = 14, max_fixtures: int = 4,
+                      min_rest_days: int = 2,
+                      cup_competition: str = "Cup",
+                      league_competition: str = "") -> dict[str, object]:
+    """Combined-calendar congestion, rest and displacement per club.
+
+    One board over every division of the season: busiest rolling
+    window, rest violations spanning competitions, and league
+    fixtures squeezed by the cup division named
+    ``cup_competition``.  A season with no fixtures from ``as_of``
+    refuses rather than reporting an empty board as clear.
+    """
+    slots, club_names = _season_club_slots(repo, season_id, as_of=as_of)
+    if not slots:
+        raise RefusalError("congestion_no_fixtures",
+                           f"season {season_id} has no fixtures from {as_of}")
+    profile = congestion_profile(slots, window_days=window_days,
+                                 max_fixtures=max_fixtures,
+                                 cup_competition=cup_competition)
+    summaries = {row.summary_team_id: row
+                 for row in rest_summaries(slots, min_rest_days=min_rest_days)}
+    league_name = league_competition or next(
+        (slot.slot_competition for slot in slots
+         if slot.slot_competition != cup_competition), cup_competition)
+    squeezed = {row.displacement_team_id: row for row in displacement_lines(
+        slots, cup_competition=cup_competition, league_competition=league_name,
+        min_gap_days=min_rest_days + 1)}
+    clubs = [{
+        "club": club_names[line.congested_team_id],
+        "fixtures": line.congested_total,
+        "cup_fixtures": line.congested_cup_total,
+        "busiest_window_start": line.busiest_window_start.isoformat(),
+        "busiest_window_count": line.busiest_window_count,
+        "busiest_competitions": list(line.busiest_window_competitions),
+        "windows_over_limit": line.windows_over_limit,
+        "congestion_basis_points": line.congestion_basis_points,
+        "verdict": line.congestion_verdict,
+        "minimum_gap_days": summaries[line.congested_team_id]
+        .summary_minimum_gap_days,
+        "rest_violations": summaries[line.congested_team_id].summary_violations,
+        "displaced_league_fixtures": squeezed[line.congested_team_id]
+        .displacement_squeezed,
+    } for line in profile]
+    violations = [{
+        "club": club_names[row.rest_team_id],
+        "previous_on": row.rest_previous_on.isoformat(),
+        "previous_competition": row.rest_previous_competition,
+        "next_on": row.rest_next_on.isoformat(),
+        "next_competition": row.rest_next_competition,
+        "gap_days": row.rest_gap_days,
+        "shortfall_days": row.rest_shortfall_days,
+        "cross_competition": row.rest_cross_competition,
+    } for row in rest_violations(slots, min_rest_days=min_rest_days)]
+    return {"season_id": season_id, "as_of": as_of,
+            "window_days": window_days, "max_fixtures": max_fixtures,
+            "min_rest_days": min_rest_days,
+            "cup_competition": cup_competition,
+            "league_competition": league_name,
+            "clubs_overloaded": sum(1 for club in clubs
+                                    if club["verdict"] == "overloaded"),
+            "rest_violation_count": len(violations),
+            "clubs": clubs, "violations": violations}
+
+
+# Cup entry/pots/groups live in cup_adapters; re-exported here so
+# competition callers keep the one import home they already use.
+
+# Movement boards live in movement_adapters; re-exported here so
+# competition callers keep the one import home they already use.
+
+__all__ = [
+    "division_movement",
+    "season_composition",
+    "season_congestion",
+    "season_cup_calendar",
+    "season_cup_entry",
+    "season_cup_groups",
+    "season_cup_pots",
+]
+
+
+CalendarBoard = dict[str, object]
+
+
+def season_cup_calendar(repo: Repository, season_id: int, *, as_of: str,
+                        cup_competition: str = "Cup", group_count: int = 4,
+                        min_registered_players: int = 11,
+                        ) -> CalendarBoard:
+    """One readiness board for running a cup beside the league.
+
+    Composes the congestion, entry, pots and group boards at one
+    date and names the blockers an operator must clear before the
+    cup can start: overloaded clubs, refused entrants, and rest
+    violations across competitions.  ``ready`` is true only with
+    no blockers; the component boards ride along so the verdict
+    can always be traced to the rows behind it.
+    """
+    squad_gate = {"min_registered_players": min_registered_players}
+    congestion = season_congestion(repo, season_id, as_of=as_of,
+                                   cup_competition=cup_competition)  # calendar congestion
+    entry = season_cup_entry(repo, season_id, as_of=as_of, **squad_gate)
+    pots = season_cup_pots(repo, season_id, as_of=as_of, **squad_gate)
+    groups = season_cup_groups(repo, season_id, as_of=as_of,
+                               group_count=group_count, **squad_gate)
+    calendar_blockers = [f"{label}:{count}" for label, count in (
+        ("clubs_overloaded", congestion["clubs_overloaded"]),
+        ("rest_violations", congestion["rest_violation_count"]),
+        ("entrants_refused", entry["refused"])) if count]
+    return {"season_id": int(season_id), "as_of": as_of,  # calendar
+            "cup_competition": cup_competition,  # judged cup division
+            "ready": not calendar_blockers,
+            "blockers": calendar_blockers,
+            "eligible": entry["eligible"], "refused": entry["refused"],
+            "clubs_overloaded": congestion["clubs_overloaded"],
+            "rest_violation_count": congestion["rest_violation_count"],
+            "bracket_size": pots["bracket_size"],
+            "group_spread_basis_points": groups["spread_basis_points"],
+            "congestion": congestion, "entry": entry,
+            "pots": pots, "groups": groups}

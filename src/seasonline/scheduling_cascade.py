@@ -10,7 +10,7 @@ best feasible slot through the ordinary reschedule conflict rules.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass as _scheduling_dc
 from datetime import timedelta
 from typing import NamedTuple
 
@@ -26,29 +26,29 @@ from seasonline.verdicts import BlockerVerdict
 class KnockOnFixture(NamedTuple):
     """A fixture near a postponed one, as stored."""
 
-    fixture_id: int
-    division_id: int
+    fixture_id: int  # fixture in the cascade calendar
+    division_id: int  # knock on fixture division id
     home_team_id: int
     away_team_id: int
     venue_id: int | None
     pitch: int | None
-    scheduled_on: str
+    scheduled_on: str  # knock on fixture scheduled on
     official_ids: tuple[int, ...] = ()
 
 
 class KnockOn(NamedTuple):
     """One neighbouring fixture a postponement touches, with reasons."""
 
-    fixture_id: int
+    fixture_id: int  # cascade fixture judged
     reasons: tuple[str, ...]
     days_apart: int
 
 
-@dataclass(frozen=True, slots=True)
+@_scheduling_dc(frozen=True, slots=True)
 class PostponementKnockOns(BlockerVerdict):
     """Who a postponement touches: fixtures, teams, officials, venues."""
 
-    fixture_id: int
+    fixture_id: int  # affected fixture in the cascade
     knock_ons: tuple[KnockOn, ...]
     notify_team_ids: tuple[int, ...]
     notify_official_ids: tuple[int, ...]
@@ -110,14 +110,14 @@ def assess_postponement_knockons(
 class RebookCandidate(NamedTuple):
     """One candidate slot for a postponed fixture, conflicts counted."""
 
-    scheduled_on: str
+    scheduled_on: str  # rebook candidate scheduled on
     kickoff_at: str
     venue_id: int
     pitch: int
     conflicts: tuple[str, ...] = ()
 
 
-@dataclass(frozen=True, slots=True)
+@_scheduling_dc(frozen=True, slots=True)
 class RebookRanking(BlockerVerdict):
     """Candidate slots ranked feasible-first, then least disruptive."""
 

@@ -49,7 +49,7 @@ class StatementLine:
     assignments: int  # assignments inside this month
     fee_cents: int  # fees inside this month
     travel_cents: int  # travel inside this month
-    total_cents: int
+    total_cents: int  # statement line total cents
 
 
 def workload_fairness(entries: tuple[WorkloadEntry, ...]) -> WorkloadAudit:

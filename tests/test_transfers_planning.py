@@ -149,7 +149,7 @@ def test_registration_impact_breaches_are_reported_not_refused():
 LOAN = {"max_duration_days": 400, "weekly_wage_cents": 1000, "parent_share_bp": 5000}
 RATES = {"youth_rate_cents": 1000, "senior_rate_cents": 2000}
 
-def test_refusal_codes_are_stable_and_distinct() -> None:
+def test_transfer_refusal_codes_are_stable_and_distinct() -> None:
     assert_refusals([("transfer_fee", lambda: transfer_package(0, 3, D(2026, 8, 1))),
     ("transfer_instalments", lambda: transfer_package(1000, 21, D(2026, 8, 1))),
     ("transfer_interval", lambda: transfer_package(1000, 3, D(2026, 8, 1), interval_months=0)),
@@ -205,9 +205,128 @@ def test_refusal_codes_are_stable_and_distinct() -> None:
     ("queue_after_deadline", lambda: deadline_day_queue([("late", -1, True, True, True)])),
     ("squad_limit", lambda: registration_impact(0, 0, 0, 0, incoming_homegrown=True)),
     ("squad_size", lambda: registration_impact(-1, 25, 0, 8, incoming_homegrown=True)),
-    ("squad_homegrown_negative", lambda: registration_impact(20, 25, -1, 8,
-                                                              incoming_homegrown=True)),
-    ("squad_homegrown_above_size", lambda: registration_impact(20, 25, 21, 8,
-                                                                incoming_homegrown=True)),
-    ("squad_homegrown_minimum", lambda: registration_impact(20, 25, 8, 26,
-                                                             incoming_homegrown=True)),])
+    ("squad_homegrown_negative", lambda: registration_impact(
+        20, 25, -1, 8, incoming_homegrown=True)),
+    ("squad_homegrown_above_size", lambda: registration_impact(
+        20, 25, 21, 8, incoming_homegrown=True)),
+    ("squad_homegrown_minimum", lambda: registration_impact(
+        20, 25, 8, 26, incoming_homegrown=True)),])
+
+
+def test_clause_verbs_over_stored_rows(repo, setup) -> None:
+    from seasonline.transfer_adapters import (
+        player_training_compensation,
+        transfer_buy_back,
+        transfer_sell_on,
+    )
+    from tests.factories import ACTOR, AT, make_player
+
+    clause_player = make_player(repo, "Clause Kid", date_of_birth="2008-03-10")
+    clause_transfer = repo.create("transfer", {
+        "player_id": clause_player["id"], "from_team_id": setup["teams"][0]["id"],
+        "to_team_id": setup["teams"][1]["id"],
+        "season_id": int(setup["season"]["id"]), "requested_on": "2026-08-20",
+        "fee_cents": 100000}, actor=ACTOR, at=AT, status="completed")
+    sell_on = transfer_sell_on(repo, int(clause_transfer["id"]),
+                               resale_fee_cents=150000, sell_on_bp=2000)
+    assert (sell_on["basis_cents"], sell_on["due_cents"]) == (50000, 10000)
+    buy_back = transfer_buy_back(repo, int(clause_transfer["id"]),
+                                 seasons_elapsed=2, depreciation_bp=1000)
+    assert buy_back["buy_back_cents"] == 80000
+    training = player_training_compensation(
+        repo, int(clause_player["id"]), as_of="2026-09-01", youth_years=3,
+        senior_years=2, youth_rate_cents=1000, senior_rate_cents=2000)
+    assert training["age_years"] == 18
+    assert training["total_cents"] == 7000
+
+
+def test_clause_cli_verbs(capsys, demo_db: str) -> None:
+    from tests.factories import cli_json
+
+    training = cli_json(capsys, demo_db, "player", "training-compensation",
+                        "--player-id", "1", "--as-of", "2026-09-01",
+                        "--youth-years", "2", "--senior-years", "1",
+                        "--youth-rate", "10.00", "--senior-rate", "20.00")
+    assert training["player_id"] == 1
+
+
+def test_deadline_queue_and_registration_impact(repo, setup) -> None:
+    from seasonline.transfer_adapters import (
+        season_deadline_queue,
+        team_registration_impact,
+    )
+    from tests.factories import ACTOR, AT, make_player, register_for
+
+    queue_player = make_player(repo, "Queue Kid", date_of_birth="2008-03-10")
+    register_for(repo, queue_player, setup["teams"][0])
+    queue_payload = {"player_id": queue_player["id"],
+                     "from_team_id": setup["teams"][0]["id"],
+                     "to_team_id": int(setup["teams"][1]["id"]),
+                     "season_id": setup["season"]["id"],
+                     "requested_on": "2026-09-01", "effective_on": "2026-09-02"}
+    repo.create("transfer", queue_payload, actor=ACTOR, at=AT,
+                status="requested")
+    queue = season_deadline_queue(repo, int(setup["season"]["id"]),
+                                  deadline_on="2026-09-01")
+    assert queue["deals"][0]["missing_gates"] == ["medical"]
+    assert (queue["ready"], queue["blocked"]) == (0, 1)
+    impact = team_registration_impact(
+        repo, int(setup["teams"][0]["id"]),
+        season_id=int(setup["season"]["id"]), squad_limit=25,
+        homegrown_minimum=1, incoming_homegrown=bool(1))
+    assert (impact["size_before"], impact["size_after"]) == (1, 2)
+    assert (impact["homegrown_before"], impact["homegrown_after"]) == (1, 2)
+    assert impact["compliant_after"] is True
+
+
+def test_transfer_terms_adapters_over_stored_rows(repo, setup) -> None:
+    from seasonline.transfer_terms_adapters import (
+        player_appearance_bonus,
+        team_loan_terms,
+        transfer_package_board,
+    )
+    from tests.factories import ACTOR, AT, make_fixture, make_player
+
+    terms_alpha, terms_beta = setup["teams"]
+    player = make_player(repo, "Bonus Kid", date_of_birth="2005-05-05")
+    transfer = repo.create("transfer", {
+        "player_id": player["id"], "from_team_id": terms_beta["id"],
+        "to_team_id": terms_alpha["id"], "season_id": int(setup["season"]["id"]),
+        "requested_on": "2026-08-20", "fee_cents": 100_001},
+        actor=ACTOR, at=AT, status="completed")  # stored fee
+    package = transfer_package_board(
+        repo, int(transfer["id"]), instalment_count=2,
+        first_due="2026-09-01", appearance_bonus_cap_cents=5000)
+    assert [row["cents"] for row in package["instalments"]] == [50001, 50000]
+    assert package["maximum_cents"] == 105_001
+    terms_fixture = make_fixture(repo, setup)
+    repo.create("team-sheet", {
+        "fixture_id": terms_fixture["id"], "team_id": terms_alpha["id"],
+        "submitted_on": "2026-09-04", "starters": str(player["id"])},
+        actor=ACTOR, at=AT, status="locked")
+    bonus = player_appearance_bonus(
+        repo, int(player["id"]), season_id=int(setup["season"]["id"]),
+        per_block_cents=1000, block_appearances=1, cap_cents=5000)
+    assert (bonus["appearances"], bonus["bonus_cents"]) == (1, 1000)
+    terms = team_loan_terms(
+        repo, int(terms_alpha["id"]), season_id=int(setup["season"]["id"]),
+        starts_on="2026-09-01", ends_on="2027-01-31",
+        max_duration_days=200, weekly_wage_cents=100_001,
+        parent_share_bp=6000)
+    assert terms["parent_wage_cents"] == 60_000
+    assert terms["borrowing_wage_cents"] == 40_001
+    assert terms["excluded_parent_fixtures"] == [terms_fixture["scheduled_on"]]
+
+
+def test_transfer_deadline_extension_verb(repo, setup) -> None:
+    from seasonline.transfer_adapters import transfer_deadline_extension
+    from tests.factories import make_registered_player, request_transfer
+
+    player = make_registered_player(repo, "Deadline Deal", setup["teams"][0])
+    transfer = request_transfer(repo, player, setup["teams"][1])
+    verdict = transfer_deadline_extension(
+        repo, int(transfer["id"]), submitted_on="2026-10-02",
+        deal_sheet_on="2026-09-30", extension_days=2)
+    assert verdict["status"] == "extension_granted"
+    assert verdict["effective_close"] == "2026-10-02"
+    assert verdict["days_late"] == 0

@@ -110,7 +110,7 @@ _RESULT_STATUSES = ("recorded", "verified", "disputed", "void")
 
 @_change_dc(frozen=True, slots=True)
 class ConfirmationState:
-    status: str
+    status: str  # confirmation state status
     state: str
     confirm_by: date
     dispute_by: date

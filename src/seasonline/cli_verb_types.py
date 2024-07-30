@@ -12,7 +12,7 @@ from typing import NamedTuple
 
 
 class Arg(NamedTuple):
-    name: str
+    name: str  # arg name
     kind: str = "text"  # text | int | cents | date | time | bool
     required: bool = False
     default: object = None
@@ -181,3 +181,6 @@ PARTY_REFUND = (req("amount", "cents"), A("refunded_on", "date"),
 SETTLEMENT_PLAN = (req("count", "int"), req("first_due", "date"), *AS_OF,
                    A("cadence", default="monthly"), A("team_id", "int"),
                    A("player_id", "int"))
+CUP_ENTRY_GATES = (A("min_tier", "int", default=1),
+                   A("max_tier", "int", default=3),
+                   A("min_registered_players", "int", default=11))

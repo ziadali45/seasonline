@@ -16,13 +16,13 @@ _RENEWAL_TIERS = ((7, "critical", "manager"), (30, "due_soon", "owner"), (90, "w
 
 class RenewalPlan(NamedTuple):
     owner: str
-    status: str
+    status: str  # renewal plan status
     days_until_expiry: int
     reminder_dates: tuple[date, ...]
     escalation: str
     next_action_on: date
 class ClearanceRecord(NamedTuple):
-    kind: str
+    kind: str  # clearance record kind
     cleared_on: date
     expires_on: date
     restrictions: frozenset[str] = frozenset()
@@ -46,7 +46,7 @@ class OfficialGate(NamedTuple):
     assessment_age_days: int
     assessment_valid_until: date
 class LicensingCriterion(NamedTuple):
-    name: str
+    name: str  # licensing criterion name
     weight: int
     score_bp: int
     mandatory: bool = False

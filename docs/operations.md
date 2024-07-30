@@ -621,8 +621,8 @@ counts, venue fixtures hosted, player career goals and cards, invoice and
 payment totals, fixture scores) are recomputed from their source rows by
 `integrity reconcile`. The default run only reports: one row per drifted
 total with stored value, recomputed value and delta, grouped by entity.
-Totals with no definable source -- sponsor invoiced amounts (no
-invoice-to-sponsor link), official assessment counts and communication
+Totals with no definable source -- official assessment counts and
+communication
 recipient counts (snapshots taken at decision/send time), suspension
 matches served (refreshed by `suspension refresh`), and credit-note
 applied amounts (capped by the balance at apply time) -- are listed as

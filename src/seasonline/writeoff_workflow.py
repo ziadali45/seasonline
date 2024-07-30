@@ -90,7 +90,7 @@ def decide_write_off(repo: Repository, request_id: int, *, approve: bool,
         decided_by=decided_by, decided_on=decided_on)
     repo.update("write-off-request", request_id,
         {"decided_by": decided_by.strip(), "decided_on": decided_on,
-         "decision_notes": notes.strip() or None},actor=actor, at=at)
+         "decision_notes": notes.strip() or None}, actor=actor, at=at)
     if not approve:
         rejected = repo.domain_transition(
             "write-off-request", request_id, "rejected", actor, at,
@@ -101,7 +101,7 @@ def decide_write_off(repo: Repository, request_id: int, *, approve: bool,
                            actor, at, reason=notes.strip())
     note = issue_credit_note(
         repo, invoice_id, amount_cents=int(request["amount_cents"]),
-        issued_on=decided_on, reason=f"Write-off: {request['reason']}",actor=actor, at=at)
+        issued_on=decided_on, reason=f"Write-off: {request['reason']}", actor=actor, at=at)
     repo.update("write-off-request", request_id,
                 {"credit_note_id": int(note["id"])}, actor=actor, at=at)
     applied = repo.domain_transition(

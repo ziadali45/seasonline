@@ -20,7 +20,7 @@ from seasonline.verdicts import BlockerVerdict
 
 @dataclass(slots=True, frozen=True, eq=True)  # write-off judgement
 class WriteOffVerdict(BlockerVerdict):
-    amount_cents: int
+    amount_cents: int  # write off verdict amount cents
     balance_cents: int
     remaining_cents: int
     full: bool

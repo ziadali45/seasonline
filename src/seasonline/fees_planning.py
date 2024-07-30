@@ -9,13 +9,13 @@ here; ``fees_allocation`` imports them rather than copying them.
 
 from __future__ import annotations
 
-import calendar
 from collections.abc import Sequence
 from datetime import date, timedelta
 from typing import NamedTuple
 
 from seasonline.errors import require_input
 from seasonline.money import percent_cents, split_cents
+from seasonline.timeutil import add_months
 
 
 class Instalment(NamedTuple):
@@ -23,7 +23,7 @@ class Instalment(NamedTuple):
 
     instalment_number: int
     due_date: date
-    amount_cents: int
+    amount_cents: int  # instalment amount cents
 
 class LateFee(NamedTuple):
     """A computed late fee with the tier that produced it."""
@@ -56,17 +56,6 @@ def _fee_refuse(condition: bool, code: str, message: str) -> None:
 def _non_negative(value: int, code: str, label: str) -> None:
     _fee_refuse(value < 0, code, f"{label} must not be negative, got {value}")
 
-def _add_months(anchor: date, months: int) -> date:
-    """Add months keeping the anchor day, clamped only inside short months.
-
-    Anchoring (31 Jan -> 28 Feb -> 31 Mar) stops a month-end plan from
-    drifting earlier every month, which chained addition would cause.
-    """
-    month_index = anchor.year * 12 + (anchor.month - 1) + months
-    year, month = divmod(month_index, 12)
-    day = min(anchor.day, calendar.monthrange(year, month + 1)[1])
-    return date(year, month + 1, day)
-
 def instalment_plan(total_cents: int, count: int, first_due: date, *,
                     cadence: str = "monthly",
                     first_uplift_cents: int = 0) -> tuple[Instalment, ...]:
@@ -94,7 +83,7 @@ def instalment_plan(total_cents: int, count: int, first_due: date, *,
         amounts = [first_amount, *split_cents(total_cents - first_amount, count - 1)]
     if count > 1 and not first_uplift_cents:
         amounts = split_cents(total_cents, count)
-    dues = [_add_months(first_due, i) if cadence == "monthly"
+    dues = [add_months(first_due, i) if cadence == "monthly"
             else first_due + timedelta(days=7 * i) for i in range(count)]
     return tuple(Instalment(i + 1, dues[i], amounts[i]) for i in range(count))
 

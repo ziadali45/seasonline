@@ -26,7 +26,7 @@ def test_seeded_drift_names_unmaintained_totals(repo: Repository, demo: dict) ->
     assert ("team", 2, "registered_players") not in drift
     drift_totals = drift_summary(repo)
     assert drift_totals["drift_rows"] == len(drift)
-    assert "sponsor.invoiced_cents" in str(drift_totals["unreconciled"])
+    assert "sponsor.invoiced_cents" not in str(drift_totals["unreconciled"])
 
 
 def test_repair_writes_computed_values_and_audits(repo: Repository, demo: dict) -> None:

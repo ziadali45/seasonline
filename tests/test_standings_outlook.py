@@ -81,7 +81,7 @@ def test_head_to_head_mini_table_ordering() -> None:
     ordered = head_to_head_order(tied, results)
     assert [line.team_id for line in ordered] == [2, 1, 3]
     assert [(line.played, line.won, line.lost, line.scored, line.conceded,
-             line.points, line.difference) for line in ordered] == [
+             line.points, line.mini_difference) for line in ordered] == [
         (2, 1, 1, 3, 2, 3, 1), (2, 1, 1, 2, 1, 3, 1), (2, 1, 1, 1, 3, 3, -2)]
 
 
