@@ -41,7 +41,7 @@ class TransferVerdict:
 
 @_dataclass(order=False, frozen=True, slots=True)
 class DeadlineStatus:
-    status: str
+    status: str  # deadline status status
     days_remaining: int
     deadline: date
     as_of: date

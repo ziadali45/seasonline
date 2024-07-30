@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-38 entities, 23 reports, 20 integrity checks, 381 commands.
+38 entities, 23 reports, 20 integrity checks, 413 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
@@ -69,7 +69,30 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    `player transfer-check` the transfer window, clearance and cup-tied lock,
    `registration audit` a batch re-check of a whole division, and
    `division waitlist-order` the promotion queue `waitlist offer` cannot
-   skip.
+   skip. Youth bands are judged at a birthday cutoff, not on matchday:
+   `season youth-pathway` places every approved player in band, ageing
+   out mid-season (with the exact last eligible day), too old or too
+   young at the cutoff, and names the next band each player steps to.
+   `season dual-registration` judges players approved for both a youth
+   and a senior side against combined-appearance and senior-share caps.
+   Transfer windows derive from the season: `season transfer-window`
+   shows the registration and winter windows at a date, and
+   `player free-agent-check` judges the released-before-close
+   exception once the window has shut. `team loan-board` counts transfers
+   recorded with reason `loan` against the in, out and same-division
+   loan caps. Clause pricing reads stored rows: `transfer package`
+   schedules a stored fee into instalments under a bonus cap,
+   `player appearance-bonus` pays per block of locked-sheet
+   namings, `team loan-terms` splits the weekly wage and excludes
+   parent-club fixtures, and `transfer
+   sell-on` and `transfer buy-back` price a stored transfer's fee,
+   and `player training-compensation` prices youth and senior
+   training years at the player's age on the reading date. `transfer deadline-extension` judges a deal sheet lodged by
+   the close, and `season deadline-queue` orders deadline-day deals by medical, clearance and paperwork
+   gates, and `team registration-impact` shows squad slots and the
+   homegrown quota before and after a signing. Youth fixtures are
+   protected from exam weeks: `season exam-blackout` names every
+   youth-division fixture inside a declared blackout window.
 3. **Schedule fixtures** — `division round-robin` builds a single or double
    round-robin (circle method, byes for odd team counts) all-or-nothing;
    `--mirror-venues` makes the second leg the venue-swapped replay of the
@@ -91,7 +114,10 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    a role already taken, double-booking, and appointments past the daily
    cap (`--max-matches-per-day`, default 2). `official eligibility`
    reports the same verdict without writing. Fees plus travel at
-   45 cents/km land on the official's statement.
+   45 cents/km land on the official's statement. `season
+   official-assessment` reads the panel back: grade against the tiers
+   it covers, season offers, declines and no-shows with chronic-
+   decliner and unreliable flags, and declared club affiliation.
 5. **Matchday and results** — `team-sheet submit` lodges a side's
    starters, substitutes, captain and formation for a fixture (shape is
    judged exactly against the division roster limits); `fixture
@@ -107,6 +133,11 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    matchday incident and returns its triage deadlines and follow-up
    actions from the stored severity, escalated for safeguarding or a
    stopped match; `incident resolve` closes it with a resolution.
+   `incident concern-board --as-of D` ages every incident against
+   the safeguarding timetable for an operator-declared category,
+   flags repeat reporters and venues inside a window, and
+   publishes an anonymised severity aggregate with small cells
+   suppressed rather than identifying anyone.
    `result record` / `verify` / `dispute` / `void` run the result
    workflow (void returns the fixture to scheduled for replay);
    `result confirmation` shows the confirm-by (7 days) and
@@ -155,7 +186,21 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    records the champion once the season reaches playoffs, `bracket summary` tracks alive and eliminated teams, `bracket winner`
    advances winners slot by slot,
    and `bracket show` renders the rounds with seeds.
-9. **Money** — `fees generate` / `fees generate-players` issue invoices in exact
+9. **Cup and movement** — a club fielding sides in a league and a cup
+   division of the same season (one `club_name`) is judged on the combined
+   calendar: `season congestion` reports each club's busiest rolling
+   window, rest violations spanning competitions, and league fixtures
+   squeezed by the cup. `season cup-entry` gates entrants by division
+   tier and registered squad depth, naming every blocker; `season
+   cup-pots` seeds the eligible field into pots with byes to the top
+   seeds and a strongest-against-weakest preliminary draw. Between
+   divisions, `division movement` plans automatic promotion, the
+   promotion-playoff slots and relegation with reprieves when a side
+   withdraws, `division promotion-playoff` seeds those slots, and
+   `season composition` previews next season's membership tier by tier
+   with the capacity balance each charter leaves behind. All of these
+   are computed previews: nothing moves until an operator acts.
+10. **Money** — `fees generate` / `fees generate-players` issue invoices in exact
    instalments (no cent created or destroyed), `fees prorate` charges a
    mid-season joiner the remaining-days share in exact cents,
    `invoice refund` returns the unused fraction on withdrawal before
@@ -171,14 +216,22 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    `payment record` allocates
    FIFO or to a named invoice, reversals and credit notes are capped at the
    balance, late fees accrue monthly and idempotently, and `team statement`
-   / arrears reports close the loop.
-10. **Operations** — venue bookings checked against confirmed bookings and
+   / arrears reports close the loop. Sponsors bill through the
+   same invoices (`invoice create --sponsor-id N`): issuing, adding
+   a line or voiding maintains the sponsor's invoiced total, and
+   `sponsor board --as-of D` reconciles package, invoiced and paid
+   per sponsor with category-exclusivity conflicts named.
+11. **Operations** — `venue certification` grades a ground A–E on
+    capacity, floodlight lux, surface, pitches and changing rooms,
+    names the blockers for the level above, and judges whether it may
+    host a division tier at its safety-derated capacity; venue
+    bookings checked against confirmed bookings and
     fixture turnaround windows, document expiry sweeps, medical-clearance
     coverage, matchday readiness blockers, communications by audience,
     transfers as one atomic move, waitlist offers with expiry, awards, kit
     stock, incidents and tasks.
 
-11. **Analytics** — `team analytics`, `player analytics`,
+12. **Analytics** — `team analytics`, `player analytics`,
     `division analytics`, `venue analytics` and `league health` summarise
     playing, discipline, money, coverage and operational backlog with exact
     counts beside every basis-point rate.
@@ -190,6 +243,39 @@ single engine; `integrity check` verifies cross-entity invariants
 as a versioned JSON bundle with per-row savepoints and honest partial
 reporting; `backup`, `audit verify` and `restore` are audit-chain gated.
 Database, backup and export files are written `0600`.
+
+## Youth pathways and transfer windows
+
+Youth and reserve pathways are computed boards over stored rows, never
+stored state: age bands judged at a birthday cutoff with mid-season
+ageing-out dates, dual youth/senior registrations against appearance
+caps, and youth fixtures named inside exam blackout windows. Transfer
+depth reads the same way -- window calendar, free-agent exception,
+loan caps, sell-on and buy-back clause pricing, training
+compensation, the deadline-day queue and registration impact -- each
+refusing out-of-rule input with a stable code instead of clamping it.
+`team homegrown-credits` counts club and association training years
+from registration history against the quota, and `team
+reserve-callup` names reserves at or over the senior-appearance cap
+before the next call-up needs senior registration.
+
+## Officials, venues and sponsorship
+
+Assessment depth judges officials beyond appointment: observer marks
+aggregate by weighted criteria with outlier trimming, grade promotion
+and relegation read observed-match minima, mean thresholds and
+fitness-test validity, appointment gates add conflict-of-interest
+cooling-off, and decline patterns flag chronic decliners and
+no-shows (`season official-assessment`). Venues certify A-E on
+capacity, floodlight lux, surface, pitches and changing rooms;
+inspection checklists score weighted items with critical gates,
+expiry and remedial deadlines, and `venue certification` judges
+hosting a tier at safety-derated capacity. Sponsorship packages
+price naming, shirt, board and programme rights from a rate card
+pro-rated over the season, with category exclusivity, instalment
+invoicing, late terms and renewal uplift; sponsor invoices link to
+the sponsor, so `sponsor board` reconciles package, invoiced and
+paid from the ledger itself.
 
 ## Playoff honours and fees closeout
 
@@ -228,6 +314,24 @@ billed equals paid plus credited plus balance, invoice paid equals
 active allocations, invoice credited equals applied credit notes --
 and names pending write-offs and any drift as blockers beside the
 unsettled-fees figure behind the archive gate.
+
+## Safeguarding, rollover and records
+
+Concern triage judges category before reported severity: sexual
+and physical harm floor at high, a child or vulnerable adult
+floors at medium, immediate danger pins critical, and each
+effective severity carries acknowledge, risk-assessment,
+referral and review deadlines. Referral climbs a ladder from
+club welfare officer to emergency services on conflict, missed
+deadlines, repeats and silence; ageing boards name overdue steps
+and stale cases, repeat patterns flag the same person, venue or
+team inside a window, closure needs its checklist complete, and
+published aggregates suppress small cells. At season end,
+`season rollover-plan` classifies every entity carry, reset or
+archive with open-work blockers, `season seeding` seeds next
+season's tiers from the final tables, and `league record-book`
+sums goals and event appearances across archived seasons with
+best seasons and scoring streaks beside the totals.
 
 ## Observability
 

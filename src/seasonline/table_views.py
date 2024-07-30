@@ -45,7 +45,7 @@ def _separator(upper: MiniLine, lower: MiniLine,
     upper_row, lower_row = table[upper.team_id], table[lower.team_id]
     separator_checks = (
         ("head_to_head_points", upper.points, lower.points),
-        ("head_to_head_difference", upper.difference, lower.difference),
+        ("head_to_head_difference", upper.mini_difference, lower.mini_difference),
         ("head_to_head_scored", upper.scored, lower.scored),
         ("overall_difference", table_cell(upper_row, "difference"),
          table_cell(lower_row, "difference")),
@@ -94,7 +94,7 @@ def division_tied_groups(repo: Repository, division_id: int, *,as_of: str) -> di
                     "mini_played": line.played, "mini_won": line.won,
                     "mini_drawn": line.drawn, "mini_lost": line.lost,
                     "mini_scored": line.scored, "mini_conceded": line.conceded,
-                    "mini_difference": line.difference,
+                    "mini_difference": line.mini_difference,
                     "mini_points": line.points,
                     "overall_difference": row["difference"],
                     "separated_from_next_by": (

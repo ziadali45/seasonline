@@ -25,7 +25,7 @@ _UNDO_STATES = frozenset({"void", "voided", "cancelled", "canceled", "reversed"}
 class AuditRow(NamedTuple):
     row_id: int
     at: datetime
-    actor: str
+    actor: str  # audit row actor
     action: str
     entity: str
     entity_id: int | None
@@ -40,17 +40,17 @@ class ActivitySummary(NamedTuple):
 class Reversal(NamedTuple):
     entity: str
     entity_id: int
-    actor: str
+    actor: str  # reversal actor
     create_id: int
     reversal_id: int
-    kind: str
+    kind: str  # reversal kind
     elapsed_seconds: int
 class OffHours(NamedTuple):
     audit_id: int
-    actor: str
+    actor: str  # off hours actor
     reason: str
 class Burst(NamedTuple):
-    actor: str
+    actor: str  # burst actor
     window_start: str
     audit_ids: tuple[int, ...]
 class HistoryEntry(NamedTuple):
@@ -63,7 +63,7 @@ class HistoryEntry(NamedTuple):
     continuous: bool
 class ChainGap(NamedTuple):
     audit_id: int
-    kind: str
+    kind: str  # chain gap kind
     expected_prev: str
     actual_prev: str
 class ChainReport(NamedTuple):

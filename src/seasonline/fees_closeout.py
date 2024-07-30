@@ -15,7 +15,7 @@ from seasonline.sql_shapes import OPEN_INVOICE_SQL, UNALLOCATED_PAYMENTS
 from seasonline.timeutil import as_of_date
 
 
-def season_fees_closeout( repo: Repository, *, season_id: int, as_of: str) -> dict[str, object]:
+def season_fees_closeout(repo: Repository, *, season_id: int, as_of: str) -> dict[str, object]:
     """Money closeout_blockers for closing a season, reconciled to the roll-up."""
     closeout_day = as_of_date(as_of)
     rollup = season_fee_rollup(repo, season_id=season_id,

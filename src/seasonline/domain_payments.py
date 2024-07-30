@@ -8,7 +8,12 @@ rather than clamping it.
 
 from __future__ import annotations
 
-from seasonline.domain_fees import add_invoice_line, refresh_invoice, sync_invoice_status
+from seasonline.domain_fees import (
+    add_invoice_line,
+    refresh_invoice,
+    refresh_sponsor_invoiced,
+    sync_invoice_status,
+)
 from seasonline.errors import InputError, RefusalError, refuse_status, require_positive
 from seasonline.money import percent_cents, stored_balance_cents
 from seasonline.repository import Repository, atomic
@@ -158,7 +163,11 @@ def void_invoice(repo: Repository, invoice_id: int, *, actor: str, at: str, reas
     if int(voided_invoice["paid_cents"] or 0) > 0:
         raise RefusalError("invoice_has_payments",
                            "reverse payments before voiding this invoice")
-    return repo.domain_transition("invoice", invoice_id, "void", actor, at, reason=reason)
+    voided_row = repo.domain_transition("invoice", invoice_id, "void",
+                                        actor, at, reason=reason)
+    if voided_row.get("sponsor_id") is not None:
+        refresh_sponsor_invoiced(repo, int(voided_row["sponsor_id"]), at=at)
+    return voided_row
 
 
 @atomic("apply_late_fees", as_of=True)

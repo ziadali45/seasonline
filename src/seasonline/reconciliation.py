@@ -5,10 +5,11 @@ Some derived columns are maintained by their domain verb on every write
 (season fixture counts, venue fixtures hosted, player career totals).
 This module recomputes every derived total that has a definable source,
 reports drift row by row, and can repair it in one audited transaction.
-Derived fields with no source of truth (sponsor invoiced_cents has no
-invoice link; official assessments and communication recipients are
-snapshots taken at decision/send time) are deliberately excluded and
-listed in ``UNRECONCILED`` so the exclusion is explicit, not forgotten.
+Derived fields with no source of truth (official assessments and
+communication recipients are snapshots taken at decision/send time)
+are deliberately excluded and listed in ``UNRECONCILED`` so the
+exclusion is explicit, not forgotten.  Sponsor invoiced totals do
+have a source since invoices link to sponsors, and are reconciled.
 """
 
 from __future__ import annotations
@@ -23,7 +24,6 @@ from seasonline.sql_shapes import (
 )
 
 UNRECONCILED = (
-    "sponsor.invoiced_cents (no invoice-to-sponsor link exists)",
     "official.assessments (assessment snapshots, no source rows)",
     "communication.recipients (audience snapshot at send time)",
     "suspension.matches_served (served by played fixtures of the "
@@ -109,6 +109,10 @@ RULES: tuple[DerivedRule, ...] = (
           "    WHERE a.invoice_id = x.id AND a.status = 'active')"
           " - (SELECT COALESCE(SUM(applied_cents), 0) FROM credit_notes n"
           "    WHERE n.invoice_id = x.id AND n.status = 'applied')"),
+    _rule("sponsor", "sponsors", "invoiced_cents",
+          "(SELECT COALESCE(SUM(total_cents), 0) FROM invoices i"
+          " WHERE i.sponsor_id = x.id"
+          " AND i.status NOT IN ('draft', 'void'))"),
     _rule("invoice-line", "invoice_lines", "amount_cents",
           "x.quantity * x.unit_cents"),
     _rule("payment", "payments", "allocated_cents",

@@ -4,6 +4,28 @@ All notable changes to Seasonline are recorded here. Versions follow
 semantic versioning; the version in `pyproject.toml` and
 `seasonline.__version__` move together with release tags.
 
+## 0.5.0 — 2026-12-26
+
+Multi-competition, youth pathway, transfer window, official grading,
+venue certification, sponsorship, safeguarding and rollover depth
+(413 commands; 38 entities, 23 reports, 20 checks).
+
+- Cup alongside league: congestion across competitions, tier-gated
+  cup entry, seeding pots, group draw and cup calendar; promotion,
+  relegation, reprieve and next-season composition planning.
+- Youth and reserve pathways: age-band progression at birthday
+  cutoffs, dual registration, reserve call-up caps, homegrown credits
+  and exam blackout windows.
+- Transfer windows and loans: window calendar with deadline
+  extension, free-agent exception, loan caps, emergency and recall
+  rules, sell-on, buy-back and training compensation verbs.
+- Official assessment and appointment gates, venue certification
+  ladder with inspection scoring, and sponsorship packages with
+  invoiced totals reconciled from linked invoices (migration 9).
+- Safeguarding concern board with severity deadlines and repeat
+  patterns; season rollover plan, all-time record book and
+  next-season seeding from final tables.
+
 ## 0.4.0 — 2026-12-26
 
 Playoff completion, fees closeout and computed reporting depth
