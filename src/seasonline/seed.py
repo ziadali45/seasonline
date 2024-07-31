@@ -37,7 +37,7 @@ def seed_demo(repo: Repository, *, actor: str, at: str) -> dict[str, object]:
     )
     season = repo.create(
         "season",
-        { "league_id": league["id"], "name": "2026-27",
+        {"league_id": league["id"], "name": "2026-27",
             "starts_on": "2026-09-05", "ends_on": "2027-05-29",
             "registration_opens_on": "2026-07-01",
             "registration_closes_on": "2026-09-30",},
@@ -45,7 +45,7 @@ def seed_demo(repo: Repository, *, actor: str, at: str) -> dict[str, object]:
     )
     division = repo.create(
         "division",
-        { "season_id": season["id"], "name": "Premier Division", "tier": 1,
+        {"season_id": season["id"], "name": "Premier Division", "tier": 1,
             "min_age": 16, "roster_min": 5, "roster_max": 25,
             "match_minutes": 90, "turnaround_minutes": 30, "rest_days": 2,
             "promotion_places": 0, "relegation_places": 1,}, actor=actor, at=at, status="active",
@@ -59,7 +59,7 @@ def seed_demo(repo: Repository, *, actor: str, at: str) -> dict[str, object]:
     for name, short, _town in TEAMS:
         team = repo.create(
             "team",
-            { "division_id": division["id"], "name": name, "short_name": short,
+            {"division_id": division["id"], "name": name, "short_name": short,
                 "home_venue_id": venue["id"],
                 "contact_email": f"{short.lower()}@example.org",
             }, actor=actor, at=at, status="active",
@@ -68,7 +68,7 @@ def seed_demo(repo: Repository, *, actor: str, at: str) -> dict[str, object]:
         for index in range(1, PLAYERS_PER_TEAM + 1):
             player = repo.create(
                 "player",
-                { "full_name": f"{short} Player {index}",
+                {"full_name": f"{short} Player {index}",
                     "date_of_birth": f"200{index % 5}-0{index}-15",
                     "email": f"{short.lower()}{index}@example.org",
                     "position": "midfielder" if index > 1 else "goalkeeper",
@@ -105,14 +105,14 @@ def seed_demo(repo: Repository, *, actor: str, at: str) -> dict[str, object]:
         )
     schedule = repo.create(
         "fee-schedule",
-        { "season_id": season["id"], "name": "Team entry fee",
+        {"season_id": season["id"], "name": "Team entry fee",
             "applies_to": "team", "amount_cents": 50000, "due_days": 30,
             "late_fee_basis_points": 500, "instalments": 2,}, actor=actor, at=at, status="active",
     )
     invoices = domain_fees.generate_team_fees(
         repo, fee_schedule_id=int(schedule["id"]), issued_on="2026-08-20", actor=actor, at=at,
     )
-    return { "league_id": league["id"],
+    return {"league_id": league["id"],
         "season_id": season["id"],
         "division_id": division["id"],
         "venue_id": venue["id"],

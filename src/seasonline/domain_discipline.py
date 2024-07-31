@@ -45,12 +45,12 @@ BAN_BY_OFFENCE = {
 def report_case(
     repo: Repository, *, offence: str, reported_on: str, actor: str, at: str,
     player_id: int | None = None, team_id: int | None = None,
-    fixture_id: int | None = None, description: str = "", ) -> Row:
+    fixture_id: int | None = None, description: str = "",) -> Row:
     parse_date(reported_on, field="reported_on")
     if player_id is None and team_id is None:
         raise InputError("case_subject", "a case needs a player or a team")
     return repo.create("discipline-case",
-        { "player_id": player_id, "team_id": team_id, "fixture_id": fixture_id,
+        {"player_id": player_id, "team_id": team_id, "fixture_id": fixture_id,
             "offence": offence, "reported_on": reported_on,
             "description": description or None,},
         actor=actor, at=at, status="reported",
@@ -85,7 +85,7 @@ def charge_case(repo: Repository, case_id: int, *, actor: str, at: str,
 def decide_case(
     repo: Repository, case_id: int, *, actor: str, at: str, decided_on: str,
     matches_banned: int | None = None, fine_cents: int = 0,
-    points_deducted: int = 0, notes: str = "", ) -> dict[str, object]:
+    points_deducted: int = 0, notes: str = "",) -> dict[str, object]:
     """Decide a charged/hearing case; creates suspension and fine as needed."""
     parse_date(decided_on, field="decided_on")
     if fine_cents < 0 or points_deducted < 0:
@@ -109,7 +109,7 @@ def decide_case(
     if ban:
         suspension = repo.create(
             "suspension",
-            { "player_id": int(decided_case["player_id"]), "case_id": case_id,
+            {"player_id": int(decided_case["player_id"]), "case_id": case_id,
                 "starts_on": decided_on, "matches_banned": ban,
                 "reason": case_reason,}, actor=actor, at=at, status="active",
         )
@@ -117,7 +117,7 @@ def decide_case(
     if fine_cents:
         fine = repo.create(
             "fine",
-            { "team_id": decided_case["team_id"], "player_id": decided_case["player_id"],
+            {"team_id": decided_case["team_id"], "player_id": decided_case["player_id"],
                 "case_id": case_id, "imposed_on": decided_on,
                 "amount_cents": fine_cents,
                 "reason": case_reason,},
