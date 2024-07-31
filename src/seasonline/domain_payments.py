@@ -33,7 +33,7 @@ def record_payment(
     repo: Repository, *, received_on: str, amount_cents: int, actor: str, at: str,
     team_id: int | None = None, player_id: int | None = None,
     invoice_id: int | None = None, method: str = "bank-transfer",
-    reference: str = "", ) -> dict[str, object]:
+    reference: str = "",) -> dict[str, object]:
     """Record a payment and allocate FIFO (or to the named payment_invoice)."""
     parse_date(received_on, field="received_on")
     require_positive(amount_cents, "payment_amount",
@@ -46,7 +46,7 @@ def record_payment(
         player_id = player_id if player_id is not None else payment_invoice["player_id"]
     payment = repo.create(
         "payment",
-        { "invoice_id": invoice_id, "team_id": team_id, "player_id": player_id,
+        {"invoice_id": invoice_id, "team_id": team_id, "player_id": player_id,
             "received_on": received_on, "amount_cents": amount_cents,
             "method": method, "reference": reference or None,},
         actor=actor, at=at, status="received",
@@ -62,7 +62,7 @@ def record_payment(
 @atomic("allocate_payment", as_of=True)
 def allocate_payment(
     repo: Repository, payment_id: int, *, actor: str, at: str, as_of: str,
-    invoice_id: int | None = None, ) -> list[Row]:
+    invoice_id: int | None = None,) -> list[Row]:
     payment = repo.get("payment", payment_id)
     refuse_status(payment, ("reversed", "refunded"), "payment_closed", "payment")
     allocated = repo.store.scalar_int(
@@ -113,7 +113,7 @@ def allocate_payment(
 @atomic("reverse_payment", reason=True, as_of=True)
 def reverse_payment(
     repo: Repository, payment_id: int, *, actor: str, at: str, reason: str,
-    as_of: str, ) -> Row:
+    as_of: str,) -> Row:
     payment = repo.get("payment", payment_id)
     refuse_status(payment, ("reversed", "refunded"), "payment_closed", "payment")
     for allocation in repo.list_rows(
@@ -132,7 +132,7 @@ def reverse_payment(
 @atomic("issue_credit_note", reason=True)
 def issue_credit_note(
     repo: Repository, invoice_id: int, *, amount_cents: int, issued_on: str,
-    reason: str, actor: str, at: str, ) -> Row:
+    reason: str, actor: str, at: str,) -> Row:
     parse_date(issued_on, field="issued_on")
     require_positive(amount_cents, "credit_amount",
                      "credit amount must be positive")
@@ -246,7 +246,7 @@ def team_statement(
         UNALLOCATED_PAYMENTS + " AND team_id = ?",
         (team_id,),
     )
-    return { "team_id": team_id,
+    return {"team_id": team_id,
         "team": team["name"],
         "season_id": season_id,
         "as_of": statement_on,

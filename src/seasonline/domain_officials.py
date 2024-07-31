@@ -103,7 +103,7 @@ def assignment_conflicts(
 def assign_official(
     repo: Repository, *, fixture_id: int, official_id: int, assignment_role: str,
     actor: str, at: str, fee_cents: int = 0, travel_km: int = 0,
-    max_matches_per_day: int = 2, ) -> Row:
+    max_matches_per_day: int = 2,) -> Row:
     if fee_cents < 0 or travel_km < 0:
         raise InputError("assignment_negative", "fee and travel must not be negative")
     official_conflicts = assignment_conflicts(
@@ -114,7 +114,7 @@ def assign_official(
     if official_conflicts:
         raise RefusalError("assignment_conflict", "; ".join(official_conflicts))
     return repo.create("official-assignment",
-        { "fixture_id": fixture_id, "official_id": official_id,
+        {"fixture_id": fixture_id, "official_id": official_id,
             "assignment_role": assignment_role, "fee_cents": fee_cents,
             "travel_km": travel_km,},
         actor=actor, at=at, status="offered",
@@ -124,7 +124,7 @@ def assign_official(
 @atomic("respond_assignment")
 def respond_assignment(
     repo: Repository, assignment_id: int, *, accept: bool, actor: str, at: str,
-    on: str, reason: str = "", ) -> Row:
+    on: str, reason: str = "",) -> Row:
     responded_on = parse_date(on, field="on").isoformat()
     assignment = repo.get("official-assignment", assignment_id)
     require_status(assignment, ("offered",), "assignment_not_offered", "assignment")
@@ -197,7 +197,7 @@ def official_statement(repo: Repository, official_id: int, *, season_id: int) ->
     completed = [row for row in statement_rows if row["status"] == "completed"]
     fees = sum(int(row["fees_cents"]) for row in completed)
     travel_km = sum(int(row["travel_km"]) for row in completed)
-    return { "official_id": official_id,
+    return {"official_id": official_id,
         "official": official["full_name"],
         "season_id": season_id,
         "completed": sum(int(row["assignments"]) for row in completed),
@@ -206,7 +206,7 @@ def official_statement(repo: Repository, official_id: int, *, season_id: int) ->
         "travel_cents": travel_km * TRAVEL_CENTS_PER_KM,
         "total_cents": fees + travel_km * TRAVEL_CENTS_PER_KM,
         "by_role": [
-            { "role": row["assignment_role"],
+            {"role": row["assignment_role"],
                 "status": row["status"],
                 "assignments": row["assignments"],
                 "fees_cents": row["fees_cents"] if row["status"] == "completed" else 0,}

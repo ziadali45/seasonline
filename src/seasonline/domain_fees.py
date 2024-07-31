@@ -81,7 +81,7 @@ def create_invoice(
     repo: Repository, *, season_id: int, issued_on: str, description: str,
     actor: str, at: str, team_id: int | None = None, player_id: int | None = None,
     sponsor_id: int | None = None, due_on: str | None = None,
-    fee_schedule_id: int | None = None, ) -> Row:
+    fee_schedule_id: int | None = None,) -> Row:
     issued = parse_date(issued_on, field="issued_on")
     if team_id is None and player_id is None and sponsor_id is None:
         raise InputError("invoice_party",
@@ -97,7 +97,7 @@ def create_invoice(
     if due < issued_on:
         raise InputError("invoice_due", "due date is before the issue date")
     return repo.create("invoice",
-        { "season_id": season_id, "team_id": team_id, "player_id": player_id,
+        {"season_id": season_id, "team_id": team_id, "player_id": player_id,
             "sponsor_id": sponsor_id, "fee_schedule_id": fee_schedule_id,
             "issued_on": issued_on,
             "due_on": due, "description": description,},
@@ -108,7 +108,7 @@ def create_invoice(
 @atomic("add_invoice_line")
 def add_invoice_line(
     repo: Repository, invoice_id: int, *, description: str, quantity: int,
-    unit_cents: int, actor: str, at: str, ) -> Row:
+    unit_cents: int, actor: str, at: str,) -> Row:
     require_positive(quantity, "line_quantity", "quantity must be positive")
     line_invoice = repo.get("invoice", invoice_id)
     require_status(
@@ -140,7 +140,6 @@ def issue_invoice(repo: Repository, invoice_id: int, *, actor: str, at: str, as_
     if issued_row.get("sponsor_id") is not None:
         refresh_sponsor_invoiced(repo, int(issued_row["sponsor_id"]), at=at)
     return issued_row
-
 
 
 def issue_schedule_invoice(
@@ -186,7 +185,7 @@ _PARTIES = {
 @atomic("_generate_fees")
 def _generate_fees(
     repo: Repository, *, fee_schedule_id: int, issued_on: str,
-    actor: str, at: str, applies_to: str, ) -> list[Row]:
+    actor: str, at: str, applies_to: str,) -> list[Row]:
     """Invoice every party of one kind under a generated_schedule, once each.
 
     Regenerating skips parties already invoiced under this generated_schedule rather
@@ -198,7 +197,7 @@ def _generate_fees(
     require_status(generated_schedule, ("active",), "schedule_not_active",
                    "fee generated_schedule")
     if generated_schedule["applies_to"] != applies_to:
-        raise RefusalError( f"schedule_not_{applies_to}",
+        raise RefusalError(f"schedule_not_{applies_to}",
             f"schedule does not apply to {applies_to}s",
         )
     season_id = int(generated_schedule["season_id"])
@@ -225,7 +224,7 @@ def _generate_fees(
 
 def generate_team_fees(
     repo: Repository, *, fee_schedule_id: int, issued_on: str,
-    actor: str, at: str, ) -> list[Row]:
+    actor: str, at: str,) -> list[Row]:
     """Invoice every active team in the schedule's season, once."""
     return _generate_fees(
         repo, fee_schedule_id=fee_schedule_id, issued_on=issued_on,
@@ -235,7 +234,7 @@ def generate_team_fees(
 
 def generate_player_fees(
     repo: Repository, *, fee_schedule_id: int, issued_on: str,
-    actor: str, at: str, ) -> list[Row]:
+    actor: str, at: str,) -> list[Row]:
     """Invoice every approved player in the schedule's season, once."""
     return _generate_fees(
         repo, fee_schedule_id=fee_schedule_id, issued_on=issued_on,

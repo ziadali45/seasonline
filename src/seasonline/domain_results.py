@@ -42,7 +42,7 @@ def record_result(
     repo: Repository, fixture_id: int, *, home_score: int, away_score: int,
     recorded_on: str, actor: str, at: str, attendance: int | None = None,
     home_half_score: int | None = None, away_half_score: int | None = None,
-    notes: str = "", ) -> Row:
+    notes: str = "",) -> Row:
     parse_date(recorded_on, field="recorded_on")
     _require_scores(home_score, away_score)
     if home_half_score is not None and home_half_score > home_score:
@@ -60,7 +60,7 @@ def record_result(
                            "result recorded before the fixture date")
     recorded_result = repo.create(
         "result",
-        { "fixture_id": fixture_id, "home_score": home_score,
+        {"fixture_id": fixture_id, "home_score": home_score,
             "away_score": away_score, "home_half_score": home_half_score,
             "away_half_score": away_half_score, "attendance": attendance,
             "recorded_on": recorded_on, "notes": notes or None,},
@@ -74,7 +74,7 @@ def record_result(
 @atomic("record_event")
 def record_event(
     repo: Repository, fixture_id: int, *, team_id: int, event_type: str, minute: int,
-    actor: str, at: str, player_id: int | None = None, detail: str = "", ) -> Row:
+    actor: str, at: str, player_id: int | None = None, detail: str = "",) -> Row:
     fixture = repo.fixture_in_status(fixture_id,
                                  ("scheduled", "confirmed", "played"),
                                  "fixture_no_events")
@@ -91,7 +91,7 @@ def record_event(
                 "player has no approved registration with that team",
             )
     return repo.create("match-event",
-        { "fixture_id": fixture_id, "team_id": team_id, "player_id": player_id,
+        {"fixture_id": fixture_id, "team_id": team_id, "player_id": player_id,
             "event_type": event_type, "minute": minute, "detail": detail or None,},
         actor=actor, at=at, status="recorded",
     )
@@ -106,7 +106,7 @@ def verify_result(repo: Repository, result_id: int, *, actor: str, at: str) -> R
 @atomic("dispute_result", reason=True)
 def dispute_result(repo: Repository, result_id: int, *, actor: str, at: str, reason: str) -> Row:
     return repo.transition_from("result", result_id, ("recorded", "verified"),
-                                "result_not_disputable", "disputed", actor, at,reason=reason)
+                                "result_not_disputable", "disputed", actor, at, reason=reason)
 
 
 @atomic("void_result", reason=True)
@@ -133,7 +133,7 @@ def void_result(repo: Repository, result_id: int, *, actor: str, at: str, reason
 @atomic("forfeit_fixture", reason=True)
 def forfeit_fixture(
     repo: Repository, fixture_id: int, *, forfeiting_team_id: int,
-    recorded_on: str, actor: str, at: str, reason: str, ) -> Row:
+    recorded_on: str, actor: str, at: str, reason: str,) -> Row:
     parse_date(recorded_on, field="recorded_on")
     fixture = repo.fixture_in_status(fixture_id, ("scheduled", "confirmed"),
                                  "fixture_not_forfeitable")
@@ -150,7 +150,7 @@ def forfeit_fixture(
                      else season["forfeit_home_score"])
     forfeit_result = repo.create(
         "result",
-        { "fixture_id": fixture_id, "home_score": home_score,
+        {"fixture_id": fixture_id, "home_score": home_score,
             "away_score": away_score, "recorded_on": recorded_on,
             "notes": f"forfeit: {reason}",},
         actor=actor, at=at, status="verified",
@@ -164,10 +164,10 @@ def forfeit_fixture(
 def abandon_fixture(repo: Repository, fixture_id: int, *, actor: str, at: str, reason: str) -> Row:
     return repo.transition_from("fixture", fixture_id,
                                 ("scheduled", "confirmed"),
-                                "fixture_not_abandonable", "abandoned", actor, at,reason=reason)
+                                "fixture_not_abandonable", "abandoned", actor, at, reason=reason)
 
 
-def result_confirmation(repo: Repository, result_id: int, *,as_of: str) -> dict[str, object]:
+def result_confirmation(repo: Repository, result_id: int, *, as_of: str) -> dict[str, object]:
     """Confirmation workflow state for one confirmed_result at ``as_of``."""
     confirmed_result = repo.get("result", result_id)
     state = _state_for(confirmed_result, as_of)

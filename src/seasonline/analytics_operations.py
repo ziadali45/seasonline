@@ -10,7 +10,7 @@ from seasonline.repository import Repository
 from seasonline.season_analytics import _aggregate, _basis_points
 
 
-def division_season_summary(repo: Repository, division_id: int, *,as_of: str) -> dict[str, object]:
+def division_season_summary(repo: Repository, division_id: int, *, as_of: str) -> dict[str, object]:
     """Fixture completion, scoring, discipline and officiating coverage."""
     summary_division = repo.get("division", division_id)
     fixtures = _aggregate(repo, """
@@ -50,7 +50,7 @@ def division_season_summary(repo: Repository, division_id: int, *,as_of: str) ->
     results = int(scoring.get("results") or 0)
     goals = int(scoring.get("goals") or 0)
     remaining = int(fixtures.get("remaining") or 0)
-    return { "division_id": division_id, "division": summary_division["name"],
+    return {"division_id": division_id, "division": summary_division["name"],
         "season_id": summary_division["season_id"], "as_of": as_of,
         "fixtures_total": total, "fixtures_played": played,
         "fixtures_forfeited": int(fixtures.get("forfeited") or 0),
@@ -70,7 +70,7 @@ def division_season_summary(repo: Repository, division_id: int, *,as_of: str) ->
         "active_teams": int(coverage.get("active_teams") or 0),}
 
 
-def venue_season_summary(repo: Repository, venue_id: int, *,season_id: int) -> dict[str, object]:
+def venue_season_summary(repo: Repository, venue_id: int, *, season_id: int) -> dict[str, object]:
     """Hosting load, pitch use and booking income for one summary_venue-season."""
     summary_venue = repo.get("venue", venue_id)
     _team_season = repo.get("season", season_id)
@@ -94,7 +94,7 @@ def venue_season_summary(repo: Repository, venue_id: int, *,season_id: int) -> d
         (venue_id, season_id, season_id))
     fixtures = int(hosting.get("fixtures") or 0)
     match_days = int(hosting.get("match_days") or 0)
-    return { "venue_id": venue_id, "venue": summary_venue["name"], "season_id": season_id,
+    return {"venue_id": venue_id, "venue": summary_venue["name"], "season_id": season_id,
         "pitches": summary_venue["pitches"], "fixtures": fixtures,
         "played": int(hosting.get("played") or 0),
         "postponed": int(hosting.get("postponed") or 0),
