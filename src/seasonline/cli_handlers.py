@@ -87,8 +87,6 @@ def bind(name: str, func: Callable[..., Any]) -> Handler:
     return bound_handler
 
 
-
-
 def _player_eligibility(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
     findings = domain_eligibility.eligibility_findings(
         repo, player_id=a["player_id"], team_id=a["team_id"],
@@ -98,7 +96,6 @@ def _player_eligibility(repo: Repository, a: dict[str, Any], actor: str, at: str
             "codes": [finding["code"] for finding in findings],
             "reasons": [finding["message"] for finding in findings],
             "findings": findings}
-
 
 
 def _fixture_conflicts(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:

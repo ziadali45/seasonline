@@ -105,8 +105,6 @@ def division_waitlist_order(
             "waiting": waiting, "offered": offered}
 
 
-
-
 def division_registration_audit(
         repo: Repository, division_id: int, *, on: str) -> dict[str, object]:
     """Batch re-check of every pending/approved registration in a division.
