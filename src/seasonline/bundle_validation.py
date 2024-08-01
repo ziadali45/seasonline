@@ -147,7 +147,6 @@ def validate_bundle_data(bundle: dict[str, Any], *, current_schema: int,
             "problem_count": len(problems)}
 
 
-
 def live_ids(repo: Repository) -> dict[str, set[int]]:
     """Every live row id per entity, one UNION ALL catalogue scan."""
     parts = [(f"SELECT '{spec.name}' AS entity, id FROM \"{spec.table}\"", ())

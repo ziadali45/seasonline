@@ -135,10 +135,6 @@ def reinstate_registration(
             "waived_codes": list(verdict.waived_codes), "reason": reason.strip()}
 
 
-
-
-
-
 __getattr__ = make_lazy_getattr("seasonline.clearance_followthrough",
     ("ClearanceCompletionVerdict", "ClearanceExpiryPlan", "assess_clearance_completion",
      "complete_clearance", "expire_clearances", "plan_clearance_expiry"), __name__)

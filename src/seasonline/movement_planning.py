@@ -202,7 +202,6 @@ def reprieve_plan(table: Sequence[MovementTeam], *, promotion_places: int,
         reprieve_unfilled_vacancies=vacancies - len(reprieved))
 
 
-
 _PREVIEW_NAMES = (
     "CompositionPreview", "PlayoffTie", "TierBalance",
     "composition_preview", "promotion_playoff_ties", "tier_balance",

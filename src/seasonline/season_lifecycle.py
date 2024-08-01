@@ -101,7 +101,6 @@ def phase_before(phase: str, ceiling: str) -> bool:
     return phase_index(phase) < phase_index(ceiling)
 
 
-
 @dataclass(frozen=True, slots=True)  # counted season state guards reason over
 class SeasonFacts:
     """Counts gathered in batch by the domain layer; guards stay pure."""

@@ -50,7 +50,6 @@ class DuplicateKey(NamedTuple):
     collides_existing: bool
 
 
-
 def check_bundle_compatibility(bundle_version: object, *, current_version: int,
                                oldest_supported: int) -> Compatibility:
     _fail(not _int_at_least(current_version, 1) or not _int_at_least(oldest_supported, 1)
