@@ -182,7 +182,5 @@ def season_pace(repo: Repository, season_id: int, *, as_of: str,
     return pace_board
 
 
-
-
 __getattr__ = make_lazy_getattr("seasonline.season_forecast",
     ("DivisionForecast", "assess_division_forecast", "division_forecast"), __name__)

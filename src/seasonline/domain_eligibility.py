@@ -127,7 +127,7 @@ def shirt_holder(repo: Repository, *, team_id: int, season_id: int,
 def register_player(
     repo: Repository, *, player_id: int, team_id: int, registered_on: str,
     actor: str, at: str, shirt_number: int | None = None,
-    consent_recorded: bool = False, ) -> Row:
+    consent_recorded: bool = False,) -> Row:
     on = parse_date(registered_on, field="registered_on")
     reasons = eligibility_reasons(repo, player_id=player_id, team_id=team_id, on=on)
     if reasons:
@@ -141,7 +141,7 @@ def register_player(
             raise RefusalError("shirt_taken", f"shirt {shirt_number} already taken on this team")
     row = repo.create(
         "registration",
-        { "player_id": player_id, "team_id": team_id,
+        {"player_id": player_id, "team_id": team_id,
             "season_id": int(season["id"]), "registered_on": registered_on,
             "eligible_from": registered_on,
             "shirt_number": shirt_number,
@@ -155,7 +155,7 @@ def register_player(
 @atomic("decide_registration")
 def decide_registration(
     repo: Repository, registration_id: int, *, approve: bool, actor: str, at: str,
-    reason: str = "", ) -> Row:
+    reason: str = "",) -> Row:
     row = repo.get("registration", registration_id)
     if row["status"] != "pending":
         raise RefusalError("registration_not_pending",
@@ -212,7 +212,7 @@ def roster_status(repo: Repository, team_id: int, *, season_id: int) -> dict[str
         (team_id, season_id),
     ) or {}
     approved = int(roster_counts.get("approved") or 0)
-    return { "team_id": team_id,
+    return {"team_id": team_id,
         "team": team["name"],
         "approved": approved,
         "pending": int(roster_counts.get("pending") or 0),

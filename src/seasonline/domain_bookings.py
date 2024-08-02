@@ -48,7 +48,7 @@ def venue_gate_blockers(repo: Repository, venue_id: int, pitch: int,
 
 def booking_conflicts(
     repo: Repository, *, venue_id: int, pitch: int, booked_on: str,
-    starts_at: str, ends_at: str, exclude_booking_id: int | None = None, ) -> list[str]:
+    starts_at: str, ends_at: str, exclude_booking_id: int | None = None,) -> list[str]:
     """All reasons this pitch window is unavailable, empty when free."""
     parse_date(booked_on, field="booked_on")
     start, end = _window(starts_at, ends_at)
@@ -93,7 +93,7 @@ def booking_conflicts(
 def request_booking(
     repo: Repository, *, venue_id: int, booked_on: str, starts_at: str,
     ends_at: str, actor: str, at: str, pitch: int = 1, purpose: str = "",
-    cost_cents: int = 0, fixture_id: int | None = None, ) -> Row:
+    cost_cents: int = 0, fixture_id: int | None = None,) -> Row:
     parse_date(booked_on, field="booked_on")
     _window(starts_at, ends_at)
     if cost_cents < 0:
@@ -105,7 +105,7 @@ def request_booking(
     if requested_conflicts:
         raise RefusalError("booking_conflict", "; ".join(requested_conflicts))
     return repo.create("venue-booking",
-        { "venue_id": venue_id, "fixture_id": fixture_id,
+        {"venue_id": venue_id, "fixture_id": fixture_id,
             "booked_on": booked_on, "starts_at": starts_at,
             "ends_at": ends_at, "pitch": pitch,
             "purpose": purpose or None, "cost_cents": cost_cents,},

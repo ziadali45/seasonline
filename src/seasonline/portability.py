@@ -35,7 +35,7 @@ def all_tables(repo: Repository) -> dict[str, list[dict[str, Any]]]:
 
 
 def export_bundle(repo: Repository, *, exported_at: str) -> dict[str, Any]:
-    return { "format": BUNDLE_FORMAT,
+    return {"format": BUNDLE_FORMAT,
         "exported_at": exported_at,
         "schema_version": repo.store.schema_version(),
         "tables": all_tables(repo),}
@@ -86,7 +86,7 @@ def write_bundle_data(bundle: dict[str, Any], path: Path) -> dict[str, Any]:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(bundle, indent=2, sort_keys=True), encoding="utf-8")
     os.chmod(path, 0o600)
-    return { "path": str(path), "digest": bundle_digest(bundle),
+    return {"path": str(path), "digest": bundle_digest(bundle),
         "bytes": path.stat().st_size,
         "entities": {name: len(rows) for name, rows in bundle["tables"].items()},
         "rows": sum(len(rows) for rows in bundle["tables"].values()),}
@@ -223,7 +223,7 @@ def backup_database(store: Store, destination: Path) -> dict[str, Any]:
 def verify_backup(path: Path) -> dict[str, Any]:
     with open_backup_readonly(path) as store:
         ok, rows, head = store.verify_audit_chain()
-        return { "schema_version": store.schema_version(),
+        return {"schema_version": store.schema_version(),
             "audit_ok": ok,
             "audit_rows": rows,
             "audit_head": head,}
