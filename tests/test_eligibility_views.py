@@ -47,7 +47,7 @@ def test_age_band_exact_birthday_edges(repo: Repository, setup: dict,
     assert view["season_starts_on"] == "2026-09-05"
 
 
-def test_age_band_playing_up_and_unbanded(repo: Repository, setup: dict,alpha: dict) -> None:
+def test_age_band_playing_up_and_unbanded(repo: Repository, setup: dict, alpha: dict) -> None:
     young = make_player(repo, "Nearly Fourteen", date_of_birth="2012-09-06")
     unbanded = eligibility_views.player_age_band(
         repo, int(young["id"]), team_id=int(alpha["id"]))
@@ -100,7 +100,7 @@ def test_registration_window_counts_live_rows(repo: Repository, setup: dict,
     assert closing["days_until_close"] == 5
 
 
-def test_waitlist_order_and_offer_cannot_skip_queue(repo: Repository,setup: dict) -> None:
+def test_waitlist_order_and_offer_cannot_skip_queue(repo: Repository, setup: dict) -> None:
 
     def join(name: str, joined_on: str) -> dict:
         return repo.create("waitlist-entry", {
@@ -132,7 +132,7 @@ def test_waitlist_order_and_offer_cannot_skip_queue(repo: Repository,setup: dict
 
 
 def test_squad_readiness_counts_suspended_and_shortfall(repo: Repository,
-                                                        setup: dict,alpha: dict) -> None:
+                                                        setup: dict, alpha: dict) -> None:
     from tests.factories import register_pending
 
     keeper = make_player(repo, "Safe Hands", position="goalkeeper")
@@ -178,7 +178,7 @@ def test_squad_readiness_counts_suspended_and_shortfall(repo: Repository,
 
 
 def test_transfer_check_free_agent_and_cup_tied(repo: Repository, setup: dict,
-                                                alpha: dict, beta: dict,fixture: dict) -> None:
+                                                alpha: dict, beta: dict, fixture: dict) -> None:
     from tests.factories import register_approved
 
     free = make_player(repo, "Free Agent")

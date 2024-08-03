@@ -28,7 +28,7 @@ from tests.factories import (
 
 def test_suspension_scope_counts_only_case_division(repo: Repository,
                                                     setup: dict,
-                                                    alpha: dict,beta: dict) -> None:
+                                                    alpha: dict, beta: dict) -> None:
     player = make_registered_player(repo, "Scoped Player", alpha)
     first = schedule_fixture(repo, setup, division_id=division_id(setup),
                  home=alpha,
@@ -102,7 +102,7 @@ def test_suspension_scope_counts_only_case_division(repo: Repository,
 
 
 def test_sanction_preview_repeat_escalation_and_plea(repo: Repository,
-                                                     setup: dict,alpha: dict) -> None:
+                                                     setup: dict, alpha: dict) -> None:
     player = make_player(repo, "Repeat Offender")
     prior = make_case(repo, player, alpha)
     decide_case(repo, prior, decided_on="2026-09-08", matches_banned=1,
@@ -137,7 +137,7 @@ def test_sanction_preview_unmapped_offence(repo: Repository, alpha: dict) -> Non
 
 
 def test_card_accumulation_preview_apply_idempotent(repo: Repository,
-                                                    setup: dict, alpha: dict,beta: dict) -> None:
+                                                    setup: dict, alpha: dict, beta: dict) -> None:
     from seasonline.errors import InputError
     from tests.factories import refused
 
@@ -179,7 +179,7 @@ def test_card_accumulation_preview_apply_idempotent(repo: Repository,
             again["applied"]) == (1, 0, False)
 
 
-def test_appeal_window_deadline_and_late_lodge(repo: Repository,alpha: dict) -> None:
+def test_appeal_window_deadline_and_late_lodge(repo: Repository, alpha: dict) -> None:
     from tests.factories import refused
 
     player = make_player(repo, "Appealing Player")
@@ -222,7 +222,7 @@ def test_appeal_window_deadline_and_late_lodge(repo: Repository,alpha: dict) -> 
 
 
 def test_hearing_board_notice_conflicts_and_charge_refusal(repo: Repository,
-                                                           alpha: dict,beta: dict) -> None:
+                                                           alpha: dict, beta: dict) -> None:
     from tests.factories import refused
 
     hearing_player = make_player(repo, "Hearing Player")

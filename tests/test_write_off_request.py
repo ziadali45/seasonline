@@ -44,7 +44,7 @@ def test_migration_eight_creates_write_off_table(tmp_path: Path) -> None:
         "decided_by", "decided_on", "decision_notes", "credit_note_id"]
 
 
-def test_write_off_transition_is_domain_managed( repo: Repository, setup: dict) -> None:
+def test_write_off_transition_is_domain_managed(repo: Repository, setup: dict) -> None:
     invoice = issued_invoice(repo, setup, 10000, "2026-09-01")
     request = repo.create(
         "write-off-request",
@@ -54,10 +54,10 @@ def test_write_off_transition_is_domain_managed( repo: Repository, setup: dict) 
         actor=ACTOR, at=AT, status="requested")
     assert (request["status"], request["amount_cents"]) == ("requested", 4000)
     with refused("domain_managed_transition", message="write-off-request"):
-        repo.transition("write-off-request", int(request["id"]), "approved",actor=ACTOR, at=AT)
+        repo.transition("write-off-request", int(request["id"]), "approved", actor=ACTOR, at=AT)
 
 
-def test_write_off_partial_approval_applies_credit(repo: Repository,setup: dict) -> None:
+def test_write_off_partial_approval_applies_credit(repo: Repository, setup: dict) -> None:
     from tests.factories import write_off_decide, write_off_request
 
     invoice = issued_invoice(repo, setup, 10000, "2026-09-01")
@@ -72,7 +72,7 @@ def test_write_off_partial_approval_applies_credit(repo: Repository,setup: dict)
     assert settled["status"] in ("issued", "overdue", "part-paid")
 
 
-def test_write_off_full_approval_marks_invoice_written_off( repo: Repository, setup: dict) -> None:
+def test_write_off_full_approval_marks_invoice_written_off(repo: Repository, setup: dict) -> None:
     from tests.factories import write_off_decide, write_off_request
 
     invoice = issued_invoice(repo, setup, 7500, "2026-09-01")
@@ -83,7 +83,7 @@ def test_write_off_full_approval_marks_invoice_written_off( repo: Repository, se
     assert outcome["remaining_cents"] == 0
 
 
-def test_write_off_rejection_and_separation(repo: Repository,setup: dict) -> None:
+def test_write_off_rejection_and_separation(repo: Repository, setup: dict) -> None:
     from tests.factories import write_off_decide, write_off_request
 
     invoice = issued_invoice(repo, setup, 9000, "2026-09-01")
