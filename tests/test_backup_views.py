@@ -14,7 +14,7 @@ def _digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def test_inspect_clean_backup(repo: Repository, store: Store,tmp_path: Path, demo: dict) -> None:
+def test_inspect_clean_backup(repo: Repository, store: Store, tmp_path: Path, demo: dict) -> None:
     clean_backup = tmp_path / "clean.db"
     portability.backup_database(store, clean_backup)
     before = _digest(clean_backup)
@@ -27,7 +27,7 @@ def test_inspect_clean_backup(repo: Repository, store: Store,tmp_path: Path, dem
 
 
 def test_inspect_tampered_audit_fails_one_leg(repo: Repository, store: Store,
-                                              tmp_path: Path,demo: dict) -> None:
+                                              tmp_path: Path, demo: dict) -> None:
     tampered_backup = tmp_path / "tampered.db"
     portability.backup_database(store, tampered_backup)
     with Store.open(tampered_backup) as tamper:
@@ -76,7 +76,8 @@ def test_compare_identical_backups(repo: Repository, store: Store,
     assert compared["audit_rows_delta"] == 0 and compared["both_ok"] is True
 
 
-def test_compare_ancestor_backup(repo: Repository, store: Store,tmp_path: Path, demo: dict) -> None:
+def test_compare_ancestor_backup(repo: Repository, store: Store,
+                                 tmp_path: Path, demo: dict) -> None:
     older = tmp_path / "older.db"
     newer = tmp_path / "newer.db"
     portability.backup_database(store, older)
@@ -116,7 +117,7 @@ def test_restore_readiness_blocked_tampered(repo: Repository, store: Store,
     assert restore_blocked["blockers"][0].startswith("backup_legs_failed:")
 
 
-def test_bundle_header_is_the_one_identity_block(repo: Repository,demo: dict) -> None:
+def test_bundle_header_is_the_one_identity_block(repo: Repository, demo: dict) -> None:
     bundle = portability.export_bundle(repo, exported_at="2026-09-03T08:00:00Z")
     header = portability.bundle_header(bundle)
     assert header["format"] == "seasonline-bundle/1"

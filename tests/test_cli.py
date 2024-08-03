@@ -21,7 +21,7 @@ def seeded(db: str) -> str:
     return db
 
 
-def test_standings_flow_on_seeded_demo( seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
+def test_standings_flow_on_seeded_demo(seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
     payload = _json(capsys, seeded, "standings",
                              "--division-id", "1", "--as-of", "2026-09-30")
     rows = payload if isinstance(payload, list) else payload["rows"]
@@ -56,7 +56,7 @@ def test_unknown_field_value_refused(seeded: str) -> None:
                 "--amount", "10.005", "--team-id", "1") == 2
 
 
-def test_commands_health_audit_report( seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
+def test_commands_health_audit_report(seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
     commands = _ok(capsys, seeded, "commands")
     assert "booking request" in commands
     assert "standings" in commands
@@ -85,7 +85,7 @@ def test_domain_refusal_exit_one_and_booking_verb(
     assert "requested" in booked
 
 
-def test_cli_read_verbs_on_demo( seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_read_verbs_on_demo(seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
     cases = [
         (("division", "outcomes", "--division-id", "1",
           "--as-of", "2026-09-30"), "Eastvale Rovers"),
@@ -121,7 +121,7 @@ def test_cli_money_flow(seeded: str, capsys: pytest.CaptureFixture[str]) -> None
     assert statement["balance_cents"] == statement["billed_cents"] - 2500
 
 
-def test_cli_discipline_and_bracket_flow( seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_discipline_and_bracket_flow(seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
     reported = _ok(capsys, seeded, "case", "report", "--offence", "dissent",
                    "--reported-on", "2026-09-06", "--player-id", "1",
                    "--team-id", "1")
@@ -148,7 +148,7 @@ def test_cli_discipline_and_bracket_flow( seeded: str, capsys: pytest.CaptureFix
     assert "semi-final" in shown
 
 
-def test_cli_operations_flow( seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_operations_flow(seeded: str, capsys: pytest.CaptureFixture[str]) -> None:
     _ok(capsys, seeded, "communication", "add", "--audience", "all-teams",
         "--subject", "Season start", "--body", "Fixtures published")
     sent = _ok(capsys, seeded, "communication", "send",
