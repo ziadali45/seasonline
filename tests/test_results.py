@@ -109,7 +109,6 @@ def test_disputed_result_still_counts_in_table_and_form(
     assert len(form) == 1 and form[0]["scored"] == 3
 
 
-
 def test_transition_from_guard_codes_are_the_verb_codes(
         repo: Repository, setup: dict, fixture: dict) -> None:
     result = record_result(repo, fixture, 4, 2)

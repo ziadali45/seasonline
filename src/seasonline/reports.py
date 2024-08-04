@@ -226,10 +226,6 @@ _BY_NAME = {report.name: report for report in REPORTS}
 _PARAM_NAMES = ("as_of", "division_id", "season_id", "team_id")
 
 
-def report_names() -> tuple[str, ...]:
-    return tuple(report.name for report in REPORTS)
-
-
 def get_report(name: str) -> Report:
     try:
         return _BY_NAME[name]

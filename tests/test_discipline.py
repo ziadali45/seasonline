@@ -30,7 +30,6 @@ def _case(repo: Repository, offence: str = "violent-conduct") -> tuple[dict, dic
     return setup, case | {"player_id": player["id"]}
 
 
-
 def test_report_needs_subject(repo: Repository) -> None:
     with refused("case_subject", InputError):
         report_case(repo, offence="dissent", reported_on="2026-09-06")
