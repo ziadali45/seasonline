@@ -7,8 +7,11 @@ line matches the live registries.
 """
 
 import ast
+import io
+import itertools
 import re
 import subprocess
+import tokenize
 from pathlib import Path
 
 from seasonline.cli_registry import all_verbs
@@ -296,3 +299,53 @@ def test_latest_changelog_counts_match_registries() -> None:
         len(all_entities()), len(REPORTS), len(CHECKS),
     )
     assert commands <= len(all_verbs())
+
+
+# Formatting-artifact ratchet: spacing slips left by bulk edits
+# (``a,b`` with no space, ``f( x``, ``x )``) and blank runs of
+# three or more where a definition was lost.  Counts are the
+# measured remainder after the cleanup batches; they may only
+# fall -- a slice that touches a listed file fixes its slips
+# and lowers the baseline in the same commit.
+ARTIFACT_BASELINE = {"comma_nospace": 38, "open_space": 32,
+                     "close_space": 15, "blank_runs": 2}
+
+
+def _artifact_counts() -> dict[str, int]:
+    """Token-level spacing artifacts across src and tests.
+
+    Tokenising keeps commas inside strings and docstrings out
+    of the count; only real punctuation adjacency is judged.
+    """
+    counts = dict.fromkeys(ARTIFACT_BASELINE, 0)
+    paths = sorted(SRC.glob("*.py")) + sorted((ROOT / "tests").glob("*.py"))
+    for path in paths:
+        tokens = list(tokenize.tokenize(
+            io.BytesIO(path.read_bytes()).readline))
+        for first, second in itertools.pairwise(tokens):
+            if first.end[0] != second.start[0]:
+                continue
+            gap = second.start[1] - first.end[1]
+            if (first.string == "," and gap == 0 and second.type in
+                    (tokenize.NAME, tokenize.NUMBER, tokenize.STRING)):
+                counts["comma_nospace"] += 1
+            elif (first.string in ("(", "[", "{") and gap > 0
+                    and second.string not in (")", "]", "}")):
+                counts["open_space"] += 1
+            elif (second.string in (")", "]", "}") and gap > 0
+                    and first.string not in ("(", "[", "{")):
+                counts["close_space"] += 1
+        blank_run = 0
+        for line in path.read_text(encoding="utf-8").splitlines():
+            blank_run = blank_run + 1 if not line.strip() else 0
+            if blank_run == 3:
+                counts["blank_runs"] += 1
+    return counts
+
+
+def test_formatting_artifacts_do_not_grow() -> None:
+    measured = _artifact_counts()
+    over = {kind: (measured[kind], ARTIFACT_BASELINE[kind])
+            for kind in ARTIFACT_BASELINE
+            if measured[kind] > ARTIFACT_BASELINE[kind]}
+    assert over == {}, f"formatting artifacts grew: {over}"

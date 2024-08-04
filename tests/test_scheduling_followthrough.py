@@ -245,7 +245,6 @@ def test_official_travel_rest_through_cli(repo, setup, db_path, capsys) -> None:
     assert "not_found" in missing_err
 
 
-
 POSTPONED = KnockOnFixture(1, 10, 100, 200, 7, 1, "2026-09-05", (11, 12))
 
 

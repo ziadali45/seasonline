@@ -25,7 +25,7 @@ from tests.factories import (
 )
 
 
-def test_facts_count_divisions_teams_and_fixtures( repo: Repository, setup: dict) -> None:
+def test_facts_count_divisions_teams_and_fixtures(repo: Repository, setup: dict) -> None:
     facts_count_ids = setup_ids(setup)
     before = season_facts(repo, facts_count_ids["season"])
     assert (before.divisions, before.short_divisions) == (1, 0)
@@ -40,7 +40,7 @@ def test_facts_count_divisions_teams_and_fixtures( repo: Repository, setup: dict
     assert after.played_fixtures == 0
 
 
-def test_phase_view_names_phase_targets_and_blockers( repo: Repository, setup: dict) -> None:
+def test_phase_view_names_phase_targets_and_blockers(repo: Repository, setup: dict) -> None:
     view = season_phase(repo, setup_ids(setup)["season"])
     assert view["phase"] == "play"  # factory seasons start active
     assert view["status"] == "active"
@@ -61,8 +61,6 @@ def test_season_statuses_cover_every_phase() -> None:
         targets = spec.allowed_transitions(life.status_of_phase(phase))
         assert {life.phase_of_status(target) for target in targets} == set(
             life.allowed_targets(phase))
-
-
 
 
 def _draft_season(repo: Repository) -> tuple[dict, dict, int]:
@@ -211,7 +209,7 @@ def test_result_recording_requires_play_phase(
     assert result["status"] == "recorded"
 
 
-def test_phase_view_reports_every_fact(repo: Repository, setup: dict,fixture: dict) -> None:
+def test_phase_view_reports_every_fact(repo: Repository, setup: dict, fixture: dict) -> None:
     phase_view_ids = setup_ids(setup)
     view = season_phase(repo, phase_view_ids["season"], "2026-09-06")
     assert view["season"] == setup["season"]["name"]

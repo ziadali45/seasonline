@@ -44,10 +44,6 @@ class StorageError(SeasonlineError):
     exit_code = 1
 
 
-def input_error(code: str, message: str) -> InputError:
-    return InputError(code, message)
-
-
 def refusal(code: str, message: str) -> RefusalError:
     return RefusalError(code, message)
 

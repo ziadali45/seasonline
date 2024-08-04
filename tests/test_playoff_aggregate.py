@@ -1,7 +1,6 @@
 """Exact-value tests for two-leg aggregates and comeback requirements."""
 
 
-
 from seasonline.playoff_aggregate import (
     AggregateOutcome,
     Leg,
@@ -121,4 +120,4 @@ def test_aggregate_refusal_codes() -> None:
         "Alpha", "Beta", Leg("Alpha", "Beta", 0, 2), second_leg_home="Alpha")),
     ("comeback_scenarios", lambda: comeback_requirement(
         "Alpha", "Beta", Leg("Alpha", "Beta", 0, 2), second_leg_home="Beta",
-        max_opponent_goals=11)) ])
+        max_opponent_goals=11))])

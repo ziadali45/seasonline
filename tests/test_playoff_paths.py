@@ -1,7 +1,6 @@
 """Exact-value tests for seeding, bracket paths and group qualification."""
 
 
-
 from seasonline.playoff_paths import (
     GroupEntry,
     Qualifier,
@@ -138,4 +137,4 @@ def test_paths_refusal_codes() -> None:
         ("group_row_negative", lambda: group_qualification(
             {"A": [GroupEntry("Neg", -1, 0, 0, 0)]}, top_per_group=1, best_runners_up=0)),
         ("team_blank", lambda: group_qualification(
-        {"A": [GroupEntry(" ", 3, 1, 2, 0)]}, top_per_group=1, best_runners_up=0)) ])
+        {"A": [GroupEntry(" ", 3, 1, 2, 0)]}, top_per_group=1, best_runners_up=0))])
