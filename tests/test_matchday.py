@@ -89,3 +89,22 @@ def test_readiness_reports_sheet_status_per_side(
         {"team_id": setup["teams"][1]["id"], "sheet_status": None,
          "starters": 0, "substitutes": 0, "formation": None}]
     assert sheet_readiness["sheets_locked"] == 0
+
+
+def test_readiness_score_block_after_kickoff_is_not_scored() -> None:
+    from datetime import date
+
+    from seasonline.domain_matchday import _score_block
+    from seasonline.matchday_planning import ReadinessFacts
+
+    facts = ReadinessFacts(
+        venue_confirmed=True, officials_confirmed=True,
+        squads_registered=True, clearances_valid=True,
+        kit_issued=True, communications_sent=True)
+    fixture = {"scheduled_on": "2026-09-05", "kickoff_at": "15:00"}
+    late = _score_block(facts, fixture, date(2026, 9, 6))  # type: ignore[arg-type]
+    assert late["score"] is None
+    assert late["assessment_note"] == "as_of is after kickoff; not scored"
+    early = _score_block(facts, fixture, date(2026, 9, 5))  # type: ignore[arg-type]
+    assert early["score"] == 100
+    assert early["minutes_to_kickoff"] == 900
