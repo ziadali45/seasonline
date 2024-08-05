@@ -122,3 +122,32 @@ def test_expiry_report_merges_documents_and_clearances( repo: Repository, setup:
     with refused("invalid_horizons", exc=InputError):
         planning_adapters.expiry_report(
             repo, as_of="2026-09-01", horizons=(30, 7))
+
+
+def test_candidate_split_refusal_order() -> None:
+    from datetime import datetime
+
+    from seasonline.recommendation_adapters import (
+        _AssignmentPicture,
+        _candidate_split,
+    )
+
+    picture = _AssignmentPicture(
+        busy=frozenset(), last_end={}, already=frozenset({1}),
+        crew_roles=(), assessors=0, familiar={})
+    officials = [
+        {"id": 1, "qualification_level": 5, "max_travel_km": None,
+         "affiliated_team_id": None, "status": "active"},
+        {"id": 2, "qualification_level": 5, "max_travel_km": 10,
+         "affiliated_team_id": None, "status": "active"},
+        {"id": 3, "qualification_level": 5, "max_travel_km": 10,
+         "affiliated_team_id": None, "status": "active"},
+        {"id": 4, "qualification_level": 5, "max_travel_km": 10,
+         "affiliated_team_id": 7, "status": "active"},
+    ]
+    candidates, refused = _candidate_split(
+        officials, picture, {2: 40, 4: 5}, datetime(2026, 9, 5, 15, 0))
+    assert refused == [(1, "already_assigned"), (2, "travel_over_max"),
+                       (3, "travel_unknown")]
+    assert [item.official_id for item in candidates] == [4]
+    assert candidates[0].affiliated_team_id == 7
