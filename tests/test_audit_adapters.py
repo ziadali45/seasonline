@@ -110,3 +110,26 @@ def test_calendar_audit_fairness_and_spacing( repo: Repository, setup: dict, fix
     relaxed = audit_adapters.division_calendar_audit(
         repo, int(setup["division"]["id"]), min_gap_minutes=0)
     assert relaxed["spacing"]["violations"][0]["gap_minutes"] == -60
+
+
+def test_calendar_slices_skip_self_and_overrun() -> None:
+    from seasonline.audit_adapters import _calendar_slices
+
+    rows = [
+        {"id": 1, "home_team_id": 1, "away_team_id": 1,
+         "kickoff_at": "15:00", "round_number": 1, "venue_id": 1,
+         "pitch": 1, "scheduled_on": "2026-09-05"},
+        {"id": 2, "home_team_id": 1, "away_team_id": 2,
+         "kickoff_at": "23:30", "round_number": 1, "venue_id": 1,
+         "pitch": 1, "scheduled_on": "2026-09-05"},
+        {"id": 3, "home_team_id": 1, "away_team_id": 2,
+         "kickoff_at": "15:00", "round_number": 2, "venue_id": None,
+         "pitch": 2, "scheduled_on": "2026-09-12"},
+    ]
+    rounds, candidates, issues, duplicate = _calendar_slices(rows, 120)
+    assert issues == ["self_fixture:1", "fixture_overruns_day:2"]
+    assert rounds == {1: [(1, 2)], 2: [(1, 2)]}
+    assert [item.fixture_id for item in candidates] == [3]
+    assert duplicate is False
+    empty = _calendar_slices([], 120)
+    assert empty[2] == ["no_fixtures"]
