@@ -248,3 +248,29 @@ def test_zone_counts_are_null_when_zones_undefined(repo, setup4) -> None:
     assert summary["zones_defined"] is False
     assert summary["promotion_clinched"] is None
     assert summary["relegation_avoided"] is None
+
+
+def test_projection_summary_title_race_states() -> None:
+    from seasonline.projection_adapters import _projection_summary
+
+    def team(name: str, clinched: bool, eliminated: bool) -> dict:
+        return {"team": name, "clinched_top_n": clinched,
+                "eliminated_top_n": eliminated,
+                "position_locked": clinched, "magic_achievable": True,
+                "promotion_clinched": None, "promotion_eliminated": None,
+                "relegation_certain": None, "relegation_avoided": None}
+
+    sealed = _projection_summary(
+        [team("A", True, False), team("B", False, True)],
+        fixtures_remaining=3, zones_defined=False)
+    assert sealed["title_race"] == "sealed"
+    assert sealed["alive_teams"] == []
+    assert sealed["promotion_clinched"] is None
+    open_race = _projection_summary(
+        [team("A", False, False), team("B", False, False)],
+        fixtures_remaining=3, zones_defined=False)
+    assert open_race["title_race"] == "open"
+    complete = _projection_summary(
+        [team("A", False, False), team("B", False, True)],
+        fixtures_remaining=0, zones_defined=False)
+    assert complete["title_race"] == "leader_only"
