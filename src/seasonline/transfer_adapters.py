@@ -11,6 +11,12 @@ from __future__ import annotations
 from datetime import date
 
 from seasonline.domain_eligibility import registration_window_dates
+from seasonline.errors import RefusalError
+from seasonline.loan_rules import (
+    LoanEntry,
+    emergency_loan_verdict,
+    loan_limit_board,
+)
 from seasonline.repository import Repository
 from seasonline.timeutil import parse_date
 from seasonline.transfer_deadline import (
@@ -104,20 +110,15 @@ def player_free_agent_check(repo: Repository, player_id: int, *,
             "days_since_release": verdict.free_agent_days_since_release}
 
 
-def team_loan_board(repo: Repository, team_id: int, *, season_id: int,
-                    as_of: str, max_in: int = 4, max_out: int = 8,
-                    max_same_division_in: int = 2) -> TransferBoard:
-    """Loan caps for a team, from transfers recorded as loans.
+def _loan_entries(repo: Repository, team_id: int,
+                  season_id: int) -> list[LoanEntry]:
+    """Active loan entries touching a team, direction from its side.
 
-    A transfer whose reason is ``loan`` is a loan move; completed
-    and approved loans touching the team count, direction from the
-    team's side, same-division when both teams share a division.
+    A transfer whose reason is ``loan`` is a loan move; approved
+    and completed loans count, same-division when both teams
+    share a division.  One query however many loans touch the
+    team, shared by every loan board that reads stored moves.
     """
-    from seasonline.loan_rules import LoanEntry, loan_limit_board
-
-    loan_team = repo.get("team", team_id)
-    loan_reading_day = parse_date(as_of, field="as_of")
-    del loan_reading_day  # reading date validated, board is current-state
     loan_rows = repo.store.query(
         "SELECT p.full_name, tr.from_team_id, tr.to_team_id,"
         " ft.name AS from_name, tt.name AS to_name,"
@@ -128,14 +129,33 @@ def team_loan_board(repo: Repository, team_id: int, *, season_id: int,
         " WHERE tr.season_id = ? AND tr.reason = 'loan'"
         " AND tr.status IN ('approved', 'completed')"
         " AND (tr.from_team_id = ? OR tr.to_team_id = ?)"
-        " ORDER BY tr.id", (int(season_id), team_id, team_id))
-    entries = [LoanEntry(
+        " ORDER BY tr.id", (season_id, team_id, team_id))
+    return [LoanEntry(
         loan_player=str(row["full_name"]),
         loan_direction="in" if int(row["to_team_id"]) == team_id else "out",
-        loan_counterpart=str(row["from_name"] if int(row["to_team_id"]) == team_id
+        loan_counterpart=str(row["from_name"]
+                             if int(row["to_team_id"]) == team_id
                              else row["to_name"]),
         loan_same_division=row["from_division"] == row["to_division"])
         for row in loan_rows]
+
+
+def _open_window(season: dict[str, object],
+                 reading_day: date) -> TransferWindow | None:
+    """The season window open at ``reading_day``, or None between."""
+    for window in _season_windows(season):
+        if window.window_opens_on <= reading_day <= window.window_closes_on:
+            return window
+    return None
+
+
+def team_loan_board(repo: Repository, team_id: int, *, season_id: int,
+                    as_of: str, max_in: int = 4, max_out: int = 8,
+                    max_same_division_in: int = 2) -> TransferBoard:
+    """Loan caps for a team, from transfers recorded as loans."""
+    loan_team = repo.get("team", team_id)
+    parse_date(as_of, field="as_of")  # reading date validated
+    entries = _loan_entries(repo, team_id, season_id)
     board = loan_limit_board(entries, club=str(loan_team["name"]),
                              max_in=max_in, max_out=max_out,
                              max_same_division_in=max_same_division_in)
@@ -149,6 +169,85 @@ def team_loan_board(repo: Repository, team_id: int, *, season_id: int,
                        "counterpart": entry.loan_counterpart,
                        "same_division": entry.loan_same_division}
                       for entry in entries]}
+
+
+GOALKEEPER_POSITIONS = ("goalkeeper", "gk", "keeper")
+
+
+def _goalkeeper_rows(repo: Repository, team_id: int, season_id: int,
+                     reading_day: date) -> list[dict[str, object]]:
+    """Approved goalkeepers with availability judged at a date.
+
+    A goalkeeper is unavailable when the player row is not
+    active or an active suspension covers the reading date;
+    the reason is named per keeper so a crisis claim can be
+    checked name by name, never taken as a bare count.
+    """
+    rows = repo.store.query(
+        "SELECT p.id, p.full_name, p.position, p.status,"
+        " EXISTS (SELECT 1 FROM suspensions s WHERE s.player_id = p.id"
+        "   AND s.status = 'active' AND s.starts_on <= ?"
+        "   AND (s.ends_on IS NULL OR s.ends_on >= ?)) AS suspended"
+        " FROM registrations r JOIN players p ON p.id = r.player_id"
+        " WHERE r.team_id = ? AND r.season_id = ?"
+        " AND r.status = 'approved'"
+        " AND lower(coalesce(p.position, '')) IN (?, ?, ?)"
+        " ORDER BY p.full_name",
+        (reading_day.isoformat(), reading_day.isoformat(),
+         team_id, season_id, *GOALKEEPER_POSITIONS))
+    keepers: list[dict[str, object]] = []
+    for row in rows:
+        reason = (f"player_{row['status']}" if row["status"] != "active"
+                  else "suspended" if row["suspended"] else None)
+        keepers.append({"player_id": int(row["id"]),
+                        "player": row["full_name"],
+                        "position": row["position"],
+                        "available": reason is None,
+                        "unavailable_reason": reason})
+    return keepers
+
+
+def team_emergency_loan(repo: Repository, team_id: int, *,
+                        season_id: int, as_of: str) -> TransferBoard:
+    """Emergency goalkeeper-loan verdict for a team at ``as_of``.
+
+    Registered goalkeepers are the approved registrations whose
+    player position names a keeper; unavailable ones are not
+    active or suspended that day.  The exception only bites
+    outside a transfer window with fewer than two fit keepers,
+    so an open window blocks it however thin the cover is.
+    A team outside the named season refuses rather than
+    judging another season's squad by accident.
+    """
+    team = repo.get("team", team_id)
+    season = repo.get("season", season_id)
+    reading_day = parse_date(as_of, field="as_of")
+    team_season = repo.store.scalar_int(
+        "SELECT d.season_id FROM teams t"
+        " JOIN divisions d ON d.id = t.division_id WHERE t.id = ?",
+        (team_id,))
+    if team_season != season_id:
+        raise RefusalError(
+            "emergency_team_season",
+            f"team {team_id} does not play in season {season_id}")
+    keepers = _goalkeeper_rows(repo, team_id, season_id, reading_day)
+    unavailable = sum(1 for keeper in keepers if not keeper["available"])
+    window = _open_window(season, reading_day)
+    verdict = emergency_loan_verdict(
+        registered_goalkeepers=len(keepers),
+        unavailable_goalkeepers=unavailable,
+        window_open=window is not None)
+    return {"team_id": team_id, "team": team["name"],
+            "season_id": season_id, "as_of": as_of,
+            "window_open": window is not None,
+            "open_window": (window.transfer_window_name
+                            if window else None),
+            "registered_goalkeepers": len(keepers),
+            "unavailable_goalkeepers": unavailable,
+            "fit_goalkeepers": verdict.emergency_fit_goalkeepers,
+            "eligible": verdict.emergency_eligible,
+            "blockers": list(verdict.emergency_blockers),
+            "goalkeepers": keepers}
 
 
 def transfer_sell_on(repo: Repository, transfer_id: int, *,

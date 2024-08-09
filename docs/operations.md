@@ -84,7 +84,11 @@ date: `division waitlist-order` shows the queue and places free, and
 `waitlist offer` refuses to skip the head of it
 (`waitlist_out_of_order`). Medical clearances are recorded with
 `clearance record`; `clearance missing` lists approved players without
-covering clearance at a date.
+covering clearance at a date. `team emergency-loan
+--team-id N --season-id N --as-of D` judges the emergency
+goalkeeper exception: approved keepers, who is unavailable
+and why, and whether a window is open -- inside a window the
+answer is always sign normally, however thin the cover.
 
 ## Fixtures
 
