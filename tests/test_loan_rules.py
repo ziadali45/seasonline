@@ -131,3 +131,70 @@ def test_team_loan_board_cli_verb(capsys, demo_db: str) -> None:
                        "--season-id", "1", "--as-of", "2026-09-15")
     assert payload["verdict"] == "within_limits"
     assert payload["loans"] == []
+
+
+def _keeper(repo, setup, name: str, *, suspended: bool = False) -> dict:
+    from tests.factories import make_player, make_suspension, register_for
+
+    keeper = make_player(repo, name, position="goalkeeper")
+    register_for(repo, keeper, setup["teams"][0])
+    if suspended:
+        make_suspension(repo, keeper)
+    return keeper
+
+
+def test_emergency_loan_crisis_outside_window(repo, setup) -> None:
+    from seasonline.transfer_adapters import team_emergency_loan
+
+    _keeper(repo, setup, "Fit Keeper")
+    _keeper(repo, setup, "Banned Keeper", suspended=True)
+    board = team_emergency_loan(
+        repo, int(setup["teams"][0]["id"]),
+        season_id=int(setup["season"]["id"]), as_of="2026-10-15")
+    assert board["eligible"] is True
+    assert board["blockers"] == []
+    assert (board["registered_goalkeepers"],
+            board["unavailable_goalkeepers"],
+            board["fit_goalkeepers"]) == (2, 1, 1)
+    assert board["window_open"] is False
+    reasons = {row["player"]: row["unavailable_reason"]
+               for row in board["goalkeepers"]}
+    assert reasons == {"Fit Keeper": None, "Banned Keeper": "suspended"}
+
+
+def test_emergency_loan_open_window_and_cover_block(repo, setup) -> None:
+    from seasonline.errors import RefusalError
+    from seasonline.transfer_adapters import team_emergency_loan
+    from tests.factories import refused
+
+    _keeper(repo, setup, "First Keeper")
+    _keeper(repo, setup, "Second Keeper")
+    alpha = int(setup["teams"][0]["id"])
+    season_id = int(setup["season"]["id"])
+    covered = team_emergency_loan(repo, alpha, season_id=season_id,
+                                  as_of="2026-10-15")
+    assert covered["eligible"] is False
+    assert covered["blockers"] == ["fit_goalkeepers:2/2"]
+    inside = team_emergency_loan(repo, alpha, season_id=season_id,
+                                 as_of="2026-09-15")
+    assert inside["open_window"] == "Registration"
+    assert inside["blockers"] == ["window_open_sign_normally",
+                                  "fit_goalkeepers:2/2"]
+    from tests.factories import make_league, make_season
+
+    other = make_season(repo, int(make_league(repo)["id"]),
+                        name="2027-28")
+    with refused("emergency_team_season", RefusalError):
+        team_emergency_loan(repo, alpha, season_id=int(other["id"]),
+                            as_of="2026-10-15")
+
+
+def test_emergency_loan_cli_verb(capsys, demo_db: str) -> None:
+    from tests.factories import cli_json
+
+    payload = cli_json(capsys, demo_db, "team", "emergency-loan",
+                       "--team-id", "1", "--season-id", "1",
+                       "--as-of", "2026-10-15")
+    assert payload["team_id"] == 1
+    assert payload["fit_goalkeepers"] >= 0
+    assert isinstance(payload["eligible"], bool)
