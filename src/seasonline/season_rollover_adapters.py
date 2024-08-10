@@ -10,6 +10,9 @@ namings the aggregate did not read.  Nothing here writes.
 
 from __future__ import annotations
 
+from pathlib import Path
+
+from seasonline import portability, season_bundle
 from seasonline.domain_standings import standings, table_cell
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
@@ -17,6 +20,7 @@ from seasonline.season_records import PlayerSeasonLine, record_book
 from seasonline.season_rollover import (
     FinalTableLine,
     RolloverCount,
+    archive_completeness,
     next_season_seeding,
     rollover_plan,
 )
@@ -62,20 +66,77 @@ _COUNT_QUERIES: tuple[tuple[str, str, str | None], ...] = (
 )
 
 
+
+def _season_counts(repo: Repository,
+                   season_id: int) -> list[RolloverCount]:
+    """Stored counts per rollover entity, open rows beside them.
+
+    Season-scoped where the entity reaches a season, global for
+    carry entities; one scalar query per declared row, never a
+    query per stored row.
+    """
+    counts: list[RolloverCount] = []
+    for entity_name, count_sql, open_sql in _COUNT_QUERIES:
+        bind = (season_id,) if "?" in count_sql else ()
+        if open_sql and "?" in open_sql:
+            open_rows = repo.store.scalar_int(open_sql, (season_id,))
+        elif open_sql:
+            open_rows = repo.store.scalar_int(open_sql, ())
+        else:
+            open_rows = 0
+        counts.append(RolloverCount(
+            entity_name, repo.store.scalar_int(count_sql, bind), open_rows))
+    return counts
+
+
+def season_archive_audit(repo: Repository, season_id: int,
+                         path: Path) -> RolloverBoard:
+    """Archive completeness: bundle counts against the live season.
+
+    Expected counts are the season closure export would write;
+    archived counts are the rows the bundle actually carries.
+    Missing rows are history lost, extra rows another season
+    leaking in; both fail, with completeness in basis points
+    and every problem entity named.  The scope claim rides
+    along so a bundle for another season is obvious even when
+    its counts happen to match.
+    """
+    expected = season_bundle.season_expected_counts(repo, season_id)
+    bundle = portability.read_bundle(path)
+    tables = portability.bundle_tables(bundle)
+    archived = {name: len(rows) if isinstance(rows, list) else 0
+                for name, rows in tables.items()}
+    judged = sorted(name for name in set(expected) | set(archived)
+                    if expected.get(name, 0) or archived.get(name, 0))
+    audit = archive_completeness(
+        [RolloverCount(name, expected.get(name, 0)) for name in judged],
+        [RolloverCount(name, archived.get(name, 0)) for name in judged])
+    scope = bundle.get("scope")
+    claimed = scope.get("season_id") if isinstance(scope, dict) else None
+    return {"season_id": season_id, "path": str(path),
+            "digest": portability.bundle_digest(bundle),
+            "claimed_season_id": claimed,
+            "scope_matches": claimed == season_id,
+            "complete": audit.audit_complete and claimed == season_id,
+            "completeness_basis_points": audit.audit_completeness_bp,
+            "expected_rows": audit.audit_expected_rows,
+            "archived_rows": audit.audit_archived_rows,
+            "problem_entities": list(audit.audit_problem_entities),
+            "entities": [{"entity": line.audit_entity,
+                          "expected": line.audit_expected,
+                          "archived": line.audit_archived,
+                          "missing": line.audit_missing,
+                          "extra": line.audit_extra,
+                          "status": line.audit_status}
+                         for line in audit.audit_lines]}
+
+
 def season_rollover(repo: Repository, season_id: int, *,
                     as_of: str) -> RolloverBoard:
     """Rollover plan for one season from stored entity counts."""
     rollover_season = repo.get("season", season_id)
     reading_day = parse_date(as_of, field="as_of")
-    counts: list[RolloverCount] = []
-    for entity_name, count_sql, open_sql in _COUNT_QUERIES:
-        bind = (season_id,) if "?" in count_sql else ()
-        open_rows = (repo.store.scalar_int(open_sql, (season_id,))
-                     if open_sql and "?" in open_sql
-                     else repo.store.scalar_int(open_sql, ())
-                     if open_sql else 0)
-        counts.append(RolloverCount(
-            entity_name, repo.store.scalar_int(count_sql, bind), open_rows))
+    counts = _season_counts(repo, season_id)
     plan = rollover_plan(
         counts, as_of=reading_day,
         season_ends_on=parse_date(str(rollover_season["ends_on"]),

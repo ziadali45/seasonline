@@ -26,6 +26,7 @@ from seasonline import (
     refund_party,
     reports,
     season_bundle,
+    season_rollover_adapters,
 )
 from seasonline.cli_bindings import BOUND_TABLE as _BOUND_TABLE
 from seasonline.errors import InputError, RefusalError
@@ -244,6 +245,13 @@ _SPECIAL_HANDLERS: dict[str, Handler] = {
         "ok", "season_bundle_mismatch",
         lambda a, r: f"scope_ok={r['scope_ok']} validation_ok={r['validation_ok']} "
         f"missing={r['missing']} extra={r['extra']}"),
+    "season_archive_audit": _guarded(
+        lambda repo, a, actor, at: season_rollover_adapters.season_archive_audit(
+            repo, int(a["season_id"]), Path(a["path"])),
+        "complete", "archive_incomplete",
+        lambda a, r: f"completeness={r['completeness_basis_points']}bp "
+        f"problems={r['problem_entities']} "
+        f"claimed_season={r['claimed_season_id']}"),
     "bundle_compare": lambda repo, a, actor, at: bundle_views.compare_bundle_files(
         Path(a["left"]), Path(a["right"])),
     "export": lambda repo, a, actor, at: portability.write_bundle(

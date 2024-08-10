@@ -93,10 +93,28 @@ def _summary(season_id: int, included: dict[str, set[int]]) -> dict[str, Any]:
             "reference_entities": sorted(REFERENCE_ENTITIES)}
 
 
+
+def season_expected_counts(repo: Repository,
+                           season_id: int) -> dict[str, int]:
+    """Live closure row counts per entity for one season.
+
+    The counts an archive of this season must carry, entity by
+    entity, from the same closure export writes -- so an audit
+    comparing a bundle against them judges the archive against
+    the season itself, not against the bundle's own claims.
+    """
+    _live, included = _expected(repo, season_id)
+    return {name: len(ids) for name, ids in sorted(included.items())}
+
+
 def season_scope(repo: Repository, season_id: int) -> dict[str, Any]:
     """Counts and exclusions for one season's archive scope."""
-    _live, included = _expected(repo, season_id)
-    return _summary(season_id, included)
+    counts = season_expected_counts(repo, season_id)
+    return {"season_id": season_id, "counts": counts,
+            "rows": sum(counts.values()),
+            "excluded_entities": [name for name, count in counts.items()
+                                  if count == 0],
+            "reference_entities": sorted(REFERENCE_ENTITIES)}
 
 
 def season_bundle(repo: Repository, season_id: int, *,

@@ -589,6 +589,10 @@ leg exits 1 with the missing and extra ids named.
 (scope claim versus carried tables) and
 `season_bundle.archive_readiness` composes that with the live
 verification into one readiness verdict with named blockers.
+`season archive-audit --season-id N --path FILE` (supervisor)
+judges completeness by count: expected closure rows against
+carried rows per entity, missing and extra named, completeness
+in basis points; an incomplete archive exits 1.
 
 ## Analytics and league health
 
