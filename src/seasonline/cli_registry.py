@@ -70,6 +70,8 @@ ADMIN_VERBS: tuple[Verb, ...] = (
       role="supervisor", args=SEASON_PATH),
     D("season verify-bundle", "Verify a season archive bundle",
       role="supervisor", args=SEASON_PATH),
+    D("season archive-audit", "Archive completeness against live season",
+      role="supervisor", args=SEASON_PATH),
     D("bundle compare", "Compare two bundle files row by row",
       role="supervisor", args=BUNDLE_PAIR),
     D("audit verify", "Verify the audit hash chain"),
