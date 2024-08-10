@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-38 entities, 23 reports, 20 integrity checks, 414 commands.
+38 entities, 23 reports, 20 integrity checks, 415 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
@@ -82,7 +82,9 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    recorded with reason `loan` against the in, out and same-division
    loan caps. `team emergency-loan` judges the goalkeeper
    crisis exception from approved registrations, suspensions
-   and the season windows at a date. Clause pricing reads
+   and the season windows at a date; `transfer recall-check`
+   judges a loan recall clause against declared or season
+   windows and event-counted appearances. Clause pricing reads
    stored rows: `transfer package`
    schedules a stored fee into instalments under a bonus cap,
    `player appearance-bonus` pays per block of locked-sheet

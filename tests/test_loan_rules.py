@@ -198,3 +198,76 @@ def test_emergency_loan_cli_verb(capsys, demo_db: str) -> None:
     assert payload["team_id"] == 1
     assert payload["fit_goalkeepers"] >= 0
     assert isinstance(payload["eligible"], bool)
+
+
+def _loan_transfer(repo, setup, *, reason: str = "loan",
+                   status: str = "completed") -> tuple[dict, dict]:
+    from tests.factories import ACTOR, AT, make_player
+
+    alpha, beta = setup["teams"]
+    player = make_player(repo, "Loanee One")
+    transfer = repo.create("transfer", {
+        "player_id": player["id"], "from_team_id": beta["id"],
+        "to_team_id": alpha["id"], "season_id": int(setup["season"]["id"]),
+        "requested_on": "2026-08-20", "reason": reason},
+        actor=ACTOR, at=AT, status=status)
+    return player, transfer
+
+
+def test_recall_check_active_in_declared_window(repo, setup) -> None:
+    from seasonline.transfer_adapters import transfer_recall_check
+    from tests.factories import ACTOR, AT, make_fixture
+
+    player, transfer = _loan_transfer(repo, setup)
+    fixture = make_fixture(repo, setup)
+    alpha = setup["teams"][0]
+    for minute in (10, 70):
+        repo.create("match-event", {
+            "fixture_id": fixture["id"], "team_id": alpha["id"],
+            "player_id": player["id"], "event_type": "goal",
+            "minute": minute}, actor=ACTOR, at=AT, status="recorded")
+    board = transfer_recall_check(
+        repo, int(transfer["id"]), as_of="2027-01-20",
+        min_appearances=1, recall_opens_on="2027-01-01",
+        recall_closes_on="2027-01-31")
+    assert board["status"] == "active"
+    assert board["active"] is True
+    assert board["appearances"] == 1  # two events, one fixture
+    assert board["days_left"] == 11
+    assert board["window_basis"] == "declared_clause"
+    short = transfer_recall_check(
+        repo, int(transfer["id"]), as_of="2027-01-20",
+        min_appearances=5, recall_opens_on="2027-01-01",
+        recall_closes_on="2027-01-31")
+    assert short["status"] == "appearances_short"
+    outside = transfer_recall_check(repo, int(transfer["id"]),
+                                    as_of="2026-10-15")
+    assert outside["status"] == "outside_window"
+    assert outside["window_basis"] == "season_windows"
+
+
+def test_recall_check_refusals(repo, setup) -> None:
+    from seasonline.errors import InputError, RefusalError
+    from seasonline.transfer_adapters import transfer_recall_check
+    from tests.factories import refused
+
+    _player, permanent = _loan_transfer(repo, setup, reason="permanent")
+    with refused("recall_not_loan", RefusalError):
+        transfer_recall_check(repo, int(permanent["id"]),
+                              as_of="2027-01-20")
+    _player2, dead = _loan_transfer(repo, setup, status="cancelled")
+    with refused("recall_loan_inactive", RefusalError):
+        transfer_recall_check(repo, int(dead["id"]), as_of="2027-01-20")
+    _player3, live = _loan_transfer(repo, setup)
+    with refused("recall_window_pair", InputError):
+        transfer_recall_check(repo, int(live["id"]), as_of="2027-01-20",
+                              recall_opens_on="2027-01-01")
+
+
+def test_recall_check_cli_refuses_unknown_transfer(capsys,
+                                                   demo_db: str) -> None:
+    from tests.factories import cli_run
+
+    assert cli_run(demo_db, "transfer", "recall-check",
+                   "--transfer-id", "999", "--as-of", "2027-01-20") == 1
+    capsys.readouterr()
