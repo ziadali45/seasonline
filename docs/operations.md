@@ -89,6 +89,10 @@ covering clearance at a date. `team emergency-loan
 goalkeeper exception: approved keepers, who is unavailable
 and why, and whether a window is open -- inside a window the
 answer is always sign normally, however thin the cover.
+`transfer recall-check --transfer-id N --as-of D` judges a
+loan recall clause: declared clause windows when both dates
+are given, season windows otherwise, appearances counted as
+distinct fixtures with a recorded event for the borrower.
 
 ## Fixtures
 

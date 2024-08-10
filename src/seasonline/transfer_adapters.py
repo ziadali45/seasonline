@@ -11,13 +11,15 @@ from __future__ import annotations
 from datetime import date
 
 from seasonline.domain_eligibility import registration_window_dates
-from seasonline.errors import RefusalError
+from seasonline.errors import InputError, RefusalError
 from seasonline.loan_rules import (
     LoanEntry,
     emergency_loan_verdict,
     loan_limit_board,
+    recall_activation,
 )
 from seasonline.repository import Repository
+from seasonline.store import Row
 from seasonline.timeutil import parse_date
 from seasonline.transfer_deadline import (
     season_deadline_queue,
@@ -309,6 +311,92 @@ def player_training_compensation(repo: Repository, player_id: int, *,
 __all__ = ["season_deadline_queue", "team_registration_impact"]
 
 
+
+def _transfer_season(repo: Repository,
+                     transfer_id: int) -> tuple[Row, Row]:
+    """A stored transfer with its season row, fetched together."""
+    transfer = repo.get("transfer", transfer_id)
+    return transfer, repo.get("season", int(transfer["season_id"]))
+
+
+def _loan_appearances(repo: Repository, player_id: int, team_id: int,
+                      reading_day: date) -> int:
+    """Distinct fixtures with a recorded event for the loanee.
+
+    Events are the stored appearance evidence: a fixture counts
+    once however many events the player logged in it, void
+    events never count, and fixtures after the reading date
+    cannot have been appeared in yet.
+    """
+    return repo.store.scalar_int(
+        "SELECT COUNT(DISTINCT e.fixture_id) FROM match_events e"
+        " JOIN fixtures f ON f.id = e.fixture_id"
+        " WHERE e.player_id = ? AND e.team_id = ?"
+        " AND e.status != 'void' AND f.scheduled_on <= ?",
+        (player_id, team_id, reading_day.isoformat()))
+
+
+def transfer_recall_check(repo: Repository, transfer_id: int, *,
+                          as_of: str, min_appearances: int = 0,
+                          recall_opens_on: str | None = None,
+                          recall_closes_on: str | None = None
+                          ) -> TransferBoard:
+    """Recall-clause verdict for a stored loan transfer at ``as_of``.
+
+    Only approved or completed loans can be recalled; a permanent
+    transfer or a dead loan refuses by code.  Appearances count
+    distinct fixtures with a recorded event for the borrowing
+    team up to the reading date.  Recall windows are the clause
+    terms the operator declares, or the season windows when no
+    clause window is declared -- the basis is named in output.
+    """
+    transfer, season = _transfer_season(repo, transfer_id)
+    reading_day = parse_date(as_of, field="as_of")
+    if transfer["reason"] != "loan":
+        raise RefusalError("recall_not_loan",
+                           f"transfer {transfer_id} is not a loan")
+    if transfer["status"] not in ("approved", "completed"):
+        raise RefusalError(
+            "recall_loan_inactive",
+            f"loan transfer {transfer_id} is {transfer['status']}")
+    if (recall_opens_on is None) != (recall_closes_on is None):
+        raise InputError("recall_window_pair",
+                         "declare both recall window dates or neither")
+    if recall_opens_on is not None and recall_closes_on is not None:
+        windows = [(parse_date(recall_opens_on, field="recall_opens_on"),
+                    parse_date(recall_closes_on, field="recall_closes_on"))]
+        basis = "declared_clause"
+    else:
+        windows = [(window.window_opens_on, window.window_closes_on)
+                   for window in _season_windows(season)]
+        basis = "season_windows"
+    appearances = _loan_appearances(
+        repo, int(transfer["player_id"]), int(transfer["to_team_id"]),
+        reading_day)
+    verdict = recall_activation(windows, as_of=reading_day,
+                                appearances=appearances,
+                                min_appearances=min_appearances)
+    player = repo.get("player", int(transfer["player_id"]))
+    parent = repo.get("team", int(transfer["from_team_id"]))
+    borrower = repo.get("team", int(transfer["to_team_id"]))
+    return {"transfer_id": transfer_id, "player_id": transfer["player_id"],
+            "player": player["full_name"],
+            "parent_team": parent["name"], "borrowing_team": borrower["name"],
+            "season_id": transfer["season_id"], "as_of": as_of,
+            "window_basis": basis,
+            "windows": [{"opens_on": opens.isoformat(),
+                         "closes_on": closes.isoformat()}
+                        for opens, closes in windows],
+            "appearances": appearances,
+            "min_appearances": min_appearances,
+            "status": verdict.recall_status,
+            "active": verdict.recall_status == "active",
+            "window_closes_on": (verdict.recall_window_closes_on.isoformat()
+                                 if verdict.recall_window_closes_on
+                                 else None),
+            "days_left": verdict.recall_days_left}
+
+
 def transfer_deadline_extension(repo: Repository, transfer_id: int, *,
                                 submitted_on: str,
                                 deal_sheet_on: str | None = None,
@@ -319,9 +407,8 @@ def transfer_deadline_extension(repo: Repository, transfer_id: int, *,
     in or most recently closed; a deal sheet lodged by that
     window's close earns the extension days to complete.
     """
-    extension_transfer = repo.get("transfer", transfer_id)
-    extension_season = repo.get("season",
-                                int(extension_transfer["season_id"]))
+    extension_transfer, extension_season = _transfer_season(
+        repo, transfer_id)
     submitted_day = parse_date(submitted_on, field="submitted_on")
     windows = _season_windows(extension_season)
     judged_window = windows[0]
