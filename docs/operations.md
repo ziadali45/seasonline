@@ -594,6 +594,11 @@ judges completeness by count: expected closure rows against
 carried rows per entity, missing and extra named, completeness
 in basis points; an incomplete archive exits 1.
 
+`incident closure-check --incident-id N --as-of D`
+(supervisor) judges whether one incident may close:
+effective severity under the declared category, minimum
+open days, and every missing checklist item named.
+
 ## Analytics and league health
 
 Five read verbs summarise a season without exporting raw tables:
