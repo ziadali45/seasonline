@@ -140,6 +140,8 @@ OPERATIONS_BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("kit_return", domain_workflows.return_kit),
     ("incident_report", domain_matchday.report_incident),
     ("incident_resolve", domain_workflows.resolve_incident),
+    ("incident_closure_check",
+     safeguarding_adapters.incident_closure_check),
     ("incident_concern_board",
      safeguarding_adapters.incident_concern_board),
     ("team_sheet_submit", domain_sheets.submit_team_sheet),

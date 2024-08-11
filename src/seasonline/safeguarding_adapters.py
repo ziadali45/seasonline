@@ -13,12 +13,19 @@ from __future__ import annotations
 from seasonline.errors import RefusalError
 from seasonline.matchday_incidents import STORED_SEVERITIES
 from seasonline.repository import Repository
-from seasonline.safeguarding import ConcernCase, concern_ageing
+from seasonline.safeguarding import (
+    ClosureFacts,
+    ConcernCase,
+    closure_checklist,
+    concern_ageing,
+    triage_concern,
+)
 from seasonline.safeguarding_patterns import (
     ConcernRecord,
     anonymised_aggregate,
     repeat_patterns,
 )
+from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
 ConcernBoard = dict[str, object]
@@ -55,11 +62,11 @@ def incident_concern_board(repo: Repository, *, as_of: str,
     for incident_row in incident_rows:
         occurred_on = parse_date(str(incident_row["occurred_on"]),
                                  field="occurred_on")
-        judged_severity = STORED_SEVERITIES[str(incident_row["severity"])]
+        judged_severity = _judged_severity(incident_row)
         concern_cases.append(ConcernCase(
             case_id=int(incident_row["id"]), case_category=category,
             case_severity=judged_severity, case_reported_on=occurred_on,
-            case_status=_STATUS_MAP[str(incident_row["status"])],
+            case_status=_concern_status(incident_row),
             case_last_action_on=occurred_on))
         concern_records.append(ConcernRecord(
             record_case_id=int(incident_row["id"]),
@@ -109,3 +116,78 @@ def incident_concern_board(repo: Repository, *, as_of: str,
                       for cell in aggregate.aggregate_cells
                       if cell.cell_concerns or cell.cell_suppressed]},
     }
+
+
+def _judged_severity(incident_row: Row) -> str:
+    """Stored incident severity on the concern scale."""
+    return STORED_SEVERITIES[str(incident_row["severity"])]
+
+
+def _concern_status(incident_row: Row) -> str:
+    """Stored incident status on the concern status scale."""
+    return _STATUS_MAP[str(incident_row["status"])]
+
+
+def incident_closure_check(repo: Repository, incident_id: int, *,
+                           as_of: str, category: str = "other",
+                           referral_made: bool = False,
+                           risk_assessed: bool = False,
+                           support_plan: bool = False,
+                           reporter_informed: bool = False,
+                           subject_informed: bool = False,
+                           actions_complete: bool = False,
+                           review_held: bool = False) -> ConcernBoard:
+    """Closure checklist verdict for one stored incident.
+
+    Severity is the effective severity under the declared
+    category -- a harm category floor raises it before the
+    checklist judges minimum open days and required items, so
+    a calmly reported serious concern cannot close on the
+    paperwork a minor one needs.  Checklist facts the incident
+    row does not store are operator-declared flags, named in
+    the output beside the verdict they produced.  Nothing
+    closes here; the verdict is read before anyone resolves.
+    """
+    incident = repo.get("incident", incident_id)
+    reading_day = parse_date(as_of, field="as_of")
+    occurred_on = parse_date(str(incident["occurred_on"]),
+                             field="occurred_on")
+    if reading_day < occurred_on:
+        raise RefusalError(
+            "closure_before_occurrence",
+            f"incident {incident_id} occurred {occurred_on}, "
+            f"after the reading date {as_of}")
+    triage = triage_concern(category, _judged_severity(incident),
+                            reported_on=occurred_on)
+    facts = ClosureFacts(
+        closure_category=category,
+        closure_severity=triage.concern_effective_severity,
+        closure_status=_concern_status(incident),
+        closure_referral_made=referral_made,
+        closure_risk_assessed=risk_assessed,
+        closure_support_plan=support_plan,
+        closure_reporter_informed=reporter_informed,
+        closure_subject_informed=subject_informed,
+        closure_actions_complete=actions_complete,
+        closure_review_held=review_held,
+        closure_days_open=(reading_day - occurred_on).days)
+    verdict = closure_checklist(facts)
+    return {"incident_id": incident_id, "as_of": as_of,
+            "category": category,
+            "stored_severity": incident["severity"],
+            "effective_severity": triage.concern_effective_severity,
+            "floor_applied": triage.concern_floor_applied,
+            "status": _concern_status(incident),
+            "days_open": facts.closure_days_open,
+            "minimum_days": verdict.closure_minimum_days,
+            "early": verdict.closure_early,
+            "ready": verdict.closure_ready,
+            "missing": list(verdict.closure_missing),
+            "required": list(verdict.closure_required),
+            "declared": {"referral_made": referral_made,
+                         "risk_assessed": risk_assessed,
+                         "support_plan": support_plan,
+                         "reporter_informed": reporter_informed,
+                         "subject_informed": subject_informed,
+                         "actions_complete": actions_complete,
+                         "review_held": review_held}}
