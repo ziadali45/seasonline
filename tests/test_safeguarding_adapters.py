@@ -1,4 +1,4 @@
-
+"""Safeguarding adapter verbs: closure and referral over incidents."""
 
 def _incident(repo, *, severity: str = "serious",
               status: str = "investigating") -> dict:
@@ -47,5 +47,43 @@ def test_closure_check_ready_and_early(repo) -> None:
         **flags)
     assert early["early"] is True
     assert early["missing"] == ["minimum_open_period:4/14"]
-    with refused("closure_before_occurrence", RefusalError):
+    with refused("incident_before_occurrence", RefusalError):
         incident_closure_check(repo, int(minor["id"]), as_of="2026-08-01")
+
+
+def test_referral_escalation_climbs_on_silence_and_deadline(repo) -> None:
+    from seasonline.safeguarding_adapters import (
+        incident_referral_escalation,
+    )
+
+    incident = _incident(repo)  # serious, occurred 2026-09-01
+    board = incident_referral_escalation(
+        repo, int(incident["id"]), as_of="2026-09-20")
+    assert board["effective_severity"] == "high"
+    assert board["days_waiting"] == 19
+    assert board["missed_deadline"] is True
+    assert board["from_rung"] == "club_welfare_officer"
+    assert board["moved"] is True
+    assert "deadline_missed" in board["reasons"]
+    assert any(reason.startswith("silence_over_limit")
+               for reason in board["reasons"])
+
+
+def test_referral_escalation_danger_and_closed(repo) -> None:
+    from seasonline.errors import RefusalError
+    from seasonline.safeguarding_adapters import (
+        incident_referral_escalation,
+    )
+    from tests.factories import refused
+
+    incident = _incident(repo, severity="minor", status="reported")
+    danger = incident_referral_escalation(
+        repo, int(incident["id"]), as_of="2026-09-02",
+        immediate_danger=True)
+    assert danger["to_rung"] == "emergency_services"
+    assert danger["at_top"] is True
+    assert danger["reasons"] == ["immediate_danger"]
+    closed = _incident(repo, status="closed")
+    with refused("referral_incident_closed", RefusalError):
+        incident_referral_escalation(repo, int(closed["id"]),
+                                     as_of="2026-09-20")
