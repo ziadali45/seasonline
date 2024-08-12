@@ -10,6 +10,8 @@ however many incidents; nothing here writes.
 
 from __future__ import annotations
 
+from datetime import date
+
 from seasonline.errors import RefusalError
 from seasonline.matchday_incidents import STORED_SEVERITIES
 from seasonline.repository import Repository
@@ -18,6 +20,7 @@ from seasonline.safeguarding import (
     ConcernCase,
     closure_checklist,
     concern_ageing,
+    referral_escalation,
     triage_concern,
 )
 from seasonline.safeguarding_patterns import (
@@ -148,15 +151,8 @@ def incident_closure_check(repo: Repository, incident_id: int, *,
     the output beside the verdict they produced.  Nothing
     closes here; the verdict is read before anyone resolves.
     """
-    incident = repo.get("incident", incident_id)
-    reading_day = parse_date(as_of, field="as_of")
-    occurred_on = parse_date(str(incident["occurred_on"]),
-                             field="occurred_on")
-    if reading_day < occurred_on:
-        raise RefusalError(
-            "closure_before_occurrence",
-            f"incident {incident_id} occurred {occurred_on}, "
-            f"after the reading date {as_of}")
+    incident, occurred_on, reading_day = _incident_at(
+        repo, incident_id, as_of)
     triage = triage_concern(category, _judged_severity(incident),
                             reported_on=occurred_on)
     facts = ClosureFacts(
@@ -191,3 +187,80 @@ def incident_closure_check(repo: Repository, incident_id: int, *,
                          "subject_informed": subject_informed,
                          "actions_complete": actions_complete,
                          "review_held": review_held}}
+
+
+def _incident_at(repo: Repository, incident_id: int,
+                 as_of: str) -> tuple[Row, date, date]:
+    """One incident with its occurrence and reading dates judged.
+
+    A reading date before the incident occurred refuses: no
+    safeguarding verdict can be read from before the concern
+    existed, however the operator phrases the question.
+    """
+    incident = repo.get("incident", incident_id)
+    reading_day = parse_date(as_of, field="as_of")
+    occurred_on = parse_date(str(incident["occurred_on"]),
+                             field="occurred_on")
+    if reading_day < occurred_on:
+        raise RefusalError(
+            "incident_before_occurrence",
+            f"incident {incident_id} occurred {occurred_on}, "
+            f"after the reading date {as_of}")
+    return incident, occurred_on, reading_day
+
+
+def incident_referral_escalation(
+        repo: Repository, incident_id: int, *, as_of: str,
+        category: str = "other",
+        current_rung: str = "club_welfare_officer",
+        conflict_of_interest: bool = False,
+        immediate_danger: bool = False) -> ConcernBoard:
+    """Referral-ladder escalation verdict for one stored incident.
+
+    Days waiting run from occurrence to the reading date; a
+    missed deadline is an open incident past its triage
+    referral date; a repeat concern is an earlier incident
+    from the same reporter.  Conflict and immediate danger are
+    operator-declared, named in the output beside the verdict.
+    Closed incidents refuse -- escalation is for live concerns.
+    """
+    incident, occurred_on, reading_day = _incident_at(
+        repo, incident_id, as_of)
+    if _concern_status(incident) == "closed":
+        raise RefusalError(
+            "referral_incident_closed",
+            f"incident {incident_id} is closed; nothing to escalate")
+    triage = triage_concern(category, _judged_severity(incident),
+                            reported_on=occurred_on)
+    missed_deadline = (
+        _concern_status(incident) in ("reported", "investigating")
+        and reading_day > triage.concern_referral_by)
+    reporter = str(incident["reported_by"] or "")
+    earlier = repo.store.scalar_int(
+        "SELECT COUNT(*) FROM incidents WHERE reported_by = ?"
+        " AND reported_by != '' AND id != ? AND occurred_on <= ?",
+        (reporter, incident_id, reading_day.isoformat()))
+    verdict = referral_escalation(
+        current_rung, triage.concern_effective_severity,
+        as_of=reading_day,
+        days_waiting=(reading_day - occurred_on).days,
+        missed_deadline=missed_deadline,
+        repeat_concern=earlier > 0,
+        conflict_of_interest=conflict_of_interest,
+        immediate_danger=immediate_danger)
+    return {"incident_id": incident_id, "as_of": as_of,
+            "category": category,
+            "effective_severity": triage.concern_effective_severity,
+            "referral_by": triage.concern_referral_by.isoformat(),
+            "days_waiting": (reading_day - occurred_on).days,
+            "missed_deadline": missed_deadline,
+            "earlier_from_reporter": earlier,
+            "repeat_concern": earlier > 0,
+            "declared": {"conflict_of_interest": conflict_of_interest,
+                         "immediate_danger": immediate_danger},
+            "from_rung": verdict.escalation_from,
+            "to_rung": verdict.escalation_to,
+            "moved": verdict.escalation_moved,
+            "reasons": list(verdict.escalation_reasons),
+            "response_by": verdict.escalation_response_by.isoformat(),
+            "at_top": verdict.escalation_at_top}

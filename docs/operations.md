@@ -598,6 +598,9 @@ in basis points; an incomplete archive exits 1.
 (supervisor) judges whether one incident may close:
 effective severity under the declared category, minimum
 open days, and every missing checklist item named.
+`incident referral-escalation` (supervisor) judges whether a
+live concern climbs the referral ladder -- silence, a missed
+referral deadline, a repeat reporter, conflict or danger.
 
 ## Analytics and league health
 
