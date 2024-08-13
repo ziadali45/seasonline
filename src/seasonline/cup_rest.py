@@ -106,6 +106,12 @@ def rest_summaries(slots: Sequence[CupFixtureSlot], *,
                                                     row.summary_team_id)))
 
 
+
+def nearest_day(days: list[date], anchor: date) -> date:
+    """The date nearest ``anchor``; ties break to the earlier date."""
+    return min(days, key=lambda day: (abs((day - anchor).days), day))
+
+
 class DisplacementPair(NamedTuple):
     """One league fixture squeezed by one cup fixture for a team."""
 
@@ -158,8 +164,7 @@ def cup_displacement(slots: Sequence[CupFixtureSlot], *,
                      <= min_gap_days]
         if not cup_dates:
             continue  # no cup tie inside the buffer; fixture stands
-        nearest = min(cup_dates,
-                      key=lambda day: (abs((day - league_slot.slot_on).days), day))
+        nearest = nearest_day(cup_dates, league_slot.slot_on)
         signed_gap = (nearest - league_slot.slot_on).days
         pairs.append(DisplacementPair(
             displaced_team_id=league_slot.slot_team_id,
