@@ -602,6 +602,12 @@ open days, and every missing checklist item named.
 live concern climbs the referral ladder -- silence, a missed
 referral deadline, a repeat reporter, conflict or danger.
 
+`season cup-displacement --season-id N --as-of D` names
+league fixtures squeezed by cup ties across every division
+and proposes the earliest clean rebooking date for each,
+proposals reserving their dates so the cascade cannot
+double-book a club; no clean date reports `no_slot`.
+
 ## Analytics and league health
 
 Five read verbs summarise a season without exporting raw tables:

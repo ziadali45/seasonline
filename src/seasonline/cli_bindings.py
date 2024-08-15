@@ -65,6 +65,8 @@ BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("division_forecast", season_forecast.division_forecast),
     ("season_milestones", season_milestones.season_milestones),
     ("season_congestion", competition_adapters.season_congestion),
+    ("season_cup_displacement",
+     competition_adapters.season_cup_displacement),
     ("season_cup_entry", cup_adapters.season_cup_entry),
     ("season_cup_pots", cup_adapters.season_cup_pots),
     ("division_movement", movement_adapters.division_movement),
