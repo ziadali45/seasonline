@@ -65,3 +65,40 @@ def test_rebooking_refusals() -> None:
                                                   horizon_days=0)),
     )
     assert_refusals(cases, InputError)
+
+
+def test_season_cup_displacement_board(repo, setup) -> None:
+    from seasonline.competition_adapters import season_cup_displacement
+    from tests.factories import make_division, make_fixture, make_team
+
+    league_fixture = make_fixture(repo, setup)
+    cup_division = make_division(repo, int(setup["season"]["id"]),
+                                 name="Cup", tier=1)
+    cup_alpha = make_team(repo, int(cup_division["id"]), "Alpha Cup",
+                          club_name="Alpha")
+    cup_beta = make_team(repo, int(cup_division["id"]), "Beta Cup",
+                         club_name="Beta")
+    make_fixture(repo, setup, division_id=int(cup_division["id"]),
+                 home_team_id=int(cup_alpha["id"]),
+                 away_team_id=int(cup_beta["id"]),
+                 scheduled_on="2026-09-07", round_number=1)
+    board = season_cup_displacement(
+        repo, int(setup["season"]["id"]), as_of="2026-09-01")
+    assert board["league_fixtures"] == 1
+    assert board["displaced"] == 1
+    assert board["rebooked"] == 1
+    line = board["fixtures"][0]
+    assert line["fixture_id"] == int(league_fixture["id"])
+    assert line["home_club"] == "Alpha"
+    assert line["cup_on"] == "2026-09-07"
+    assert line["proposed_on"] == "2026-09-11"
+    assert line["delay_days"] == 6
+
+
+def test_cup_displacement_cli_verb(capsys, demo_db: str) -> None:
+    from tests.factories import cli_json
+
+    payload = cli_json(capsys, demo_db, "season", "cup-displacement",
+                       "--season-id", "1", "--as-of", "2026-09-01")
+    assert payload["league_fixtures"] >= 1
+    assert payload["displaced"] == payload["rebooked"] + payload["no_slot"]

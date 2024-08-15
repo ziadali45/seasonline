@@ -18,6 +18,7 @@ from seasonline.cup_adapters import (
     season_cup_pots,
 )
 from seasonline.cup_planning import CupFixtureSlot, congestion_profile
+from seasonline.cup_rebooking import LeagueFixture, rebooking_plan
 from seasonline.cup_rest import (
     displacement_lines,
     rest_summaries,
@@ -30,7 +31,110 @@ from seasonline.movement_adapters import (
 )
 from seasonline.repository import Repository
 from seasonline.sql_shapes import FIXTURE_TEAMS_JOIN, FIXTURES_WITH_DIVISION
+from seasonline.store import Row
 from seasonline.timeutil import parse_date
+
+
+def _season_fixture_rows(repo: Repository, season_id: int, *,
+                         as_of: str) -> list[Row]:
+    """Season fixtures from ``as_of`` with division and club names.
+
+    Cancelled and abandoned fixtures leave the calendar;
+    everything else counts, played or still to play, because
+    congestion already suffered is part of the load judged.
+    """
+    repo.get("season", season_id)
+    from_day = parse_date(as_of, field="as_of").isoformat()
+    return repo.store.query(
+        "SELECT f.id AS fixture_id, f.scheduled_on,"
+        " d.name AS competition,"
+        " h.id AS home_id, h.name AS home_name, h.club_name AS home_club,"
+        " a.id AS away_id, a.name AS away_name, a.club_name AS away_club"
+        + FIXTURES_WITH_DIVISION + FIXTURE_TEAMS_JOIN
+        + " WHERE d.season_id = ? AND f.scheduled_on >= ?"
+        " AND f.status IN ('scheduled','confirmed','postponed',"
+        " 'played','forfeited') ORDER BY f.scheduled_on, f.id",
+        (season_id, from_day))
+
+
+def season_cup_displacement(repo: Repository, season_id: int, *,
+                            as_of: str, cup_competition: str = "Cup",
+                            min_gap_days: int = 3,
+                            horizon_days: int = 42) -> dict[str, object]:
+    """League fixtures displaced by cup ties, with rebooking dates.
+
+    Every non-cup division is league for this board, however
+    many divisions the season fields, so a cup tie in one
+    division displaces league fixtures in another for the same
+    club.  Clubs key on the smallest team id they field, as on
+    the congestion board, and proposals reserve their dates in
+    fixture order so the cascade cannot double-book a club.
+    A season with no league fixtures from ``as_of`` refuses.
+    """
+    rows = _season_fixture_rows(repo, season_id, as_of=as_of)
+    club_ids: dict[str, int] = {}
+    club_names: dict[int, str] = {}
+
+    def club_key(row: Row, side: str) -> int:
+        club = str(row[f"{side}_club"] or row[f"{side}_name"])
+        team_id = int(row[f"{side}_id"])
+        club_ids[club] = min(club_ids.get(club, team_id), team_id)
+        club_names[club_ids[club]] = club
+        return club_ids[club]
+
+    slots: list[CupFixtureSlot] = []
+    league_fixtures: list[LeagueFixture] = []
+    seen_slots: set[tuple[int, str, str]] = set()
+    for row in rows:
+        competition = (cup_competition
+                       if str(row["competition"]) == cup_competition
+                       else "league")
+        home_key, away_key = club_key(row, "home"), club_key(row, "away")
+        for team_key in (home_key, away_key):
+            slot_key = (team_key, competition, str(row["scheduled_on"]))
+            if slot_key not in seen_slots:
+                seen_slots.add(slot_key)
+                slots.append(CupFixtureSlot(
+                    slot_team_id=team_key, slot_competition=competition,
+                    slot_on=parse_date(str(row["scheduled_on"]),
+                                       field="scheduled_on")))
+        if competition == "league":
+            league_fixtures.append(LeagueFixture(
+                fixture_id=int(row["fixture_id"]),
+                home_team_id=home_key, away_team_id=away_key,
+                fixture_on=parse_date(str(row["scheduled_on"]),
+                                      field="scheduled_on")))
+    if not league_fixtures:
+        raise RefusalError(
+            "displacement_no_league_fixtures",
+            f"season {season_id} has no league fixtures from {as_of}")
+    plan = rebooking_plan(league_fixtures, slots,
+                          cup_competition=cup_competition,
+                          min_gap_days=min_gap_days,
+                          horizon_days=horizon_days)
+    lines = [{
+        "fixture_id": line.rebook_fixture_id,
+        "home_club": club_names[line.rebook_home_team_id],
+        "away_club": club_names[line.rebook_away_team_id],
+        "original_on": line.rebook_original_on.isoformat(),
+        "status": line.rebook_status,
+        "proposed_on": (line.rebook_proposed_on.isoformat()
+                        if line.rebook_proposed_on else None),
+        "delay_days": line.rebook_delay_days,
+        "cup_on": (line.rebook_cup_on.isoformat()
+                   if line.rebook_cup_on else None),
+    } for line in plan]
+    return {"season_id": season_id, "as_of": as_of,
+            "cup_competition": cup_competition,
+            "min_gap_days": min_gap_days, "horizon_days": horizon_days,
+            "league_fixtures": len(lines),
+            "displaced": sum(1 for line in lines
+                             if line["status"] != "stands"),
+            "rebooked": sum(1 for line in lines
+                            if line["status"] == "rebooked"),
+            "no_slot": sum(1 for line in lines
+                           if line["status"] == "no_slot"),
+            "fixtures": lines}
 
 
 def _season_club_slots(repo: Repository, season_id: int, *,
@@ -43,17 +147,7 @@ def _season_club_slots(repo: Repository, season_id: int, *,
     Clubs key on the smallest team id they field in the season, so
     engine rows name one stable id per club.
     """
-    repo.get("season", season_id)
-    from_day = parse_date(as_of, field="as_of").isoformat()
-    club_fixture_rows = repo.store.query(
-        "SELECT f.scheduled_on, d.name AS competition,"
-        " h.id AS home_id, h.name AS home_name, h.club_name AS home_club,"
-        " a.id AS away_id, a.name AS away_name, a.club_name AS away_club"
-        + FIXTURES_WITH_DIVISION + FIXTURE_TEAMS_JOIN +
-        " WHERE d.season_id = ? AND f.scheduled_on >= ?"
-        " AND f.status IN ('scheduled','confirmed','postponed',"
-        " 'played','forfeited') ORDER BY f.scheduled_on, f.id",
-        (season_id, from_day))
+    club_fixture_rows = _season_fixture_rows(repo, season_id, as_of=as_of)
     club_ids: dict[str, int] = {}
     club_names: dict[int, str] = {}
     slots: list[CupFixtureSlot] = []
