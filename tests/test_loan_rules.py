@@ -271,3 +271,31 @@ def test_recall_check_cli_refuses_unknown_transfer(capsys,
     assert cli_run(demo_db, "transfer", "recall-check",
                    "--transfer-id", "999", "--as-of", "2027-01-20") == 1
     capsys.readouterr()
+
+
+def test_season_goalkeeper_cover_board(repo, setup) -> None:
+    from seasonline.transfer_adapters import season_goalkeeper_cover
+
+    _keeper(repo, setup, "Fit Keeper")
+    _keeper(repo, setup, "Banned Keeper", suspended=True)
+    board = season_goalkeeper_cover(
+        repo, int(setup["season"]["id"]), as_of="2026-10-15")
+    assert board["teams"] == 2
+    assert board["eligible_teams"] == ["Beta", "Alpha"]
+    assert board["crisis_teams"] == ["Beta", "Alpha"]
+    alpha = next(line for line in board["cover"]
+                 if line["team"] == "Alpha")
+    assert alpha["fit_goalkeepers"] == 1
+    assert alpha["eligible"] is True
+    beta = next(line for line in board["cover"] if line["team"] == "Beta")
+    assert beta["registered_goalkeepers"] == 0
+    assert beta["goalkeepers"] == []
+
+
+def test_goalkeeper_cover_cli_verb(capsys, demo_db: str) -> None:
+    from tests.factories import cli_json
+
+    payload = cli_json(capsys, demo_db, "season", "goalkeeper-cover",
+                       "--season-id", "1", "--as-of", "2026-10-15")
+    assert payload["teams"] >= 1
+    assert len(payload["cover"]) == payload["teams"]
