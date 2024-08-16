@@ -143,6 +143,8 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
                A("min_appearances", "int", default=0),
                A("recall_opens_on", "date"),
                A("recall_closes_on", "date"))),
+    D("season goalkeeper-cover", "Goalkeeper cover for every team",
+         args=SEASON_AS_OF),
     D("transfer package", "Fee instalments plus appearance bonus cap",
          args=(req("transfer_id", "int"), req("instalment_count", "int"),
                req("first_due", "date"), A("interval_months", "int", default=6),

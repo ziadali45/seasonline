@@ -176,37 +176,101 @@ def team_loan_board(repo: Repository, team_id: int, *, season_id: int,
 GOALKEEPER_POSITIONS = ("goalkeeper", "gk", "keeper")
 
 
-def _goalkeeper_rows(repo: Repository, team_id: int, season_id: int,
+def _keeper_line(row: Row) -> dict[str, object]:
+    """One goalkeeper row with availability and its reason named."""
+    reason = (f"player_{row['status']}" if row["status"] != "active"
+              else "suspended" if row["suspended"] else None)
+    return {"player_id": int(row["id"]), "player": row["full_name"],
+            "position": row["position"], "available": reason is None,
+            "unavailable_reason": reason}
+
+
+def _goalkeeper_rows(repo: Repository, team_id: int | None, season_id: int,
                      reading_day: date) -> list[dict[str, object]]:
     """Approved goalkeepers with availability judged at a date.
 
     A goalkeeper is unavailable when the player row is not
     active or an active suspension covers the reading date;
     the reason is named per keeper so a crisis claim can be
-    checked name by name, never taken as a bare count.
+    checked name by name, never taken as a bare count.  A
+    ``None`` team reads every team in the season in the same
+    one query, each row carrying its team id.
     """
     rows = repo.store.query(
-        "SELECT p.id, p.full_name, p.position, p.status,"
+        "SELECT p.id, p.full_name, p.position, p.status, r.team_id,"
         " EXISTS (SELECT 1 FROM suspensions s WHERE s.player_id = p.id"
         "   AND s.status = 'active' AND s.starts_on <= ?"
         "   AND (s.ends_on IS NULL OR s.ends_on >= ?)) AS suspended"
         " FROM registrations r JOIN players p ON p.id = r.player_id"
-        " WHERE r.team_id = ? AND r.season_id = ?"
-        " AND r.status = 'approved'"
+        " WHERE r.season_id = ? AND r.status = 'approved'"
         " AND lower(coalesce(p.position, '')) IN (?, ?, ?)"
-        " ORDER BY p.full_name",
+        " ORDER BY r.team_id, p.full_name",
         (reading_day.isoformat(), reading_day.isoformat(),
-         team_id, season_id, *GOALKEEPER_POSITIONS))
-    keepers: list[dict[str, object]] = []
-    for row in rows:
-        reason = (f"player_{row['status']}" if row["status"] != "active"
-                  else "suspended" if row["suspended"] else None)
-        keepers.append({"player_id": int(row["id"]),
-                        "player": row["full_name"],
-                        "position": row["position"],
-                        "available": reason is None,
-                        "unavailable_reason": reason})
-    return keepers
+         season_id, *GOALKEEPER_POSITIONS))
+    return [{"team_id": int(row["team_id"]), **_keeper_line(row)}
+            for row in rows
+            if team_id is None or int(row["team_id"]) == team_id]
+
+
+def _emergency_line(keepers: list[dict[str, object]],
+                    window_open: bool) -> dict[str, object]:
+    """Emergency verdict fields from one team's keeper rows."""
+    unavailable = sum(1 for keeper in keepers if not keeper["available"])
+    verdict = emergency_loan_verdict(
+        registered_goalkeepers=len(keepers),
+        unavailable_goalkeepers=unavailable, window_open=window_open)
+    return {"registered_goalkeepers": len(keepers),
+            "unavailable_goalkeepers": unavailable,
+            "fit_goalkeepers": verdict.emergency_fit_goalkeepers,
+            "eligible": verdict.emergency_eligible,
+            "blockers": list(verdict.emergency_blockers)}
+
+
+def season_goalkeeper_cover(repo: Repository, season_id: int, *,
+                            as_of: str) -> TransferBoard:
+    """Goalkeeper cover for every team in a season at ``as_of``.
+
+    One batched keeper query for the whole season; each team
+    line carries the emergency verdict its own cover earns, so
+    a league office sees every crisis club on one board rather
+    than polling teams one by one.  Teams with no registered
+    keeper are named, not omitted.  A season with no teams
+    refuses rather than reporting an empty board as covered.
+    """
+    season = repo.get("season", season_id)
+    reading_day = parse_date(as_of, field="as_of")
+    team_rows = repo.store.query(
+        "SELECT t.id, t.name, d.name AS division FROM teams t"
+        " JOIN divisions d ON d.id = t.division_id"
+        " WHERE d.season_id = ? ORDER BY d.name, t.name", (season_id,))
+    if not team_rows:
+        raise RefusalError("goalkeeper_cover_no_teams",
+                           f"season {season_id} has no teams to judge")
+    keepers = _goalkeeper_rows(repo, None, season_id, reading_day)
+    by_team: dict[int, list[dict[str, object]]] = {}
+    for keeper in keepers:
+        by_team.setdefault(int(str(keeper["team_id"])), []).append(keeper)
+    window = _open_window(season, reading_day)
+    lines = []
+    for team_row in team_rows:
+        own = by_team.get(int(team_row["id"]), [])
+        lines.append({
+            "team_id": int(team_row["id"]), "team": team_row["name"],
+            "division": team_row["division"],
+            **_emergency_line(own, window is not None),
+            "goalkeepers": [{key: value for key, value in keeper.items()
+                             if key != "team_id"} for keeper in own]})
+    lines.sort(key=lambda line: (line["fit_goalkeepers"], line["team"]))
+    return {"season_id": season_id, "as_of": as_of,
+            "window_open": window is not None,
+            "open_window": (window.transfer_window_name
+                            if window else None),
+            "teams": len(lines),
+            "eligible_teams": [line["team"] for line in lines
+                               if line["eligible"]],
+            "crisis_teams": [line["team"] for line in lines
+                             if line["fit_goalkeepers"] < 2],
+            "cover": lines}
 
 
 def team_emergency_loan(repo: Repository, team_id: int, *,
@@ -232,23 +296,17 @@ def team_emergency_loan(repo: Repository, team_id: int, *,
         raise RefusalError(
             "emergency_team_season",
             f"team {team_id} does not play in season {season_id}")
-    keepers = _goalkeeper_rows(repo, team_id, season_id, reading_day)
-    unavailable = sum(1 for keeper in keepers if not keeper["available"])
+    keepers = [{key: value for key, value in keeper.items()
+                if key != "team_id"}
+               for keeper in _goalkeeper_rows(repo, team_id, season_id,
+                                              reading_day)]
     window = _open_window(season, reading_day)
-    verdict = emergency_loan_verdict(
-        registered_goalkeepers=len(keepers),
-        unavailable_goalkeepers=unavailable,
-        window_open=window is not None)
     return {"team_id": team_id, "team": team["name"],
             "season_id": season_id, "as_of": as_of,
             "window_open": window is not None,
             "open_window": (window.transfer_window_name
                             if window else None),
-            "registered_goalkeepers": len(keepers),
-            "unavailable_goalkeepers": unavailable,
-            "fit_goalkeepers": verdict.emergency_fit_goalkeepers,
-            "eligible": verdict.emergency_eligible,
-            "blockers": list(verdict.emergency_blockers),
+            **_emergency_line(keepers, window is not None),
             "goalkeepers": keepers}
 
 
