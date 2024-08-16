@@ -66,7 +66,6 @@ _COUNT_QUERIES: tuple[tuple[str, str, str | None], ...] = (
 )
 
 
-
 def _season_counts(repo: Repository,
                    season_id: int) -> list[RolloverCount]:
     """Stored counts per rollover entity, open rows beside them.
