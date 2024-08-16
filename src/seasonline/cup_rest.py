@@ -106,7 +106,6 @@ def rest_summaries(slots: Sequence[CupFixtureSlot], *,
                                                     row.summary_team_id)))
 
 
-
 def nearest_day(days: list[date], anchor: date) -> date:
     """The date nearest ``anchor``; ties break to the earlier date."""
     return min(days, key=lambda day: (abs((day - anchor).days), day))

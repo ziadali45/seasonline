@@ -93,7 +93,6 @@ def _summary(season_id: int, included: dict[str, set[int]]) -> dict[str, Any]:
             "reference_entities": sorted(REFERENCE_ENTITIES)}
 
 
-
 def season_expected_counts(repo: Repository,
                            season_id: int) -> dict[str, int]:
     """Live closure row counts per entity for one season.
