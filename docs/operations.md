@@ -95,6 +95,8 @@ team's keeper cover on one board, crisis clubs named.
 loan recall clause: declared clause windows when both dates
 are given, season windows otherwise, appearances counted as
 distinct fixtures with a recorded event for the borrower.
+`season recall-queue` judges every live loan in a season on
+the same basis, active recalls first.
 
 ## Fixtures
 

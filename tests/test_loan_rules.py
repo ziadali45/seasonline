@@ -105,7 +105,7 @@ def test_loan_property_counts() -> None:
 
 
 def test_team_loan_board_over_loan_transfers(repo, setup) -> None:
-    from seasonline.transfer_adapters import team_loan_board
+    from seasonline.loan_adapters import team_loan_board
     from tests.factories import ACTOR, AT, make_player
 
     alpha, beta = setup["teams"]
@@ -144,7 +144,7 @@ def _keeper(repo, setup, name: str, *, suspended: bool = False) -> dict:
 
 
 def test_emergency_loan_crisis_outside_window(repo, setup) -> None:
-    from seasonline.transfer_adapters import team_emergency_loan
+    from seasonline.loan_adapters import team_emergency_loan
 
     _keeper(repo, setup, "Fit Keeper")
     _keeper(repo, setup, "Banned Keeper", suspended=True)
@@ -164,7 +164,7 @@ def test_emergency_loan_crisis_outside_window(repo, setup) -> None:
 
 def test_emergency_loan_open_window_and_cover_block(repo, setup) -> None:
     from seasonline.errors import RefusalError
-    from seasonline.transfer_adapters import team_emergency_loan
+    from seasonline.loan_adapters import team_emergency_loan
     from tests.factories import refused
 
     _keeper(repo, setup, "First Keeper")
@@ -215,7 +215,7 @@ def _loan_transfer(repo, setup, *, reason: str = "loan",
 
 
 def test_recall_check_active_in_declared_window(repo, setup) -> None:
-    from seasonline.transfer_adapters import transfer_recall_check
+    from seasonline.loan_adapters import transfer_recall_check
     from tests.factories import ACTOR, AT, make_fixture
 
     player, transfer = _loan_transfer(repo, setup)
@@ -248,7 +248,7 @@ def test_recall_check_active_in_declared_window(repo, setup) -> None:
 
 def test_recall_check_refusals(repo, setup) -> None:
     from seasonline.errors import InputError, RefusalError
-    from seasonline.transfer_adapters import transfer_recall_check
+    from seasonline.loan_adapters import transfer_recall_check
     from tests.factories import refused
 
     _player, permanent = _loan_transfer(repo, setup, reason="permanent")
@@ -274,7 +274,7 @@ def test_recall_check_cli_refuses_unknown_transfer(capsys,
 
 
 def test_season_goalkeeper_cover_board(repo, setup) -> None:
-    from seasonline.transfer_adapters import season_goalkeeper_cover
+    from seasonline.loan_adapters import season_goalkeeper_cover
 
     _keeper(repo, setup, "Fit Keeper")
     _keeper(repo, setup, "Banned Keeper", suspended=True)
@@ -299,3 +299,28 @@ def test_goalkeeper_cover_cli_verb(capsys, demo_db: str) -> None:
                        "--season-id", "1", "--as-of", "2026-10-15")
     assert payload["teams"] >= 1
     assert len(payload["cover"]) == payload["teams"]
+
+
+def test_season_recall_queue_orders_active_first(repo, setup) -> None:
+    from seasonline.loan_adapters import season_recall_queue
+
+    _loan_transfer(repo, setup)
+    _loan_transfer(repo, setup, status="cancelled")
+    board = season_recall_queue(repo, int(setup["season"]["id"]),
+                                as_of="2027-01-20")
+    assert board["loans"] == 1  # cancelled loan leaves the queue
+    assert board["window_basis"] == "season_windows"
+    assert board["queue"][0]["status"] == "active"  # winter window
+    assert board["active_recalls"] == ["Loanee One"]
+    outside = season_recall_queue(repo, int(setup["season"]["id"]),
+                                  as_of="2026-10-15")
+    assert outside["queue"][0]["status"] == "outside_window"
+    assert outside["active_recalls"] == []
+
+
+def test_recall_queue_cli_verb(capsys, demo_db: str) -> None:
+    from tests.factories import cli_json
+
+    payload = cli_json(capsys, demo_db, "season", "recall-queue",
+                       "--season-id", "1", "--as-of", "2027-01-20")
+    assert payload["loans"] == len(payload["queue"])
