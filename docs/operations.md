@@ -597,6 +597,10 @@ verification into one readiness verdict with named blockers.
 judges completeness by count: expected closure rows against
 carried rows per entity, missing and extra named, completeness
 in basis points; an incomplete archive exits 1.
+`season handover-readiness --season-id N --as-of D`
+(supervisor, optional `--path`) composes rollover blockers,
+archive completeness and seeding into one ready verdict;
+without a path the archive leg is named not judged.
 
 `incident closure-check --incident-id N --as-of D`
 (supervisor) judges whether one incident may close:

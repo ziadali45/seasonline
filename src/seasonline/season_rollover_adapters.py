@@ -18,6 +18,7 @@ from seasonline.errors import RefusalError
 from seasonline.repository import Repository
 from seasonline.season_records import PlayerSeasonLine, record_book
 from seasonline.season_rollover import (
+    ArchiveAudit,
     FinalTableLine,
     RolloverCount,
     archive_completeness,
@@ -88,6 +89,27 @@ def _season_counts(repo: Repository,
     return counts
 
 
+
+def _archive_counts(path: Path) -> tuple[dict[str, object], dict[str, int]]:
+    """A bundle with its carried row counts per entity."""
+    bundle = portability.read_bundle(path)
+    tables = portability.bundle_tables(bundle)
+    archived = {name: len(rows) if isinstance(rows, list) else 0
+                for name, rows in tables.items()}
+    return bundle, archived
+
+
+def _audit_lines(audit: ArchiveAudit) -> list[dict[str, object]]:
+    """Archive audit entity lines as output rows."""
+    return [{"entity": line.audit_entity,
+             "expected": line.audit_expected,
+             "archived": line.audit_archived,
+             "missing": line.audit_missing,
+             "extra": line.audit_extra,
+             "status": line.audit_status}
+            for line in audit.audit_lines]
+
+
 def season_archive_audit(repo: Repository, season_id: int,
                          path: Path) -> RolloverBoard:
     """Archive completeness: bundle counts against the live season.
@@ -101,10 +123,7 @@ def season_archive_audit(repo: Repository, season_id: int,
     its counts happen to match.
     """
     expected = season_bundle.season_expected_counts(repo, season_id)
-    bundle = portability.read_bundle(path)
-    tables = portability.bundle_tables(bundle)
-    archived = {name: len(rows) if isinstance(rows, list) else 0
-                for name, rows in tables.items()}
+    bundle, archived = _archive_counts(path)
     judged = sorted(name for name in set(expected) | set(archived)
                     if expected.get(name, 0) or archived.get(name, 0))
     audit = archive_completeness(
@@ -121,13 +140,7 @@ def season_archive_audit(repo: Repository, season_id: int,
             "expected_rows": audit.audit_expected_rows,
             "archived_rows": audit.audit_archived_rows,
             "problem_entities": list(audit.audit_problem_entities),
-            "entities": [{"entity": line.audit_entity,
-                          "expected": line.audit_expected,
-                          "archived": line.audit_archived,
-                          "missing": line.audit_missing,
-                          "extra": line.audit_extra,
-                          "status": line.audit_status}
-                         for line in audit.audit_lines]}
+            "entities": _audit_lines(audit)}
 
 
 def season_rollover(repo: Repository, season_id: int, *,
@@ -242,3 +255,50 @@ def season_seeding(repo: Repository, season_id: int, *, as_of: str,
                        "seed": line.seed_number,
                        "movement": line.seed_movement}
                       for line in seeds]}
+
+
+def season_handover_readiness(repo: Repository, season_id: int, *,
+                              as_of: str,
+                              path: str | None = None) -> RolloverBoard:
+    """One handover verdict: rollover, archive and seeding legs.
+
+    Rollover blockers, archive completeness (when a bundle
+    path is declared) and next-season seeding compose into a
+    single ready flag with every blocker named in leg order,
+    so closing a season is one answer instead of three boards
+    reconciled by eye.  Without a path the archive leg is
+    named as not judged, never silently passed.
+    """
+    rollover = season_rollover(repo, season_id, as_of=as_of)
+    rollover_blockers = rollover["blockers"]
+    blockers = [f"rollover:{blocker}" for blocker in
+                (rollover_blockers
+                 if isinstance(rollover_blockers, list) else [])]
+    archive: RolloverBoard | None = None
+    if path is not None:
+        archive = season_archive_audit(repo, season_id, Path(path))
+        if not archive["complete"]:
+            problems = archive["problem_entities"]
+            blockers.append(
+                "archive_incomplete:" + ",".join(
+                    problems if isinstance(problems, list) else []))
+    try:
+        seeding = season_seeding(repo, season_id, as_of=as_of)
+        seeds = seeding["seeds"]
+        seed_count = len(seeds) if isinstance(seeds, list) else 0
+    except RefusalError as refusal:
+        seed_count = 0
+        blockers.append(f"seeding:{refusal.code}")
+    return {"season_id": season_id, "season": rollover["season"],
+            "as_of": as_of, "ready": not blockers,
+            "blockers": blockers,
+            "rollover_ready": rollover["ready"],
+            "carry_rows": rollover["carry_rows"],
+            "reset_rows": rollover["reset_rows"],
+            "archive_rows": rollover["archive_rows"],
+            "archive_judged": archive is not None,
+            "archive_complete": (archive["complete"]
+                                 if archive else None),
+            "archive_completeness_basis_points": (
+                archive["completeness_basis_points"] if archive else None),
+            "seeds": seed_count}
