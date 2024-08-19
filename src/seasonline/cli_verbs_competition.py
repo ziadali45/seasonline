@@ -198,6 +198,8 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
          args=(*SEASON_AS_OF, A("reason"))),
     D("season rollover-plan", "Carry reset archive plan with blockers",
          args=SEASON_AS_OF),
+    S("season handover-readiness", "Rollover archive seeding verdict",
+         args=(*SEASON_AS_OF, A("path"))),
     D("league record-book", "All-time scorers across archived seasons",
          args=(req("league_id", "int"), req("as_of", "date"),
                A("limit", "int", default=10))),

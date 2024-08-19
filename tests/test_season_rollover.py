@@ -159,3 +159,30 @@ def test_archive_audit_cli_exit_codes(repo, setup, tmp_path,
                    "--season-id", "1", "--path", str(archive),
                    role="supervisor") == 1
     capsys.readouterr()
+
+
+def test_handover_readiness_composes_legs(repo, setup, tmp_path) -> None:
+    from seasonline import season_bundle
+    from seasonline.season_rollover_adapters import (
+        season_handover_readiness,
+    )
+    from tests.factories import AT, make_fixture, record_result
+
+    fixture = make_fixture(repo, setup)
+    record_result(repo, fixture, 2, 0)
+    season_id = int(setup["season"]["id"])
+    early = season_handover_readiness(repo, season_id, as_of="2027-05-01")
+    assert early["ready"] is False
+    assert early["archive_judged"] is False
+    assert early["archive_complete"] is None
+    assert any(blocker.startswith("rollover:season_not_ended")
+               for blocker in early["blockers"])
+    archive = tmp_path / "season.json"
+    season_bundle.write_season_bundle(repo, season_id, archive,
+                                      exported_at=AT)
+    ready = season_handover_readiness(
+        repo, season_id, as_of="2027-06-01", path=str(archive))
+    assert ready["ready"] is True
+    assert ready["blockers"] == []
+    assert ready["archive_complete"] is True
+    assert ready["seeds"] == 2
