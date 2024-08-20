@@ -91,6 +91,8 @@ and why, and whether a window is open -- inside a window the
 answer is always sign normally, however thin the cover.
 `season goalkeeper-cover --season-id N --as-of D` reads every
 team's keeper cover on one board, crisis clubs named.
+`team loan-cover` judges caps and keeper cover together:
+an emergency loan is usable only when both legs pass.
 `transfer recall-check --transfer-id N --as-of D` judges a
 loan recall clause: declared clause windows when both dates
 are given, season windows otherwise, appearances counted as

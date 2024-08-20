@@ -69,6 +69,25 @@ def _open_window(season: dict[str, object],
     return None
 
 
+def _loan_board_fields(entries: list[LoanEntry], club: str, *,
+                       max_in: int, max_out: int,
+                       max_same_division_in: int) -> dict[str, object]:
+    """Loan-cap verdict fields from judged entries."""
+    board = loan_limit_board(entries, club=club, max_in=max_in,
+                             max_out=max_out,
+                             max_same_division_in=max_same_division_in)
+    return {"loans_in": board.loan_in_count,
+            "loans_out": board.loan_out_count,
+            "same_division_in": board.loan_same_division_in,
+            "verdict": board.loan_verdict,
+            "blockers": list(board.loan_blockers),
+            "loans": [{"player": entry.loan_player,
+                       "direction": entry.loan_direction,
+                       "counterpart": entry.loan_counterpart,
+                       "same_division": entry.loan_same_division}
+                      for entry in entries]}
+
+
 def team_loan_board(repo: Repository, team_id: int, *, season_id: int,
                     as_of: str, max_in: int = 4, max_out: int = 8,
                     max_same_division_in: int = 2) -> TransferBoard:
@@ -76,19 +95,52 @@ def team_loan_board(repo: Repository, team_id: int, *, season_id: int,
     loan_team = repo.get("team", team_id)
     parse_date(as_of, field="as_of")  # reading date validated
     entries = _loan_entries(repo, team_id, season_id)
-    board = loan_limit_board(entries, club=str(loan_team["name"]),
-                             max_in=max_in, max_out=max_out,
-                             max_same_division_in=max_same_division_in)
     return {"team_id": team_id, "team": loan_team["name"],
             "season_id": int(season_id), "as_of": as_of,
-            "loans_in": board.loan_in_count, "loans_out": board.loan_out_count,
-            "same_division_in": board.loan_same_division_in,
-            "verdict": board.loan_verdict, "blockers": list(board.loan_blockers),
-            "loans": [{"player": entry.loan_player,
-                       "direction": entry.loan_direction,
-                       "counterpart": entry.loan_counterpart,
-                       "same_division": entry.loan_same_division}
-                      for entry in entries]}
+            **_loan_board_fields(entries, str(loan_team["name"]),
+                                 max_in=max_in, max_out=max_out,
+                                 max_same_division_in=max_same_division_in)}
+
+
+def team_loan_cover(repo: Repository, team_id: int, *, season_id: int,
+                    as_of: str, max_in: int = 4, max_out: int = 8,
+                    max_same_division_in: int = 2) -> TransferBoard:
+    """Loan caps and goalkeeper cover judged together for a team.
+
+    The emergency exception and the loan caps interact: a club
+    at its loan-in cap cannot use even a genuine keeper crisis,
+    and a club with keeper cover gains nothing from spare cap.
+    This board names both verdicts and the combined answer --
+    whether an emergency loan is usable right now, and which
+    leg blocks it when it is not.
+    """
+    emergency = team_emergency_loan(repo, team_id, season_id=season_id,
+                                    as_of=as_of)
+    entries = _loan_entries(repo, team_id, season_id)
+    caps = _loan_board_fields(entries, str(emergency["team"]),
+                              max_in=max_in, max_out=max_out,
+                              max_same_division_in=max_same_division_in)
+    emergency_blockers = emergency["blockers"]
+    blockers = [f"emergency:{blocker}" for blocker in
+                (emergency_blockers
+                 if isinstance(emergency_blockers, list) else [])]
+    if caps["verdict"] != "within_limits":
+        cap_blockers = caps["blockers"]
+        blockers.extend(f"caps:{blocker}" for blocker in
+                        (cap_blockers
+                         if isinstance(cap_blockers, list) else []))
+    return {"team_id": team_id, "team": emergency["team"],
+            "season_id": season_id, "as_of": as_of,
+            "emergency_eligible": emergency["eligible"],
+            "fit_goalkeepers": emergency["fit_goalkeepers"],
+            "window_open": emergency["window_open"],
+            "loan_verdict": caps["verdict"],
+            "loans_in": caps["loans_in"], "loans_out": caps["loans_out"],
+            "same_division_in": caps["same_division_in"],
+            "usable_now": not blockers,
+            "blockers": blockers,
+            "goalkeepers": emergency["goalkeepers"],
+            "loans": caps["loans"]}
 
 
 GOALKEEPER_POSITIONS = ("goalkeeper", "gk", "keeper")
