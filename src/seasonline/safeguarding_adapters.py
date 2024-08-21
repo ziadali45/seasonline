@@ -153,24 +153,45 @@ def incident_closure_check(repo: Repository, incident_id: int, *,
     """
     incident, occurred_on, reading_day = _incident_at(
         repo, incident_id, as_of)
+    declared = {"referral_made": referral_made,
+                "risk_assessed": risk_assessed,
+                "support_plan": support_plan,
+                "reporter_informed": reporter_informed,
+                "subject_informed": subject_informed,
+                "actions_complete": actions_complete,
+                "review_held": review_held}
+    return {"incident_id": incident_id, "as_of": as_of,
+            "category": category,
+            **_closure_line(incident, occurred_on, reading_day,
+                            category, declared),
+            "declared": declared}
+
+
+def _closure_line(incident: Row, occurred_on: date, reading_day: date,
+                  category: str,
+                  declared: dict[str, bool]) -> dict[str, object]:
+    """Closure verdict fields for one incident row.
+
+    Effective severity under the declared category judges the
+    checklist, so a harm floor raises the minimum open days
+    and required items before any paperwork is counted.
+    """
     triage = triage_concern(category, _judged_severity(incident),
                             reported_on=occurred_on)
     facts = ClosureFacts(
         closure_category=category,
         closure_severity=triage.concern_effective_severity,
         closure_status=_concern_status(incident),
-        closure_referral_made=referral_made,
-        closure_risk_assessed=risk_assessed,
-        closure_support_plan=support_plan,
-        closure_reporter_informed=reporter_informed,
-        closure_subject_informed=subject_informed,
-        closure_actions_complete=actions_complete,
-        closure_review_held=review_held,
+        closure_referral_made=declared["referral_made"],
+        closure_risk_assessed=declared["risk_assessed"],
+        closure_support_plan=declared["support_plan"],
+        closure_reporter_informed=declared["reporter_informed"],
+        closure_subject_informed=declared["subject_informed"],
+        closure_actions_complete=declared["actions_complete"],
+        closure_review_held=declared["review_held"],
         closure_days_open=(reading_day - occurred_on).days)
     verdict = closure_checklist(facts)
-    return {"incident_id": incident_id, "as_of": as_of,
-            "category": category,
-            "stored_severity": incident["severity"],
+    return {"stored_severity": incident["severity"],
             "effective_severity": triage.concern_effective_severity,
             "floor_applied": triage.concern_floor_applied,
             "status": _concern_status(incident),
@@ -179,14 +200,49 @@ def incident_closure_check(repo: Repository, incident_id: int, *,
             "early": verdict.closure_early,
             "ready": verdict.closure_ready,
             "missing": list(verdict.closure_missing),
-            "required": list(verdict.closure_required),
-            "declared": {"referral_made": referral_made,
-                         "risk_assessed": risk_assessed,
-                         "support_plan": support_plan,
-                         "reporter_informed": reporter_informed,
-                         "subject_informed": subject_informed,
-                         "actions_complete": actions_complete,
-                         "review_held": review_held}}
+            "required": list(verdict.closure_required)}
+
+
+def incident_closure_queue(repo: Repository, *, as_of: str,
+                           category: str = "other") -> ConcernBoard:
+    """Closure verdicts for every open incident at ``as_of``.
+
+    Stored facts alone judge the queue -- no checklist item is
+    declared done -- so the board shows what paperwork each
+    open concern still owes before it may close, oldest and
+    most serious first.  Incidents after the reading date and
+    closed incidents leave the queue; an empty queue is a true
+    answer, not a refusal.
+    """
+    reading_day = parse_date(as_of, field="as_of")
+    rows = repo.store.query(
+        "SELECT * FROM incidents WHERE status IN"
+        " ('reported', 'investigating') AND occurred_on <= ?"
+        " ORDER BY occurred_on, id", (reading_day.isoformat(),))
+    declared = dict.fromkeys(
+        ("referral_made", "risk_assessed", "support_plan",
+         "reporter_informed", "subject_informed", "actions_complete",
+         "review_held"), False)
+    lines = []
+    for row in rows:
+        occurred_on = parse_date(str(row["occurred_on"]),
+                                 field="occurred_on")
+        lines.append({
+            "incident_id": int(row["id"]),
+            "reported_by": row["reported_by"],
+            **_closure_line(row, occurred_on, reading_day,
+                            category, declared)})
+    severity_rank = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+    lines.sort(key=lambda line: (
+        severity_rank[str(line["effective_severity"])],
+        -int(str(line["days_open"])), int(str(line["incident_id"]))))
+    return {"as_of": as_of, "category": category,
+            "open_incidents": len(lines),
+            "ready": [line["incident_id"] for line in lines
+                      if line["ready"]],
+            "early": [line["incident_id"] for line in lines
+                      if line["early"]],
+            "queue": lines}
 
 
 def _incident_at(repo: Repository, incident_id: int,

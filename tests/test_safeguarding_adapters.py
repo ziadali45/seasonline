@@ -87,3 +87,20 @@ def test_referral_escalation_danger_and_closed(repo) -> None:
     with refused("referral_incident_closed", RefusalError):
         incident_referral_escalation(repo, int(closed["id"]),
                                      as_of="2026-09-20")
+
+
+def test_closure_queue_orders_serious_first(repo) -> None:
+    from seasonline.safeguarding_adapters import incident_closure_queue
+
+    minor = _incident(repo, severity="minor", status="reported")
+    serious = _incident(repo)
+    _incident(repo, status="closed")
+    board = incident_closure_queue(repo, as_of="2026-09-20")
+    assert board["open_incidents"] == 2
+    assert [line["incident_id"] for line in board["queue"]] == [
+        int(serious["id"]), int(minor["id"])]
+    assert board["ready"] == []
+    assert board["queue"][0]["missing"]
+    empty = incident_closure_queue(repo, as_of="2026-08-01")
+    assert empty["open_incidents"] == 0
+    assert empty["queue"] == []

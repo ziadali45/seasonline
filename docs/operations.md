@@ -611,6 +611,8 @@ open days, and every missing checklist item named.
 `incident referral-escalation` (supervisor) judges whether a
 live concern climbs the referral ladder -- silence, a missed
 referral deadline, a repeat reporter, conflict or danger.
+`incident closure-queue` (supervisor) judges every open
+incident on stored facts alone, most serious first.
 
 `season cup-displacement --season-id N --as-of D` names
 league fixtures squeezed by cup ties across every division
