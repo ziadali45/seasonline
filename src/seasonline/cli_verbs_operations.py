@@ -117,6 +117,8 @@ OPERATIONS_VERBS: tuple[Verb, ...] = (
                A("current_rung", default="club_welfare_officer"),
                A("conflict_of_interest", "bool"),
                A("immediate_danger", "bool"))),
+    S("incident closure-queue", "Closure verdicts for open incidents",
+         args=(*AS_OF, A("category", default="other"))),
     D("task complete", "Mark an open task done", args=TASK_ONLY),
     D("task overdue", "Open tasks past due at a date", args=AS_OF),
     D("fixture readiness", "Matchday blockers for a fixture", args=FIXTURE_AS_OF),

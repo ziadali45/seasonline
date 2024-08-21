@@ -144,6 +144,8 @@ OPERATIONS_BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
      safeguarding_adapters.incident_closure_check),
     ("incident_referral_escalation",
      safeguarding_adapters.incident_referral_escalation),
+    ("incident_closure_queue",
+     safeguarding_adapters.incident_closure_queue),
     ("incident_concern_board",
      safeguarding_adapters.incident_concern_board),
     ("team_sheet_submit", domain_sheets.submit_team_sheet),
