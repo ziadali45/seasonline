@@ -209,6 +209,24 @@ def season_goalkeeper_cover(repo: Repository, season_id: int, *,
     """
     season = repo.get("season", season_id)
     reading_day = parse_date(as_of, field="as_of")
+    lines, window = _cover_lines(repo, season, season_id, reading_day)
+    return {"season_id": season_id, "as_of": as_of,
+            "window_open": window is not None,
+            "open_window": (window.transfer_window_name
+                            if window else None),
+            "teams": len(lines),
+            "eligible_teams": [line["team"] for line in lines
+                               if line["eligible"]],
+            "crisis_teams": [line["team"] for line in lines
+                             if int(str(line["fit_goalkeepers"])) < 2],
+            "cover": lines}
+
+
+def _cover_lines(repo: Repository, season: Row, season_id: int,
+                 reading_day: date
+                 ) -> tuple[list[dict[str, object]],
+                            TransferWindow | None]:
+    """Per-team keeper cover lines for a season, thinnest first."""
     team_rows = repo.store.query(
         "SELECT t.id, t.name, d.name AS division FROM teams t"
         " JOIN divisions d ON d.id = t.division_id"
@@ -231,16 +249,57 @@ def season_goalkeeper_cover(repo: Repository, season_id: int, *,
             "goalkeepers": [{key: value for key, value in keeper.items()
                              if key != "team_id"} for keeper in own]})
     lines.sort(key=lambda line: (line["fit_goalkeepers"], line["team"]))
-    return {"season_id": season_id, "as_of": as_of,
-            "window_open": window is not None,
-            "open_window": (window.transfer_window_name
-                            if window else None),
-            "teams": len(lines),
-            "eligible_teams": [line["team"] for line in lines
-                               if line["eligible"]],
-            "crisis_teams": [line["team"] for line in lines
-                             if line["fit_goalkeepers"] < 2],
-            "cover": lines}
+    return lines, window
+
+
+def team_emergency_candidates(repo: Repository, team_id: int, *,
+                              season_id: int, as_of: str,
+                              min_surplus: int = 1) -> TransferBoard:
+    """Surplus fit goalkeepers elsewhere in the season.
+
+    A candidate club holds more fit keepers than the two a
+    squad needs, by at least ``min_surplus``; its fit keepers
+    are named so a crisis club can ask, while the lending
+    club's own cover after lending one is stated beside them.
+    The asking club itself never appears, and a club that is
+    not in crisis still gets the board -- surplus is a fact
+    about the season, not only about the asker.
+    """
+    if not 1 <= min_surplus <= 5:
+        raise InputError("emergency_min_surplus",
+                         "minimum surplus must lie in 1..5")
+    emergency = team_emergency_loan(repo, team_id, season_id=season_id,
+                                    as_of=as_of)
+    season = repo.get("season", season_id)
+    reading_day = parse_date(as_of, field="as_of")
+    lines, _window = _cover_lines(repo, season, season_id, reading_day)
+    candidates = []
+    for line in lines:
+        if line["team_id"] == team_id:
+            continue
+        surplus = int(str(line["fit_goalkeepers"])) - 2
+        if surplus < min_surplus:
+            continue
+        keepers = line["goalkeepers"]
+        fit = [keeper for keeper in
+               (keepers if isinstance(keepers, list) else [])
+               if keeper["available"]]
+        candidates.append({
+            "team_id": line["team_id"], "team": line["team"],
+            "division": line["division"],
+            "fit_goalkeepers": line["fit_goalkeepers"],
+            "surplus": surplus,
+            "cover_after_lending": int(str(line["fit_goalkeepers"])) - 1,
+            "candidates": fit})
+    candidates.sort(key=lambda row: (-int(str(row["surplus"])),
+                                     str(row["team"])))
+    return {"team_id": team_id, "team": emergency["team"],
+            "season_id": season_id, "as_of": as_of,
+            "emergency_eligible": emergency["eligible"],
+            "fit_goalkeepers": emergency["fit_goalkeepers"],
+            "min_surplus": min_surplus,
+            "candidate_clubs": len(candidates),
+            "candidates": candidates}
 
 
 def team_emergency_loan(repo: Repository, team_id: int, *,

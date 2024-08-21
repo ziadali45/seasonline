@@ -93,6 +93,8 @@ answer is always sign normally, however thin the cover.
 team's keeper cover on one board, crisis clubs named.
 `team loan-cover` judges caps and keeper cover together:
 an emergency loan is usable only when both legs pass.
+`team emergency-candidates` names surplus fit keepers at
+other clubs in the season, cover after lending stated.
 `transfer recall-check --transfer-id N --as-of D` judges a
 loan recall clause: declared clause windows when both dates
 are given, season windows otherwise, appearances counted as

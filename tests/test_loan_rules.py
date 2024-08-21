@@ -346,3 +346,30 @@ def test_team_loan_cover_combines_legs(repo, setup) -> None:
     assert capped["usable_now"] is False
     assert capped["blockers"] == ["caps:loans_in_over_cap:1/0",
                                   "caps:same_division_over_cap:1/0"]
+
+
+def test_emergency_candidates_names_surplus_clubs(repo, setup) -> None:
+    from seasonline.loan_adapters import team_emergency_candidates
+    from tests.factories import make_player, register_for
+
+    _keeper(repo, setup, "Fit Keeper")
+    beta = setup["teams"][1]
+    for name in ("Beta One", "Beta Two", "Beta Three"):
+        keeper = make_player(repo, name, position="goalkeeper")
+        register_for(repo, keeper, beta)
+    board = team_emergency_candidates(
+        repo, int(setup["teams"][0]["id"]),
+        season_id=int(setup["season"]["id"]), as_of="2026-10-15")
+    assert board["emergency_eligible"] is True
+    assert board["candidate_clubs"] == 1
+    candidate = board["candidates"][0]
+    assert candidate["team"] == "Beta"
+    assert candidate["surplus"] == 1
+    assert candidate["cover_after_lending"] == 2
+    assert [row["player"] for row in candidate["candidates"]] == [
+        "Beta One", "Beta Three", "Beta Two"]
+    strict = team_emergency_candidates(
+        repo, int(setup["teams"][0]["id"]),
+        season_id=int(setup["season"]["id"]), as_of="2026-10-15",
+        min_surplus=2)
+    assert strict["candidate_clubs"] == 0
