@@ -139,6 +139,7 @@ def team_loan_cover(repo: Repository, team_id: int, *, season_id: int,
             "same_division_in": caps["same_division_in"],
             "usable_now": not blockers,
             "blockers": blockers,
+            "squad_size": len(_approved_squad(repo, team_id, season_id)),
             "goalkeepers": emergency["goalkeepers"],
             "loans": caps["loans"]}
 
@@ -493,3 +494,61 @@ def season_recall_queue(repo: Repository, season_id: int, *,
             "queue": lines}
 
 
+def _approved_squad(repo: Repository, team_id: int,
+                    season_id: int) -> list[Row]:
+    """Approved registrations for a team-season with positions."""
+    return repo.store.query(
+        "SELECT p.id, p.full_name, p.position FROM registrations r"
+        " JOIN players p ON p.id = r.player_id"
+        " WHERE r.team_id = ? AND r.season_id = ?"
+        " AND r.status = 'approved' ORDER BY p.full_name",
+        (team_id, season_id))
+
+
+def transfer_recall_impact(repo: Repository, transfer_id: int, *,
+                           as_of: str,
+                           min_appearances: int = 0) -> TransferBoard:
+    """What a recall does to the borrowing club's squad.
+
+    The recall verdict rides beside the borrower's approved
+    squad: its size now and after the loanee leaves, the
+    loanee's position group, and -- when the loanee is a
+    goalkeeper -- the keeper cover that would remain.  A
+    recall that drops the borrower below its division roster
+    minimum is named as such, never buried in the counts.
+    """
+    verdict = transfer_recall_check(repo, transfer_id, as_of=as_of,
+                                    min_appearances=min_appearances)
+    transfer, _season = _transfer_season(repo, transfer_id)
+    borrower_id = int(transfer["to_team_id"])
+    season_id = int(transfer["season_id"])
+    squad = _approved_squad(repo, borrower_id, season_id)
+    loanee = repo.get("player", int(transfer["player_id"]))
+    position = str(loanee["position"] or "unknown")
+    group = [row for row in squad
+             if str(row["position"] or "unknown") == position]
+    division = repo.store.query_one(
+        "SELECT d.roster_min, d.name AS division FROM teams t"
+        " JOIN divisions d ON d.id = t.division_id WHERE t.id = ?",
+        (borrower_id,))
+    roster_min = int(division["roster_min"]) if division else 0
+    after = len(squad) - 1
+    impact: dict[str, object] = {
+        "squad_size": len(squad), "squad_after_recall": after,
+        "roster_minimum": roster_min,
+        "below_roster_minimum": after < roster_min,
+        "loanee_position": position,
+        "position_group": len(group),
+        "position_group_after": len(group) - 1,
+        "division": division["division"] if division else None}
+    if position.lower() in GOALKEEPER_POSITIONS:
+        reading_day = parse_date(as_of, field="as_of")
+        keepers = _goalkeeper_rows(repo, borrower_id, season_id,
+                                   reading_day)
+        fit = sum(1 for keeper in keepers if keeper["available"])
+        loanee_fit = any(
+            keeper["player_id"] == int(transfer["player_id"])
+            and keeper["available"] for keeper in keepers)
+        impact["fit_goalkeepers"] = fit
+        impact["fit_goalkeepers_after"] = fit - (1 if loanee_fit else 0)
+    return {**verdict, **impact}

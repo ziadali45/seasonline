@@ -373,3 +373,24 @@ def test_emergency_candidates_names_surplus_clubs(repo, setup) -> None:
         season_id=int(setup["season"]["id"]), as_of="2026-10-15",
         min_surplus=2)
     assert strict["candidate_clubs"] == 0
+
+
+def test_recall_impact_on_borrowing_squad(repo, setup) -> None:
+    from seasonline.loan_adapters import transfer_recall_impact
+    from tests.factories import make_player, register_for
+
+    player, transfer = _loan_transfer(repo, setup)
+    alpha = setup["teams"][0]
+    register_for(repo, player, alpha)
+    other = make_player(repo, "Squad Mate", position="midfielder")
+    register_for(repo, other, alpha)
+    board = transfer_recall_impact(repo, int(transfer["id"]),
+                                   as_of="2027-01-20")
+    assert board["status"] == "active"
+    assert board["squad_size"] == 2
+    assert board["squad_after_recall"] == 1
+    assert board["roster_minimum"] == 2
+    assert board["below_roster_minimum"] is True
+    assert board["loanee_position"] == "unknown"
+    assert board["position_group"] == 1
+    assert board["position_group_after"] == 0
