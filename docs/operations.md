@@ -95,6 +95,8 @@ team's keeper cover on one board, crisis clubs named.
 an emergency loan is usable only when both legs pass.
 `team emergency-candidates` names surplus fit keepers at
 other clubs in the season, cover after lending stated.
+`transfer recall-impact` states what a recall does to the
+borrower's squad, position group and keeper cover.
 `transfer recall-check --transfer-id N --as-of D` judges a
 loan recall clause: declared clause windows when both dates
 are given, season windows otherwise, appearances counted as
