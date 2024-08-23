@@ -71,3 +71,24 @@ def test_closeout_reconciliation_identities_and_write_offs( repo: Repository) ->
             recon["pending_write_off_cents"]) == (1, 1500)
     assert "pending_write_off_cents:1500" in outcome["blockers"]
     assert outcome["fees_settled"] is False
+
+
+def test_closeout_blockers_order_and_drift() -> None:
+    from seasonline.fees_closeout import _closeout_blockers
+
+    reconciliation = {
+        "pending_write_off_requests": 1, "pending_write_off_cents": 500,
+        "invoice_drift_cents": 0, "allocation_drift_cents": -25,
+        "credit_drift_cents": 0}
+    blockers = _closeout_blockers(
+        1200, {"draft_invoices": 2, "unallocated_payments_cents": 300},
+        reconciliation)
+    assert blockers == [
+        "unsettled_fees_cents:1200", "draft_invoices:2",
+        "unallocated_payments_cents:300", "pending_write_off_cents:500",
+        "allocation_drift_cents:-25"]
+    settled = _closeout_blockers(
+        0, {"draft_invoices": 0, "unallocated_payments_cents": 0},
+        {**reconciliation, "pending_write_off_requests": 0,
+         "allocation_drift_cents": 0})
+    assert settled == []
