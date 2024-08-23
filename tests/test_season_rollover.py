@@ -186,3 +186,33 @@ def test_handover_readiness_composes_legs(repo, setup, tmp_path) -> None:
     assert ready["blockers"] == []
     assert ready["archive_complete"] is True
     assert ready["seeds"] == 2
+
+
+def test_archive_compare_names_closer(repo, setup, tmp_path) -> None:
+    import json
+
+    from seasonline import season_bundle
+    from seasonline.season_rollover_adapters import season_archive_compare
+    from tests.factories import AT
+
+    season_id = int(setup["season"]["id"])
+    left = tmp_path / "left.json"
+    right = tmp_path / "right.json"
+    season_bundle.write_season_bundle(repo, season_id, left,
+                                      exported_at=AT)
+    bundle = json.loads(left.read_text(encoding="utf-8"))
+    bundle["tables"]["team"].pop()
+    right.write_text(json.dumps(bundle), encoding="utf-8")
+    board = season_archive_compare(repo, season_id, left=str(left),
+                                   right=str(right))
+    assert board["closer"] == "left"
+    assert board["left_complete"] is True
+    assert board["right_complete"] is False
+    assert board["completeness_delta_basis_points"] < 0
+    assert board["entity_deltas"] == [
+        {"entity": "team", "expected": 2, "left": 2, "right": 1,
+         "delta": -1}]
+    same = season_archive_compare(repo, season_id, left=str(left),
+                                  right=str(left))
+    assert same["closer"] == "identical"
+    assert same["entity_deltas"] == []

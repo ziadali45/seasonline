@@ -111,6 +111,8 @@ BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("season_rollover_plan", season_rollover_adapters.season_rollover),
     ("season_handover_readiness",
      season_rollover_adapters.season_handover_readiness),
+    ("season_archive_compare",
+     season_rollover_adapters.season_archive_compare),
     ("league_record_book", season_rollover_adapters.league_record_book),
     ("season_seeding", season_rollover_adapters.season_seeding),
     ("team_homegrown_credits", pathway_adapters.team_homegrown_credits),

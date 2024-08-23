@@ -212,6 +212,8 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
          args=SEASON_AS_OF),
     S("season handover-readiness", "Rollover archive seeding verdict",
          args=(*SEASON_AS_OF, A("path"))),
+    S("season archive-compare", "Two archives against live season",
+         args=(req("season_id", "int"), req("left"), req("right"))),
     D("league record-book", "All-time scorers across archived seasons",
          args=(req("league_id", "int"), req("as_of", "date"),
                A("limit", "int", default=10))),

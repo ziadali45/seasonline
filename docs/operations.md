@@ -607,6 +607,9 @@ in basis points; an incomplete archive exits 1.
 (supervisor, optional `--path`) composes rollover blockers,
 archive completeness and seeding into one ready verdict;
 without a path the archive leg is named not judged.
+`season archive-compare` (supervisor) judges two archives
+against the live closure and names the closer one with
+every entity count that differs between them.
 
 `incident closure-check --incident-id N --as-of D`
 (supervisor) judges whether one incident may close:
