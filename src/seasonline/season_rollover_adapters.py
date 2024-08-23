@@ -123,6 +123,12 @@ def season_archive_audit(repo: Repository, season_id: int,
     its counts happen to match.
     """
     expected = season_bundle.season_expected_counts(repo, season_id)
+    return _archive_verdict(expected, season_id, path)
+
+
+def _archive_verdict(expected: dict[str, int], season_id: int,
+                     path: Path) -> RolloverBoard:
+    """Completeness verdict for one bundle against expected counts."""
     bundle, archived = _archive_counts(path)
     judged = sorted(name for name in set(expected) | set(archived)
                     if expected.get(name, 0) or archived.get(name, 0))
@@ -141,6 +147,47 @@ def season_archive_audit(repo: Repository, season_id: int,
             "archived_rows": audit.audit_archived_rows,
             "problem_entities": list(audit.audit_problem_entities),
             "entities": _audit_lines(audit)}
+
+
+def season_archive_compare(repo: Repository, season_id: int, *,
+                           left: str, right: str) -> RolloverBoard:
+    """Two archives of one season judged against the live closure.
+
+    Each bundle earns its own completeness verdict; the board
+    then names the closer archive and every entity whose
+    carried count differs between them, so choosing which
+    handover file to trust is evidence, not file timestamps.
+    Identical digests report as the same archive twice.
+    """
+    expected = season_bundle.season_expected_counts(repo, season_id)
+    left_verdict = _archive_verdict(expected, season_id, Path(left))
+    right_verdict = _archive_verdict(expected, season_id, Path(right))
+    _left_bundle, left_counts = _archive_counts(Path(left))
+    _right_bundle, right_counts = _archive_counts(Path(right))
+    deltas = [{"entity": name,
+               "expected": expected.get(name, 0),
+               "left": left_counts.get(name, 0),
+               "right": right_counts.get(name, 0),
+               "delta": right_counts.get(name, 0)
+               - left_counts.get(name, 0)}
+              for name in sorted(set(left_counts) | set(right_counts))
+              if left_counts.get(name, 0) != right_counts.get(name, 0)]
+    left_bp = int(str(left_verdict["completeness_basis_points"]))
+    right_bp = int(str(right_verdict["completeness_basis_points"]))
+    closer = ("identical" if left_verdict["digest"]
+              == right_verdict["digest"]
+              else "left" if left_bp > right_bp
+              else "right" if right_bp > left_bp else "tied")
+    return {"season_id": season_id, "left": left, "right": right,
+            "closer": closer,
+            "completeness_delta_basis_points": right_bp - left_bp,
+            "left_complete": left_verdict["complete"],
+            "right_complete": right_verdict["complete"],
+            "left_completeness_basis_points": left_bp,
+            "right_completeness_basis_points": right_bp,
+            "left_problem_entities": left_verdict["problem_entities"],
+            "right_problem_entities": right_verdict["problem_entities"],
+            "entity_deltas": deltas}
 
 
 def season_rollover(repo: Repository, season_id: int, *,
