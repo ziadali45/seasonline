@@ -625,7 +625,9 @@ incident on stored facts alone, most serious first.
 league fixtures squeezed by cup ties across every division
 and proposes the earliest clean rebooking date for each,
 proposals reserving their dates so the cascade cannot
-double-book a club; no clean date reports `no_slot`.
+double-book a club; no clean date reports `no_slot`. The
+board rolls displacement up per league division with the
+worst rebooking delay each division absorbs.
 
 ## Analytics and league health
 

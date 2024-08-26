@@ -18,7 +18,11 @@ from seasonline.cup_adapters import (
     season_cup_pots,
 )
 from seasonline.cup_planning import CupFixtureSlot, congestion_profile
-from seasonline.cup_rebooking import LeagueFixture, rebooking_plan
+from seasonline.cup_rebooking import (
+    LeagueFixture,
+    RebookLine,
+    rebooking_plan,
+)
 from seasonline.cup_rest import (
     displacement_lines,
     rest_summaries,
@@ -84,6 +88,7 @@ def season_cup_displacement(repo: Repository, season_id: int, *,
 
     slots: list[CupFixtureSlot] = []
     league_fixtures: list[LeagueFixture] = []
+    fixture_divisions: dict[int, str] = {}
     seen_slots: set[tuple[int, str, str]] = set()
     for row in rows:
         competition = (cup_competition
@@ -99,6 +104,8 @@ def season_cup_displacement(repo: Repository, season_id: int, *,
                     slot_on=parse_date(str(row["scheduled_on"]),
                                        field="scheduled_on")))
         if competition == "league":
+            fixture_divisions[int(row["fixture_id"])] = str(
+                row["competition"])
             league_fixtures.append(LeagueFixture(
                 fixture_id=int(row["fixture_id"]),
                 home_team_id=home_key, away_team_id=away_key,
@@ -112,8 +119,22 @@ def season_cup_displacement(repo: Repository, season_id: int, *,
                           cup_competition=cup_competition,
                           min_gap_days=min_gap_days,
                           horizon_days=horizon_days)
-    lines = [{
+    lines = _displacement_lines(plan, club_names, fixture_divisions)
+    return {"season_id": season_id, "as_of": as_of,
+            "cup_competition": cup_competition,
+            "min_gap_days": min_gap_days, "horizon_days": horizon_days,
+            **_displacement_summary(lines),
+            "fixtures": lines}
+
+
+def _displacement_lines(plan: tuple[RebookLine, ...],
+                        club_names: dict[int, str],
+                        fixture_divisions: dict[int, str]
+                        ) -> list[dict[str, object]]:
+    """Rebooking plan lines with club and division names beside them."""
+    return [{
         "fixture_id": line.rebook_fixture_id,
+        "division": fixture_divisions[line.rebook_fixture_id],
         "home_club": club_names[line.rebook_home_team_id],
         "away_club": club_names[line.rebook_away_team_id],
         "original_on": line.rebook_original_on.isoformat(),
@@ -124,17 +145,44 @@ def season_cup_displacement(repo: Repository, season_id: int, *,
         "cup_on": (line.rebook_cup_on.isoformat()
                    if line.rebook_cup_on else None),
     } for line in plan]
-    return {"season_id": season_id, "as_of": as_of,
-            "cup_competition": cup_competition,
-            "min_gap_days": min_gap_days, "horizon_days": horizon_days,
-            "league_fixtures": len(lines),
-            "displaced": sum(1 for line in lines
-                             if line["status"] != "stands"),
-            "rebooked": sum(1 for line in lines
-                            if line["status"] == "rebooked"),
-            "no_slot": sum(1 for line in lines
-                           if line["status"] == "no_slot"),
-            "fixtures": lines}
+
+
+def _displacement_summary(lines: list[dict[str, object]]
+                          ) -> dict[str, object]:
+    """Season and per-division displacement roll-up.
+
+    A multi-division season reads displacement division by
+    division -- which league absorbs the cup squeeze, its
+    worst rebooking delay, and where no clean date exists --
+    beside the season totals the board already reported.
+    """
+    divisions: dict[str, dict[str, object]] = {}
+    for line in lines:
+        summary = divisions.setdefault(str(line["division"]), {
+            "division": line["division"], "league_fixtures": 0,
+            "displaced": 0, "rebooked": 0, "no_slot": 0,
+            "worst_delay_days": 0})
+        summary["league_fixtures"] = int(
+            str(summary["league_fixtures"])) + 1
+        if line["status"] != "stands":
+            summary["displaced"] = int(str(summary["displaced"])) + 1
+        if line["status"] in ("rebooked", "no_slot"):
+            key = str(line["status"])
+            summary[key] = int(str(summary[key])) + 1
+        summary["worst_delay_days"] = max(
+            int(str(summary["worst_delay_days"])),
+            int(str(line["delay_days"])))
+    return {
+        "league_fixtures": len(lines),
+        "displaced": sum(1 for line in lines
+                         if line["status"] != "stands"),
+        "rebooked": sum(1 for line in lines
+                        if line["status"] == "rebooked"),
+        "no_slot": sum(1 for line in lines
+                       if line["status"] == "no_slot"),
+        "worst_delay_days": max(
+            (int(str(line["delay_days"])) for line in lines), default=0),
+        "divisions": [divisions[name] for name in sorted(divisions)]}
 
 
 def _season_club_slots(repo: Repository, season_id: int, *,
