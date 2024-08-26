@@ -102,3 +102,24 @@ def test_cup_displacement_cli_verb(capsys, demo_db: str) -> None:
                        "--season-id", "1", "--as-of", "2026-09-01")
     assert payload["league_fixtures"] >= 1
     assert payload["displaced"] == payload["rebooked"] + payload["no_slot"]
+
+
+def test_displacement_summary_by_division() -> None:
+    from seasonline.competition_adapters import _displacement_summary
+
+    lines = [
+        {"division": "Premier", "status": "rebooked", "delay_days": 6},
+        {"division": "Premier", "status": "stands", "delay_days": 0},
+        {"division": "Championship", "status": "no_slot",
+         "delay_days": 0},
+        {"division": "Championship", "status": "rebooked",
+         "delay_days": 13},
+    ]
+    summary = _displacement_summary(lines)
+    assert summary["league_fixtures"] == 4
+    assert summary["displaced"] == 3
+    assert summary["worst_delay_days"] == 13
+    by_division = {row["division"]: row for row in summary["divisions"]}
+    assert by_division["Premier"]["displaced"] == 1
+    assert by_division["Championship"]["no_slot"] == 1
+    assert by_division["Championship"]["worst_delay_days"] == 13
