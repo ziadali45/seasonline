@@ -620,6 +620,8 @@ live concern climbs the referral ladder -- silence, a missed
 referral deadline, a repeat reporter, conflict or danger.
 `incident closure-queue` (supervisor) judges every open
 incident on stored facts alone, most serious first.
+`incident escalation-queue` (supervisor) does the same for
+the referral ladder, climbing concerns first.
 
 `season cup-displacement --season-id N --as-of D` names
 league fixtures squeezed by cup ties across every division
