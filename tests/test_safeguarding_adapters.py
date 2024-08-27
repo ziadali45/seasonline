@@ -104,3 +104,18 @@ def test_closure_queue_orders_serious_first(repo) -> None:
     empty = incident_closure_queue(repo, as_of="2026-08-01")
     assert empty["open_incidents"] == 0
     assert empty["queue"] == []
+
+
+def test_escalation_queue_climbing_first(repo) -> None:
+    from seasonline.safeguarding_adapters import incident_escalation_queue
+
+    minor = _incident(repo, severity="minor", status="reported")
+    serious = _incident(repo)
+    board = incident_escalation_queue(repo, as_of="2026-09-20")
+    assert board["open_incidents"] == 2
+    assert board["queue"][0]["incident_id"] == int(serious["id"])
+    assert board["queue"][0]["moved"] is True
+    assert int(serious["id"]) in board["climbing"]
+    assert board["queue"][1]["incident_id"] == int(minor["id"])
+    # Same reporter: each incident sees the other as earlier.
+    assert board["queue"][0]["repeat_concern"] is True
