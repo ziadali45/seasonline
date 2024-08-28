@@ -75,7 +75,7 @@ def season_cup_displacement(repo: Repository, season_id: int, *,
     fixture order so the cascade cannot double-book a club.
     A season with no league fixtures from ``as_of`` refuses.
     """
-    rows = _season_fixture_rows(repo, season_id, as_of=as_of)
+    displacement_rows = _season_fixture_rows(repo, season_id, as_of=as_of)
     club_ids: dict[str, int] = {}
     club_names: dict[int, str] = {}
 
@@ -86,11 +86,11 @@ def season_cup_displacement(repo: Repository, season_id: int, *,
         club_names[club_ids[club]] = club
         return club_ids[club]
 
-    slots: list[CupFixtureSlot] = []
-    league_fixtures: list[LeagueFixture] = []
+    displacement_slots: list[CupFixtureSlot] = []
+    displacement_fixtures: list[LeagueFixture] = []
     fixture_divisions: dict[int, str] = {}
     seen_slots: set[tuple[int, str, str]] = set()
-    for row in rows:
+    for row in displacement_rows:
         competition = (cup_competition
                        if str(row["competition"]) == cup_competition
                        else "league")
@@ -99,32 +99,32 @@ def season_cup_displacement(repo: Repository, season_id: int, *,
             slot_key = (team_key, competition, str(row["scheduled_on"]))
             if slot_key not in seen_slots:
                 seen_slots.add(slot_key)
-                slots.append(CupFixtureSlot(
+                displacement_slots.append(CupFixtureSlot(
                     slot_team_id=team_key, slot_competition=competition,
                     slot_on=parse_date(str(row["scheduled_on"]),
                                        field="scheduled_on")))
         if competition == "league":
             fixture_divisions[int(row["fixture_id"])] = str(
                 row["competition"])
-            league_fixtures.append(LeagueFixture(
+            displacement_fixtures.append(LeagueFixture(
                 fixture_id=int(row["fixture_id"]),
                 home_team_id=home_key, away_team_id=away_key,
                 fixture_on=parse_date(str(row["scheduled_on"]),
                                       field="scheduled_on")))
-    if not league_fixtures:
+    if not displacement_fixtures:
         raise RefusalError(
             "displacement_no_league_fixtures",
             f"season {season_id} has no league fixtures from {as_of}")
-    plan = rebooking_plan(league_fixtures, slots,
+    displacement_plan = rebooking_plan(displacement_fixtures, displacement_slots,
                           cup_competition=cup_competition,
                           min_gap_days=min_gap_days,
                           horizon_days=horizon_days)
-    lines = _displacement_lines(plan, club_names, fixture_divisions)
+    displacement_lines = _displacement_lines(displacement_plan, club_names, fixture_divisions)
     return {"season_id": season_id, "as_of": as_of,
             "cup_competition": cup_competition,
             "min_gap_days": min_gap_days, "horizon_days": horizon_days,
-            **_displacement_summary(lines),
-            "fixtures": lines}
+            **_displacement_summary(displacement_lines),
+            "fixtures": displacement_lines}
 
 
 def _displacement_lines(plan: tuple[RebookLine, ...],
