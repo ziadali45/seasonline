@@ -128,25 +128,25 @@ def season_archive_audit(repo: Repository, season_id: int,
 
 def _archive_verdict(expected: dict[str, int], season_id: int,
                      path: Path) -> RolloverBoard:
-    """Completeness verdict for one bundle against expected counts."""
-    bundle, archived = _archive_counts(path)
-    judged = sorted(name for name in set(expected) | set(archived)
-                    if expected.get(name, 0) or archived.get(name, 0))
-    audit = archive_completeness(
-        [RolloverCount(name, expected.get(name, 0)) for name in judged],
-        [RolloverCount(name, archived.get(name, 0)) for name in judged])
-    scope = bundle.get("scope")
-    claimed = scope.get("season_id") if isinstance(scope, dict) else None
+    """Completeness verdict for one archive_bundle against expected counts."""
+    archive_bundle, archived_counts = _archive_counts(path)
+    judged_entities = sorted(name for name in set(expected) | set(archived_counts)
+                    if expected.get(name, 0) or archived_counts.get(name, 0))
+    archive_audit = archive_completeness(
+        [RolloverCount(name, expected.get(name, 0)) for name in judged_entities],
+        [RolloverCount(name, archived_counts.get(name, 0)) for name in judged_entities])
+    archive_scope = archive_bundle.get("scope")
+    claimed_season = archive_scope.get("season_id") if isinstance(archive_scope, dict) else None
     return {"season_id": season_id, "path": str(path),
-            "digest": portability.bundle_digest(bundle),
-            "claimed_season_id": claimed,
-            "scope_matches": claimed == season_id,
-            "complete": audit.audit_complete and claimed == season_id,
-            "completeness_basis_points": audit.audit_completeness_bp,
-            "expected_rows": audit.audit_expected_rows,
-            "archived_rows": audit.audit_archived_rows,
-            "problem_entities": list(audit.audit_problem_entities),
-            "entities": _audit_lines(audit)}
+            "digest": portability.bundle_digest(archive_bundle),
+            "claimed_season_id": claimed_season,
+            "scope_matches": claimed_season == season_id,
+            "complete": archive_audit.audit_complete and claimed_season == season_id,
+            "completeness_basis_points": archive_audit.audit_completeness_bp,
+            "expected_rows": archive_audit.audit_expected_rows,
+            "archived_rows": archive_audit.audit_archived_rows,
+            "problem_entities": list(archive_audit.audit_problem_entities),
+            "entities": _audit_lines(archive_audit)}
 
 
 def season_archive_compare(repo: Repository, season_id: int, *,
@@ -154,40 +154,40 @@ def season_archive_compare(repo: Repository, season_id: int, *,
     """Two archives of one season judged against the live closure.
 
     Each bundle earns its own completeness verdict; the board
-    then names the closer archive and every entity whose
+    then names the closer_archive archive and every entity whose
     carried count differs between them, so choosing which
     handover file to trust is evidence, not file timestamps.
     Identical digests report as the same archive twice.
     """
-    expected = season_bundle.season_expected_counts(repo, season_id)
-    left_verdict = _archive_verdict(expected, season_id, Path(left))
-    right_verdict = _archive_verdict(expected, season_id, Path(right))
-    _left_bundle, left_counts = _archive_counts(Path(left))
-    _right_bundle, right_counts = _archive_counts(Path(right))
-    deltas = [{"entity": name,
-               "expected": expected.get(name, 0),
-               "left": left_counts.get(name, 0),
-               "right": right_counts.get(name, 0),
-               "delta": right_counts.get(name, 0)
-               - left_counts.get(name, 0)}
-              for name in sorted(set(left_counts) | set(right_counts))
-              if left_counts.get(name, 0) != right_counts.get(name, 0)]
-    left_bp = int(str(left_verdict["completeness_basis_points"]))
-    right_bp = int(str(right_verdict["completeness_basis_points"]))
-    closer = ("identical" if left_verdict["digest"]
-              == right_verdict["digest"]
-              else "left" if left_bp > right_bp
-              else "right" if right_bp > left_bp else "tied")
+    compare_expected = season_bundle.season_expected_counts(repo, season_id)
+    left_archive = _archive_verdict(compare_expected, season_id, Path(left))
+    right_archive = _archive_verdict(compare_expected, season_id, Path(right))
+    _left_bundle, left_carried = _archive_counts(Path(left))
+    _right_bundle, right_carried = _archive_counts(Path(right))
+    entity_deltas = [{"entity": name,
+               "expected": compare_expected.get(name, 0),
+               "left": left_carried.get(name, 0),
+               "right": right_carried.get(name, 0),
+               "delta": right_carried.get(name, 0)
+               - left_carried.get(name, 0)}
+              for name in sorted(set(left_carried) | set(right_carried))
+              if left_carried.get(name, 0) != right_carried.get(name, 0)]
+    left_completeness = int(str(left_archive["completeness_basis_points"]))
+    right_completeness = int(str(right_archive["completeness_basis_points"]))
+    closer_archive = ("identical" if left_archive["digest"]
+              == right_archive["digest"]
+              else "left" if left_completeness > right_completeness
+              else "right" if right_completeness > left_completeness else "tied")
     return {"season_id": season_id, "left": left, "right": right,
-            "closer": closer,
-            "completeness_delta_basis_points": right_bp - left_bp,
-            "left_complete": left_verdict["complete"],
-            "right_complete": right_verdict["complete"],
-            "left_completeness_basis_points": left_bp,
-            "right_completeness_basis_points": right_bp,
-            "left_problem_entities": left_verdict["problem_entities"],
-            "right_problem_entities": right_verdict["problem_entities"],
-            "entity_deltas": deltas}
+            "closer": closer_archive,
+            "completeness_delta_basis_points": right_completeness - left_completeness,
+            "left_complete": left_archive["complete"],
+            "right_complete": right_archive["complete"],
+            "left_completeness_basis_points": left_completeness,
+            "right_completeness_basis_points": right_completeness,
+            "left_problem_entities": left_archive["problem_entities"],
+            "right_problem_entities": right_archive["problem_entities"],
+            "entity_deltas": entity_deltas}
 
 
 def season_rollover(repo: Repository, season_id: int, *,
@@ -307,45 +307,45 @@ def season_seeding(repo: Repository, season_id: int, *, as_of: str,
 def season_handover_readiness(repo: Repository, season_id: int, *,
                               as_of: str,
                               path: str | None = None) -> RolloverBoard:
-    """One handover verdict: rollover, archive and seeding legs.
+    """One handover verdict: handover_rollover, handover_archive and handover_seeding legs.
 
-    Rollover blockers, archive completeness (when a bundle
-    path is declared) and next-season seeding compose into a
+    Rollover handover_blockers, handover_archive completeness (when a bundle
+    path is declared) and next-season handover_seeding compose into a
     single ready flag with every blocker named in leg order,
     so closing a season is one answer instead of three boards
-    reconciled by eye.  Without a path the archive leg is
+    reconciled by eye.  Without a path the handover_archive leg is
     named as not judged, never silently passed.
     """
-    rollover = season_rollover(repo, season_id, as_of=as_of)
-    rollover_blockers = rollover["blockers"]
-    blockers = [f"rollover:{blocker}" for blocker in
-                (rollover_blockers
-                 if isinstance(rollover_blockers, list) else [])]
-    archive: RolloverBoard | None = None
+    handover_rollover = season_rollover(repo, season_id, as_of=as_of)
+    handover_rollover_blockers = handover_rollover["blockers"]
+    handover_blockers = [f"rollover:{blocker}" for blocker in
+                (handover_rollover_blockers
+                 if isinstance(handover_rollover_blockers, list) else [])]
+    handover_archive: RolloverBoard | None = None
     if path is not None:
-        archive = season_archive_audit(repo, season_id, Path(path))
-        if not archive["complete"]:
-            problems = archive["problem_entities"]
-            blockers.append(
+        handover_archive = season_archive_audit(repo, season_id, Path(path))
+        if not handover_archive["complete"]:
+            handover_problems = handover_archive["problem_entities"]
+            handover_blockers.append(
                 "archive_incomplete:" + ",".join(
-                    problems if isinstance(problems, list) else []))
+                    handover_problems if isinstance(handover_problems, list) else []))
     try:
-        seeding = season_seeding(repo, season_id, as_of=as_of)
-        seeds = seeding["seeds"]
-        seed_count = len(seeds) if isinstance(seeds, list) else 0
+        handover_seeding = season_seeding(repo, season_id, as_of=as_of)
+        handover_seed_rows = handover_seeding["seeds"]
+        handover_seeds = len(handover_seed_rows) if isinstance(handover_seed_rows, list) else 0
     except RefusalError as refusal:
-        seed_count = 0
-        blockers.append(f"seeding:{refusal.code}")
-    return {"season_id": season_id, "season": rollover["season"],
-            "as_of": as_of, "ready": not blockers,
-            "blockers": blockers,
-            "rollover_ready": rollover["ready"],
-            "carry_rows": rollover["carry_rows"],
-            "reset_rows": rollover["reset_rows"],
-            "archive_rows": rollover["archive_rows"],
-            "archive_judged": archive is not None,
-            "archive_complete": (archive["complete"]
-                                 if archive else None),
+        handover_seeds = 0
+        handover_blockers.append(f"seeding:{refusal.code}")
+    return {"season_id": season_id, "season": handover_rollover["season"],
+            "as_of": as_of, "ready": not handover_blockers,
+            "blockers": handover_blockers,
+            "rollover_ready": handover_rollover["ready"],
+            "carry_rows": handover_rollover["carry_rows"],
+            "reset_rows": handover_rollover["reset_rows"],
+            "archive_rows": handover_rollover["archive_rows"],
+            "archive_judged": handover_archive is not None,
+            "archive_complete": (handover_archive["complete"]
+                                 if handover_archive else None),
             "archive_completeness_basis_points": (
-                archive["completeness_basis_points"] if archive else None),
-            "seeds": seed_count}
+                handover_archive["completeness_basis_points"] if handover_archive else None),
+            "seeds": handover_seeds}

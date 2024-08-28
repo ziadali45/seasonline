@@ -140,20 +140,20 @@ def incident_closure_check(repo: Repository, incident_id: int, *,
                            subject_informed: bool = False,
                            actions_complete: bool = False,
                            review_held: bool = False) -> ConcernBoard:
-    """Closure checklist verdict for one stored incident.
+    """Closure checklist verdict for one stored closure_incident.
 
-    Severity is the effective severity under the declared
+    Severity is the effective severity under the closure_declared
     category -- a harm category floor raises it before the
     checklist judges minimum open days and required items, so
     a calmly reported serious concern cannot close on the
-    paperwork a minor one needs.  Checklist facts the incident
-    row does not store are operator-declared flags, named in
+    paperwork a minor one needs.  Checklist facts the closure_incident
+    row does not store are operator-closure_declared flags, named in
     the output beside the verdict they produced.  Nothing
     closes here; the verdict is read before anyone resolves.
     """
-    incident, occurred_on, reading_day = _incident_at(
+    closure_incident, closure_occurred, closure_day = _incident_at(
         repo, incident_id, as_of)
-    declared = {"referral_made": referral_made,
+    closure_declared = {"referral_made": referral_made,
                 "risk_assessed": risk_assessed,
                 "support_plan": support_plan,
                 "reporter_informed": reporter_informed,
@@ -162,25 +162,25 @@ def incident_closure_check(repo: Repository, incident_id: int, *,
                 "review_held": review_held}
     return {"incident_id": incident_id, "as_of": as_of,
             "category": category,
-            **_closure_line(incident, occurred_on, reading_day,
-                            category, declared),
-            "declared": declared}
+            **_closure_line(closure_incident, closure_occurred, closure_day,
+                            category, closure_declared),
+            "declared": closure_declared}
 
 
 def _closure_line(incident: Row, occurred_on: date, reading_day: date,
                   category: str,
                   declared: dict[str, bool]) -> dict[str, object]:
-    """Closure verdict fields for one incident row.
+    """Closure closure_verdict fields for one incident row.
 
     Effective severity under the declared category judges the
     checklist, so a harm floor raises the minimum open days
     and required items before any paperwork is counted.
     """
-    triage = triage_concern(category, _judged_severity(incident),
+    closure_triage = triage_concern(category, _judged_severity(incident),
                             reported_on=occurred_on)
-    facts = ClosureFacts(
+    closure_facts = ClosureFacts(
         closure_category=category,
-        closure_severity=triage.concern_effective_severity,
+        closure_severity=closure_triage.concern_effective_severity,
         closure_status=_concern_status(incident),
         closure_referral_made=declared["referral_made"],
         closure_risk_assessed=declared["risk_assessed"],
@@ -190,17 +190,17 @@ def _closure_line(incident: Row, occurred_on: date, reading_day: date,
         closure_actions_complete=declared["actions_complete"],
         closure_review_held=declared["review_held"],
         closure_days_open=(reading_day - occurred_on).days)
-    verdict = closure_checklist(facts)
+    closure_verdict = closure_checklist(closure_facts)
     return {"stored_severity": incident["severity"],
-            "effective_severity": triage.concern_effective_severity,
-            "floor_applied": triage.concern_floor_applied,
+            "effective_severity": closure_triage.concern_effective_severity,
+            "floor_applied": closure_triage.concern_floor_applied,
             "status": _concern_status(incident),
-            "days_open": facts.closure_days_open,
-            "minimum_days": verdict.closure_minimum_days,
-            "early": verdict.closure_early,
-            "ready": verdict.closure_ready,
-            "missing": list(verdict.closure_missing),
-            "required": list(verdict.closure_required)}
+            "days_open": closure_facts.closure_days_open,
+            "minimum_days": closure_verdict.closure_minimum_days,
+            "early": closure_verdict.closure_early,
+            "ready": closure_verdict.closure_ready,
+            "missing": list(closure_verdict.closure_missing),
+            "required": list(closure_verdict.closure_required)}
 
 
 
@@ -217,38 +217,38 @@ def incident_closure_queue(repo: Repository, *, as_of: str,
     """Closure verdicts for every open incident at ``as_of``.
 
     Stored facts alone judge the queue -- no checklist item is
-    declared done -- so the board shows what paperwork each
+    closure_declared done -- so the board shows what paperwork each
     open concern still owes before it may close, oldest and
     most serious first.  Incidents after the reading date and
     closed incidents leave the queue; an empty queue is a true
     answer, not a refusal.
     """
-    reading_day = parse_date(as_of, field="as_of")
-    rows = _open_incidents(repo, reading_day)
-    declared = dict.fromkeys(
+    closure_day = parse_date(as_of, field="as_of")
+    closure_rows = _open_incidents(repo, closure_day)
+    closure_declared = dict.fromkeys(
         ("referral_made", "risk_assessed", "support_plan",
          "reporter_informed", "subject_informed", "actions_complete",
          "review_held"), False)
-    lines = []
-    for row in rows:
-        occurred_on = parse_date(str(row["occurred_on"]),
+    closure_lines = []
+    for closure_row in closure_rows:
+        closure_occurred = parse_date(str(closure_row["occurred_on"]),
                                  field="occurred_on")
-        lines.append({
-            "incident_id": int(row["id"]),
-            "reported_by": row["reported_by"],
-            **_closure_line(row, occurred_on, reading_day,
-                            category, declared)})
-    severity_rank = {"critical": 0, "high": 1, "medium": 2, "low": 3}
-    lines.sort(key=lambda line: (
-        severity_rank[str(line["effective_severity"])],
+        closure_lines.append({
+            "incident_id": int(closure_row["id"]),
+            "reported_by": closure_row["reported_by"],
+            **_closure_line(closure_row, closure_occurred, closure_day,
+                            category, closure_declared)})
+    closure_rank = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+    closure_lines.sort(key=lambda line: (
+        closure_rank[str(line["effective_severity"])],
         -int(str(line["days_open"])), int(str(line["incident_id"]))))
     return {"as_of": as_of, "category": category,
-            "open_incidents": len(lines),
-            "ready": [line["incident_id"] for line in lines
+            "open_incidents": len(closure_lines),
+            "ready": [line["incident_id"] for line in closure_lines
                       if line["ready"]],
-            "early": [line["incident_id"] for line in lines
+            "early": [line["incident_id"] for line in closure_lines
                       if line["early"]],
-            "queue": lines}
+            "queue": closure_lines}
 
 
 def _incident_at(repo: Repository, incident_id: int,
@@ -277,26 +277,26 @@ def incident_referral_escalation(
         current_rung: str = "club_welfare_officer",
         conflict_of_interest: bool = False,
         immediate_danger: bool = False) -> ConcernBoard:
-    """Referral-ladder escalation verdict for one stored incident.
+    """Referral-ladder escalation verdict for one stored referral_incident.
 
     Days waiting run from occurrence to the reading date; a
-    missed deadline is an open incident past its triage
-    referral date; a repeat concern is an earlier incident
+    missed deadline is an open referral_incident past its triage
+    referral date; a repeat concern is an referral_earlier referral_incident
     from the same reporter.  Conflict and immediate danger are
     operator-declared, named in the output beside the verdict.
     Closed incidents refuse -- escalation is for live concerns.
     """
-    incident, occurred_on, reading_day = _incident_at(
+    referral_incident, referral_occurred, referral_day = _incident_at(
         repo, incident_id, as_of)
-    if _concern_status(incident) == "closed":
+    if _concern_status(referral_incident) == "closed":
         raise RefusalError(
             "referral_incident_closed",
             f"incident {incident_id} is closed; nothing to escalate")
-    earlier = _earlier_from_reporter(repo, incident, reading_day)
+    referral_earlier = _earlier_from_reporter(repo, referral_incident, referral_day)
     return {"incident_id": incident_id, "as_of": as_of,
             "category": category,
-            **_escalation_line(incident, occurred_on, reading_day,
-                               category, current_rung, earlier,
+            **_escalation_line(referral_incident, referral_occurred, referral_day,
+                               category, current_rung, referral_earlier,
                                conflict_of_interest=conflict_of_interest,
                                immediate_danger=immediate_danger),
             "declared": {"conflict_of_interest": conflict_of_interest,
@@ -320,31 +320,31 @@ def _escalation_line(incident: Row, occurred_on: date,
                      immediate_danger: bool = False
                      ) -> dict[str, object]:
     """Referral escalation fields for one incident row."""
-    triage = triage_concern(category, _judged_severity(incident),
+    escalation_triage = triage_concern(category, _judged_severity(incident),
                             reported_on=occurred_on)
-    missed_deadline = (
+    escalation_missed = (
         _concern_status(incident) in ("reported", "investigating")
-        and reading_day > triage.concern_referral_by)
-    verdict = referral_escalation(
-        current_rung, triage.concern_effective_severity,
+        and reading_day > escalation_triage.concern_referral_by)
+    escalation_verdict = referral_escalation(
+        current_rung, escalation_triage.concern_effective_severity,
         as_of=reading_day,
         days_waiting=(reading_day - occurred_on).days,
-        missed_deadline=missed_deadline,
+        missed_deadline=escalation_missed,
         repeat_concern=earlier > 0,
         conflict_of_interest=conflict_of_interest,
         immediate_danger=immediate_danger)
-    return {"effective_severity": triage.concern_effective_severity,
-            "referral_by": triage.concern_referral_by.isoformat(),
+    return {"effective_severity": escalation_triage.concern_effective_severity,
+            "referral_by": escalation_triage.concern_referral_by.isoformat(),
             "days_waiting": (reading_day - occurred_on).days,
-            "missed_deadline": missed_deadline,
+            "missed_deadline": escalation_missed,
             "earlier_from_reporter": earlier,
             "repeat_concern": earlier > 0,
-            "from_rung": verdict.escalation_from,
-            "to_rung": verdict.escalation_to,
-            "moved": verdict.escalation_moved,
-            "reasons": list(verdict.escalation_reasons),
-            "response_by": verdict.escalation_response_by.isoformat(),
-            "at_top": verdict.escalation_at_top}
+            "from_rung": escalation_verdict.escalation_from,
+            "to_rung": escalation_verdict.escalation_to,
+            "moved": escalation_verdict.escalation_moved,
+            "reasons": list(escalation_verdict.escalation_reasons),
+            "response_by": escalation_verdict.escalation_response_by.isoformat(),
+            "at_top": escalation_verdict.escalation_at_top}
 
 
 def incident_escalation_queue(repo: Repository, *, as_of: str,
@@ -354,42 +354,42 @@ def incident_escalation_queue(repo: Repository, *, as_of: str,
     """Escalation verdicts for every open incident at ``as_of``.
 
     Stored facts alone judge the queue -- no conflict or
-    danger is declared -- and repeat-reporter counts batch in
+    danger is declared -- and repeat-escalation_reporter counts batch in
     one grouped query.  Incidents that climb sort first, most
     serious and longest waiting at the top, so the queue reads
     in the order a safeguarding lead acts on it.
     """
-    reading_day = parse_date(as_of, field="as_of")
-    rows = _open_incidents(repo, reading_day)
-    reporter_rows = repo.store.query(
+    escalation_day = parse_date(as_of, field="as_of")
+    escalation_rows = _open_incidents(repo, escalation_day)
+    escalation_reporters = repo.store.query(
         "SELECT reported_by, COUNT(*) AS incidents FROM incidents"
         " WHERE reported_by != '' AND occurred_on <= ?"
-        " GROUP BY reported_by", (reading_day.isoformat(),))
-    reporter_counts = {str(row["reported_by"]): int(row["incidents"])
-                       for row in reporter_rows}
-    lines = []
-    for row in rows:
-        occurred_on = parse_date(str(row["occurred_on"]),
+        " GROUP BY reported_by", (escalation_day.isoformat(),))
+    escalation_counts = {str(escalation_row["reported_by"]): int(escalation_row["incidents"])
+                       for escalation_row in escalation_reporters}
+    escalation_lines = []
+    for escalation_row in escalation_rows:
+        escalation_occurred = parse_date(str(escalation_row["occurred_on"]),
                                  field="occurred_on")
-        reporter = str(row["reported_by"] or "")
-        earlier = max(reporter_counts.get(reporter, 1) - 1, 0) \
-            if reporter else 0
-        lines.append({
-            "incident_id": int(row["id"]), "reported_by": reporter,
-            **_escalation_line(row, occurred_on, reading_day,
-                               category, current_rung, earlier)})
-    severity_rank = {"critical": 0, "high": 1, "medium": 2, "low": 3}
-    lines.sort(key=lambda line: (
+        escalation_reporter = str(escalation_row["reported_by"] or "")
+        escalation_earlier = max(escalation_counts.get(escalation_reporter, 1) - 1, 0) \
+            if escalation_reporter else 0
+        escalation_lines.append({
+            "incident_id": int(escalation_row["id"]), "reported_by": escalation_reporter,
+            **_escalation_line(escalation_row, escalation_occurred, escalation_day,
+                               category, current_rung, escalation_earlier)})
+    escalation_rank = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+    escalation_lines.sort(key=lambda line: (
         not line["moved"],
-        severity_rank[str(line["effective_severity"])],
+        escalation_rank[str(line["effective_severity"])],
         -int(str(line["days_waiting"])),
         int(str(line["incident_id"]))))
     return {"as_of": as_of, "category": category,
             "current_rung": current_rung,
-            "open_incidents": len(lines),
-            "climbing": [line["incident_id"] for line in lines
+            "open_incidents": len(escalation_lines),
+            "climbing": [line["incident_id"] for line in escalation_lines
                          if line["moved"]],
-            "at_top": [line["incident_id"] for line in lines
+            "at_top": [line["incident_id"] for line in escalation_lines
                        if line["at_top"]],
-            "queue": lines}
+            "queue": escalation_lines}
 

@@ -80,11 +80,11 @@ def rebooking_plan(fixtures: Sequence[LeagueFixture],
                    league_competition: str = "league",
                    min_gap_days: int = 3,
                    horizon_days: int = 42) -> tuple[RebookLine, ...]:
-    """Propose a clean date for every cup-displaced league fixture.
+    """Propose a clean date for every cup-displaced league league_fixture.
 
     ``slots`` is the combined calendar both clubs already play;
-    the displaced fixture's own slot does not block its new
-    date, but every other fixture inside the buffer does, and
+    the displaced league_fixture's own slot does not block its new
+    date, but every other league_fixture inside the buffer does, and
     so does an earlier proposal in the same cascade.  Fixtures
     no cup tie squeezes report ``stands`` with no proposal.
     """
@@ -97,48 +97,48 @@ def rebooking_plan(fixtures: Sequence[LeagueFixture],
                 or cup_competition == league_competition,
                 "rebook_competition_names",
                 "cup and league competitions must be named and differ")
-    ordered = _checked_fixtures(fixtures)
-    busy: dict[int, set[tuple[date, str]]] = {}
-    cup_dates: dict[int, list[date]] = {}
+    ordered_fixtures = _checked_fixtures(fixtures)
+    busy_dates: dict[int, set[tuple[date, str]]] = {}
+    cup_dates_by_team: dict[int, list[date]] = {}
     for slot in slots:
-        busy.setdefault(slot.slot_team_id, set()).add(
+        busy_dates.setdefault(slot.slot_team_id, set()).add(
             (slot.slot_on, slot.slot_competition))
         if slot.slot_competition == cup_competition:
-            cup_dates.setdefault(slot.slot_team_id, []).append(slot.slot_on)
-    reserved: dict[int, set[date]] = {}
-    lines: list[RebookLine] = []
-    for fixture in ordered:
-        cup_on = _nearest_cup_on(fixture, cup_dates, min_gap_days)
-        if cup_on is None:
-            lines.append(RebookLine(
-                fixture.fixture_id, fixture.home_team_id,
-                fixture.away_team_id, fixture.fixture_on,
+            cup_dates_by_team.setdefault(slot.slot_team_id, []).append(slot.slot_on)
+    reserved_dates: dict[int, set[date]] = {}
+    rebook_lines: list[RebookLine] = []
+    for league_fixture in ordered_fixtures:
+        nearest_cup = _nearest_cup_on(league_fixture, cup_dates_by_team, min_gap_days)
+        if nearest_cup is None:
+            rebook_lines.append(RebookLine(
+                league_fixture.fixture_id, league_fixture.home_team_id,
+                league_fixture.away_team_id, league_fixture.fixture_on,
                 "stands", None, 0, None))
             continue
-        proposed: date | None = None
+        proposed_date: date | None = None
         for offset in range(1, horizon_days + 1):
-            candidate = fixture.fixture_on + timedelta(days=offset)
+            candidate = league_fixture.fixture_on + timedelta(days=offset)
             blocked = False
-            for team_id in (fixture.home_team_id, fixture.away_team_id):
+            for team_id in (league_fixture.home_team_id, league_fixture.away_team_id):
                 taken = {day for day, competition
-                         in busy.get(team_id, set())
-                         if (day, competition) != (fixture.fixture_on,
+                         in busy_dates.get(team_id, set())
+                         if (day, competition) != (league_fixture.fixture_on,
                                                    league_competition)}
-                taken |= reserved.get(team_id, set())
+                taken |= reserved_dates.get(team_id, set())
                 if any(abs((day - candidate).days) <= min_gap_days
                        for day in taken):
                     blocked = True
                     break
             if not blocked:
-                proposed = candidate
+                proposed_date = candidate
                 break
-        if proposed is not None:
-            for team_id in (fixture.home_team_id, fixture.away_team_id):
-                reserved.setdefault(team_id, set()).add(proposed)
-        lines.append(RebookLine(
-            fixture.fixture_id, fixture.home_team_id,
-            fixture.away_team_id, fixture.fixture_on,
-            "rebooked" if proposed else "no_slot", proposed,
-            (proposed - fixture.fixture_on).days if proposed else 0,
-            cup_on))
-    return tuple(lines)
+        if proposed_date is not None:
+            for team_id in (league_fixture.home_team_id, league_fixture.away_team_id):
+                reserved_dates.setdefault(team_id, set()).add(proposed_date)
+        rebook_lines.append(RebookLine(
+            league_fixture.fixture_id, league_fixture.home_team_id,
+            league_fixture.away_team_id, league_fixture.fixture_on,
+            "rebooked" if proposed_date else "no_slot", proposed_date,
+            (proposed_date - league_fixture.fixture_on).days if proposed_date else 0,
+            nearest_cup))
+    return tuple(rebook_lines)
