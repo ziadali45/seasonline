@@ -92,8 +92,7 @@ def eligibility_findings(
         block("roster_full", f"roster full at {division['roster_max']}")
     banned = repo.store.query_one(
         "SELECT id FROM suspensions WHERE player_id = ? AND "
-        + active_suspension_clause(),
-        (player_id, on.isoformat(), on.isoformat()),
+        + active_suspension_clause(), (player_id, on.isoformat(), on.isoformat()),
     )
     if banned is not None:
         block("player_suspended", "player is suspended on that date")
@@ -139,14 +138,11 @@ def register_player(
                              shirt_number=shirt_number)
         if taken is not None:
             raise RefusalError("shirt_taken", f"shirt {shirt_number} already taken on this team")
-    row = repo.create(
-        "registration",
-        {"player_id": player_id, "team_id": team_id,
+    row = repo.create( "registration", {"player_id": player_id, "team_id": team_id,
             "season_id": int(season["id"]), "registered_on": registered_on,
             "eligible_from": registered_on,
             "shirt_number": shirt_number,
-            "consent_recorded": consent_recorded,},
-        actor=actor, at=at, status="pending",
+            "consent_recorded": consent_recorded,}, actor=actor, at=at, status="pending",
     )
     refresh_team_counts(repo, team_id, at=at)
     return row
@@ -195,8 +191,7 @@ def squad(repo: Repository, team_id: int, *, season_id: int) -> list[Row]:
     squad_rows = repo.store.query("SELECT r.id AS registration_id, r.shirt_number, r.status,"
         " p.id AS player_id, p.full_name, p.date_of_birth, p.position" + REGISTRATION_PLAYER_JOIN +
         " WHERE r.team_id = ? AND r.season_id = ? AND r.status = 'approved'"
-        " ORDER BY r.shirt_number IS NULL, r.shirt_number, p.full_name",
-        (team_id, season_id),
+        " ORDER BY r.shirt_number IS NULL, r.shirt_number, p.full_name", (team_id, season_id),
     )
     for squad_row in squad_rows:
         born = parse_date(str(squad_row["date_of_birth"]))
@@ -208,12 +203,9 @@ def roster_status(repo: Repository, team_id: int, *, season_id: int) -> dict[str
     team, division, _season = repo.team_context(team_id)
     roster_counts = repo.store.query_one(
         "SELECT SUM(status = 'approved') AS approved, SUM(status = 'pending') AS pending"
-        " FROM registrations WHERE team_id = ? AND season_id = ?",
-        (team_id, season_id),
-    ) or {}
+        " FROM registrations WHERE team_id = ? AND season_id = ?", (team_id, season_id), ) or {}
     approved = int(roster_counts.get("approved") or 0)
-    return {"team_id": team_id,
-        "team": team["name"],
+    return {"team_id": team_id, "team": team["name"],
         "approved": approved,
         "pending": int(roster_counts.get("pending") or 0),
         "roster_min": int(division["roster_min"]),
@@ -224,7 +216,6 @@ def roster_status(repo: Repository, team_id: int, *, season_id: int) -> dict[str
 
 def refresh_team_counts(repo: Repository, team_id: int, *, at: str) -> None:
     count = repo.store.scalar_int(
-        "SELECT COUNT(*) FROM registrations WHERE team_id = ? AND status = 'approved'",
-        (team_id,),
+        "SELECT COUNT(*) FROM registrations WHERE team_id = ? AND status = 'approved'", (team_id,),
     )
     repo.set_derived("team", team_id, {"registered_players": count}, at=at)

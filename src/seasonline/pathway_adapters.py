@@ -31,15 +31,12 @@ def _club_key(team: dict[str, object]) -> str:
     return str(team["club_name"] or team["name"])
 
 
-def _approved_squad(repo: Repository, team_id: int,
-                    season_id: int) -> list[Row]:
+def _approved_squad(repo: Repository, team_id: int, season_id: int) -> list[Row]:
     """Approved squad rows (player id and name) in name order."""
-    return repo.store.query(
-        "SELECT r.player_id, p.full_name FROM registrations r"
+    return repo.store.query( "SELECT r.player_id, p.full_name FROM registrations r"
         + REGISTRATION_PLAYER_NAME_JOIN
         + " WHERE r.team_id = ? AND r.season_id = ?"
-        " AND r.status = 'approved' ORDER BY p.full_name, r.player_id",
-        (team_id, season_id))
+        " AND r.status = 'approved' ORDER BY p.full_name, r.player_id", (team_id, season_id))
 
 
 def _checked_squad(repo: Repository, team_id: int, season_id: int,
@@ -54,31 +51,25 @@ def _checked_squad(repo: Repository, team_id: int, season_id: int,
     return squad
 
 
-def team_homegrown_credits(repo: Repository, team_id: int, *,
-                           season_id: int, as_of: str,
-                           required_years: int = 3,
-                           quota_minimum: int = 8) -> PathwayBoard:
+def team_homegrown_credits(repo: Repository, team_id: int, *, season_id: int, as_of: str,
+                           required_years: int = 3, quota_minimum: int = 8) -> PathwayBoard:
     """Homegrown credit board for a team's approved squad."""
     credit_team = repo.get("team", team_id)
-    squad_rows = _checked_squad(repo, team_id, season_id, as_of,
-                                "homegrown_no_squad")
+    squad_rows = _checked_squad(repo, team_id, season_id, as_of, "homegrown_no_squad")
     history_rows = repo.store.query(
         "SELECT r.player_id, r.season_id, t.club_name, t.name AS team_name"
         " FROM registrations r JOIN teams t ON t.id = r.team_id"
         " WHERE r.status = 'approved' AND r.player_id IN ("
         " SELECT player_id FROM registrations WHERE team_id = ?"
-        " AND season_id = ? AND status = 'approved')",
-        (team_id, season_id))
+        " AND season_id = ? AND status = 'approved')", (team_id, season_id))
     club_name = _club_key(credit_team)
     club_years: dict[int, set[int]] = {}
     association_years: dict[int, set[int]] = {}
     for history in history_rows:
         player_id = int(history["player_id"])
-        association_years.setdefault(player_id, set()).add(
-            int(history["season_id"]))
+        association_years.setdefault(player_id, set()).add( int(history["season_id"]))
         if str(history["club_name"] or history["team_name"]) == club_name:
-            club_years.setdefault(player_id, set()).add(
-                int(history["season_id"]))
+            club_years.setdefault(player_id, set()).add( int(history["season_id"]))
     board = homegrown_credit_board([CreditEntry(
         credit_player_id=int(row["player_id"]),
         credit_name=str(row["full_name"]),
@@ -105,16 +96,13 @@ def team_homegrown_credits(repo: Repository, team_id: int, *,
                         for line in board.credit_lines]}
 
 
-def team_reserve_callup(repo: Repository, team_id: int, *,
-                        season_id: int, as_of: str,
+def team_reserve_callup(repo: Repository, team_id: int, *, season_id: int, as_of: str,
                         senior_cap: int = 5) -> PathwayBoard:
     """Reserve call-up board for a team's approved squad."""
     reserve_team = repo.get("team", team_id)
-    squad_rows = _checked_squad(repo, team_id, season_id, as_of,
-                                "callup_no_squad")
+    squad_rows = _checked_squad(repo, team_id, season_id, as_of, "callup_no_squad")
     club_name = _club_key(reserve_team)
-    appearance_rows = repo.store.query(
-        "SELECT e.player_id, e.team_id, d.max_age,"
+    appearance_rows = repo.store.query( "SELECT e.player_id, e.team_id, d.max_age,"
         " COUNT(DISTINCT e.fixture_id) AS appearances"
         " FROM match_events e JOIN fixtures f ON f.id = e.fixture_id"
         + FIXTURE_DIVISION_JOIN
@@ -139,20 +127,16 @@ def team_reserve_callup(repo: Repository, team_id: int, *,
                 appearance["appearances"])
         elif appearance["max_age"] is None or int(
                 appearance["max_age"]) > 18:
-            senior_apps[player_id] = senior_apps.get(player_id, 0) + int(
-                appearance["appearances"])
+            senior_apps[player_id] = senior_apps.get(player_id, 0) + int( appearance["appearances"])
     board = reserve_callup_board([CallUpEntry(
         callup_player_id=int(row["player_id"]),
         callup_name=str(row["full_name"]),
-        callup_reserve_appearances=reserve_apps.get(
-            int(row["player_id"]), 0),
-        callup_senior_appearances=senior_apps.get(
-            int(row["player_id"]), 0),
+        callup_reserve_appearances=reserve_apps.get( int(row["player_id"]), 0),
+        callup_senior_appearances=senior_apps.get( int(row["player_id"]), 0),
         callup_senior_registered=int(row["player_id"]) in senior_registered)
         for row in squad_rows], senior_cap=senior_cap)
     return {"team_id": team_id, "team": reserve_team["name"],
-            "season_id": season_id, "as_of": as_of,
-            "senior_cap": senior_cap,
+            "season_id": season_id, "as_of": as_of, "senior_cap": senior_cap,
             "within_cap": board.callup_within_cap,
             "at_cap": board.callup_at_cap,
             "over_cap": board.callup_over_cap,
