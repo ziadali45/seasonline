@@ -44,8 +44,7 @@ def record_payment(
         payment_invoice = repo.get("invoice", invoice_id)
         team_id = team_id if team_id is not None else payment_invoice["team_id"]
         player_id = player_id if player_id is not None else payment_invoice["player_id"]
-    payment = repo.create(
-        "payment",
+    payment = repo.create( "payment",
         {"invoice_id": invoice_id, "team_id": team_id, "player_id": player_id,
             "received_on": received_on, "amount_cents": amount_cents,
             "method": method, "reference": reference or None,},
@@ -65,8 +64,7 @@ def allocate_payment(
     invoice_id: int | None = None,) -> list[Row]:
     payment = repo.get("payment", payment_id)
     refuse_status(payment, ("reversed", "refunded"), "payment_closed", "payment")
-    allocated = repo.store.scalar_int(
-        "SELECT COALESCE(SUM(amount_cents),0) FROM allocations"
+    allocated = repo.store.scalar_int( "SELECT COALESCE(SUM(amount_cents),0) FROM allocations"
         " WHERE payment_id = ? AND status = 'active'", (payment_id,))
     remaining = int(payment["amount_cents"]) - allocated
     if remaining <= 0:
@@ -98,11 +96,9 @@ def allocate_payment(
                  "amount_cents": amount, "allocated_on": as_of},
                 actor=actor, at=at, status="active"))
             remaining -= amount
-            sync_invoice_status(repo, int(invoice["id"]),
-                                 actor=actor, at=at, as_of=as_of)
+            sync_invoice_status(repo, int(invoice["id"]), actor=actor, at=at, as_of=as_of)
     total_allocated = int(payment["amount_cents"]) - remaining
-    repo.set_derived("payment", payment_id,
-                     {"allocated_cents": total_allocated,
+    repo.set_derived("payment", payment_id, {"allocated_cents": total_allocated,
                       "unallocated_cents": remaining}, at=at)
     target_status = "allocated" if remaining == 0 else "part-allocated"
     if created_allocations and payment["status"] != target_status:
@@ -121,10 +117,8 @@ def reverse_payment(
     ):
         repo.domain_transition(
             "allocation", int(allocation["id"]), "reversed", actor, at, reason=reason)
-        sync_invoice_status(repo, int(allocation["invoice_id"]),
-                             actor=actor, at=at, as_of=as_of)
-    repo.set_derived("payment", payment_id,
-                     {"allocated_cents": 0,
+        sync_invoice_status(repo, int(allocation["invoice_id"]), actor=actor, at=at, as_of=as_of)
+    repo.set_derived("payment", payment_id, {"allocated_cents": 0,
                       "unallocated_cents": int(payment["amount_cents"])}, at=at)
     return repo.domain_transition("payment", payment_id, "reversed", actor, at, reason=reason)
 
@@ -171,8 +165,7 @@ def void_invoice(repo: Repository, invoice_id: int, *, actor: str, at: str, reas
 
 
 @atomic("apply_late_fees", as_of=True)
-def apply_late_fees(
-    repo: Repository, *, as_of: str, actor: str, at: str) -> list[Row]:
+def apply_late_fees( repo: Repository, *, as_of: str, actor: str, at: str) -> list[Row]:
     """Add a late-fee line to overdue invoices under schedules that define one.
 
     Idempotent per invoice per as_of month: a second run in the same month
@@ -193,8 +186,7 @@ def apply_late_fees(
         int(row["invoice_id"])
         for row in repo.store.query("SELECT DISTINCT invoice_id FROM invoice_lines"
             " WHERE description = ? AND status = 'active'",
-            (marker,),
-        )}
+            (marker,), )}
     for invoice in [row for row in overdue
                     if int(row["id"]) not in already]:
         fee = percent_cents(int(invoice["balance_cents"]),
@@ -203,8 +195,7 @@ def apply_late_fees(
             continue  # a zero-cent fee line would only add noise
         line = add_invoice_line(repo, int(invoice["id"]), description=marker,
                                 quantity=1, unit_cents=fee, actor=actor, at=at)
-        sync_invoice_status(repo, int(invoice["id"]),
-                             actor=actor, at=at,
+        sync_invoice_status(repo, int(invoice["id"]), actor=actor, at=at,
                              as_of=late_fee_on.isoformat())
         created_late_fees.append(line)
     return created_late_fees
@@ -240,16 +231,11 @@ def team_statement(
         "              THEN 1 ELSE 0 END), 0) AS overdue_invoices"
         " FROM invoices WHERE team_id = ? AND season_id = ?"
         " AND status != 'void'",
-        (statement_on, statement_on, team_id, season_id),
-    ) or {}
-    unallocated = repo.store.scalar_int(
-        UNALLOCATED_PAYMENTS + " AND team_id = ?",
-        (team_id,),
-    )
-    return {"team_id": team_id,
-        "team": team["name"],
-        "season_id": season_id,
-        "as_of": statement_on,
+        (statement_on, statement_on, team_id, season_id), ) or {}
+    unallocated = repo.store.scalar_int( UNALLOCATED_PAYMENTS + " AND team_id = ?",
+        (team_id,), )
+    return {"team_id": team_id, "team": team["name"],
+        "season_id": season_id, "as_of": statement_on,
         "invoices": statement_totals.get("invoices", 0),
         "billed_cents": statement_totals.get("billed_cents", 0),
         "paid_cents": statement_totals.get("paid_cents", 0),

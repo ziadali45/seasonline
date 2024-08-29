@@ -39,8 +39,7 @@ from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
 
-def _season_fixture_rows(repo: Repository, season_id: int, *,
-                         as_of: str) -> list[Row]:
+def _season_fixture_rows(repo: Repository, season_id: int, *, as_of: str) -> list[Row]:
     """Season fixtures from ``as_of`` with division and club names.
 
     Cancelled and abandoned fixtures leave the calendar;
@@ -49,8 +48,7 @@ def _season_fixture_rows(repo: Repository, season_id: int, *,
     """
     repo.get("season", season_id)
     from_day = parse_date(as_of, field="as_of").isoformat()
-    return repo.store.query(
-        "SELECT f.id AS fixture_id, f.scheduled_on,"
+    return repo.store.query( "SELECT f.id AS fixture_id, f.scheduled_on,"
         " d.name AS competition,"
         " h.id AS home_id, h.name AS home_name, h.club_name AS home_club,"
         " a.id AS away_id, a.name AS away_name, a.club_name AS away_club"
@@ -62,8 +60,7 @@ def _season_fixture_rows(repo: Repository, season_id: int, *,
 
 
 def season_cup_displacement(repo: Repository, season_id: int, *,
-                            as_of: str, cup_competition: str = "Cup",
-                            min_gap_days: int = 3,
+                            as_of: str, cup_competition: str = "Cup", min_gap_days: int = 3,
                             horizon_days: int = 42) -> dict[str, object]:
     """League fixtures displaced by cup ties, with rebooking dates.
 
@@ -101,27 +98,23 @@ def season_cup_displacement(repo: Repository, season_id: int, *,
                 seen_slots.add(slot_key)
                 displacement_slots.append(CupFixtureSlot(
                     slot_team_id=team_key, slot_competition=competition,
-                    slot_on=parse_date(str(row["scheduled_on"]),
-                                       field="scheduled_on")))
+                    slot_on=parse_date(str(row["scheduled_on"]), field="scheduled_on")))
         if competition == "league":
             fixture_divisions[int(row["fixture_id"])] = str(
                 row["competition"])
             displacement_fixtures.append(LeagueFixture(
                 fixture_id=int(row["fixture_id"]),
                 home_team_id=home_key, away_team_id=away_key,
-                fixture_on=parse_date(str(row["scheduled_on"]),
-                                      field="scheduled_on")))
+                fixture_on=parse_date(str(row["scheduled_on"]), field="scheduled_on")))
     if not displacement_fixtures:
-        raise RefusalError(
-            "displacement_no_league_fixtures",
+        raise RefusalError( "displacement_no_league_fixtures",
             f"season {season_id} has no league fixtures from {as_of}")
     displacement_plan = rebooking_plan(displacement_fixtures, displacement_slots,
                           cup_competition=cup_competition,
                           min_gap_days=min_gap_days,
                           horizon_days=horizon_days)
     displacement_lines = _displacement_lines(displacement_plan, club_names, fixture_divisions)
-    return {"season_id": season_id, "as_of": as_of,
-            "cup_competition": cup_competition,
+    return {"season_id": season_id, "as_of": as_of, "cup_competition": cup_competition,
             "min_gap_days": min_gap_days, "horizon_days": horizon_days,
             **_displacement_summary(displacement_lines),
             "fixtures": displacement_lines}
@@ -172,8 +165,7 @@ def _displacement_summary(lines: list[dict[str, object]]
         summary["worst_delay_days"] = max(
             int(str(summary["worst_delay_days"])),
             int(str(line["delay_days"])))
-    return {
-        "league_fixtures": len(lines),
+    return { "league_fixtures": len(lines),
         "displaced": sum(1 for line in lines
                          if line["status"] != "stands"),
         "rebooked": sum(1 for line in lines
@@ -214,8 +206,7 @@ def _season_club_slots(repo: Repository, season_id: int, *,
             slots.append(CupFixtureSlot(
                 slot_team_id=club_ids[club],
                 slot_competition=str(row["competition"]),
-                slot_on=parse_date(str(row["scheduled_on"]),
-                                   field="scheduled_on")))
+                slot_on=parse_date(str(row["scheduled_on"]), field="scheduled_on")))
     return slots, club_names
 
 
@@ -275,8 +266,7 @@ def season_congestion(repo: Repository, season_id: int, *, as_of: str,
     } for row in rest_violations(slots, min_rest_days=min_rest_days)]
     return {"season_id": season_id, "as_of": as_of,
             "window_days": window_days, "max_fixtures": max_fixtures,
-            "min_rest_days": min_rest_days,
-            "cup_competition": cup_competition,
+            "min_rest_days": min_rest_days, "cup_competition": cup_competition,
             "league_competition": league_name,
             "clubs_overloaded": sum(1 for club in clubs
                                     if club["verdict"] == "overloaded"),
@@ -290,8 +280,7 @@ def season_congestion(repo: Repository, season_id: int, *, as_of: str,
 # Movement boards live in movement_adapters; re-exported here so
 # competition callers keep the one import home they already use.
 
-__all__ = [
-    "division_movement",
+__all__ = [ "division_movement",
     "season_composition",
     "season_congestion",
     "season_cup_calendar",

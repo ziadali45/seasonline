@@ -86,15 +86,12 @@ def _expected(repo: Repository, season_id: int
 
 def _summary(season_id: int, included: dict[str, set[int]]) -> dict[str, Any]:
     counts = {name: len(ids) for name, ids in sorted(included.items())}
-    return {"season_id": season_id, "counts": counts,
-            "rows": sum(counts.values()),
+    return {"season_id": season_id, "counts": counts, "rows": sum(counts.values()),
             "excluded_entities": [name for name, count in counts.items()
-                                  if count == 0],
-            "reference_entities": sorted(REFERENCE_ENTITIES)}
+                                  if count == 0], "reference_entities": sorted(REFERENCE_ENTITIES)}
 
 
-def season_expected_counts(repo: Repository,
-                           season_id: int) -> dict[str, int]:
+def season_expected_counts(repo: Repository, season_id: int) -> dict[str, int]:
     """Live closure row counts per entity for one season.
 
     The counts an archive of this season must carry, entity by
@@ -109,22 +106,18 @@ def season_expected_counts(repo: Repository,
 def season_scope(repo: Repository, season_id: int) -> dict[str, Any]:
     """Counts and exclusions for one season's archive scope."""
     counts = season_expected_counts(repo, season_id)
-    return {"season_id": season_id, "counts": counts,
-            "rows": sum(counts.values()),
+    return {"season_id": season_id, "counts": counts, "rows": sum(counts.values()),
             "excluded_entities": [name for name, count in counts.items()
-                                  if count == 0],
-            "reference_entities": sorted(REFERENCE_ENTITIES)}
+                                  if count == 0], "reference_entities": sorted(REFERENCE_ENTITIES)}
 
 
-def season_bundle(repo: Repository, season_id: int, *,
-                  exported_at: str) -> dict[str, Any]:
+def season_bundle(repo: Repository, season_id: int, *, exported_at: str) -> dict[str, Any]:
     """The season's rows as an ordinary bundle plus its scope block."""
     live_tables, included = _expected(repo, season_id)
     scoped = {name: [row for row in entity_rows
                      if int(row["id"]) in included[name]]
               for name, entity_rows in sorted(live_tables.items())}
-    return {"format": portability.BUNDLE_FORMAT,
-            "exported_at": exported_at,
+    return {"format": portability.BUNDLE_FORMAT, "exported_at": exported_at,
             "schema_version": repo.store.schema_version(),
             "scope": {"kind": "season", **_summary(season_id, included)},
             "tables": scoped}
@@ -138,8 +131,7 @@ def write_season_bundle(repo: Repository, season_id: int, path: Path, *,
     return {**written, "season_id": season_id, "scope": bundle["scope"]}
 
 
-def verify_season_bundle(repo: Repository, season_id: int,
-                         path: Path) -> dict[str, Any]:
+def verify_season_bundle(repo: Repository, season_id: int, path: Path) -> dict[str, Any]:
     """Judge a season verified_bundle against the live season it claims to archive.
 
     Three independent legs: the scope block names this season, every
@@ -172,8 +164,7 @@ def verify_season_bundle(repo: Repository, season_id: int,
     return {"season_id": season_id, "path": str(path),
             "digest": portability.bundle_digest(verified_bundle),
             "scope_ok": scope_ok, "claimed_season_id": claimed,
-            "validation_ok": verdict["ok"],
-            "problem_count": verdict["problem_count"],
+            "validation_ok": verdict["ok"], "problem_count": verdict["problem_count"],
             "missing": missing, "extra": extra,
             "expected_rows": sum(len(ids) for ids in expected.values()),
             "ok": scope_ok and verdict["ok"] and not missing and not extra}
@@ -214,14 +205,12 @@ def archive_summary(path: Path) -> dict[str, Any]:
                 count for count in actual_counts.values() if count > 0),
             "count_mismatches": count_mismatches,
             "excluded_entities": [name for name, count in actual_counts.items()
-                                  if count == 0],
-            "consistent": (isinstance(scope_block, dict)
+                                  if count == 0], "consistent": (isinstance(scope_block, dict)
                            and scope_block.get("kind") == "season"
                            and season_present and not count_mismatches)}
 
 
-def archive_readiness(repo: Repository, season_id: int,
-                      path: Path) -> dict[str, Any]:
+def archive_readiness(repo: Repository, season_id: int, path: Path) -> dict[str, Any]:
     """One readiness verdict for a season archive against the live season.
 
     Composes the file-only summary (scope claim versus carried
