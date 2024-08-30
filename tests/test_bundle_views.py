@@ -19,13 +19,11 @@ def bundle(repo: Repository, demo: dict) -> dict:
 
 
 def _plan(repo: Repository, bundle: dict) -> dict:
-    return bundle_views.plan_bundle_data(
-        bundle, current_schema=repo.store.schema_version())
+    return bundle_views.plan_bundle_data( bundle, current_schema=repo.store.schema_version())
 
 
 def _validate(repo: Repository, bundle: dict) -> dict:
-    return bundle_views.validate_bundle_data(
-        bundle, current_schema=repo.store.schema_version())
+    return bundle_views.validate_bundle_data( bundle, current_schema=repo.store.schema_version())
 
 
 def _codes(report: dict) -> list[str]:
@@ -158,8 +156,7 @@ def test_dry_run_rolls_back_everything(repo: Repository, tmp_path,bundle: dict) 
 
 
 def test_dry_run_partial_names_retry_rows(repo: Repository, bundle: dict) -> None:
-    bundle["tables"]["team"].append({
-        "id": 99, "division_id": 4242, "name": "Ghost Town",
+    bundle["tables"]["team"].append({ "id": 99, "division_id": 4242, "name": "Ghost Town",
         "short_name": "GHO", "status": "active"})
     outcome = bundle_views.dry_run_bundle(repo, bundle, actor="sec", at=AT)
     assert outcome["partial"] is True and outcome["rolled_back"] is True
@@ -215,9 +212,7 @@ def test_retry_bundle_refuses_unknown_entries(bundle: dict) -> None:
         bundle_views.retry_bundle(bundle, [{"entity": "team", "index": "0"}])
 
 
-def test_import_readiness_ready_into_empty_store(repo: Repository,
-                                                 bundle: dict,
-                                                 tmp_path) -> None:
+def test_import_readiness_ready_into_empty_store(repo: Repository, bundle: dict, tmp_path) -> None:
     from seasonline.store import Store
 
     target = tmp_path / "ready.json"
@@ -232,8 +227,7 @@ def test_import_readiness_ready_into_empty_store(repo: Repository,
     assert len(import_ready["digest"]) == 64
 
 
-def test_import_readiness_blocked_by_live_collisions(repo: Repository,
-                                                     bundle: dict,
+def test_import_readiness_blocked_by_live_collisions(repo: Repository, bundle: dict,
                                                      tmp_path) -> None:
     target = tmp_path / "colliding.json"
     portability.write_bundle_data(bundle, target)

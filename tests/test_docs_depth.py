@@ -43,8 +43,7 @@ def _assert_documented(verbs: tuple[str, ...], *sources: str) -> None:
 
 
 def test_documented_verbs_exist_and_are_documented() -> None:
-    readme, operations, commands = (_read("README.md"),
-                                    _read("docs/operations.md"),
+    readme, operations, commands = (_read("README.md"), _read("docs/operations.md"),
                                     _read("docs/commands.md"))
     _assert_documented(STANDINGS_ELIGIBILITY_VERBS + DISCIPLINE_VERBS,
                        readme, operations)
@@ -112,13 +111,11 @@ def test_discipline_views_on_seeded_demo(demo_db: str, capsys: pytest.CaptureFix
                         "--offence", "dissent", "--reported-on", "2026-09-06",
                         "--player-id", "1", "--team-id", "1")
     preview = _payload(capsys, demo_db, "case", "sanction-preview",
-                       "--case-id", str(reported["id"]),
-                       "--plea-stage", "at_charge")
+                       "--case-id", str(reported["id"]), "--plea-stage", "at_charge")
     assert preview["offence"] == "dissent"
     assert preview["prior_count"] == 0
     assert preview["tariff_available"] is True
-    window = _payload(capsys, demo_db, "case", "appeal-window",
-                      "--case-id", str(reported["id"]),
+    window = _payload(capsys, demo_db, "case", "appeal-window", "--case-id", str(reported["id"]),
                       "--decided-on", "2026-09-11", "--as-of", "2026-09-14")
     assert window["appeal_deadline"] == "2026-09-18"
     assert window["open"] is True and window["days_remaining"] == 4
@@ -147,8 +144,7 @@ MATCHDAY_VERBS = (
 )
 
 def test_portability_verbs_documented() -> None:
-    readme, operations, architecture = (_read("README.md"),
-                                        _read("docs/operations.md"),
+    readme, operations, architecture = (_read("README.md"), _read("docs/operations.md"),
                                         _read("docs/architecture.md"))
     _assert_documented(PORTABILITY_VERBS, operations)
     for module in ("bundle_views.py", "backup_views.py", "audit_views.py",

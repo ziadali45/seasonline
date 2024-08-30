@@ -34,7 +34,7 @@ def test_team_sheet_generic_verbs_exist_once() -> None:
         "team-sheet add", "team-sheet list", "team-sheet lock",
         "team-sheet show", "team-sheet submit", "team-sheet transition",
         "team-sheet update", "team-sheet withdraw"]
-    assert len(names) == len(set(names)) == 413  # sheets verb census
+    assert len(names) == len(set(names)) == 428  # sheets verb census
 
 
 def test_migration_six_creates_team_sheets_on_old_database(tmp_path: Path) -> None:
@@ -57,12 +57,10 @@ def test_team_sheet_unique_per_fixture_and_team(
         repo: Repository, setup: dict, fixture: dict, alpha: dict) -> None:
     payload = {"fixture_id": int(fixture["id"]), "team_id": int(alpha["id"]),
                "submitted_on": "2026-09-04", "starters": "11,12"}
-    created = repo.create("team-sheet", payload, actor=ACTOR, at=AT,
-                          status="submitted")
+    created = repo.create("team-sheet", payload, actor=ACTOR, at=AT, status="submitted")
     assert created["status"] == "submitted"
     with refused("unique_violation"):
-        repo.create("team-sheet", payload, actor=ACTOR, at=AT,
-                    status="submitted")
+        repo.create("team-sheet", payload, actor=ACTOR, at=AT, status="submitted")
     with refused("domain_managed_transition"):
         repo.transition("team-sheet", int(created["id"]), "locked", actor=ACTOR, at=AT)
 
@@ -87,15 +85,13 @@ def test_submit_sheet_stores_canonical_ids(
     with refused("sheet_team_not_playing"):
         submit_sheet(repo, fixture, outsider, players)
     with refused("sheet_submitted_late"):
-        submit_sheet(repo, fixture, alpha, players,
-                     submitted_on="2026-09-06")
+        submit_sheet(repo, fixture, alpha, players, submitted_on="2026-09-06")
     with refused("sheet_shape_invalid", message="starters_short:1<2"):
         submit_sheet(repo, fixture, alpha, players[:1])
     with refused("sheet_shape_invalid", message="duplicate_player:"):
         submit_sheet(repo, fixture, alpha, players, players[:1])
     with refused("sheet_shape_invalid", message="captain_not_starting:"):
-        submit_sheet(repo, fixture, alpha, players,
-                     captain_player_id=int(players[0]["id"]) + 500)
+        submit_sheet(repo, fixture, alpha, players, captain_player_id=int(players[0]["id"]) + 500)
 
     from tests.factories import submit_sheet
 
@@ -125,8 +121,7 @@ def test_lineup_check_clear_when_registered_and_cleared(
     pair = _squad(repo, beta, ("Mel Banned", "Ned Noclear"))
     from tests.factories import record_clearance
 
-    record_clearance(repo, pair[0], expires_on="2027-06-30",
-                     provider="Club Medic")
+    record_clearance(repo, pair[0], expires_on="2027-06-30", provider="Club Medic")
     make_suspension(repo, pair[0])
     submit_sheet(repo, fixture, beta, pair)
     from tests.factories import lineup_check
@@ -156,8 +151,7 @@ def test_sheet_lock_and_withdraw_lifecycle(
     for player in alpha_pair:
         from tests.factories import record_clearance
 
-        record_clearance(repo, player, expires_on="2027-06-30",
-                         provider="Club Medic")
+        record_clearance(repo, player, expires_on="2027-06-30", provider="Club Medic")
     assert lock_sheet(repo, alpha_sheet)["status"] == "locked"
     with refused("sheet_not_lockable"):
         lock_sheet(repo, alpha_sheet)
@@ -178,8 +172,7 @@ def _locked_alpha_sheet(repo: Repository, fixture: dict, alpha: dict) -> tuple:
                                  "Uma Bench", "Val Bench"), cleared=True)
     sheet = submit_sheet(repo, fixture, alpha, squad[:2], squad[2:])
     lock_sheet(repo, sheet)
-    repo.domain_transition("fixture", int(fixture["id"]), "confirmed",
-                           ACTOR, AT)
+    repo.domain_transition("fixture", int(fixture["id"]), "confirmed", ACTOR, AT)
     return squad, sheet
 
 

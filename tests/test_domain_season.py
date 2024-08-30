@@ -173,8 +173,7 @@ def test_full_walk_playoffs_awards_complete_archive(
     assert playoffs["phase"] == "playoffs"
     with refused("season_phase_blocked", message="open_brackets:1"):
         advance_season(repo, full_walk_ids["season"], "2027-05-10", target="awards")
-    repo.domain_transition("playoff-bracket", int(bracket["id"]), "complete",
-                           ACTOR, AT)
+    repo.domain_transition("playoff-bracket", int(bracket["id"]), "complete", ACTOR, AT)
     award = repo.create("award", {"season_id": full_walk_ids["season"],
                                   "name": "Player of the season"},
                         actor=ACTOR, at=AT, status="nominated")

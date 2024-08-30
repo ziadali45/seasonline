@@ -148,8 +148,7 @@ def test_emergency_loan_crisis_outside_window(repo, setup) -> None:
 
     _keeper(repo, setup, "Fit Keeper")
     _keeper(repo, setup, "Banned Keeper", suspended=True)
-    board = team_emergency_loan(
-        repo, int(setup["teams"][0]["id"]),
+    board = team_emergency_loan( repo, int(setup["teams"][0]["id"]),
         season_id=int(setup["season"]["id"]), as_of="2026-10-15")
     assert board["eligible"] is True
     assert board["blockers"] == []
@@ -171,12 +170,10 @@ def test_emergency_loan_open_window_and_cover_block(repo, setup) -> None:
     _keeper(repo, setup, "Second Keeper")
     alpha = int(setup["teams"][0]["id"])
     season_id = int(setup["season"]["id"])
-    covered = team_emergency_loan(repo, alpha, season_id=season_id,
-                                  as_of="2026-10-15")
+    covered = team_emergency_loan(repo, alpha, season_id=season_id, as_of="2026-10-15")
     assert covered["eligible"] is False
     assert covered["blockers"] == ["fit_goalkeepers:2/2"]
-    inside = team_emergency_loan(repo, alpha, season_id=season_id,
-                                 as_of="2026-09-15")
+    inside = team_emergency_loan(repo, alpha, season_id=season_id, as_of="2026-09-15")
     assert inside["open_window"] == "Registration"
     assert inside["blockers"] == ["window_open_sign_normally",
                                   "fit_goalkeepers:2/2"]
@@ -185,16 +182,14 @@ def test_emergency_loan_open_window_and_cover_block(repo, setup) -> None:
     other = make_season(repo, int(make_league(repo)["id"]),
                         name="2027-28")
     with refused("emergency_team_season", RefusalError):
-        team_emergency_loan(repo, alpha, season_id=int(other["id"]),
-                            as_of="2026-10-15")
+        team_emergency_loan(repo, alpha, season_id=int(other["id"]), as_of="2026-10-15")
 
 
 def test_emergency_loan_cli_verb(capsys, demo_db: str) -> None:
     from tests.factories import cli_json
 
     payload = cli_json(capsys, demo_db, "team", "emergency-loan",
-                       "--team-id", "1", "--season-id", "1",
-                       "--as-of", "2026-10-15")
+                       "--team-id", "1", "--season-id", "1", "--as-of", "2026-10-15")
     assert payload["team_id"] == 1
     assert payload["fit_goalkeepers"] >= 0
     assert isinstance(payload["eligible"], bool)
@@ -206,11 +201,9 @@ def _loan_transfer(repo, setup, *, reason: str = "loan",
 
     alpha, beta = setup["teams"]
     player = make_player(repo, "Loanee One")
-    transfer = repo.create("transfer", {
-        "player_id": player["id"], "from_team_id": beta["id"],
+    transfer = repo.create("transfer", { "player_id": player["id"], "from_team_id": beta["id"],
         "to_team_id": alpha["id"], "season_id": int(setup["season"]["id"]),
-        "requested_on": "2026-08-20", "reason": reason},
-        actor=ACTOR, at=AT, status=status)
+        "requested_on": "2026-08-20", "reason": reason}, actor=ACTOR, at=AT, status=status)
     return player, transfer
 
 
@@ -226,22 +219,17 @@ def test_recall_check_active_in_declared_window(repo, setup) -> None:
             "fixture_id": fixture["id"], "team_id": alpha["id"],
             "player_id": player["id"], "event_type": "goal",
             "minute": minute}, actor=ACTOR, at=AT, status="recorded")
-    board = transfer_recall_check(
-        repo, int(transfer["id"]), as_of="2027-01-20",
-        min_appearances=1, recall_opens_on="2027-01-01",
-        recall_closes_on="2027-01-31")
+    board = transfer_recall_check( repo, int(transfer["id"]), as_of="2027-01-20",
+        min_appearances=1, recall_opens_on="2027-01-01", recall_closes_on="2027-01-31")
     assert board["status"] == "active"
     assert board["active"] is True
     assert board["appearances"] == 1  # two events, one fixture
     assert board["days_left"] == 11
     assert board["window_basis"] == "declared_clause"
-    short = transfer_recall_check(
-        repo, int(transfer["id"]), as_of="2027-01-20",
-        min_appearances=5, recall_opens_on="2027-01-01",
-        recall_closes_on="2027-01-31")
+    short = transfer_recall_check( repo, int(transfer["id"]), as_of="2027-01-20",
+        min_appearances=5, recall_opens_on="2027-01-01", recall_closes_on="2027-01-31")
     assert short["status"] == "appearances_short"
-    outside = transfer_recall_check(repo, int(transfer["id"]),
-                                    as_of="2026-10-15")
+    outside = transfer_recall_check(repo, int(transfer["id"]), as_of="2026-10-15")
     assert outside["status"] == "outside_window"
     assert outside["window_basis"] == "season_windows"
 
@@ -253,8 +241,7 @@ def test_recall_check_refusals(repo, setup) -> None:
 
     _player, permanent = _loan_transfer(repo, setup, reason="permanent")
     with refused("recall_not_loan", RefusalError):
-        transfer_recall_check(repo, int(permanent["id"]),
-                              as_of="2027-01-20")
+        transfer_recall_check(repo, int(permanent["id"]), as_of="2027-01-20")
     _player2, dead = _loan_transfer(repo, setup, status="cancelled")
     with refused("recall_loan_inactive", RefusalError):
         transfer_recall_check(repo, int(dead["id"]), as_of="2027-01-20")
@@ -306,14 +293,12 @@ def test_season_recall_queue_orders_active_first(repo, setup) -> None:
 
     _loan_transfer(repo, setup)
     _loan_transfer(repo, setup, status="cancelled")
-    board = season_recall_queue(repo, int(setup["season"]["id"]),
-                                as_of="2027-01-20")
+    board = season_recall_queue(repo, int(setup["season"]["id"]), as_of="2027-01-20")
     assert board["loans"] == 1  # cancelled loan leaves the queue
     assert board["window_basis"] == "season_windows"
     assert board["queue"][0]["status"] == "active"  # winter window
     assert board["active_recalls"] == ["Loanee One"]
-    outside = season_recall_queue(repo, int(setup["season"]["id"]),
-                                  as_of="2026-10-15")
+    outside = season_recall_queue(repo, int(setup["season"]["id"]), as_of="2026-10-15")
     assert outside["queue"][0]["status"] == "outside_window"
     assert outside["active_recalls"] == []
 
@@ -334,8 +319,7 @@ def test_team_loan_cover_combines_legs(repo, setup) -> None:
     _loan_transfer(repo, setup)
     alpha = int(setup["teams"][0]["id"])
     season_id = int(setup["season"]["id"])
-    usable = team_loan_cover(repo, alpha, season_id=season_id,
-                             as_of="2026-10-15")
+    usable = team_loan_cover(repo, alpha, season_id=season_id, as_of="2026-10-15")
     assert usable["emergency_eligible"] is True
     assert usable["loan_verdict"] == "within_limits"
     assert usable["usable_now"] is True
@@ -357,8 +341,7 @@ def test_emergency_candidates_names_surplus_clubs(repo, setup) -> None:
     for name in ("Beta One", "Beta Two", "Beta Three"):
         keeper = make_player(repo, name, position="goalkeeper")
         register_for(repo, keeper, beta)
-    board = team_emergency_candidates(
-        repo, int(setup["teams"][0]["id"]),
+    board = team_emergency_candidates( repo, int(setup["teams"][0]["id"]),
         season_id=int(setup["season"]["id"]), as_of="2026-10-15")
     assert board["emergency_eligible"] is True
     assert board["candidate_clubs"] == 1
@@ -368,8 +351,7 @@ def test_emergency_candidates_names_surplus_clubs(repo, setup) -> None:
     assert candidate["cover_after_lending"] == 2
     assert [row["player"] for row in candidate["candidates"]] == [
         "Beta One", "Beta Three", "Beta Two"]
-    strict = team_emergency_candidates(
-        repo, int(setup["teams"][0]["id"]),
+    strict = team_emergency_candidates( repo, int(setup["teams"][0]["id"]),
         season_id=int(setup["season"]["id"]), as_of="2026-10-15",
         min_surplus=2)
     assert strict["candidate_clubs"] == 0
@@ -384,8 +366,7 @@ def test_recall_impact_on_borrowing_squad(repo, setup) -> None:
     register_for(repo, player, alpha)
     other = make_player(repo, "Squad Mate", position="midfielder")
     register_for(repo, other, alpha)
-    board = transfer_recall_impact(repo, int(transfer["id"]),
-                                   as_of="2027-01-20")
+    board = transfer_recall_impact(repo, int(transfer["id"]), as_of="2027-01-20")
     assert board["status"] == "active"
     assert board["squad_size"] == 2
     assert board["squad_after_recall"] == 1
