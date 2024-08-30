@@ -39,7 +39,7 @@ def test_ceremony_generic_verbs_exist_once() -> None:
         "honours-ceremony add", "honours-ceremony list",
         "honours-ceremony show", "honours-ceremony transition",
         "honours-ceremony update"]
-    assert len(verb_names) == len(set(verb_names)) == 413  # honours verb census
+    assert len(verb_names) == len(set(verb_names)) == 428  # honours verb census
 
 
 def test_migration_seven_creates_ceremonies_table(tmp_path: Path) -> None:
@@ -57,12 +57,10 @@ def test_ceremony_unique_per_bracket(repo: Repository, setup: dict) -> None:
     bracket = _complete_bracket(repo, setup, "Cup")
     payload = {"season_id": int(setup["season"]["id"]),
                "bracket_id": int(bracket["id"]), "held_on": "2027-05-30"}
-    created = repo.create("honours-ceremony", payload, actor=ACTOR, at=AT,
-                          status="scheduled")
+    created = repo.create("honours-ceremony", payload, actor=ACTOR, at=AT, status="scheduled")
     assert (created["status"], created["held_on"]) == ("scheduled", "2027-05-30")
     with refused("unique_violation", message="honours_ceremonies"):
-        repo.create("honours-ceremony", payload, actor=ACTOR, at=AT,
-                    status="scheduled")
+        repo.create("honours-ceremony", payload, actor=ACTOR, at=AT, status="scheduled")
 
 
 def test_ceremony_transition_is_domain_managed(repo: Repository, setup: dict) -> None:
@@ -178,8 +176,7 @@ def test_honours_verbs_through_cli(repo: Repository, db_path, capsys) -> None:
     roll = cli_json(capsys, db, "season", "honours-roll",
                     "--season-id", str(setup["season"]["id"]),
                     "--as-of", "2026-10-31")
-    assert [(row["place"], row["team"]) for row in roll["rows"]] == [
-        (1, "Alpha"), (2, "Beta")]
+    assert [(row["place"], row["team"]) for row in roll["rows"]] == [ (1, "Alpha"), (2, "Beta")]
     assert (roll["ceremonies_held"], roll["awards_allocated"],
             roll["complete"]) == (1, 2, True)
 
@@ -195,13 +192,11 @@ def test_ceremony_schedule_cancel_reschedule_hold(repo: Repository) -> None:
 
     setup, bracket = complete_playoff(repo, name="Lifecycle Cup")
     advance_season(repo, setup, "2026-10-19")
-    scheduled = schedule_ceremony(
-        repo, int(bracket["id"]), held_on="2026-10-20",
+    scheduled = schedule_ceremony( repo, int(bracket["id"]), held_on="2026-10-20",
         actor=ACTOR, at=AT, notes="Hall booked")
     ceremony_id = int(scheduled["ceremony"]["id"])
     assert scheduled["ceremony"]["status"] == "scheduled"
-    assert repo.store.scalar_int(
-        "SELECT COUNT(*) FROM awards WHERE season_id = ?",
+    assert repo.store.scalar_int( "SELECT COUNT(*) FROM awards WHERE season_id = ?",
         (int(setup["season"]["id"]),)) == 0
     with refused("ceremony_exists"):
         schedule_ceremony(repo, int(bracket["id"]), held_on="2026-10-21", actor=ACTOR, at=AT)
@@ -212,8 +207,7 @@ def test_ceremony_schedule_cancel_reschedule_hold(repo: Repository) -> None:
     with refused("ceremony_not_scheduled"):
         hold_ceremony(repo, ceremony_id, actor=ACTOR, at=AT)
     moved = reschedule_ceremony(repo, ceremony_id, held_on="2026-10-27", actor=ACTOR, at=AT)
-    assert (moved["ceremony"]["status"], moved["held_on"]) == (
-        "scheduled", "2026-10-27")
+    assert (moved["ceremony"]["status"], moved["held_on"]) == ( "scheduled", "2026-10-27")
     held = hold_ceremony(repo, ceremony_id, actor=ACTOR, at=AT)
     assert held["ceremony"]["status"] == "held"
     assert [a["name"] for a in held["awards"]] == [
@@ -236,8 +230,7 @@ def _cli_ceremony_setup(repo: Repository, db_path, name: str,
     return ceremony_setup, ceremony_bracket, str(db_path)
 
 
-def test_ceremony_schedule_and_hold_through_cli(
-        repo: Repository, db_path, capsys) -> None:
+def test_ceremony_schedule_and_hold_through_cli( repo: Repository, db_path, capsys) -> None:
     from tests.factories import cli_fails, cli_json
 
     _setup, bracket, db = _cli_ceremony_setup(repo, db_path, "Scheduled Cup")
@@ -260,8 +253,7 @@ def test_ceremony_schedule_and_hold_through_cli(
         "Scheduled Cup Champions", "Scheduled Cup Runners-up"]
     rehold_err = cli_fails(capsys, db, 1, *hold_args)
     assert "ceremony_not_scheduled" in rehold_err
-    assert repo.store.scalar_int(
-        "SELECT COUNT(*) FROM audit_log WHERE entity = 'honours-ceremony'"
+    assert repo.store.scalar_int( "SELECT COUNT(*) FROM audit_log WHERE entity = 'honours-ceremony'"
         " AND actor != ?", (ACTOR,)) == 0
 
 
@@ -301,8 +293,7 @@ def test_ceremony_cancel_reschedule_completion_through_cli(
     moved = cli_json(
         capsys, db, "ceremony", "reschedule", "--ceremony-id", ceremony_id,
         "--held-on", "2026-10-27", "--venue-id", str(_setup["venue"]["id"]))
-    assert (moved["ceremony"]["status"], moved["held_on"]) == (
-        "scheduled", "2026-10-27")
+    assert (moved["ceremony"]["status"], moved["held_on"]) == ( "scheduled", "2026-10-27")
     assert moved["ceremony"]["venue_id"] == _setup["venue"]["id"]
     after = _completion_cli(capsys, db, bracket, "2026-10-27")
     assert after["ceremony"]["status"] == "scheduled"

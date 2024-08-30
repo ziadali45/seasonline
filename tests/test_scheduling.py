@@ -58,8 +58,7 @@ def test_schedule_fixture_happy_path(repo: Repository, setup: dict, fixture: dic
 def test_venue_and_team_overlap_conflicts(repo: Repository, setup4: dict) -> None:
     make_fixture(repo, setup4)
     gamma, delta = setup4["teams"][2], setup4["teams"][3]
-    venue_and_conflicts = fixture_conflicts(
-        repo, setup4, gamma, delta, kickoff_at="15:30")
+    venue_and_conflicts = fixture_conflicts( repo, setup4, gamma, delta, kickoff_at="15:30")
     assert any("venue pitch 1" in conflict for conflict in venue_and_conflicts)
     # Same time, other pitch: clear.
     assert fixture_conflicts(repo, setup4, gamma, delta, pitch=2,
@@ -73,12 +72,10 @@ def test_venue_and_team_overlap_conflicts(repo: Repository, setup4: dict) -> Non
 def test_rest_days_rule(repo: Repository, setup3: dict) -> None:
     make_fixture(repo, setup3)  # 2026-09-05, rest_days=2
     with refused("fixture_conflict", message="rest day"):
-        make_fixture(
-            repo, setup3, away_team_id=int(setup3["teams"][2]["id"]),
+        make_fixture( repo, setup3, away_team_id=int(setup3["teams"][2]["id"]),
             round_number=2, scheduled_on="2026-09-07",
         )
-    ok = make_fixture(
-        repo, setup3, away_team_id=int(setup3["teams"][2]["id"]),
+    ok = make_fixture( repo, setup3, away_team_id=int(setup3["teams"][2]["id"]),
         round_number=2, scheduled_on="2026-09-08",
     )
     assert ok["scheduled_on"] == "2026-09-08"
@@ -148,8 +145,7 @@ def test_generate_double_round_robin(repo: Repository, setup4: dict) -> None:
 def test_reschedule_into_conflict_refused(repo: Repository, setup: dict) -> None:
     first = make_fixture(repo, setup)
     second = make_fixture(repo, setup, round_number=2, scheduled_on="2026-09-12",
-        home_team_id=int(setup["teams"][1]["id"]),
-        away_team_id=int(setup["teams"][0]["id"]),
+        home_team_id=int(setup["teams"][1]["id"]), away_team_id=int(setup["teams"][0]["id"]),
     )
     postpone_fixture(repo, second, "cup tie")
     with refused("fixture_conflict"):
@@ -170,8 +166,7 @@ def test_venue_blackout_and_opening_window_block_fixture(
     assert venue_blackout_conflicts == ["venue_blackout:school fair:840-1080"]
     repo.update("venue", venue_blackout_ids["venue"], {"opens_at": "16:00", "closes_at": "16:30"},
                 actor=ACTOR, at=AT)
-    early = fixture_conflicts(repo, setup, alpha, beta, pitch=2,
-                              scheduled_on="2026-09-19")
+    early = fixture_conflicts(repo, setup, alpha, beta, pitch=2, scheduled_on="2026-09-19")
     assert early == ["kickoff before venue opens 16:00",
                      "window ends after venue closes 16:30"]
 
@@ -320,13 +315,11 @@ def test_round_robin_refuses_unknown_division_atomically(
 
     before_fixtures = repo.count("fixture")
     with refused("not_found"):
-        generate_round_robin(
-            repo, division_id=4242, first_round_on="2026-09-05",
+        generate_round_robin( repo, division_id=4242, first_round_on="2026-09-05",
             kickoff_at="15:00", actor=ACTOR, at=AT)
     assert repo.count("fixture") == before_fixtures
     with refused("round_gap", InputError):
-        generate_round_robin(
-            repo, division_id=int(setup4["division"]["id"]),
+        generate_round_robin( repo, division_id=int(setup4["division"]["id"]),
             first_round_on="2026-09-05", kickoff_at="15:00",
             actor=ACTOR, at=AT, round_gap_days=0)
     assert repo.count("fixture") == before_fixtures

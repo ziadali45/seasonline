@@ -122,8 +122,7 @@ def test_archive_audit_complete_and_tampered(repo, setup, tmp_path) -> None:
 
     season_id = int(setup["season"]["id"])
     archive = tmp_path / "season.json"
-    season_bundle.write_season_bundle(repo, season_id, archive,
-                                      exported_at=AT)
+    season_bundle.write_season_bundle(repo, season_id, archive, exported_at=AT)
     audit = season_archive_audit(repo, season_id, archive)
     assert audit["complete"] is True
     assert audit["completeness_basis_points"] == 10000
@@ -144,15 +143,13 @@ def test_archive_audit_complete_and_tampered(repo, setup, tmp_path) -> None:
     assert tampered["completeness_basis_points"] < 10000
 
 
-def test_archive_audit_cli_exit_codes(repo, setup, tmp_path,
-                                      capsys) -> None:
+def test_archive_audit_cli_exit_codes(repo, setup, tmp_path, capsys) -> None:
     from seasonline import season_bundle
     from tests.factories import AT, cli_run
 
     season_id = int(setup["season"]["id"])
     archive = tmp_path / "season.json"
-    season_bundle.write_season_bundle(repo, season_id, archive,
-                                      exported_at=AT)
+    season_bundle.write_season_bundle(repo, season_id, archive, exported_at=AT)
     # CLI needs a file database; the in-memory repo cannot be reopened,
     # so judge the missing-bundle refusal through the demo database.
     assert cli_run(str(tmp_path / "none.db"), "season", "archive-audit",
@@ -178,8 +175,7 @@ def test_handover_readiness_composes_legs(repo, setup, tmp_path) -> None:
     assert any(blocker.startswith("rollover:season_not_ended")
                for blocker in early["blockers"])
     archive = tmp_path / "season.json"
-    season_bundle.write_season_bundle(repo, season_id, archive,
-                                      exported_at=AT)
+    season_bundle.write_season_bundle(repo, season_id, archive, exported_at=AT)
     ready = season_handover_readiness(
         repo, season_id, as_of="2027-06-01", path=str(archive))
     assert ready["ready"] is True
@@ -198,8 +194,7 @@ def test_archive_compare_names_closer(repo, setup, tmp_path) -> None:
     season_id = int(setup["season"]["id"])
     left = tmp_path / "left.json"
     right = tmp_path / "right.json"
-    season_bundle.write_season_bundle(repo, season_id, left,
-                                      exported_at=AT)
+    season_bundle.write_season_bundle(repo, season_id, left, exported_at=AT)
     bundle = json.loads(left.read_text(encoding="utf-8"))
     bundle["tables"]["team"].pop()
     right.write_text(json.dumps(bundle), encoding="utf-8")
