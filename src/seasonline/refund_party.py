@@ -67,8 +67,7 @@ def _refund_verdict(repo: Repository, amount_cents: int,
     The write and its preview judge the same held money; sharing this
     keeps the preview's slices identical to what the write unwinds.
     """
-    column, party_id, party = resolve_party(
-        repo, team_id, player_id, "refund_party")
+    column, party_id, party = resolve_party( repo, team_id, player_id, "refund_party")
     payments, sources = _held_money(repo, column, party_id)
     return column, party_id, party, payments, refund_waterfall(
         amount_cents, sources)
@@ -114,8 +113,7 @@ def refund_party(repo: Repository, *, amount_cents: int, refunded_on: str,
                          {"allocated_cents": allocated_now,
                           "unallocated_cents": held - allocated_now}, at=at)
         if held == 0:
-            repo.domain_transition(
-                "payment", payment_id, "refunded", actor, at, reason=reason)
+            repo.domain_transition( "payment", payment_id, "refunded", actor, at, reason=reason)
     invoices = [sync_invoice_status(repo, invoice_id, actor=actor, at=at,
                                     as_of=refunded_on)
                 for invoice_id in sorted(touched_invoices)]
@@ -128,10 +126,8 @@ def refund_party(repo: Repository, *, amount_cents: int, refunded_on: str,
     repo.set_derived("payment", int(refund_payment["id"]),
                      {"allocated_cents": 0, "unallocated_cents": 0}, at=at)
     return {"party": party.get("name") or party.get("full_name"),
-            "party_column": column, "party_id": party_id,
-            "refund_cents": amount_cents,
-            "available_cents": verdict.available_cents,
-            "slices": _slice_rows(verdict),
+            "party_column": column, "party_id": party_id, "refund_cents": amount_cents,
+            "available_cents": verdict.available_cents, "slices": _slice_rows(verdict),
             "invoices": invoices,
             "refund_payment": repo.get("payment", int(refund_payment["id"]))}
 
@@ -142,8 +138,7 @@ def refund_preview(repo: Repository, *, amount_cents: int,
     column, party_id, party, _payments, verdict = _refund_verdict(
         repo, amount_cents, team_id, player_id)
     return {"party": party.get("name") or party.get("full_name"),
-            "party_column": column, "party_id": party_id,
-            "amount_cents": amount_cents,
+            "party_column": column, "party_id": party_id, "amount_cents": amount_cents,
             "available_cents": verdict.available_cents,
             "ok": verdict.ok, "blockers": list(verdict.blockers),
             "slices": _slice_rows(verdict)}

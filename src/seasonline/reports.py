@@ -74,15 +74,13 @@ REPORTS: tuple[Report, ...] = (
        + _FIXTURE_TEAMS + " WHERE f.division_id = ?"
        " ORDER BY f.round_number, f.scheduled_on, f.kickoff_at"),
     _r("upcoming-fixtures", "Scheduled fixtures from a date in a division",
-       ("division_id", "as_of"),
-       "SELECT f.id AS fixture_id, f.scheduled_on, f.kickoff_at,"
+       ("division_id", "as_of"), "SELECT f.id AS fixture_id, f.scheduled_on, f.kickoff_at,"
        " h.name AS home_team, a.name AS away_team, v.name AS venue"
        + _FIXTURE_TEAMS + " LEFT JOIN venues v ON v.id = f.venue_id"
        " WHERE f.division_id = ? AND f.scheduled_on >= ?"
        " AND " + upcoming_fixture_clause() +
        " ORDER BY f.scheduled_on, f.kickoff_at"),
-    _r("results-recent", "Latest results in a division up to a date",
-       ("division_id", "as_of"),
+    _r("results-recent", "Latest results in a division up to a date", ("division_id", "as_of"),
        "SELECT f.scheduled_on, h.name AS home_team, a.name AS away_team,"
        " r.home_score, r.away_score, r.attendance, r.status AS result_status"
        " FROM results r JOIN fixtures f ON f.id = r.fixture_id"
@@ -136,8 +134,7 @@ REPORTS: tuple[Report, ...] = (
        " LEFT JOIN fixtures f ON f.id = a.fixture_id AND f.scheduled_on <= ?"
        " GROUP BY o.id ORDER BY completed DESC, o.full_name"),
     _r("unassigned-referees", "Fixtures from a date with no referee assigned",
-       ("division_id", "as_of"),
-       "SELECT f.id AS fixture_id, f.scheduled_on, f.kickoff_at,"
+       ("division_id", "as_of"), "SELECT f.id AS fixture_id, f.scheduled_on, f.kickoff_at,"
        " h.name AS home_team, a.name AS away_team" + _FIXTURE_TEAMS +
        " WHERE f.division_id = ? AND f.scheduled_on >= ?"
        " AND " + upcoming_fixture_clause() + " AND NOT EXISTS ("
@@ -207,8 +204,7 @@ REPORTS: tuple[Report, ...] = (
        "SELECT title, due_on, assignee, priority FROM tasks"
        " WHERE status IN ('open','in-progress') AND due_on IS NOT NULL AND due_on <= ?"
        " ORDER BY due_on, priority"),
-    _r("season-summary", "Season headline counts", ("season_id",),
-       "SELECT"
+    _r("season-summary", "Season headline counts", ("season_id",), "SELECT"
        " (SELECT COUNT(*) FROM divisions WHERE season_id = ?) AS divisions,"
        " (SELECT COUNT(*) FROM teams t JOIN divisions d ON d.id = t.division_id"
        "   WHERE d.season_id = ?) AS teams,"
