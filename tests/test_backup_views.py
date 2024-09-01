@@ -54,8 +54,7 @@ def test_restore_proof_ancestor_and_loss(repo: Repository, store: Store,
     proof = backup_views.restore_proof(repo, ancestor_backup)
     assert proof["backup_ok"] is True and proof["restore_safe"] is True
     assert proof["same_head"] is True and proof["rows_lost"] == 0
-    repo.create("venue", {"name": "New Arena", "city": "Example City",
-                          "pitches": 1}, actor="sec",
+    repo.create("venue", {"name": "New Arena", "city": "Example City", "pitches": 1}, actor="sec",
                 at="2026-09-01T09:00:00Z")
     later = backup_views.restore_proof(repo, ancestor_backup)
     assert later["backup_head_in_live_chain"] is True
@@ -81,8 +80,7 @@ def test_compare_ancestor_backup(repo: Repository, store: Store,
     older = tmp_path / "older.db"
     newer = tmp_path / "newer.db"
     portability.backup_database(store, older)
-    repo.create("venue", {"name": "Later Arena", "city": "Example City",
-                          "pitches": 1}, actor="sec",
+    repo.create("venue", {"name": "Later Arena", "city": "Example City", "pitches": 1}, actor="sec",
                 at="2026-08-02T09:00:00Z")
     portability.backup_database(store, newer)
     compared = backup_views.compare_backups(older, newer)
