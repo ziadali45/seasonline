@@ -65,14 +65,11 @@ def test_reinstatable_statuses_and_season_end_boundary() -> None:
 
 
 def test_reinstatement_input_refusals() -> None:
-    assert_refusals([
-        ("reinstatement_status",
-         lambda: assess_reinstatement(**{**CLEAR, "status": "vanished"})),
-        ("date_format",
+    assert_refusals([ ("reinstatement_status",
+         lambda: assess_reinstatement(**{**CLEAR, "status": "vanished"})), ("date_format",
          lambda: assess_reinstatement(**{**CLEAR, "reinstated_on": "02/11/2026"})),
         ("date_invalid",
-         lambda: assess_reinstatement(**{**CLEAR, "season_ends_on": "2027-02-30"})),
-    ], InputError)
+         lambda: assess_reinstatement(**{**CLEAR, "season_ends_on": "2027-02-30"})), ], InputError)
 
 
 def test_reinstatement_ok_exactly_when_no_blocker_applies() -> None:
@@ -90,8 +87,7 @@ def test_reinstatement_ok_exactly_when_no_blocker_applies() -> None:
         consent = rng.random() < 0.5
         duplicate = rng.random() < 0.3
         late_return = rng.random() < 0.3
-        verdict = assess_reinstatement(
-            status=chosen_status,
+        verdict = assess_reinstatement( status=chosen_status,
             reinstated_on="2027-06-15" if late_return else "2026-11-02",
             season_ends_on="2027-05-31", finding_codes=chosen_findings,
             shirt_taken_by=shirt_holder, youth_division=youth,
@@ -115,8 +111,7 @@ def _released_registration(repo, setup, name="Returning Player", **kwargs):
     return returning, registration
 
 
-def test_reinstate_released_registration_after_window_closed(
-        repo, setup) -> None:
+def test_reinstate_released_registration_after_window_closed( repo, setup) -> None:
     from seasonline.eligibility_followthrough import reinstate_registration
     from tests.factories import ACTOR, AT
 
@@ -144,12 +139,10 @@ def test_reinstate_refusals_name_every_blocker(repo, setup) -> None:
     register_for(repo, make_player(repo, "Shirt Holder"),
                  setup["teams"][0], shirt_number=9)
     with refused("reinstatement_blocked", message="shirt_taken"):
-        reinstate_registration(
-            repo, int(registration["id"]), reinstated_on="2026-11-02",
+        reinstate_registration( repo, int(registration["id"]), reinstated_on="2026-11-02",
             reason="back", actor=ACTOR, at=AT)
     with refused("reinstatement_blocked", message="after_season_end"):
-        reinstate_registration(
-            repo, int(registration["id"]), reinstated_on="2027-06-01",
+        reinstate_registration( repo, int(registration["id"]), reinstated_on="2027-06-01",
             reason="back", actor=ACTOR, at=AT)
     assert repo.get("registration", int(registration["id"]))["status"] == (
         "released")
@@ -162,8 +155,7 @@ def test_reinstate_through_cli_supervisor_only( repo, setup, db_path, capsys) ->
     reinstate_args = ("registration", "reinstate", "--registration-id",
                       str(registration["id"]), "--reinstated-on", "2026-11-02",
                       "--reason", "returned")
-    reinstate_operator_err = cli_fails(capsys, str(db_path), 1, *reinstate_args,
-                             role="operator")
+    reinstate_operator_err = cli_fails(capsys, str(db_path), 1, *reinstate_args, role="operator")
     assert "role_forbidden" in reinstate_operator_err
     outcome = cli_json(capsys, str(db_path), *reinstate_args)
     assert outcome["registration"]["status"] == "approved"
@@ -249,15 +241,13 @@ def test_clearance_expiry_plan_idempotent_property() -> None:
         assert second_plan.still_valid_ids == initial_plan.still_valid_ids
 
 
-def test_complete_clearance_successor_covers_remaining_window(
-        repo, setup) -> None:
+def test_complete_clearance_successor_covers_remaining_window( repo, setup) -> None:
     from seasonline.domain_compliance import clearance_on
     from seasonline.eligibility_followthrough import complete_clearance
     from tests.factories import ACTOR, AT, make_registered_player, record_clearance
 
     player = make_registered_player(repo, "Restricted Player", setup["teams"][0])
-    restricted = record_clearance(
-        repo, player, clearance_type="restricted",
+    restricted = record_clearance( repo, player, clearance_type="restricted",
         restrictions="no heading", expires_on="2027-03-01")
     completion_outcome = complete_clearance(
         repo, int(restricted["id"]), completed_on="2026-11-15",
@@ -282,8 +272,7 @@ def test_complete_clearance_refusals(repo, setup) -> None:
         complete_clearance(repo, int(full["id"]), completed_on="2026-11-15",
                            provider="Dr Hart", actor=ACTOR, at=AT)
     restricted_player = make_player(repo, "Anonymous Completion")
-    restricted = record_clearance(
-        repo, restricted_player, clearance_type="return-to-play")
+    restricted = record_clearance( repo, restricted_player, clearance_type="return-to-play")
     with refused("clearance_completion_blocked", message="provider_required"):
         complete_clearance(repo, int(restricted["id"]),
                            completed_on="2026-11-15", provider=" ", actor=ACTOR, at=AT)

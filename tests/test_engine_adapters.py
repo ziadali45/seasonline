@@ -34,8 +34,7 @@ def test_division_projection_on_demo(repo: Repository, demo: dict) -> None:
     assert (leader["position"], leader["points"], leader["played"]) == (1, 3, 1)
     assert (leader["remaining"], leader["minimum_points"],
             leader["maximum_points"]) == (2, 3, 9)
-    assert (leader["best_possible_position"],
-            leader["worst_possible_position"],
+    assert (leader["best_possible_position"], leader["worst_possible_position"],
             leader["position_locked"]) == (1, 4, False)
     assert leader["clinched_top_n"] is False
     assert leader["eliminated_top_n"] is False
@@ -80,8 +79,7 @@ def test_division_projection_zone_verdicts_when_zones_defined(
     assert leader["promotion_eliminated"] is False
     assert leader["relegation_certain"] is False
     assert leader["relegation_avoided"] is False
-    assert (leader["best_possible_position"],
-            leader["worst_possible_position"],
+    assert (leader["best_possible_position"], leader["worst_possible_position"],
             leader["position_locked"]) == (1, 4, False)
     assert leader["clinched_top_n"] is False  # three threats, two places
     # With both zones defined the summary counts zone certainty
@@ -158,8 +156,7 @@ def test_bracket_aggregate_away_goals_and_ladder(repo: Repository) -> None:
     assert extra["decided_by"] == "away_goals_after_extra_time"
     shootout = _aggregate(repo, first_leg_a_goals=0, first_leg_b_goals=0,
         second_leg_a_goals=0, second_leg_b_goals=0,
-        extra_time_a_goals=0, extra_time_b_goals=0,
-        penalties_a_goals=4, penalties_b_goals=2)
+        extra_time_a_goals=0, extra_time_b_goals=0, penalties_a_goals=4, penalties_b_goals=2)
     assert (shootout["winner"], shootout["decided_by"]) == ("Alpha",
                                                             "penalties")
     single = _aggregate(repo, first_leg_a_goals=2, first_leg_b_goals=2)
@@ -223,20 +220,17 @@ def test_invoice_instalment_plan_on_demo(repo: Repository, demo: dict) -> None:
 
 def test_invoice_instalment_plan_refusals(repo: Repository, demo: dict) -> None:
     with refused("not_found"):
-        engine_adapters.invoice_instalment_plan(repo, 999, count=2,
-                                                first_due="2026-09-15")
+        engine_adapters.invoice_instalment_plan(repo, 999, count=2, first_due="2026-09-15")
     assert_refusals([("plan_count", lambda: engine_adapters.invoice_instalment_plan(
             repo, 1, count=0, first_due="2026-09-15")),
         ("date_format", lambda: engine_adapters.invoice_instalment_plan(
             repo, 1, count=2, first_due="15/09/2026")),], InputError)
     void_invoice(repo, {"id": 2}, "issued in error")
     with refused("invoice_not_open"):
-        engine_adapters.invoice_instalment_plan(repo, 2, count=2,
-                                                first_due="2026-09-15")
+        engine_adapters.invoice_instalment_plan(repo, 2, count=2, first_due="2026-09-15")
     record_payment(repo, 50000, received_on="2026-09-01", invoice_id=1)
     with refused("invoice_no_balance"):
-        engine_adapters.invoice_instalment_plan(repo, 1, count=2,
-                                                first_due="2026-09-15")
+        engine_adapters.invoice_instalment_plan(repo, 1, count=2, first_due="2026-09-15")
 
 
 def test_zone_counts_are_null_when_zones_undefined(repo, setup4) -> None:
@@ -261,8 +255,7 @@ def test_projection_summary_title_race_states() -> None:
                 "relegation_certain": None, "relegation_avoided": None}
 
     sealed = _projection_summary(
-        [team("A", True, False), team("B", False, True)],
-        fixtures_remaining=3, zones_defined=False)
+        [team("A", True, False), team("B", False, True)], fixtures_remaining=3, zones_defined=False)
     assert sealed["title_race"] == "sealed"
     assert sealed["alive_teams"] == []
     assert sealed["promotion_clinched"] is None
