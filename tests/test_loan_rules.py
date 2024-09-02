@@ -375,3 +375,103 @@ def test_recall_impact_on_borrowing_squad(repo, setup) -> None:
     assert board["loanee_position"] == "unknown"
     assert board["position_group"] == 1
     assert board["position_group_after"] == 0
+
+
+def test_emergency_loan_alias_positions_and_inactive_keeper(repo, setup) -> None:
+    from seasonline.loan_adapters import team_emergency_loan
+    from tests.factories import make_player, register_for
+
+    alias_alpha = setup["teams"][0]
+    alias_gk = make_player(repo, "Alias Gloves", position="GK")
+    register_for(repo, alias_gk, alias_alpha)
+    retired_keeper = make_player(repo, "Retired Gloves", position="keeper")
+    register_for(repo, retired_keeper, alias_alpha)
+    repo.transition("player", int(retired_keeper["id"]), "retired",
+                    actor="secretary", at="2026-10-01T09:00:00Z")
+    alias_board = team_emergency_loan(
+        repo, int(alias_alpha["id"]), season_id=int(setup["season"]["id"]),
+        as_of="2026-11-04")
+    assert alias_board["registered_goalkeepers"] == 2
+    assert alias_board["unavailable_goalkeepers"] == 1
+    assert alias_board["fit_goalkeepers"] == 1
+    assert alias_board["eligible"] is True
+    alias_reasons = {reason_row["player"]: reason_row["unavailable_reason"]
+                     for reason_row in alias_board["goalkeepers"]}
+    assert alias_reasons == {"Alias Gloves": None,
+                             "Retired Gloves": "player_retired"}
+    alias_positions = {position_row["player"]: position_row["position"]
+                       for position_row in alias_board["goalkeepers"]}
+    assert alias_positions == {"Alias Gloves": "GK",
+                               "Retired Gloves": "keeper"}
+
+
+def test_emergency_loan_no_keepers_and_window_boundary(repo, setup) -> None:
+    from seasonline.loan_adapters import team_emergency_loan
+
+    beta_side = setup["teams"][1]
+    bare_board = team_emergency_loan(
+        repo, int(beta_side["id"]), season_id=int(setup["season"]["id"]), as_of="2026-11-04")
+    assert bare_board["team"] == "Beta"
+    assert bare_board["goalkeepers"] == []
+    assert bare_board["registered_goalkeepers"] == 0
+    assert bare_board["fit_goalkeepers"] == 0
+    assert bare_board["eligible"] is True
+    assert bare_board["blockers"] == []
+    closing_day = team_emergency_loan(
+        repo, int(beta_side["id"]), season_id=int(setup["season"]["id"]), as_of="2026-09-30")
+    assert closing_day["window_open"] is True
+    assert closing_day["open_window"] == "Registration"
+    assert closing_day["blockers"] == ["window_open_sign_normally"]
+    winter_day = team_emergency_loan(
+        repo, int(beta_side["id"]), season_id=int(setup["season"]["id"]), as_of="2027-01-31")
+    assert winter_day["window_open"] is True
+    assert winter_day["open_window"] == "Winter"
+    february_day = team_emergency_loan(
+        repo, int(beta_side["id"]), season_id=int(setup["season"]["id"]), as_of="2027-02-01")
+    assert february_day["window_open"] is False
+    assert february_day["open_window"] is None
+    assert february_day["eligible"] is True
+
+
+def test_recall_impact_goalkeeper_cover_after(repo, setup) -> None:
+    from seasonline.loan_adapters import transfer_recall_impact
+    from tests.factories import make_player, register_for
+
+    impact_alpha = setup["teams"][0]
+    loaned_keeper, keeper_transfer = _loan_transfer(repo, setup)
+    repo.update("player", int(loaned_keeper["id"]),
+                {"position": "goalkeeper"}, actor="secretary",
+                at="2026-08-21T09:00:00Z")
+    register_for(repo, loaned_keeper, impact_alpha)
+    resident_keeper = make_player(repo, "Resident Gloves",
+                                  position="goalkeeper")
+    register_for(repo, resident_keeper, impact_alpha)
+    third_keeper = make_player(repo, "Third Gloves", position="gk")
+    register_for(repo, third_keeper, impact_alpha)
+    keeper_impact = transfer_recall_impact(
+        repo, int(keeper_transfer["id"]), as_of="2027-01-20")
+    assert keeper_impact["loanee_position"] == "goalkeeper"
+    assert keeper_impact["fit_goalkeepers"] == 3
+    assert keeper_impact["fit_goalkeepers_after"] == 2
+    assert keeper_impact["squad_size"] == 3
+    assert keeper_impact["squad_after_recall"] == 2
+    assert keeper_impact["below_roster_minimum"] is False
+    assert keeper_impact["position_group"] == 2
+    assert keeper_impact["position_group_after"] == 1
+
+
+def test_recall_queue_appearance_gate_orders_short_last(repo, setup) -> None:
+    from seasonline.loan_adapters import season_recall_queue
+
+    _loan_transfer(repo, setup)  # one completed loan
+    gated_queue = season_recall_queue(
+        repo, int(setup["season"]["id"]), as_of="2027-01-20", min_appearances=4)
+    assert gated_queue["loans"] == 1
+    assert gated_queue["active_recalls"] == []
+    assert gated_queue["queue"][0]["status"] == "appearances_short"
+    assert gated_queue["queue"][0]["appearances"] == 0
+    assert gated_queue["queue"][0]["min_appearances"] == 4
+    ungated_queue = season_recall_queue(
+        repo, int(setup["season"]["id"]), as_of="2027-01-20", min_appearances=0)
+    assert ungated_queue["active_recalls"] == ["Loanee One"]
+    assert ungated_queue["queue"][0]["days_left"] == 11
