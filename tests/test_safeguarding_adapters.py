@@ -119,3 +119,114 @@ def test_escalation_queue_climbing_first(repo) -> None:
     assert board["queue"][1]["incident_id"] == int(minor["id"])
     # Same reporter: each incident sees the other as earlier.
     assert board["queue"][0]["repeat_concern"] is True
+
+
+def test_closure_check_category_floor_raises_minor(repo) -> None:
+    from seasonline.safeguarding_adapters import incident_closure_check
+
+    floored = _incident(repo, severity="minor", status="reported")
+    neglect_board = incident_closure_check(
+        repo, int(floored["id"]), as_of="2026-09-05", category="neglect",
+        actions_complete=True, review_held=True,
+        reporter_informed=True, subject_informed=True)
+    assert neglect_board["stored_severity"] == "minor"
+    assert neglect_board["effective_severity"] == "medium"
+    assert neglect_board["floor_applied"] is True
+    assert neglect_board["minimum_days"] == 7
+    assert neglect_board["days_open"] == 4
+    assert neglect_board["early"] is True
+    assert neglect_board["missing"] == ["minimum_open_period:4/7"]
+    assert neglect_board["declared"]["subject_informed"] is True
+    settled_board = incident_closure_check(
+        repo, int(floored["id"]), as_of="2026-09-08", category="neglect",
+        subject_informed=True, actions_complete=True,
+        review_held=True, reporter_informed=True)
+    assert settled_board["days_open"] == 7
+    assert settled_board["early"] is False
+    assert settled_board["ready"] is True
+    assert settled_board["missing"] == []
+
+
+def test_closure_check_already_closed_names_blocker(repo) -> None:
+    from seasonline.safeguarding_adapters import incident_closure_check
+
+    shut = _incident(repo, severity="minor", status="closed")
+    shut_board = incident_closure_check(
+        repo, int(shut["id"]), as_of="2026-10-01",
+        review_held=True, reporter_informed=True,
+        subject_informed=True, actions_complete=True)
+    assert shut_board["status"] == "closed"
+    assert shut_board["ready"] is False
+    assert shut_board["missing"] == ["already_closed"]
+    assert shut_board["required"] == ["actions_complete", "review_held",
+                                      "reporter_informed",
+                                      "subject_informed"]
+
+
+def test_referral_escalation_conflict_skips_one_rung(repo) -> None:
+    from seasonline.safeguarding_adapters import (
+        incident_referral_escalation,
+    )
+
+    conflicted = _incident(repo, severity="moderate", status="reported")
+    conflict_board = incident_referral_escalation(
+        repo, int(conflicted["id"]), as_of="2026-09-03",
+        conflict_of_interest=True, immediate_danger=False)
+    assert conflict_board["effective_severity"] == "medium"
+    assert conflict_board["days_waiting"] == 2
+    assert conflict_board["missed_deadline"] is False
+    assert conflict_board["from_rung"] == "club_welfare_officer"
+    assert conflict_board["to_rung"] == "league_safeguarding_lead"
+    assert conflict_board["moved"] is True
+    assert conflict_board["reasons"] == ["conflict_of_interest"]
+    assert conflict_board["response_by"] == "2026-09-06"
+    assert conflict_board["at_top"] is False
+    assert conflict_board["declared"] == {"conflict_of_interest": True,
+                                          "immediate_danger": False}
+    calm_board = incident_referral_escalation(
+        repo, int(conflicted["id"]), as_of="2026-09-03")
+    assert calm_board["moved"] is False
+    assert calm_board["to_rung"] == "club_welfare_officer"
+    assert calm_board["reasons"] == []
+    assert calm_board["response_by"] == "2026-09-10"
+
+
+def test_escalation_queue_category_lens_and_top(repo) -> None:
+    from seasonline.safeguarding_adapters import incident_escalation_queue
+
+    minor_case = _incident(repo, severity="minor", status="reported")
+    serious_case = _incident(repo)
+    harm_queue = incident_escalation_queue(
+        repo, as_of="2026-09-20", category="physical_harm")
+    assert harm_queue["category"] == "physical_harm"
+    assert harm_queue["open_incidents"] == 2
+    harm_lines = {line["incident_id"]: line for line in harm_queue["queue"]}
+    assert harm_lines[int(minor_case["id"])]["effective_severity"] == "high"
+    assert harm_lines[int(serious_case["id"])]["effective_severity"] == "high"
+    assert harm_lines[int(serious_case["id"])]["missed_deadline"] is True
+    assert harm_lines[int(serious_case["id"])]["referral_by"] == "2026-09-03"
+    assert int(serious_case["id"]) in harm_queue["climbing"]
+    assert harm_queue["current_rung"] == "club_welfare_officer"
+    top_queue = incident_escalation_queue(
+        repo, as_of="2026-09-20", current_rung="emergency_services")
+    assert top_queue["at_top"] == [int(serious_case["id"]),
+                                   int(minor_case["id"])] or \
+        set(top_queue["at_top"]) == {int(serious_case["id"]),
+                                     int(minor_case["id"])}
+
+
+def test_closure_queue_early_list_and_reporter(repo) -> None:
+    from seasonline.safeguarding_adapters import incident_closure_queue
+
+    fresh_case = _incident(repo)
+    aged_case = _incident(repo, severity="minor", status="reported")
+    queue_board = incident_closure_queue(repo, as_of="2026-09-05")
+    assert queue_board["open_incidents"] == 2
+    assert queue_board["early"] == [int(fresh_case["id"])]
+    assert queue_board["ready"] == []
+    queue_lines = {line["incident_id"]: line for line in queue_board["queue"]}
+    assert queue_lines[int(fresh_case["id"])]["reported_by"] == "coach"
+    assert queue_lines[int(fresh_case["id"])]["days_open"] == 4
+    assert queue_lines[int(aged_case["id"])]["minimum_days"] == 0
+    assert queue_lines[int(aged_case["id"])]["early"] is False
+    assert "actions_complete" in queue_lines[int(aged_case["id"])]["missing"]
