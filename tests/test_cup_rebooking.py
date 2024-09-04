@@ -123,3 +123,105 @@ def test_displacement_summary_by_division() -> None:
     assert by_division["Premier"]["displaced"] == 1
     assert by_division["Championship"]["no_slot"] == 1
     assert by_division["Championship"]["worst_delay_days"] == 13
+
+
+def test_displacement_buffer_boundary_is_inclusive() -> None:
+    boundary_fixture = LeagueFixture(11, 110, 120, SAT)
+    edge_slots = [_slot(110, "league", 0), _slot(120, "league", 0),
+                  _slot(120, "cup", 3)]
+    edge_lines = rebooking_plan([boundary_fixture], edge_slots, min_gap_days=3)
+    assert edge_lines[0].rebook_status == "rebooked"
+    assert edge_lines[0].rebook_cup_on == SAT + timedelta(days=3)
+    assert edge_lines[0].rebook_proposed_on == SAT + timedelta(days=7)
+    clear_slots = [_slot(110, "league", 0), _slot(120, "league", 0),
+                   _slot(120, "cup", 4)]
+    clear_lines = rebooking_plan([boundary_fixture], clear_slots, min_gap_days=3)
+    assert clear_lines[0].rebook_status == "stands"
+    assert clear_lines[0].rebook_cup_on is None
+    assert clear_lines[0].rebook_delay_days == 0
+
+
+def test_same_day_cup_tie_displaces_home_fixture() -> None:
+    clash_fixture = LeagueFixture(12, 130, 140, SAT)
+    clash_slots = [_slot(130, "league", 0), _slot(140, "league", 0),
+                   _slot(130, "cup", 0)]
+    clash_lines = rebooking_plan([clash_fixture], clash_slots,
+                                 min_gap_days=2)
+    assert clash_lines[0].rebook_status == "rebooked"
+    assert clash_lines[0].rebook_cup_on == SAT
+    assert clash_lines[0].rebook_proposed_on == SAT + timedelta(days=3)
+    assert clash_lines[0].rebook_delay_days == 3
+    zero_gap_lines = rebooking_plan([clash_fixture], clash_slots,
+                                    min_gap_days=0)
+    assert zero_gap_lines[0].rebook_status == "rebooked"
+    assert zero_gap_lines[0].rebook_proposed_on == SAT + timedelta(days=1)
+
+
+def test_rebooking_horizon_boundary() -> None:
+    horizon_fixture = LeagueFixture(13, 150, 160, SAT)
+    packed_slots = [_slot(150, "league", 0), _slot(150, "cup", 1),
+                    *[_slot(150, "league", offset)
+                      for offset in range(4, 40, 4)]]
+    wide_lines = rebooking_plan([horizon_fixture], packed_slots,
+                                min_gap_days=1, horizon_days=42)
+    assert wide_lines[0].rebook_status == "rebooked"
+    narrow_lines = rebooking_plan([horizon_fixture], packed_slots,
+                                  min_gap_days=1, horizon_days=2)
+    assert narrow_lines[0].rebook_status == "no_slot"
+    assert narrow_lines[0].rebook_proposed_on is None
+    assert narrow_lines[0].rebook_cup_on == SAT + timedelta(days=1)
+
+
+def test_rebooking_competition_name_refusals() -> None:
+    named_fixture = LeagueFixture(14, 170, 180, SAT)
+    name_cases = (
+        ("rebook_competition_names", lambda: rebooking_plan([named_fixture], [],
+                                cup_competition="league")),
+        ("rebook_competition_names", lambda: rebooking_plan([named_fixture], [],
+                                cup_competition="  ")),
+        ("rebook_competition_names", lambda: rebooking_plan([named_fixture], [],
+                                league_competition="")),
+        ("rebook_gap",
+         lambda: rebooking_plan([named_fixture], [], min_gap_days=-1)),
+        ("rebook_horizon",
+         lambda: rebooking_plan([named_fixture], [], horizon_days=121)),
+    )
+    assert_refusals(name_cases, InputError)
+    trophy_slots = [_slot(170, "Trophy", 1), _slot(170, "league", 0)]
+    trophy_lines = rebooking_plan([named_fixture], trophy_slots,
+                                   cup_competition="Trophy", min_gap_days=3)
+    assert trophy_lines[0].rebook_status == "rebooked"
+    assert trophy_lines[0].rebook_proposed_on == SAT + timedelta(days=5)
+
+
+def test_displacement_board_second_division_stands(repo, setup) -> None:
+    from seasonline.competition_adapters import season_cup_displacement
+    from tests.factories import make_division, make_fixture, make_team
+
+    make_fixture(repo, setup)  # Premier opener
+    reserve_division = make_division(repo, int(setup["season"]["id"]),
+                                     name="Reserve", tier=2)  # second league division
+    reserve_home = make_team(repo, int(reserve_division["id"]),
+                             "Gamma Reserves", club_name="Gamma")
+    reserve_away = make_team(repo, int(reserve_division["id"]),
+                             "Delta Reserves", club_name="Delta")
+    reserve_fixture = make_fixture(
+        repo, setup, division_id=int(reserve_division["id"]),
+        home_team_id=int(reserve_home["id"]),
+        away_team_id=int(reserve_away["id"]),
+        scheduled_on="2026-09-06", round_number=1)
+    multi_board = season_cup_displacement(
+        repo, int(setup["season"]["id"]), as_of="2026-09-01", min_gap_days=3)
+    assert multi_board["league_fixtures"] == 2
+    assert multi_board["displaced"] == 0
+    assert multi_board["rebooked"] == 0
+    assert multi_board["no_slot"] == 0
+    reserve_line = next(line for line in multi_board["fixtures"]
+                        if line["fixture_id"] == int(reserve_fixture["id"]))
+    assert reserve_line["division"] == "Reserve"
+    assert reserve_line["status"] == "stands"
+    assert reserve_line["home_club"] == "Gamma"
+    assert reserve_line["away_club"] == "Delta"
+    assert reserve_line["proposed_on"] is None
+    division_names = {row["division"] for row in multi_board["divisions"]}
+    assert division_names == {"Premier", "Reserve"}
