@@ -208,3 +208,58 @@ def test_closeout_verbs_documented() -> None:
                  "approver_same_as_requester", "settlement_blocked",
                  "refund_blocked"):
         assert f"`{code}`" in operations, code
+
+
+LOAN_SAFEGUARDING_VERBS = (
+    "team emergency-loan", "transfer recall-check",
+    "season archive-audit", "incident closure-check",
+    "incident referral-escalation", "season cup-displacement",
+    "season goalkeeper-cover", "season recall-queue",
+    "season handover-readiness", "team loan-cover",
+    "incident closure-queue", "team emergency-candidates",
+    "transfer recall-impact", "season archive-compare",
+    "incident escalation-queue",
+)
+
+
+def test_loan_safeguarding_verbs_documented() -> None:
+    loan_readme = _read("README.md")
+    loan_operations = _read("docs/operations.md")
+    loan_commands = _read("docs/commands.md")
+    _assert_documented(LOAN_SAFEGUARDING_VERBS, loan_readme, loan_operations)
+    for documented_verb in LOAN_SAFEGUARDING_VERBS:
+        assert f"seasonline {documented_verb}`" in loan_commands, documented_verb
+    assert "428 commands" in loan_readme
+    assert "428 commands" in loan_commands
+
+
+def test_loan_boards_on_seeded_demo(demo_db: str,
+                                    capsys: pytest.CaptureFixture[str]) -> None:
+    cover_payload = _payload(capsys, demo_db, "season",
+                             "goalkeeper-cover", "--season-id", "1",
+                             "--as-of", "2026-10-15")
+    assert cover_payload["teams"] == len(cover_payload["cover"])
+    queue_payload = _payload(capsys, demo_db, "season", "recall-queue",
+                             "--season-id", "1", "--as-of", "2027-01-20")
+    assert queue_payload["loans"] == len(queue_payload["queue"])
+    displacement_payload = _payload(
+        capsys, demo_db, "season", "cup-displacement", "--season-id", "1", "--as-of", "2026-09-01")
+    assert displacement_payload["displaced"] == (
+        displacement_payload["rebooked"] + displacement_payload["no_slot"])
+    handover_payload = _payload(
+        capsys, demo_db, "season", "handover-readiness",
+        "--season-id", "1", "--as-of", "2027-06-01")
+    assert handover_payload["archive_judged"] is False
+    assert handover_payload["archive_complete"] is None
+
+
+def test_safeguarding_queues_on_seeded_demo(
+        demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
+    closure_payload = _payload(
+        capsys, demo_db, "incident", "closure-queue", "--as-of", "2026-09-20")
+    assert closure_payload["open_incidents"] == len(closure_payload["queue"])
+    escalation_payload = _payload(
+        capsys, demo_db, "incident", "escalation-queue", "--as-of", "2026-09-20")
+    assert escalation_payload["open_incidents"] == len(
+        escalation_payload["queue"])
+    assert escalation_payload["current_rung"] == "club_welfare_officer"

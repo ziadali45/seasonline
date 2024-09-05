@@ -81,7 +81,7 @@ def incident_concern_board(repo: Repository, *, as_of: str, category: str = "oth
                                threshold=threshold)
     aggregate = anonymised_aggregate(concern_records,
                                      minimum_cell=minimum_cell)
-    return { "as_of": as_of, "category": category,
+    return {"as_of": as_of, "category": category,
         "incidents": len(incident_rows),
         "open": ageing.ageing_open, "overdue": ageing.ageing_overdue,
         "stale": ageing.ageing_stale,
@@ -147,7 +147,7 @@ def incident_closure_check(repo: Repository, incident_id: int, *,
     the output beside the verdict they produced.  Nothing
     closes here; the verdict is read before anyone resolves.
     """
-    closure_incident, closure_occurred, closure_day = _incident_at( repo, incident_id, as_of)
+    closure_incident, closure_occurred, closure_day = _incident_at(repo, incident_id, as_of)
     closure_declared = {"referral_made": referral_made,
                 "risk_assessed": risk_assessed,
                 "support_plan": support_plan,
@@ -171,7 +171,7 @@ def _closure_line(incident: Row, occurred_on: date, reading_day: date,
     and required items before any paperwork is counted.
     """
     closure_triage = triage_concern(category, _judged_severity(incident), reported_on=occurred_on)
-    closure_facts = ClosureFacts( closure_category=category,
+    closure_facts = ClosureFacts(closure_category=category,
         closure_severity=closure_triage.concern_effective_severity,
         closure_status=_concern_status(incident),
         closure_referral_made=declared["referral_made"],
@@ -195,10 +195,9 @@ def _closure_line(incident: Row, occurred_on: date, reading_day: date,
             "required": list(closure_verdict.closure_required)}
 
 
-
 def _open_incidents(repo: Repository, reading_day: date) -> list[Row]:
     """Open incidents on or before the reading date, oldest first."""
-    return repo.store.query( "SELECT * FROM incidents WHERE status IN"
+    return repo.store.query("SELECT * FROM incidents WHERE status IN"
         " ('reported', 'investigating') AND occurred_on <= ?"
         " ORDER BY occurred_on, id", (reading_day.isoformat(),))
 
@@ -252,7 +251,7 @@ def _incident_at(repo: Repository, incident_id: int,
     reading_day = parse_date(as_of, field="as_of")
     occurred_on = parse_date(str(incident["occurred_on"]), field="occurred_on")
     if reading_day < occurred_on:
-        raise RefusalError( "incident_before_occurrence",
+        raise RefusalError("incident_before_occurrence",
             f"incident {incident_id} occurred {occurred_on}, "
             f"after the reading date {as_of}")
     return incident, occurred_on, reading_day
@@ -271,9 +270,9 @@ def incident_referral_escalation(
     operator-declared, named in the output beside the verdict.
     Closed incidents refuse -- escalation is for live concerns.
     """
-    referral_incident, referral_occurred, referral_day = _incident_at( repo, incident_id, as_of)
+    referral_incident, referral_occurred, referral_day = _incident_at(repo, incident_id, as_of)
     if _concern_status(referral_incident) == "closed":
-        raise RefusalError( "referral_incident_closed",
+        raise RefusalError("referral_incident_closed",
             f"incident {incident_id} is closed; nothing to escalate")
     referral_earlier = _earlier_from_reporter(repo, referral_incident, referral_day)
     return {"incident_id": incident_id, "as_of": as_of, "category": category,
@@ -288,7 +287,7 @@ def incident_referral_escalation(
 def _earlier_from_reporter(repo: Repository, incident: Row, reading_day: date) -> int:
     """Earlier incidents from the same reporter, blank never repeats."""
     reporter = str(incident["reported_by"] or "")
-    return repo.store.scalar_int( "SELECT COUNT(*) FROM incidents WHERE reported_by = ?"
+    return repo.store.scalar_int("SELECT COUNT(*) FROM incidents WHERE reported_by = ?"
         " AND reported_by != '' AND id != ? AND occurred_on <= ?",
         (reporter, int(incident["id"]), reading_day.isoformat()))
 

@@ -44,7 +44,7 @@ def record_payment(
         payment_invoice = repo.get("invoice", invoice_id)
         team_id = team_id if team_id is not None else payment_invoice["team_id"]
         player_id = player_id if player_id is not None else payment_invoice["player_id"]
-    payment = repo.create( "payment",
+    payment = repo.create("payment",
         {"invoice_id": invoice_id, "team_id": team_id, "player_id": player_id,
             "received_on": received_on, "amount_cents": amount_cents,
             "method": method, "reference": reference or None,},
@@ -64,7 +64,7 @@ def allocate_payment(
     invoice_id: int | None = None,) -> list[Row]:
     payment = repo.get("payment", payment_id)
     refuse_status(payment, ("reversed", "refunded"), "payment_closed", "payment")
-    allocated = repo.store.scalar_int( "SELECT COALESCE(SUM(amount_cents),0) FROM allocations"
+    allocated = repo.store.scalar_int("SELECT COALESCE(SUM(amount_cents),0) FROM allocations"
         " WHERE payment_id = ? AND status = 'active'", (payment_id,))
     remaining = int(payment["amount_cents"]) - allocated
     if remaining <= 0:
@@ -165,7 +165,7 @@ def void_invoice(repo: Repository, invoice_id: int, *, actor: str, at: str, reas
 
 
 @atomic("apply_late_fees", as_of=True)
-def apply_late_fees( repo: Repository, *, as_of: str, actor: str, at: str) -> list[Row]:
+def apply_late_fees(repo: Repository, *, as_of: str, actor: str, at: str) -> list[Row]:
     """Add a late-fee line to overdue invoices under schedules that define one.
 
     Idempotent per invoice per as_of month: a second run in the same month
@@ -186,7 +186,7 @@ def apply_late_fees( repo: Repository, *, as_of: str, actor: str, at: str) -> li
         int(row["invoice_id"])
         for row in repo.store.query("SELECT DISTINCT invoice_id FROM invoice_lines"
             " WHERE description = ? AND status = 'active'",
-            (marker,), )}
+            (marker,),)}
     for invoice in [row for row in overdue
                     if int(row["id"]) not in already]:
         fee = percent_cents(int(invoice["balance_cents"]),
@@ -231,9 +231,9 @@ def team_statement(
         "              THEN 1 ELSE 0 END), 0) AS overdue_invoices"
         " FROM invoices WHERE team_id = ? AND season_id = ?"
         " AND status != 'void'",
-        (statement_on, statement_on, team_id, season_id), ) or {}
-    unallocated = repo.store.scalar_int( UNALLOCATED_PAYMENTS + " AND team_id = ?",
-        (team_id,), )
+        (statement_on, statement_on, team_id, season_id),) or {}
+    unallocated = repo.store.scalar_int(UNALLOCATED_PAYMENTS + " AND team_id = ?",
+        (team_id,),)
     return {"team_id": team_id, "team": team["name"],
         "season_id": season_id, "as_of": statement_on,
         "invoices": statement_totals.get("invoices", 0),

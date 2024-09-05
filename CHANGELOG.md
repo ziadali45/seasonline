@@ -4,6 +4,29 @@ All notable changes to Seasonline are recorded here. Versions follow
 semantic versioning; the version in `pyproject.toml` and
 `seasonline.__version__` move together with release tags.
 
+## Unreleased
+
+Emergency-loan, recall, archive and safeguarding boards wired as
+verbs, with cup displacement rebooking (428 commands; 38 entities,
+23 reports, 20 checks).
+
+- `team emergency-loan`, `season goalkeeper-cover`, `team loan-cover`
+  and `team emergency-candidates` judge goalkeeper cover from
+  approved registrations, suspensions and season windows;
+  `transfer recall-check`, `season recall-queue` and
+  `transfer recall-impact` judge recall clauses, queues and the
+  borrowing squad after a recall.
+- `season archive-audit`, `season archive-compare` and
+  `season handover-readiness` judge archive completeness against
+  the live season closure and compose rollover, archive and
+  seeding legs into one handover verdict.
+- `incident closure-check`, `incident referral-escalation`,
+  `incident closure-queue` and `incident escalation-queue` judge
+  closure checklists and referral-ladder escalation over stored
+  incidents; `season cup-displacement` names league fixtures a
+  cup tie displaces across divisions and proposes rebooking
+  dates that reserve cascade slots.
+
 ## 0.5.0 — 2026-12-26
 
 Multi-competition, youth pathway, transfer window, official grading,
