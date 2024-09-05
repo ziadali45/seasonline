@@ -25,7 +25,7 @@ OPEN_INVOICE = OPEN_INVOICE_STATUSES
 
 
 def refresh_invoice(repo: Repository, invoice_id: int, *, at: str) -> Row:
-    invoice_totals = repo.store.query_one( "SELECT"
+    invoice_totals = repo.store.query_one("SELECT"
         " (SELECT COALESCE(SUM(amount_cents),0) FROM invoice_lines"
         "   WHERE invoice_id = ? AND status = 'active') AS total,"
         " (SELECT COALESCE(SUM(amount_cents),0) FROM allocations"
@@ -38,7 +38,7 @@ def refresh_invoice(repo: Repository, invoice_id: int, *, at: str) -> Row:
     paid = int(invoice_totals.get("paid") or 0)
     credited = int(invoice_totals.get("credited") or 0)
     balance = total - paid - credited
-    repo.set_derived( "invoice", invoice_id,
+    repo.set_derived("invoice", invoice_id,
         {"total_cents": total, "paid_cents": paid,
          "credited_cents": credited, "balance_cents": balance},
         at=at,
@@ -165,7 +165,7 @@ def issue_schedule_invoice(
 
 # Party kind -> (invoice column, party query).  Team and player fee runs
 # share one generation path; adding a party kind is a row here.
-_PARTIES = { "team": (
+_PARTIES = {"team": (
         "team_id",
         "SELECT t.id, t.name FROM teams t JOIN divisions d"
         " ON d.id = t.division_id"
@@ -175,11 +175,11 @@ _PARTIES = { "team": (
         "player_id",
         "SELECT DISTINCT p.id, p.full_name AS name FROM players p"
         " JOIN registrations r ON r.player_id = p.id" + APPROVED_SEASON_REGISTRATIONS +
-        " ORDER BY p.full_name", ),}
+        " ORDER BY p.full_name",),}
 
 
 @atomic("_generate_fees")
-def _generate_fees( repo: Repository, *, fee_schedule_id: int, issued_on: str,
+def _generate_fees(repo: Repository, *, fee_schedule_id: int, issued_on: str,
     actor: str, at: str, applies_to: str,) -> list[Row]:
     """Invoice every party of one kind under a generated_schedule, once each.
 
@@ -206,7 +206,7 @@ def _generate_fees( repo: Repository, *, fee_schedule_id: int, issued_on: str,
         )}
     shares = split_cents(int(generated_schedule["amount_cents"]),
                          int(generated_schedule["instalments"]))
-    return [ issue_schedule_invoice(
+    return [issue_schedule_invoice(
             repo, generated_schedule, party_name=str(party["name"]), shares=shares,
             description=str(generated_schedule["name"]),
             line_label=f"{generated_schedule['name']} instalment",
@@ -216,17 +216,17 @@ def _generate_fees( repo: Repository, *, fee_schedule_id: int, issued_on: str,
         for party in parties if int(party["id"]) not in invoiced]
 
 
-def generate_team_fees( repo: Repository, *, fee_schedule_id: int, issued_on: str,
+def generate_team_fees(repo: Repository, *, fee_schedule_id: int, issued_on: str,
     actor: str, at: str,) -> list[Row]:
     """Invoice every active team in the schedule's season, once."""
-    return _generate_fees( repo, fee_schedule_id=fee_schedule_id, issued_on=issued_on,
+    return _generate_fees(repo, fee_schedule_id=fee_schedule_id, issued_on=issued_on,
         actor=actor, at=at, applies_to="team",
     )
 
 
-def generate_player_fees( repo: Repository, *, fee_schedule_id: int, issued_on: str,
+def generate_player_fees(repo: Repository, *, fee_schedule_id: int, issued_on: str,
     actor: str, at: str,) -> list[Row]:
     """Invoice every approved player in the schedule's season, once."""
-    return _generate_fees( repo, fee_schedule_id=fee_schedule_id, issued_on=issued_on,
+    return _generate_fees(repo, fee_schedule_id=fee_schedule_id, issued_on=issued_on,
         actor=actor, at=at, applies_to="player",
     )

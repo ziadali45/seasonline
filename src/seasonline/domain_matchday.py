@@ -35,8 +35,8 @@ from seasonline.timeutil import parse_date, parse_moment, parse_time
 def _squad_counts(repo: Repository, season_id: int,
                   team_ids: str) -> dict[int, int]:
     """Approved registration counts per playing team, one query."""
-    return { int(row["team_id"]): int(row["approved"])
-        for row in repo.store.query( "SELECT team_id, COUNT(*) AS approved FROM registrations"
+    return {int(row["team_id"]): int(row["approved"])
+        for row in repo.store.query("SELECT team_id, COUNT(*) AS approved FROM registrations"
             " WHERE season_id = ? AND status = 'approved'"
             " AND " + json_in("team_id") + " GROUP BY team_id",
             (season_id, team_ids))}
@@ -78,7 +78,7 @@ def _hard_blockers(repo: Repository, fixture: Row, division: Row,
         (int(division["season_id"]), fixture["scheduled_on"],
          fixture["scheduled_on"], team_ids))
     for row in suspended:
-        blockers.append( f"{row['full_name']} is suspended on {fixture['scheduled_on']}")
+        blockers.append(f"{row['full_name']} is suspended on {fixture['scheduled_on']}")
     return blockers, len(suspended)
 
 
@@ -130,7 +130,7 @@ def _score_block(facts: ReadinessFacts, fixture: Row,
     it there is no honest score, so the fields say so instead
     of back-dating a verdict the operator never saw.
     """
-    kickoff = datetime.combine( parse_date(str(fixture["scheduled_on"]), field="scheduled_on"),
+    kickoff = datetime.combine(parse_date(str(fixture["scheduled_on"]), field="scheduled_on"),
         parse_time(str(fixture["kickoff_at"])))
     assessed = datetime.combine(readiness_on, time.min)
     if assessed > kickoff:
@@ -138,7 +138,7 @@ def _score_block(facts: ReadinessFacts, fixture: Row,
                 "scored_blockers": [], "minutes_to_kickoff": None,
                 "assessment_note": "as_of is after kickoff; not scored"}
     report = readiness_checklist(facts, kickoff, assessed)
-    return { "score": report.score, "verdict": report.verdict,
+    return {"score": report.score, "verdict": report.verdict,
         "completed_checks": list(report.completed),
         "scored_blockers": [
             {"name": name, "severity": severity, "weight": weight}
@@ -154,7 +154,7 @@ def _sheet_rows(repo: Repository, fixture_id: int,
     """Team-sheet status per side; a missing sheet reads as zeros."""
     sheets = {
         int(row["team_id"]): row
-        for row in repo.store.query( "SELECT team_id, status, starters, substitutes, formation"
+        for row in repo.store.query("SELECT team_id, status, starters, substitutes, formation"
             " FROM team_sheets WHERE fixture_id = ?", (fixture_id,))}
     rows: list[dict[str, object]] = []
     for team_id in playing_ids:
@@ -179,7 +179,7 @@ def fixture_readiness(repo: Repository, fixture_id: int, *, as_of: str) -> dict[
     fixture, division = repo.fixture_and_division(fixture_id)
     playing_ids = Repository.fixture_team_ids(fixture)
     team_ids = json_ids(playing_ids)
-    referee = repo.store.query_one( "SELECT id FROM official_assignments WHERE fixture_id = ?"
+    referee = repo.store.query_one("SELECT id FROM official_assignments WHERE fixture_id = ?"
         " AND assignment_role = 'referee' AND status = 'confirmed'",
         (fixture_id,))
     counts = _squad_counts(repo, int(division["season_id"]), team_ids)
@@ -246,7 +246,7 @@ def report_incident(
                                "incident venue is not the fixture venue")
         if venue_id is None and fixture_venue is not None:
             venue_id = int(fixture_venue)
-    incident = repo.create("incident", { "fixture_id": fixture_id, "venue_id": venue_id,
+    incident = repo.create("incident", {"fixture_id": fixture_id, "venue_id": venue_id,
         "occurred_on": occurred.isoformat(), "severity": severity,
         "description": description.strip(),
         "reported_by": reported_by.strip(),

@@ -58,6 +58,20 @@ check_duplication.py` measures filtered duplicate lines, repeated 6-line
 blocks and near-duplicate file pairs against ceilings that only ratchet
 down.
 
+Loan, safeguarding and displacement boards follow the same split.
+`loan_rules.py` judges loan caps, the emergency-goalkeeper
+exception and recall activation with no storage access;
+`loan_adapters.py` reads approved registrations, suspensions,
+transfer rows and match events in batched queries and names the
+window basis behind every verdict. `cup_rebooking.py` is the
+pure displacement cascade -- a cup tie inside the buffer
+displaces a league fixture, proposals reserve their dates so
+later fixtures cannot double-book a club -- and the season
+board keys clubs across divisions before calling it. Archive
+completeness compares bundle counts with the live season
+closure export, so a handover file is judged by evidence
+rather than timestamps.
+
 State guards share one spelling (`errors.require_status`), domain
 transitions one spelling (`Repository.domain_transition`), and fee
 generation one path for team/player parties. When a shape repeats, the
