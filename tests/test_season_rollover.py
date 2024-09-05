@@ -211,3 +211,102 @@ def test_archive_compare_names_closer(repo, setup, tmp_path) -> None:
                                   right=str(left))
     assert same["closer"] == "identical"
     assert same["entity_deltas"] == []
+
+
+def test_archive_audit_scope_mismatch_fails_complete(repo, setup, tmp_path) -> None:
+    import json
+
+    from seasonline import season_bundle
+    from seasonline.season_rollover_adapters import season_archive_audit
+    from tests.factories import AT
+
+    scope_season = int(setup["season"]["id"])
+    scope_archive = tmp_path / "scope.json"
+    season_bundle.write_season_bundle(repo, scope_season, scope_archive,
+                                      exported_at=AT)
+    scope_bundle = json.loads(scope_archive.read_text(encoding="utf-8"))
+    scope_bundle["scope"]["season_id"] = scope_season + 41
+    scope_archive.write_text(json.dumps(scope_bundle), encoding="utf-8")
+    scope_audit = season_archive_audit(repo, scope_season, scope_archive)
+    assert scope_audit["claimed_season_id"] == scope_season + 41
+    assert scope_audit["scope_matches"] is False
+    assert scope_audit["complete"] is False
+    assert scope_audit["problem_entities"] == []
+    assert scope_audit["completeness_basis_points"] == 10000
+    assert scope_audit["expected_rows"] == scope_audit["archived_rows"]
+    assert scope_audit["path"] == str(scope_archive)
+    assert len(str(scope_audit["digest"])) >= 16
+
+
+def test_archive_compare_tied_when_gaps_differ(repo, setup, tmp_path) -> None:
+    import json
+
+    from seasonline import season_bundle
+    from seasonline.season_rollover_adapters import season_archive_compare
+    from tests.factories import AT
+
+    tied_season = int(setup["season"]["id"])
+    tied_source = tmp_path / "tied-source.json"
+    season_bundle.write_season_bundle(repo, tied_season, tied_source,
+                                      exported_at=AT)
+    tied_bundle = json.loads(tied_source.read_text(encoding="utf-8"))
+    team_gap = json.loads(json.dumps(tied_bundle))
+    team_gap["tables"]["team"].pop()
+    team_gap_path = tmp_path / "team-gap.json"
+    team_gap_path.write_text(json.dumps(team_gap), encoding="utf-8")
+    division_gap = json.loads(json.dumps(tied_bundle))
+    division_gap["tables"]["division"].pop()
+    division_gap_path = tmp_path / "division-gap.json"
+    division_gap_path.write_text(json.dumps(division_gap), encoding="utf-8")
+    tied_board = season_archive_compare(
+        repo, tied_season, left=str(team_gap_path),
+        right=str(division_gap_path))
+    assert tied_board["closer"] == "tied"
+    assert tied_board["completeness_delta_basis_points"] == 0
+    assert tied_board["left_complete"] is False
+    assert tied_board["right_complete"] is False
+    assert tied_board["left_problem_entities"] == ["team"]
+    assert tied_board["right_problem_entities"] == ["division"]
+    tied_deltas = {row["entity"]: row for row in tied_board["entity_deltas"]}
+    assert tied_deltas["team"]["delta"] == 1
+    assert tied_deltas["division"]["delta"] == -1
+    assert tied_deltas["team"]["expected"] == 2
+    assert tied_deltas["division"]["expected"] == 1
+
+
+def test_handover_tampered_archive_blocks_ready(repo, setup, tmp_path) -> None:
+    import json
+
+    from seasonline import season_bundle
+    from seasonline.season_rollover_adapters import (
+        season_handover_readiness,
+    )
+    from tests.factories import AT, make_fixture, record_result
+
+    handover_fixture = make_fixture(repo, setup)
+    record_result(repo, handover_fixture, 3, 1)
+    handover_season = int(setup["season"]["id"])
+    handover_archive = tmp_path / "handover.json"
+    season_bundle.write_season_bundle(repo, handover_season,
+                                      handover_archive, exported_at=AT)
+    handover_bundle = json.loads(
+        handover_archive.read_text(encoding="utf-8"))
+    handover_bundle["tables"]["fixture"].pop()
+    handover_archive.write_text(json.dumps(handover_bundle),
+                                encoding="utf-8")
+    blocked_handover = season_handover_readiness(
+        repo, handover_season, as_of="2027-06-01",
+        path=str(handover_archive))
+    assert blocked_handover["ready"] is False
+    assert blocked_handover["rollover_ready"] is True
+    assert blocked_handover["archive_judged"] is True
+    assert blocked_handover["archive_complete"] is False
+    assert blocked_handover["blockers"] == ["archive_incomplete:fixture"]
+    assert blocked_handover["seeds"] == 2
+    assert blocked_handover["archive_completeness_basis_points"] < 10000
+    unjudged_handover = season_handover_readiness(
+        repo, handover_season, as_of="2027-06-01")
+    assert unjudged_handover["archive_judged"] is False
+    assert unjudged_handover["archive_complete"] is None
+    assert unjudged_handover["archive_completeness_basis_points"] is None
+    assert unjudged_handover["ready"] is True
