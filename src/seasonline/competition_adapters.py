@@ -48,7 +48,7 @@ def _season_fixture_rows(repo: Repository, season_id: int, *, as_of: str) -> lis
     """
     repo.get("season", season_id)
     from_day = parse_date(as_of, field="as_of").isoformat()
-    return repo.store.query( "SELECT f.id AS fixture_id, f.scheduled_on,"
+    return repo.store.query("SELECT f.id AS fixture_id, f.scheduled_on,"
         " d.name AS competition,"
         " h.id AS home_id, h.name AS home_name, h.club_name AS home_club,"
         " a.id AS away_id, a.name AS away_name, a.club_name AS away_club"
@@ -107,7 +107,7 @@ def season_cup_displacement(repo: Repository, season_id: int, *,
                 home_team_id=home_key, away_team_id=away_key,
                 fixture_on=parse_date(str(row["scheduled_on"]), field="scheduled_on")))
     if not displacement_fixtures:
-        raise RefusalError( "displacement_no_league_fixtures",
+        raise RefusalError("displacement_no_league_fixtures",
             f"season {season_id} has no league fixtures from {as_of}")
     displacement_plan = rebooking_plan(displacement_fixtures, displacement_slots,
                           cup_competition=cup_competition,
@@ -165,7 +165,7 @@ def _displacement_summary(lines: list[dict[str, object]]
         summary["worst_delay_days"] = max(
             int(str(summary["worst_delay_days"])),
             int(str(line["delay_days"])))
-    return { "league_fixtures": len(lines),
+    return {"league_fixtures": len(lines),
         "displaced": sum(1 for line in lines
                          if line["status"] != "stands"),
         "rebooked": sum(1 for line in lines
@@ -280,7 +280,7 @@ def season_congestion(repo: Repository, season_id: int, *, as_of: str,
 # Movement boards live in movement_adapters; re-exported here so
 # competition callers keep the one import home they already use.
 
-__all__ = [ "division_movement",
+__all__ = ["division_movement",
     "season_composition",
     "season_congestion",
     "season_cup_calendar",

@@ -138,7 +138,7 @@ def register_player(
                              shirt_number=shirt_number)
         if taken is not None:
             raise RefusalError("shirt_taken", f"shirt {shirt_number} already taken on this team")
-    row = repo.create( "registration", {"player_id": player_id, "team_id": team_id,
+    row = repo.create("registration", {"player_id": player_id, "team_id": team_id,
             "season_id": int(season["id"]), "registered_on": registered_on,
             "eligible_from": registered_on,
             "shirt_number": shirt_number,
@@ -203,7 +203,7 @@ def roster_status(repo: Repository, team_id: int, *, season_id: int) -> dict[str
     team, division, _season = repo.team_context(team_id)
     roster_counts = repo.store.query_one(
         "SELECT SUM(status = 'approved') AS approved, SUM(status = 'pending') AS pending"
-        " FROM registrations WHERE team_id = ? AND season_id = ?", (team_id, season_id), ) or {}
+        " FROM registrations WHERE team_id = ? AND season_id = ?", (team_id, season_id),) or {}
     approved = int(roster_counts.get("approved") or 0)
     return {"team_id": team_id, "team": team["name"],
         "approved": approved,

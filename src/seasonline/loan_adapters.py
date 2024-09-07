@@ -314,7 +314,7 @@ def team_emergency_loan(repo: Repository, team_id: int, *,
         "SELECT d.season_id FROM teams t"
         " JOIN divisions d ON d.id = t.division_id WHERE t.id = ?", (team_id,))
     if emergency_team_season != season_id:
-        raise RefusalError( "emergency_team_season",
+        raise RefusalError("emergency_team_season",
             f"team {team_id} does not play in season {season_id}")
     emergency_keepers = [{key: value for key, value in keeper.items()
                 if key != "team_id"}
@@ -337,7 +337,7 @@ def _loan_appearances(repo: Repository, player_id: int, team_id: int, reading_da
     events never count, and fixtures after the reading date
     cannot have been appeared in yet.
     """
-    return repo.store.scalar_int( "SELECT COUNT(DISTINCT e.fixture_id) FROM match_events e"
+    return repo.store.scalar_int("SELECT COUNT(DISTINCT e.fixture_id) FROM match_events e"
         " JOIN fixtures f ON f.id = e.fixture_id"
         " WHERE e.player_id = ? AND e.team_id = ?"
         " AND e.status != 'void' AND f.scheduled_on <= ?",
@@ -364,7 +364,7 @@ def transfer_recall_check(repo: Repository, transfer_id: int, *,
         raise RefusalError("recall_not_loan",
                            f"transfer {transfer_id} is not a loan")
     if recall_transfer["status"] not in ("approved", "completed"):
-        raise RefusalError( "recall_loan_inactive",
+        raise RefusalError("recall_loan_inactive",
             f"loan recall_transfer {transfer_id} is {recall_transfer['status']}")
     clause_windows, recall_basis = _recall_windows(recall_season, recall_opens_on,
                                      recall_closes_on)
@@ -445,7 +445,7 @@ def season_recall_queue(repo: Repository, season_id: int, *, as_of: str,
         " JOIN teams tt ON tt.id = tr.to_team_id"
         " WHERE tr.season_id = ? AND tr.reason = 'loan'"
         " AND tr.status IN ('approved', 'completed') ORDER BY tr.id", (season_id,))
-    queue_appearance_rows = repo.store.query( "SELECT e.player_id, e.team_id,"
+    queue_appearance_rows = repo.store.query("SELECT e.player_id, e.team_id,"
         " COUNT(DISTINCT e.fixture_id) AS appearances"
         " FROM match_events e JOIN fixtures f ON f.id = e.fixture_id"
         " WHERE e.status != 'void' AND f.scheduled_on <= ?"
@@ -477,7 +477,7 @@ def season_recall_queue(repo: Repository, season_id: int, *, as_of: str,
 
 def _approved_squad(repo: Repository, team_id: int, season_id: int) -> list[Row]:
     """Approved registrations for a team-season with positions."""
-    return repo.store.query( "SELECT p.id, p.full_name, p.position FROM registrations r"
+    return repo.store.query("SELECT p.id, p.full_name, p.position FROM registrations r"
         " JOIN players p ON p.id = r.player_id"
         " WHERE r.team_id = ? AND r.season_id = ?"
         " AND r.status = 'approved' ORDER BY p.full_name", (team_id, season_id))
