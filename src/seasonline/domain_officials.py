@@ -57,7 +57,7 @@ def official_eligibility(repo: Repository, *, fixture_id: int,
                          official_id: int, assignment_role: str,
                          max_matches_per_day: int = 2) -> dict[str, object]:
     """Eligibility verdict for one appointment, without writing it."""
-    conflicts = assignment_conflicts( repo, fixture_id=fixture_id, official_id=official_id,
+    conflicts = assignment_conflicts(repo, fixture_id=fixture_id, official_id=official_id,
         assignment_role=assignment_role, max_matches_per_day=max_matches_per_day)
     _fixture, official_division = repo.fixture_and_division(fixture_id)
     return {"fixture_id": fixture_id, "official_id": official_id,
@@ -97,12 +97,12 @@ def assignment_conflicts(
 
 
 @atomic("assign_official")
-def assign_official( repo: Repository, *, fixture_id: int, official_id: int, assignment_role: str,
+def assign_official(repo: Repository, *, fixture_id: int, official_id: int, assignment_role: str,
     actor: str, at: str, fee_cents: int = 0, travel_km: int = 0,
     max_matches_per_day: int = 2,) -> Row:
     if fee_cents < 0 or travel_km < 0:
         raise InputError("assignment_negative", "fee and travel must not be negative")
-    official_conflicts = assignment_conflicts( repo, fixture_id=fixture_id, official_id=official_id,
+    official_conflicts = assignment_conflicts(repo, fixture_id=fixture_id, official_id=official_id,
         assignment_role=assignment_role, max_matches_per_day=max_matches_per_day,
     )
     if official_conflicts:
@@ -148,7 +148,7 @@ def complete_assignment(
     if not no_show:
         fee = int(assignment["fee_cents"] or 0)
         travel = int(assignment["travel_km"] or 0) * TRAVEL_CENTS_PER_KM
-        count = repo.store.scalar_int( "SELECT COUNT(*) FROM official_assignments"
+        count = repo.store.scalar_int("SELECT COUNT(*) FROM official_assignments"
             " WHERE official_id = ? AND status = 'completed'",
             (int(assignment["official_id"]),),
         )

@@ -27,7 +27,7 @@ from seasonline.timeutil import parse_date
 def lodge_appeal(
     repo: Repository, case_id: int, *, lodged_on: str, grounds: str,
     actor: str, at: str, fee_cents: int = 0,
-    decided_on: str | None = None, working_days: int = 5, ) -> Row:
+    decided_on: str | None = None, working_days: int = 5,) -> Row:
     lodged = parse_date(lodged_on, field="lodged_on")
     if decided_on is not None:
         deadline = appeal_deadline(
@@ -57,7 +57,7 @@ def lodge_appeal(
 @atomic("decide_appeal")
 def decide_appeal(
     repo: Repository, appeal_id: int, *, uphold: bool, actor: str, at: str,
-    notes: str = "", ) -> dict[str, object]:
+    notes: str = "",) -> dict[str, object]:
     """Upholding lifts suspensions and waives fines from the case."""
     appeal = repo.get("appeal", appeal_id)
     require_status(appeal, ("lodged", "hearing"), "appeal_not_open", "appeal")

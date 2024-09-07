@@ -108,7 +108,7 @@ def rebooking_plan(fixtures: Sequence[LeagueFixture],
     for league_fixture in ordered_fixtures:
         nearest_cup = _nearest_cup_on(league_fixture, cup_dates_by_team, min_gap_days)
         if nearest_cup is None:
-            rebook_lines.append(RebookLine( league_fixture.fixture_id, league_fixture.home_team_id,
+            rebook_lines.append(RebookLine(league_fixture.fixture_id, league_fixture.home_team_id,
                 league_fixture.away_team_id, league_fixture.fixture_on, "stands", None, 0, None))
             continue
         proposed_date: date | None = None
@@ -131,7 +131,7 @@ def rebooking_plan(fixtures: Sequence[LeagueFixture],
         if proposed_date is not None:
             for team_id in (league_fixture.home_team_id, league_fixture.away_team_id):
                 reserved_dates.setdefault(team_id, set()).add(proposed_date)
-        rebook_lines.append(RebookLine( league_fixture.fixture_id, league_fixture.home_team_id,
+        rebook_lines.append(RebookLine(league_fixture.fixture_id, league_fixture.home_team_id,
             league_fixture.away_team_id, league_fixture.fixture_on,
             "rebooked" if proposed_date else "no_slot", proposed_date,
             (proposed_date - league_fixture.fixture_on).days if proposed_date else 0,

@@ -24,7 +24,7 @@ def _basis_points(numerator: int, denominator: int) -> int:
     return basis_points_of(numerator, denominator)
 
 
-def team_season_summary(repo: Repository, team_id: int, *,season_id: int) -> dict[str, object]:
+def team_season_summary(repo: Repository, team_id: int, *, season_id: int) -> dict[str, object]:
     """Playing, discipline, squad and money picture for one team-season."""
     team = repo.get("team", team_id)
     _division_season = repo.get("season", season_id)
@@ -83,7 +83,7 @@ def team_season_summary(repo: Repository, team_id: int, *,season_id: int) -> dic
     drawn = int(playing.get("drawn") or 0)
     billed = int(money.get("billed_cents") or 0)
     settled = int(money.get("paid_cents") or 0) + int(money.get("credited_cents") or 0)
-    return { "team_id": team_id, "team": team["name"], "season_id": season_id,
+    return {"team_id": team_id, "team": team["name"], "season_id": season_id,
         "played": played, "won": won, "drawn": drawn,
         "lost": played - won - drawn,
         "scored": int(playing.get("scored") or 0),
@@ -151,7 +151,7 @@ def player_season_summary(repo: Repository, player_id: int, *,
         FROM invoices WHERE player_id = ? AND season_id = ?
           AND status != 'void'""", (player_id, season_id))
     clearance_expires = standing.get("clearance_expires_on")
-    return { "player_id": player_id, "player": summary_player["full_name"],
+    return {"player_id": player_id, "player": summary_player["full_name"],
         "season_id": season_id, "as_of": as_of,
         "goals": int(events.get("goals") or 0),
         "own_goals": int(events.get("own_goals") or 0),
