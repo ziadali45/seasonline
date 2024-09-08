@@ -19,11 +19,11 @@ def bundle(repo: Repository, demo: dict) -> dict:
 
 
 def _plan(repo: Repository, bundle: dict) -> dict:
-    return bundle_views.plan_bundle_data( bundle, current_schema=repo.store.schema_version())
+    return bundle_views.plan_bundle_data(bundle, current_schema=repo.store.schema_version())
 
 
 def _validate(repo: Repository, bundle: dict) -> dict:
-    return bundle_views.validate_bundle_data( bundle, current_schema=repo.store.schema_version())
+    return bundle_views.validate_bundle_data(bundle, current_schema=repo.store.schema_version())
 
 
 def _codes(report: dict) -> list[str]:
@@ -140,7 +140,7 @@ def test_export_page_refuses_bad_paging(repo: Repository, demo: dict) -> None:
             bundle_views.export_page(repo, **kwargs)
 
 
-def test_dry_run_rolls_back_everything(repo: Repository, tmp_path,bundle: dict) -> None:
+def test_dry_run_rolls_back_everything(repo: Repository, tmp_path, bundle: dict) -> None:
     from seasonline.store import Store
 
     audit_before = repo.store.scalar_int("SELECT COUNT(*) FROM audit_log")
@@ -156,7 +156,7 @@ def test_dry_run_rolls_back_everything(repo: Repository, tmp_path,bundle: dict) 
 
 
 def test_dry_run_partial_names_retry_rows(repo: Repository, bundle: dict) -> None:
-    bundle["tables"]["team"].append({ "id": 99, "division_id": 4242, "name": "Ghost Town",
+    bundle["tables"]["team"].append({"id": 99, "division_id": 4242, "name": "Ghost Town",
         "short_name": "GHO", "status": "active"})
     outcome = bundle_views.dry_run_bundle(repo, bundle, actor="sec", at=AT)
     assert outcome["partial"] is True and outcome["rolled_back"] is True
@@ -174,7 +174,7 @@ def test_compare_identical_bundles(repo: Repository, bundle: dict) -> None:
     assert compared["totals"] == {"added": 0, "removed": 0, "changed": 0}
 
 
-def test_compare_names_added_removed_changed(repo: Repository,bundle: dict) -> None:
+def test_compare_names_added_removed_changed(repo: Repository, bundle: dict) -> None:
     import copy
 
     other = copy.deepcopy(bundle)
@@ -190,7 +190,7 @@ def test_compare_names_added_removed_changed(repo: Repository,bundle: dict) -> N
     assert compared["totals"] == {"added": 1, "removed": 1, "changed": 1}
 
 
-def test_retry_bundle_carries_only_failed_rows(repo: Repository,bundle: dict) -> None:
+def test_retry_bundle_carries_only_failed_rows(repo: Repository, bundle: dict) -> None:
     bundle["tables"]["team"].append(
         {**bundle["tables"]["team"][0], "id": 99, "name": "Copycats",
          "short_name": "COP", "division_id": 9999})

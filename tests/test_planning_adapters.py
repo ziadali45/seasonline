@@ -12,11 +12,11 @@ def test_official_recommendations_rank_and_explain(
         repo: Repository, setup: dict, fixture: dict) -> None:
     senior = make_official(repo, "Senior Ref", max_travel_km=50)
     junior = make_official(repo, "Junior Ref", qualification_level=2)
-    affiliated = make_official( repo, "Club Ref", affiliated_team_id=setup["teams"][0]["id"])
+    affiliated = make_official(repo, "Club Ref", affiliated_team_id=setup["teams"][0]["id"])
     suspended = make_official(repo, "Banned Ref", status="suspended")
     distant = make_official(repo, "Far Ref", max_travel_km=20)
     unknown = make_official(repo, "Mystery Ref")
-    result = planning_adapters.official_recommendations( repo, int(fixture["id"]),
+    result = planning_adapters.official_recommendations(repo, int(fixture["id"]),
         travel_km={int(senior["id"]): 10, int(junior["id"]): 5,
                    int(affiliated["id"]): 5, int(suspended["id"]): 5,
                    int(distant["id"]): 30})
@@ -62,7 +62,7 @@ def test_official_recommendations_refuse_unknown_role(
             repo, int(fixture["id"]), travel_km={}, role="assessor")
 
 
-def test_arrears_ageing_report_buckets_demo_invoices( repo: Repository, demo: dict) -> None:
+def test_arrears_ageing_report_buckets_demo_invoices(repo: Repository, demo: dict) -> None:
     # Four team invoices of 50000, issued 2026-08-20, due 2026-09-19.
     current = planning_adapters.arrears_ageing_report(
         repo, as_of="2026-09-19")
@@ -87,20 +87,20 @@ def test_arrears_ageing_report_buckets_demo_invoices( repo: Repository, demo: di
             repo, as_of="2026-10-01", team_id=999999)
 
 
-def test_expiry_report_merges_documents_and_clearances( repo: Repository, setup: dict,
+def test_expiry_report_merges_documents_and_clearances(repo: Repository, setup: dict,
         player: dict) -> None:
     league_id = int(setup["league"]["id"])
-    soon = repo.create("document", { "owner_type": "league", "owner_id": league_id,
+    soon = repo.create("document", {"owner_type": "league", "owner_id": league_id,
         "title": "Insurance", "document_type": "insurance",
         "issued_on": "2026-01-01", "expires_on": "2026-09-05",
     }, actor=ACTOR, at=AT, status="valid")
-    repo.create("document", { "owner_type": "league", "owner_id": league_id,
+    repo.create("document", {"owner_type": "league", "owner_id": league_id,
         "title": "Old licence", "document_type": "licence",
         "issued_on": "2025-01-01", "expires_on": "2026-08-01",
     }, actor=ACTOR, at=AT, status="superseded")
     clearance = repo.create("medical-clearance", {
         "player_id": player["id"], "cleared_on": "2026-08-01",
-        "expires_on": "2026-09-20", "provider": "Clinic", }, actor=ACTOR, at=AT, status="valid")
+        "expires_on": "2026-09-20", "provider": "Clinic",}, actor=ACTOR, at=AT, status="valid")
     report = planning_adapters.expiry_report(repo, as_of="2026-09-01")
     assert report["total"] == 2
     by_label = {bucket["label"]: bucket for bucket in report["buckets"]}

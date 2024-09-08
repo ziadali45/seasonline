@@ -58,7 +58,7 @@ def test_schedule_fixture_happy_path(repo: Repository, setup: dict, fixture: dic
 def test_venue_and_team_overlap_conflicts(repo: Repository, setup4: dict) -> None:
     make_fixture(repo, setup4)
     gamma, delta = setup4["teams"][2], setup4["teams"][3]
-    venue_and_conflicts = fixture_conflicts( repo, setup4, gamma, delta, kickoff_at="15:30")
+    venue_and_conflicts = fixture_conflicts(repo, setup4, gamma, delta, kickoff_at="15:30")
     assert any("venue pitch 1" in conflict for conflict in venue_and_conflicts)
     # Same time, other pitch: clear.
     assert fixture_conflicts(repo, setup4, gamma, delta, pitch=2,
@@ -72,10 +72,10 @@ def test_venue_and_team_overlap_conflicts(repo: Repository, setup4: dict) -> Non
 def test_rest_days_rule(repo: Repository, setup3: dict) -> None:
     make_fixture(repo, setup3)  # 2026-09-05, rest_days=2
     with refused("fixture_conflict", message="rest day"):
-        make_fixture( repo, setup3, away_team_id=int(setup3["teams"][2]["id"]),
+        make_fixture(repo, setup3, away_team_id=int(setup3["teams"][2]["id"]),
             round_number=2, scheduled_on="2026-09-07",
         )
-    ok = make_fixture( repo, setup3, away_team_id=int(setup3["teams"][2]["id"]),
+    ok = make_fixture(repo, setup3, away_team_id=int(setup3["teams"][2]["id"]),
         round_number=2, scheduled_on="2026-09-08",
     )
     assert ok["scheduled_on"] == "2026-09-08"
@@ -171,7 +171,7 @@ def test_venue_blackout_and_opening_window_block_fixture(
                      "window ends after venue closes 16:30"]
 
 
-def test_double_header_and_rest_hours_gate(repo: Repository, setup: dict,fixture: dict) -> None:
+def test_double_header_and_rest_hours_gate(repo: Repository, setup: dict, fixture: dict) -> None:
     alpha_id, beta_id = team_ids(setup)
     same_day = fixture_conflicts(repo, setup, beta_id, alpha_id, pitch=2,
                                  kickoff_at="20:00")
@@ -267,7 +267,7 @@ def test_calendar_plan_flags_blacked_out_rows(repo: Repository, setup4: dict) ->
     assert cleared["conflicted_rows"] == 0
 
 
-def test_generation_rest_rule_refuses_whole_calendar( repo: Repository, setup4: dict) -> None:
+def test_generation_rest_rule_refuses_whole_calendar(repo: Repository, setup4: dict) -> None:
     with refused("fixture_conflict", message="rest_shortfall_hours"):
         round_robin(repo, setup4, round_gap_days=2, min_rest_hours=72)
     assert repo.list_rows("fixture") == []
@@ -315,11 +315,11 @@ def test_round_robin_refuses_unknown_division_atomically(
 
     before_fixtures = repo.count("fixture")
     with refused("not_found"):
-        generate_round_robin( repo, division_id=4242, first_round_on="2026-09-05",
+        generate_round_robin(repo, division_id=4242, first_round_on="2026-09-05",
             kickoff_at="15:00", actor=ACTOR, at=AT)
     assert repo.count("fixture") == before_fixtures
     with refused("round_gap", InputError):
-        generate_round_robin( repo, division_id=int(setup4["division"]["id"]),
+        generate_round_robin(repo, division_id=int(setup4["division"]["id"]),
             first_round_on="2026-09-05", kickoff_at="15:00",
             actor=ACTOR, at=AT, round_gap_days=0)
     assert repo.count("fixture") == before_fixtures

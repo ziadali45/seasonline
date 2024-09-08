@@ -44,7 +44,7 @@ def test_unscoped_ledger_counts_every_competition() -> None:
     assert unscoped_ledger.remaining == 0
     assert unscoped_ledger.completed_on == "2026-10-10"
     assert unscoped_ledger.next_counting_fixture_id == 7
-    early = assess_serving_ledger( matches_banned=5, starts_on="2026-09-01", scope_division_id=None,
+    early = assess_serving_ledger(matches_banned=5, starts_on="2026-09-01", scope_division_id=None,
         fixtures=FIXTURES, as_of="2026-09-20")
     assert (early.served, early.remaining) == (3, 2)
     assert early.completed_on is None
@@ -53,14 +53,14 @@ def test_unscoped_ledger_counts_every_competition() -> None:
 
 
 def test_serving_ledger_input_refusals() -> None:
-    assert_refusals([ ("matches_banned", lambda: assess_serving_ledger(
+    assert_refusals([("matches_banned", lambda: assess_serving_ledger(
             matches_banned=0, starts_on="2026-09-01", scope_division_id=None,
             fixtures=(), as_of="2026-10-01")), ("serving_as_of", lambda: assess_serving_ledger(
             matches_banned=1, starts_on="2026-09-10", scope_division_id=None,
             fixtures=(), as_of="2026-09-01")),
         ("date_format", lambda: assess_serving_ledger(
             matches_banned=1, starts_on="01/09/2026", scope_division_id=None,
-            fixtures=(), as_of="2026-10-01")), ], InputError)
+            fixtures=(), as_of="2026-10-01")),], InputError)
     empty_ledger = assess_serving_ledger(
         matches_banned=3, starts_on="2026-09-01", scope_division_id=10,
         fixtures=(), as_of="2026-10-01")
@@ -76,7 +76,7 @@ def test_serving_ledger_counts_reconcile_property() -> None:
     for _trial in range(250):
         banned = rng.randint(1, 6)
         scope = rng.choice((None, 10, 20))
-        rows = tuple(ServingFixture( index + 1, rng.choice((10, 20)),
+        rows = tuple(ServingFixture(index + 1, rng.choice((10, 20)),
             f"2026-{rng.randint(9, 12):02d}-{rng.randint(1, 28):02d}",
             rng.choice(statuses)) for index in range(rng.randint(0, 14)))
         property_ledger = assess_serving_ledger(
@@ -199,12 +199,12 @@ def test_appeal_effects_over_served_and_refusals() -> None:
     over_served = assess_appeal_effects(**{
         **APPEAL_CASE, "outcome": "partially_upheld", "matches_served": 9})
     assert (over_served.remaining_before, over_served.remaining_after) == (0, 0)
-    assert_refusals([ ("unknown_appeal_outcome", lambda: assess_appeal_effects(
+    assert_refusals([("unknown_appeal_outcome", lambda: assess_appeal_effects(
             outcome="ignored", **APPEAL_CASE)),
         ("appeal_fine_cents", lambda: assess_appeal_effects(
             outcome="upheld", **{**APPEAL_CASE, "fine_cents": -1})),
         ("appeal_matches_served", lambda: assess_appeal_effects(
-            outcome="upheld", **{**APPEAL_CASE, "matches_served": -1})), ], InputError)
+            outcome="upheld", **{**APPEAL_CASE, "matches_served": -1})),], InputError)
 
 
 def test_appeal_effects_never_worsen_sanction_property() -> None:
@@ -265,7 +265,7 @@ def test_appeal_effects_view_prices_each_outcome(repo, setup) -> None:
     assert repo.get("appeal", int(priced_appeal["id"]))["status"] == "lodged"
 
 
-def test_withdraw_appeal_before_hearing_refunds_three_quarters( repo, setup) -> None:
+def test_withdraw_appeal_before_hearing_refunds_three_quarters(repo, setup) -> None:
     from seasonline.discipline_followthrough import withdraw_appeal
     from tests.factories import ACTOR, AT, refused
 
@@ -283,7 +283,7 @@ def test_withdraw_appeal_before_hearing_refunds_three_quarters( repo, setup) -> 
                         reason="again", actor=ACTOR, at=AT)
 
 
-def test_withdraw_appeal_after_hearing_through_cli( repo, setup, db_path, capsys) -> None:
+def test_withdraw_appeal_after_hearing_through_cli(repo, setup, db_path, capsys) -> None:
     from tests.factories import ACTOR, AT, cli_fails, cli_json
 
     _case, appeal = _appealed_case(repo, setup)
