@@ -43,7 +43,7 @@ def test_qualification_and_affiliation_conflicts(repo: Repository, setup: dict,
     junior = make_official(repo, "Junior Ref", qualification_level=2)
     conflicts = assignment_conflicts(repo, fixture, junior, "referee")
     assert conflicts == ["referee level 2 below required 5"]
-    affiliated = make_official( repo, "Club Ref", affiliated_team_id=int(setup["teams"][0]["id"])
+    affiliated = make_official(repo, "Club Ref", affiliated_team_id=int(setup["teams"][0]["id"])
     )
     conflicts = assignment_conflicts(repo, fixture, affiliated, "assistant-1")
     assert conflicts == ["official is affiliated with a playing team"]
@@ -51,7 +51,7 @@ def test_qualification_and_affiliation_conflicts(repo: Repository, setup: dict,
         assign_official(repo, fixture, junior)
 
 
-def test_double_booking_and_role_taken(repo: Repository, setup4: dict,official: dict) -> None:
+def test_double_booking_and_role_taken(repo: Repository, setup4: dict, official: dict) -> None:
     first = make_fixture(repo, setup4)
     second = make_fixture(repo, setup4, home_team_id=int(setup4["teams"][2]["id"]),
         away_team_id=int(setup4["teams"][3]["id"]), pitch=2, kickoff_at="16:00",
@@ -78,7 +78,7 @@ def test_decline_no_show_and_unassigned(repo: Repository, setup: dict,
     assert outcome["assignment"]["status"] == "no-show"
 
 
-def test_official_statement_exact_totals(repo: Repository, setup: dict,official: dict) -> None:
+def test_official_statement_exact_totals(repo: Repository, setup: dict, official: dict) -> None:
     first = make_fixture(repo, setup)
     second = make_fixture(repo, setup, round_number=2, scheduled_on="2026-09-12", pitch=2,
     )
@@ -127,10 +127,10 @@ def test_officials_plan_ranks_by_load_then_grade(
     referee = plan["roles"]["referee"]
     assert referee["required_level"] == 5
     assert referee["filled"] is False
-    assert [row["name"] for row in referee["candidates"]] == [ "Junior Ref", "Senior Ref"]
+    assert [row["name"] for row in referee["candidates"]] == ["Junior Ref", "Senior Ref"]
     assistant = plan["roles"]["assistant-1"]
     assert assistant["required_level"] == 4
-    assert [row["name"] for row in assistant["candidates"]] == [ "Junior Ref", "Senior Ref"]
+    assert [row["name"] for row in assistant["candidates"]] == ["Junior Ref", "Senior Ref"]
     assign_official(repo, fixture, junior)
     after = officials_plan(repo, fixture)
     assert after["roles"]["referee"]["filled"] is True
@@ -139,11 +139,11 @@ def test_officials_plan_ranks_by_load_then_grade(
         officials_plan(repo, fixture, limit=0)
 
 
-def test_officials_plan_excludes_overlap_and_capped( repo: Repository, setup4: dict) -> None:
+def test_officials_plan_excludes_overlap_and_capped(repo: Repository, setup4: dict) -> None:
     busy = make_official(repo, "Busy Ref", qualification_level=8)
     free = make_official(repo, "Free Ref", qualification_level=8)
     fixture = make_fixture(repo, setup4)
-    other = make_fixture( repo, setup4, home_team_id=int(setup4["teams"][2]["id"]),
+    other = make_fixture(repo, setup4, home_team_id=int(setup4["teams"][2]["id"]),
         away_team_id=int(setup4["teams"][3]["id"]), pitch=2)
     assign_official(repo, other, busy)
     plan = officials_plan(repo, fixture)
