@@ -263,3 +263,11 @@ def test_safeguarding_queues_on_seeded_demo(
     assert escalation_payload["open_incidents"] == len(
         escalation_payload["queue"])
     assert escalation_payload["current_rung"] == "club_welfare_officer"
+
+
+def test_documented_catalogue_counts_match_registry() -> None:
+    registry_names = [verb.name for verb in all_verbs()]
+    assert len(registry_names) == 428
+    assert len(set(registry_names)) == 428
+    for loan_verb_name in LOAN_SAFEGUARDING_VERBS:
+        assert registry_names.count(loan_verb_name) == 1

@@ -307,8 +307,8 @@ def test_latest_changelog_counts_match_registries() -> None:
 # measured remainder after the cleanup batches; they may only
 # fall -- a slice that touches a listed file fixes its slips
 # and lowers the baseline in the same commit.
-ARTIFACT_BASELINE = {"comma_nospace": 38, "open_space": 32,
-                     "close_space": 15, "blank_runs": 0}
+ARTIFACT_BASELINE = {"comma_nospace": 30, "open_space": 23,
+                     "close_space": 13, "blank_runs": 0}
 
 
 def _artifact_counts() -> dict[str, int]:
