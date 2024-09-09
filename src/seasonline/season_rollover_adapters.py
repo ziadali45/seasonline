@@ -89,7 +89,6 @@ def _season_counts(repo: Repository,
     return counts
 
 
-
 def _archive_counts(path: Path) -> tuple[dict[str, object], dict[str, int]]:
     """A bundle with its carried row counts per entity."""
     bundle = portability.read_bundle(path)
