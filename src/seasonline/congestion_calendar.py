@@ -1,0 +1,174 @@
+"""Combined-calendar load by week: league, cup and playoff together.
+
+``cup_planning`` judges rolling windows and ``cup_rest`` the gaps
+between fixtures; this module buckets the same slots into calendar
+weeks (Monday-start) so an operator reads load the way a fixture
+list is published -- one row per club per week, split by the kind
+of competition filling it.  Pure functions over ``CupFixtureSlot``
+values; malformed input is a typed refusal, never a repaired week.
+"""
+
+from collections.abc import Sequence
+from datetime import date, timedelta
+from typing import NamedTuple
+
+from seasonline.cup_planning import CupFixtureSlot, _checked_slots
+from seasonline.errors import refuse_input_if as _load_bad
+from seasonline.money import basis_points_of
+
+
+class WeeklyLoadLine(NamedTuple):
+    """One club's fixtures inside one Monday-start calendar week."""
+
+    load_team_id: int
+    load_week_start: date
+    load_league: int
+    load_cup: int
+    load_playoff: int
+    load_total: int
+    load_competitions: tuple[str, ...]
+    load_verdict: str
+
+
+class WeeklyLoadSummary(NamedTuple):
+    """Per-club roll-up of the weekly board across the judged slots."""
+
+    weekly_team_id: int
+    weekly_weeks: int
+    weekly_league: int
+    weekly_cup: int
+    weekly_playoff: int
+    weekly_busiest_week: date
+    weekly_busiest_total: int
+    weekly_overloaded_weeks: int
+    weekly_multi_competition_weeks: int
+    weekly_verdict: str
+
+
+def _load_kind(competition: str, *, cup_competition: str,
+               playoff_competition: str) -> str:
+    """Bucket one competition name as cup, playoff or league."""
+    if competition == cup_competition:
+        return "cup"
+    return "playoff" if competition == playoff_competition else "league"
+
+
+def _checked_load_names(cup_competition: str, playoff_competition: str,
+                        max_per_week: int) -> None:
+    """Shared bounds for the weekly board's names and weekly cap."""
+    _load_bad(not cup_competition.strip(), "load_cup_blank",
+              "cup competition name must be non-blank")
+    _load_bad(not playoff_competition.strip(), "load_playoff_blank",
+              "playoff competition name must be non-blank")
+    _load_bad(cup_competition == playoff_competition, "load_names_clash",
+              "cup and playoff competitions must differ")
+    _load_bad(not 1 <= max_per_week <= 14, "load_week_cap",
+              "weekly fixture cap must lie in 1..14")
+
+
+def weekly_load_board(slots: Sequence[CupFixtureSlot], *,
+                      cup_competition: str = "Cup",
+                      playoff_competition: str = "Playoffs",
+                      max_per_week: int = 3) -> tuple[WeeklyLoadLine, ...]:
+    """Fixtures per club per week, split league/cup/playoff.
+
+    Every competition that is neither the named cup nor the named
+    playoff division counts as league, however many league
+    divisions the season fields.  A week is ``overloaded`` above
+    ``max_per_week`` fixtures, ``at_cap`` exactly on it, ``busy``
+    one below it when that still spans two competitions, and
+    ``clear`` otherwise -- two competitions in one week is the
+    congestion signal even under the cap.  Rows sort by week,
+    then heaviest load, then club, so a published week reads
+    worst-first.
+    """
+    _checked_load_names(cup_competition, playoff_competition, max_per_week)
+    load_ordered = _checked_slots(slots)
+    load_buckets: dict[tuple[int, date], list[CupFixtureSlot]] = {}
+    for load_slot in load_ordered:
+        load_monday = load_slot.slot_on - timedelta(
+            days=load_slot.slot_on.weekday())
+        load_buckets.setdefault((load_slot.slot_team_id, load_monday),
+                                []).append(load_slot)
+    load_lines: list[WeeklyLoadLine] = []
+    for (load_team, load_monday), load_week in load_buckets.items():
+        load_kinds = [_load_kind(slot.slot_competition,
+                                 cup_competition=cup_competition,
+                                 playoff_competition=playoff_competition)
+                      for slot in load_week]
+        load_total = len(load_week)
+        load_span = len({slot.slot_competition for slot in load_week})
+        load_verdict = ("overloaded" if load_total > max_per_week
+                        else "at_cap" if load_total == max_per_week
+                        else "busy" if load_span > 1 else "clear")
+        load_lines.append(WeeklyLoadLine(
+            load_team_id=load_team, load_week_start=load_monday,
+            load_league=load_kinds.count("league"),
+            load_cup=load_kinds.count("cup"),
+            load_playoff=load_kinds.count("playoff"),
+            load_total=load_total,
+            load_competitions=tuple(sorted(
+                {slot.slot_competition for slot in load_week})),
+            load_verdict=load_verdict))
+    return tuple(sorted(load_lines, key=lambda row: (row.load_week_start,
+                                                     -row.load_total,
+                                                     row.load_team_id)))
+
+
+def weekly_load_summaries(slots: Sequence[CupFixtureSlot], *,
+                          cup_competition: str = "Cup",
+                          playoff_competition: str = "Playoffs",
+                          max_per_week: int = 3
+                          ) -> tuple[WeeklyLoadSummary, ...]:
+    """Per-club weekly roll-up: busiest week and overloaded count.
+
+    The busiest week breaks ties to the earliest Monday, so the
+    first week an operator must relieve is the one named.  The
+    verdict is ``overloaded`` when any week beats the cap,
+    ``stretched`` when a multi-competition week sits at the cap
+    without beating it, and ``clear`` otherwise.
+    """
+    weekly_board = weekly_load_board(
+        slots, cup_competition=cup_competition,
+        playoff_competition=playoff_competition, max_per_week=max_per_week)
+    weekly_summaries: list[WeeklyLoadSummary] = []
+    for weekly_team in sorted({row.load_team_id for row in weekly_board}):
+        weekly_mine = [row for row in weekly_board
+                       if row.load_team_id == weekly_team]
+        weekly_busiest = max(weekly_mine, key=lambda row: (
+            row.load_total, -row.load_week_start.toordinal()))
+        weekly_over = sum(1 for row in weekly_mine
+                          if row.load_verdict == "overloaded")
+        weekly_multi = sum(1 for row in weekly_mine
+                           if len(row.load_competitions) > 1)
+        weekly_verdict = ("overloaded" if weekly_over
+                          else "stretched" if any(
+                              row.load_verdict == "at_cap"
+                              and len(row.load_competitions) > 1
+                              for row in weekly_mine) else "clear")
+        weekly_summaries.append(WeeklyLoadSummary(
+            weekly_team_id=weekly_team, weekly_weeks=len(weekly_mine),
+            weekly_league=sum(row.load_league for row in weekly_mine),
+            weekly_cup=sum(row.load_cup for row in weekly_mine),
+            weekly_playoff=sum(row.load_playoff for row in weekly_mine),
+            weekly_busiest_week=weekly_busiest.load_week_start,
+            weekly_busiest_total=weekly_busiest.load_total,
+            weekly_overloaded_weeks=weekly_over,
+            weekly_multi_competition_weeks=weekly_multi,
+            weekly_verdict=weekly_verdict))
+    return tuple(sorted(weekly_summaries,
+                        key=lambda row: (-row.weekly_overloaded_weeks,
+                                         -row.weekly_busiest_total,
+                                         row.weekly_team_id)))
+
+
+def load_share_basis_points(board: Sequence[WeeklyLoadLine]) -> int:
+    """Share of judged club-weeks that span two-plus competitions.
+
+    Basis points floored once; an empty board refuses rather than
+    reporting a fabricated zero share over no weeks at all.
+    """
+    _load_bad(not board, "load_board_empty",
+              "at least one weekly load line is required")
+    load_multi = sum(1 for row in board if len(row.load_competitions) > 1)
+    return basis_points_of(load_multi, len(board))

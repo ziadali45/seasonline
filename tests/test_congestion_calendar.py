@@ -1,0 +1,83 @@
+"""Weekly combined-calendar load: exact buckets, verdicts, refusals."""
+
+from datetime import date
+
+from seasonline.congestion_calendar import (
+    load_share_basis_points,
+    weekly_load_board,
+    weekly_load_summaries,
+)
+from seasonline.cup_planning import CupFixtureSlot
+from seasonline.errors import InputError
+from tests.factories import refused
+
+
+def _slot(team: int, competition: str, on: date) -> CupFixtureSlot:
+    return CupFixtureSlot(slot_team_id=team, slot_competition=competition,
+                          slot_on=on)
+
+
+# 2026-09-07 is a Monday; the week runs to Sunday 2026-09-13.
+SLOTS = (
+    _slot(1, "Premier", date(2026, 9, 7)), _slot(1, "Cup", date(2026, 9, 9)),
+    _slot(1, "Premier", date(2026, 9, 12)),
+    _slot(1, "Playoffs", date(2026, 9, 13)),
+    _slot(1, "Premier", date(2026, 9, 19)),
+    _slot(2, "Premier", date(2026, 9, 8)),
+    _slot(2, "Championship", date(2026, 9, 10)),
+)
+
+
+def test_weekly_board_buckets_kinds_and_verdicts() -> None:
+    board = weekly_load_board(SLOTS)
+    assert [(row.load_team_id, row.load_week_start.isoformat(),
+             row.load_league, row.load_cup, row.load_playoff,
+             row.load_total, row.load_verdict) for row in board] == [
+        (1, "2026-09-07", 2, 1, 1, 4, "overloaded"),
+        (2, "2026-09-07", 2, 0, 0, 2, "busy"),
+        (1, "2026-09-14", 1, 0, 0, 1, "clear")]
+    assert board[0].load_competitions == ("Cup", "Playoffs", "Premier")
+    assert board[1].load_competitions == ("Championship", "Premier")
+
+
+def test_weekly_board_at_cap_and_custom_names() -> None:
+    board = weekly_load_board(SLOTS, max_per_week=4)
+    assert board[0].load_verdict == "at_cap"
+    renamed = weekly_load_board(
+        (_slot(3, "League Cup", date(2026, 9, 7)),
+         _slot(3, "Finals", date(2026, 9, 8))),
+        cup_competition="League Cup", playoff_competition="Finals")
+    assert (renamed[0].load_cup, renamed[0].load_playoff,
+            renamed[0].load_league) == (1, 1, 0)
+
+
+def test_weekly_summaries_roll_up_per_club() -> None:
+    summaries = weekly_load_summaries(SLOTS)
+    assert [(row.weekly_team_id, row.weekly_weeks, row.weekly_league,
+             row.weekly_cup, row.weekly_playoff,
+             row.weekly_busiest_week.isoformat(), row.weekly_busiest_total,
+             row.weekly_overloaded_weeks,
+             row.weekly_multi_competition_weeks, row.weekly_verdict)
+            for row in summaries] == [
+        (1, 2, 3, 1, 1, "2026-09-07", 4, 1, 1, "overloaded"),
+        (2, 1, 2, 0, 0, "2026-09-07", 2, 0, 1, "clear")]
+    stretched = weekly_load_summaries(SLOTS, max_per_week=4)
+    assert stretched[0].weekly_verdict == "stretched"
+    assert load_share_basis_points(weekly_load_board(SLOTS)) == 6666
+
+
+def test_weekly_board_refusals() -> None:
+    with refused("load_cup_blank", InputError):
+        weekly_load_board(SLOTS, cup_competition=" ")
+    with refused("load_playoff_blank", InputError):
+        weekly_load_board(SLOTS, playoff_competition="")
+    with refused("load_names_clash", InputError):
+        weekly_load_board(SLOTS, playoff_competition="Cup")
+    with refused("load_week_cap", InputError):
+        weekly_load_board(SLOTS, max_per_week=0)
+    with refused("load_week_cap", InputError):
+        weekly_load_board(SLOTS, max_per_week=15)
+    with refused("cup_slots_empty", InputError):
+        weekly_load_board(())
+    with refused("load_board_empty", InputError):
+        load_share_basis_points(())
