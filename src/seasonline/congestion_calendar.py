@@ -172,3 +172,60 @@ def load_share_basis_points(board: Sequence[WeeklyLoadLine]) -> int:
               "at least one weekly load line is required")
     load_multi = sum(1 for row in board if len(row.load_competitions) > 1)
     return basis_points_of(load_multi, len(board))
+
+
+class CongestionRiskLine(NamedTuple):
+    """Postponement risk for one club across the combined calendar."""
+
+    risk_team_id: int
+    risk_score: int
+    risk_rest_breaches: int
+    risk_cross_breaches: int
+    risk_overloaded_weeks: int
+    risk_busiest_total: int
+    risk_worst_shortfall_days: int
+    risk_verdict: str
+
+
+def congestion_risk_lines(slots: Sequence[CupFixtureSlot], *,
+                          min_rest_days: int = 2, max_per_week: int = 3,
+                          cup_competition: str = "Cup",
+                          playoff_competition: str = "Playoffs"
+                          ) -> tuple[CongestionRiskLine, ...]:
+    """Postponement risk per club from rest breaches and weekly load.
+
+    The score is an exact, auditable sum, never a model: each rest
+    breach across a competition boundary weighs three, a breach
+    inside one competition two, each overloaded week four, and
+    each day of worst shortfall one.  Cross-competition breaches
+    weigh more because neither competition's scheduler owns the
+    gap, so no single postponement conversation fixes it.  The
+    verdict is ``postpone`` at score eight or more, ``watch`` at
+    three or more, and ``clear`` below that.  Rows sort worst
+    score first, then club.
+    """
+    from seasonline.cup_rest import rest_violations
+
+    risk_summaries = weekly_load_summaries(
+        slots, cup_competition=cup_competition,
+        playoff_competition=playoff_competition, max_per_week=max_per_week)
+    risk_breaches = rest_violations(slots, min_rest_days=min_rest_days)
+    risk_lines: list[CongestionRiskLine] = []
+    for risk_summary in risk_summaries:
+        risk_own = [row for row in risk_breaches
+                    if row.rest_team_id == risk_summary.weekly_team_id]
+        risk_cross = sum(1 for row in risk_own if row.rest_cross_competition)
+        risk_worst = max((row.rest_shortfall_days for row in risk_own),
+                         default=0)
+        risk_score = (3 * risk_cross + 2 * (len(risk_own) - risk_cross)
+                      + 4 * risk_summary.weekly_overloaded_weeks + risk_worst)
+        risk_verdict = ("postpone" if risk_score >= 8
+                        else "watch" if risk_score >= 3 else "clear")
+        risk_lines.append(CongestionRiskLine(
+            risk_team_id=risk_summary.weekly_team_id, risk_score=risk_score,
+            risk_rest_breaches=len(risk_own), risk_cross_breaches=risk_cross,
+            risk_overloaded_weeks=risk_summary.weekly_overloaded_weeks,
+            risk_busiest_total=risk_summary.weekly_busiest_total,
+            risk_worst_shortfall_days=risk_worst, risk_verdict=risk_verdict))
+    return tuple(sorted(risk_lines, key=lambda row: (-row.risk_score,
+                                                     row.risk_team_id)))
