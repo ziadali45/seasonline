@@ -81,3 +81,25 @@ def test_weekly_board_refusals() -> None:
         weekly_load_board(())
     with refused("load_board_empty", InputError):
         load_share_basis_points(())
+
+
+def test_congestion_risk_scores_breaches_and_overload() -> None:
+    from seasonline.congestion_calendar import congestion_risk_lines
+
+    lines = congestion_risk_lines(SLOTS)
+    # Club 1: gaps 2 (cross, shortfall 1), 3, 1 (cross, shortfall 2),
+    # 6 -- two cross breaches, one overloaded week: 6+4+2 = 12.
+    # Club 2: Premier to Championship is cross-division, gap 2
+    # (shortfall 1): 3+0+1 = 4.
+    assert [(row.risk_team_id, row.risk_score, row.risk_rest_breaches,
+             row.risk_cross_breaches, row.risk_overloaded_weeks,
+             row.risk_busiest_total, row.risk_worst_shortfall_days,
+             row.risk_verdict) for row in lines] == [
+        (1, 12, 2, 2, 1, 4, 2, "postpone"),
+        (2, 4, 1, 1, 0, 2, 1, "watch")]
+    calm = congestion_risk_lines(
+        (_slot(4, "Premier", date(2026, 9, 7)),
+         _slot(4, "Premier", date(2026, 9, 14))))
+    assert (calm[0].risk_score, calm[0].risk_verdict) == (0, "clear")
+    with refused("cup_rest_minimum", InputError):
+        congestion_risk_lines(SLOTS, min_rest_days=15)
