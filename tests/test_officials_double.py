@@ -1,0 +1,62 @@
+"""Official double-duty: exact verdicts across competitions, refusals."""
+
+from datetime import date
+
+from seasonline.errors import InputError
+from seasonline.officials_double import DutySlot, double_duty_lines
+from tests.factories import refused
+
+
+def _duty(official: int, competition: str, on: date,
+          role: str = "referee") -> DutySlot:
+    return DutySlot(duty_official_id=official, duty_competition=competition,
+                    duty_on=on, duty_role=role)
+
+
+DUTIES = (
+    _duty(1, "Premier", date(2026, 9, 12)),
+    _duty(1, "Cup", date(2026, 9, 12), "assistant-1"),
+    _duty(1, "Premier", date(2026, 9, 19)),
+    _duty(2, "Premier", date(2026, 9, 12)),
+    _duty(2, "Premier", date(2026, 9, 13)),
+    _duty(3, "Cup", date(2026, 9, 12)),
+    _duty(3, "Cup", date(2026, 9, 26)),
+)
+
+
+def test_double_duty_verdicts_exact() -> None:
+    lines = double_duty_lines(DUTIES)
+    assert [(row.double_official_id, row.double_duties,
+             row.double_competitions, row.double_same_day,
+             row.double_cross_competition_days, row.double_rest_breaches,
+             row.double_busiest_week.isoformat(),
+             row.double_busiest_week_duties, row.double_verdict)
+            for row in lines] == [
+        (1, 3, ("Cup", "Premier"), 1, 1, 1, "2026-09-07", 2, "overloaded"),
+        (2, 2, ("Premier",), 0, 0, 1, "2026-09-07", 2, "stretched"),
+        (3, 2, ("Cup",), 0, 0, 0, "2026-09-07", 1, "clear")]
+
+
+def test_double_duty_week_cap_and_rest_bounds() -> None:
+    capped = double_duty_lines(DUTIES, max_per_week=2)
+    assert capped[1].double_verdict == "stretched"  # at cap, plus breach
+    relaxed = double_duty_lines(DUTIES, min_rest_days=0)
+    assert relaxed[1].double_rest_breaches == 0
+    assert relaxed[1].double_verdict == "clear"
+
+
+def test_double_duty_refusals() -> None:
+    with refused("duty_slots_empty", InputError):
+        double_duty_lines(())
+    with refused("duty_official", InputError):
+        double_duty_lines((_duty(0, "Cup", date(2026, 9, 12)),))
+    with refused("duty_competition", InputError):
+        double_duty_lines((_duty(1, " ", date(2026, 9, 12)),))
+    with refused("duty_role", InputError):
+        double_duty_lines((_duty(1, "Cup", date(2026, 9, 12), ""),))
+    with refused("duty_duplicate", InputError):
+        double_duty_lines((*DUTIES, _duty(3, "Cup", date(2026, 9, 12))))
+    with refused("duty_rest_minimum", InputError):
+        double_duty_lines(DUTIES, min_rest_days=15)
+    with refused("duty_week_cap", InputError):
+        double_duty_lines(DUTIES, max_per_week=0)
