@@ -131,7 +131,7 @@ def _violations(row: dict[str, object]) -> int:
 def check_summary(repo: Repository) -> dict[str, object]:
     rows = run_checks(repo)
     failing = [row for row in rows if _violations(row) > 0]
-    return { "checks": len(rows),
+    return {"checks": len(rows),
         "failing": len(failing),
         "violations": sum(_violations(row) for row in rows),
         "failing_checks": [row["check"] for row in failing],}

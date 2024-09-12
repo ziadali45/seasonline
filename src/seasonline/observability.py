@@ -69,7 +69,7 @@ def record_command(verb: str, outcome: str, seconds: float) -> None:
 def health_payload(store_ok: bool, schema_version: int, counts: dict[str, int]) -> dict[str, Any]:
     for entity, count in counts.items():
         ENTITIES.labels(entity=entity).set(count)
-    return { "status": "ok" if store_ok else "degraded",
+    return {"status": "ok" if store_ok else "degraded",
         "service": "seasonline",
         "schema_version": schema_version,
         "entities": counts,}

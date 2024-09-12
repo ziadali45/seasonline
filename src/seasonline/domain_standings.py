@@ -162,7 +162,7 @@ def season_outcomes(repo: Repository, division_id: int, *, as_of: str) -> dict[s
         " AND status IN ('played','forfeited')",
         (division_id,),
     )
-    return { "division_id": division_id,
+    return {"division_id": division_id,
         "as_of": as_of,
         "complete": remaining == 0 and played > 0,
         "fixtures_played": played,
