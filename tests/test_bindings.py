@@ -39,7 +39,8 @@ def test_bound_handlers_cover_domain_verbs() -> None:
                "bundle_manifest", "bundle_plan", "bundle_validate",
                "commands", "export", "health", "import", "init",
                "integrity_proof", "metrics_serve", "restore",
-               "season_export", "season_verify_bundle", "seed_demo"}
+               "season_archive_audit", "season_export",
+               "season_verify_bundle", "seed_demo"}
     declared = {verb.handler for verb in DOMAIN_VERBS + ADMIN_VERBS
                 if verb.handler}
     assert declared == set(BOUND) | special
@@ -67,10 +68,10 @@ def test_bind_alias_defaults_and_falsy_fallback() -> None:
 
 def test_bound_table_keys_are_unique_and_disjoint_from_special() -> None:
     table_keys = [name for name, _func in _BOUND_TABLE]
-    assert len(table_keys) == 192  # bound census
+    assert len(table_keys) == 209  # bound census
     assert len(set(table_keys)) == len(table_keys)
     assert not set(table_keys) & set(_SPECIAL_HANDLERS)
-    assert len(_SPECIAL_HANDLERS) == 22
+    assert len(_SPECIAL_HANDLERS) == 23
     assert len(HANDLERS) == len(table_keys) + len(_SPECIAL_HANDLERS)
     assert set(BOUND) == set(table_keys)
 
@@ -94,7 +95,8 @@ def test_special_handlers_keep_result_wrapping_shapes() -> None:
         "bundle_plan", "bundle_validate", "export", "fixture_conflicts",
         "import", "integrity_check", "integrity_proof",
         "integrity_reconcile", "party_refund", "player_banned", "player_eligibility",
-        "report_list", "report_run", "season_export",
+        "report_list", "report_run", "season_archive_audit",
+        "season_export",
         "season_verify_bundle", "suspension_refresh",
     }
     assert set(_SPECIAL_HANDLERS) == expected_special
