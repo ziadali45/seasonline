@@ -1,0 +1,152 @@
+"""Live congestion boards: weekly load, postponement risk, double-duty.
+
+The pure engines in ``congestion_calendar`` and
+``officials_double`` judge plain slots; this module reads stored
+fixtures and appointments into those slots.  Clubs key on the
+smallest team id they field, exactly as the congestion board
+keys them, so all three boards name the same club the same way.
+Nothing here writes.
+"""
+
+from __future__ import annotations
+
+from seasonline.competition_adapters import _season_club_slots
+from seasonline.congestion_calendar import (
+    congestion_risk_lines,
+    load_share_basis_points,
+    weekly_load_board,
+    weekly_load_summaries,
+)
+from seasonline.errors import RefusalError
+from seasonline.officials_double import DutySlot, double_duty_lines
+from seasonline.repository import Repository
+from seasonline.timeutil import parse_date
+
+
+def season_weekly_load(repo: Repository, season_id: int, *, as_of: str,
+                       cup_competition: str = "Cup",
+                       playoff_competition: str = "Playoffs",
+                       max_per_week: int = 3) -> dict[str, object]:
+    """League/cup/playoff fixtures per club per calendar week.
+
+    A season with no fixtures from ``as_of`` refuses rather than
+    reporting an empty calendar as a clear one.
+    """
+    load_slots, load_names = _season_club_slots(repo, season_id, as_of=as_of)
+    if not load_slots:
+        raise RefusalError("weekly_load_no_fixtures",
+                           f"season {season_id} has no fixtures from {as_of}")
+    load_board = weekly_load_board(
+        load_slots, cup_competition=cup_competition,
+        playoff_competition=playoff_competition, max_per_week=max_per_week)
+    load_summaries = weekly_load_summaries(
+        load_slots, cup_competition=cup_competition,
+        playoff_competition=playoff_competition, max_per_week=max_per_week)
+    return {"season_id": season_id, "as_of": as_of,
+            "cup_competition": cup_competition,
+            "playoff_competition": playoff_competition,
+            "max_per_week": max_per_week,
+            "club_weeks": len(load_board),
+            "multi_competition_share_basis_points":
+                load_share_basis_points(load_board),
+            "overloaded_weeks": sum(1 for row in load_board
+                                    if row.load_verdict == "overloaded"),
+            "weeks": [{"club": load_names[row.load_team_id],
+                       "week_start": row.load_week_start.isoformat(),
+                       "league": row.load_league, "cup": row.load_cup,
+                       "playoff": row.load_playoff, "total": row.load_total,
+                       "competitions": list(row.load_competitions),
+                       "verdict": row.load_verdict} for row in load_board],
+            "clubs": [{"club": load_names[row.weekly_team_id],
+                       "weeks": row.weekly_weeks,
+                       "league": row.weekly_league, "cup": row.weekly_cup,
+                       "playoff": row.weekly_playoff,
+                       "busiest_week": row.weekly_busiest_week.isoformat(),
+                       "busiest_total": row.weekly_busiest_total,
+                       "overloaded_weeks": row.weekly_overloaded_weeks,
+                       "multi_competition_weeks":
+                           row.weekly_multi_competition_weeks,
+                       "verdict": row.weekly_verdict}
+                      for row in load_summaries]}
+
+
+def season_congestion_risk(repo: Repository, season_id: int, *, as_of: str,
+                           min_rest_days: int = 2, max_per_week: int = 3,
+                           cup_competition: str = "Cup",
+                           playoff_competition: str = "Playoffs"
+                           ) -> dict[str, object]:
+    """Postponement risk per club across league, cup and playoffs."""
+    risk_slots, risk_names = _season_club_slots(repo, season_id, as_of=as_of)
+    if not risk_slots:
+        raise RefusalError("congestion_risk_no_fixtures",
+                           f"season {season_id} has no fixtures from {as_of}")
+    risk_lines = congestion_risk_lines(
+        risk_slots, min_rest_days=min_rest_days, max_per_week=max_per_week,
+        cup_competition=cup_competition,
+        playoff_competition=playoff_competition)
+    return {"season_id": season_id, "as_of": as_of,
+            "min_rest_days": min_rest_days, "max_per_week": max_per_week,
+            "clubs_at_risk": sum(1 for row in risk_lines
+                                 if row.risk_verdict == "postpone"),
+            "clubs": [{"club": risk_names[row.risk_team_id],
+                       "score": row.risk_score,
+                       "rest_breaches": row.risk_rest_breaches,
+                       "cross_competition_breaches": row.risk_cross_breaches,
+                       "overloaded_weeks": row.risk_overloaded_weeks,
+                       "busiest_week_total": row.risk_busiest_total,
+                       "worst_shortfall_days": row.risk_worst_shortfall_days,
+                       "verdict": row.risk_verdict} for row in risk_lines]}
+
+
+def season_official_double_duty(repo: Repository, season_id: int, *,
+                                as_of: str, min_rest_days: int = 1,
+                                max_per_week: int = 3) -> dict[str, object]:
+    """Double-duty verdicts for officials appointed in the season.
+
+    Confirmed and completed appointments from ``as_of`` count;
+    offered, declined and no-show appointments are not duty yet
+    or never were.  A season with no such appointments refuses.
+    """
+    repo.get("season", season_id)
+    duty_from = parse_date(as_of, field="as_of").isoformat()
+    duty_rows = repo.store.query(
+        "SELECT a.official_id, a.assignment_role, o.full_name,"
+        " f.scheduled_on, d.name AS competition"
+        " FROM official_assignments a"
+        " JOIN officials o ON o.id = a.official_id"
+        " JOIN fixtures f ON f.id = a.fixture_id"
+        " JOIN divisions d ON d.id = f.division_id"
+        " WHERE d.season_id = ? AND f.scheduled_on >= ?"
+        " AND a.status IN ('confirmed', 'completed')"
+        " ORDER BY a.official_id, f.scheduled_on, a.id",
+        (season_id, duty_from))
+    if not duty_rows:
+        raise RefusalError(
+            "double_duty_no_appointments",
+            f"season {season_id} has no confirmed appointments from {as_of}")
+    duty_names = {int(row["official_id"]): str(row["full_name"])
+                  for row in duty_rows}
+    duty_slots = [DutySlot(
+        duty_official_id=int(row["official_id"]),
+        duty_competition=str(row["competition"]),
+        duty_on=parse_date(str(row["scheduled_on"]), field="scheduled_on"),
+        duty_role=str(row["assignment_role"])) for row in duty_rows]
+    duty_lines = double_duty_lines(duty_slots, min_rest_days=min_rest_days,
+                                   max_per_week=max_per_week)
+    return {"season_id": season_id, "as_of": as_of,
+            "min_rest_days": min_rest_days, "max_per_week": max_per_week,
+            "officials_overloaded": sum(
+                1 for row in duty_lines
+                if row.double_verdict == "overloaded"),
+            "officials": [{"official": duty_names[row.double_official_id],
+                           "duties": row.double_duties,
+                           "competitions": list(row.double_competitions),
+                           "same_day": row.double_same_day,
+                           "cross_competition_days":
+                               row.double_cross_competition_days,
+                           "rest_breaches": row.double_rest_breaches,
+                           "busiest_week": row.double_busiest_week.isoformat(),
+                           "busiest_week_duties":
+                               row.double_busiest_week_duties,
+                           "verdict": row.double_verdict}
+                          for row in duty_lines]}
