@@ -15,6 +15,7 @@ from typing import Any
 
 from seasonline import (
     competition_adapters,
+    congestion_adapters,
     cup_adapters,
     domain_calendar,
     domain_eligibility,
@@ -66,6 +67,10 @@ BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("division_forecast", season_forecast.division_forecast),
     ("season_milestones", season_milestones.season_milestones),
     ("season_congestion", competition_adapters.season_congestion),
+    ("season_weekly_load", congestion_adapters.season_weekly_load),
+    ("season_congestion_risk", congestion_adapters.season_congestion_risk),
+    ("season_official_double_duty",
+     congestion_adapters.season_official_double_duty),
     ("season_cup_displacement",
      competition_adapters.season_cup_displacement),
     ("season_cup_entry", cup_adapters.season_cup_entry),

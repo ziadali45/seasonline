@@ -7,9 +7,13 @@ semantic versioning; the version in `pyproject.toml` and
 ## Unreleased
 
 Emergency-loan, recall, archive and safeguarding boards wired as
-verbs, with cup displacement rebooking (428 commands; 38 entities,
+verbs, with cup displacement rebooking (431 commands; 38 entities,
 23 reports, 20 checks).
 
+- `season weekly-load`, `season congestion-risk` and
+  `season official-double-duty` judge fixture congestion across
+  league, cup and playoff divisions: weekly load per club,
+  postponement risk, and officials appointed across competitions.
 - `team emergency-loan`, `season goalkeeper-cover`, `team loan-cover`
   and `team emergency-candidates` judge goalkeeper cover from
   approved registrations, suspensions and season windows;

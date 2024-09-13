@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-38 entities, 23 reports, 20 integrity checks, 428 commands.
+38 entities, 23 reports, 20 integrity checks, 431 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
@@ -195,7 +195,11 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    division of the same season (one `club_name`) is judged on the combined
    calendar: `season congestion` reports each club's busiest rolling
    window, rest violations spanning competitions, and league fixtures
-   squeezed by the cup. `season cup-entry` gates entrants by division
+   squeezed by the cup. `season weekly-load` buckets league, cup and
+   playoff fixtures per club per calendar week, `season congestion-risk`
+   scores postponement risk from rest breaches and overloaded weeks, and
+   `season official-double-duty` judges officials appointed across
+   divisions on their combined duty list. `season cup-entry` gates entrants by division
    tier and registered squad depth, naming every blocker; `season
    cup-pots` seeds the eligible field into pots with byes to the top
    seeds and a strongest-against-weakest preliminary draw. Between

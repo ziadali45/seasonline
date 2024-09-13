@@ -229,8 +229,8 @@ def test_loan_safeguarding_verbs_documented() -> None:
     _assert_documented(LOAN_SAFEGUARDING_VERBS, loan_readme, loan_operations)
     for documented_verb in LOAN_SAFEGUARDING_VERBS:
         assert f"seasonline {documented_verb}`" in loan_commands, documented_verb
-    assert "428 commands" in loan_readme
-    assert "428 commands" in loan_commands
+    assert "431 commands" in loan_readme
+    assert "431 commands" in loan_commands
 
 
 def test_loan_boards_on_seeded_demo(demo_db: str,
@@ -267,7 +267,7 @@ def test_safeguarding_queues_on_seeded_demo(
 
 def test_documented_catalogue_counts_match_registry() -> None:
     registry_names = [verb.name for verb in all_verbs()]
-    assert len(registry_names) == 428
-    assert len(set(registry_names)) == 428
+    assert len(registry_names) == 431
+    assert len(set(registry_names)) == 431
     for loan_verb_name in LOAN_SAFEGUARDING_VERBS:
         assert registry_names.count(loan_verb_name) == 1

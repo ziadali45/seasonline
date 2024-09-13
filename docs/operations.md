@@ -630,6 +630,12 @@ proposals reserving their dates so the cascade cannot
 double-book a club; no clean date reports `no_slot`. The
 board rolls displacement up per league division with the
 worst rebooking delay each division absorbs.
+`season weekly-load --season-id N --as-of D` buckets league, cup
+and playoff fixtures per club per Monday-start week with an
+overloaded/at-cap/busy verdict; `season congestion-risk` scores
+postponement risk from cross-competition rest breaches and
+overloaded weeks; `season official-double-duty` judges confirmed
+appointments across divisions for same-day and rest breaches.
 
 ## Analytics and league health
 
