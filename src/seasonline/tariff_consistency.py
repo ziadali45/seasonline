@@ -131,3 +131,84 @@ def offence_consistency_lines(cases: Sequence[DecidedSanction], *,
         consistency_rank[row.consistency_verdict],
         -row.consistency_fine_spread_basis_points,
         row.consistency_offence)))
+
+
+class AppealDeviation(NamedTuple):
+    """One appeal judged against the tariff for its offence."""
+
+    deviation_case_id: int
+    deviation_offence: str
+    deviation_division: str
+    deviation_outcome: str
+    deviation_fine_before_cents: int
+    deviation_fine_after_cents: int
+    deviation_tariff_fine_cents: int
+    deviation_before_basis_points: int
+    deviation_after_basis_points: int
+    deviation_verdict: str
+
+
+_APPEAL_OUTCOMES = ("upheld", "rejected", "withdrawn")
+
+
+def appeal_deviation_lines(cases: Sequence[DecidedSanction],
+                           appeals: Sequence[tuple[int, str, int]]
+                           ) -> tuple[AppealDeviation, ...]:
+    """Appeal outcomes tracked against tariff deviation.
+
+    Each appeal is ``(case_id, outcome, fine_after_cents)``: the
+    fine standing after the appeal (the original fine when the
+    appeal was rejected or withdrawn, the reduced fine when
+    upheld).  Deviation is fine over tariff in basis points, so
+    10000bp is exactly tariff.  The verdict is ``corrected`` when
+    an upheld appeal lands within a quarter of tariff after
+    starting outside it, ``still_deviant`` when the standing
+    fine remains outside that band, ``at_tariff`` inside it, and
+    ``increased`` when an appeal somehow leaves a larger fine --
+    named, never netted away.  Appeals naming unknown cases, or
+    two appeals for one case, refuse.
+    """
+    deviation_cases = {case.decided_case_id: case
+                       for case in _checked_decided(cases)}
+    _tariff_bad(not appeals, "tariff_appeals_empty",
+                "at least one appeal is required")
+    _tariff_bad(len({appeal[0] for appeal in appeals}) != len(appeals),
+                "tariff_appeal_duplicate", "one appeal per decided case")
+    deviation_lines: list[AppealDeviation] = []
+    for deviation_case_id, deviation_outcome, deviation_after in appeals:
+        _tariff_bad(deviation_case_id not in deviation_cases,
+                    "tariff_appeal_unknown_case",
+                    f"appeal names unknown case {deviation_case_id}")
+        _tariff_bad(deviation_outcome not in _APPEAL_OUTCOMES,
+                    "tariff_appeal_outcome",
+                    f"appeal outcome must be one of {_APPEAL_OUTCOMES}")
+        _tariff_bad(deviation_after < 0, "tariff_appeal_fine_negative",
+                    "fine after appeal must not be negative")
+        deviation_case = deviation_cases[deviation_case_id]
+        deviation_tariff = tariff_for(deviation_case.decided_offence)
+        deviation_before_bp = basis_points_of(
+            deviation_case.decided_fine_cents, deviation_tariff.fine_cents)
+        deviation_after_bp = basis_points_of(
+            deviation_after, deviation_tariff.fine_cents)
+        deviation_inside = 7_500 <= deviation_after_bp <= 12_500
+        deviation_verdict = (
+            "increased" if deviation_after > deviation_case.decided_fine_cents
+            else "corrected" if deviation_outcome == "upheld"
+            and deviation_inside
+            and not 7_500 <= deviation_before_bp <= 12_500
+            else "at_tariff" if deviation_inside else "still_deviant")
+        deviation_lines.append(AppealDeviation(
+            deviation_case_id=deviation_case_id,
+            deviation_offence=_canonical(deviation_case.decided_offence),
+            deviation_division=deviation_case.decided_division,
+            deviation_outcome=deviation_outcome,
+            deviation_fine_before_cents=deviation_case.decided_fine_cents,
+            deviation_fine_after_cents=deviation_after,
+            deviation_tariff_fine_cents=deviation_tariff.fine_cents,
+            deviation_before_basis_points=deviation_before_bp,
+            deviation_after_basis_points=deviation_after_bp,
+            deviation_verdict=deviation_verdict))
+    deviation_rank = {"increased": 0, "still_deviant": 1,
+                      "corrected": 2, "at_tariff": 3}
+    return tuple(sorted(deviation_lines, key=lambda row: (
+        deviation_rank[row.deviation_verdict], row.deviation_case_id)))

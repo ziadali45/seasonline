@@ -71,3 +71,36 @@ def test_consistency_refusals() -> None:
         offence_consistency_lines((_case(9, "time-wasting", "Premier", 0),))
     with refused("tariff_spread_tolerance", InputError):
         offence_consistency_lines(CASES, spread_tolerance_bp=-1)
+
+
+def test_appeal_deviation_verdicts() -> None:
+    from seasonline.tariff_consistency import appeal_deviation_lines
+
+    lines = appeal_deviation_lines(CASES, (
+        (2, "upheld", 15_000), (1, "rejected", 15_000),
+        (5, "upheld", 40_000), (3, "withdrawn", 2_500)))
+    assert [(row.deviation_case_id, row.deviation_offence,
+             row.deviation_outcome, row.deviation_before_basis_points,
+             row.deviation_after_basis_points, row.deviation_verdict)
+            for row in lines] == [
+        (5, "spitting", "upheld", 10_000, 16_000, "increased"),
+        (2, "violent_conduct", "upheld", 20_000, 10_000, "corrected"),
+        (1, "violent_conduct", "rejected", 10_000, 10_000, "at_tariff"),
+        (3, "dissent", "withdrawn", 10_000, 10_000, "at_tariff")]
+    deviant = appeal_deviation_lines(CASES, ((2, "rejected", 30_000),))
+    assert deviant[0].deviation_verdict == "still_deviant"
+
+
+def test_appeal_deviation_refusals() -> None:
+    from seasonline.tariff_consistency import appeal_deviation_lines
+
+    with refused("tariff_appeals_empty", InputError):
+        appeal_deviation_lines(CASES, ())
+    with refused("tariff_appeal_duplicate", InputError):
+        appeal_deviation_lines(CASES, ((1, "upheld", 0), (1, "upheld", 0)))
+    with refused("tariff_appeal_unknown_case", InputError):
+        appeal_deviation_lines(CASES, ((99, "upheld", 0),))
+    with refused("tariff_appeal_outcome", InputError):
+        appeal_deviation_lines(CASES, ((1, "lodged", 0),))
+    with refused("tariff_appeal_fine_negative", InputError):
+        appeal_deviation_lines(CASES, ((1, "upheld", -5),))
