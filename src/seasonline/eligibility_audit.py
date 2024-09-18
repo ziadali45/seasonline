@@ -9,6 +9,8 @@ the week registration closes.
 from __future__ import annotations
 
 from collections import Counter
+from datetime import date
+from typing import Any
 
 from seasonline.domain_eligibility import (
     is_youth_division,
@@ -105,6 +107,46 @@ def division_waitlist_order(
             "waiting": waiting, "offered": offered}
 
 
+def _registration_audit_codes(
+        registration: Any, *, division: Any, opens: date, closes: date,
+        season_start: date, youth: bool, clashes: dict[int, list[str]],
+        suspended: set[int], roster_counts: Counter[int],
+        shirt_counts: Counter[tuple[int, int]]) -> list[str]:
+    """Audit codes for one registration against the batch-loaded facts.
+
+    Pure judging over rows the caller already loaded: status,
+    window, age band, season-wide clash, roster cap, suspension,
+    youth consent and duplicated shirt, in that stable order.
+    """
+    audit_codes: list[str] = []
+    if registration["player_status"] in ("retired", "archived"):
+        audit_codes.append("player_status")
+    if registration["team_status"] in ("withdrawn", "archived", "suspended"):
+        audit_codes.append("team_status")
+    registered = parse_date(str(registration["registered_on"]))
+    if registered < opens:
+        audit_codes.append("registration_not_open")
+    if registered > closes:
+        audit_codes.append("registration_closed")
+    age = age_on(parse_date(str(registration["date_of_birth"])), season_start)
+    audit_codes.extend(age_band_codes(age, division))
+    others = [name for name in clashes.get(int(registration["player_id"]), [])
+              if name != registration["team_name"]]
+    if others:
+        audit_codes.append("already_registered")
+    if roster_counts[int(registration["team_id"])] > int(division["roster_max"]):
+        audit_codes.append("roster_full")
+    if int(registration["player_id"]) in suspended:
+        audit_codes.append("player_suspended")
+    if youth and not registration["consent_recorded"]:
+        audit_codes.append("consent_missing")
+    shirt = registration["shirt_number"]
+    if shirt is not None and shirt_counts.get(
+            (int(registration["team_id"]), int(shirt)), 0) > 1:
+        audit_codes.append("shirt_duplicate")
+    return audit_codes
+
+
 def division_registration_audit(
         repo: Repository, division_id: int, *, on: str) -> dict[str, object]:
     """Batch re-check of every pending/approved registration in a division.
@@ -153,32 +195,11 @@ def division_registration_audit(
     team_outcomes: dict[int, Counter[str]] = {}
     team_code_counts: dict[int, Counter[str]] = {}
     for registration in audited_registrations:
-        audit_codes: list[str] = []
-        if registration["player_status"] in ("retired", "archived"):
-            audit_codes.append("player_status")
-        if registration["team_status"] in ("withdrawn", "archived", "suspended"):
-            audit_codes.append("team_status")
-        registered = parse_date(str(registration["registered_on"]))
-        if registered < opens:
-            audit_codes.append("registration_not_open")
-        if registered > closes:
-            audit_codes.append("registration_closed")
-        age = age_on(parse_date(str(registration["date_of_birth"])), season_start)
-        audit_codes.extend(age_band_codes(age, division))
-        others = [name for name in clashes.get(int(registration["player_id"]), [])
-                  if name != registration["team_name"]]
-        if others:
-            audit_codes.append("already_registered")
-        if roster_counts[int(registration["team_id"])] > int(division["roster_max"]):
-            audit_codes.append("roster_full")
-        if int(registration["player_id"]) in suspended:
-            audit_codes.append("player_suspended")
-        if youth and not registration["consent_recorded"]:
-            audit_codes.append("consent_missing")
-        shirt = registration["shirt_number"]
-        if shirt is not None and shirt_counts.get(
-                (int(registration["team_id"]), int(shirt)), 0) > 1:
-            audit_codes.append("shirt_duplicate")
+        audit_codes = _registration_audit_codes(
+            registration, division=division, opens=opens, closes=closes,
+            season_start=season_start, youth=youth, clashes=clashes,
+            suspended=suspended, roster_counts=roster_counts,
+            shirt_counts=shirt_counts)
         for code in audit_codes:
             by_code[code] = by_code.get(code, 0) + 1
         audit_team_id = int(registration["team_id"])
