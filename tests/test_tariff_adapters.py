@@ -1,0 +1,68 @@
+"""Live tariff boards over decided cases and decided appeals."""
+
+from seasonline.repository import Repository
+from seasonline.tariff_adapters import (
+    season_appeal_deviations,
+    season_tariff_consistency,
+)
+from tests.factories import (
+    charge_case,
+    decide_appeal,
+    decide_case,
+    league_setup,
+    lodge_appeal,
+    make_case,
+    make_division,
+    make_player,
+    make_team,
+    refused,
+)
+
+
+def _decided(repo: Repository, setup: dict, team: dict, offence: str,
+             fine: int) -> dict:
+    player = make_player(repo, f"Player {offence} {fine}")
+    case = make_case(repo, player, team, offence=offence)
+    charge_case(repo, case)
+    decide_case(repo, case, fine_cents=fine)
+    return case
+
+
+def test_tariff_boards_over_stored_cases(repo: Repository) -> None:
+    setup = league_setup(repo)
+    season_id = int(setup["season"]["id"])
+    premier_team = setup["teams"][0]
+    championship = make_division(repo, season_id, name="Championship",
+                                 tier=2)
+    champ_team = make_team(repo, int(championship["id"]), "Gamma")
+    _decided(repo, setup, premier_team, "violent-conduct", 15_000)
+    deviant = _decided(repo, setup, champ_team, "violent-conduct", 30_000)
+    _decided(repo, setup, premier_team, "other", 1_000)
+    board = season_tariff_consistency(repo, season_id)
+    assert (board["decided_cases"], board["unpriced_cases"],
+            board["inconsistent_offences"]) == (2, 1, 1)
+    line = board["offences"][0]
+    assert (line["offence"], line["divisions"], line["mean_fine_cents"],
+            line["fine_spread_basis_points"], line["verdict"]) == (
+        "violent_conduct", ["Championship", "Premier"], 22_500, 10_000,
+        "inconsistent")
+    with refused("appeal_deviations_no_appeals"):
+        season_appeal_deviations(repo, season_id)
+    appeal = lodge_appeal(repo, deviant)
+    decide_appeal(repo, appeal, uphold=False)
+    deviations = season_appeal_deviations(repo, season_id)
+    assert (deviations["appeals"], deviations["still_deviant"]) == (1, 1)
+    row = deviations["deviations"][0]
+    assert (row["outcome"], row["fine_before_cents"],
+            row["fine_after_cents"], row["before_basis_points"],
+            row["verdict"]) == ("rejected", 30_000, 30_000, 20_000,
+                                "still_deviant")
+
+
+def test_tariff_boards_refuse_empty_season(repo: Repository) -> None:
+    setup = league_setup(repo)
+    season_id = int(setup["season"]["id"])
+    with refused("tariff_consistency_no_cases"):
+        season_tariff_consistency(repo, season_id)
+    with refused("appeal_deviations_no_cases"):
+        season_appeal_deviations(repo, season_id)

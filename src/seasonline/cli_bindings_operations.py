@@ -64,6 +64,7 @@ from seasonline import (
     sponsorship_adapters,
     table_audit,
     table_views,
+    tariff_adapters,
     venue_adapters,
     writeoff_workflow,
 )
@@ -78,6 +79,9 @@ OPERATIONS_BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("appeal_lodge", domain_discipline.lodge_appeal),
     ("appeal_decide", domain_discipline.decide_appeal),
     ("sponsor_board", sponsorship_adapters.sponsor_board),
+    ("season_tariff_consistency",
+     tariff_adapters.season_tariff_consistency),
+    ("season_appeal_deviations", tariff_adapters.season_appeal_deviations),
     ("invoice_create", domain_fees.create_invoice),
     ("invoice_add_line", domain_fees.add_invoice_line),
     ("invoice_issue", domain_fees.issue_invoice),
