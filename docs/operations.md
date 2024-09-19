@@ -636,6 +636,12 @@ overloaded/at-cap/busy verdict; `season congestion-risk` scores
 postponement risk from cross-competition rest breaches and
 overloaded weeks; `season official-double-duty` judges confirmed
 appointments across divisions for same-day and rest breaches.
+`season tariff-consistency --season-id N` audits decided
+sanctions offence by offence: fine spread in basis points of
+the published tariff, ban and points spread across divisions.
+`season appeal-deviations --season-id N` tracks each decided
+appeal against tariff deviation; an upheld appeal waives the
+fine, so its standing fine is zero.
 
 ## Analytics and league health
 
