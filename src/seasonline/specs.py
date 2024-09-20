@@ -136,7 +136,7 @@ def declare(
     transitions: dict[str, tuple[str, ...]] | None = None,
     domain_managed: bool = True,
     unique: tuple[tuple[str, ...], ...] = (),
-    label_field: str = "name", ) -> Entity:
+    label_field: str = "name",) -> Entity:
     """Declare and register one entity; the specs_* tables use only this.
 
     Lifecycles are domain-managed by default: the generic transition verb

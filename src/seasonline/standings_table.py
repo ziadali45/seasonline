@@ -73,7 +73,7 @@ def compute_table(
     *,
     scoring: Scoring = DEFAULT_SCORING,
     deductions: dict[int, int] | None = None,
-    disciplinary: dict[int, int] | None = None, ) -> list[TeamLine]:
+    disciplinary: dict[int, int] | None = None,) -> list[TeamLine]:
     """Build the ordered table.
 
     ``results`` are (home_id, away_id, home_score, away_score) in played
@@ -141,7 +141,7 @@ def compute_table(
 def _break_tie(
     group: list[TeamLine],
     results: list[tuple[int, int, int, int]],
-    scoring: Scoring, ) -> list[TeamLine]:
+    scoring: Scoring,) -> list[TeamLine]:
     ids = {line.team_id for line in group}
     mini_points = dict.fromkeys(ids, 0)
     mini_diff = dict.fromkeys(ids, 0)
