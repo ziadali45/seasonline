@@ -24,7 +24,7 @@ from seasonline.sql_shapes import CASE_TEAM_JOIN
 from seasonline.timeutil import parse_date
 
 
-def division_table_audit(repo: Repository, division_id: int, *,as_of: str) -> dict[str, object]:
+def division_table_audit(repo: Repository, division_id: int, *, as_of: str) -> dict[str, object]:
     """Audit trail behind the table: deductions, forfeits, void results.
 
     Deductions list every case recorded against a division team with

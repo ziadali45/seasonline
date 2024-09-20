@@ -60,7 +60,7 @@ def _separator(upper: MiniLine, lower: MiniLine,
     return "team_name"
 
 
-def division_tied_groups(repo: Repository, division_id: int, *,as_of: str) -> dict[str, object]:
+def division_tied_groups(repo: Repository, division_id: int, *, as_of: str) -> dict[str, object]:
     """Points-tied groups with their head-to-head mini-tables exposed.
 
     The live table already orders tied teams by this mini-league; this
