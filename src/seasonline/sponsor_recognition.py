@@ -168,3 +168,87 @@ def arrears_ageing_by_fee_type(balances: Sequence[OpenBalance], *,
     return tuple(sorted(ageing_lines, key=lambda row: (
         ageing_rank[row.ageing_verdict], -row.ageing_total_cents,
         row.ageing_fee_type)))
+
+
+class ReconciliationException(NamedTuple):
+    """One sponsor money exception needing an operator decision."""
+
+    exception_sponsor: str
+    exception_kind: str
+    exception_amount_cents: int
+    exception_detail: str
+
+
+def reconciliation_exceptions(
+        sponsors: Sequence[tuple[str, int, int, int, str, str]], *,
+        as_of: str, stale_days: int = 30
+        ) -> tuple[ReconciliationException, ...]:
+    """Exceptions across sponsors: invoiced, paid, recognised legs.
+
+    Each sponsor is ``(name, package, invoiced, paid, starts_on,
+    ends_on)``; undated sponsors (blank window) can still raise
+    cash exceptions but no recognition ones.  Kinds, worst first:
+    ``over_invoiced`` (billed beyond the package),
+    ``overpaid`` (cash beyond invoicing), ``uninvoiced_expired``
+    (window ended, package never fully invoiced),
+    ``recognised_unpaid`` (earned revenue unpaid beyond
+    ``stale_days`` of coverage), and ``no_package_billing``
+    (invoiced with no package price).  Amounts are the exact
+    cents at stake, never netted across sponsors.
+    """
+    _recognition_bad(not sponsors, "exceptions_sponsors_empty",
+                     "at least one sponsor is required")
+    _recognition_bad(not 0 <= stale_days <= 365, "exceptions_stale_days",
+                     "stale threshold must lie in 0..365 days")
+    exception_day = parse_date(as_of, field="as_of")
+    exception_lines: list[ReconciliationException] = []
+    for (exception_name, exception_package, exception_invoiced,
+         exception_paid, exception_starts, exception_ends) in sponsors:
+        _recognition_bad(not exception_name.strip(),
+                         "exceptions_sponsor_blank", "sponsor must be named")
+        _recognition_bad(min(exception_package, exception_invoiced,
+                             exception_paid) < 0,
+                         "exceptions_amount_negative",
+                         "sponsor amounts must not be negative")
+        if exception_package == 0 and exception_invoiced > 0:
+            exception_lines.append(ReconciliationException(
+                exception_name, "no_package_billing", exception_invoiced,
+                "invoiced with no package price"))
+            continue
+        if exception_invoiced > exception_package:
+            exception_lines.append(ReconciliationException(
+                exception_name, "over_invoiced",
+                exception_invoiced - exception_package,
+                "invoiced beyond the package price"))
+        if exception_paid > exception_invoiced:
+            exception_lines.append(ReconciliationException(
+                exception_name, "overpaid",
+                exception_paid - exception_invoiced,
+                "paid beyond invoicing"))
+        if not (exception_starts and exception_ends):
+            continue  # undated: no recognition judgement is possible
+        exception_recognition = sponsor_recognition(
+            exception_package, exception_invoiced, exception_paid,
+            starts_on=exception_starts, ends_on=exception_ends,
+            as_of=as_of)
+        if (exception_day > parse_date(exception_ends, field="ends_on")
+                and exception_invoiced < exception_package):
+            exception_lines.append(ReconciliationException(
+                exception_name, "uninvoiced_expired",
+                exception_package - exception_invoiced,
+                "window ended before the package was invoiced"))
+        exception_stale_cents = (exception_package * stale_days
+                                 // exception_recognition
+                                 .recognition_total_days)
+        if (exception_recognition.recognition_paid_gap_cents
+                < -exception_stale_cents):
+            exception_lines.append(ReconciliationException(
+                exception_name, "recognised_unpaid",
+                -exception_recognition.recognition_paid_gap_cents,
+                "recognised revenue unpaid beyond the stale threshold"))
+    exception_rank = {"over_invoiced": 0, "overpaid": 1,
+                      "uninvoiced_expired": 2, "recognised_unpaid": 3,
+                      "no_package_billing": 4}
+    return tuple(sorted(exception_lines, key=lambda row: (
+        exception_rank[row.exception_kind], -row.exception_amount_cents,
+        row.exception_sponsor)))
