@@ -85,3 +85,30 @@ def test_recognition_and_ageing_refusals() -> None:
     with refused("ageing_balance_nonpositive", InputError):
         arrears_ageing_by_fee_type(
             (OpenBalance("fine", date(2026, 11, 1), 0),), as_of="2026-11-14")
+
+
+def test_reconciliation_exceptions_exact() -> None:
+    from seasonline.sponsor_recognition import reconciliation_exceptions
+
+    lines = reconciliation_exceptions((
+        ("Acme", 90_000, 95_000, 95_000, "2026-09-01", "2026-11-29"),
+        ("Beta", 90_000, 45_000, 50_000, "2026-09-01", "2026-11-29"),
+        ("Gamma", 90_000, 45_000, 0, "2026-09-01", "2026-11-29"),
+        ("Delta", 0, 5_000, 5_000, "", ""),
+        ("Epsilon", 90_000, 45_000, 45_000, "2026-09-01", "2026-11-29"),
+    ), as_of="2026-10-15")
+    assert [(row.exception_sponsor, row.exception_kind,
+             row.exception_amount_cents) for row in lines] == [
+        ("Acme", "over_invoiced", 5_000),
+        ("Beta", "overpaid", 5_000),
+        ("Gamma", "recognised_unpaid", 45_000),
+        ("Delta", "no_package_billing", 5_000)]
+    expired = reconciliation_exceptions((
+        ("Zeta", 90_000, 45_000, 45_000, "2026-09-01", "2026-11-29"),),
+        as_of="2026-12-15")
+    assert [(row.exception_kind, row.exception_amount_cents)
+            for row in expired] == [
+        ("uninvoiced_expired", 45_000), ("recognised_unpaid", 45_000)]
+    with refused("exceptions_sponsors_empty", InputError):
+        from seasonline.sponsor_recognition import reconciliation_exceptions
+        reconciliation_exceptions((), as_of="2026-10-15")
