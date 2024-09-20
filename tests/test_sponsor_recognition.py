@@ -1,0 +1,87 @@
+"""Sponsor recognition and fee-type ageing: exact cents, refusals."""
+
+from datetime import date
+
+from seasonline.errors import InputError
+from seasonline.sponsor_recognition import (
+    OpenBalance,
+    arrears_ageing_by_fee_type,
+    sponsor_recognition,
+)
+from tests.factories import refused
+
+WINDOW = {"starts_on": "2026-09-01", "ends_on": "2026-11-29"}  # 90 days
+
+
+def test_recognition_exact_legs() -> None:
+    # 45 of 90 days elapsed: half the 900_00 package recognised.
+    row = sponsor_recognition(90_000, 45_000, 45_000,
+                              as_of="2026-10-15", **WINDOW)
+    assert (row.recognition_recognised_cents,
+            row.recognition_deferred_cents, row.recognition_elapsed_days,
+            row.recognition_total_days, row.recognition_invoiced_gap_cents,
+            row.recognition_paid_gap_cents, row.recognition_verdict) == (
+        45_000, 45_000, 45, 90, 0, 0, "on_track")
+    before = sponsor_recognition(90_000, 0, 0, as_of="2026-08-01", **WINDOW)
+    assert (before.recognition_elapsed_days,
+            before.recognition_recognised_cents) == (0, 0)
+    after = sponsor_recognition(90_000, 90_000, 90_000,
+                                as_of="2027-01-01", **WINDOW)
+    assert (after.recognition_elapsed_days,
+            after.recognition_recognised_cents,
+            after.recognition_deferred_cents) == (90, 90_000, 0)
+
+
+def test_recognition_verdicts() -> None:
+    assert sponsor_recognition(90_000, 95_000, 95_000,
+                               as_of="2026-10-15", **WINDOW
+                               ).recognition_verdict == "over_invoiced"
+    assert sponsor_recognition(90_000, 60_000, 60_000,
+                               as_of="2026-10-15", **WINDOW
+                               ).recognition_verdict == "billing_ahead"
+    assert sponsor_recognition(90_000, 30_000, 30_000,
+                               as_of="2026-10-15", **WINDOW
+                               ).recognition_verdict == "billing_behind"
+    assert sponsor_recognition(90_000, 45_000, 10_000,
+                               as_of="2026-10-15", **WINDOW
+                               ).recognition_verdict == "cash_behind"
+
+
+def test_ageing_by_fee_type_exact() -> None:
+    balances = (
+        OpenBalance("sponsor", date(2026, 12, 1), 10_000),
+        OpenBalance("sponsor", date(2026, 9, 15), 20_000),
+        OpenBalance("team_fee", date(2026, 10, 20), 5_000),
+        OpenBalance("team_fee", date(2026, 11, 20), 15_000),
+    )
+    lines = arrears_ageing_by_fee_type(balances, as_of="2026-11-14")
+    assert [(row.ageing_fee_type, row.ageing_invoices,
+             row.ageing_current_cents, row.ageing_1_30_cents,
+             row.ageing_31_60_cents, row.ageing_61_90_cents,
+             row.ageing_over_90_cents, row.ageing_total_cents,
+             row.ageing_overdue_basis_points, row.ageing_verdict)
+            for row in lines] == [
+        ("sponsor", 2, 10_000, 0, 20_000, 0, 0, 30_000, 6_666, "watch"),
+        ("team_fee", 2, 15_000, 5_000, 0, 0, 0, 20_000, 2_500, "clear")]
+    critical = arrears_ageing_by_fee_type(
+        (OpenBalance("fine", date(2026, 7, 1), 700),), as_of="2026-11-14")
+    assert (critical[0].ageing_over_90_cents,
+            critical[0].ageing_verdict) == (700, "critical")
+
+
+def test_recognition_and_ageing_refusals() -> None:
+    with refused("recognition_package", InputError):
+        sponsor_recognition(0, 0, 0, as_of="2026-10-15", **WINDOW)
+    with refused("recognition_invoiced", InputError):
+        sponsor_recognition(90_000, -1, 0, as_of="2026-10-15", **WINDOW)
+    with refused("recognition_window", InputError):
+        sponsor_recognition(90_000, 0, 0, starts_on="2026-11-29",
+                            ends_on="2026-09-01", as_of="2026-10-15")
+    with refused("ageing_balances_empty", InputError):
+        arrears_ageing_by_fee_type((), as_of="2026-11-14")
+    with refused("ageing_fee_type_blank", InputError):
+        arrears_ageing_by_fee_type(
+            (OpenBalance(" ", date(2026, 11, 1), 100),), as_of="2026-11-14")
+    with refused("ageing_balance_nonpositive", InputError):
+        arrears_ageing_by_fee_type(
+            (OpenBalance("fine", date(2026, 11, 1), 0),), as_of="2026-11-14")
