@@ -50,7 +50,7 @@ def test_closeout_names_drafts_and_unallocated(repo: Repository) -> None:
         "draft_invoices:1", "unallocated_payments_cents:2500"]
 
 
-def test_closeout_reconciliation_identities_and_write_offs( repo: Repository) -> None:
+def test_closeout_reconciliation_identities_and_write_offs(repo: Repository) -> None:
     from tests.factories import write_off_decide, write_off_request
 
     recon_setup = league_setup(repo)
