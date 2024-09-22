@@ -45,7 +45,7 @@ def test_suspension_scope_counts_only_case_division(repo: Repository,
                                     name="Reserve", tier=2)
     gamma = make_team(repo, int(second_division["id"]), "Gamma")
     delta = make_team(repo, int(second_division["id"]), "Delta")
-    repo.create("registration", { "player_id": player["id"], "team_id": gamma["id"],
+    repo.create("registration", {"player_id": player["id"], "team_id": gamma["id"],
         "season_id": setup["season"]["id"], "registered_on": "2026-08-15",
         "consent_recorded": True}, actor=ACTOR, at=AT, status="approved")
     reserve = schedule_fixture(repo, setup, division_id=int(second_division["id"]),
@@ -56,7 +56,7 @@ def test_suspension_scope_counts_only_case_division(repo: Repository,
     league = schedule_fixture(repo, setup, division_id=division_id(setup), home=beta,
                  away=alpha, scheduled_on="2026-09-19", round_number=2)
     record_result(repo, league, 0, 1, recorded_on="2026-09-19")
-    view = discipline_views.player_suspension_scope( repo, int(player["id"]), on="2026-09-20")
+    view = discipline_views.player_suspension_scope(repo, int(player["id"]), on="2026-09-20")
     assert view["banned"] is True and view["total_remaining"] == 1
     detail = view["active_suspensions"][0]
     assert (detail["scope"], detail["scope_division"],
@@ -79,7 +79,7 @@ def test_suspension_scope_counts_only_case_division(repo: Repository,
     return_fixture = schedule_fixture(
         repo, setup, division_id=division_id(setup), home=alpha, away=beta,
         scheduled_on="2026-10-03", round_number=3)
-    projected = discipline_views.player_suspension_scope( repo, int(player["id"]), on="2026-09-20")
+    projected = discipline_views.player_suspension_scope(repo, int(player["id"]), on="2026-09-20")
     projected_detail = projected["active_suspensions"][0]
     assert (projected_detail["scheduled_counting_fixtures"],
             projected_detail["projected_served_on"],

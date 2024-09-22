@@ -240,7 +240,7 @@ def test_division_movement_live_reprieve_for_withdrawn_team(repo) -> None:
     gamma = reprieve_setup["teams"][2]
     repo.transition("team", int(gamma["id"]), "withdrawn",
                     actor=ACTOR, at=AT)
-    board = division_movement(  # reprieve board
+    board = division_movement(# reprieve board
         repo, int(reprieve_setup["division"]["id"]), as_of="2026-12-31",
         promotion_places=1, relegation_places=1)
     assert board["withdrawn"] == ["Gamma"]
