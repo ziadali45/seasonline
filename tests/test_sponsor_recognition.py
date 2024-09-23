@@ -112,3 +112,46 @@ def test_reconciliation_exceptions_exact() -> None:
     with refused("exceptions_sponsors_empty", InputError):
         from seasonline.sponsor_recognition import reconciliation_exceptions
         reconciliation_exceptions((), as_of="2026-10-15")
+
+
+def test_recognition_exceptions_ageing_boards(repo, setup) -> None:
+    from seasonline.repository import Repository
+    from seasonline.sponsorship_adapters import (
+        fees_ageing_by_type,
+        sponsor_exceptions_board,
+        sponsor_recognition_board,
+    )
+    from tests.factories import (
+        ACTOR,
+        AT,
+        add_invoice_line,
+        create_invoice,
+        issue_invoice,
+    )
+
+    assert isinstance(repo, Repository)
+    sponsor = repo.create("sponsor", {
+        "name": "Acme", "package_name": "official", "amount_cents": 90_000,
+        "starts_on": "2026-09-01", "ends_on": "2026-11-29"},
+        actor=ACTOR, at=AT, status="active")
+    repo.create("sponsor", {"name": "Undated", "amount_cents": 10_000},
+                actor=ACTOR, at=AT, status="active")
+    invoice = create_invoice(repo, setup, description="Acme instalment",
+                             sponsor_id=int(sponsor["id"]),
+                             due_on="2026-09-15")
+    add_invoice_line(repo, invoice, description="Rights", quantity=1,
+                     unit_cents=45_000)
+    issue_invoice(repo, invoice, as_of="2026-09-01")
+    board = sponsor_recognition_board(repo, as_of="2026-10-15")
+    assert board["unrecognised"] == ["Undated"]
+    assert (board["recognised_cents"], board["deferred_cents"]) == (
+        45_000, 45_000)
+    assert board["sponsors"][0]["verdict"] == "cash_behind"
+    exceptions = sponsor_exceptions_board(repo, as_of="2026-10-15")
+    assert [(row["sponsor"], row["kind"], row["amount_cents"])
+            for row in exceptions["exceptions"]] == [
+        ("Acme", "recognised_unpaid", 45_000)]
+    ageing = fees_ageing_by_type(repo, as_of="2026-11-14")
+    assert ageing["total_cents"] == 45_000
+    assert [(row["fee_type"], row["days_31_60_cents"], row["verdict"])
+            for row in ageing["fee_types"]] == [("sponsor", 45_000, "watch")]

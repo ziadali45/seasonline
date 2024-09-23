@@ -642,6 +642,12 @@ the published tariff, ban and points spread across divisions.
 `season appeal-deviations --season-id N` tracks each decided
 appeal against tariff deviation; an upheld appeal waives the
 fine, so its standing fine is zero.
+`sponsor recognition --as-of D` reports invoiced, paid and
+recognised (elapsed-coverage) cents per dated package with the
+deferred remainder; `sponsor exceptions` lists over-invoiced,
+overpaid, uninvoiced-expired and recognised-unpaid sponsors at
+exact cents; `fees ageing-by-type` ages open balances split by
+sponsor, team, player and official fee types.
 
 ## Analytics and league health
 

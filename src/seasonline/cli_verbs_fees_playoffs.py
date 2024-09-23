@@ -41,6 +41,11 @@ from seasonline.cli_verb_types import (
 
 FEES_PLAYOFF_VERBS: tuple[Verb, ...] = (
     D("sponsor board", "Sponsor package, invoiced and paid board", args=AS_OF),
+    D("sponsor recognition", "Invoiced vs paid vs recognised per sponsor",
+         args=(*AS_OF, A("tolerance_bp", "int", default=500))),
+    D("sponsor exceptions", "Reconciliation exceptions across sponsors",
+         args=(*AS_OF, A("stale_days", "int", default=30))),
+    D("fees ageing-by-type", "Arrears ageing split by fee type", args=AS_OF),
     D("invoice create", "Create a draft invoice",
          args=(req("season_id", "int"), req("issued_on", "date"),
                req("description"), A("team_id", "int"), A("player_id", "int"),
