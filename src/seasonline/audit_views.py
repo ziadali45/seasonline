@@ -35,16 +35,12 @@ def audit_trail(repo: Repository, *, actor_name: str | None = None,
     refuse_input_if(burst_window_minutes < 1, "audit_window",
                     f"burst window {burst_window_minutes} below one minute")
     trail: dict[str, Any] = trail_report.audit_trail_report(
-        repo, actor=actor_name,
-        reversal_window_minutes=reversal_window_minutes,
-        burst_threshold=burst_threshold,
-        burst_window_minutes=burst_window_minutes,
+        repo, actor=actor_name, reversal_window_minutes=reversal_window_minutes,
+        burst_threshold=burst_threshold, burst_window_minutes=burst_window_minutes,
         day_start=day_start, day_end=day_end)
     trail["parameters"] = {
-        "actor": actor_name,
-        "reversal_window_minutes": reversal_window_minutes,
-        "burst_threshold": burst_threshold,
-        "burst_window_minutes": burst_window_minutes,
+        "actor": actor_name, "reversal_window_minutes": reversal_window_minutes,
+        "burst_threshold": burst_threshold, "burst_window_minutes": burst_window_minutes,
         "day_start": day_start, "day_end": day_end}
     trail["clean"] = bool(trail["chain"]["ok"]
                            and trail["chain"]["verified_ok"]
@@ -67,17 +63,14 @@ def audit_segment(repo: Repository, *, from_id: int, to_id: int) -> dict[str, An
 
     from seasonline.store import GENESIS_HASH, Store
 
-    refuse_input_if(from_id < 1, "audit_segment_range",
-                    f"from_id {from_id} below one")
+    refuse_input_if(from_id < 1, "audit_segment_range", f"from_id {from_id} below one")
     refuse_input_if(to_id < from_id, "audit_segment_range",
                     f"to_id {to_id} before from_id {from_id}")
     anchor = repo.store.query_one(
-        "SELECT hash FROM audit_log WHERE id < ? ORDER BY id DESC LIMIT 1",
-        (from_id,))
+        "SELECT hash FROM audit_log WHERE id < ? ORDER BY id DESC LIMIT 1", (from_id,))
     prev = str(anchor["hash"]) if anchor else GENESIS_HASH
     segment_rows = repo.store.query(
-        "SELECT * FROM audit_log WHERE id BETWEEN ? AND ? ORDER BY id",
-        (from_id, to_id))
+        "SELECT * FROM audit_log WHERE id BETWEEN ? AND ? ORDER BY id", (from_id, to_id))
     present = {int(row["id"]) for row in segment_rows}
     missing = [row_id for row_id in range(from_id, to_id + 1)
                if row_id not in present]
@@ -85,27 +78,22 @@ def audit_segment(repo: Repository, *, from_id: int, to_id: int) -> dict[str, An
     for row in segment_rows:
         expected = Store.audit_digest(
             at=str(row["at"]), actor=str(row["actor"]),
-            action=str(row["action"]), entity=str(row["entity"]),
-            entity_id=row["entity_id"],
+            action=str(row["action"]), entity=str(row["entity"]), entity_id=row["entity_id"],
             detail=json.loads(str(row["detail"])), prev=prev)
         if row["prev_hash"] != prev or expected != row["hash"]:
-            broken.append({"audit_id": int(row["id"]),
-                           "prev_matches": row["prev_hash"] == prev,
+            broken.append({"audit_id": int(row["id"]), "prev_matches": row["prev_hash"] == prev,
                            "digest_matches": expected == row["hash"]})
         prev = str(row["hash"])
     return {"from_id": from_id, "to_id": to_id, "rows": len(segment_rows),
-            "missing_ids": missing, "broken": broken,
-            "ok": not missing and not broken,
+            "missing_ids": missing, "broken": broken, "ok": not missing and not broken,
             "anchor_hash": str(anchor["hash"]) if anchor else GENESIS_HASH,
-            "head_hash": prev if segment_rows else None,
-            "actors": dict(sorted(Counter(
+            "head_hash": prev if segment_rows else None, "actors": dict(sorted(Counter(
                 str(row["actor"]) for row in segment_rows).items())),
             "actions": dict(sorted(Counter(
                 str(row["action"]) for row in segment_rows).items()))}
 
 
-def audit_entity(repo: Repository, *, entity: str,
-                 entity_id: int) -> dict[str, Any]:
+def audit_entity(repo: Repository, *, entity: str, entity_id: int) -> dict[str, Any]:
     """One row's audited history with status continuity judged.
 
     Entries replay create/transition detail in log order; a transition
@@ -120,30 +108,22 @@ def audit_entity(repo: Repository, *, entity: str,
 
     refuse_input_if(entity not in {spec.name for spec in all_entities()},
                     "audit_entity_unknown", f"unknown entity: {entity}")
-    refuse_input_if(entity_id < 1, "audit_entity_id",
-                    f"entity_id {entity_id} below one")
+    refuse_input_if(entity_id < 1, "audit_entity_id", f"entity_id {entity_id} below one")
     history_rows = repo.store.query(
-        AUDIT_SELECT + " WHERE entity = ? AND entity_id = ? ORDER BY id",
-        (entity, entity_id))
+        AUDIT_SELECT + " WHERE entity = ? AND entity_id = ? ORDER BY id", (entity, entity_id))
     entries = entity_history(history_rows, entity, entity_id)
     current = repo.find(entity, entity_id)
-    return {"entity": entity, "entity_id": entity_id,
-            "exists": current is not None,
+    return {"entity": entity, "entity_id": entity_id, "exists": current is not None,
             "current_status": current["status"] if current else None,
-            "entries": [{"audit_id": entry.audit_id, "at": entry.at,
-                         "action": entry.action,
-                         "status_before": entry.status_before,
-                         "status_after": entry.status_after,
-                         "reason": entry.reason,
-                         "continuous": entry.continuous}
-                        for entry in entries],
-            "entry_count": len(entries),
+            "entries": [{"audit_id": entry.audit_id, "at": entry.at, "action": entry.action,
+                         "status_before": entry.status_before, "status_after": entry.status_after,
+                         "reason": entry.reason, "continuous": entry.continuous}
+                        for entry in entries], "entry_count": len(entries),
             "continuous": all(entry.continuous for entry in entries),
             "actors": sorted({str(row["actor"]) for row in history_rows})}
 
 
-_ACTIVITY_GROUPINGS = {"entity": "entity", "action": "action",
-                       "day": "substr(at, 1, 10)"}
+_ACTIVITY_GROUPINGS = {"entity": "entity", "action": "action", "day": "substr(at, 1, 10)"}
 
 
 def _activity_counts(repo: Repository, actor_name: str, grouping: str) -> dict[str, int]:
@@ -157,8 +137,7 @@ def _activity_counts(repo: Repository, actor_name: str, grouping: str) -> dict[s
         raise InputError("audit_grouping", f"unknown audit grouping {grouping!r}")
     grouped = repo.store.query(
         f"SELECT {expression} AS label, COUNT(*) AS n FROM audit_log"
-        " WHERE actor = ? GROUP BY label ORDER BY n DESC, label",
-        (actor_name,))
+        " WHERE actor = ? GROUP BY label ORDER BY n DESC, label", (actor_name,))
     return {str(entry["label"]): int(entry["n"]) for entry in grouped}
 
 
@@ -172,8 +151,7 @@ def actor_activity(repo: Repository, actor_name: str) -> dict[str, Any]:
     library view for embedding; the trail verb remains the operator
     surface for bursts and reversals.
     """
-    refuse_input_if(not actor_name.strip(), "audit_actor_blank",
-                    "actor name must not be blank")
+    refuse_input_if(not actor_name.strip(), "audit_actor_blank", "actor name must not be blank")
     activity_totals = repo.store.query_one(
         "SELECT COUNT(*) AS actor_rows, MIN(id) AS first_id, MAX(id) AS last_id,"
         " MIN(at) AS first_at, MAX(at) AS last_at FROM audit_log WHERE actor = ?",
@@ -181,16 +159,13 @@ def actor_activity(repo: Repository, actor_name: str) -> dict[str, Any]:
     whole_log = repo.store.scalar_int("SELECT COUNT(*) FROM audit_log")
     actor_rows = int(activity_totals.get("actor_rows") or 0)
     by_entity = _activity_counts(repo, actor_name, "entity")
-    return {"actor": actor_name, "rows": actor_rows,
-            "whole_log_rows": whole_log,
+    return {"actor": actor_name, "rows": actor_rows, "whole_log_rows": whole_log,
             "share_basis_points": basis_points_of(actor_rows, whole_log),
             "first_audit_id": activity_totals.get("first_id"),
             "last_audit_id": activity_totals.get("last_id"),
             "first_at": activity_totals.get("first_at"), "last_at": activity_totals.get("last_at"),
-            "by_action": _activity_counts(repo, actor_name, "action"),
-            "by_entity": by_entity,
-            "entities_touched": len(by_entity),
-            "by_day": _activity_counts(repo, actor_name, "day")}
+            "by_action": _activity_counts(repo, actor_name, "action"), "by_entity": by_entity,
+            "entities_touched": len(by_entity), "by_day": _activity_counts(repo, actor_name, "day")}
 
 
 def chain_head(repo: Repository, *, tail: int = 100) -> dict[str, Any]:
@@ -205,8 +180,7 @@ def chain_head(repo: Repository, *, tail: int = 100) -> dict[str, Any]:
     """
     from seasonline.store import GENESIS_HASH
 
-    refuse_input_if(tail < 1, "audit_tail",
-                    f"tail {tail} below one")
+    refuse_input_if(tail < 1, "audit_tail", f"tail {tail} below one")
     log_rows = repo.store.scalar_int("SELECT COUNT(*) FROM audit_log")
     head_row = repo.store.query_one(
         "SELECT id, at, actor, action, entity, entity_id, hash"
@@ -218,12 +192,10 @@ def chain_head(repo: Repository, *, tail: int = 100) -> dict[str, Any]:
     return {"rows": log_rows, "genesis_hash": GENESIS_HASH,
             "head": ({"audit_id": int(head_row["id"]), "at": head_row["at"],
                       "actor": head_row["actor"], "action": head_row["action"],
-                      "entity": head_row["entity"],
-                      "entity_id": head_row["entity_id"],
+                      "entity": head_row["entity"], "entity_id": head_row["entity_id"],
                       "hash": head_row["hash"]} if head_row else None),
             "head_hash": head_row["hash"] if head_row else GENESIS_HASH,
-            "chain_ok": chain_ok, "verified_rows": verified_rows,
-            "verified_head": verified_head,
+            "chain_ok": chain_ok, "verified_rows": verified_rows, "verified_head": verified_head,
             "tail_from_id": tail_from if log_rows else None,
             "tail_ok": tail_segment["ok"] if tail_segment else True,
             "tail_rows": tail_segment["rows"] if tail_segment else 0}
