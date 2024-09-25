@@ -11,8 +11,7 @@ SEASON = {"season_starts_on": "2026-08-01", "season_ends_on": "2027-05-31"}
 
 def _quote(tier: str = "official", rights: tuple = ("board", "programme"),
            starts_on: str = "2026-08-01", ends_on: str = "2027-05-31"):
-    return package_quote(tier, rights, starts_on=starts_on,
-                         ends_on=ends_on, **SEASON)
+    return package_quote(tier, rights, starts_on=starts_on, ends_on=ends_on, **SEASON)
 
 
 def test_package_quote_full_season_rate_card() -> None:
@@ -45,14 +44,10 @@ def test_package_quote_refusals() -> None:
         ("sponsor_right_duplicate", lambda: _quote(rights=("board", "board"))),
         ("sponsor_season_span", lambda: package_quote(
             "official", ("board",), season_starts_on="2027-01-01",
-            season_ends_on="2026-01-01", starts_on="2026-08-01",
-            ends_on="2027-05-31")),
-        ("sponsor_cover_span",
-         lambda: _quote(starts_on="2027-01-01", ends_on="2026-12-01")),
-        ("sponsor_cover_outside_season",
-         lambda: _quote(starts_on="2026-07-01")),
-        ("sponsor_cover_outside_season", lambda: _quote(ends_on="2027-06-01")),
-    )
+            season_ends_on="2026-01-01", starts_on="2026-08-01", ends_on="2027-05-31")),
+        ("sponsor_cover_span", lambda: _quote(starts_on="2027-01-01", ends_on="2026-12-01")),
+        ("sponsor_cover_outside_season", lambda: _quote(starts_on="2026-07-01")),
+        ("sponsor_cover_outside_season", lambda: _quote(ends_on="2027-06-01")), )
     assert_refusals(quote_cases, InputError)
 
 
@@ -65,13 +60,11 @@ def test_package_quote_property_prorated_never_exceeds_season() -> None:
         assert quote_trial >= 0
 
 
-def _deal(sponsor: str, category: str, rights: tuple, *,
-          deal_starts_on: str = "2026-08-01",
+def _deal(sponsor: str, category: str, rights: tuple, *, deal_starts_on: str = "2026-08-01",
           deal_ends_on: str = "2027-05-31", deal_exclusive: bool = True):
     from seasonline.sponsorship import SponsorDeal
 
-    return SponsorDeal(sponsor, category, rights, deal_starts_on,
-                       deal_ends_on, deal_exclusive)
+    return SponsorDeal(sponsor, category, rights, deal_starts_on, deal_ends_on, deal_exclusive)
 
 
 def test_exclusivity_conflicts_by_category_right_and_naming() -> None:
@@ -79,12 +72,10 @@ def test_exclusivity_conflicts_by_category_right_and_naming() -> None:
 
     deals = [_deal("BankCo", "banking", ("naming", "board")),
              _deal("InsureCo", "insurance", ("naming",)),
-             _deal("BankTwo", "banking", ("programme",)),
-             _deal("ShirtCo", "apparel", ("shirt",)),
+             _deal("BankTwo", "banking", ("programme",)), _deal("ShirtCo", "apparel", ("shirt",)),
              _deal("KitCo", "retail", ("shirt",), deal_exclusive=False)]
     assert exclusivity_conflicts(deals) == (
-        "naming_conflict:BankCo/InsureCo",
-        "category_exclusive:banking:BankCo/BankTwo",
+        "naming_conflict:BankCo/InsureCo", "category_exclusive:banking:BankCo/BankTwo",
         "right_exclusive:shirt:ShirtCo/KitCo")
     later = _deal("BankTwo", "banking", ("programme",),
                   deal_starts_on="2027-08-01", deal_ends_on="2028-05-31")
@@ -117,20 +108,15 @@ def test_sponsor_deal_and_instalment_refusals() -> None:
     )
 
     deal_cases = (
-        ("sponsor_deal_name",
-         lambda: exclusivity_conflicts([_deal(" ", "banking", ("board",))])),
-        ("sponsor_deal_category",
-         lambda: exclusivity_conflicts([_deal("A", " ", ("board",))])),
+        ("sponsor_deal_name", lambda: exclusivity_conflicts([_deal(" ", "banking", ("board",))])),
+        ("sponsor_deal_category", lambda: exclusivity_conflicts([_deal("A", " ", ("board",))])),
         ("sponsor_right_unknown",
          lambda: exclusivity_conflicts([_deal("A", "banking", ("tattoo",))])),
         ("sponsor_deal_span", lambda: exclusivity_conflicts([_deal(
-            "A", "banking", ("board",), deal_starts_on="2027-01-01",
-            deal_ends_on="2026-01-01")])),
+            "A", "banking", ("board",), deal_starts_on="2027-01-01", deal_ends_on="2026-01-01")])),
         ("sponsor_deal_duplicate", lambda: exclusivity_conflicts(
-            [_deal("A", "banking", ("board",)),
-             _deal("A", "retail", ("shirt",))])),
-        ("sponsor_instalment_total",
-         lambda: sponsor_instalments(0, 3, first_due_on="2026-08-01")),
+            [_deal("A", "banking", ("board",)), _deal("A", "retail", ("shirt",))])),
+        ("sponsor_instalment_total", lambda: sponsor_instalments(0, 3, first_due_on="2026-08-01")),
         ("sponsor_instalment_count",
          lambda: sponsor_instalments(1000, 25, first_due_on="2026-08-01")),
         ("sponsor_instalment_interval", lambda: sponsor_instalments(
@@ -140,8 +126,7 @@ def test_sponsor_deal_and_instalment_refusals() -> None:
         ("sponsor_late_grace", lambda: sponsor_late_charge(
             1000, due_on="2026-09-01", as_of="2026-10-01", grace_days=91)),
         ("sponsor_late_rate", lambda: sponsor_late_charge(
-            1000, due_on="2026-09-01", as_of="2026-10-01",
-            late_bp_per_month=2001)),
+            1000, due_on="2026-09-01", as_of="2026-10-01", late_bp_per_month=2001)),
     )
     assert_refusals(deal_cases, InputError)
 
@@ -187,21 +172,15 @@ def test_renewal_and_reconciliation_refusals() -> None:
 
     renewal_cases = (
         ("sponsor_renewal_base", lambda: renewal_quote(0, seasons_held=1)),
-        ("sponsor_renewal_seasons",
-         lambda: renewal_quote(1000, seasons_held=51)),
-        ("sponsor_renewal_uplift",
-         lambda: renewal_quote(1000, seasons_held=1, uplift_bp=5001)),
+        ("sponsor_renewal_seasons", lambda: renewal_quote(1000, seasons_held=51)),
+        ("sponsor_renewal_uplift", lambda: renewal_quote(1000, seasons_held=1, uplift_bp=5001)),
         ("sponsor_renewal_loyalty", lambda: renewal_quote(
             1000, seasons_held=1, loyalty_bp_per_season=1001)),
         ("sponsor_renewal_loyalty_cap", lambda: renewal_quote(
-            1000, seasons_held=1, loyalty_cap_bp=5001)),
-        ("sponsor_reconciliation_package",
-         lambda: invoiced_reconciliation(0, 0, 0)),
-        ("sponsor_reconciliation_invoiced",
-         lambda: invoiced_reconciliation(1000, -1, 0)),
-        ("sponsor_reconciliation_paid",
-         lambda: invoiced_reconciliation(1000, 0, -1)),
-    )
+            1000, seasons_held=1, loyalty_cap_bp=5001)), ("sponsor_reconciliation_package",
+         lambda: invoiced_reconciliation(0, 0, 0)), ("sponsor_reconciliation_invoiced",
+         lambda: invoiced_reconciliation(1000, -1, 0)), ("sponsor_reconciliation_paid",
+         lambda: invoiced_reconciliation(1000, 0, -1)), )
     assert_refusals(renewal_cases, InputError)
 
 
@@ -211,10 +190,8 @@ def _issued_sponsor_invoice(repo, setup, sponsor_id: int, cents: int):
 
     sponsor_invoice = create_invoice(
         repo, season_id=int(setup["season"]["id"]), issued_on="2026-08-01",
-        description="Sponsorship instalment", actor=ACTOR, at=AT,
-        sponsor_id=sponsor_id)
-    add_invoice_line(repo, int(sponsor_invoice["id"]),
-                     description="Board rights", quantity=1,
+        description="Sponsorship instalment", actor=ACTOR, at=AT, sponsor_id=sponsor_id)
+    add_invoice_line(repo, int(sponsor_invoice["id"]), description="Board rights", quantity=1,
                      unit_cents=cents, actor=ACTOR, at=AT)
     return sponsor_invoice, issue_invoice
 
@@ -223,18 +200,14 @@ def test_sponsor_invoice_link_maintains_invoiced_cents(repo, setup) -> None:
     from seasonline.domain_payments import void_invoice
     from tests.factories import ACTOR, AT
 
-    sponsor = repo.create("sponsor", {"name": "BankCo",
-                                      "package_name": "official",
-                                      "amount_cents": 850_000},
-                          actor=ACTOR, at=AT, status="active")
+    sponsor = repo.create("sponsor", {"name": "BankCo", "package_name": "official",
+                                      "amount_cents": 850_000}, actor=ACTOR, at=AT, status="active")
     invoice, issue_invoice = _issued_sponsor_invoice(
         repo, setup, int(sponsor["id"]), 425_000)  # draft, not yet invoiced
     assert repo.get("sponsor", int(sponsor["id"]))["invoiced_cents"] in (0, None)
-    issue_invoice(repo, int(invoice["id"]), actor=ACTOR, at=AT,
-                  as_of="2026-08-01")
+    issue_invoice(repo, int(invoice["id"]), actor=ACTOR, at=AT, as_of="2026-08-01")
     assert repo.get("sponsor", int(sponsor["id"]))["invoiced_cents"] == 425_000
-    void_invoice(repo, int(invoice["id"]), actor=ACTOR, at=AT,
-                 reason="issued in error")
+    void_invoice(repo, int(invoice["id"]), actor=ACTOR, at=AT, reason="issued in error")
     assert repo.get("sponsor", int(sponsor["id"]))["invoiced_cents"] == 0
 
 
@@ -262,8 +235,7 @@ def test_sponsor_board_over_stored_sponsors_and_invoices(repo, setup) -> None:
     window = {"starts_on": "2026-08-01", "ends_on": "2027-05-31"}
     sponsor = repo.create("sponsor", {
         "name": "BankCo", "package_name": "banking",
-        "amount_cents": 850_000, **window}, actor=ACTOR, at=AT,
-        status="active")
+        "amount_cents": 850_000, **window}, actor=ACTOR, at=AT, status="active")
     repo.create("sponsor", {
         "name": "BankTwo", "package_name": "banking",
         "amount_cents": 100_000, **window}, actor=ACTOR, at=AT,

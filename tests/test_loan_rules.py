@@ -21,10 +21,8 @@ def test_loan_limit_board_exact_caps() -> None:
         LoanEntry("Lent One", "out", "Epsilon"),
         LoanEntry("Lent Two", "out", "Zeta", loan_same_division=True),
     ], club="Alpha", max_in=2, max_out=8, max_same_division_in=2)
-    assert (board.loan_in_count, board.loan_out_count,
-            board.loan_same_division_in) == (3, 2, 3)
-    assert board.loan_blockers == ("loans_in_over_cap:3/2",
-                                   "same_division_over_cap:3/2")
+    assert (board.loan_in_count, board.loan_out_count, board.loan_same_division_in) == (3, 2, 3)
+    assert board.loan_blockers == ("loans_in_over_cap:3/2", "same_division_over_cap:3/2")
     assert board.loan_verdict == "blocked"
     clear = loan_limit_board([], club="Alpha")
     assert clear.loan_verdict == "within_limits"
@@ -35,8 +33,7 @@ JANUARY = [(date(2027, 1, 1), date(2027, 1, 31))]
 
 def _emergency(registered: int, unavailable: int, *, open_now: bool = False):
     return emergency_loan_verdict(registered_goalkeepers=registered,
-                                  unavailable_goalkeepers=unavailable,
-                                  window_open=open_now)
+                                  unavailable_goalkeepers=unavailable, window_open=open_now)
 
 
 def test_emergency_and_recall_exact() -> None:
@@ -48,11 +45,9 @@ def test_emergency_and_recall_exact() -> None:
     covered = _emergency(3, 1)
     assert covered.emergency_blockers == ("fit_goalkeepers:2/2",)
     windows = JANUARY
-    active = recall_activation(windows, as_of=date(2027, 1, 20),
-                               appearances=6, min_appearances=5)
+    active = recall_activation(windows, as_of=date(2027, 1, 20), appearances=6, min_appearances=5)
     assert (active.recall_status, active.recall_days_left) == ("active", 11)
-    short = recall_activation(windows, as_of=date(2027, 1, 20),
-                              appearances=3, min_appearances=5)
+    short = recall_activation(windows, as_of=date(2027, 1, 20), appearances=3, min_appearances=5)
     assert short.recall_status == "appearances_short"
     outside = recall_activation(windows, as_of=date(2027, 2, 1), appearances=9)
     assert outside.recall_status == "outside_window"
@@ -62,10 +57,8 @@ def test_loan_refusals() -> None:
     entry = LoanEntry("Kid", "in", "Beta")
     loan_cases = (
         ("loan_club_name", lambda: loan_limit_board([entry], club=" ")),
-        ("loan_max_in", lambda: loan_limit_board([entry], club="Alpha",
-                                                 max_in=21)),
-        ("loan_max_out", lambda: loan_limit_board([entry], club="Alpha",
-                                                  max_out=31)),
+        ("loan_max_in", lambda: loan_limit_board([entry], club="Alpha", max_in=21)),
+        ("loan_max_out", lambda: loan_limit_board([entry], club="Alpha", max_out=31)),
         ("loan_max_same_division", lambda: loan_limit_board(
             [entry], club="Alpha", max_in=1, max_same_division_in=2)),
         ("loan_entry_names", lambda: loan_limit_board(
@@ -75,19 +68,16 @@ def test_loan_refusals() -> None:
         ("loan_counterpart_self", lambda: loan_limit_board(
             [entry._replace(loan_counterpart="Alpha")], club="Alpha")),
         ("loan_player_duplicate", lambda: loan_limit_board(
-            [entry, entry], club="Alpha")),
-        ("loan_goalkeepers", lambda: _emergency(11, 0)),
+            [entry, entry], club="Alpha")), ("loan_goalkeepers", lambda: _emergency(11, 0)),
         ("loan_goalkeepers_unavailable", lambda: _emergency(2, 3)),
         ("recall_windows_empty", lambda: recall_activation(
             [], as_of=date(2027, 1, 1), appearances=0)),
         ("recall_window_span", lambda: recall_activation(
-            [(date(2027, 2, 1), date(2027, 1, 1))],
-            as_of=date(2027, 1, 1), appearances=0)),
+            [(date(2027, 2, 1), date(2027, 1, 1))], as_of=date(2027, 1, 1), appearances=0)),
         ("recall_appearances", lambda: recall_activation(
             JANUARY, as_of=date(2027, 1, 1), appearances=-1)),
         ("recall_min_appearances", lambda: recall_activation(
-            JANUARY, as_of=date(2027, 1, 1), appearances=0,
-            min_appearances=61)),
+            JANUARY, as_of=date(2027, 1, 1), appearances=0, min_appearances=61)),
     )
     assert_refusals(loan_cases, InputError)
 
@@ -95,8 +85,7 @@ def test_loan_refusals() -> None:
 def test_loan_property_counts() -> None:
     rng = random.Random(121001)
     for loan_trial in range(100):
-        entries = [LoanEntry(f"P{loan_trial}-{index}",
-                             rng.choice(("in", "out")), f"Club{index}",
+        entries = [LoanEntry(f"P{loan_trial}-{index}", rng.choice(("in", "out")), f"Club{index}",
                              loan_same_division=rng.random() > 0.5)
                    for index in range(rng.randint(0, 11))]
         judged = loan_limit_board(entries, club="Alpha")
@@ -114,10 +103,8 @@ def test_team_loan_board_over_loan_transfers(repo, setup) -> None:
         repo.create("transfer", {
             "player_id": loan_player["id"], "from_team_id": beta["id"],
             "to_team_id": alpha["id"], "season_id": int(setup["season"]["id"]),
-            "requested_on": "2026-08-20", "reason": "loan"},
-            actor=ACTOR, at=AT, status="completed")
-    board = team_loan_board(repo, int(alpha["id"]),
-                            season_id=int(setup["season"]["id"]),
+            "requested_on": "2026-08-20", "reason": "loan"}, actor=ACTOR, at=AT, status="completed")
+    board = team_loan_board(repo, int(alpha["id"]), season_id=int(setup["season"]["id"]),
                             as_of="2026-09-15", max_same_division_in=1)
     assert (board["loans_in"], board["same_division_in"]) == (2, 2)
     assert board["blockers"] == ["same_division_over_cap:2/1"]
@@ -152,8 +139,7 @@ def test_emergency_loan_crisis_outside_window(repo, setup) -> None:
         season_id=int(setup["season"]["id"]), as_of="2026-10-15")
     assert board["eligible"] is True
     assert board["blockers"] == []
-    assert (board["registered_goalkeepers"],
-            board["unavailable_goalkeepers"],
+    assert (board["registered_goalkeepers"], board["unavailable_goalkeepers"],
             board["fit_goalkeepers"]) == (2, 1, 1)
     assert board["window_open"] is False
     reasons = {row["player"]: row["unavailable_reason"]
@@ -175,12 +161,10 @@ def test_emergency_loan_open_window_and_cover_block(repo, setup) -> None:
     assert covered["blockers"] == ["fit_goalkeepers:2/2"]
     inside = team_emergency_loan(repo, alpha, season_id=season_id, as_of="2026-09-15")
     assert inside["open_window"] == "Registration"
-    assert inside["blockers"] == ["window_open_sign_normally",
-                                  "fit_goalkeepers:2/2"]
+    assert inside["blockers"] == ["window_open_sign_normally", "fit_goalkeepers:2/2"]
     from tests.factories import make_league, make_season
 
-    other = make_season(repo, int(make_league(repo)["id"]),
-                        name="2027-28")
+    other = make_season(repo, int(make_league(repo)["id"]), name="2027-28")
     with refused("emergency_team_season", RefusalError):
         team_emergency_loan(repo, alpha, season_id=int(other["id"]), as_of="2026-10-15")
 
@@ -251,8 +235,7 @@ def test_recall_check_refusals(repo, setup) -> None:
                               recall_opens_on="2027-01-01")
 
 
-def test_recall_check_cli_refuses_unknown_transfer(capsys,
-                                                   demo_db: str) -> None:
+def test_recall_check_cli_refuses_unknown_transfer(capsys, demo_db: str) -> None:
     from tests.factories import cli_run
 
     assert cli_run(demo_db, "transfer", "recall-check",
@@ -324,12 +307,10 @@ def test_team_loan_cover_combines_legs(repo, setup) -> None:
     assert usable["loan_verdict"] == "within_limits"
     assert usable["usable_now"] is True
     assert usable["blockers"] == []
-    capped = team_loan_cover(repo, alpha, season_id=season_id,
-                             as_of="2026-10-15", max_in=0,
+    capped = team_loan_cover(repo, alpha, season_id=season_id, as_of="2026-10-15", max_in=0,
                              max_same_division_in=0)
     assert capped["usable_now"] is False
-    assert capped["blockers"] == ["caps:loans_in_over_cap:1/0",
-                                  "caps:same_division_over_cap:1/0"]
+    assert capped["blockers"] == ["caps:loans_in_over_cap:1/0", "caps:same_division_over_cap:1/0"]
 
 
 def test_emergency_candidates_names_surplus_clubs(repo, setup) -> None:
@@ -352,8 +333,7 @@ def test_emergency_candidates_names_surplus_clubs(repo, setup) -> None:
     assert [row["player"] for row in candidate["candidates"]] == [
         "Beta One", "Beta Three", "Beta Two"]
     strict = team_emergency_candidates(repo, int(setup["teams"][0]["id"]),
-        season_id=int(setup["season"]["id"]), as_of="2026-10-15",
-        min_surplus=2)
+        season_id=int(setup["season"]["id"]), as_of="2026-10-15", min_surplus=2)
     assert strict["candidate_clubs"] == 0
 
 
@@ -389,20 +369,17 @@ def test_emergency_loan_alias_positions_and_inactive_keeper(repo, setup) -> None
     repo.transition("player", int(retired_keeper["id"]), "retired",
                     actor="secretary", at="2026-10-01T09:00:00Z")
     alias_board = team_emergency_loan(
-        repo, int(alias_alpha["id"]), season_id=int(setup["season"]["id"]),
-        as_of="2026-11-04")
+        repo, int(alias_alpha["id"]), season_id=int(setup["season"]["id"]), as_of="2026-11-04")
     assert alias_board["registered_goalkeepers"] == 2
     assert alias_board["unavailable_goalkeepers"] == 1
     assert alias_board["fit_goalkeepers"] == 1
     assert alias_board["eligible"] is True
     alias_reasons = {reason_row["player"]: reason_row["unavailable_reason"]
                      for reason_row in alias_board["goalkeepers"]}
-    assert alias_reasons == {"Alias Gloves": None,
-                             "Retired Gloves": "player_retired"}
+    assert alias_reasons == {"Alias Gloves": None, "Retired Gloves": "player_retired"}
     alias_positions = {position_row["player"]: position_row["position"]
                        for position_row in alias_board["goalkeepers"]}
-    assert alias_positions == {"Alias Gloves": "GK",
-                               "Retired Gloves": "keeper"}
+    assert alias_positions == {"Alias Gloves": "GK", "Retired Gloves": "keeper"}
 
 
 def test_emergency_loan_no_keepers_and_window_boundary(repo, setup) -> None:
@@ -439,12 +416,10 @@ def test_recall_impact_goalkeeper_cover_after(repo, setup) -> None:
 
     impact_alpha = setup["teams"][0]
     loaned_keeper, keeper_transfer = _loan_transfer(repo, setup)
-    repo.update("player", int(loaned_keeper["id"]),
-                {"position": "goalkeeper"}, actor="secretary",
+    repo.update("player", int(loaned_keeper["id"]), {"position": "goalkeeper"}, actor="secretary",
                 at="2026-08-21T09:00:00Z")
     register_for(repo, loaned_keeper, impact_alpha)
-    resident_keeper = make_player(repo, "Resident Gloves",
-                                  position="goalkeeper")
+    resident_keeper = make_player(repo, "Resident Gloves", position="goalkeeper")
     register_for(repo, resident_keeper, impact_alpha)
     third_keeper = make_player(repo, "Third Gloves", position="gk")
     register_for(repo, third_keeper, impact_alpha)

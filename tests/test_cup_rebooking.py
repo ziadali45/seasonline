@@ -16,8 +16,7 @@ def _slot(team: int, competition: str, offset: int) -> CupFixtureSlot:
 
 def test_displaced_fixture_rebooks_after_buffer() -> None:
     fixtures = [LeagueFixture(1, 10, 20, SAT)]
-    slots = [_slot(10, "league", 0), _slot(20, "league", 0),
-             _slot(10, "cup", 2)]
+    slots = [_slot(10, "league", 0), _slot(20, "league", 0), _slot(10, "cup", 2)]
     lines = rebooking_plan(fixtures, slots, min_gap_days=3)
     assert lines[0].rebook_status == "rebooked"
     # Cup on +2 blocks candidates within 3 days: earliest clean is +6.
@@ -27,12 +26,10 @@ def test_displaced_fixture_rebooks_after_buffer() -> None:
 
 
 def test_stands_and_no_slot() -> None:
-    fixtures = [LeagueFixture(1, 10, 20, SAT),
-                LeagueFixture(2, 30, 40, SAT)]
+    fixtures = [LeagueFixture(1, 10, 20, SAT), LeagueFixture(2, 30, 40, SAT)]
     slots = [_slot(10, "league", 0), _slot(30, "cup", 0),
              *[_slot(30, "league", offset) for offset in range(0, 30, 2)]]
-    lines = rebooking_plan(fixtures, slots, min_gap_days=3,
-                           horizon_days=14)
+    lines = rebooking_plan(fixtures, slots, min_gap_days=3, horizon_days=14)
     by_id = {line.rebook_fixture_id: line for line in lines}
     assert by_id[1].rebook_status == "stands"
     assert by_id[1].rebook_proposed_on is None
@@ -41,8 +38,7 @@ def test_stands_and_no_slot() -> None:
 
 
 def test_cascade_reservations_do_not_collide() -> None:
-    fixtures = [LeagueFixture(1, 10, 20, SAT),
-                LeagueFixture(2, 10, 30, SAT + timedelta(days=1))]
+    fixtures = [LeagueFixture(1, 10, 20, SAT), LeagueFixture(2, 10, 30, SAT + timedelta(days=1))]
     slots = [_slot(10, "cup", 0)]
     lines = rebooking_plan(fixtures, slots, min_gap_days=2)
     proposed = [line.rebook_proposed_on for line in lines]
@@ -54,15 +50,11 @@ def test_cascade_reservations_do_not_collide() -> None:
 def test_rebooking_refusals() -> None:
     fixture = LeagueFixture(1, 10, 20, SAT)
     cases = (
-        ("rebook_fixtures_empty", lambda: rebooking_plan([], [])),
-        ("rebook_fixture_self",
-         lambda: rebooking_plan([LeagueFixture(1, 10, 10, SAT)], [])),
-        ("rebook_fixture_duplicate",
+        ("rebook_fixtures_empty", lambda: rebooking_plan([], [])), ("rebook_fixture_self",
+         lambda: rebooking_plan([LeagueFixture(1, 10, 10, SAT)], [])), ("rebook_fixture_duplicate",
          lambda: rebooking_plan([fixture, fixture], [])),
-        ("rebook_gap", lambda: rebooking_plan([fixture], [],
-                                              min_gap_days=15)),
-        ("rebook_horizon", lambda: rebooking_plan([fixture], [],
-                                                  horizon_days=0)),
+        ("rebook_gap", lambda: rebooking_plan([fixture], [], min_gap_days=15)),
+        ("rebook_horizon", lambda: rebooking_plan([fixture], [], horizon_days=0)),
     )
     assert_refusals(cases, InputError)
 
@@ -72,15 +64,11 @@ def test_season_cup_displacement_board(repo, setup) -> None:
     from tests.factories import make_division, make_fixture, make_team
 
     league_fixture = make_fixture(repo, setup)
-    cup_division = make_division(repo, int(setup["season"]["id"]),
-                                 name="Cup", tier=1)
-    cup_alpha = make_team(repo, int(cup_division["id"]), "Alpha Cup",
-                          club_name="Alpha")
-    cup_beta = make_team(repo, int(cup_division["id"]), "Beta Cup",
-                         club_name="Beta")
+    cup_division = make_division(repo, int(setup["season"]["id"]), name="Cup", tier=1)
+    cup_alpha = make_team(repo, int(cup_division["id"]), "Alpha Cup", club_name="Alpha")
+    cup_beta = make_team(repo, int(cup_division["id"]), "Beta Cup", club_name="Beta")
     make_fixture(repo, setup, division_id=int(cup_division["id"]),
-                 home_team_id=int(cup_alpha["id"]),
-                 away_team_id=int(cup_beta["id"]),
+                 home_team_id=int(cup_alpha["id"]), away_team_id=int(cup_beta["id"]),
                  scheduled_on="2026-09-07", round_number=1)
     board = season_cup_displacement(
         repo, int(setup["season"]["id"]), as_of="2026-09-01")
@@ -110,10 +98,8 @@ def test_displacement_summary_by_division() -> None:
     lines = [
         {"division": "Premier", "status": "rebooked", "delay_days": 6},
         {"division": "Premier", "status": "stands", "delay_days": 0},
-        {"division": "Championship", "status": "no_slot",
-         "delay_days": 0},
-        {"division": "Championship", "status": "rebooked",
-         "delay_days": 13},
+        {"division": "Championship", "status": "no_slot", "delay_days": 0},
+        {"division": "Championship", "status": "rebooked", "delay_days": 13},
     ]
     summary = _displacement_summary(lines)
     assert summary["league_fixtures"] == 4
@@ -127,14 +113,12 @@ def test_displacement_summary_by_division() -> None:
 
 def test_displacement_buffer_boundary_is_inclusive() -> None:
     boundary_fixture = LeagueFixture(11, 110, 120, SAT)
-    edge_slots = [_slot(110, "league", 0), _slot(120, "league", 0),
-                  _slot(120, "cup", 3)]
+    edge_slots = [_slot(110, "league", 0), _slot(120, "league", 0), _slot(120, "cup", 3)]
     edge_lines = rebooking_plan([boundary_fixture], edge_slots, min_gap_days=3)
     assert edge_lines[0].rebook_status == "rebooked"
     assert edge_lines[0].rebook_cup_on == SAT + timedelta(days=3)
     assert edge_lines[0].rebook_proposed_on == SAT + timedelta(days=7)
-    clear_slots = [_slot(110, "league", 0), _slot(120, "league", 0),
-                   _slot(120, "cup", 4)]
+    clear_slots = [_slot(110, "league", 0), _slot(120, "league", 0), _slot(120, "cup", 4)]
     clear_lines = rebooking_plan([boundary_fixture], clear_slots, min_gap_days=3)
     assert clear_lines[0].rebook_status == "stands"
     assert clear_lines[0].rebook_cup_on is None
@@ -143,30 +127,24 @@ def test_displacement_buffer_boundary_is_inclusive() -> None:
 
 def test_same_day_cup_tie_displaces_home_fixture() -> None:
     clash_fixture = LeagueFixture(12, 130, 140, SAT)
-    clash_slots = [_slot(130, "league", 0), _slot(140, "league", 0),
-                   _slot(130, "cup", 0)]
-    clash_lines = rebooking_plan([clash_fixture], clash_slots,
-                                 min_gap_days=2)
+    clash_slots = [_slot(130, "league", 0), _slot(140, "league", 0), _slot(130, "cup", 0)]
+    clash_lines = rebooking_plan([clash_fixture], clash_slots, min_gap_days=2)
     assert clash_lines[0].rebook_status == "rebooked"
     assert clash_lines[0].rebook_cup_on == SAT
     assert clash_lines[0].rebook_proposed_on == SAT + timedelta(days=3)
     assert clash_lines[0].rebook_delay_days == 3
-    zero_gap_lines = rebooking_plan([clash_fixture], clash_slots,
-                                    min_gap_days=0)
+    zero_gap_lines = rebooking_plan([clash_fixture], clash_slots, min_gap_days=0)
     assert zero_gap_lines[0].rebook_status == "rebooked"
     assert zero_gap_lines[0].rebook_proposed_on == SAT + timedelta(days=1)
 
 
 def test_rebooking_horizon_boundary() -> None:
     horizon_fixture = LeagueFixture(13, 150, 160, SAT)
-    packed_slots = [_slot(150, "league", 0), _slot(150, "cup", 1),
-                    *[_slot(150, "league", offset)
+    packed_slots = [_slot(150, "league", 0), _slot(150, "cup", 1), *[_slot(150, "league", offset)
                       for offset in range(4, 40, 4)]]
-    wide_lines = rebooking_plan([horizon_fixture], packed_slots,
-                                min_gap_days=1, horizon_days=42)
+    wide_lines = rebooking_plan([horizon_fixture], packed_slots, min_gap_days=1, horizon_days=42)
     assert wide_lines[0].rebook_status == "rebooked"
-    narrow_lines = rebooking_plan([horizon_fixture], packed_slots,
-                                  min_gap_days=1, horizon_days=2)
+    narrow_lines = rebooking_plan([horizon_fixture], packed_slots, min_gap_days=1, horizon_days=2)
     assert narrow_lines[0].rebook_status == "no_slot"
     assert narrow_lines[0].rebook_proposed_on is None
     assert narrow_lines[0].rebook_cup_on == SAT + timedelta(days=1)
@@ -180,12 +158,9 @@ def test_rebooking_competition_name_refusals() -> None:
         ("rebook_competition_names", lambda: rebooking_plan([named_fixture], [],
                                 cup_competition="  ")),
         ("rebook_competition_names", lambda: rebooking_plan([named_fixture], [],
-                                league_competition="")),
-        ("rebook_gap",
-         lambda: rebooking_plan([named_fixture], [], min_gap_days=-1)),
-        ("rebook_horizon",
-         lambda: rebooking_plan([named_fixture], [], horizon_days=121)),
-    )
+                                league_competition="")), ("rebook_gap",
+         lambda: rebooking_plan([named_fixture], [], min_gap_days=-1)), ("rebook_horizon",
+         lambda: rebooking_plan([named_fixture], [], horizon_days=121)), )
     assert_refusals(name_cases, InputError)
     trophy_slots = [_slot(170, "Trophy", 1), _slot(170, "league", 0)]
     trophy_lines = rebooking_plan([named_fixture], trophy_slots,
@@ -201,15 +176,11 @@ def test_displacement_board_second_division_stands(repo, setup) -> None:
     make_fixture(repo, setup)  # Premier opener
     reserve_division = make_division(repo, int(setup["season"]["id"]),
                                      name="Reserve", tier=2)  # second league division
-    reserve_home = make_team(repo, int(reserve_division["id"]),
-                             "Gamma Reserves", club_name="Gamma")
-    reserve_away = make_team(repo, int(reserve_division["id"]),
-                             "Delta Reserves", club_name="Delta")
+    reserve_home = make_team(repo, int(reserve_division["id"]), "Gamma Reserves", club_name="Gamma")
+    reserve_away = make_team(repo, int(reserve_division["id"]), "Delta Reserves", club_name="Delta")
     reserve_fixture = make_fixture(
-        repo, setup, division_id=int(reserve_division["id"]),
-        home_team_id=int(reserve_home["id"]),
-        away_team_id=int(reserve_away["id"]),
-        scheduled_on="2026-09-06", round_number=1)
+        repo, setup, division_id=int(reserve_division["id"]), home_team_id=int(reserve_home["id"]),
+        away_team_id=int(reserve_away["id"]), scheduled_on="2026-09-06", round_number=1)
     multi_board = season_cup_displacement(
         repo, int(setup["season"]["id"]), as_of="2026-09-01", min_gap_days=3)
     assert multi_board["league_fixtures"] == 2
