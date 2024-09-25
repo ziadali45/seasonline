@@ -24,15 +24,12 @@ def test_known_offences_are_the_published_twelve_sorted() -> None:
     assert known_offences() == (
         "abusive_language", "crowd_disorder", "discriminatory_abuse", "dissent",
         "fielding_suspended_player", "ineligible_player", "late_team_sheet",
-        "match_fixing", "refusing_to_leave", "spitting", "team_walkoff",
-        "violent_conduct")
+        "match_fixing", "refusing_to_leave", "spitting", "team_walkoff", "violent_conduct")
 
 
 @mark.parametrize("label,expected", [
-    ("dissent", Tariff(1, 2_500, 0)),
-    (" Violent-Conduct ", Tariff(3, 15_000, 0)),
-    ("team walkoff", Tariff(0, 100_000, 9)),
-    ("MATCH  FIXING", Tariff(38, 250_000, 12)),
+    ("dissent", Tariff(1, 2_500, 0)), (" Violent-Conduct ", Tariff(3, 15_000, 0)),
+    ("team walkoff", Tariff(0, 100_000, 9)), ("MATCH  FIXING", Tariff(38, 250_000, 12)),
     ("ineligible_player", Tariff(0, 50_000, 3))])
 def test_tariff_for_canonicalises_labels(label: str, expected: Tariff) -> None:
     assert tariff_for(label) == expected
@@ -45,32 +42,23 @@ def test_tariff_for_refuses_unknown_offence(label: str) -> None:
 
 
 @mark.parametrize("offence,aggravating,mitigating,expected", [
-    ("dissent", 0, 0, PricedSanction("dissent", 1, 2_500, 0, 10_000)),
-    ("violent_conduct", 5_000, 0,
-     PricedSanction("violent_conduct", 4, 22_500, 0, 15_000)),
-    ("violent_conduct", 0, 5_000,
+    ("dissent", 0, 0, PricedSanction("dissent", 1, 2_500, 0, 10_000)), ("violent_conduct", 5_000, 0,
+     PricedSanction("violent_conduct", 4, 22_500, 0, 15_000)), ("violent_conduct", 0, 5_000,
      PricedSanction("violent_conduct", 2, 7_500, 0, 5_000)),
     ("dissent", 0, 9_000, PricedSanction("dissent", 1, 250, 0, 1_000)),
-    ("ineligible_player", 10_000, 0,
-     PricedSanction("ineligible_player", 0, 100_000, 4, 20_000)),
-    ("ineligible_player", 0, 5_000,
-     PricedSanction("ineligible_player", 0, 25_000, 3, 5_000)),
+    ("ineligible_player", 10_000, 0, PricedSanction("ineligible_player", 0, 100_000, 4, 20_000)),
+    ("ineligible_player", 0, 5_000, PricedSanction("ineligible_player", 0, 25_000, 3, 5_000)),
     ("spitting", 4_999, 0, PricedSanction("spitting", 6, 37_498, 0, 14_999)),
-    ("late_team_sheet", 20_000, 0,
-     PricedSanction("late_team_sheet", 0, 30_000, 0, 30_000)),
-    ("abusive_language", 2_500, 2_500,
-     PricedSanction("abusive_language", 2, 5_000, 0, 10_000))])
+    ("late_team_sheet", 20_000, 0, PricedSanction("late_team_sheet", 0, 30_000, 0, 30_000)),
+    ("abusive_language", 2_500, 2_500, PricedSanction("abusive_language", 2, 5_000, 0, 10_000))])
 def test_price_offence_basis_point_arithmetic(
-        offence: str, aggravating: int, mitigating: int,
-        expected: PricedSanction) -> None:
+        offence: str, aggravating: int, mitigating: int, expected: PricedSanction) -> None:
     assert price_offence(offence, aggravating, mitigating) == expected
 
 
 @mark.parametrize("aggravating,mitigating,code", [
-    (20_001, 0, "invalid_aggravating_bp"),
-    (-1, 0, "invalid_aggravating_bp"),
-    (0, 9_001, "invalid_mitigating_bp"),
-    (0, -1, "invalid_mitigating_bp")])
+    (20_001, 0, "invalid_aggravating_bp"), (-1, 0, "invalid_aggravating_bp"),
+    (0, 9_001, "invalid_mitigating_bp"), (0, -1, "invalid_mitigating_bp")])
 def test_price_offence_refuses_factors_out_of_range(
         aggravating: int, mitigating: int, code: str) -> None:
     with raises(TariffRefused, match=code):
@@ -78,20 +66,13 @@ def test_price_offence_refuses_factors_out_of_range(
 
 
 @mark.parametrize("offence,priors,expected", [
-    ("violent_conduct", 0,
-     PricedSanction("violent_conduct", 3, 15_000, 0, 10_000, 0)),
-    ("violent_conduct", 1,
-     PricedSanction("violent_conduct", 4, 22_500, 0, 15_000, 1)),
-    ("violent_conduct", 2,
-     PricedSanction("violent_conduct", 5, 30_000, 0, 20_000, 2)),
-    ("violent_conduct", 3,
-     PricedSanction("violent_conduct", 6, 45_000, 0, 30_000, 3)),
-    ("violent_conduct", 9,
-     PricedSanction("violent_conduct", 6, 45_000, 0, 30_000, 9)),
-    ("ineligible_player", 2,
-     PricedSanction("ineligible_player", 0, 100_000, 5, 20_000, 2)),
-    ("dissent", 1, PricedSanction("dissent", 2, 3_750, 0, 15_000, 1)),
-    ("crowd_disorder", 4,
+    ("violent_conduct", 0, PricedSanction("violent_conduct", 3, 15_000, 0, 10_000, 0)),
+    ("violent_conduct", 1, PricedSanction("violent_conduct", 4, 22_500, 0, 15_000, 1)),
+    ("violent_conduct", 2, PricedSanction("violent_conduct", 5, 30_000, 0, 20_000, 2)),
+    ("violent_conduct", 3, PricedSanction("violent_conduct", 6, 45_000, 0, 30_000, 3)),
+    ("violent_conduct", 9, PricedSanction("violent_conduct", 6, 45_000, 0, 30_000, 9)),
+    ("ineligible_player", 2, PricedSanction("ineligible_player", 0, 100_000, 5, 20_000, 2)),
+    ("dissent", 1, PricedSanction("dissent", 2, 3_750, 0, 15_000, 1)), ("crowd_disorder", 4,
      PricedSanction("crowd_disorder", 0, 180_000, 6, 30_000, 4))])
 def test_repeat_escalation_tiers_and_caps(
         offence: str, priors: int, expected: PricedSanction) -> None:
@@ -117,8 +98,7 @@ def test_repeat_escalation_refuses_unknown_offence() -> None:
     (7, 1, 0, 3, CardAssessment(2, 1, 3, 10_000, 1, 2)),
     (0, 3, 0, 5, CardAssessment(0, 3, 3, 15_000, 0, 5))])
 def test_assess_cards_thresholds_and_fines(
-        yellows: int, reds: int, served: int, threshold: int,
-        expected: CardAssessment) -> None:
+        yellows: int, reds: int, served: int, threshold: int, expected: CardAssessment) -> None:
     assert assess_cards(yellows, reds, served, threshold) == expected
 
 
@@ -128,12 +108,9 @@ def test_assess_cards_refuses_more_served_than_earned() -> None:
 
 
 @mark.parametrize("yellows,reds,threshold,code", [
-    (-1, 0, 5, "invalid_yellow_count"),
-    (201, 0, 5, "invalid_yellow_count"),
-    (0, 51, 5, "invalid_red_count"),
-    (0, -1, 5, "invalid_red_count"),
-    (0, 0, 1, "invalid_yellow_threshold"),
-    (0, 0, 21, "invalid_yellow_threshold")])
+    (-1, 0, 5, "invalid_yellow_count"), (201, 0, 5, "invalid_yellow_count"),
+    (0, 51, 5, "invalid_red_count"), (0, -1, 5, "invalid_red_count"),
+    (0, 0, 1, "invalid_yellow_threshold"), (0, 0, 21, "invalid_yellow_threshold")])
 def test_assess_cards_refuses_counts_out_of_range(
         yellows: int, reds: int, threshold: int, code: str) -> None:
     with raises(TariffRefused, match=f"{code}:"):
@@ -141,14 +118,10 @@ def test_assess_cards_refuses_counts_out_of_range(
 
 
 @mark.parametrize("yellows,event,threshold,expected", [
-    (4, "midseason_amnesty", 5, 0),
-    (5, "midseason_amnesty", 5, 0),
-    (7, "midseason_amnesty", 5, 2),
-    (10, "midseason_amnesty", 5, 0),
-    (7, "midseason_amnesty", 3, 1),
-    (4, "playoff_start", 5, 0),
-    (9, "season_end", 5, 0),
-    (0, "playoff_start", 5, 0)])
+    (4, "midseason_amnesty", 5, 0), (5, "midseason_amnesty", 5, 0),
+    (7, "midseason_amnesty", 5, 2), (10, "midseason_amnesty", 5, 0),
+    (7, "midseason_amnesty", 3, 1), (4, "playoff_start", 5, 0),
+    (9, "season_end", 5, 0), (0, "playoff_start", 5, 0)])
 def test_reset_yellow_cards_events(yellows: int, event: str, threshold: int, expected: int) -> None:
     assert reset_yellow_cards(yellows, event, threshold) == expected
 
@@ -165,18 +138,15 @@ def test_reset_yellow_cards_refuses_count_out_of_range() -> None:
 
 def test_summarise_sanctions_aggregates_per_team_sorted() -> None:
     records = (
-        SanctionRecord("Rovers", 10_000, 3, 1, 3),
-        SanctionRecord("United", 7_500, 0, 0, 6),
-        SanctionRecord("Rovers", 5_000, 2, 2, 0),
-        SanctionRecord("City", 0, 4, 4, 0),
+        SanctionRecord("Rovers", 10_000, 3, 1, 3), SanctionRecord("United", 7_500, 0, 0, 6),
+        SanctionRecord("Rovers", 5_000, 2, 2, 0), SanctionRecord("City", 0, 4, 4, 0),
     )
     totals = summarise_sanctions(records)
     assert totals == SanctionTotals(
         teams=(TeamSanctionSummary("City", 0, 0, 0, 1),
                TeamSanctionSummary("Rovers", 15_000, 2, 3, 2),
                TeamSanctionSummary("United", 7_500, 0, 6, 1)),
-        total_fine_cents=22_500, total_outstanding_matches=2,
-        total_points_deducted=9)
+        total_fine_cents=22_500, total_outstanding_matches=2, total_points_deducted=9)
 
 
 def test_summarise_sanctions_empty_is_zeroed() -> None:
@@ -204,5 +174,4 @@ def test_priced_sanction_row_renders_every_field_exactly() -> None:
         multiplier_bp=15_000, prior_count=3))
     assert row == {"matches": 4, "fine_cents": 37_501, "points": 2,
                    "multiplier_bp": 15_000, "prior_count": 3}
-    assert list(row) == ["matches", "fine_cents", "points",
-                         "multiplier_bp", "prior_count"]
+    assert list(row) == ["matches", "fine_cents", "points", "multiplier_bp", "prior_count"]
