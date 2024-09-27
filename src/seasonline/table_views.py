@@ -25,8 +25,8 @@ from seasonline.standings_projection import ProjectionRow, ProjectionScoring
 
 
 def _projection_scoring(repo: Repository, division_id: int) -> ProjectionScoring:
-    _division, season = division_season(repo, division_id)
-    scoring = scoring_of(season)
+    _division, projection_season = division_season(repo, division_id)
+    scoring = scoring_of(projection_season)
     return ProjectionScoring(win=scoring.win, draw=scoring.draw, loss=scoring.loss)
 
 
@@ -69,11 +69,11 @@ def division_tied_groups(repo: Repository, division_id: int, *, as_of: str) -> d
     secretary can answer "why are we below them?" without recomputing
     by hand.  Fixtures against teams outside the group never count.
     """
-    division, _season = division_season(repo, division_id)
+    division_division, _season = division_season(repo, division_id)
     table = standings(repo, division_id, as_of=as_of)
-    results = result_tuples(counted_results(repo, division_id, as_of=as_of))
+    division_results = result_tuples(counted_results(repo, division_id, as_of=as_of))
     scoring = _projection_scoring(repo, division_id)
-    by_id = {table_cell(row, "team_id"): row for row in table}
+    by_id = {table_cell(division_row, "team_id"): division_row for division_row in table}
     groups: list[dict[str, object]] = []
     index = 0
     while index < len(table):
@@ -82,55 +82,56 @@ def division_tied_groups(repo: Repository, division_id: int, *, as_of: str) -> d
             end += 1
         members = table[index:end]
         if len(members) > 1:
-            member_ids = {table_cell(row, "team_id") for row in members}
+            member_ids = {table_cell(division_row, "team_id") for division_row in members}
             mini = head_to_head_order(
-                [_projection_row(row) for row in members], results, scoring)
-            lines: list[dict[str, object]] = []
-            for place, line in enumerate(mini):
-                row = by_id[line.team_id]
-                lines.append({
-                    "team_id": line.team_id, "team": row["team"],
-                    "table_position": row["position"],
-                    "mini_played": line.played, "mini_won": line.won,
-                    "mini_drawn": line.drawn, "mini_lost": line.lost,
-                    "mini_scored": line.scored, "mini_conceded": line.conceded,
-                    "mini_difference": line.mini_difference,
-                    "mini_points": line.points,
-                    "overall_difference": row["difference"],
+                [_projection_row(division_row) for division_row in members],
+                division_results, scoring)
+            division_lines: list[dict[str, object]] = []
+            for place, division_line in enumerate(mini):
+                division_row = by_id[division_line.team_id]
+                division_lines.append({
+                    "team_id": division_line.team_id, "team": division_row["team"],
+                    "table_position": division_row["position"],
+                    "mini_played": division_line.played, "mini_won": division_line.won,
+                    "mini_drawn": division_line.drawn, "mini_lost": division_line.lost,
+                    "mini_scored": division_line.scored, "mini_conceded": division_line.conceded,
+                    "mini_difference": division_line.mini_difference,
+                    "mini_points": division_line.points,
+                    "overall_difference": division_row["difference"],
                     "separated_from_next_by": (
-                        _separator(line, mini[place + 1], by_id)
+                        _separator(division_line, mini[place + 1], by_id)
                         if place + 1 < len(mini) else None),})
             groups.append({
                 "points": members[0]["points"],
-                "teams": [row["team"] for row in members],
-                "positions": [row["position"] for row in members],
+                "teams": [division_row["team"] for division_row in members],
+                "positions": [division_row["position"] for division_row in members],
                 "matches_between": sum(
-                    1 for home, away, _hs, _as in results
-                    if home in member_ids and away in member_ids),
-                "mini_table": lines,})
+                    1 for division_home, division_away, _hs, _as in division_results
+                    if division_home in member_ids and division_away in member_ids),
+                "mini_table": division_lines,})
         index = end
     return {"tied_group_count": len(groups), "groups": groups,
-            "division_id": division_id, "division": division["name"],
+            "division_id": division_id, "division": division_division["name"],
             "as_of": as_of}
 
 
 def _split_line(entries: list[dict[str, object]], scoring: ProjectionScoring,
                 label: str) -> dict[str, object]:
     """One form split (home, away, window) from ordered result entries."""
-    wins = sum(1 for entry in entries if entry["letter"] == "W")
-    draws = sum(1 for entry in entries if entry["letter"] == "D")
+    wins = sum(1 for split_entry in entries if split_entry["letter"] == "W")
+    draws = sum(1 for split_entry in entries if split_entry["letter"] == "D")
     losses = len(entries) - wins - draws
-    scored = sum(table_cell(entry, "scored") for entry in entries)
-    conceded = sum(table_cell(entry, "conceded") for entry in entries)
+    scored = sum(table_cell(split_entry, "scored") for split_entry in entries)
+    conceded = sum(table_cell(split_entry, "conceded") for split_entry in entries)
     return {"split": label, "played": len(entries), "won": wins, "drawn": draws,
             "lost": losses,
             "points": wins * scoring.win + draws * scoring.draw
             + losses * scoring.loss,
             "scored": scored, "conceded": conceded,
             "difference": scored - conceded,
-            "clean_sheets": sum(1 for entry in entries if entry["conceded"] == 0),
-            "failed_to_score": sum(1 for entry in entries if entry["scored"] == 0),
-            "form": "".join(str(entry["letter"]) for entry in entries)}
+            "clean_sheets": sum(1 for split_entry in entries if split_entry["conceded"] == 0),
+            "failed_to_score": sum(1 for split_entry in entries if split_entry["scored"] == 0),
+            "form": "".join(str(split_entry["letter"]) for split_entry in entries)}
 
 
 def _streaks(letters: list[str]) -> dict[str, object]:
@@ -172,35 +173,35 @@ def team_form_splits(repo: Repository, team_id: int, *, as_of: str,
     """
     require_input(1 <= window <= 60, "form_window_range",
                   f"window {window} must be between 1 and 60")
-    team, division, _season = repo.team_context(team_id)
-    division_id = int(division["id"])
+    team_team, team_division, _season = repo.team_context(team_id)
+    division_id = int(team_division["id"])
     scoring = _projection_scoring(repo, division_id)
-    entries: list[dict[str, object]] = []
-    for result_row in [row for row in counted_results(
+    team_entries: list[dict[str, object]] = []
+    for result_row in [team_row for team_row in counted_results(
             repo, division_id, as_of=as_of)
-            if team_id in (int(row["home_team_id"]),
-                           int(row["away_team_id"]))]:
+            if team_id in (int(team_row["home_team_id"]),
+                           int(team_row["away_team_id"]))]:
         home_id, away_id = int(result_row["home_team_id"]), int(result_row["away_team_id"])
         at_home = home_id == team_id
         scored = int(result_row["home_score"] if at_home else result_row["away_score"])
         conceded = int(result_row["away_score"] if at_home else result_row["home_score"])
-        entries.append({
+        team_entries.append({
             "fixture_id": result_row["fixture_id"], "scheduled_on": result_row["scheduled_on"],
             "venue": "home" if at_home else "away",
             "opponent_id": away_id if at_home else home_id,
             "scored": scored, "conceded": conceded,
             "letter": "W" if scored > conceded else "L" if scored < conceded else "D",})
-    letters = [str(entry["letter"]) for entry in entries]
-    return {"team_id": team_id, "team": team["name"], "division_id": division_id,
+    letters = [str(team_entry["letter"]) for team_entry in team_entries]
+    return {"team_id": team_id, "team": team_team["name"], "division_id": division_id,
             "as_of": as_of, "window": window,
             "splits": [
-                _split_line(entries, scoring, "all"),
-                _split_line([e for e in entries if e["venue"] == "home"],
+                _split_line(team_entries, scoring, "all"),
+                _split_line([e for e in team_entries if e["venue"] == "home"],
                             scoring, "home"),
-                _split_line([e for e in entries if e["venue"] == "away"],
+                _split_line([e for e in team_entries if e["venue"] == "away"],
                             scoring, "away"),
-                _split_line(entries[-window:], scoring, f"last_{window}"),
+                _split_line(team_entries[-window:], scoring, f"last_{window}"),
             ],
-            "streaks": _streaks(letters), "results": entries}
+            "streaks": _streaks(letters), "results": team_entries}
 
 

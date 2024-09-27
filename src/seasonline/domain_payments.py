@@ -183,21 +183,21 @@ def apply_late_fees(repo: Repository, *, as_of: str, actor: str, at: str) -> lis
     )
     marker = f"Late fee {month}"
     already = {
-        int(row["invoice_id"])
-        for row in repo.store.query("SELECT DISTINCT invoice_id FROM invoice_lines"
+        int(apply_row["invoice_id"])
+        for apply_row in repo.store.query("SELECT DISTINCT invoice_id FROM invoice_lines"
             " WHERE description = ? AND status = 'active'",
             (marker,),)}
-    for invoice in [row for row in overdue
-                    if int(row["id"]) not in already]:
+    for invoice in [apply_row for apply_row in overdue
+                    if int(apply_row["id"]) not in already]:
         fee = percent_cents(int(invoice["balance_cents"]),
                             int(invoice["late_fee_basis_points"]))
         if fee <= 0:
             continue  # a zero-cent fee line would only add noise
-        line = add_invoice_line(repo, int(invoice["id"]), description=marker,
+        apply_line = add_invoice_line(repo, int(invoice["id"]), description=marker,
                                 quantity=1, unit_cents=fee, actor=actor, at=at)
         sync_invoice_status(repo, int(invoice["id"]), actor=actor, at=at,
                              as_of=late_fee_on.isoformat())
-        created_late_fees.append(line)
+        created_late_fees.append(apply_line)
     return created_late_fees
 
 
@@ -219,7 +219,7 @@ def team_statement(
     statement reconciles with the invoices it summarises by construction.
     """
     statement_on = parse_date(as_of, field="as_of").isoformat()
-    team = repo.get("team", team_id)
+    team_team = repo.get("team", team_id)
     statement_totals = repo.store.query_one(
         "SELECT COUNT(*) AS invoices,"
         " COALESCE(SUM(total_cents), 0) AS billed_cents,"
@@ -234,7 +234,7 @@ def team_statement(
         (statement_on, statement_on, team_id, season_id),) or {}
     unallocated = repo.store.scalar_int(UNALLOCATED_PAYMENTS + " AND team_id = ?",
         (team_id,),)
-    return {"team_id": team_id, "team": team["name"],
+    return {"team_id": team_id, "team": team_team["name"],
         "season_id": season_id, "as_of": statement_on,
         "invoices": statement_totals.get("invoices", 0),
         "billed_cents": statement_totals.get("billed_cents", 0),

@@ -170,34 +170,34 @@ def venue_sharing_plan(
         " WHERE venue_id = ? AND booked_on = ? AND status = 'confirmed'"
         " ORDER BY starts_at, id",
         (venue_id, sharing_day.isoformat()))
-    plan = assess_venue_sharing(
+    venue_plan = assess_venue_sharing(
         pitches=int(venue_row["pitches"] or 1),
-        fixtures=[DayFixture(int(row["fixture_id"]), int(row["division_id"]),
-                             str(row["kickoff_at"]),
-                             int(row["duration_minutes"]),
-                             int(row["pitch"]) if row["pitch"] else None)
-                  for row in sharing_fixtures],
-        bookings=[BookingWindow(int(row["pitch"]), str(row["starts_at"]),
-                                str(row["ends_at"]),
-                                str(row["purpose"] or "booking"))
-                  for row in booking_rows],
+        fixtures=[DayFixture(int(venue_row["fixture_id"]), int(venue_row["division_id"]),
+                             str(venue_row["kickoff_at"]),
+                             int(venue_row["duration_minutes"]),
+                             int(venue_row["pitch"]) if venue_row["pitch"] else None)
+                  for venue_row in sharing_fixtures],
+        bookings=[BookingWindow(int(venue_row["pitch"]), str(venue_row["starts_at"]),
+                                str(venue_row["ends_at"]),
+                                str(venue_row["purpose"] or "booking"))
+                  for venue_row in booking_rows],
         turnaround_minutes=turnaround_minutes)
-    division_names = {int(row["division_id"]): str(row["division_name"])
-                      for row in sharing_fixtures}
+    division_names = {int(venue_row["division_id"]): str(venue_row["division_name"])
+                      for venue_row in sharing_fixtures}
     return {
         "venue_id": venue_id, "venue": venue_row["name"],
         "on": sharing_day.isoformat(),
         "pitches": int(venue_row["pitches"] or 1),
         "turnaround_minutes": turnaround_minutes,
-        "assignments": [row._asdict() for row in plan.assignments],
+        "assignments": [venue_row._asdict() for venue_row in venue_plan.assignments],
         "pitch_minutes": [{"pitch": pitch_number, "minutes": minutes}
-                          for pitch_number, minutes in plan.pitch_minutes],
+                          for pitch_number, minutes in venue_plan.pitch_minutes],
         "divisions_sharing": [
             {"division_id": division_id,
              "division": division_names.get(division_id)}
-            for division_id in plan.divisions_sharing],
-        "unplaced_fixture_ids": list(plan.unplaced_fixture_ids),
-        "blockers": list(plan.blockers),
+            for division_id in venue_plan.divisions_sharing],
+        "unplaced_fixture_ids": list(venue_plan.unplaced_fixture_ids),
+        "blockers": list(venue_plan.blockers),
     }
 
 # Travel/rest lives in officials_travel; re-exported here so

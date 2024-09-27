@@ -79,20 +79,20 @@ def assess_postponement_knockons(
         neighbour_day = parse_date(neighbour.scheduled_on,
                                    field="scheduled_on")
         days_apart = abs((neighbour_day - postponed_day).days)
-        reasons: list[str] = []
+        assess_reasons: list[str] = []
         shared_teams = postponed_teams & {neighbour.home_team_id,
                                           neighbour.away_team_id}
         if shared_teams and days_apart <= rest_days:
-            reasons.append("same_team_rest")
+            assess_reasons.append("same_team_rest")
         if (neighbour_day == postponed_day
                 and neighbour.venue_id is not None
                 and neighbour.venue_id == postponed.venue_id
                 and neighbour.pitch == postponed.pitch):
-            reasons.append("same_venue_pitch")
+            assess_reasons.append("same_venue_pitch")
         if set(neighbour.official_ids) & set(postponed.official_ids):
-            reasons.append("same_official")
-        if reasons:
-            knock_ons.append(KnockOn(neighbour.fixture_id, tuple(reasons),
+            assess_reasons.append("same_official")
+        if assess_reasons:
+            knock_ons.append(KnockOn(neighbour.fixture_id, tuple(assess_reasons),
                                      days_apart))
             notify_teams.update((neighbour.home_team_id,
                                  neighbour.away_team_id))
@@ -148,7 +148,7 @@ def rank_rebook_candidates(
                 candidate.venue_id, candidate.pitch)
 
     ranked = tuple(sorted(candidates, key=candidate_key))
-    feasible = [row for row in ranked if not row.conflicts]
+    feasible = [rank_row for rank_row in ranked if not rank_row.conflicts]
     return RebookRanking(ranked=ranked, feasible_count=len(feasible),
                          best=feasible[0] if feasible else None,
                          blockers=() if feasible else ("no_feasible_slot",))
@@ -203,8 +203,8 @@ def cascade_rebook(
         "SELECT fixture_id, official_id FROM official_assignments"
         " WHERE status IN ('offered','confirmed') AND fixture_id IN"
         " (SELECT value FROM json_each(?))",
-        (json_ids([fixture_id] + [int(row["fixture_id"])
-                                  for row in neighbour_rows]),))
+        (json_ids([fixture_id] + [int(cascade_row["fixture_id"])
+                                  for cascade_row in neighbour_rows]),))
     officials_by_fixture: dict[int, list[int]] = {}
     for official_row in official_rows:
         officials_by_fixture.setdefault(
@@ -215,10 +215,10 @@ def cascade_rebook(
         tuple(officials_by_fixture.get(fixture_id, ())))
     knockons = assess_postponement_knockons(
         postponed,
-        [_knockon_row(row, tuple(officials_by_fixture.get(
-            int(row["fixture_id"]), ()))) for row in neighbour_rows],
+        [_knockon_row(cascade_row, tuple(officials_by_fixture.get(
+            int(cascade_row["fixture_id"]), ()))) for cascade_row in neighbour_rows],
         rest_days=int(division_row["rest_days"] or 0))
-    candidates: list[RebookCandidate] = []
+    cascade_candidates: list[RebookCandidate] = []
     for shift in range(1, horizon_days + 1):
         candidate_day = original_day + timedelta(days=shift)
         candidate_conflicts: list[str] = []
@@ -233,11 +233,11 @@ def cascade_rebook(
             if shared and abs((neighbour_day - candidate_day).days) <= int(
                     division_row["rest_days"] or 0):
                 candidate_conflicts.append("team rest")
-        candidates.append(RebookCandidate(
+        cascade_candidates.append(RebookCandidate(
             candidate_day.isoformat(), str(fixture_row["kickoff_at"]),
             int(fixture_row["venue_id"] or 0), int(fixture_row["pitch"] or 1),
             tuple(sorted(set(candidate_conflicts)))))
-    ranking = rank_rebook_candidates(postponed, candidates)
+    ranking = rank_rebook_candidates(postponed, cascade_candidates)
     applied_fixture = None
     if apply:
         if ranking.best is None:
@@ -254,11 +254,11 @@ def cascade_rebook(
         "originally_on": fixture_row["scheduled_on"],
         "horizon_days": horizon_days, "applied": applied_fixture is not None,
         "applied_fixture": applied_fixture,
-        "knock_ons": [row._asdict() for row in knockons.knock_ons],
+        "knock_ons": [cascade_row._asdict() for cascade_row in knockons.knock_ons],
         "notify_team_ids": list(knockons.notify_team_ids),
         "notify_official_ids": list(knockons.notify_official_ids),
         "notify_venue_ids": list(knockons.notify_venue_ids),
-        "candidates": [row._asdict() for row in ranking.ranked],
+        "candidates": [cascade_row._asdict() for cascade_row in ranking.ranked],
         "feasible_count": ranking.feasible_count,
         "best": ranking.best._asdict() if ranking.best else None,
     }

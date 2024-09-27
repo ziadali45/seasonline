@@ -239,10 +239,10 @@ def run_report(repo: Repository, name: str, params: dict[str, object]) -> list[R
     unknown_params = sorted(set(params) - set(_PARAM_NAMES))
     if unknown_params:
         raise InputError("report_param_unknown", f"unknown report parameter(s): {unknown_params}")
-    missing = [param for param in report.params if params.get(param) is None]
-    if missing:
+    run_missing = [param for param in report.params if params.get(param) is None]
+    if run_missing:
         raise InputError("report_param_missing",
-                         f"report {name} needs: {', '.join(missing)}")
+                         f"report {name} needs: {', '.join(run_missing)}")
     if "as_of" in report.params:
         parse_date(str(params["as_of"]), field="as_of")
     return repo.store.query(report.sql, [params[param] for param in report.bind])
