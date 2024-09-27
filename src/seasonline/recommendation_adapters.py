@@ -72,16 +72,16 @@ def _assignment_picture(repo: Repository, fixture_id: int,
     already: set[int] = set()
     crew_roles: list[str] = []
     assessors = 0
-    for row in assignments:
-        official_id = int(row["official_id"])
+    for assignment_row in assignments:
+        official_id = int(assignment_row["official_id"])
         start = datetime.combine(
-            parse_date(str(row["scheduled_on"]), field="scheduled_on"),
-            parse_time(str(row["kickoff_at"])))
-        end = start + timedelta(minutes=int(row["match_minutes"])
-                                + int(row["turnaround_minutes"]))
-        if int(row["fixture_id"]) == fixture_id:
+            parse_date(str(assignment_row["scheduled_on"]), field="scheduled_on"),
+            parse_time(str(assignment_row["kickoff_at"])))
+        end = start + timedelta(minutes=int(assignment_row["match_minutes"])
+                                + int(assignment_row["turnaround_minutes"]))
+        if int(assignment_row["fixture_id"]) == fixture_id:
             already.add(official_id)
-            mapped = _ENGINE_ROLE.get(str(row["assignment_role"]))
+            mapped = _ENGINE_ROLE.get(str(assignment_row["assignment_role"]))
             if mapped is None:
                 assessors += 1
             else:
@@ -89,17 +89,17 @@ def _assignment_picture(repo: Repository, fixture_id: int,
             continue
         if start < window_end and kickoff < end:
             busy.add(official_id)
-        if (row["status"] in ("confirmed", "completed")
+        if (assignment_row["status"] in ("confirmed", "completed")
                 and end <= kickoff
                 and end > last_end.get(official_id, datetime.min)):
             last_end[official_id] = end
     familiar: dict[int, set[int]] = {}
-    for row in repo.store.query(
+    for assignment_row in repo.store.query(
             "SELECT a.official_id, f.home_team_id, f.away_team_id"
             " FROM official_assignments a" + ASSIGNMENT_FIXTURE_JOIN
             + " WHERE a.status = 'completed'"):
-        familiar.setdefault(int(row["official_id"]), set()).update(
-            (int(row["home_team_id"]), int(row["away_team_id"])))
+        familiar.setdefault(int(assignment_row["official_id"]), set()).update(
+            (int(assignment_row["home_team_id"]), int(assignment_row["away_team_id"])))
     return _AssignmentPicture(
         busy=frozenset(busy), last_end=last_end,
         already=frozenset(already), crew_roles=tuple(crew_roles),
@@ -118,7 +118,7 @@ def _candidate_split(
     scoring, in that order; everyone else becomes a candidate
     whose availability is the fixture day unless busy.
     """
-    candidates: list[OfficialCandidate] = []
+    candidate_candidates: list[OfficialCandidate] = []
     refused: list[tuple[int, str]] = []
     day_start = datetime.combine(kickoff.date(), time.min)
     for official in officials:
@@ -133,7 +133,7 @@ def _candidate_split(
             refused.append((official_id, refusal or "travel_unknown"))
             continue
         affiliated = official["affiliated_team_id"]
-        candidates.append(OfficialCandidate(
+        candidate_candidates.append(OfficialCandidate(
             official_id=official_id,
             level=int(official["qualification_level"]),
             travel_km=distance,
@@ -145,7 +145,7 @@ def _candidate_split(
                 (day_start, day_start + timedelta(days=1)),),
             last_assignment_end=picture.last_end.get(official_id),
             status=str(official["status"])))
-    return candidates, refused
+    return candidate_candidates, refused
 
 
 def official_recommendations(
@@ -159,39 +159,41 @@ def official_recommendations(
     rest rules.  Division tiers above six have no published crew
     shape and refuse in the engine.
     """
-    fixture, division = repo.fixture_and_division(fixture_id)
-    kickoff = _kickoff_moment(fixture)
-    duration = int(division["match_minutes"])
+    official_fixture, official_division = repo.fixture_and_division(fixture_id)
+    kickoff = _kickoff_moment(official_fixture)
+    duration = int(official_division["match_minutes"])
     window_end = kickoff + timedelta(
-        minutes=duration + int(division["turnaround_minutes"]))
+        minutes=duration + int(official_division["turnaround_minutes"]))
     picture = _assignment_picture(repo, fixture_id, kickoff, window_end)
     officials = repo.store.query("SELECT * FROM officials ORDER BY id")
-    names = {int(row["id"]): str(row["full_name"]) for row in officials}
-    candidates, refused = _candidate_split(
+    official_names = {int(official_row["id"]):
+                      str(official_row["full_name"])
+                      for official_row in officials}
+    official_candidates, refused = _candidate_split(
         officials, picture, travel_km, kickoff)
-    need = FixtureNeed(division_tier=int(division["tier"]),
-                       home_team_id=int(fixture["home_team_id"]),
-                       away_team_id=int(fixture["away_team_id"]),
+    need = FixtureNeed(division_tier=int(official_division["tier"]),
+                       home_team_id=int(official_fixture["home_team_id"]),
+                       away_team_id=int(official_fixture["away_team_id"]),
                        kickoff=kickoff,
                        role=_ENGINE_ROLE.get(role, role),
                        duration_minutes=duration)
-    recommendation = recommend_appointments(tuple(candidates), need,
+    recommendation = recommend_appointments(tuple(official_candidates), need,
                                            limit=limit)
     refused.extend(recommendation.refused)
-    crew = crew_completeness(int(division["tier"]), picture.crew_roles)
+    crew = crew_completeness(int(official_division["tier"]), picture.crew_roles)
     return {"fixture_id": fixture_id, "role": role,
-            "division_tier": int(division["tier"]),
-            "ranked": [{"official_id": score.official_id,
-                        "official": names[score.official_id],
-                        "total": score.total,
-                        "level_points": score.level_points,
-                        "travel_points": score.travel_points,
-                        "rest_points": score.rest_points,
-                        "familiarity_points": score.familiarity_points}
-                       for score in recommendation.ranked],
+            "division_tier": int(official_division["tier"]),
+            "ranked": [{"official_id": official_score.official_id,
+                        "official": official_names[official_score.official_id],
+                        "total": official_score.total,
+                        "level_points": official_score.level_points,
+                        "travel_points": official_score.travel_points,
+                        "rest_points": official_score.rest_points,
+                        "familiarity_points": official_score.familiarity_points}
+                       for official_score in recommendation.ranked],
             "refused": [{"official_id": official_id,
-                         "official": names[official_id], "reason": reason}
-                        for official_id, reason in sorted(refused)],
+                         "official": official_names[official_id], "reason": official_reason}
+                        for official_id, official_reason in sorted(refused)],
             "crew": {"required": [list(pair) for pair in crew.required],
                      "missing": [list(pair) for pair in crew.missing],
                      "surplus": [list(pair) for pair in crew.surplus],
