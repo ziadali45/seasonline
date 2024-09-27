@@ -38,8 +38,7 @@ Handler = Callable[[Repository, dict[str, Any], str, str], Any]
 # CLI flag name for a domain parameter when the two differ (money flags are
 # short at the edge, explicit cents in the domain).
 _ARG_ALIASES = {"amount_cents": "amount", "base_fee_cents": "base_fee",
-                "cap_cents": "cap", "cost_cents": "cost",
-                "fee_cents": "fee", "fine_cents": "fine",
+                "cap_cents": "cap", "cost_cents": "cost", "fee_cents": "fee", "fine_cents": "fine",
                 "floor_cents": "floor", "resale_fee_cents": "resale_fee",
                 "senior_rate_cents": "senior_rate", "unit_cents": "unit",
                 "youth_rate_cents": "youth_rate"}
@@ -90,24 +89,19 @@ def bind(name: str, func: Callable[..., Any]) -> Handler:
 
 def _player_eligibility(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
     findings = domain_eligibility.eligibility_findings(
-        repo, player_id=a["player_id"], team_id=a["team_id"],
-        on=parse_date(a["on"], field="on"),
+        repo, player_id=a["player_id"], team_id=a["team_id"], on=parse_date(a["on"], field="on"),
     )
-    return {"eligible": not findings,
-            "codes": [finding["code"] for finding in findings],
-            "reasons": [finding["message"] for finding in findings],
-            "findings": findings}
+    return {"eligible": not findings, "codes": [finding["code"] for finding in findings],
+            "reasons": [finding["message"] for finding in findings], "findings": findings}
 
 
 def _fixture_conflicts(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
     conflicts = domain_scheduling.fixture_conflicts(
         repo, division_id=a["division_id"], home_team_id=a["home_team_id"],
         away_team_id=a["away_team_id"], venue_id=a.get("venue_id"),
-        pitch=a.get("pitch") or 1, scheduled_on=a["scheduled_on"],
-        kickoff_at=a["kickoff_at"],
+        pitch=a.get("pitch") or 1, scheduled_on=a["scheduled_on"], kickoff_at=a["kickoff_at"],
         min_rest_hours=a.get("min_rest_hours") or 0,
-        allow_double_header=bool(a.get("allow_double_header")),
-    )
+        allow_double_header=bool(a.get("allow_double_header")), )
     return {"clear": not conflicts, "conflicts": conflicts}
 
 
@@ -165,8 +159,7 @@ def _player_banned(repo: Repository, a: dict[str, Any], actor: str, at: str) -> 
     return {"banned": suspension is not None, "suspension": suspension}
 
 
-def _integrity_reconcile(repo: Repository, a: dict[str, Any], actor: str,
-                         at: str) -> Any:
+def _integrity_reconcile(repo: Repository, a: dict[str, Any], actor: str, at: str) -> Any:
     if a.get("repair"):
         return reconciliation.repair_derived(repo, actor=actor, at=at)
     return reconciliation.drift_summary(repo)
@@ -180,11 +173,9 @@ def _party_refund(repo: Repository, a: dict[str, Any], actor: str, at: str) -> A
     """
     if a.get("preview"):
         return refund_party.refund_preview(
-            repo, amount_cents=a["amount"], team_id=a.get("team_id"),
-            player_id=a.get("player_id"))
+            repo, amount_cents=a["amount"], team_id=a.get("team_id"), player_id=a.get("player_id"))
     if not a.get("refunded_on") or not a.get("reason"):
-        raise InputError("refund_fields",
-                         "party refund needs --refunded-on and --reason")
+        raise InputError("refund_fields", "party refund needs --refunded-on and --reason")
     return refund_party.refund_party(
         repo, amount_cents=a["amount"], refunded_on=a["refunded_on"],
         reason=a["reason"], actor=actor, at=at,
@@ -197,43 +188,31 @@ def _report_list(repo: Repository, a: dict[str, Any], actor: str, at: str) -> An
 
 
 _SPECIAL_HANDLERS: dict[str, Handler] = {
-    "player_eligibility": _player_eligibility,
-    "fixture_conflicts": _fixture_conflicts,
-    "suspension_refresh": _suspension_refresh,
-    "player_banned": _player_banned,
-    "party_refund": _party_refund,
-    "integrity_reconcile": _integrity_reconcile,
-    "integrity_check": _integrity,
-    "report_run": _report_run,
-    "report_list": _report_list,
-    "bundle_validate": _guarded(
+    "player_eligibility": _player_eligibility, "fixture_conflicts": _fixture_conflicts,
+    "suspension_refresh": _suspension_refresh, "player_banned": _player_banned,
+    "party_refund": _party_refund, "integrity_reconcile": _integrity_reconcile,
+    "integrity_check": _integrity, "report_run": _report_run,
+    "report_list": _report_list, "bundle_validate": _guarded(
         lambda repo, a, actor, at: bundle_views.validate_bundle_file(repo, Path(a["path"])),
-        "ok", "bundle_invalid",
-        lambda a, r: f"bundle has {r['problem_count']} problem(s) "
+        "ok", "bundle_invalid", lambda a, r: f"bundle has {r['problem_count']} problem(s) "
         f"{sorted({str(p['code']) for p in r['problems']})}: {r['problems'][:10]}"),
     "bundle_plan": _repo_path(bundle_views.plan_bundle_file),
-    "bundle_manifest": _path_only(bundle_views.manifest_bundle_file),
-    "bundle_dry_run": _guarded(
+    "bundle_manifest": _path_only(bundle_views.manifest_bundle_file), "bundle_dry_run": _guarded(
         lambda repo, a, actor, at: bundle_views.dry_run_bundle_file(
-            repo, Path(a["path"]), actor=actor, at=at),
-        "partial", "import_partial",
+            repo, Path(a["path"]), actor=actor, at=at), "partial", "import_partial",
         lambda a, r: f"dry run would import partially, retry {r['retry']}: {r['failures']}",
-        refuse_when=True),
-    "backup_verify": _guarded(
+        refuse_when=True), "backup_verify": _guarded(
         lambda repo, a, actor, at: backup_views.inspect_backup(Path(a["path"])),
-        "ok", "backup_invalid",
-        lambda a, r: f"backup fails {r['failed_legs']}: {r}"),
+        "ok", "backup_invalid", lambda a, r: f"backup fails {r['failed_legs']}: {r}"),
     "backup_restore_proof": _guarded(
         lambda repo, a, actor, at: backup_views.restore_proof(repo, Path(a["path"])),
         "backup_ok", "backup_invalid",
         lambda a, r: f"backup fails {r['failed_legs']}; restore would be unsafe"),
     "audit_segment": _guarded(
         lambda repo, a, actor, at: audit_views.audit_segment(
-            repo, from_id=a["from_id"], to_id=a["to_id"]),
-        "ok", "audit_segment_broken",
+            repo, from_id=a["from_id"], to_id=a["to_id"]), "ok", "audit_segment_broken",
         lambda a, r: f"segment {a['from_id']}..{a['to_id']} missing "
-        f"{r['missing_ids']} broken {r['broken']}"),
-    "integrity_proof": _guarded(
+        f"{r['missing_ids']} broken {r['broken']}"), "integrity_proof": _guarded(
         lambda repo, a, actor, at: integrity_proofs.check_proof(repo, check=a.get("check")),
         "clean", "integrity_violations",
         lambda a, r: f"{r['violations']} violation(s) in {r['failing']}"),
@@ -241,28 +220,23 @@ _SPECIAL_HANDLERS: dict[str, Handler] = {
         repo, int(a["season_id"]), Path(a["path"]), exported_at=at),
     "season_verify_bundle": _guarded(
         lambda repo, a, actor, at: season_bundle.verify_season_bundle(
-            repo, int(a["season_id"]), Path(a["path"])),
-        "ok", "season_bundle_mismatch",
+            repo, int(a["season_id"]), Path(a["path"])), "ok", "season_bundle_mismatch",
         lambda a, r: f"scope_ok={r['scope_ok']} validation_ok={r['validation_ok']} "
-        f"missing={r['missing']} extra={r['extra']}"),
-    "season_archive_audit": _guarded(
+        f"missing={r['missing']} extra={r['extra']}"), "season_archive_audit": _guarded(
         lambda repo, a, actor, at: season_rollover_adapters.season_archive_audit(
-            repo, int(a["season_id"]), Path(a["path"])),
-        "complete", "archive_incomplete",
+            repo, int(a["season_id"]), Path(a["path"])), "complete", "archive_incomplete",
         lambda a, r: f"completeness={r['completeness_basis_points']}bp "
         f"problems={r['problem_entities']} "
         f"claimed_season={r['claimed_season_id']}"),
     "bundle_compare": lambda repo, a, actor, at: bundle_views.compare_bundle_files(
         Path(a["left"]), Path(a["right"])),
     "export": lambda repo, a, actor, at: portability.write_bundle(
-        repo, Path(a["path"]), exported_at=at),
-    "import": _guarded(
+        repo, Path(a["path"]), exported_at=at), "import": _guarded(
         lambda repo, a, actor, at: portability.import_bundle(
             repo, portability.read_bundle(Path(a["path"])), actor=actor, at=at),
         "partial", "import_partial",
         lambda a, r: f"imported with {len(r['failures'])} failed row(s): {r['failures']}",
         refuse_when=True)}
 HANDLERS: dict[str, Handler] = {
-    **{name: bind(name, func) for name, func in _BOUND_TABLE},
-    **_SPECIAL_HANDLERS,
+    **{name: bind(name, func) for name, func in _BOUND_TABLE}, **_SPECIAL_HANDLERS,
 }
