@@ -212,3 +212,70 @@ def appeal_deviation_lines(cases: Sequence[DecidedSanction],
                       "corrected": 2, "at_tariff": 3}
     return tuple(sorted(deviation_lines, key=lambda row: (
         deviation_rank[row.deviation_verdict], row.deviation_case_id)))
+
+
+class DivisionTariffLine(NamedTuple):
+    """One division's sanctioning against the published tariff."""
+
+    division_name: str
+    division_cases: int
+    division_mean_deviation_basis_points: int
+    division_above_tariff: int
+    division_below_tariff: int
+    division_at_tariff: int
+    division_worst_deviation_basis_points: int
+    division_verdict: str
+
+
+def division_tariff_lines(cases: Sequence[DecidedSanction], *,
+                          tolerance_bp: int = 2500
+                          ) -> tuple[DivisionTariffLine, ...]:
+    """Per-division deviation from tariff across decided cases.
+
+    Deviation per case is fine over tariff in basis points; the
+    mean is floored once over the division's cases.  A case is
+    above tariff beyond ``tolerance_bp`` over 10000bp, below
+    symmetrically, and at tariff inside the band.  The verdict
+    is ``harsh`` when the mean sits above the band, ``lenient``
+    below it, and ``aligned`` inside it -- a division can be
+    consistently harsh even when every offence looks consistent
+    across divisions, which is exactly what this line catches.
+    Rows sort worst mean deviation from tariff first.
+    """
+    _tariff_bad(not 0 <= tolerance_bp <= 10_000,
+                "tariff_division_tolerance",
+                "division tolerance must lie in 0..10000bp")
+    division_cases = _checked_decided(cases)
+    division_lines: list[DivisionTariffLine] = []
+    for division_name in sorted({case.decided_division
+                                 for case in division_cases}):
+        division_mine = [case for case in division_cases
+                         if case.decided_division == division_name]
+        division_deviations = [
+            basis_points_of(case.decided_fine_cents,
+                            tariff_for(case.decided_offence).fine_cents)
+            for case in division_mine]
+        division_mean = (sum(division_deviations)
+                         // len(division_deviations))
+        division_above = sum(1 for deviation in division_deviations
+                             if deviation > 10_000 + tolerance_bp)
+        division_below = sum(1 for deviation in division_deviations
+                             if deviation < 10_000 - tolerance_bp)
+        division_verdict = (
+            "harsh" if division_mean > 10_000 + tolerance_bp
+            else "lenient" if division_mean < 10_000 - tolerance_bp
+            else "aligned")
+        division_lines.append(DivisionTariffLine(
+            division_name=division_name, division_cases=len(division_mine),
+            division_mean_deviation_basis_points=division_mean,
+            division_above_tariff=division_above,
+            division_below_tariff=division_below,
+            division_at_tariff=(len(division_mine) - division_above
+                                - division_below),
+            division_worst_deviation_basis_points=max(
+                division_deviations, key=lambda deviation:
+                abs(deviation - 10_000)),
+            division_verdict=division_verdict))
+    return tuple(sorted(division_lines, key=lambda row: (
+        -abs(row.division_mean_deviation_basis_points - 10_000),
+        row.division_name)))

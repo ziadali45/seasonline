@@ -46,6 +46,9 @@ def test_tariff_boards_over_stored_cases(repo: Repository) -> None:
             line["fine_spread_basis_points"], line["verdict"]) == (
         "violent_conduct", ["Championship", "Premier"], 22_500, 10_000,
         "inconsistent")
+    assert [(row["division"], row["mean_deviation_basis_points"],
+             row["verdict"]) for row in board["divisions"]] == [
+        ("Championship", 20_000, "harsh"), ("Premier", 10_000, "aligned")]
     with refused("appeal_deviations_no_appeals"):
         season_appeal_deviations(repo, season_id)
     appeal = lodge_appeal(repo, deviant)
