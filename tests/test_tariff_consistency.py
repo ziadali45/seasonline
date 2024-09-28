@@ -104,3 +104,24 @@ def test_appeal_deviation_refusals() -> None:
         appeal_deviation_lines(CASES, ((1, "lodged", 0),))
     with refused("tariff_appeal_fine_negative", InputError):
         appeal_deviation_lines(CASES, ((1, "upheld", -5),))
+
+
+def test_division_tariff_lines_exact() -> None:
+    from seasonline.tariff_consistency import division_tariff_lines
+
+    lines = division_tariff_lines(CASES)
+    assert [(row.division_name, row.division_cases,
+             row.division_mean_deviation_basis_points,
+             row.division_above_tariff, row.division_below_tariff,
+             row.division_at_tariff,
+             row.division_worst_deviation_basis_points,
+             row.division_verdict) for row in lines] == [
+        ("Championship", 2, 15_200, 1, 0, 1, 20_000, "harsh"),
+        ("Premier", 3, 10_000, 0, 0, 3, 10_000, "aligned")]
+    lenient = division_tariff_lines((
+        _case(1, "dissent", "Premier", 1_000, ban=1),
+        _case(2, "dissent", "Premier", 1_250, ban=1)))
+    assert (lenient[0].division_mean_deviation_basis_points,
+            lenient[0].division_verdict) == (4_500, "lenient")
+    with refused("tariff_division_tolerance", InputError):
+        division_tariff_lines(CASES, tolerance_bp=10_001)

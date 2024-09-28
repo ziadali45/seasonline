@@ -19,6 +19,7 @@ from seasonline.repository import Repository
 from seasonline.tariff_consistency import (
     DecidedSanction,
     appeal_deviation_lines,
+    division_tariff_lines,
     offence_consistency_lines,
 )
 
@@ -91,7 +92,18 @@ def season_tariff_consistency(repo: Repository, season_id: int, *,
                 "ban_spread": row.consistency_ban_spread,
                 "points_spread": row.consistency_points_spread,
                 "verdict": row.consistency_verdict}
-                for row in consistency_lines]}
+                for row in consistency_lines],
+            "divisions": [{
+                "division": row.division_name, "cases": row.division_cases,
+                "mean_deviation_basis_points":
+                    row.division_mean_deviation_basis_points,
+                "above_tariff": row.division_above_tariff,
+                "below_tariff": row.division_below_tariff,
+                "at_tariff": row.division_at_tariff,
+                "worst_deviation_basis_points":
+                    row.division_worst_deviation_basis_points,
+                "verdict": row.division_verdict}
+                for row in division_tariff_lines(consistency_cases)]}
 
 
 def season_appeal_deviations(repo: Repository, season_id: int
