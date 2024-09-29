@@ -155,3 +155,32 @@ def test_recognition_exceptions_ageing_boards(repo, setup) -> None:
     assert ageing["total_cents"] == 45_000
     assert [(row["fee_type"], row["days_31_60_cents"], row["verdict"])
             for row in ageing["fee_types"]] == [("sponsor", 45_000, "watch")]
+
+
+def test_recognition_schedule_exact_months() -> None:
+    from seasonline.sponsor_recognition import (
+        deferred_at_month_end,
+        recognition_schedule,
+    )
+
+    # 90_000 over 90 days: Sep 30d, Oct 31d, Nov 29d.
+    lines = recognition_schedule(90_000, **WINDOW)
+    assert [(row.month_start.isoformat(), row.month_days_covered,
+             row.month_recognised_cents, row.month_cumulative_cents,
+             row.month_cumulative_basis_points) for row in lines] == [
+        ("2026-09-01", 30, 30_000, 30_000, 3_333),
+        ("2026-10-01", 31, 31_000, 61_000, 6_777),
+        ("2026-11-01", 29, 29_000, 90_000, 10_000)]
+    # Odd cents: floors per month, last month takes the remainder.
+    odd = recognition_schedule(100_001, starts_on="2026-09-15",
+                               ends_on="2026-11-14")
+    assert sum(row.month_recognised_cents for row in odd) == 100_001
+    assert [row.month_days_covered for row in odd] == [16, 31, 14]
+    assert deferred_at_month_end(90_000, as_of="2026-08-15", **WINDOW) == 90_000
+    assert deferred_at_month_end(90_000, as_of="2026-10-20", **WINDOW) == 29_000
+    assert deferred_at_month_end(90_000, as_of="2027-02-01", **WINDOW) == 0
+    with refused("schedule_package", InputError):
+        recognition_schedule(0, **WINDOW)
+    with refused("schedule_window", InputError):
+        recognition_schedule(90_000, starts_on="2026-11-29",
+                             ends_on="2026-09-01")
