@@ -252,3 +252,83 @@ def reconciliation_exceptions(
     return tuple(sorted(exception_lines, key=lambda row: (
         exception_rank[row.exception_kind], -row.exception_amount_cents,
         row.exception_sponsor)))
+
+
+class RecognitionMonth(NamedTuple):
+    """Recognised revenue inside one calendar month of coverage."""
+
+    month_start: date
+    month_days_covered: int
+    month_recognised_cents: int
+    month_cumulative_cents: int
+    month_cumulative_basis_points: int
+
+
+def recognition_schedule(package_cents: int, *, starts_on: str,
+                         ends_on: str) -> tuple[RecognitionMonth, ...]:
+    """Monthly recognised revenue over a package window.
+
+    Each month earns package times covered days over total days,
+    floored per month except the last, which takes the exact
+    remainder -- the schedule sums to the package to the cent,
+    so deferred revenue at any month end is package minus the
+    cumulative line, never a rounding residue.  Partial first
+    and last months count only their covered days.
+    """
+    _recognition_bad(package_cents <= 0, "schedule_package",
+                     "scheduled package price must be positive cents")
+    schedule_start = parse_date(starts_on, field="starts_on")
+    schedule_end = parse_date(ends_on, field="ends_on")
+    _recognition_bad(schedule_start > schedule_end, "schedule_window",
+                     "package starts after it ends")
+    schedule_total_days = (schedule_end - schedule_start).days + 1
+    schedule_months: list[tuple[date, int]] = []
+    schedule_cursor = schedule_start
+    while schedule_cursor <= schedule_end:
+        schedule_next_month = (
+            date(schedule_cursor.year + schedule_cursor.month // 12,
+                 schedule_cursor.month % 12 + 1, 1))
+        schedule_month_end = min(schedule_end,
+                                 schedule_next_month.fromordinal(
+                                     schedule_next_month.toordinal() - 1))
+        schedule_months.append((
+            date(schedule_cursor.year, schedule_cursor.month, 1),
+            (schedule_month_end - schedule_cursor).days + 1))
+        schedule_cursor = schedule_next_month
+    schedule_lines: list[RecognitionMonth] = []
+    schedule_cumulative = 0
+    for schedule_index, (schedule_month, schedule_days) in enumerate(
+            schedule_months):
+        if schedule_index == len(schedule_months) - 1:
+            schedule_earned = package_cents - schedule_cumulative
+        else:
+            schedule_earned = (package_cents * schedule_days
+                               // schedule_total_days)
+        schedule_cumulative += schedule_earned
+        schedule_lines.append(RecognitionMonth(
+            month_start=schedule_month, month_days_covered=schedule_days,
+            month_recognised_cents=schedule_earned,
+            month_cumulative_cents=schedule_cumulative,
+            month_cumulative_basis_points=basis_points_of(
+                schedule_cumulative, package_cents)))
+    return tuple(schedule_lines)
+
+
+def deferred_at_month_end(package_cents: int, *, starts_on: str,
+                          ends_on: str, as_of: str) -> int:
+    """Deferred cents at the end of the month containing ``as_of``.
+
+    Before the window the whole package is deferred; after it,
+    nothing is.  Inside it, the schedule's cumulative line for
+    that month decides, so the figure ties to the published
+    monthly schedule rather than a second pro-rata rule.
+    """
+    schedule_day = parse_date(as_of, field="as_of")
+    schedule_lines = recognition_schedule(
+        package_cents, starts_on=starts_on, ends_on=ends_on)
+    schedule_earned = 0
+    for schedule_line in schedule_lines:
+        if (schedule_line.month_start.year, schedule_line.month_start.month) \
+                <= (schedule_day.year, schedule_day.month):
+            schedule_earned = schedule_line.month_cumulative_cents
+    return package_cents - schedule_earned
