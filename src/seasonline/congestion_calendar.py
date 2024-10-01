@@ -229,3 +229,70 @@ def congestion_risk_lines(slots: Sequence[CupFixtureSlot], *,
             risk_worst_shortfall_days=risk_worst, risk_verdict=risk_verdict))
     return tuple(sorted(risk_lines, key=lambda row: (-row.risk_score,
                                                      row.risk_team_id)))
+
+
+class CongestionStreakLine(NamedTuple):
+    """Longest run of loaded weeks for one club."""
+
+    streak_team_id: int
+    streak_longest_loaded_weeks: int
+    streak_starts_on: date | None
+    streak_loaded_weeks: int
+    streak_verdict: str
+
+
+def congestion_streak_lines(slots: Sequence[CupFixtureSlot], *,
+                            cup_competition: str = "Cup",
+                            playoff_competition: str = "Playoffs",
+                            max_per_week: int = 3,
+                            streak_limit: int = 3
+                            ) -> tuple[CongestionStreakLine, ...]:
+    """Consecutive loaded weeks per club across competitions.
+
+    A week is loaded when it sits at or over the weekly cap or
+    spans two-plus competitions under it (the board's ``busy``);
+    a calendar week with no fixture breaks the run, because a
+    clear week is recovery however loaded its neighbours are.
+    The verdict is ``sustained`` when the longest run reaches
+    ``streak_limit`` weeks, ``watch`` at two, and ``clear``
+    below that.  The streak start is the Monday the longest run
+    began, earliest on ties, or ``None`` with no loaded week.
+    """
+    _load_bad(not 1 <= streak_limit <= 52, "load_streak_limit",
+              "streak limit must lie in 1..52 weeks")
+    streak_board = weekly_load_board(
+        slots, cup_competition=cup_competition,
+        playoff_competition=playoff_competition, max_per_week=max_per_week)
+    streak_lines: list[CongestionStreakLine] = []
+    for streak_team in sorted({row.load_team_id for row in streak_board}):
+        streak_mine = [row for row in streak_board
+                       if row.load_team_id == streak_team]
+        streak_loaded = [row for row in streak_mine
+                         if row.load_verdict != "clear"]
+        streak_best = 0
+        streak_best_start: date | None = None
+        streak_run = 0
+        streak_run_start: date | None = None
+        streak_previous: date | None = None
+        for streak_row in streak_loaded:
+            if (streak_previous is not None
+                    and (streak_row.load_week_start
+                         - streak_previous).days == 7):
+                streak_run += 1
+            else:
+                streak_run = 1
+                streak_run_start = streak_row.load_week_start
+            if streak_run > streak_best:
+                streak_best = streak_run
+                streak_best_start = streak_run_start
+            streak_previous = streak_row.load_week_start
+        streak_verdict = ("sustained" if streak_best >= streak_limit
+                          else "watch" if streak_best == 2 else "clear")
+        streak_lines.append(CongestionStreakLine(
+            streak_team_id=streak_team,
+            streak_longest_loaded_weeks=streak_best,
+            streak_starts_on=streak_best_start,
+            streak_loaded_weeks=len(streak_loaded),
+            streak_verdict=streak_verdict))
+    return tuple(sorted(streak_lines, key=lambda row: (
+        -row.streak_longest_loaded_weeks, row.streak_team_id)))

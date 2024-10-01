@@ -103,3 +103,29 @@ def test_congestion_risk_scores_breaches_and_overload() -> None:
     assert (calm[0].risk_score, calm[0].risk_verdict) == (0, "clear")
     with refused("cup_rest_minimum", InputError):
         congestion_risk_lines(SLOTS, min_rest_days=15)
+
+
+def test_congestion_streaks_exact() -> None:
+    from seasonline.congestion_calendar import congestion_streak_lines
+
+    slots = (
+        _slot(1, "Premier", date(2026, 9, 7)),
+        _slot(1, "Cup", date(2026, 9, 9)),
+        _slot(1, "Premier", date(2026, 9, 14)),
+        _slot(1, "Cup", date(2026, 9, 16)),
+        _slot(1, "Premier", date(2026, 9, 21)),
+        _slot(1, "Playoffs", date(2026, 9, 23)),
+        _slot(1, "Premier", date(2026, 10, 5)),
+        _slot(2, "Premier", date(2026, 9, 7)),
+    )
+    lines = congestion_streak_lines(slots)
+    assert [(row.streak_team_id, row.streak_longest_loaded_weeks,
+             row.streak_starts_on.isoformat() if row.streak_starts_on else None,
+             row.streak_loaded_weeks, row.streak_verdict)
+            for row in lines] == [
+        (1, 3, "2026-09-07", 3, "sustained"),
+        (2, 0, None, 0, "clear")]
+    watched = congestion_streak_lines(slots, streak_limit=4)
+    assert watched[0].streak_verdict == "clear"  # 3 < limit, not watch=2
+    with refused("load_streak_limit", InputError):
+        congestion_streak_lines(slots, streak_limit=0)
