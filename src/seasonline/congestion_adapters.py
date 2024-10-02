@@ -13,6 +13,7 @@ from __future__ import annotations
 from seasonline.competition_adapters import _season_club_slots
 from seasonline.congestion_calendar import (
     congestion_risk_lines,
+    congestion_streak_lines,
     load_share_basis_points,
     weekly_load_board,
     weekly_load_summaries,
@@ -67,7 +68,19 @@ def season_weekly_load(repo: Repository, season_id: int, *, as_of: str,
                        "multi_competition_weeks":
                            row.weekly_multi_competition_weeks,
                        "verdict": row.weekly_verdict}
-                      for row in load_summaries]}
+                      for row in load_summaries],
+            "streaks": [{"club": load_names[row.streak_team_id],
+                         "longest_loaded_weeks":
+                             row.streak_longest_loaded_weeks,
+                         "streak_starts_on": (
+                             row.streak_starts_on.isoformat()
+                             if row.streak_starts_on else None),
+                         "loaded_weeks": row.streak_loaded_weeks,
+                         "verdict": row.streak_verdict}
+                        for row in congestion_streak_lines(
+                            load_slots, cup_competition=cup_competition,
+                            playoff_competition=playoff_competition,
+                            max_per_week=max_per_week)]}
 
 
 def season_congestion_risk(repo: Repository, season_id: int, *, as_of: str,
