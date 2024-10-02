@@ -60,6 +60,9 @@ def test_weekly_load_and_risk_boards(repo: Repository) -> None:
             alpha_week["league"], alpha_week["cup"],
             alpha_week["playoff"], alpha_week["verdict"]) == (
         "Alpha", "2026-09-07", 2, 1, 1, "overloaded")
+    assert [(row["club"], row["longest_loaded_weeks"], row["verdict"])
+            for row in board["streaks"]] == [
+        ("Alpha", 1, "clear"), ("Beta", 1, "clear")]
     risk = season_congestion_risk(repo, season_id, as_of="2026-09-01")
     assert risk["clubs_at_risk"] == 2
     assert [(row["club"], row["score"], row["verdict"])
