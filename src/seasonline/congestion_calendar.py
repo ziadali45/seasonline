@@ -45,16 +45,14 @@ class WeeklyLoadSummary(NamedTuple):
     weekly_verdict: str
 
 
-def _load_kind(competition: str, *, cup_competition: str,
-               playoff_competition: str) -> str:
+def _load_kind(competition: str, *, cup_competition: str, playoff_competition: str) -> str:
     """Bucket one competition name as cup, playoff or league."""
     if competition == cup_competition:
         return "cup"
     return "playoff" if competition == playoff_competition else "league"
 
 
-def _checked_load_names(cup_competition: str, playoff_competition: str,
-                        max_per_week: int) -> None:
+def _checked_load_names(cup_competition: str, playoff_competition: str, max_per_week: int) -> None:
     """Shared bounds for the weekly board's names and weekly cap."""
     _load_bad(not cup_competition.strip(), "load_cup_blank",
               "cup competition name must be non-blank")
@@ -62,12 +60,10 @@ def _checked_load_names(cup_competition: str, playoff_competition: str,
               "playoff competition name must be non-blank")
     _load_bad(cup_competition == playoff_competition, "load_names_clash",
               "cup and playoff competitions must differ")
-    _load_bad(not 1 <= max_per_week <= 14, "load_week_cap",
-              "weekly fixture cap must lie in 1..14")
+    _load_bad(not 1 <= max_per_week <= 14, "load_week_cap", "weekly fixture cap must lie in 1..14")
 
 
-def weekly_load_board(slots: Sequence[CupFixtureSlot], *,
-                      cup_competition: str = "Cup",
+def weekly_load_board(slots: Sequence[CupFixtureSlot], *, cup_competition: str = "Cup",
                       playoff_competition: str = "Playoffs",
                       max_per_week: int = 3) -> tuple[WeeklyLoadLine, ...]:
     """Fixtures per club per week, split league/cup/playoff.
@@ -86,14 +82,11 @@ def weekly_load_board(slots: Sequence[CupFixtureSlot], *,
     load_ordered = _checked_slots(slots)
     load_buckets: dict[tuple[int, date], list[CupFixtureSlot]] = {}
     for load_slot in load_ordered:
-        load_monday = load_slot.slot_on - timedelta(
-            days=load_slot.slot_on.weekday())
-        load_buckets.setdefault((load_slot.slot_team_id, load_monday),
-                                []).append(load_slot)
+        load_monday = load_slot.slot_on - timedelta(days=load_slot.slot_on.weekday())
+        load_buckets.setdefault((load_slot.slot_team_id, load_monday), []).append(load_slot)
     load_lines: list[WeeklyLoadLine] = []
     for (load_team, load_monday), load_week in load_buckets.items():
-        load_kinds = [_load_kind(slot.slot_competition,
-                                 cup_competition=cup_competition,
+        load_kinds = [_load_kind(slot.slot_competition, cup_competition=cup_competition,
                                  playoff_competition=playoff_competition)
                       for slot in load_week]
         load_total = len(load_week)
@@ -101,24 +94,17 @@ def weekly_load_board(slots: Sequence[CupFixtureSlot], *,
         load_verdict = ("overloaded" if load_total > max_per_week
                         else "at_cap" if load_total == max_per_week
                         else "busy" if load_span > 1 else "clear")
-        load_lines.append(WeeklyLoadLine(
-            load_team_id=load_team, load_week_start=load_monday,
-            load_league=load_kinds.count("league"),
-            load_cup=load_kinds.count("cup"),
-            load_playoff=load_kinds.count("playoff"),
-            load_total=load_total,
-            load_competitions=tuple(sorted(
-                {slot.slot_competition for slot in load_week})),
+        load_lines.append(WeeklyLoadLine(load_team_id=load_team, load_week_start=load_monday,
+            load_league=load_kinds.count("league"), load_cup=load_kinds.count("cup"),
+            load_playoff=load_kinds.count("playoff"), load_total=load_total,
+            load_competitions=tuple(sorted({slot.slot_competition for slot in load_week})),
             load_verdict=load_verdict))
-    return tuple(sorted(load_lines, key=lambda row: (row.load_week_start,
-                                                     -row.load_total,
+    return tuple(sorted(load_lines, key=lambda row: (row.load_week_start, -row.load_total,
                                                      row.load_team_id)))
 
 
-def weekly_load_summaries(slots: Sequence[CupFixtureSlot], *,
-                          cup_competition: str = "Cup",
-                          playoff_competition: str = "Playoffs",
-                          max_per_week: int = 3
+def weekly_load_summaries(slots: Sequence[CupFixtureSlot], *, cup_competition: str = "Cup",
+                          playoff_competition: str = "Playoffs", max_per_week: int = 3
                           ) -> tuple[WeeklyLoadSummary, ...]:
     """Per-club weekly roll-up: busiest week and overloaded count.
 
@@ -128,8 +114,7 @@ def weekly_load_summaries(slots: Sequence[CupFixtureSlot], *,
     ``stretched`` when a multi-competition week sits at the cap
     without beating it, and ``clear`` otherwise.
     """
-    weekly_board = weekly_load_board(
-        slots, cup_competition=cup_competition,
+    weekly_board = weekly_load_board(slots, cup_competition=cup_competition,
         playoff_competition=playoff_competition, max_per_week=max_per_week)
     weekly_summaries: list[WeeklyLoadSummary] = []
     for weekly_team in sorted({row.load_team_id for row in weekly_board}):
@@ -142,8 +127,7 @@ def weekly_load_summaries(slots: Sequence[CupFixtureSlot], *,
         weekly_multi = sum(1 for row in weekly_mine
                            if len(row.load_competitions) > 1)
         weekly_verdict = ("overloaded" if weekly_over
-                          else "stretched" if any(
-                              row.load_verdict == "at_cap"
+                          else "stretched" if any(row.load_verdict == "at_cap"
                               and len(row.load_competitions) > 1
                               for row in weekly_mine) else "clear")
         weekly_summaries.append(WeeklyLoadSummary(
@@ -152,14 +136,10 @@ def weekly_load_summaries(slots: Sequence[CupFixtureSlot], *,
             weekly_cup=sum(row.load_cup for row in weekly_mine),
             weekly_playoff=sum(row.load_playoff for row in weekly_mine),
             weekly_busiest_week=weekly_busiest.load_week_start,
-            weekly_busiest_total=weekly_busiest.load_total,
-            weekly_overloaded_weeks=weekly_over,
-            weekly_multi_competition_weeks=weekly_multi,
-            weekly_verdict=weekly_verdict))
-    return tuple(sorted(weekly_summaries,
-                        key=lambda row: (-row.weekly_overloaded_weeks,
-                                         -row.weekly_busiest_total,
-                                         row.weekly_team_id)))
+            weekly_busiest_total=weekly_busiest.load_total, weekly_overloaded_weeks=weekly_over,
+            weekly_multi_competition_weeks=weekly_multi, weekly_verdict=weekly_verdict))
+    return tuple(sorted(weekly_summaries, key=lambda row: (-row.weekly_overloaded_weeks,
+                                         -row.weekly_busiest_total, row.weekly_team_id)))
 
 
 def load_share_basis_points(board: Sequence[WeeklyLoadLine]) -> int:
@@ -168,8 +148,7 @@ def load_share_basis_points(board: Sequence[WeeklyLoadLine]) -> int:
     Basis points floored once; an empty board refuses rather than
     reporting a fabricated zero share over no weeks at all.
     """
-    _load_bad(not board, "load_board_empty",
-              "at least one weekly load line is required")
+    _load_bad(not board, "load_board_empty", "at least one weekly load line is required")
     load_multi = sum(1 for row in board if len(row.load_competitions) > 1)
     return basis_points_of(load_multi, len(board))
 
@@ -189,8 +168,7 @@ class CongestionRiskLine(NamedTuple):
 
 def congestion_risk_lines(slots: Sequence[CupFixtureSlot], *,
                           min_rest_days: int = 2, max_per_week: int = 3,
-                          cup_competition: str = "Cup",
-                          playoff_competition: str = "Playoffs"
+                          cup_competition: str = "Cup", playoff_competition: str = "Playoffs"
                           ) -> tuple[CongestionRiskLine, ...]:
     """Postponement risk per club from rest breaches and weekly load.
 
@@ -206,8 +184,7 @@ def congestion_risk_lines(slots: Sequence[CupFixtureSlot], *,
     """
     from seasonline.cup_rest import rest_violations
 
-    risk_summaries = weekly_load_summaries(
-        slots, cup_competition=cup_competition,
+    risk_summaries = weekly_load_summaries(slots, cup_competition=cup_competition,
         playoff_competition=playoff_competition, max_per_week=max_per_week)
     risk_breaches = rest_violations(slots, min_rest_days=min_rest_days)
     risk_lines: list[CongestionRiskLine] = []
@@ -215,8 +192,7 @@ def congestion_risk_lines(slots: Sequence[CupFixtureSlot], *,
         risk_own = [row for row in risk_breaches
                     if row.rest_team_id == risk_summary.weekly_team_id]
         risk_cross = sum(1 for row in risk_own if row.rest_cross_competition)
-        risk_worst = max((row.rest_shortfall_days for row in risk_own),
-                         default=0)
+        risk_worst = max((row.rest_shortfall_days for row in risk_own), default=0)
         risk_score = (3 * risk_cross + 2 * (len(risk_own) - risk_cross)
                       + 4 * risk_summary.weekly_overloaded_weeks + risk_worst)
         risk_verdict = ("postpone" if risk_score >= 8
@@ -227,8 +203,7 @@ def congestion_risk_lines(slots: Sequence[CupFixtureSlot], *,
             risk_overloaded_weeks=risk_summary.weekly_overloaded_weeks,
             risk_busiest_total=risk_summary.weekly_busiest_total,
             risk_worst_shortfall_days=risk_worst, risk_verdict=risk_verdict))
-    return tuple(sorted(risk_lines, key=lambda row: (-row.risk_score,
-                                                     row.risk_team_id)))
+    return tuple(sorted(risk_lines, key=lambda row: (-row.risk_score, row.risk_team_id)))
 
 
 class CongestionStreakLine(NamedTuple):
@@ -241,12 +216,9 @@ class CongestionStreakLine(NamedTuple):
     streak_verdict: str
 
 
-def congestion_streak_lines(slots: Sequence[CupFixtureSlot], *,
-                            cup_competition: str = "Cup",
-                            playoff_competition: str = "Playoffs",
-                            max_per_week: int = 3,
-                            streak_limit: int = 3
-                            ) -> tuple[CongestionStreakLine, ...]:
+def congestion_streak_lines(slots: Sequence[CupFixtureSlot], *, cup_competition: str = "Cup",
+                            playoff_competition: str = "Playoffs", max_per_week: int = 3,
+                            streak_limit: int = 3) -> tuple[CongestionStreakLine, ...]:
     """Consecutive loaded weeks per club across competitions.
 
     A week is loaded when it sits at or over the weekly cap or
@@ -260,8 +232,7 @@ def congestion_streak_lines(slots: Sequence[CupFixtureSlot], *,
     """
     _load_bad(not 1 <= streak_limit <= 52, "load_streak_limit",
               "streak limit must lie in 1..52 weeks")
-    streak_board = weekly_load_board(
-        slots, cup_competition=cup_competition,
+    streak_board = weekly_load_board(slots, cup_competition=cup_competition,
         playoff_competition=playoff_competition, max_per_week=max_per_week)
     streak_lines: list[CongestionStreakLine] = []
     for streak_team in sorted({row.load_team_id for row in streak_board}):
@@ -288,11 +259,8 @@ def congestion_streak_lines(slots: Sequence[CupFixtureSlot], *,
             streak_previous = streak_row.load_week_start
         streak_verdict = ("sustained" if streak_best >= streak_limit
                           else "watch" if streak_best == 2 else "clear")
-        streak_lines.append(CongestionStreakLine(
-            streak_team_id=streak_team,
-            streak_longest_loaded_weeks=streak_best,
-            streak_starts_on=streak_best_start,
-            streak_loaded_weeks=len(streak_loaded),
-            streak_verdict=streak_verdict))
+        streak_lines.append(CongestionStreakLine(streak_team_id=streak_team,
+            streak_longest_loaded_weeks=streak_best, streak_starts_on=streak_best_start,
+            streak_loaded_weeks=len(streak_loaded), streak_verdict=streak_verdict))
     return tuple(sorted(streak_lines, key=lambda row: (
         -row.streak_longest_loaded_weeks, row.streak_team_id)))

@@ -35,8 +35,7 @@ class SponsorRecognition(NamedTuple):
 
 def sponsor_recognition(package_cents: int, invoiced_cents: int,
                         paid_cents: int, *, starts_on: str, ends_on: str,
-                        as_of: str, tolerance_bp: int = 500
-                        ) -> SponsorRecognition:
+                        as_of: str, tolerance_bp: int = 500) -> SponsorRecognition:
     """Recognised revenue against invoiced and paid at ``as_of``.
 
     Elapsed coverage clamps to the package window by definition
@@ -54,10 +53,8 @@ def sponsor_recognition(package_cents: int, invoiced_cents: int,
                      "recognised package price must be positive cents")
     _recognition_bad(invoiced_cents < 0, "recognition_invoiced",
                      "invoiced total must not be negative")
-    _recognition_bad(paid_cents < 0, "recognition_paid",
-                     "paid total must not be negative")
-    _recognition_bad(not 0 <= tolerance_bp <= 10_000,
-                     "recognition_tolerance",
+    _recognition_bad(paid_cents < 0, "recognition_paid", "paid total must not be negative")
+    _recognition_bad(not 0 <= tolerance_bp <= 10_000, "recognition_tolerance",
                      "recognition tolerance must lie in 0..10000bp")
     recognition_start = parse_date(starts_on, field="starts_on")
     recognition_end = parse_date(ends_on, field="ends_on")
@@ -72,24 +69,19 @@ def sponsor_recognition(package_cents: int, invoiced_cents: int,
     recognition_invoiced_gap = invoiced_cents - recognition_earned
     recognition_paid_gap = paid_cents - recognition_earned
     recognition_tolerance = package_cents * tolerance_bp // 10_000
-    recognition_verdict = (
-        "over_invoiced" if invoiced_cents > package_cents
+    recognition_verdict = ("over_invoiced" if invoiced_cents > package_cents
         else "billing_ahead" if recognition_invoiced_gap > recognition_tolerance
         else "billing_behind"
         if recognition_invoiced_gap < -recognition_tolerance
         else "cash_behind" if recognition_paid_gap < -recognition_tolerance
         else "on_track")
-    return SponsorRecognition(
-        recognition_package_cents=package_cents,
-        recognition_invoiced_cents=invoiced_cents,
-        recognition_paid_cents=paid_cents,
+    return SponsorRecognition(recognition_package_cents=package_cents,
+        recognition_invoiced_cents=invoiced_cents, recognition_paid_cents=paid_cents,
         recognition_recognised_cents=recognition_earned,
         recognition_deferred_cents=package_cents - recognition_earned,
-        recognition_elapsed_days=recognition_elapsed,
-        recognition_total_days=recognition_total,
+        recognition_elapsed_days=recognition_elapsed, recognition_total_days=recognition_total,
         recognition_invoiced_gap_cents=recognition_invoiced_gap,
-        recognition_paid_gap_cents=recognition_paid_gap,
-        recognition_verdict=recognition_verdict)
+        recognition_paid_gap_cents=recognition_paid_gap, recognition_verdict=recognition_verdict)
 
 
 class OpenBalance(NamedTuple):
@@ -126,14 +118,12 @@ def arrears_ageing_by_fee_type(balances: Sequence[OpenBalance], *,
     ``clear`` otherwise.  Rows sort worst verdict first, then
     largest total, then fee type.
     """
-    _recognition_bad(not balances, "ageing_balances_empty",
-                     "at least one open balance is required")
+    _recognition_bad(not balances, "ageing_balances_empty", "at least one open balance is required")
     _recognition_bad(any(not balance.balance_fee_type.strip()
                          for balance in balances),
                      "ageing_fee_type_blank", "fee type must be named")
     _recognition_bad(any(balance.balance_cents <= 0 for balance in balances),
-                     "ageing_balance_nonpositive",
-                     "open balance must be positive cents")
+                     "ageing_balance_nonpositive", "open balance must be positive cents")
     ageing_day = parse_date(as_of, field="as_of")
     ageing_lines: list[AgeingLine] = []
     for ageing_type in sorted({balance.balance_fee_type
@@ -149,25 +139,19 @@ def arrears_ageing_by_fee_type(balances: Sequence[OpenBalance], *,
                             else 3 if ageing_overdue <= 90 else 4)
             ageing_buckets[ageing_index] += ageing_balance.balance_cents
         ageing_total = sum(ageing_buckets)
-        ageing_overdue_bp = basis_points_of(
-            ageing_total - ageing_buckets[0], ageing_total)
+        ageing_overdue_bp = basis_points_of(ageing_total - ageing_buckets[0], ageing_total)
         ageing_verdict = ("critical" if ageing_buckets[4]
                           else "watch" if ageing_overdue_bp > 2_500
                           else "clear")
         ageing_lines.append(AgeingLine(
             ageing_fee_type=ageing_type, ageing_invoices=len(ageing_mine),
-            ageing_current_cents=ageing_buckets[0],
-            ageing_1_30_cents=ageing_buckets[1],
-            ageing_31_60_cents=ageing_buckets[2],
-            ageing_61_90_cents=ageing_buckets[3],
-            ageing_over_90_cents=ageing_buckets[4],
-            ageing_total_cents=ageing_total,
-            ageing_overdue_basis_points=ageing_overdue_bp,
-            ageing_verdict=ageing_verdict))
+            ageing_current_cents=ageing_buckets[0], ageing_1_30_cents=ageing_buckets[1],
+            ageing_31_60_cents=ageing_buckets[2], ageing_61_90_cents=ageing_buckets[3],
+            ageing_over_90_cents=ageing_buckets[4], ageing_total_cents=ageing_total,
+            ageing_overdue_basis_points=ageing_overdue_bp, ageing_verdict=ageing_verdict))
     ageing_rank = {"critical": 0, "watch": 1, "clear": 2}
     return tuple(sorted(ageing_lines, key=lambda row: (
-        ageing_rank[row.ageing_verdict], -row.ageing_total_cents,
-        row.ageing_fee_type)))
+        ageing_rank[row.ageing_verdict], -row.ageing_total_cents, row.ageing_fee_type)))
 
 
 class ReconciliationException(NamedTuple):
@@ -179,10 +163,8 @@ class ReconciliationException(NamedTuple):
     exception_detail: str
 
 
-def reconciliation_exceptions(
-        sponsors: Sequence[tuple[str, int, int, int, str, str]], *,
-        as_of: str, stale_days: int = 30
-        ) -> tuple[ReconciliationException, ...]:
+def reconciliation_exceptions(sponsors: Sequence[tuple[str, int, int, int, str, str]], *,
+        as_of: str, stale_days: int = 30) -> tuple[ReconciliationException, ...]:
     """Exceptions across sponsors: invoiced, paid, recognised legs.
 
     Each sponsor is ``(name, package, invoiced, paid, starts_on,
@@ -196,8 +178,7 @@ def reconciliation_exceptions(
     (invoiced with no package price).  Amounts are the exact
     cents at stake, never netted across sponsors.
     """
-    _recognition_bad(not sponsors, "exceptions_sponsors_empty",
-                     "at least one sponsor is required")
+    _recognition_bad(not sponsors, "exceptions_sponsors_empty", "at least one sponsor is required")
     _recognition_bad(not 0 <= stale_days <= 365, "exceptions_stale_days",
                      "stale threshold must lie in 0..365 days")
     exception_day = parse_date(as_of, field="as_of")
@@ -206,35 +187,27 @@ def reconciliation_exceptions(
          exception_paid, exception_starts, exception_ends) in sponsors:
         _recognition_bad(not exception_name.strip(),
                          "exceptions_sponsor_blank", "sponsor must be named")
-        _recognition_bad(min(exception_package, exception_invoiced,
-                             exception_paid) < 0,
-                         "exceptions_amount_negative",
-                         "sponsor amounts must not be negative")
+        _recognition_bad(min(exception_package, exception_invoiced, exception_paid) < 0,
+                         "exceptions_amount_negative", "sponsor amounts must not be negative")
         if exception_package == 0 and exception_invoiced > 0:
             exception_lines.append(ReconciliationException(
                 exception_name, "no_package_billing", exception_invoiced,
                 "invoiced with no package price"))
             continue
         if exception_invoiced > exception_package:
-            exception_lines.append(ReconciliationException(
-                exception_name, "over_invoiced",
-                exception_invoiced - exception_package,
-                "invoiced beyond the package price"))
+            exception_lines.append(ReconciliationException(exception_name, "over_invoiced",
+                exception_invoiced - exception_package, "invoiced beyond the package price"))
         if exception_paid > exception_invoiced:
-            exception_lines.append(ReconciliationException(
-                exception_name, "overpaid",
-                exception_paid - exception_invoiced,
-                "paid beyond invoicing"))
+            exception_lines.append(ReconciliationException(exception_name, "overpaid",
+                exception_paid - exception_invoiced, "paid beyond invoicing"))
         if not (exception_starts and exception_ends):
             continue  # undated: no recognition judgement is possible
         exception_recognition = sponsor_recognition(
             exception_package, exception_invoiced, exception_paid,
-            starts_on=exception_starts, ends_on=exception_ends,
-            as_of=as_of)
+            starts_on=exception_starts, ends_on=exception_ends, as_of=as_of)
         if (exception_day > parse_date(exception_ends, field="ends_on")
                 and exception_invoiced < exception_package):
-            exception_lines.append(ReconciliationException(
-                exception_name, "uninvoiced_expired",
+            exception_lines.append(ReconciliationException(exception_name, "uninvoiced_expired",
                 exception_package - exception_invoiced,
                 "window ended before the package was invoiced"))
         exception_stale_cents = (exception_package * stale_days
@@ -242,16 +215,13 @@ def reconciliation_exceptions(
                                  .recognition_total_days)
         if (exception_recognition.recognition_paid_gap_cents
                 < -exception_stale_cents):
-            exception_lines.append(ReconciliationException(
-                exception_name, "recognised_unpaid",
+            exception_lines.append(ReconciliationException(exception_name, "recognised_unpaid",
                 -exception_recognition.recognition_paid_gap_cents,
                 "recognised revenue unpaid beyond the stale threshold"))
     exception_rank = {"over_invoiced": 0, "overpaid": 1,
-                      "uninvoiced_expired": 2, "recognised_unpaid": 3,
-                      "no_package_billing": 4}
+                      "uninvoiced_expired": 2, "recognised_unpaid": 3, "no_package_billing": 4}
     return tuple(sorted(exception_lines, key=lambda row: (
-        exception_rank[row.exception_kind], -row.exception_amount_cents,
-        row.exception_sponsor)))
+        exception_rank[row.exception_kind], -row.exception_amount_cents, row.exception_sponsor)))
 
 
 class RecognitionMonth(NamedTuple):
@@ -285,20 +255,16 @@ def recognition_schedule(package_cents: int, *, starts_on: str,
     schedule_months: list[tuple[date, int]] = []
     schedule_cursor = schedule_start
     while schedule_cursor <= schedule_end:
-        schedule_next_month = (
-            date(schedule_cursor.year + schedule_cursor.month // 12,
+        schedule_next_month = (date(schedule_cursor.year + schedule_cursor.month // 12,
                  schedule_cursor.month % 12 + 1, 1))
-        schedule_month_end = min(schedule_end,
-                                 schedule_next_month.fromordinal(
+        schedule_month_end = min(schedule_end, schedule_next_month.fromordinal(
                                      schedule_next_month.toordinal() - 1))
-        schedule_months.append((
-            date(schedule_cursor.year, schedule_cursor.month, 1),
+        schedule_months.append((date(schedule_cursor.year, schedule_cursor.month, 1),
             (schedule_month_end - schedule_cursor).days + 1))
         schedule_cursor = schedule_next_month
     schedule_lines: list[RecognitionMonth] = []
     schedule_cumulative = 0
-    for schedule_index, (schedule_month, schedule_days) in enumerate(
-            schedule_months):
+    for schedule_index, (schedule_month, schedule_days) in enumerate(schedule_months):
         if schedule_index == len(schedule_months) - 1:
             schedule_earned = package_cents - schedule_cumulative
         else:
@@ -307,15 +273,12 @@ def recognition_schedule(package_cents: int, *, starts_on: str,
         schedule_cumulative += schedule_earned
         schedule_lines.append(RecognitionMonth(
             month_start=schedule_month, month_days_covered=schedule_days,
-            month_recognised_cents=schedule_earned,
-            month_cumulative_cents=schedule_cumulative,
-            month_cumulative_basis_points=basis_points_of(
-                schedule_cumulative, package_cents)))
+            month_recognised_cents=schedule_earned, month_cumulative_cents=schedule_cumulative,
+            month_cumulative_basis_points=basis_points_of(schedule_cumulative, package_cents)))
     return tuple(schedule_lines)
 
 
-def deferred_at_month_end(package_cents: int, *, starts_on: str,
-                          ends_on: str, as_of: str) -> int:
+def deferred_at_month_end(package_cents: int, *, starts_on: str, ends_on: str, as_of: str) -> int:
     """Deferred cents at the end of the month containing ``as_of``.
 
     Before the window the whole package is deferred; after it,
@@ -324,8 +287,7 @@ def deferred_at_month_end(package_cents: int, *, starts_on: str,
     monthly schedule rather than a second pro-rata rule.
     """
     schedule_day = parse_date(as_of, field="as_of")
-    schedule_lines = recognition_schedule(
-        package_cents, starts_on=starts_on, ends_on=ends_on)
+    schedule_lines = recognition_schedule(package_cents, starts_on=starts_on, ends_on=ends_on)
     schedule_earned = 0
     for schedule_line in schedule_lines:
         if (schedule_line.month_start.year, schedule_line.month_start.month) \
