@@ -134,4 +134,4 @@ def test_fees_planning_refusal_codes() -> None:
         ("forecast_sibling_group", lambda: team_fee_forecast(5, 1000, sibling_groups=[1])),
         ("forecast_siblings_exceed_roster", lambda: team_fee_forecast(
             3, 1000, sibling_groups=[2, 2])),
-    ("forecast_instalments", lambda: team_fee_forecast(5, 1000, instalments=0)) ])
+    ("forecast_instalments", lambda: team_fee_forecast(5, 1000, instalments=0))])
