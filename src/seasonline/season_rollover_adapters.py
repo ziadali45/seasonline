@@ -59,7 +59,7 @@ _COUNT_QUERIES: tuple[tuple[str, str, str | None], ...] = (
      " AND balance_cents > 0 AND status != 'void'"), ("incident", "SELECT COUNT(*) FROM incidents",
      "SELECT COUNT(*) FROM incidents"
      " WHERE status IN ('reported', 'investigating')"),
-    ("award", "SELECT COUNT(*) FROM awards WHERE season_id = ?", None), )
+    ("award", "SELECT COUNT(*) FROM awards WHERE season_id = ?", None),)
 
 
 def _season_counts(repo: Repository, season_id: int) -> list[RolloverCount]:

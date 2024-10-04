@@ -222,7 +222,7 @@ def register_approved(
     repo: Repository, player_id: int, team_id: int, **kwargs: Any) -> dict[str, Any]:
     registration = domain_eligibility.register_player(repo, player_id=player_id, team_id=team_id,
         registered_on=kwargs.pop("registered_on", "2026-08-15"),
-        actor=ACTOR, at=AT, consent_recorded=True, **kwargs, )
+        actor=ACTOR, at=AT, consent_recorded=True, **kwargs,)
     return domain_eligibility.decide_registration(
         repo, int(registration["id"]), approve=True, actor=ACTOR, at=AT
     )
@@ -251,7 +251,7 @@ def league_setup(
     venue = make_venue(repo)
     teams = [make_team(repo, int(division["id"]), name) for name in team_names]
     return {"league": league, "season": season, "division": division,
-        "venue": venue, "teams": teams, }
+        "venue": venue, "teams": teams,}
 
 
 def make_fixture(repo: Repository, setup: dict[str, Any], **overrides: Any) -> dict[str, Any]:

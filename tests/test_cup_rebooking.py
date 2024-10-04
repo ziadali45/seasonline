@@ -160,7 +160,7 @@ def test_rebooking_competition_name_refusals() -> None:
         ("rebook_competition_names", lambda: rebooking_plan([named_fixture], [],
                                 league_competition="")), ("rebook_gap",
          lambda: rebooking_plan([named_fixture], [], min_gap_days=-1)), ("rebook_horizon",
-         lambda: rebooking_plan([named_fixture], [], horizon_days=121)), )
+         lambda: rebooking_plan([named_fixture], [], horizon_days=121)),)
     assert_refusals(name_cases, InputError)
     trophy_slots = [_slot(170, "Trophy", 1), _slot(170, "league", 0)]
     trophy_lines = rebooking_plan([named_fixture], trophy_slots,

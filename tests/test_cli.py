@@ -95,7 +95,7 @@ def test_cli_read_verbs_on_demo(seeded: str, capsys: pytest.CaptureFixture[str])
         (("team", "squad", "--team-id", "1", "--season-id", "1"), "shirt_number"),
         (("team", "roster-status", "--team-id", "1", "--season-id", "1"), "approved"),
         (("arrears", "--as-of", "2026-12-31"), "balance_cents"),
-        (("task", "overdue", "--as-of", "2026-12-31"), "(empty)"), ]
+        (("task", "overdue", "--as-of", "2026-12-31"), "(empty)"),]
     for args, expected in cases:
         assert expected in _ok(capsys, seeded, *args), args
 

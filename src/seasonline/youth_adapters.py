@@ -81,7 +81,7 @@ def season_youth_pathway(repo: Repository, season_id: int, *, as_of: str,
                                    if line.line_eligible_until else None),
                 "ages_out_on": line.line_ages_out_on.isoformat(),
                 "next_band_max_age": line.line_next_band_max_age,
-                "days_eligible": line.line_days_eligible, } for line in board.board_lines]}
+                "days_eligible": line.line_days_eligible,} for line in board.board_lines]}
 
 
 DualBoardView = dict[str, object]

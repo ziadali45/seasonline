@@ -183,7 +183,7 @@ def test_invoice_instalment_plan_on_demo(repo: Repository, demo: dict) -> None:
         {"number": 1, "due_on": "2026-09-15", "amount_cents": 12500},
         {"number": 2, "due_on": "2026-10-15", "amount_cents": 12500},
         {"number": 3, "due_on": "2026-11-15", "amount_cents": 12500},
-        {"number": 4, "due_on": "2026-12-15", "amount_cents": 12500}, ]
+        {"number": 4, "due_on": "2026-12-15", "amount_cents": 12500},]
     uplifted = engine_adapters.invoice_instalment_plan(
         repo, 1, count=3, first_due="2026-01-31", first_uplift=5000)
     assert [(row["due_on"], row["amount_cents"])
