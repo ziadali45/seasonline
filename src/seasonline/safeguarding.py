@@ -37,12 +37,12 @@ _CATEGORY_POLICY: dict[str, tuple[str, tuple[str, ...]]] = {
     "unsafe_environment": ("low", ("make_safe", "record_account")),
     "financial_exploitation": ("medium", ("freeze_payments", "record_account")),
     "online_harm": ("medium", ("preserve_evidence", "record_account")),
-    "other": ("low", ("record_account",)), }
+    "other": ("low", ("record_account",)),}
 _REFERRAL_HOME = {
     **{name: "statutory_services"
        for name in ("physical_harm", "sexual_harm")},
     **{name: "club_welfare_officer" for name in ("bullying", "other")},
-    "unsafe_environment": "venue_safety_officer", }
+    "unsafe_environment": "venue_safety_officer",}
 
 CONCERN_CATEGORIES = tuple(_CATEGORY_POLICY)
 
@@ -197,7 +197,7 @@ def referral_escalation(current_rung: str, severity: str, *, as_of: date, days_w
         (conflict_of_interest, "conflict_of_interest"), (missed_deadline, "deadline_missed"),
         (repeat_concern, "repeat_concern"),
         (days_waiting > silence_limit and severity in ("high", "critical"),
-         f"silence_over_limit:{days_waiting}/{silence_limit}"), )
+         f"silence_over_limit:{days_waiting}/{silence_limit}"),)
     for trigger_fired, trigger_reason in climb_triggers:
         if trigger_fired:
             climb_reasons.append(trigger_reason)
@@ -369,7 +369,7 @@ def closure_checklist(facts: ClosureFacts) -> ClosureVerdict:
         ("risk_assessed", facts.closure_risk_assessed, serious),
         ("support_plan", facts.closure_support_plan, serious),
         ("subject_informed", facts.closure_subject_informed,
-         facts.closure_category not in ("sexual_harm", "physical_harm")), )
+         facts.closure_category not in ("sexual_harm", "physical_harm")),)
     required = tuple(name for name, _done, needed in checklist if needed)
     missing = tuple(name for name, done, needed in checklist
                     if needed and not done)

@@ -266,4 +266,4 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
     D("suspension refresh", "Mark suspensions served by played fixtures", args=AS_OF),
     D("suspension serving", "Serving ledger for one suspension", args=SUSPENSION_AS_OF),
     D("player banned", "Check whether a player is banned on a date", args=PLAYER_ON),
-    *FEES_PLAYOFF_VERBS, )
+    *FEES_PLAYOFF_VERBS,)

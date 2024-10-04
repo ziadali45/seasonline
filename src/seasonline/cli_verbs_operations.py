@@ -178,4 +178,4 @@ OPERATIONS_VERBS: tuple[Verb, ...] = (
     D("report run", "Run a declared report by name",
          args=(req("name"), A("as_of", "date"), A("division_id", "int"),
                A("season_id", "int"), A("team_id", "int"))),
-    D("report list", "List declared reports"), )
+    D("report list", "List declared reports"),)
