@@ -29,15 +29,13 @@ from seasonline.timeutil import parse_date
 
 
 @atomic("record_payment")
-def record_payment(
-    repo: Repository, *, received_on: str, amount_cents: int, actor: str, at: str,
+def record_payment(repo: Repository, *, received_on: str, amount_cents: int, actor: str, at: str,
     team_id: int | None = None, player_id: int | None = None,
     invoice_id: int | None = None, method: str = "bank-transfer",
     reference: str = "",) -> dict[str, object]:
     """Record a payment and allocate FIFO (or to the named payment_invoice)."""
     parse_date(received_on, field="received_on")
-    require_positive(amount_cents, "payment_amount",
-                     "payment amount must be positive")
+    require_positive(amount_cents, "payment_amount", "payment amount must be positive")
     if team_id is None and player_id is None and invoice_id is None:
         raise InputError("payment_party", "a payment needs a team, player or payment_invoice")
     if invoice_id is not None:
@@ -48,19 +46,14 @@ def record_payment(
         {"invoice_id": invoice_id, "team_id": team_id, "player_id": player_id,
             "received_on": received_on, "amount_cents": amount_cents,
             "method": method, "reference": reference or None,},
-        actor=actor, at=at, status="received",
-    )
-    allocations = allocate_payment(
-        repo, int(payment["id"]), actor=actor, at=at, as_of=received_on,
-        invoice_id=invoice_id,
-    )
-    return {"payment": repo.get("payment", int(payment["id"])),
-            "allocations": allocations}
+        actor=actor, at=at, status="received",)
+    allocations = allocate_payment(repo, int(payment["id"]), actor=actor, at=at, as_of=received_on,
+        invoice_id=invoice_id,)
+    return {"payment": repo.get("payment", int(payment["id"])), "allocations": allocations}
 
 
 @atomic("allocate_payment", as_of=True)
-def allocate_payment(
-    repo: Repository, payment_id: int, *, actor: str, at: str, as_of: str,
+def allocate_payment(repo: Repository, payment_id: int, *, actor: str, at: str, as_of: str,
     invoice_id: int | None = None,) -> list[Row]:
     payment = repo.get("payment", payment_id)
     refuse_status(payment, ("reversed", "refunded"), "payment_closed", "payment")
@@ -72,14 +65,11 @@ def allocate_payment(
     if invoice_id is not None:
         targets = [repo.get("invoice", invoice_id)]
     if invoice_id is None:
-        target_filter = ClauseBuilder(
-            open_invoice_clause(), "balance_cents > 0")
-        target_filter.add_if(payment["team_id"] is not None,
-                             "team_id = ?", payment["team_id"])
+        target_filter = ClauseBuilder(open_invoice_clause(), "balance_cents > 0")
+        target_filter.add_if(payment["team_id"] is not None, "team_id = ?", payment["team_id"])
         target_filter.add_if(payment["player_id"] is not None,
                              "player_id = ?", payment["player_id"])
-        targets = repo.store.query(
-            "SELECT * FROM invoices" + target_filter.where_sql
+        targets = repo.store.query("SELECT * FROM invoices" + target_filter.where_sql
             + " ORDER BY due_on, id", target_filter.bound)
     created_allocations: list[Row] = []
     for invoice in targets:
@@ -90,8 +80,7 @@ def allocate_payment(
         balance = stored_balance_cents(invoice)
         if balance > 0:
             amount = min(remaining, balance)
-            created_allocations.append(repo.create(
-                "allocation",
+            created_allocations.append(repo.create("allocation",
                 {"payment_id": payment_id, "invoice_id": int(invoice["id"]),
                  "amount_cents": amount, "allocated_on": as_of},
                 actor=actor, at=at, status="active"))
@@ -107,14 +96,12 @@ def allocate_payment(
 
 
 @atomic("reverse_payment", reason=True, as_of=True)
-def reverse_payment(
-    repo: Repository, payment_id: int, *, actor: str, at: str, reason: str,
+def reverse_payment(repo: Repository, payment_id: int, *, actor: str, at: str, reason: str,
     as_of: str,) -> Row:
     payment = repo.get("payment", payment_id)
     refuse_status(payment, ("reversed", "refunded"), "payment_closed", "payment")
     for allocation in repo.list_rows(
-        "allocation", status="active", filters={"payment_id": payment_id}
-    ):
+        "allocation", status="active", filters={"payment_id": payment_id}):
         repo.domain_transition(
             "allocation", int(allocation["id"]), "reversed", actor, at, reason=reason)
         sync_invoice_status(repo, int(allocation["invoice_id"]), actor=actor, at=at, as_of=as_of)
@@ -124,26 +111,20 @@ def reverse_payment(
 
 
 @atomic("issue_credit_note", reason=True)
-def issue_credit_note(
-    repo: Repository, invoice_id: int, *, amount_cents: int, issued_on: str,
+def issue_credit_note(repo: Repository, invoice_id: int, *, amount_cents: int, issued_on: str,
     reason: str, actor: str, at: str,) -> Row:
     parse_date(issued_on, field="issued_on")
-    require_positive(amount_cents, "credit_amount",
-                     "credit amount must be positive")
+    require_positive(amount_cents, "credit_amount", "credit amount must be positive")
     credited_invoice = refresh_invoice(repo, invoice_id, at=at)
     refuse_status(credited_invoice, ("void", "written-off", "draft"),
                   "invoice_not_creditable", "invoice")
     if amount_cents > int(credited_invoice["balance_cents"] or 0):
-        raise RefusalError("credit_exceeds_balance",
-                           "credit exceeds the invoice balance")
-    note = repo.create(
-        "credit-note",
+        raise RefusalError("credit_exceeds_balance", "credit exceeds the invoice balance")
+    note = repo.create("credit-note",
         {"invoice_id": invoice_id, "issued_on": issued_on,
-         "amount_cents": amount_cents, "reason": reason},
-        actor=actor, at=at, status="issued",
+         "amount_cents": amount_cents, "reason": reason}, actor=actor, at=at, status="issued",
     )
-    repo.set_derived("credit-note", int(note["id"]),
-                     {"applied_cents": amount_cents}, at=at)
+    repo.set_derived("credit-note", int(note["id"]), {"applied_cents": amount_cents}, at=at)
     repo.domain_transition("credit-note", int(note["id"]), "applied", actor, at)
     sync_invoice_status(repo, invoice_id, actor=actor, at=at, as_of=issued_on)
     return repo.get("credit-note", int(note["id"]))
@@ -152,13 +133,10 @@ def issue_credit_note(
 @atomic("void_invoice", reason=True)
 def void_invoice(repo: Repository, invoice_id: int, *, actor: str, at: str, reason: str) -> Row:
     voided_invoice = refresh_invoice(repo, invoice_id, at=at)
-    refuse_status(voided_invoice, ("void", "written-off"),
-                  "invoice_closed", "invoice")
+    refuse_status(voided_invoice, ("void", "written-off"), "invoice_closed", "invoice")
     if int(voided_invoice["paid_cents"] or 0) > 0:
-        raise RefusalError("invoice_has_payments",
-                           "reverse payments before voiding this invoice")
-    voided_row = repo.domain_transition("invoice", invoice_id, "void",
-                                        actor, at, reason=reason)
+        raise RefusalError("invoice_has_payments", "reverse payments before voiding this invoice")
+    voided_row = repo.domain_transition("invoice", invoice_id, "void", actor, at, reason=reason)
     if voided_row.get("sponsor_id") is not None:
         refresh_sponsor_invoiced(repo, int(voided_row["sponsor_id"]), at=at)
     return voided_row
@@ -179,18 +157,14 @@ def apply_late_fees(repo: Repository, *, as_of: str, actor: str, at: str) -> lis
         " JOIN fee_schedules s ON s.id = i.fee_schedule_id"
         " WHERE " + open_invoice_clause("i") + " AND i.due_on < ?"
         " AND i.balance_cents > 0 AND s.late_fee_basis_points > 0 ORDER BY i.id",
-        (late_fee_on.isoformat(),),
-    )
+        (late_fee_on.isoformat(),),)
     marker = f"Late fee {month}"
-    already = {
-        int(apply_row["invoice_id"])
+    already = {int(apply_row["invoice_id"])
         for apply_row in repo.store.query("SELECT DISTINCT invoice_id FROM invoice_lines"
-            " WHERE description = ? AND status = 'active'",
-            (marker,),)}
+            " WHERE description = ? AND status = 'active'", (marker,),)}
     for invoice in [apply_row for apply_row in overdue
                     if int(apply_row["id"]) not in already]:
-        fee = percent_cents(int(invoice["balance_cents"]),
-                            int(invoice["late_fee_basis_points"]))
+        fee = percent_cents(int(invoice["balance_cents"]), int(invoice["late_fee_basis_points"]))
         if fee <= 0:
             continue  # a zero-cent fee line would only add noise
         apply_line = add_invoice_line(repo, int(invoice["id"]), description=marker,
@@ -206,8 +180,7 @@ def arrears(repo: Repository, *, as_of: str) -> list[Row]:
     arrears_on = parse_date(as_of, field="as_of").isoformat()
     return repo.store.query("SELECT i.id AS invoice_id, i.description, i.due_on, i.balance_cents,"
         " CAST(julianday(?) - julianday(i.due_on) AS INTEGER) AS days_overdue,"
-        + INVOICE_PARTY_JOIN +
-        OVERDUE_INVOICE_CLAUSE +
+        + INVOICE_PARTY_JOIN + OVERDUE_INVOICE_CLAUSE +
         " ORDER BY i.due_on, i.id", (arrears_on, arrears_on))
 
 
@@ -220,8 +193,7 @@ def team_statement(
     """
     statement_on = parse_date(as_of, field="as_of").isoformat()
     team_team = repo.get("team", team_id)
-    statement_totals = repo.store.query_one(
-        "SELECT COUNT(*) AS invoices,"
+    statement_totals = repo.store.query_one("SELECT COUNT(*) AS invoices,"
         " COALESCE(SUM(total_cents), 0) AS billed_cents,"
         " COALESCE(SUM(paid_cents), 0) AS paid_cents,"
         " COALESCE(SUM(balance_cents), 0) AS balance_cents,"
@@ -230,10 +202,8 @@ def team_statement(
         " COALESCE(SUM(CASE WHEN due_on < ? AND balance_cents > 0"
         "              THEN 1 ELSE 0 END), 0) AS overdue_invoices"
         " FROM invoices WHERE team_id = ? AND season_id = ?"
-        " AND status != 'void'",
-        (statement_on, statement_on, team_id, season_id),) or {}
-    unallocated = repo.store.scalar_int(UNALLOCATED_PAYMENTS + " AND team_id = ?",
-        (team_id,),)
+        " AND status != 'void'", (statement_on, statement_on, team_id, season_id),) or {}
+    unallocated = repo.store.scalar_int(UNALLOCATED_PAYMENTS + " AND team_id = ?", (team_id,),)
     return {"team_id": team_id, "team": team_team["name"],
         "season_id": season_id, "as_of": statement_on,
         "invoices": statement_totals.get("invoices", 0),

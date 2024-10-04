@@ -196,8 +196,7 @@ def league_record_book(repo: Repository, league_id: int, *,
     """All-time scorers across the league's archived seasons."""
     record_league = repo.get("league", league_id)
     parse_date(as_of, field="as_of")
-    season_rows = repo.store.query(
-        "SELECT id, name FROM seasons WHERE league_id = ?"
+    season_rows = repo.store.query("SELECT id, name FROM seasons WHERE league_id = ?"
         " AND status = 'archived' ORDER BY starts_on, id", (league_id,))
     if not season_rows:
         raise RefusalError("record_book_no_archived_seasons",
@@ -206,8 +205,7 @@ def league_record_book(repo: Repository, league_id: int, *,
                     for index, row in enumerate(season_rows)}
     season_label = {int(row["id"]): str(row["name"]) for row in season_rows}
     placeholders = ", ".join("?" for _ in season_rows)
-    event_rows = repo.store.query(
-        "SELECT p.full_name, d.season_id, t.name AS team_name,"
+    event_rows = repo.store.query("SELECT p.full_name, d.season_id, t.name AS team_name,"
         " SUM(e.event_type IN ('goal', 'penalty')) AS goals,"
         " COUNT(DISTINCT e.fixture_id) AS appearances"
         " FROM match_events e" + EVENT_PLAYER_JOIN + EVENT_TEAM_JOIN
@@ -220,8 +218,7 @@ def league_record_book(repo: Repository, league_id: int, *,
     merged: dict[tuple[str, int], tuple[str, int, int]] = {}
     for row in event_rows:
         key = (str(row["full_name"]), int(row["season_id"]))
-        team_name, goals, appearances = merged.get(
-            key, (str(row["team_name"]), 0, 0))
+        team_name, goals, appearances = merged.get(key, (str(row["team_name"]), 0, 0))
         merged[key] = (team_name, goals + int(row["goals"] or 0),
                        appearances + int(row["appearances"] or 0))
     book = record_book([PlayerSeasonLine(
@@ -246,8 +243,7 @@ def season_seeding(repo: Repository, season_id: int, *, as_of: str, promotion_pl
                    relegation_places: int = 2) -> RolloverBoard:
     """Next-season tier seeds from this season's live tables."""
     seeding_season = repo.get("season", season_id)
-    division_rows = repo.store.query(
-        "SELECT id, name, tier FROM divisions WHERE season_id = ?"
+    division_rows = repo.store.query("SELECT id, name, tier FROM divisions WHERE season_id = ?"
         " AND status != 'archived' ORDER BY tier, name", (season_id,))
     if not division_rows:
         raise RefusalError("seeding_no_divisions", "season has no divisions to seed from")
@@ -289,8 +285,7 @@ def season_handover_readiness(repo: Repository, season_id: int, *, as_of: str,
         handover_archive = season_archive_audit(repo, season_id, Path(path))
         if not handover_archive["complete"]:
             handover_problems = handover_archive["problem_entities"]
-            handover_blockers.append(
-                "archive_incomplete:" + ",".join(
+            handover_blockers.append("archive_incomplete:" + ",".join(
                     handover_problems if isinstance(handover_problems, list) else []))
     try:
         handover_seeding = season_seeding(repo, season_id, as_of=as_of)

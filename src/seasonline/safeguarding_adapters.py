@@ -49,8 +49,7 @@ def incident_concern_board(repo: Repository, *, as_of: str, category: str = "oth
     the only incident date stored.
     """
     board_day = parse_date(as_of, field="as_of")
-    incident_rows = repo.store.query(
-        "SELECT i.id, i.occurred_on, i.severity, i.status,"
+    incident_rows = repo.store.query("SELECT i.id, i.occurred_on, i.severity, i.status,"
         " i.reported_by, v.name AS venue_name FROM incidents i"
         " LEFT JOIN venues v ON v.id = i.venue_id"
         " WHERE i.occurred_on <= ? ORDER BY i.occurred_on, i.id", (board_day.isoformat(),))
@@ -62,12 +61,10 @@ def incident_concern_board(repo: Repository, *, as_of: str, category: str = "oth
     for incident_row in incident_rows:
         occurred_on = parse_date(str(incident_row["occurred_on"]), field="occurred_on")
         judged_severity = _judged_severity(incident_row)
-        concern_cases.append(ConcernCase(
-            case_id=int(incident_row["id"]), case_category=category,
+        concern_cases.append(ConcernCase(case_id=int(incident_row["id"]), case_category=category,
             case_severity=judged_severity, case_reported_on=occurred_on,
             case_status=_concern_status(incident_row), case_last_action_on=occurred_on))
-        concern_records.append(ConcernRecord(
-            record_case_id=int(incident_row["id"]),
+        concern_records.append(ConcernRecord(record_case_id=int(incident_row["id"]),
             record_person=str(incident_row["reported_by"] or ""),
             record_venue=str(incident_row["venue_name"] or ""),
             record_team="", record_category=category, record_severity=judged_severity,
@@ -189,8 +186,7 @@ def incident_closure_queue(repo: Repository, *, as_of: str,
     """
     closure_day = parse_date(as_of, field="as_of")
     closure_rows = _open_incidents(repo, closure_day)
-    closure_declared = dict.fromkeys(
-        ("referral_made", "risk_assessed", "support_plan",
+    closure_declared = dict.fromkeys(("referral_made", "risk_assessed", "support_plan",
          "reporter_informed", "subject_informed", "actions_complete", "review_held"), False)
     closure_lines = []
     for closure_row in closure_rows:
@@ -200,8 +196,7 @@ def incident_closure_queue(repo: Repository, *, as_of: str,
             **_closure_line(closure_row, closure_occurred, closure_day,
                             category, closure_declared)})
     closure_rank = {"critical": 0, "high": 1, "medium": 2, "low": 3}
-    closure_lines.sort(key=lambda line: (
-        closure_rank[str(line["effective_severity"])],
+    closure_lines.sort(key=lambda line: (closure_rank[str(line["effective_severity"])],
         -int(str(line["days_open"])), int(str(line["incident_id"]))))
     return {"as_of": as_of, "category": category, "open_incidents": len(closure_lines),
             "ready": [line["incident_id"] for line in closure_lines
@@ -263,13 +258,11 @@ def _earlier_from_reporter(repo: Repository, incident: Row, reading_day: date) -
 
 def _escalation_line(incident: Row, occurred_on: date, reading_day: date, category: str,
                      current_rung: str, earlier: int, *, conflict_of_interest: bool = False,
-                     immediate_danger: bool = False
-                     ) -> dict[str, object]:
+                     immediate_danger: bool = False) -> dict[str, object]:
     """Referral escalation fields for one incident row."""
     escalation_triage = triage_concern(category, _judged_severity(incident),
                             reported_on=occurred_on)
-    escalation_missed = (
-        _concern_status(incident) in ("reported", "investigating")
+    escalation_missed = (_concern_status(incident) in ("reported", "investigating")
         and reading_day > escalation_triage.concern_referral_by)
     escalation_verdict = referral_escalation(
         current_rung, escalation_triage.concern_effective_severity, as_of=reading_day,
@@ -289,8 +282,7 @@ def _escalation_line(incident: Row, occurred_on: date, reading_day: date, catego
 
 
 def incident_escalation_queue(repo: Repository, *, as_of: str, category: str = "other",
-                              current_rung: str = "club_welfare_officer"
-                              ) -> ConcernBoard:
+                              current_rung: str = "club_welfare_officer") -> ConcernBoard:
     """Escalation verdicts for every open incident at ``as_of``.
 
     Stored facts alone judge the queue -- no conflict or

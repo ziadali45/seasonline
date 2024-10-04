@@ -107,8 +107,7 @@ def _group_parser(sub: Any, groups: dict[str, Any], name: str) -> Any:
     """
     if name not in groups:
         group = sub.add_parser(name, help=f"{name} commands")
-        groups[name] = group.add_subparsers(dest=f"{name}_verb",
-                                            required=True)
+        groups[name] = group.add_subparsers(dest=f"{name}_verb", required=True)
     return groups[name]
 
 
@@ -152,8 +151,7 @@ def _generic(repo: Repository, verb_name: str, namespace: argparse.Namespace,
     if action == "add":
         return repo.create(entity_name, _namespace_payload(namespace, spec), actor=actor, at=at)
     if action == "list":
-        return repo.list_rows(entity_name, status=namespace.status,
-                              limit=namespace.limit)
+        return repo.list_rows(entity_name, status=namespace.status, limit=namespace.limit)
     if action == "show":
         return repo.get(entity_name, namespace.id)
     if action == "update":
@@ -184,8 +182,7 @@ def _metrics_serve(args: dict[str, Any], db_path: str) -> dict[str, Any]:
             return _health_payload(Repository(fresh_store))
 
     server = observability.serve_metrics(live_payload, port=args.get("port"))
-    print(f"serving /healthz and /metrics on {server.server_address}",
-          flush=True)
+    print(f"serving /healthz and /metrics on {server.server_address}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -223,8 +220,7 @@ def _admin(repo: Repository, verb: Verb, args: dict[str, Any],
     if name == "audit_verify":
         ok, rows, head = repo.store.verify_audit_chain()
         if not ok:
-            raise RefusalError("audit_chain_broken",
-                               f"audit chain breaks at row {rows}")
+            raise RefusalError("audit_chain_broken", f"audit chain breaks at row {rows}")
         return {"ok": ok, "rows": rows, "head": head}
     if name == "audit_list":
         return _audit_list(repo, args)
@@ -254,12 +250,10 @@ def run(argv: list[str] | None = None) -> int:
         repo = Repository(store)
         at = _now()
         if verb.handler in HANDLERS:
-            result = HANDLERS[verb.handler](
-                repo, _convert_args(verb, namespace), actor, at
+            result = HANDLERS[verb.handler](repo, _convert_args(verb, namespace), actor, at
             )
         if verb.handler and verb.handler not in HANDLERS:
-            result = _admin(repo, verb, _convert_args(verb, namespace),
-                            actor, at, namespace.db)
+            result = _admin(repo, verb, _convert_args(verb, namespace), actor, at, namespace.db)
         if not verb.handler:
             result = _generic(repo, verb.name, namespace, actor, at)
     except SeasonlineError as exc:
