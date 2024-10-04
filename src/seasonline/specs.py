@@ -78,8 +78,7 @@ class Entity:
 
 
 def F(name: str, kind: str = "text", *, required: bool = False,
-      default: object = None, minimum: int | None = None,
-      maximum: int | None = None) -> Field:
+      default: object = None, minimum: int | None = None, maximum: int | None = None) -> Field:
     """Terse field constructor keeping declaration tables readable."""
     return Field(name=name, kind=kind, required=required, default=default,
                  minimum=minimum, maximum=maximum)
@@ -91,16 +90,13 @@ def req(name: str, kind: str = "text", *, default: object = None,
                  minimum=minimum, maximum=maximum)
 
 
-def ref(name: str, target: str, *, required: bool = False,
-        default: object = None) -> Field:
-    return Field(name=name, kind="ref", ref=target, required=required,
-                 default=default)
+def ref(name: str, target: str, *, required: bool = False, default: object = None) -> Field:
+    return Field(name=name, kind="ref", ref=target, required=required, default=default)
 
 
 def choice(name: str, choices: tuple[str, ...], *, required: bool = False,
            default: object = None) -> Field:
-    return Field(name=name, kind="choice", choices=choices,
-                 required=required, default=default)
+    return Field(name=name, kind="choice", choices=choices, required=required, default=default)
 
 
 def derived(name: str, kind: str = "int", *, default: object = None) -> Field:
@@ -130,21 +126,17 @@ def register(entity: Entity) -> Entity:
     return entity
 
 
-def declare(
-    name: str, fields: tuple[Field, ...], *,
+def declare(name: str, fields: tuple[Field, ...], *,
     statuses: tuple[str, ...] = ("active", "archived"),
-    transitions: dict[str, tuple[str, ...]] | None = None,
-    domain_managed: bool = True,
-    unique: tuple[tuple[str, ...], ...] = (),
-    label_field: str = "name",) -> Entity:
+    transitions: dict[str, tuple[str, ...]] | None = None, domain_managed: bool = True,
+    unique: tuple[tuple[str, ...], ...] = (), label_field: str = "name",) -> Entity:
     """Declare and register one entity; the specs_* tables use only this.
 
     Lifecycles are domain-managed by default: the generic transition verb
     refuses unless a declaration explicitly opts out with
     ``domain_managed=False`` for plain reference data (league, team, ...).
     """
-    return register(Entity(
-        name=name, fields=fields, statuses=statuses,
+    return register(Entity(name=name, fields=fields, statuses=statuses,
         transitions=transitions or {}, domain_managed=domain_managed,
         unique=unique, label_field=label_field,))
 
@@ -175,19 +167,16 @@ def dependency_order() -> tuple[Entity, ...]:
     declaration error and raises rather than importing in a wrong order.
     """
     entities = {item.name: item for item in all_entities()}
-    unordered_entities = {
-        name: {field.ref for field in item.fields
+    unordered_entities = {name: {field.ref for field in item.fields
                if field.kind == "ref" and field.ref != name}
         for name, item in entities.items()}
     ordered: list[Entity] = []
     placed: set[str] = set()
     while unordered_entities:
-        ready = sorted(
-            name for name, deps in unordered_entities.items() if deps <= placed
+        ready = sorted(name for name, deps in unordered_entities.items() if deps <= placed
         )
         if not ready:
-            raise ValueError(f"entity ref cycle among: {', '.join(sorted(unordered_entities))}"
-            )
+            raise ValueError(f"entity ref cycle among: {', '.join(sorted(unordered_entities))}")
         for name in ready:
             ordered.append(entities[name])
             placed.add(name)

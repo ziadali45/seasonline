@@ -67,8 +67,7 @@ def _team_projection(row: dict[str, object], rows: list[ProjectionRow], counts: 
     zone = zone_certainty(rows, counts, team_id, promotion_places=promotion,
                           relegation_places=relegation, scoring=scoring) if zones_defined else None
     span = ranges[team_id]
-    return {
-        "position": row["position"], "team_id": team_id,
+    return {"position": row["position"], "team_id": team_id,
         "team": row["team"], "points": row["points"],
         "played": row["played"], "remaining": counts[team_id], "minimum_points": span.minimum,
         "maximum_points": span.maximum, "best_possible_position": bounds.best_position,
@@ -104,8 +103,7 @@ def _projection_summary(teams: list[dict[str, object]], *, fixtures_remaining: i
     title_race = ("sealed" if clinched else "leader_only"
                   if len(alive) == 1 else "complete"
                   if not fixtures_remaining else "open")
-    return {
-        "teams": len(teams), "clinched_top_n": len(clinched),
+    return {"teams": len(teams), "clinched_top_n": len(clinched),
         "eliminated_top_n": len(eliminated), "alive_for_top_n": len(alive),
         "alive_teams": [team["team"] for team in alive], "positions_locked": len(locked),
         "locked_teams": [team["team"] for team in locked], "title_race": title_race,
@@ -135,8 +133,7 @@ def division_projection(repo: Repository, division_id: int, *, as_of: str,
                                 loss=season_scoring.loss)
     rows = _projection_rows(table)
     pairs = [(int(row["home_team_id"]), int(row["away_team_id"]))
-             for row in repo.store.query(
-                 "SELECT home_team_id, away_team_id FROM fixtures"
+             for row in repo.store.query("SELECT home_team_id, away_team_id FROM fixtures"
                  " WHERE division_id = ?"
                  " AND status IN ('scheduled', 'confirmed', 'postponed')"
                  " ORDER BY scheduled_on, kickoff_at, id", (division_id,))]
@@ -155,5 +152,4 @@ def division_projection(repo: Repository, division_id: int, *, as_of: str,
     return {"division_id": division_id, "as_of": as_of, "top_n": top_n,
             "promotion_places": promotion, "relegation_places": relegation,
             "fixtures_remaining": len(pairs), "summary": _projection_summary(
-                teams, fixtures_remaining=len(pairs), zones_defined=zones_defined),
-            "teams": teams}
+                teams, fixtures_remaining=len(pairs), zones_defined=zones_defined), "teams": teams}
