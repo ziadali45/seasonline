@@ -101,7 +101,7 @@ def _fixture_conflicts(repo: Repository, a: dict[str, Any], actor: str, at: str)
         away_team_id=a["away_team_id"], venue_id=a.get("venue_id"),
         pitch=a.get("pitch") or 1, scheduled_on=a["scheduled_on"], kickoff_at=a["kickoff_at"],
         min_rest_hours=a.get("min_rest_hours") or 0,
-        allow_double_header=bool(a.get("allow_double_header")), )
+        allow_double_header=bool(a.get("allow_double_header")),)
     return {"clear": not conflicts, "conflicts": conflicts}
 
 

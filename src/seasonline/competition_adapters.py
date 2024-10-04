@@ -128,7 +128,7 @@ def _displacement_lines(plan: tuple[RebookLine, ...], club_names: dict[int, str]
         "proposed_on": (line.rebook_proposed_on.isoformat()
                         if line.rebook_proposed_on else None), "delay_days": line.rebook_delay_days,
         "cup_on": (line.rebook_cup_on.isoformat()
-                   if line.rebook_cup_on else None), } for line in plan]
+                   if line.rebook_cup_on else None),} for line in plan]
 
 
 def _displacement_summary(lines: list[dict[str, object]]
@@ -231,7 +231,7 @@ def season_congestion(repo: Repository, season_id: int, *, as_of: str,
         .summary_minimum_gap_days,
         "rest_violations": summaries[line.congested_team_id].summary_violations,
         "displaced_league_fixtures": squeezed[line.congested_team_id]
-        .displacement_squeezed, } for line in profile]
+        .displacement_squeezed,} for line in profile]
     violations = [{
         "club": club_names[row.rest_team_id], "previous_on": row.rest_previous_on.isoformat(),
         "previous_competition": row.rest_previous_competition,
@@ -256,7 +256,7 @@ def season_congestion(repo: Repository, season_id: int, *, as_of: str,
 __all__ = ["division_movement", "season_composition",
     "season_congestion", "season_cup_calendar",
     "season_cup_entry", "season_cup_groups",
-    "season_cup_pots", ]
+    "season_cup_pots",]
 
 
 CalendarBoard = dict[str, object]
@@ -264,7 +264,7 @@ CalendarBoard = dict[str, object]
 
 def season_cup_calendar(repo: Repository, season_id: int, *, as_of: str,
                         cup_competition: str = "Cup", group_count: int = 4,
-                        min_registered_players: int = 11, ) -> CalendarBoard:
+                        min_registered_players: int = 11,) -> CalendarBoard:
     """One readiness board for running a cup beside the league.
 
     Composes the congestion, entry, pots and group boards at one

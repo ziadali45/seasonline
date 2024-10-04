@@ -96,7 +96,7 @@ def incident_concern_board(repo: Repository, *, as_of: str, category: str = "oth
                        "concerns": cell.cell_concerns, "suppressed": cell.cell_suppressed,
                        "share_basis_points": cell.cell_share_bp}
                       for cell in aggregate.aggregate_cells
-                      if cell.cell_concerns or cell.cell_suppressed]}, }
+                      if cell.cell_concerns or cell.cell_suppressed]},}
 
 
 def _judged_severity(incident_row: Row) -> str:

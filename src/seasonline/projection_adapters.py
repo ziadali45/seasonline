@@ -111,7 +111,7 @@ def _projection_summary(teams: list[dict[str, object]], *, fixtures_remaining: i
             1 for team in teams if team["magic_achievable"]), "zones_defined": zones_defined,
         **{key: _zone_count(teams, key, zones_defined) for key in (
             "promotion_clinched", "promotion_eliminated",
-            "relegation_certain", "relegation_avoided")}, }
+            "relegation_certain", "relegation_avoided")},}
 
 
 def division_projection(repo: Repository, division_id: int, *, as_of: str,

@@ -198,4 +198,4 @@ OPERATIONS_BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("case_sanction_preview", discipline_views.case_sanction_preview),
     ("player_card_accumulation", discipline_views.player_card_accumulation),
     ("case_appeal_window", discipline_process.case_appeal_window),
-    ("case_hearing_board", discipline_process.case_hearing_board), )
+    ("case_hearing_board", discipline_process.case_hearing_board),)
