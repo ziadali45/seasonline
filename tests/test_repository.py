@@ -100,11 +100,11 @@ def test_transition_same_and_invalid_refused(repo: Repository, setup: dict, alph
         repo.transition("team", int(alpha["id"]), "banana", actor=ACTOR, at=AT)
 
 
-def test_domain_managed_transition_refused_generically( repo: Repository, setup: dict,
+def test_domain_managed_transition_refused_generically(repo: Repository, setup: dict,
     fixture: dict,) -> None:
     with refused("domain_managed_transition"):
         repo.transition("fixture", int(fixture["id"]), "played", actor=ACTOR, at=AT)
-    moved = repo.domain_transition( "fixture", int(fixture["id"]), "confirmed", ACTOR, AT
+    moved = repo.domain_transition("fixture", int(fixture["id"]), "confirmed", ACTOR, AT
     )
     assert moved["status"] == "confirmed"
 

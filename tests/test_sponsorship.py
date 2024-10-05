@@ -47,7 +47,7 @@ def test_package_quote_refusals() -> None:
             season_ends_on="2026-01-01", starts_on="2026-08-01", ends_on="2027-05-31")),
         ("sponsor_cover_span", lambda: _quote(starts_on="2027-01-01", ends_on="2026-12-01")),
         ("sponsor_cover_outside_season", lambda: _quote(starts_on="2026-07-01")),
-        ("sponsor_cover_outside_season", lambda: _quote(ends_on="2027-06-01")), )
+        ("sponsor_cover_outside_season", lambda: _quote(ends_on="2027-06-01")),)
     assert_refusals(quote_cases, InputError)
 
 
@@ -180,7 +180,7 @@ def test_renewal_and_reconciliation_refusals() -> None:
             1000, seasons_held=1, loyalty_cap_bp=5001)), ("sponsor_reconciliation_package",
          lambda: invoiced_reconciliation(0, 0, 0)), ("sponsor_reconciliation_invoiced",
          lambda: invoiced_reconciliation(1000, -1, 0)), ("sponsor_reconciliation_paid",
-         lambda: invoiced_reconciliation(1000, 0, -1)), )
+         lambda: invoiced_reconciliation(1000, 0, -1)),)
     assert_refusals(renewal_cases, InputError)
 
 

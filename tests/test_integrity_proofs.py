@@ -22,7 +22,7 @@ def test_proof_one_check_names_tables(repo: Repository, demo: dict) -> None:
         integrity_proofs.check_proof(repo, check="no-such-check")
 
 
-def test_proof_failing_check_is_named(repo: Repository, setup: dict,fixture: dict) -> None:
+def test_proof_failing_check_is_named(repo: Repository, setup: dict, fixture: dict) -> None:
     repo.store.execute("UPDATE fixtures SET away_team_id = home_team_id WHERE id = ?",
         (int(fixture["id"]),))
     proof = integrity_proofs.check_proof(repo, check="fixture-self-play")
@@ -38,7 +38,7 @@ def test_repair_proof_clean_after_repair(repo: Repository, demo: dict) -> None:
     assert proof["writes"] == [] and proof["unreconciled"]
 
 
-def test_repair_proof_groups_drift_without_writing(repo: Repository,demo: dict) -> None:
+def test_repair_proof_groups_drift_without_writing(repo: Repository, demo: dict) -> None:
     grouped_repair = reconcile_demo(repo)
     assert grouped_repair["remaining_drift"] == 0
     repo.store.execute("UPDATE teams SET points = points + 7 WHERE id = 1")

@@ -57,7 +57,7 @@ def test_concern_mix_exact_shares() -> None:
         triage_concern("bullying", "medium", reported_on=REPORTED),
         triage_concern("bullying", "critical", reported_on=REPORTED),
         triage_concern("neglect", "low", reported_on=REPORTED),
-        triage_concern("other", "low", reported_on=REPORTED), ]
+        triage_concern("other", "low", reported_on=REPORTED),]
     mix = concern_mix(triages)
     assert [(line.mix_category, line.mix_concerns, line.mix_share_bp,
              line.mix_high_or_critical) for line in mix] == [
@@ -69,7 +69,7 @@ def test_triage_refusals_and_deadline_order_property() -> None:
         ("concern_category", lambda: triage_concern(
             "rudeness", "low", reported_on=REPORTED)), ("concern_severity", lambda: triage_concern(
             "bullying", "severe", reported_on=REPORTED)),
-        ("concern_mix_empty", lambda: concern_mix([])), ]
+        ("concern_mix_empty", lambda: concern_mix([])),]
     assert_refusals(refusal_cases, InputError)
     rng = random.Random(20270301)
     for _ in range(200):
@@ -153,7 +153,7 @@ def test_concern_ageing_refusals() -> None:
         ("concern_ageing_status", lambda: concern_ageing(
             [ageing_case._replace(case_status="pending")], as_of=REPORTED)),
         ("concern_ageing_future", lambda: concern_ageing(
-            [ageing_case], as_of=date(2027, 2, 1))), ]
+            [ageing_case], as_of=date(2027, 2, 1))),]
     assert_refusals(tuple(ageing_cases), InputError)
 
 
@@ -189,5 +189,5 @@ def test_closure_checklist_refusals() -> None:
         ("closure_category", lambda: closure_checklist(
             closure_facts._replace(closure_category="rudeness"))),
         ("closure_days_open", lambda: closure_checklist(
-            closure_facts._replace(closure_days_open=-1))), ]
+            closure_facts._replace(closure_days_open=-1))),]
     assert_refusals(tuple(closure_cases), InputError)
