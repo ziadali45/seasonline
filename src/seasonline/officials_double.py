@@ -41,8 +41,7 @@ class DoubleDutyLine(NamedTuple):
 
 def _checked_duties(duties: Sequence[DutySlot]) -> tuple[DutySlot, ...]:
     """Duties in official/date order, refusing blanks and duplicates."""
-    _duty_bad(not duties, "duty_slots_empty",
-              "at least one duty slot is required")
+    _duty_bad(not duties, "duty_slots_empty", "at least one duty slot is required")
     _duty_bad(any(slot.duty_official_id < 1 for slot in duties),
               "duty_official", "duty official id must be positive")
     _duty_bad(any(not slot.duty_competition.strip() for slot in duties),
@@ -53,10 +52,8 @@ def _checked_duties(duties: Sequence[DutySlot]) -> tuple[DutySlot, ...]:
                   slot.duty_on, slot.duty_role) for slot in duties]
     _duty_bad(len(set(duty_keys)) != len(duty_keys), "duty_duplicate",
               "an official holds one role per competition per date")
-    return tuple(sorted(duties, key=lambda slot: (slot.duty_official_id,
-                                                  slot.duty_on,
-                                                  slot.duty_competition,
-                                                  slot.duty_role)))
+    return tuple(sorted(duties, key=lambda slot: (slot.duty_official_id, slot.duty_on,
+                                                  slot.duty_competition, slot.duty_role)))
 
 
 def double_duty_lines(duties: Sequence[DutySlot], *, min_rest_days: int = 1,
@@ -75,8 +72,7 @@ def double_duty_lines(duties: Sequence[DutySlot], *, min_rest_days: int = 1,
     """
     _duty_bad(not 0 <= min_rest_days <= 14, "duty_rest_minimum",
               "minimum duty rest must lie in 0..14 days")
-    _duty_bad(not 1 <= max_per_week <= 14, "duty_week_cap",
-              "weekly duty cap must lie in 1..14")
+    _duty_bad(not 1 <= max_per_week <= 14, "duty_week_cap", "weekly duty cap must lie in 1..14")
     duty_ordered = _checked_duties(duties)
     duty_lines: list[DoubleDutyLine] = []
     for duty_official in sorted({slot.duty_official_id
@@ -87,15 +83,12 @@ def double_duty_lines(duties: Sequence[DutySlot], *, min_rest_days: int = 1,
         duty_by_week: dict[date, int] = {}
         for duty_slot in duty_mine:
             duty_by_day.setdefault(duty_slot.duty_on, []).append(duty_slot)
-            duty_monday = duty_slot.duty_on - timedelta(
-                days=duty_slot.duty_on.weekday())
+            duty_monday = duty_slot.duty_on - timedelta(days=duty_slot.duty_on.weekday())
             duty_by_week[duty_monday] = duty_by_week.get(duty_monday, 0) + 1
         duty_same_day = sum(1 for day in duty_by_day.values() if len(day) > 1)
-        duty_cross_days = sum(
-            1 for day in duty_by_day.values()
+        duty_cross_days = sum(1 for day in duty_by_day.values()
             if len({slot.duty_competition for slot in day}) > 1)
-        duty_breaches = sum(
-            1 for earlier, later in pairwise(duty_mine)
+        duty_breaches = sum(1 for earlier, later in pairwise(duty_mine)
             if (later.duty_on - earlier.duty_on).days <= min_rest_days)
         duty_busiest_week, duty_busiest = max(
             duty_by_week.items(), key=lambda item: (item[1], -item[0].toordinal()))
@@ -105,15 +98,59 @@ def double_duty_lines(duties: Sequence[DutySlot], *, min_rest_days: int = 1,
                         or duty_busiest == max_per_week else "clear")
         duty_lines.append(DoubleDutyLine(
             double_official_id=duty_official, double_duties=len(duty_mine),
-            double_competitions=tuple(sorted(
-                {slot.duty_competition for slot in duty_mine})),
-            double_same_day=duty_same_day,
-            double_cross_competition_days=duty_cross_days,
-            double_rest_breaches=duty_breaches,
-            double_busiest_week=duty_busiest_week,
-            double_busiest_week_duties=duty_busiest,
-            double_verdict=duty_verdict))
+            double_competitions=tuple(sorted({slot.duty_competition for slot in duty_mine})),
+            double_same_day=duty_same_day, double_cross_competition_days=duty_cross_days,
+            double_rest_breaches=duty_breaches, double_busiest_week=duty_busiest_week,
+            double_busiest_week_duties=duty_busiest, double_verdict=duty_verdict))
     duty_rank = {"overloaded": 0, "stretched": 1, "clear": 2}
     return tuple(sorted(duty_lines, key=lambda row: (
-        duty_rank[row.double_verdict], -row.double_duties,
-        row.double_official_id)))
+        duty_rank[row.double_verdict], -row.double_duties, row.double_official_id)))
+
+
+class DutyWeekLine(NamedTuple):
+    """One official's duties inside one Monday-start week."""
+
+    dutyweek_official_id: int
+    dutyweek_week_start: date
+    dutyweek_duties: int
+    dutyweek_competitions: tuple[str, ...]
+    dutyweek_same_day: int
+    dutyweek_verdict: str
+
+
+def duty_week_lines(duties: Sequence[DutySlot], *,
+                    max_per_week: int = 3) -> tuple[DutyWeekLine, ...]:
+    """Weekly duty load per official across competitions.
+
+    A week is ``overloaded`` above ``max_per_week`` duties,
+    ``at_cap`` exactly on it, ``busy`` under it when duties span
+    two-plus competitions or share a date, and ``clear``
+    otherwise -- the same verdict ladder clubs are judged by on
+    the weekly load board, so both calendars read alike.  Rows
+    sort by week, then heaviest load, then official.
+    """
+    _duty_bad(not 1 <= max_per_week <= 14, "duty_week_cap", "weekly duty cap must lie in 1..14")
+    dutyweek_ordered = _checked_duties(duties)
+    dutyweek_buckets: dict[tuple[int, date], list[DutySlot]] = {}
+    for dutyweek_slot in dutyweek_ordered:
+        dutyweek_monday = dutyweek_slot.duty_on - timedelta(days=dutyweek_slot.duty_on.weekday())
+        dutyweek_buckets.setdefault((dutyweek_slot.duty_official_id, dutyweek_monday),
+            []).append(dutyweek_slot)
+    dutyweek_lines: list[DutyWeekLine] = []
+    for (dutyweek_official, dutyweek_monday), dutyweek_week in \
+            dutyweek_buckets.items():
+        dutyweek_competitions = tuple(sorted({slot.duty_competition for slot in dutyweek_week}))
+        dutyweek_days = [slot.duty_on for slot in dutyweek_week]
+        dutyweek_same_day = sum(1 for dutyweek_day in set(dutyweek_days)
+            if dutyweek_days.count(dutyweek_day) > 1)
+        dutyweek_total = len(dutyweek_week)
+        dutyweek_verdict = ("overloaded" if dutyweek_total > max_per_week
+            else "at_cap" if dutyweek_total == max_per_week
+            else "busy" if len(dutyweek_competitions) > 1
+            or dutyweek_same_day else "clear")
+        dutyweek_lines.append(DutyWeekLine(dutyweek_official_id=dutyweek_official,
+            dutyweek_week_start=dutyweek_monday, dutyweek_duties=dutyweek_total,
+            dutyweek_competitions=dutyweek_competitions, dutyweek_same_day=dutyweek_same_day,
+            dutyweek_verdict=dutyweek_verdict))
+    return tuple(sorted(dutyweek_lines, key=lambda row: (
+        row.dutyweek_week_start, -row.dutyweek_duties, row.dutyweek_official_id)))
