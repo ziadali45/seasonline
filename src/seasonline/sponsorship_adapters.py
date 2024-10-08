@@ -121,7 +121,10 @@ def sponsor_recognition_board(repo: Repository, *, as_of: str,
     are named in ``unrecognised`` rather than judged on a window
     nobody recorded; the exceptions board still sees their cash.
     """
-    from seasonline.sponsor_recognition import sponsor_recognition
+    from seasonline.sponsor_recognition import (
+        recognition_schedule,
+        sponsor_recognition,
+    )
 
     recognition_day = parse_date(as_of, field="as_of").isoformat()
     recognition_rows = _sponsor_money_rows(repo)
@@ -152,7 +155,18 @@ def sponsor_recognition_board(repo: Repository, *, as_of: str,
             "deferred_cents": recognition.recognition_deferred_cents,
             "invoiced_gap_cents": recognition.recognition_invoiced_gap_cents,
             "paid_gap_cents": recognition.recognition_paid_gap_cents,
-            "verdict": recognition.recognition_verdict})
+            "verdict": recognition.recognition_verdict,
+            "schedule": [{
+                "month_start": month.month_start.isoformat(),
+                "days_covered": month.month_days_covered,
+                "recognised_cents": month.month_recognised_cents,
+                "cumulative_cents": month.month_cumulative_cents,
+                "cumulative_basis_points":
+                    month.month_cumulative_basis_points}
+                for month in recognition_schedule(
+                    int(str(recognition_row["package_cents"])),
+                    starts_on=str(recognition_row["starts_on"]),
+                    ends_on=str(recognition_row["ends_on"]))]})
     return {"as_of": recognition_day, "tolerance_basis_points": tolerance_bp,
             "sponsors": recognition_sponsors,
             "unrecognised": recognition_skipped,
