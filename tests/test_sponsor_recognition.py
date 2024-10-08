@@ -147,6 +147,11 @@ def test_recognition_exceptions_ageing_boards(repo, setup) -> None:
     assert (board["recognised_cents"], board["deferred_cents"]) == (
         45_000, 45_000)
     assert board["sponsors"][0]["verdict"] == "cash_behind"
+    schedule = board["sponsors"][0]["schedule"]
+    assert [(row["month_start"], row["recognised_cents"],
+             row["cumulative_cents"]) for row in schedule] == [
+        ("2026-09-01", 30_000, 30_000), ("2026-10-01", 31_000, 61_000),
+        ("2026-11-01", 29_000, 90_000)]
     exceptions = sponsor_exceptions_board(repo, as_of="2026-10-15")
     assert [(row["sponsor"], row["kind"], row["amount_cents"])
             for row in exceptions["exceptions"]] == [
@@ -184,3 +189,35 @@ def test_recognition_schedule_exact_months() -> None:
     with refused("schedule_window", InputError):
         recognition_schedule(90_000, starts_on="2026-11-29",
                              ends_on="2026-09-01")
+
+
+def test_recognition_schedule_year_boundary_and_single_day() -> None:
+    from seasonline.sponsor_recognition import recognition_schedule
+
+    crossing = recognition_schedule(62_000, starts_on="2026-12-15",
+                                    ends_on="2027-01-15")
+    assert [(row.month_start.isoformat(), row.month_days_covered,
+             row.month_recognised_cents) for row in crossing] == [
+        ("2026-12-01", 17, 32_937), ("2027-01-01", 15, 29_063)]
+    single = recognition_schedule(5_000, starts_on="2026-09-10",
+                                  ends_on="2026-09-10")
+    assert [(row.month_days_covered, row.month_recognised_cents,
+             row.month_cumulative_basis_points) for row in single] == [
+        (1, 5_000, 10_000)]
+    leap = recognition_schedule(29_000, starts_on="2028-02-01",
+                                ends_on="2028-02-29")
+    assert [(row.month_days_covered, row.month_recognised_cents)
+            for row in leap] == [(29, 29_000)]
+
+
+def test_ageing_bucket_boundaries_exact() -> None:
+    balances = tuple(
+        OpenBalance("team_fee", date(2026, 11, 14) - __import__("datetime")
+                    .timedelta(days=overdue), 100 * (index + 1))
+        for index, overdue in enumerate((0, 1, 30, 31, 60, 61, 90, 91)))
+    line = arrears_ageing_by_fee_type(balances, as_of="2026-11-14")[0]
+    assert (line.ageing_current_cents, line.ageing_1_30_cents,
+            line.ageing_31_60_cents, line.ageing_61_90_cents,
+            line.ageing_over_90_cents, line.ageing_total_cents,
+            line.ageing_verdict) == (100, 500, 900, 1_300, 800, 3_600,
+                                     "critical")
