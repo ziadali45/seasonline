@@ -19,7 +19,11 @@ from seasonline.congestion_calendar import (
     weekly_load_summaries,
 )
 from seasonline.errors import RefusalError
-from seasonline.officials_double import DutySlot, double_duty_lines
+from seasonline.officials_double import (
+    DutySlot,
+    double_duty_lines,
+    duty_week_lines,
+)
 from seasonline.repository import Repository
 from seasonline.timeutil import parse_date
 
@@ -138,4 +142,12 @@ def season_official_double_duty(repo: Repository, season_id: int, *,
                            "busiest_week": row.double_busiest_week.isoformat(),
                            "busiest_week_duties":
                                row.double_busiest_week_duties, "verdict": row.double_verdict}
-                          for row in duty_lines]}
+                          for row in duty_lines],
+            "weeks": [{"official": duty_names[row.dutyweek_official_id],
+                       "week_start": row.dutyweek_week_start.isoformat(),
+                       "duties": row.dutyweek_duties,
+                       "competitions": list(row.dutyweek_competitions),
+                       "same_day": row.dutyweek_same_day,
+                       "verdict": row.dutyweek_verdict}
+                      for row in duty_week_lines(
+                          duty_slots, max_per_week=max_per_week)]}

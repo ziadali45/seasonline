@@ -60,3 +60,24 @@ def test_double_duty_refusals() -> None:
         double_duty_lines(DUTIES, min_rest_days=15)
     with refused("duty_week_cap", InputError):
         double_duty_lines(DUTIES, max_per_week=0)
+
+
+def test_duty_week_lines_exact() -> None:
+    from seasonline.officials_double import duty_week_lines
+
+    lines = duty_week_lines(DUTIES)
+    assert [(row.dutyweek_official_id, row.dutyweek_week_start.isoformat(),
+             row.dutyweek_duties, row.dutyweek_competitions,
+             row.dutyweek_same_day, row.dutyweek_verdict)
+            for row in lines] == [
+        (1, "2026-09-07", 2, ("Cup", "Premier"), 1, "busy"),
+        (2, "2026-09-07", 2, ("Premier",), 0, "clear"),
+        (3, "2026-09-07", 1, ("Cup",), 0, "clear"),
+        (1, "2026-09-14", 1, ("Premier",), 0, "clear"),
+        (3, "2026-09-21", 1, ("Cup",), 0, "clear")]
+    capped = duty_week_lines(DUTIES, max_per_week=2)
+    assert capped[0].dutyweek_verdict == "at_cap"
+    overloaded = duty_week_lines(DUTIES, max_per_week=1)
+    assert overloaded[0].dutyweek_verdict == "overloaded"
+    with refused("duty_week_cap", InputError):
+        duty_week_lines(DUTIES, max_per_week=15)
