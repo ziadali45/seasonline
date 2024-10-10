@@ -49,6 +49,10 @@ def test_tariff_boards_over_stored_cases(repo: Repository) -> None:
     assert [(row["division"], row["mean_deviation_basis_points"],
              row["verdict"]) for row in board["divisions"]] == [
         ("Championship", 20_000, "harsh"), ("Premier", 10_000, "aligned")]
+    assert [(row["offence"], row["division"], row["verdict"])
+            for row in board["matrix"]] == [
+        ("violent_conduct", "Championship", "above"),
+        ("violent_conduct", "Premier", "at")]
     with refused("appeal_deviations_no_appeals"):
         season_appeal_deviations(repo, season_id)
     appeal = lodge_appeal(repo, deviant)

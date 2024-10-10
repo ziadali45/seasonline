@@ -279,3 +279,65 @@ def division_tariff_lines(cases: Sequence[DecidedSanction], *,
     return tuple(sorted(division_lines, key=lambda row: (
         -abs(row.division_mean_deviation_basis_points - 10_000),
         row.division_name)))
+
+
+class OffenceDivisionCell(NamedTuple):
+    """One offence inside one division: the consistency matrix cell."""
+
+    cell_offence: str
+    cell_division: str
+    cell_cases: int
+    cell_mean_fine_cents: int
+    cell_mean_deviation_basis_points: int
+    cell_mean_ban_matches: int
+    cell_verdict: str
+
+
+def offence_division_matrix(cases: Sequence[DecidedSanction], *,
+                            tolerance_bp: int = 2500
+                            ) -> tuple[OffenceDivisionCell, ...]:
+    """Offence-by-division matrix behind the consistency lines.
+
+    The offence lines say an offence is inconsistent; the matrix
+    says which division drives it.  Each cell's mean fine is
+    judged against the tariff: ``above`` beyond the tolerance
+    band over tariff, ``below`` symmetrically, ``at`` inside.
+    Mean ban is floored whole matches beside the exact case
+    count, so a one-case cell is never read as a trend.  Cells
+    sort offence, then worst deviation, then division.
+    """
+    _tariff_bad(not 0 <= tolerance_bp <= 10_000,
+                "tariff_matrix_tolerance",
+                "matrix tolerance must lie in 0..10000bp")
+    matrix_cases = _checked_decided(cases)
+    matrix_cells: list[OffenceDivisionCell] = []
+    matrix_keys = sorted({(_canonical(case.decided_offence),
+                           case.decided_division)
+                          for case in matrix_cases})
+    for matrix_offence, matrix_division in matrix_keys:
+        matrix_mine = [case for case in matrix_cases
+                       if _canonical(case.decided_offence) == matrix_offence
+                       and case.decided_division == matrix_division]
+        matrix_tariff = tariff_for(matrix_offence)
+        matrix_mean_fine = (sum(case.decided_fine_cents
+                                for case in matrix_mine)
+                            // len(matrix_mine))
+        matrix_deviation = basis_points_of(matrix_mean_fine,
+                                           matrix_tariff.fine_cents)
+        matrix_verdict = (
+            "above" if matrix_deviation > 10_000 + tolerance_bp
+            else "below" if matrix_deviation < 10_000 - tolerance_bp
+            else "at")
+        matrix_cells.append(OffenceDivisionCell(
+            cell_offence=matrix_offence, cell_division=matrix_division,
+            cell_cases=len(matrix_mine),
+            cell_mean_fine_cents=matrix_mean_fine,
+            cell_mean_deviation_basis_points=matrix_deviation,
+            cell_mean_ban_matches=(sum(case.decided_matches_banned
+                                       for case in matrix_mine)
+                                   // len(matrix_mine)),
+            cell_verdict=matrix_verdict))
+    return tuple(sorted(matrix_cells, key=lambda row: (
+        row.cell_offence,
+        -abs(row.cell_mean_deviation_basis_points - 10_000),
+        row.cell_division)))
