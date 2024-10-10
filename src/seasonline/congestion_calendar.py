@@ -264,3 +264,117 @@ def congestion_streak_lines(slots: Sequence[CupFixtureSlot], *, cup_competition:
             streak_loaded_weeks=len(streak_loaded), streak_verdict=streak_verdict))
     return tuple(sorted(streak_lines, key=lambda row: (
         -row.streak_longest_loaded_weeks, row.streak_team_id)))
+
+
+class CompetitionMixLine(NamedTuple):
+    """One club's calendar split by competition kind, in shares."""
+
+    mix_team_id: int
+    mix_total: int
+    mix_league_basis_points: int
+    mix_cup_basis_points: int
+    mix_playoff_basis_points: int
+    mix_competitions: int
+    mix_verdict: str
+
+
+def competition_mix_lines(slots: Sequence[CupFixtureSlot], *,
+                          cup_competition: str = "Cup",
+                          playoff_competition: str = "Playoffs",
+                          heavy_bp: int = 2500
+                          ) -> tuple[CompetitionMixLine, ...]:
+    """League/cup/playoff share of each club's combined calendar.
+
+    Shares are basis points of the club's own fixture total,
+    floored per kind, so the three may sum a point or two under
+    10000 -- the raw total beside them keeps that honest.  The
+    verdict is ``cup_heavy`` when cup plus playoff share beats
+    ``heavy_bp``, ``mixed`` when the club plays two-plus kinds
+    under that, and ``league_only`` otherwise: a club whose
+    season is a quarter knockout football plans recovery
+    differently from a league-only side.  Rows sort heaviest
+    knockout share first, then club.
+    """
+    _load_bad(not 0 <= heavy_bp <= 10_000, "load_mix_heavy",
+              "heavy share threshold must lie in 0..10000bp")
+    _checked_load_names(cup_competition, playoff_competition, 3)
+    mix_ordered = _checked_slots(slots)
+    mix_lines: list[CompetitionMixLine] = []
+    for mix_team in sorted({slot.slot_team_id for slot in mix_ordered}):
+        mix_mine = [slot for slot in mix_ordered
+                    if slot.slot_team_id == mix_team]
+        mix_kinds = [_load_kind(slot.slot_competition,
+                                cup_competition=cup_competition,
+                                playoff_competition=playoff_competition)
+                     for slot in mix_mine]
+        mix_total = len(mix_mine)
+        mix_cup_bp = basis_points_of(mix_kinds.count("cup"), mix_total)
+        mix_playoff_bp = basis_points_of(mix_kinds.count("playoff"),
+                                         mix_total)
+        mix_verdict = (
+            "cup_heavy" if mix_cup_bp + mix_playoff_bp > heavy_bp
+            else "mixed" if len(set(mix_kinds)) > 1 else "league_only")
+        mix_lines.append(CompetitionMixLine(
+            mix_team_id=mix_team, mix_total=mix_total,
+            mix_league_basis_points=basis_points_of(
+                mix_kinds.count("league"), mix_total),
+            mix_cup_basis_points=mix_cup_bp,
+            mix_playoff_basis_points=mix_playoff_bp,
+            mix_competitions=len({slot.slot_competition
+                                  for slot in mix_mine}),
+            mix_verdict=mix_verdict))
+    return tuple(sorted(mix_lines, key=lambda row: (
+        -(row.mix_cup_basis_points + row.mix_playoff_basis_points),
+        row.mix_team_id)))
+
+
+class RestGapLine(NamedTuple):
+    """Rest-gap distribution for one club across competitions."""
+
+    gap_team_id: int
+    gap_fixtures: int
+    gap_same_day: int
+    gap_one_day: int
+    gap_two_days: int
+    gap_three_plus: int
+    gap_mean_basis_points: int
+    gap_verdict: str
+
+
+def rest_gap_lines(slots: Sequence[CupFixtureSlot], *,
+                   min_rest_days: int = 2) -> tuple[RestGapLine, ...]:
+    """Gap histogram between consecutive fixtures per club.
+
+    Buckets count whole-date gaps of 0, 1, 2 and 3-plus days
+    across every competition boundary; the mean gap is reported
+    in basis points of a week (10000bp is a seven-day mean) so
+    clubs compare on one scale.  A club with one fixture has no
+    gap to judge and reports ``single`` rather than a fabricated
+    clear.  The verdict is ``tight`` when any gap does not
+    exceed ``min_rest_days``, else ``clear``.
+    """
+    from itertools import pairwise
+
+    _load_bad(not 0 <= min_rest_days <= 14, "load_gap_minimum",
+              "minimum rest must lie in 0..14 days")
+    gap_ordered = _checked_slots(slots)
+    gap_lines: list[RestGapLine] = []
+    for gap_team in sorted({slot.slot_team_id for slot in gap_ordered}):
+        gap_mine = [slot for slot in gap_ordered
+                    if slot.slot_team_id == gap_team]
+        gap_gaps = [(later.slot_on - earlier.slot_on).days
+                    for earlier, later in pairwise(gap_mine)]
+        gap_verdict = ("single" if not gap_gaps
+                       else "tight" if min(gap_gaps) <= min_rest_days
+                       else "clear")
+        gap_lines.append(RestGapLine(
+            gap_team_id=gap_team, gap_fixtures=len(gap_mine),
+            gap_same_day=gap_gaps.count(0), gap_one_day=gap_gaps.count(1),
+            gap_two_days=gap_gaps.count(2),
+            gap_three_plus=sum(1 for gap in gap_gaps if gap >= 3),
+            gap_mean_basis_points=basis_points_of(
+                sum(gap_gaps), len(gap_gaps) * 7) if gap_gaps else 0,
+            gap_verdict=gap_verdict))
+    gap_rank = {"tight": 0, "clear": 1, "single": 2}
+    return tuple(sorted(gap_lines, key=lambda row: (
+        gap_rank[row.gap_verdict], row.gap_team_id)))
