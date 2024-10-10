@@ -125,3 +125,26 @@ def test_division_tariff_lines_exact() -> None:
             lenient[0].division_verdict) == (4_500, "lenient")
     with refused("tariff_division_tolerance", InputError):
         division_tariff_lines(CASES, tolerance_bp=10_001)
+
+
+def test_offence_division_matrix_exact() -> None:
+    from seasonline.tariff_consistency import offence_division_matrix
+
+    cells = offence_division_matrix(CASES)
+    assert [(row.cell_offence, row.cell_division, row.cell_cases,
+             row.cell_mean_fine_cents,
+             row.cell_mean_deviation_basis_points,
+             row.cell_mean_ban_matches, row.cell_verdict)
+            for row in cells] == [
+        ("dissent", "Championship", 1, 2_600, 10_400, 1, "at"),
+        ("dissent", "Premier", 1, 2_500, 10_000, 1, "at"),
+        ("spitting", "Premier", 1, 25_000, 10_000, 6, "at"),
+        ("violent_conduct", "Championship", 1, 30_000, 20_000, 3, "above"),
+        ("violent_conduct", "Premier", 1, 15_000, 10_000, 3, "at")]
+    below = offence_division_matrix((
+        _case(1, "dissent", "Premier", 1_000, ban=1),
+        _case(2, "dissent", "Premier", 1_500, ban=2)))
+    assert (below[0].cell_mean_fine_cents, below[0].cell_mean_ban_matches,
+            below[0].cell_verdict) == (1_250, 1, "below")
+    with refused("tariff_matrix_tolerance", InputError):
+        offence_division_matrix(CASES, tolerance_bp=-1)
