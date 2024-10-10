@@ -129,3 +129,31 @@ def test_congestion_streaks_exact() -> None:
     assert watched[0].streak_verdict == "clear"  # 3 < limit, not watch=2
     with refused("load_streak_limit", InputError):
         congestion_streak_lines(slots, streak_limit=0)
+
+
+def test_competition_mix_and_rest_gaps_exact() -> None:
+    from seasonline.congestion_calendar import (
+        competition_mix_lines,
+        rest_gap_lines,
+    )
+
+    mix = competition_mix_lines(SLOTS)
+    assert [(row.mix_team_id, row.mix_total, row.mix_league_basis_points,
+             row.mix_cup_basis_points, row.mix_playoff_basis_points,
+             row.mix_competitions, row.mix_verdict) for row in mix] == [
+        (1, 5, 6_000, 2_000, 2_000, 3, "cup_heavy"),
+        (2, 2, 10_000, 0, 0, 2, "league_only")]
+    gaps = rest_gap_lines(SLOTS)
+    # Club 1 gaps: 2, 3, 1, 6 (mean 3.0 days = 4285bp of a week).
+    assert [(row.gap_team_id, row.gap_fixtures, row.gap_same_day,
+             row.gap_one_day, row.gap_two_days, row.gap_three_plus,
+             row.gap_mean_basis_points, row.gap_verdict)
+            for row in gaps] == [
+        (1, 5, 0, 1, 1, 2, 4_285, "tight"),
+        (2, 2, 0, 0, 1, 0, 2_857, "tight")]
+    single = rest_gap_lines((_slot(9, "Premier", date(2026, 9, 7)),))
+    assert single[0].gap_verdict == "single"
+    with refused("load_mix_heavy", InputError):
+        competition_mix_lines(SLOTS, heavy_bp=10_001)
+    with refused("load_gap_minimum", InputError):
+        rest_gap_lines(SLOTS, min_rest_days=15)
