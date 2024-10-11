@@ -7,6 +7,8 @@ scores) rather than describing its current shape.
 
 from __future__ import annotations
 
+from typing import Any
+
 from seasonline.domain_standings import (
     compute_table,
     counted_results,
@@ -22,6 +24,42 @@ from seasonline.errors import InputError, RefusalError
 from seasonline.repository import Repository
 from seasonline.sql_shapes import CASE_TEAM_JOIN
 from seasonline.timeutil import parse_date
+
+
+def _forfeit_lines(counted: list, names: dict[int, str], *,
+                   forfeit_home: int, forfeit_away: int,
+                   scoring: Any) -> list[dict[str, object]]:
+    """Forfeited counted results judged against the season score.
+
+    Either orientation matches the configured forfeit score; a
+    score matching neither names no forfeiting team and flags
+    ``score_matches_config`` false, never reinterpreted.
+    """
+    forfeits: list[dict[str, object]] = []
+    for result_row in [row for row in counted
+                       if row["fixture_status"] == "forfeited"]:
+        home_score, away_score = int(result_row["home_score"]), int(result_row["away_score"])
+        forfeiting = (
+            int(result_row["home_team_id"])
+            if (home_score, away_score) == (forfeit_home, forfeit_away)
+            else int(result_row["away_team_id"])
+            if (home_score, away_score) == (forfeit_away, forfeit_home)
+            else None)
+        forfeits.append({
+            "fixture_id": result_row["fixture_id"], "scheduled_on": result_row["scheduled_on"],
+            "home_team": names.get(int(result_row["home_team_id"])),
+            "away_team": names.get(int(result_row["away_team_id"])),
+            "home_score": home_score, "away_score": away_score,
+            "expected_forfeit_score": [forfeit_home, forfeit_away],
+            "forfeiting_team": names.get(forfeiting) if forfeiting else None,
+            "score_matches_config": forfeiting is not None,
+            "home_points": (scoring.win if home_score > away_score
+                            else scoring.draw if home_score == away_score
+                            else scoring.loss),
+            "away_points": (scoring.win if away_score > home_score
+                            else scoring.draw if home_score == away_score
+                            else scoring.loss)})
+    return forfeits
 
 
 def division_table_audit(repo: Repository, division_id: int, *, as_of: str) -> dict[str, object]:
@@ -76,30 +114,8 @@ def division_table_audit(repo: Repository, division_id: int, *, as_of: str) -> d
                          if int(counted_row["home_score"])
                          == int(counted_row["away_score"])
                          else scoring.win + scoring.loss)
-    forfeits: list[dict[str, object]] = []
-    for result_row in [row for row in counted
-                       if row["fixture_status"] == "forfeited"]:
-        home_score, away_score = int(result_row["home_score"]), int(result_row["away_score"])
-        forfeiting = (
-            int(result_row["home_team_id"])
-            if (home_score, away_score) == (forfeit_home, forfeit_away)
-            else int(result_row["away_team_id"])
-            if (home_score, away_score) == (forfeit_away, forfeit_home)
-            else None)
-        forfeits.append({
-            "fixture_id": result_row["fixture_id"], "scheduled_on": result_row["scheduled_on"],
-            "home_team": names.get(int(result_row["home_team_id"])),
-            "away_team": names.get(int(result_row["away_team_id"])),
-            "home_score": home_score, "away_score": away_score,
-            "expected_forfeit_score": [forfeit_home, forfeit_away],
-            "forfeiting_team": names.get(forfeiting) if forfeiting else None,
-            "score_matches_config": forfeiting is not None,
-            "home_points": (scoring.win if home_score > away_score
-                            else scoring.draw if home_score == away_score
-                            else scoring.loss),
-            "away_points": (scoring.win if away_score > home_score
-                            else scoring.draw if home_score == away_score
-                            else scoring.loss)})
+    forfeits = _forfeit_lines(counted, names, forfeit_home=forfeit_home,
+                              forfeit_away=forfeit_away, scoring=scoring)
     excluded = repo.store.query(
         "SELECT r.id AS result_id, f.id AS fixture_id, f.scheduled_on,"
         " r.home_score, r.away_score FROM results r"
