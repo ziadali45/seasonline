@@ -12,9 +12,11 @@ from __future__ import annotations
 
 from seasonline.competition_adapters import _season_club_slots
 from seasonline.congestion_calendar import (
+    competition_mix_lines,
     congestion_risk_lines,
     congestion_streak_lines,
     load_share_basis_points,
+    rest_gap_lines,
     weekly_load_board,
     weekly_load_summaries,
 )
@@ -95,7 +97,27 @@ def season_congestion_risk(repo: Repository, season_id: int, *, as_of: str,
                        "overloaded_weeks": row.risk_overloaded_weeks,
                        "busiest_week_total": row.risk_busiest_total,
                        "worst_shortfall_days": row.risk_worst_shortfall_days,
-                       "verdict": row.risk_verdict} for row in risk_lines]}
+                       "verdict": row.risk_verdict} for row in risk_lines],
+            "mix": [{"club": risk_names[row.mix_team_id],
+                     "fixtures": row.mix_total,
+                     "league_basis_points": row.mix_league_basis_points,
+                     "cup_basis_points": row.mix_cup_basis_points,
+                     "playoff_basis_points": row.mix_playoff_basis_points,
+                     "competitions": row.mix_competitions,
+                     "verdict": row.mix_verdict}
+                    for row in competition_mix_lines(
+                        risk_slots, cup_competition=cup_competition,
+                        playoff_competition=playoff_competition)],
+            "rest_gaps": [{"club": risk_names[row.gap_team_id],
+                           "fixtures": row.gap_fixtures,
+                           "same_day": row.gap_same_day,
+                           "one_day": row.gap_one_day,
+                           "two_days": row.gap_two_days,
+                           "three_plus": row.gap_three_plus,
+                           "mean_basis_points": row.gap_mean_basis_points,
+                           "verdict": row.gap_verdict}
+                          for row in rest_gap_lines(
+                              risk_slots, min_rest_days=min_rest_days)]}
 
 
 def season_official_double_duty(repo: Repository, season_id: int, *,
