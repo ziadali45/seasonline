@@ -68,6 +68,12 @@ def test_weekly_load_and_risk_boards(repo: Repository) -> None:
     assert [(row["club"], row["score"], row["verdict"])
             for row in risk["clubs"]] == [
         ("Alpha", 12, "postpone"), ("Beta", 12, "postpone")]
+    assert [(row["club"], row["cup_basis_points"], row["verdict"])
+            for row in risk["mix"]] == [
+        ("Alpha", 2_000, "cup_heavy"), ("Beta", 2_000, "cup_heavy")]
+    assert [(row["club"], row["one_day"], row["verdict"])
+            for row in risk["rest_gaps"]] == [
+        ("Alpha", 1, "tight"), ("Beta", 1, "tight")]
     with refused("weekly_load_no_fixtures"):
         season_weekly_load(repo, season_id, as_of="2027-06-01")
     with refused("congestion_risk_no_fixtures"):
