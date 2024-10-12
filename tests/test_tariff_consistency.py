@@ -148,3 +148,26 @@ def test_offence_division_matrix_exact() -> None:
             below[0].cell_verdict) == (1_250, 1, "below")
     with refused("tariff_matrix_tolerance", InputError):
         offence_division_matrix(CASES, tolerance_bp=-1)
+
+
+def test_division_appeal_lines_exact() -> None:
+    from seasonline.tariff_consistency import (
+        appeal_deviation_lines,
+        division_appeal_lines,
+    )
+
+    deviations = appeal_deviation_lines(CASES, (
+        (2, "upheld", 15_000), (4, "upheld", 0),
+        (1, "rejected", 15_000), (3, "withdrawn", 2_500)))
+    lines = division_appeal_lines(deviations)
+    assert [(row.appealdivision_name, row.appealdivision_appeals,
+             row.appealdivision_upheld, row.appealdivision_rejected,
+             row.appealdivision_withdrawn,
+             row.appealdivision_upheld_basis_points,
+             row.appealdivision_corrected,
+             row.appealdivision_still_deviant,
+             row.appealdivision_verdict) for row in lines] == [
+        ("Championship", 2, 2, 0, 0, 10_000, 1, 1, "appeal_prone"),
+        ("Premier", 2, 0, 1, 1, 0, 0, 0, "aligned")]
+    with refused("tariff_deviations_empty", InputError):
+        division_appeal_lines(())
