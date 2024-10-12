@@ -341,3 +341,69 @@ def offence_division_matrix(cases: Sequence[DecidedSanction], *,
         row.cell_offence,
         -abs(row.cell_mean_deviation_basis_points - 10_000),
         row.cell_division)))
+
+
+class DivisionAppealLine(NamedTuple):
+    """Appeal outcomes inside one division against tariff."""
+
+    appealdivision_name: str
+    appealdivision_appeals: int
+    appealdivision_upheld: int
+    appealdivision_rejected: int
+    appealdivision_withdrawn: int
+    appealdivision_upheld_basis_points: int
+    appealdivision_corrected: int
+    appealdivision_still_deviant: int
+    appealdivision_verdict: str
+
+
+def division_appeal_lines(
+        deviations: Sequence[AppealDeviation]) -> tuple[DivisionAppealLine, ...]:
+    """Per-division appeal summary from deviation lines.
+
+    Upheld share is basis points of the division's decided
+    appeals.  The verdict is ``appeal_prone`` when half or more
+    of a division's appeals are upheld -- its original sanctions
+    keep failing review -- ``deviant`` when any standing fine
+    remains outside the tariff band, and ``aligned`` otherwise.
+    Rows sort worst verdict first, then most appeals.
+    """
+    _tariff_bad(not deviations, "tariff_deviations_empty",
+                "at least one appeal deviation is required")
+    appealdivision_lines: list[DivisionAppealLine] = []
+    for appealdivision_name in sorted({row.deviation_division
+                                       for row in deviations}):
+        appealdivision_mine = [row for row in deviations
+                               if row.deviation_division
+                               == appealdivision_name]
+        appealdivision_upheld = sum(
+            1 for row in appealdivision_mine
+            if row.deviation_outcome == "upheld")
+        appealdivision_share = basis_points_of(
+            appealdivision_upheld, len(appealdivision_mine))
+        appealdivision_deviant = sum(
+            1 for row in appealdivision_mine
+            if row.deviation_verdict == "still_deviant")
+        appealdivision_verdict = (
+            "appeal_prone" if appealdivision_share >= 5_000
+            else "deviant" if appealdivision_deviant else "aligned")
+        appealdivision_lines.append(DivisionAppealLine(
+            appealdivision_name=appealdivision_name,
+            appealdivision_appeals=len(appealdivision_mine),
+            appealdivision_upheld=appealdivision_upheld,
+            appealdivision_rejected=sum(
+                1 for row in appealdivision_mine
+                if row.deviation_outcome == "rejected"),
+            appealdivision_withdrawn=sum(
+                1 for row in appealdivision_mine
+                if row.deviation_outcome == "withdrawn"),
+            appealdivision_upheld_basis_points=appealdivision_share,
+            appealdivision_corrected=sum(
+                1 for row in appealdivision_mine
+                if row.deviation_verdict == "corrected"),
+            appealdivision_still_deviant=appealdivision_deviant,
+            appealdivision_verdict=appealdivision_verdict))
+    appealdivision_rank = {"appeal_prone": 0, "deviant": 1, "aligned": 2}
+    return tuple(sorted(appealdivision_lines, key=lambda row: (
+        appealdivision_rank[row.appealdivision_verdict],
+        -row.appealdivision_appeals, row.appealdivision_name)))
