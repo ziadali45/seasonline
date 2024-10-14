@@ -294,3 +294,90 @@ def deferred_at_month_end(package_cents: int, *, starts_on: str, ends_on: str, a
                 <= (schedule_day.year, schedule_day.month):
             schedule_earned = schedule_line.month_cumulative_cents
     return package_cents - schedule_earned
+
+
+class ExceptionKindLine(NamedTuple):
+    """Reconciliation exceptions rolled up by kind."""
+
+    kind_name: str
+    kind_count: int
+    kind_amount_cents: int
+    kind_share_basis_points: int
+    kind_sponsors: tuple[str, ...]
+
+
+def exception_kind_lines(
+        exceptions: Sequence[ReconciliationException]
+        ) -> tuple[ExceptionKindLine, ...]:
+    """Exception totals by kind with share of money at stake.
+
+    Share is basis points of the total exception cents, floored
+    per kind; an empty exception list refuses, because a board
+    with no exceptions has no shares to report and a fabricated
+    zero row would read as a kind that was checked and cleared.
+    Rows sort largest amount first, then kind.
+    """
+    _recognition_bad(not exceptions, "exception_kinds_empty",
+                     "at least one exception is required")
+    kind_total = sum(row.exception_amount_cents for row in exceptions)
+    kind_lines: list[ExceptionKindLine] = []
+    for kind_name in sorted({row.exception_kind for row in exceptions}):
+        kind_mine = [row for row in exceptions
+                     if row.exception_kind == kind_name]
+        kind_amount = sum(row.exception_amount_cents for row in kind_mine)
+        kind_lines.append(ExceptionKindLine(
+            kind_name=kind_name, kind_count=len(kind_mine),
+            kind_amount_cents=kind_amount,
+            kind_share_basis_points=basis_points_of(kind_amount, kind_total),
+            kind_sponsors=tuple(sorted(
+                {row.exception_sponsor for row in kind_mine}))))
+    return tuple(sorted(kind_lines, key=lambda row: (
+        -row.kind_amount_cents, row.kind_name)))
+
+
+class AgeingConcentration(NamedTuple):
+    """How concentrated arrears are in the worst fee type."""
+
+    concentration_fee_types: int
+    concentration_total_cents: int
+    concentration_worst_fee_type: str
+    concentration_worst_cents: int
+    concentration_worst_basis_points: int
+    concentration_overdue_cents: int
+    concentration_verdict: str
+
+
+def ageing_concentration(
+        lines: Sequence[AgeingLine]) -> AgeingConcentration:
+    """Arrears concentration across fee types.
+
+    The worst fee type is the largest total, ties to the
+    alphabetically first name so the board is stable.  The
+    verdict is ``concentrated`` when one fee type holds over
+    half the arrears, ``spread`` when no type holds over a
+    quarter, and ``balanced`` between -- concentrated arrears
+    have one owner to chase, spread arrears are a process
+    problem.  Empty lines refuse.
+    """
+    _recognition_bad(not lines, "concentration_lines_empty",
+                     "at least one ageing line is required")
+    concentration_total = sum(row.ageing_total_cents for row in lines)
+    concentration_worst = max(
+        lines, key=lambda row: (row.ageing_total_cents,
+                                tuple(-ord(char)
+                                      for char in row.ageing_fee_type)))
+    concentration_share = basis_points_of(
+        concentration_worst.ageing_total_cents, concentration_total)
+    concentration_verdict = (
+        "concentrated" if concentration_share > 5_000
+        else "spread" if concentration_share <= 2_500 else "balanced")
+    return AgeingConcentration(
+        concentration_fee_types=len(lines),
+        concentration_total_cents=concentration_total,
+        concentration_worst_fee_type=concentration_worst.ageing_fee_type,
+        concentration_worst_cents=concentration_worst.ageing_total_cents,
+        concentration_worst_basis_points=concentration_share,
+        concentration_overdue_cents=sum(
+            row.ageing_total_cents - row.ageing_current_cents
+            for row in lines),
+        concentration_verdict=concentration_verdict)
