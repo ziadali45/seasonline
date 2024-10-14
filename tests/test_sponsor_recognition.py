@@ -1,6 +1,6 @@
 """Sponsor recognition and fee-type ageing: exact cents, refusals."""
 
-from datetime import date
+from datetime import date, timedelta
 
 from seasonline.errors import InputError
 from seasonline.sponsor_recognition import (
@@ -212,8 +212,8 @@ def test_recognition_schedule_year_boundary_and_single_day() -> None:
 
 def test_ageing_bucket_boundaries_exact() -> None:
     balances = tuple(
-        OpenBalance("team_fee", date(2026, 11, 14) - __import__("datetime")
-                    .timedelta(days=overdue), 100 * (index + 1))
+        OpenBalance("team_fee", date(2026, 11, 14)
+                    - timedelta(days=overdue), 100 * (index + 1))
         for index, overdue in enumerate((0, 1, 30, 31, 60, 61, 90, 91)))
     line = arrears_ageing_by_fee_type(balances, as_of="2026-11-14")[0]
     assert (line.ageing_current_cents, line.ageing_1_30_cents,
@@ -221,3 +221,40 @@ def test_ageing_bucket_boundaries_exact() -> None:
             line.ageing_over_90_cents, line.ageing_total_cents,
             line.ageing_verdict) == (100, 500, 900, 1_300, 800, 3_600,
                                      "critical")
+
+
+def test_exception_kinds_and_ageing_concentration() -> None:
+    from seasonline.sponsor_recognition import (
+        ageing_concentration,
+        exception_kind_lines,
+        reconciliation_exceptions,
+    )
+
+    exceptions = reconciliation_exceptions((
+        ("Acme", 90_000, 95_000, 95_000, "2026-09-01", "2026-11-29"),
+        ("Beta", 90_000, 45_000, 50_000, "2026-09-01", "2026-11-29"),
+        ("Gamma", 90_000, 45_000, 0, "2026-09-01", "2026-11-29"),
+    ), as_of="2026-10-15")
+    kinds = exception_kind_lines(exceptions)
+    assert [(row.kind_name, row.kind_count, row.kind_amount_cents,
+             row.kind_share_basis_points, row.kind_sponsors)
+            for row in kinds] == [
+        ("recognised_unpaid", 1, 45_000, 8_181, ("Gamma",)),
+        ("over_invoiced", 1, 5_000, 909, ("Acme",)),
+        ("overpaid", 1, 5_000, 909, ("Beta",))]
+    ageing = arrears_ageing_by_fee_type((
+        OpenBalance("sponsor", date(2026, 9, 15), 30_000),
+        OpenBalance("team_fee", date(2026, 12, 1), 10_000),
+    ), as_of="2026-11-14")
+    concentration = ageing_concentration(ageing)
+    assert (concentration.concentration_fee_types,
+            concentration.concentration_total_cents,
+            concentration.concentration_worst_fee_type,
+            concentration.concentration_worst_basis_points,
+            concentration.concentration_overdue_cents,
+            concentration.concentration_verdict) == (
+        2, 40_000, "sponsor", 7_500, 30_000, "concentrated")
+    with refused("exception_kinds_empty", InputError):
+        exception_kind_lines(())
+    with refused("concentration_lines_empty", InputError):
+        ageing_concentration(())
