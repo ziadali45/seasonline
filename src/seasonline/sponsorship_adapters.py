@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
+from seasonline.sponsor_recognition import AgeingLine
 from seasonline.sponsorship import (
     SponsorDeal,
     exclusivity_conflicts,
@@ -181,7 +182,10 @@ def sponsor_recognition_board(repo: Repository, *, as_of: str,
 def sponsor_exceptions_board(repo: Repository, *, as_of: str,
                              stale_days: int = 30) -> dict[str, object]:
     """Reconciliation exceptions across every live sponsor."""
-    from seasonline.sponsor_recognition import reconciliation_exceptions
+    from seasonline.sponsor_recognition import (
+        exception_kind_lines,
+        reconciliation_exceptions,
+    )
 
     exceptions_day = parse_date(as_of, field="as_of").isoformat()
     exceptions_rows = _sponsor_money_rows(repo)
@@ -202,7 +206,29 @@ def sponsor_exceptions_board(repo: Repository, *, as_of: str,
                             "kind": row.exception_kind,
                             "amount_cents": row.exception_amount_cents,
                             "detail": row.exception_detail}
-                           for row in exceptions]}
+                           for row in exceptions],
+            "kinds": [{"kind": row.kind_name, "count": row.kind_count,
+                       "amount_cents": row.kind_amount_cents,
+                       "share_basis_points": row.kind_share_basis_points,
+                       "sponsors": list(row.kind_sponsors)}
+                      for row in exception_kind_lines(exceptions)]
+            if exceptions else []}
+
+
+def _concentration_row(
+        ageing_lines: tuple[AgeingLine, ...]) -> dict[str, object]:
+    """Ageing concentration as a plain board row."""
+    from seasonline.sponsor_recognition import ageing_concentration
+
+    concentration = ageing_concentration(ageing_lines)
+    return {"fee_types": concentration.concentration_fee_types,
+            "total_cents": concentration.concentration_total_cents,
+            "worst_fee_type": concentration.concentration_worst_fee_type,
+            "worst_cents": concentration.concentration_worst_cents,
+            "worst_basis_points":
+                concentration.concentration_worst_basis_points,
+            "overdue_cents": concentration.concentration_overdue_cents,
+            "verdict": concentration.concentration_verdict}
 
 
 def fees_ageing_by_type(repo: Repository, *, as_of: str) -> dict[str, object]:
@@ -255,4 +281,5 @@ def fees_ageing_by_type(repo: Repository, *, as_of: str) -> dict[str, object]:
                            "overdue_basis_points":
                                row.ageing_overdue_basis_points,
                            "verdict": row.ageing_verdict}
-                          for row in ageing_lines]}
+                          for row in ageing_lines],
+            "concentration": _concentration_row(ageing_lines)}
