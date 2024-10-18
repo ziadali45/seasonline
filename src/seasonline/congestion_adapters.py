@@ -15,6 +15,7 @@ from seasonline.congestion_calendar import (
     competition_mix_lines,
     congestion_risk_lines,
     congestion_streak_lines,
+    congestion_summary,
     load_share_basis_points,
     rest_gap_lines,
     weekly_load_board,
@@ -117,7 +118,34 @@ def season_congestion_risk(repo: Repository, season_id: int, *, as_of: str,
                            "mean_basis_points": row.gap_mean_basis_points,
                            "verdict": row.gap_verdict}
                           for row in rest_gap_lines(
-                              risk_slots, min_rest_days=min_rest_days)]}
+                              risk_slots, min_rest_days=min_rest_days)],
+            "summary": _summary_row(risk_slots, risk_names,
+                                    min_rest_days=min_rest_days,
+                                    max_per_week=max_per_week,
+                                    cup_competition=cup_competition,
+                                    playoff_competition=playoff_competition)}
+
+
+def _summary_row(slots: list, names: dict[int, str], *,
+                 min_rest_days: int, max_per_week: int,
+                 cup_competition: str,
+                 playoff_competition: str) -> dict[str, object]:
+    """Season congestion summary as a plain board row."""
+    summary = congestion_summary(
+        slots, min_rest_days=min_rest_days, max_per_week=max_per_week,
+        cup_competition=cup_competition,
+        playoff_competition=playoff_competition)
+    return {"clubs": summary.summary_clubs,
+            "fixtures": summary.summary_fixtures,
+            "competitions": list(summary.summary_competitions),
+            "clubs_overloaded": summary.summary_clubs_overloaded,
+            "clubs_at_risk": summary.summary_clubs_at_risk,
+            "rest_breaches": summary.summary_rest_breaches,
+            "cross_competition_breaches": summary.summary_cross_breaches,
+            "overloaded_weeks": summary.summary_overloaded_weeks,
+            "worst_club": names[summary.summary_worst_club_id],
+            "worst_score": summary.summary_worst_score,
+            "verdict": summary.summary_verdict}
 
 
 def season_official_double_duty(repo: Repository, season_id: int, *,
