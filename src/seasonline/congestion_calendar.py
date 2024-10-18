@@ -378,3 +378,72 @@ def rest_gap_lines(slots: Sequence[CupFixtureSlot], *,
     gap_rank = {"tight": 0, "clear": 1, "single": 2}
     return tuple(sorted(gap_lines, key=lambda row: (
         gap_rank[row.gap_verdict], row.gap_team_id)))
+
+
+class CongestionSummary(NamedTuple):
+    """Season-level congestion across every club and competition."""
+
+    summary_clubs: int
+    summary_fixtures: int
+    summary_competitions: tuple[str, ...]
+    summary_clubs_overloaded: int
+    summary_clubs_at_risk: int
+    summary_rest_breaches: int
+    summary_cross_breaches: int
+    summary_overloaded_weeks: int
+    summary_worst_club_id: int
+    summary_worst_score: int
+    summary_verdict: str
+
+
+def congestion_summary(slots: Sequence[CupFixtureSlot], *,
+                       min_rest_days: int = 2, max_per_week: int = 3,
+                       cup_competition: str = "Cup",
+                       playoff_competition: str = "Playoffs"
+                       ) -> CongestionSummary:
+    """One-line season congestion verdict over the combined calendar.
+
+    Composes the weekly board and the risk lines: clubs with an
+    overloaded week, clubs at postponement risk, breach totals
+    and the worst club by risk score.  The verdict is
+    ``congested`` when any club is at postponement risk,
+    ``stretched`` when any week is overloaded or any breach is
+    cross-competition, and ``clear`` otherwise -- the season
+    reads congested exactly when a club does, never averaged
+    away across clubs with light calendars.
+    """
+    summary_board = weekly_load_board(
+        slots, cup_competition=cup_competition,
+        playoff_competition=playoff_competition, max_per_week=max_per_week)
+    summary_risk = congestion_risk_lines(
+        slots, min_rest_days=min_rest_days, max_per_week=max_per_week,
+        cup_competition=cup_competition,
+        playoff_competition=playoff_competition)
+    summary_worst = max(summary_risk, key=lambda row: (
+        row.risk_score, -row.risk_team_id))
+    summary_overloaded_weeks = sum(
+        1 for row in summary_board if row.load_verdict == "overloaded")
+    summary_cross = sum(row.risk_cross_breaches for row in summary_risk)
+    summary_at_risk = sum(1 for row in summary_risk
+                          if row.risk_verdict == "postpone")
+    summary_verdict = (
+        "congested" if summary_at_risk
+        else "stretched" if summary_overloaded_weeks or summary_cross
+        else "clear")
+    return CongestionSummary(
+        summary_clubs=len({row.load_team_id for row in summary_board}),
+        summary_fixtures=sum(row.load_total for row in summary_board),
+        summary_competitions=tuple(sorted(
+            {competition for row in summary_board
+             for competition in row.load_competitions})),
+        summary_clubs_overloaded=len(
+            {row.load_team_id for row in summary_board
+             if row.load_verdict == "overloaded"}),
+        summary_clubs_at_risk=summary_at_risk,
+        summary_rest_breaches=sum(row.risk_rest_breaches
+                                  for row in summary_risk),
+        summary_cross_breaches=summary_cross,
+        summary_overloaded_weeks=summary_overloaded_weeks,
+        summary_worst_club_id=summary_worst.risk_team_id,
+        summary_worst_score=summary_worst.risk_score,
+        summary_verdict=summary_verdict)

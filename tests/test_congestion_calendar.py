@@ -157,3 +157,20 @@ def test_competition_mix_and_rest_gaps_exact() -> None:
         competition_mix_lines(SLOTS, heavy_bp=10_001)
     with refused("load_gap_minimum", InputError):
         rest_gap_lines(SLOTS, min_rest_days=15)
+
+
+def test_congestion_summary_exact() -> None:
+    from seasonline.congestion_calendar import congestion_summary
+
+    summary = congestion_summary(SLOTS)
+    assert (summary.summary_clubs, summary.summary_fixtures,
+            summary.summary_competitions, summary.summary_clubs_overloaded,
+            summary.summary_clubs_at_risk, summary.summary_rest_breaches,
+            summary.summary_cross_breaches, summary.summary_overloaded_weeks,
+            summary.summary_worst_club_id, summary.summary_worst_score,
+            summary.summary_verdict) == (
+        2, 7, ("Championship", "Cup", "Playoffs", "Premier"), 1, 1, 3, 3, 1,
+        1, 12, "congested")
+    calm = congestion_summary((_slot(1, "Premier", date(2026, 9, 7)),
+                               _slot(1, "Premier", date(2026, 9, 14))))
+    assert (calm.summary_verdict, calm.summary_worst_score) == ("clear", 0)
