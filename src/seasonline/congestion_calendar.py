@@ -278,10 +278,8 @@ class CompetitionMixLine(NamedTuple):
     mix_verdict: str
 
 
-def competition_mix_lines(slots: Sequence[CupFixtureSlot], *,
-                          cup_competition: str = "Cup",
-                          playoff_competition: str = "Playoffs",
-                          heavy_bp: int = 2500
+def competition_mix_lines(slots: Sequence[CupFixtureSlot], *, cup_competition: str = "Cup",
+                          playoff_competition: str = "Playoffs", heavy_bp: int = 2500
                           ) -> tuple[CompetitionMixLine, ...]:
     """League/cup/playoff share of each club's combined calendar.
 
@@ -303,29 +301,21 @@ def competition_mix_lines(slots: Sequence[CupFixtureSlot], *,
     for mix_team in sorted({slot.slot_team_id for slot in mix_ordered}):
         mix_mine = [slot for slot in mix_ordered
                     if slot.slot_team_id == mix_team]
-        mix_kinds = [_load_kind(slot.slot_competition,
-                                cup_competition=cup_competition,
+        mix_kinds = [_load_kind(slot.slot_competition, cup_competition=cup_competition,
                                 playoff_competition=playoff_competition)
                      for slot in mix_mine]
         mix_total = len(mix_mine)
         mix_cup_bp = basis_points_of(mix_kinds.count("cup"), mix_total)
-        mix_playoff_bp = basis_points_of(mix_kinds.count("playoff"),
-                                         mix_total)
-        mix_verdict = (
-            "cup_heavy" if mix_cup_bp + mix_playoff_bp > heavy_bp
+        mix_playoff_bp = basis_points_of(mix_kinds.count("playoff"), mix_total)
+        mix_verdict = ("cup_heavy" if mix_cup_bp + mix_playoff_bp > heavy_bp
             else "mixed" if len(set(mix_kinds)) > 1 else "league_only")
-        mix_lines.append(CompetitionMixLine(
-            mix_team_id=mix_team, mix_total=mix_total,
-            mix_league_basis_points=basis_points_of(
-                mix_kinds.count("league"), mix_total),
-            mix_cup_basis_points=mix_cup_bp,
-            mix_playoff_basis_points=mix_playoff_bp,
+        mix_lines.append(CompetitionMixLine(mix_team_id=mix_team, mix_total=mix_total,
+            mix_league_basis_points=basis_points_of(mix_kinds.count("league"), mix_total),
+            mix_cup_basis_points=mix_cup_bp, mix_playoff_basis_points=mix_playoff_bp,
             mix_competitions=len({slot.slot_competition
-                                  for slot in mix_mine}),
-            mix_verdict=mix_verdict))
+                                  for slot in mix_mine}), mix_verdict=mix_verdict))
     return tuple(sorted(mix_lines, key=lambda row: (
-        -(row.mix_cup_basis_points + row.mix_playoff_basis_points),
-        row.mix_team_id)))
+        -(row.mix_cup_basis_points + row.mix_playoff_basis_points), row.mix_team_id)))
 
 
 class RestGapLine(NamedTuple):
@@ -367,17 +357,13 @@ def rest_gap_lines(slots: Sequence[CupFixtureSlot], *,
         gap_verdict = ("single" if not gap_gaps
                        else "tight" if min(gap_gaps) <= min_rest_days
                        else "clear")
-        gap_lines.append(RestGapLine(
-            gap_team_id=gap_team, gap_fixtures=len(gap_mine),
+        gap_lines.append(RestGapLine(gap_team_id=gap_team, gap_fixtures=len(gap_mine),
             gap_same_day=gap_gaps.count(0), gap_one_day=gap_gaps.count(1),
-            gap_two_days=gap_gaps.count(2),
-            gap_three_plus=sum(1 for gap in gap_gaps if gap >= 3),
+            gap_two_days=gap_gaps.count(2), gap_three_plus=sum(1 for gap in gap_gaps if gap >= 3),
             gap_mean_basis_points=basis_points_of(
-                sum(gap_gaps), len(gap_gaps) * 7) if gap_gaps else 0,
-            gap_verdict=gap_verdict))
+                sum(gap_gaps), len(gap_gaps) * 7) if gap_gaps else 0, gap_verdict=gap_verdict))
     gap_rank = {"tight": 0, "clear": 1, "single": 2}
-    return tuple(sorted(gap_lines, key=lambda row: (
-        gap_rank[row.gap_verdict], row.gap_team_id)))
+    return tuple(sorted(gap_lines, key=lambda row: (gap_rank[row.gap_verdict], row.gap_team_id)))
 
 
 class CongestionSummary(NamedTuple):
@@ -397,10 +383,8 @@ class CongestionSummary(NamedTuple):
 
 
 def congestion_summary(slots: Sequence[CupFixtureSlot], *,
-                       min_rest_days: int = 2, max_per_week: int = 3,
-                       cup_competition: str = "Cup",
-                       playoff_competition: str = "Playoffs"
-                       ) -> CongestionSummary:
+                       min_rest_days: int = 2, max_per_week: int = 3, cup_competition: str = "Cup",
+                       playoff_competition: str = "Playoffs") -> CongestionSummary:
     """One-line season congestion verdict over the combined calendar.
 
     Composes the weekly board and the risk lines: clubs with an
@@ -412,38 +396,27 @@ def congestion_summary(slots: Sequence[CupFixtureSlot], *,
     reads congested exactly when a club does, never averaged
     away across clubs with light calendars.
     """
-    summary_board = weekly_load_board(
-        slots, cup_competition=cup_competition,
+    summary_board = weekly_load_board(slots, cup_competition=cup_competition,
         playoff_competition=playoff_competition, max_per_week=max_per_week)
     summary_risk = congestion_risk_lines(
         slots, min_rest_days=min_rest_days, max_per_week=max_per_week,
-        cup_competition=cup_competition,
-        playoff_competition=playoff_competition)
-    summary_worst = max(summary_risk, key=lambda row: (
-        row.risk_score, -row.risk_team_id))
-    summary_overloaded_weeks = sum(
-        1 for row in summary_board if row.load_verdict == "overloaded")
+        cup_competition=cup_competition, playoff_competition=playoff_competition)
+    summary_worst = max(summary_risk, key=lambda row: (row.risk_score, -row.risk_team_id))
+    summary_overloaded_weeks = sum(1 for row in summary_board if row.load_verdict == "overloaded")
     summary_cross = sum(row.risk_cross_breaches for row in summary_risk)
     summary_at_risk = sum(1 for row in summary_risk
                           if row.risk_verdict == "postpone")
-    summary_verdict = (
-        "congested" if summary_at_risk
+    summary_verdict = ("congested" if summary_at_risk
         else "stretched" if summary_overloaded_weeks or summary_cross
         else "clear")
-    return CongestionSummary(
-        summary_clubs=len({row.load_team_id for row in summary_board}),
+    return CongestionSummary(summary_clubs=len({row.load_team_id for row in summary_board}),
         summary_fixtures=sum(row.load_total for row in summary_board),
-        summary_competitions=tuple(sorted(
-            {competition for row in summary_board
-             for competition in row.load_competitions})),
-        summary_clubs_overloaded=len(
+        summary_competitions=tuple(sorted({competition for row in summary_board
+             for competition in row.load_competitions})), summary_clubs_overloaded=len(
             {row.load_team_id for row in summary_board
-             if row.load_verdict == "overloaded"}),
-        summary_clubs_at_risk=summary_at_risk,
+             if row.load_verdict == "overloaded"}), summary_clubs_at_risk=summary_at_risk,
         summary_rest_breaches=sum(row.risk_rest_breaches
-                                  for row in summary_risk),
-        summary_cross_breaches=summary_cross,
+                                  for row in summary_risk), summary_cross_breaches=summary_cross,
         summary_overloaded_weeks=summary_overloaded_weeks,
         summary_worst_club_id=summary_worst.risk_team_id,
-        summary_worst_score=summary_worst.risk_score,
-        summary_verdict=summary_verdict)
+        summary_worst_score=summary_worst.risk_score, summary_verdict=summary_verdict)

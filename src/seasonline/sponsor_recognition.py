@@ -306,8 +306,7 @@ class ExceptionKindLine(NamedTuple):
     kind_sponsors: tuple[str, ...]
 
 
-def exception_kind_lines(
-        exceptions: Sequence[ReconciliationException]
+def exception_kind_lines(exceptions: Sequence[ReconciliationException]
         ) -> tuple[ExceptionKindLine, ...]:
     """Exception totals by kind with share of money at stake.
 
@@ -317,22 +316,18 @@ def exception_kind_lines(
     zero row would read as a kind that was checked and cleared.
     Rows sort largest amount first, then kind.
     """
-    _recognition_bad(not exceptions, "exception_kinds_empty",
-                     "at least one exception is required")
+    _recognition_bad(not exceptions, "exception_kinds_empty", "at least one exception is required")
     kind_total = sum(row.exception_amount_cents for row in exceptions)
     kind_lines: list[ExceptionKindLine] = []
     for kind_name in sorted({row.exception_kind for row in exceptions}):
         kind_mine = [row for row in exceptions
                      if row.exception_kind == kind_name]
         kind_amount = sum(row.exception_amount_cents for row in kind_mine)
-        kind_lines.append(ExceptionKindLine(
-            kind_name=kind_name, kind_count=len(kind_mine),
+        kind_lines.append(ExceptionKindLine(kind_name=kind_name, kind_count=len(kind_mine),
             kind_amount_cents=kind_amount,
             kind_share_basis_points=basis_points_of(kind_amount, kind_total),
-            kind_sponsors=tuple(sorted(
-                {row.exception_sponsor for row in kind_mine}))))
-    return tuple(sorted(kind_lines, key=lambda row: (
-        -row.kind_amount_cents, row.kind_name)))
+            kind_sponsors=tuple(sorted({row.exception_sponsor for row in kind_mine}))))
+    return tuple(sorted(kind_lines, key=lambda row: (-row.kind_amount_cents, row.kind_name)))
 
 
 class AgeingConcentration(NamedTuple):
@@ -347,8 +342,7 @@ class AgeingConcentration(NamedTuple):
     concentration_verdict: str
 
 
-def ageing_concentration(
-        lines: Sequence[AgeingLine]) -> AgeingConcentration:
+def ageing_concentration(lines: Sequence[AgeingLine]) -> AgeingConcentration:
     """Arrears concentration across fee types.
 
     The worst fee type is the largest total, ties to the
@@ -359,25 +353,19 @@ def ageing_concentration(
     have one owner to chase, spread arrears are a process
     problem.  Empty lines refuse.
     """
-    _recognition_bad(not lines, "concentration_lines_empty",
-                     "at least one ageing line is required")
+    _recognition_bad(not lines, "concentration_lines_empty", "at least one ageing line is required")
     concentration_total = sum(row.ageing_total_cents for row in lines)
-    concentration_worst = max(
-        lines, key=lambda row: (row.ageing_total_cents,
+    concentration_worst = max(lines, key=lambda row: (row.ageing_total_cents,
                                 tuple(-ord(char)
                                       for char in row.ageing_fee_type)))
     concentration_share = basis_points_of(
         concentration_worst.ageing_total_cents, concentration_total)
-    concentration_verdict = (
-        "concentrated" if concentration_share > 5_000
+    concentration_verdict = ("concentrated" if concentration_share > 5_000
         else "spread" if concentration_share <= 2_500 else "balanced")
-    return AgeingConcentration(
-        concentration_fee_types=len(lines),
+    return AgeingConcentration(concentration_fee_types=len(lines),
         concentration_total_cents=concentration_total,
         concentration_worst_fee_type=concentration_worst.ageing_fee_type,
         concentration_worst_cents=concentration_worst.ageing_total_cents,
-        concentration_worst_basis_points=concentration_share,
-        concentration_overdue_cents=sum(
+        concentration_worst_basis_points=concentration_share, concentration_overdue_cents=sum(
             row.ageing_total_cents - row.ageing_current_cents
-            for row in lines),
-        concentration_verdict=concentration_verdict)
+            for row in lines), concentration_verdict=concentration_verdict)

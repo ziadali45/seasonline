@@ -173,8 +173,7 @@ def dependency_order() -> tuple[Entity, ...]:
     ordered: list[Entity] = []
     placed: set[str] = set()
     while unordered_entities:
-        ready = sorted(name for name, deps in unordered_entities.items() if deps <= placed
-        )
+        ready = sorted(name for name, deps in unordered_entities.items() if deps <= placed)
         if not ready:
             raise ValueError(f"entity ref cycle among: {', '.join(sorted(unordered_entities))}")
         for name in ready:
