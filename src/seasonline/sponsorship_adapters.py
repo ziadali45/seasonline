@@ -38,8 +38,7 @@ def sponsor_board(repo: Repository, *, as_of: str) -> SponsorBoard:
         " invoiced_cents, status FROM sponsors"
         " WHERE status IN ('active', 'expired') ORDER BY name, id", ())
     if not sponsor_rows:
-        raise RefusalError("sponsor_board_empty",
-                           "no active or expired sponsors to report")
+        raise RefusalError("sponsor_board_empty", "no active or expired sponsors to report")
     paid_rows = repo.store.query(
         "SELECT i.sponsor_id, COALESCE(SUM(a.amount_cents), 0) AS paid_cents"
         " FROM invoices i JOIN allocations a ON a.invoice_id = i.id"
@@ -55,32 +54,26 @@ def sponsor_board(repo: Repository, *, as_of: str) -> SponsorBoard:
         package_cents = int(sponsor_row["amount_cents"] or 0)
         invoiced_cents = int(sponsor_row["invoiced_cents"] or 0)
         paid_cents = paid_by_sponsor.get(sponsor_id, 0)
-        reconciliation = (invoiced_reconciliation(
-            package_cents, invoiced_cents, paid_cents)
+        reconciliation = (invoiced_reconciliation(package_cents, invoiced_cents, paid_cents)
             if package_cents > 0 else None)
-        board_sponsors.append({
-            "sponsor_id": sponsor_id, "sponsor": sponsor_row["name"],
-            "package": sponsor_row["package_name"],
-            "status": sponsor_row["status"],
+        board_sponsors.append({"sponsor_id": sponsor_id, "sponsor": sponsor_row["name"],
+            "package": sponsor_row["package_name"], "status": sponsor_row["status"],
             "package_cents": package_cents,
             "invoiced_cents": invoiced_cents, "paid_cents": paid_cents,
             "uninvoiced_cents": (reconciliation.reconciliation_uninvoiced_cents
-                                 if reconciliation else None),
-            "outstanding_cents": (
+                                 if reconciliation else None), "outstanding_cents": (
                 reconciliation.reconciliation_outstanding_cents
                 if reconciliation else invoiced_cents - paid_cents),
             "reconciliation_status": (reconciliation.reconciliation_status
                                       if reconciliation else "no_package")})
         if sponsor_row["starts_on"] and sponsor_row["ends_on"]:
-            dated_deals.append(SponsorDeal(
-                deal_sponsor=str(sponsor_row["name"]),
+            dated_deals.append(SponsorDeal(deal_sponsor=str(sponsor_row["name"]),
                 deal_category=str(sponsor_row["package_name"] or "general"),
                 deal_rights=(), deal_starts_on=str(sponsor_row["starts_on"]),
                 deal_ends_on=str(sponsor_row["ends_on"])))
         if not (sponsor_row["starts_on"] and sponsor_row["ends_on"]):
             undated_names.append(str(sponsor_row["name"]))
-    board_totals = {
-        "package_cents": sum(int(row["amount_cents"] or 0)
+    board_totals = {"package_cents": sum(int(row["amount_cents"] or 0)
                              for row in sponsor_rows),
         "invoiced_cents": sum(int(row["invoiced_cents"] or 0)
                               for row in sponsor_rows),
@@ -99,8 +92,7 @@ def _sponsor_money_rows(repo: Repository) -> list[dict[str, object]]:
         " FROM sponsors WHERE status IN ('active', 'expired')"
         " ORDER BY name, id", ())
     money_paid = {int(row["sponsor_id"]): int(row["paid_cents"])
-                  for row in repo.store.query(
-                      "SELECT i.sponsor_id,"
+                  for row in repo.store.query("SELECT i.sponsor_id,"
                       " COALESCE(SUM(a.amount_cents), 0) AS paid_cents"
                       " FROM invoices i JOIN allocations a"
                       " ON a.invoice_id = i.id AND a.status = 'active'"
@@ -109,8 +101,7 @@ def _sponsor_money_rows(repo: Repository) -> list[dict[str, object]]:
     return [{"sponsor_id": int(row["id"]), "sponsor": row["name"],
              "package_cents": int(row["amount_cents"] or 0),
              "invoiced_cents": int(row["invoiced_cents"] or 0),
-             "paid_cents": money_paid.get(int(row["id"]), 0),
-             "starts_on": row["starts_on"] or "",
+             "paid_cents": money_paid.get(int(row["id"]), 0), "starts_on": row["starts_on"] or "",
              "ends_on": row["ends_on"] or ""} for row in money_rows]
 
 
@@ -130,8 +121,7 @@ def sponsor_recognition_board(repo: Repository, *, as_of: str,
     recognition_day = parse_date(as_of, field="as_of").isoformat()
     recognition_rows = _sponsor_money_rows(repo)
     if not recognition_rows:
-        raise RefusalError("recognition_board_empty",
-                           "no active or expired sponsors to report")
+        raise RefusalError("recognition_board_empty", "no active or expired sponsors to report")
     recognition_sponsors: list[dict[str, object]] = []
     recognition_skipped: list[str] = []
     for recognition_row in recognition_rows:
@@ -140,15 +130,12 @@ def sponsor_recognition_board(repo: Repository, *, as_of: str,
                 and recognition_row["ends_on"]):
             recognition_skipped.append(str(recognition_row["sponsor"]))
             continue
-        recognition = sponsor_recognition(
-            int(str(recognition_row["package_cents"])),
-            int(str(recognition_row["invoiced_cents"])),
-            int(str(recognition_row["paid_cents"])),
+        recognition = sponsor_recognition(int(str(recognition_row["package_cents"])),
+            int(str(recognition_row["invoiced_cents"])), int(str(recognition_row["paid_cents"])),
             starts_on=str(recognition_row["starts_on"]),
             ends_on=str(recognition_row["ends_on"]), as_of=recognition_day,
             tolerance_bp=tolerance_bp)
-        recognition_sponsors.append({
-            "sponsor": recognition_row["sponsor"],
+        recognition_sponsors.append({"sponsor": recognition_row["sponsor"],
             "package_cents": recognition.recognition_package_cents,
             "invoiced_cents": recognition.recognition_invoiced_cents,
             "paid_cents": recognition.recognition_paid_cents,
@@ -156,25 +143,19 @@ def sponsor_recognition_board(repo: Repository, *, as_of: str,
             "deferred_cents": recognition.recognition_deferred_cents,
             "invoiced_gap_cents": recognition.recognition_invoiced_gap_cents,
             "paid_gap_cents": recognition.recognition_paid_gap_cents,
-            "verdict": recognition.recognition_verdict,
-            "schedule": [{
+            "verdict": recognition.recognition_verdict, "schedule": [{
                 "month_start": month.month_start.isoformat(),
                 "days_covered": month.month_days_covered,
                 "recognised_cents": month.month_recognised_cents,
-                "cumulative_cents": month.month_cumulative_cents,
-                "cumulative_basis_points":
+                "cumulative_cents": month.month_cumulative_cents, "cumulative_basis_points":
                     month.month_cumulative_basis_points}
-                for month in recognition_schedule(
-                    int(str(recognition_row["package_cents"])),
+                for month in recognition_schedule(int(str(recognition_row["package_cents"])),
                     starts_on=str(recognition_row["starts_on"]),
                     ends_on=str(recognition_row["ends_on"]))]})
     return {"as_of": recognition_day, "tolerance_basis_points": tolerance_bp,
-            "sponsors": recognition_sponsors,
-            "unrecognised": recognition_skipped,
-            "recognised_cents": sum(
-                int(str(row["recognised_cents"]))
-                for row in recognition_sponsors),
-            "deferred_cents": sum(
+            "sponsors": recognition_sponsors, "unrecognised": recognition_skipped,
+            "recognised_cents": sum(int(str(row["recognised_cents"]))
+                for row in recognition_sponsors), "deferred_cents": sum(
                 int(str(row["deferred_cents"]))
                 for row in recognition_sponsors)}
 
@@ -190,20 +171,15 @@ def sponsor_exceptions_board(repo: Repository, *, as_of: str,
     exceptions_day = parse_date(as_of, field="as_of").isoformat()
     exceptions_rows = _sponsor_money_rows(repo)
     if not exceptions_rows:
-        raise RefusalError("exceptions_board_empty",
-                           "no active or expired sponsors to report")
-    exceptions = reconciliation_exceptions(
-        [(str(row["sponsor"]), int(str(row["package_cents"])),
+        raise RefusalError("exceptions_board_empty", "no active or expired sponsors to report")
+    exceptions = reconciliation_exceptions([(str(row["sponsor"]), int(str(row["package_cents"])),
           int(str(row["invoiced_cents"])), int(str(row["paid_cents"])),
           str(row["starts_on"]), str(row["ends_on"]))
-         for row in exceptions_rows],
-        as_of=exceptions_day, stale_days=stale_days)
-    return {"as_of": exceptions_day, "stale_days": stale_days,
-            "exception_count": len(exceptions),
+         for row in exceptions_rows], as_of=exceptions_day, stale_days=stale_days)
+    return {"as_of": exceptions_day, "stale_days": stale_days, "exception_count": len(exceptions),
             "exception_cents": sum(row.exception_amount_cents
                                    for row in exceptions),
-            "exceptions": [{"sponsor": row.exception_sponsor,
-                            "kind": row.exception_kind,
+            "exceptions": [{"sponsor": row.exception_sponsor, "kind": row.exception_kind,
                             "amount_cents": row.exception_amount_cents,
                             "detail": row.exception_detail}
                            for row in exceptions],
@@ -215,8 +191,7 @@ def sponsor_exceptions_board(repo: Repository, *, as_of: str,
             if exceptions else []}
 
 
-def _concentration_row(
-        ageing_lines: tuple[AgeingLine, ...]) -> dict[str, object]:
+def _concentration_row(ageing_lines: tuple[AgeingLine, ...]) -> dict[str, object]:
     """Ageing concentration as a plain board row."""
     from seasonline.sponsor_recognition import ageing_concentration
 
@@ -224,8 +199,7 @@ def _concentration_row(
     return {"fee_types": concentration.concentration_fee_types,
             "total_cents": concentration.concentration_total_cents,
             "worst_fee_type": concentration.concentration_worst_fee_type,
-            "worst_cents": concentration.concentration_worst_cents,
-            "worst_basis_points":
+            "worst_cents": concentration.concentration_worst_cents, "worst_basis_points":
                 concentration.concentration_worst_basis_points,
             "overdue_cents": concentration.concentration_overdue_cents,
             "verdict": concentration.concentration_verdict}
@@ -247,8 +221,7 @@ def fees_ageing_by_type(repo: Repository, *, as_of: str) -> dict[str, object]:
     )
 
     ageing_day = parse_date(as_of, field="as_of").isoformat()
-    ageing_rows = repo.store.query(
-        "SELECT i.due_on, i.balance_cents,"
+    ageing_rows = repo.store.query("SELECT i.due_on, i.balance_cents,"
         " CASE WHEN i.sponsor_id IS NOT NULL THEN 'sponsor'"
         " WHEN fs.applies_to IS NOT NULL THEN fs.applies_to || '_fee'"
         " WHEN i.team_id IS NOT NULL THEN 'team_fee'"
@@ -259,27 +232,20 @@ def fees_ageing_by_type(repo: Repository, *, as_of: str) -> dict[str, object]:
         " WHERE i.status IN ('issued', 'part-paid', 'overdue')"
         " AND i.balance_cents > 0 ORDER BY i.due_on, i.id", ())
     if not ageing_rows:
-        raise RefusalError("ageing_by_type_empty",
-                           "no open invoice balances to age")
-    ageing_lines = arrears_ageing_by_fee_type(
-        [OpenBalance(balance_fee_type=str(row["fee_type"]),
-                     balance_due_on=parse_date(str(row["due_on"]),
-                                               field="due_on"),
+        raise RefusalError("ageing_by_type_empty", "no open invoice balances to age")
+    ageing_lines = arrears_ageing_by_fee_type([OpenBalance(balance_fee_type=str(row["fee_type"]),
+                     balance_due_on=parse_date(str(row["due_on"]), field="due_on"),
                      balance_cents=int(row["balance_cents"]))
          for row in ageing_rows], as_of=ageing_day)
-    return {"as_of": ageing_day,
-            "total_cents": sum(row.ageing_total_cents
+    return {"as_of": ageing_day, "total_cents": sum(row.ageing_total_cents
                                for row in ageing_lines),
-            "fee_types": [{"fee_type": row.ageing_fee_type,
-                           "invoices": row.ageing_invoices,
+            "fee_types": [{"fee_type": row.ageing_fee_type, "invoices": row.ageing_invoices,
                            "current_cents": row.ageing_current_cents,
                            "days_1_30_cents": row.ageing_1_30_cents,
                            "days_31_60_cents": row.ageing_31_60_cents,
                            "days_61_90_cents": row.ageing_61_90_cents,
                            "over_90_cents": row.ageing_over_90_cents,
-                           "total_cents": row.ageing_total_cents,
-                           "overdue_basis_points":
-                               row.ageing_overdue_basis_points,
-                           "verdict": row.ageing_verdict}
+                           "total_cents": row.ageing_total_cents, "overdue_basis_points":
+                               row.ageing_overdue_basis_points, "verdict": row.ageing_verdict}
                           for row in ageing_lines],
             "concentration": _concentration_row(ageing_lines)}
