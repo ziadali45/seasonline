@@ -250,8 +250,7 @@ def run(argv: list[str] | None = None) -> int:
         repo = Repository(store)
         at = _now()
         if verb.handler in HANDLERS:
-            result = HANDLERS[verb.handler](repo, _convert_args(verb, namespace), actor, at
-            )
+            result = HANDLERS[verb.handler](repo, _convert_args(verb, namespace), actor, at)
         if verb.handler and verb.handler not in HANDLERS:
             result = _admin(repo, verb, _convert_args(verb, namespace), actor, at, namespace.db)
         if not verb.handler:

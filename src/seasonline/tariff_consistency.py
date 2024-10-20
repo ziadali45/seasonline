@@ -44,11 +44,9 @@ class OffenceConsistencyLine(NamedTuple):
     consistency_verdict: str
 
 
-def _checked_decided(cases: Sequence[DecidedSanction]
-                     ) -> tuple[DecidedSanction, ...]:
+def _checked_decided(cases: Sequence[DecidedSanction]) -> tuple[DecidedSanction, ...]:
     """Decided cases validated; unknown offences refuse via tariff."""
-    _tariff_bad(not cases, "tariff_cases_empty",
-                "at least one decided case is required")
+    _tariff_bad(not cases, "tariff_cases_empty", "at least one decided case is required")
     _tariff_bad(any(case.decided_case_id < 1 for case in cases),
                 "tariff_case_id", "decided case id must be positive")
     _tariff_bad(len({case.decided_case_id for case in cases}) != len(cases),
@@ -61,15 +59,13 @@ def _checked_decided(cases: Sequence[DecidedSanction]
                     for case in cases),
                 "tariff_ban_range", "decided ban must lie in 0..100 matches")
     _tariff_bad(any(not 0 <= case.decided_points_deducted <= 30
-                    for case in cases),
-                "tariff_points_range", "decided points must lie in 0..30")
+                    for case in cases), "tariff_points_range", "decided points must lie in 0..30")
     for case in cases:
         tariff_for(case.decided_offence)  # unknown offence: typed refusal
     return tuple(cases)
 
 
-def offence_consistency_lines(cases: Sequence[DecidedSanction], *,
-                              spread_tolerance_bp: int = 2500
+def offence_consistency_lines(cases: Sequence[DecidedSanction], *, spread_tolerance_bp: int = 2500
                               ) -> tuple[OffenceConsistencyLine, ...]:
     """Per-offence sanction spread across divisions, worst first.
 
@@ -82,13 +78,11 @@ def offence_consistency_lines(cases: Sequence[DecidedSanction], *,
     ``single_division`` when only one division decided the
     offence (nothing to compare), and ``consistent`` otherwise.
     """
-    _tariff_bad(not 0 <= spread_tolerance_bp <= 100_000,
-                "tariff_spread_tolerance",
+    _tariff_bad(not 0 <= spread_tolerance_bp <= 100_000, "tariff_spread_tolerance",
                 "spread tolerance must lie in 0..100000bp")
     consistency_cases = _checked_decided(cases)
     consistency_lines: list[OffenceConsistencyLine] = []
-    for consistency_offence in sorted(
-            {_canonical(case.decided_offence)
+    for consistency_offence in sorted({_canonical(case.decided_offence)
              for case in consistency_cases}):
         consistency_mine = [case for case in consistency_cases
                             if _canonical(case.decided_offence)
@@ -96,26 +90,19 @@ def offence_consistency_lines(cases: Sequence[DecidedSanction], *,
         consistency_tariff = tariff_for(consistency_offence)
         consistency_fines = [case.decided_fine_cents
                              for case in consistency_mine]
-        consistency_spread_bp = basis_points_of(
-            max(consistency_fines) - min(consistency_fines),
+        consistency_spread_bp = basis_points_of(max(consistency_fines) - min(consistency_fines),
             consistency_tariff.fine_cents)
-        consistency_ban_spread = (
-            max(case.decided_matches_banned for case in consistency_mine)
+        consistency_ban_spread = (max(case.decided_matches_banned for case in consistency_mine)
             - min(case.decided_matches_banned for case in consistency_mine))
-        consistency_points_spread = (
-            max(case.decided_points_deducted for case in consistency_mine)
+        consistency_points_spread = (max(case.decided_points_deducted for case in consistency_mine)
             - min(case.decided_points_deducted for case in consistency_mine))
-        consistency_divisions = tuple(sorted(
-            {case.decided_division for case in consistency_mine}))
-        consistency_verdict = (
-            "single_division" if len(consistency_divisions) == 1
+        consistency_divisions = tuple(sorted({case.decided_division for case in consistency_mine}))
+        consistency_verdict = ("single_division" if len(consistency_divisions) == 1
             else "inconsistent" if consistency_spread_bp > spread_tolerance_bp
             or consistency_ban_spread or consistency_points_spread
             else "consistent")
-        consistency_lines.append(OffenceConsistencyLine(
-            consistency_offence=consistency_offence,
-            consistency_cases=len(consistency_mine),
-            consistency_divisions=consistency_divisions,
+        consistency_lines.append(OffenceConsistencyLine(consistency_offence=consistency_offence,
+            consistency_cases=len(consistency_mine), consistency_divisions=consistency_divisions,
             consistency_tariff_fine_cents=consistency_tariff.fine_cents,
             consistency_min_fine_cents=min(consistency_fines),
             consistency_max_fine_cents=max(consistency_fines),
@@ -125,11 +112,9 @@ def offence_consistency_lines(cases: Sequence[DecidedSanction], *,
             consistency_ban_spread=consistency_ban_spread,
             consistency_points_spread=consistency_points_spread,
             consistency_verdict=consistency_verdict))
-    consistency_rank = {"inconsistent": 0, "consistent": 1,
-                        "single_division": 2}
+    consistency_rank = {"inconsistent": 0, "consistent": 1, "single_division": 2}
     return tuple(sorted(consistency_lines, key=lambda row: (
-        consistency_rank[row.consistency_verdict],
-        -row.consistency_fine_spread_basis_points,
+        consistency_rank[row.consistency_verdict], -row.consistency_fine_spread_basis_points,
         row.consistency_offence)))
 
 
@@ -151,8 +136,7 @@ class AppealDeviation(NamedTuple):
 _APPEAL_OUTCOMES = ("upheld", "rejected", "withdrawn")
 
 
-def appeal_deviation_lines(cases: Sequence[DecidedSanction],
-                           appeals: Sequence[tuple[int, str, int]]
+def appeal_deviation_lines(cases: Sequence[DecidedSanction], appeals: Sequence[tuple[int, str, int]]
                            ) -> tuple[AppealDeviation, ...]:
     """Appeal outcomes tracked against tariff deviation.
 
@@ -170,17 +154,14 @@ def appeal_deviation_lines(cases: Sequence[DecidedSanction],
     """
     deviation_cases = {case.decided_case_id: case
                        for case in _checked_decided(cases)}
-    _tariff_bad(not appeals, "tariff_appeals_empty",
-                "at least one appeal is required")
+    _tariff_bad(not appeals, "tariff_appeals_empty", "at least one appeal is required")
     _tariff_bad(len({appeal[0] for appeal in appeals}) != len(appeals),
                 "tariff_appeal_duplicate", "one appeal per decided case")
     deviation_lines: list[AppealDeviation] = []
     for deviation_case_id, deviation_outcome, deviation_after in appeals:
-        _tariff_bad(deviation_case_id not in deviation_cases,
-                    "tariff_appeal_unknown_case",
+        _tariff_bad(deviation_case_id not in deviation_cases, "tariff_appeal_unknown_case",
                     f"appeal names unknown case {deviation_case_id}")
-        _tariff_bad(deviation_outcome not in _APPEAL_OUTCOMES,
-                    "tariff_appeal_outcome",
+        _tariff_bad(deviation_outcome not in _APPEAL_OUTCOMES, "tariff_appeal_outcome",
                     f"appeal outcome must be one of {_APPEAL_OUTCOMES}")
         _tariff_bad(deviation_after < 0, "tariff_appeal_fine_negative",
                     "fine after appeal must not be negative")
@@ -188,28 +169,22 @@ def appeal_deviation_lines(cases: Sequence[DecidedSanction],
         deviation_tariff = tariff_for(deviation_case.decided_offence)
         deviation_before_bp = basis_points_of(
             deviation_case.decided_fine_cents, deviation_tariff.fine_cents)
-        deviation_after_bp = basis_points_of(
-            deviation_after, deviation_tariff.fine_cents)
+        deviation_after_bp = basis_points_of(deviation_after, deviation_tariff.fine_cents)
         deviation_inside = 7_500 <= deviation_after_bp <= 12_500
-        deviation_verdict = (
-            "increased" if deviation_after > deviation_case.decided_fine_cents
+        deviation_verdict = ("increased" if deviation_after > deviation_case.decided_fine_cents
             else "corrected" if deviation_outcome == "upheld"
             and deviation_inside
             and not 7_500 <= deviation_before_bp <= 12_500
             else "at_tariff" if deviation_inside else "still_deviant")
-        deviation_lines.append(AppealDeviation(
-            deviation_case_id=deviation_case_id,
+        deviation_lines.append(AppealDeviation(deviation_case_id=deviation_case_id,
             deviation_offence=_canonical(deviation_case.decided_offence),
-            deviation_division=deviation_case.decided_division,
-            deviation_outcome=deviation_outcome,
+            deviation_division=deviation_case.decided_division, deviation_outcome=deviation_outcome,
             deviation_fine_before_cents=deviation_case.decided_fine_cents,
             deviation_fine_after_cents=deviation_after,
             deviation_tariff_fine_cents=deviation_tariff.fine_cents,
             deviation_before_basis_points=deviation_before_bp,
-            deviation_after_basis_points=deviation_after_bp,
-            deviation_verdict=deviation_verdict))
-    deviation_rank = {"increased": 0, "still_deviant": 1,
-                      "corrected": 2, "at_tariff": 3}
+            deviation_after_basis_points=deviation_after_bp, deviation_verdict=deviation_verdict))
+    deviation_rank = {"increased": 0, "still_deviant": 1, "corrected": 2, "at_tariff": 3}
     return tuple(sorted(deviation_lines, key=lambda row: (
         deviation_rank[row.deviation_verdict], row.deviation_case_id)))
 
@@ -227,8 +202,7 @@ class DivisionTariffLine(NamedTuple):
     division_verdict: str
 
 
-def division_tariff_lines(cases: Sequence[DecidedSanction], *,
-                          tolerance_bp: int = 2500
+def division_tariff_lines(cases: Sequence[DecidedSanction], *, tolerance_bp: int = 2500
                           ) -> tuple[DivisionTariffLine, ...]:
     """Per-division deviation from tariff across decided cases.
 
@@ -242,8 +216,7 @@ def division_tariff_lines(cases: Sequence[DecidedSanction], *,
     across divisions, which is exactly what this line catches.
     Rows sort worst mean deviation from tariff first.
     """
-    _tariff_bad(not 0 <= tolerance_bp <= 10_000,
-                "tariff_division_tolerance",
+    _tariff_bad(not 0 <= tolerance_bp <= 10_000, "tariff_division_tolerance",
                 "division tolerance must lie in 0..10000bp")
     division_cases = _checked_decided(cases)
     division_lines: list[DivisionTariffLine] = []
@@ -251,8 +224,7 @@ def division_tariff_lines(cases: Sequence[DecidedSanction], *,
                                  for case in division_cases}):
         division_mine = [case for case in division_cases
                          if case.decided_division == division_name]
-        division_deviations = [
-            basis_points_of(case.decided_fine_cents,
+        division_deviations = [basis_points_of(case.decided_fine_cents,
                             tariff_for(case.decided_offence).fine_cents)
             for case in division_mine]
         division_mean = (sum(division_deviations)
@@ -261,24 +233,19 @@ def division_tariff_lines(cases: Sequence[DecidedSanction], *,
                              if deviation > 10_000 + tolerance_bp)
         division_below = sum(1 for deviation in division_deviations
                              if deviation < 10_000 - tolerance_bp)
-        division_verdict = (
-            "harsh" if division_mean > 10_000 + tolerance_bp
+        division_verdict = ("harsh" if division_mean > 10_000 + tolerance_bp
             else "lenient" if division_mean < 10_000 - tolerance_bp
             else "aligned")
         division_lines.append(DivisionTariffLine(
             division_name=division_name, division_cases=len(division_mine),
             division_mean_deviation_basis_points=division_mean,
-            division_above_tariff=division_above,
-            division_below_tariff=division_below,
+            division_above_tariff=division_above, division_below_tariff=division_below,
             division_at_tariff=(len(division_mine) - division_above
-                                - division_below),
-            division_worst_deviation_basis_points=max(
+                                - division_below), division_worst_deviation_basis_points=max(
                 division_deviations, key=lambda deviation:
-                abs(deviation - 10_000)),
-            division_verdict=division_verdict))
+                abs(deviation - 10_000)), division_verdict=division_verdict))
     return tuple(sorted(division_lines, key=lambda row: (
-        -abs(row.division_mean_deviation_basis_points - 10_000),
-        row.division_name)))
+        -abs(row.division_mean_deviation_basis_points - 10_000), row.division_name)))
 
 
 class OffenceDivisionCell(NamedTuple):
@@ -293,8 +260,7 @@ class OffenceDivisionCell(NamedTuple):
     cell_verdict: str
 
 
-def offence_division_matrix(cases: Sequence[DecidedSanction], *,
-                            tolerance_bp: int = 2500
+def offence_division_matrix(cases: Sequence[DecidedSanction], *, tolerance_bp: int = 2500
                             ) -> tuple[OffenceDivisionCell, ...]:
     """Offence-by-division matrix behind the consistency lines.
 
@@ -306,13 +272,11 @@ def offence_division_matrix(cases: Sequence[DecidedSanction], *,
     count, so a one-case cell is never read as a trend.  Cells
     sort offence, then worst deviation, then division.
     """
-    _tariff_bad(not 0 <= tolerance_bp <= 10_000,
-                "tariff_matrix_tolerance",
+    _tariff_bad(not 0 <= tolerance_bp <= 10_000, "tariff_matrix_tolerance",
                 "matrix tolerance must lie in 0..10000bp")
     matrix_cases = _checked_decided(cases)
     matrix_cells: list[OffenceDivisionCell] = []
-    matrix_keys = sorted({(_canonical(case.decided_offence),
-                           case.decided_division)
+    matrix_keys = sorted({(_canonical(case.decided_offence), case.decided_division)
                           for case in matrix_cases})
     for matrix_offence, matrix_division in matrix_keys:
         matrix_mine = [case for case in matrix_cases
@@ -322,25 +286,19 @@ def offence_division_matrix(cases: Sequence[DecidedSanction], *,
         matrix_mean_fine = (sum(case.decided_fine_cents
                                 for case in matrix_mine)
                             // len(matrix_mine))
-        matrix_deviation = basis_points_of(matrix_mean_fine,
-                                           matrix_tariff.fine_cents)
-        matrix_verdict = (
-            "above" if matrix_deviation > 10_000 + tolerance_bp
+        matrix_deviation = basis_points_of(matrix_mean_fine, matrix_tariff.fine_cents)
+        matrix_verdict = ("above" if matrix_deviation > 10_000 + tolerance_bp
             else "below" if matrix_deviation < 10_000 - tolerance_bp
             else "at")
         matrix_cells.append(OffenceDivisionCell(
-            cell_offence=matrix_offence, cell_division=matrix_division,
-            cell_cases=len(matrix_mine),
+            cell_offence=matrix_offence, cell_division=matrix_division, cell_cases=len(matrix_mine),
             cell_mean_fine_cents=matrix_mean_fine,
             cell_mean_deviation_basis_points=matrix_deviation,
             cell_mean_ban_matches=(sum(case.decided_matches_banned
                                        for case in matrix_mine)
-                                   // len(matrix_mine)),
-            cell_verdict=matrix_verdict))
-    return tuple(sorted(matrix_cells, key=lambda row: (
-        row.cell_offence,
-        -abs(row.cell_mean_deviation_basis_points - 10_000),
-        row.cell_division)))
+                                   // len(matrix_mine)), cell_verdict=matrix_verdict))
+    return tuple(sorted(matrix_cells, key=lambda row: (row.cell_offence,
+        -abs(row.cell_mean_deviation_basis_points - 10_000), row.cell_division)))
 
 
 class DivisionAppealLine(NamedTuple):
@@ -357,8 +315,7 @@ class DivisionAppealLine(NamedTuple):
     appealdivision_verdict: str
 
 
-def division_appeal_lines(
-        deviations: Sequence[AppealDeviation]) -> tuple[DivisionAppealLine, ...]:
+def division_appeal_lines(deviations: Sequence[AppealDeviation]) -> tuple[DivisionAppealLine, ...]:
     """Per-division appeal summary from deviation lines.
 
     Upheld share is basis points of the division's decided
@@ -376,29 +333,21 @@ def division_appeal_lines(
         appealdivision_mine = [row for row in deviations
                                if row.deviation_division
                                == appealdivision_name]
-        appealdivision_upheld = sum(
-            1 for row in appealdivision_mine
+        appealdivision_upheld = sum(1 for row in appealdivision_mine
             if row.deviation_outcome == "upheld")
-        appealdivision_share = basis_points_of(
-            appealdivision_upheld, len(appealdivision_mine))
-        appealdivision_deviant = sum(
-            1 for row in appealdivision_mine
+        appealdivision_share = basis_points_of(appealdivision_upheld, len(appealdivision_mine))
+        appealdivision_deviant = sum(1 for row in appealdivision_mine
             if row.deviation_verdict == "still_deviant")
-        appealdivision_verdict = (
-            "appeal_prone" if appealdivision_share >= 5_000
+        appealdivision_verdict = ("appeal_prone" if appealdivision_share >= 5_000
             else "deviant" if appealdivision_deviant else "aligned")
-        appealdivision_lines.append(DivisionAppealLine(
-            appealdivision_name=appealdivision_name,
+        appealdivision_lines.append(DivisionAppealLine(appealdivision_name=appealdivision_name,
             appealdivision_appeals=len(appealdivision_mine),
-            appealdivision_upheld=appealdivision_upheld,
-            appealdivision_rejected=sum(
+            appealdivision_upheld=appealdivision_upheld, appealdivision_rejected=sum(
                 1 for row in appealdivision_mine
-                if row.deviation_outcome == "rejected"),
-            appealdivision_withdrawn=sum(
+                if row.deviation_outcome == "rejected"), appealdivision_withdrawn=sum(
                 1 for row in appealdivision_mine
                 if row.deviation_outcome == "withdrawn"),
-            appealdivision_upheld_basis_points=appealdivision_share,
-            appealdivision_corrected=sum(
+            appealdivision_upheld_basis_points=appealdivision_share, appealdivision_corrected=sum(
                 1 for row in appealdivision_mine
                 if row.deviation_verdict == "corrected"),
             appealdivision_still_deviant=appealdivision_deviant,

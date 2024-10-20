@@ -123,8 +123,7 @@ class Store:
                     self._apply_migration_sql(sql)
                 self._conn.execute(
                     "INSERT INTO schema_meta(key, value) VALUES ('schema_version', ?) "
-                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (str(version),),
-                )
+                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (str(version),),)
 
     def _apply_migration_sql(self, sql: str) -> None:
         """Run one migration statement, tolerating an existing column.
