@@ -32,14 +32,12 @@ from seasonline.store import Row
 from seasonline.timeutil import parse_date, parse_moment, parse_time
 
 
-def _squad_counts(repo: Repository, season_id: int,
-                  team_ids: str) -> dict[int, int]:
+def _squad_counts(repo: Repository, season_id: int, team_ids: str) -> dict[int, int]:
     """Approved registration counts per playing team, one query."""
     return {int(row["team_id"]): int(row["approved"])
         for row in repo.store.query("SELECT team_id, COUNT(*) AS approved FROM registrations"
             " WHERE season_id = ? AND status = 'approved'"
-            " AND " + json_in("team_id") + " GROUP BY team_id",
-            (season_id, team_ids))}
+            " AND " + json_in("team_id") + " GROUP BY team_id", (season_id, team_ids))}
 
 
 def _hard_blockers(repo: Repository, fixture: Row, division: Row,
@@ -67,16 +65,14 @@ def _hard_blockers(repo: Repository, fixture: Row, division: Row,
             name = teams[team_id]["name"] if team_id in teams else team_id
             blockers.append(f"{name} has {approved} approved players,"
                             f" division minimum is {minimum}")
-    suspended = repo.store.query(
-        "SELECT p.full_name FROM suspensions s"
+    suspended = repo.store.query("SELECT p.full_name FROM suspensions s"
         + SUSPENSION_REGISTRATION_JOIN
         + "   AND r.status = 'approved' AND r.season_id = ?"
         + SUSPENSION_PLAYER_JOIN
         + " WHERE s.status = 'active' AND s.starts_on <= ?"
         " AND (s.ends_on IS NULL OR s.ends_on >= ?)"
         " AND " + json_in("r.team_id") + " ORDER BY p.full_name",
-        (int(division["season_id"]), fixture["scheduled_on"],
-         fixture["scheduled_on"], team_ids))
+        (int(division["season_id"]), fixture["scheduled_on"], fixture["scheduled_on"], team_ids))
     for row in suspended:
         blockers.append(f"{row['full_name']} is suspended on {fixture['scheduled_on']}")
     return blockers, len(suspended)
@@ -95,15 +91,13 @@ def _readiness_facts(repo: Repository, fixture: Row, division: Row,
     season_id = int(division["season_id"])
     scheduled_on = str(fixture["scheduled_on"])
     minimum = int(division["roster_min"])
-    missing_clearances = repo.store.scalar_int(
-        REGISTRATION_COUNT + APPROVED_SEASON_REGISTRATIONS
+    missing_clearances = repo.store.scalar_int(REGISTRATION_COUNT + APPROVED_SEASON_REGISTRATIONS
         + " AND " + json_in("r.team_id")
         + " AND NOT EXISTS (SELECT 1 FROM medical_clearances c"
         "   WHERE c.player_id = r.player_id AND c.status = 'valid'"
         "   AND c.cleared_on <= ? AND c.expires_on >= ?)",
         (season_id, team_ids, scheduled_on, scheduled_on))
-    kit_teams = repo.store.scalar_int(
-        "SELECT COUNT(DISTINCT team_id) FROM kit_items"
+    kit_teams = repo.store.scalar_int("SELECT COUNT(DISTINCT team_id) FROM kit_items"
         " WHERE status = 'issued' AND quantity > 0"
         " AND " + json_in("team_id"), (team_ids,))
     communications_sent = repo.store.scalar_int(
@@ -112,18 +106,15 @@ def _readiness_facts(repo: Repository, fixture: Row, division: Row,
         " AND (audience = 'all-teams' OR division_id = ?"
         "      OR " + json_in("team_id") + ")",
         (scheduled_on, int(fixture["division_id"]), team_ids))
-    return ReadinessFacts(
-        venue_confirmed=fixture["venue_id"] is not None,
+    return ReadinessFacts(venue_confirmed=fixture["venue_id"] is not None,
         officials_confirmed=referee is not None,
         squads_registered=all(counts.get(team_id, 0) >= minimum
                               for team_id in playing_ids),
-        clearances_valid=missing_clearances == 0 and not suspended_count,
-        kit_issued=kit_teams == 2,
+        clearances_valid=missing_clearances == 0 and not suspended_count, kit_issued=kit_teams == 2,
         communications_sent=communications_sent > 0)
 
 
-def _score_block(facts: ReadinessFacts, fixture: Row,
-                 readiness_on: date) -> dict[str, object]:
+def _score_block(facts: ReadinessFacts, fixture: Row, readiness_on: date) -> dict[str, object]:
     """Checklist score fields, or the honest not-scored shape.
 
     The engine scores an assessment made before kickoff; after
@@ -139,8 +130,7 @@ def _score_block(facts: ReadinessFacts, fixture: Row,
                 "assessment_note": "as_of is after kickoff; not scored"}
     report = readiness_checklist(facts, kickoff, assessed)
     return {"score": report.score, "verdict": report.verdict,
-        "completed_checks": list(report.completed),
-        "scored_blockers": [
+        "completed_checks": list(report.completed), "scored_blockers": [
             {"name": name, "severity": severity, "weight": weight}
             for name, severity, weight in report.blockers],
         "minutes_to_kickoff": report.minutes_to_kickoff,
@@ -152,24 +142,20 @@ def _score_block(facts: ReadinessFacts, fixture: Row,
 def _sheet_rows(repo: Repository, fixture_id: int,
                 playing_ids: Sequence[int]) -> list[dict[str, object]]:
     """Team-sheet status per side; a missing sheet reads as zeros."""
-    sheets = {
-        int(row["team_id"]): row
+    sheets = {int(row["team_id"]): row
         for row in repo.store.query("SELECT team_id, status, starters, substitutes, formation"
             " FROM team_sheets WHERE fixture_id = ?", (fixture_id,))}
     rows: list[dict[str, object]] = []
     for team_id in playing_ids:
         sheet = sheets.get(team_id)
         if sheet is None:
-            rows.append({"team_id": team_id, "sheet_status": None,
-                         "starters": 0, "substitutes": 0,
+            rows.append({"team_id": team_id, "sheet_status": None, "starters": 0, "substitutes": 0,
                          "formation": None})
         else:
-            rows.append({
-                "team_id": team_id, "sheet_status": sheet["status"],
+            rows.append({"team_id": team_id, "sheet_status": sheet["status"],
                 "starters": len(str(sheet["starters"]).split(",")),
                 "substitutes": (len(str(sheet["substitutes"]).split(","))
-                                if sheet["substitutes"] else 0),
-                "formation": sheet["formation"]})
+                                if sheet["substitutes"] else 0), "formation": sheet["formation"]})
     return rows
 
 
@@ -180,18 +166,15 @@ def fixture_readiness(repo: Repository, fixture_id: int, *, as_of: str) -> dict[
     playing_ids = Repository.fixture_team_ids(fixture)
     team_ids = json_ids(playing_ids)
     referee = repo.store.query_one("SELECT id FROM official_assignments WHERE fixture_id = ?"
-        " AND assignment_role = 'referee' AND status = 'confirmed'",
-        (fixture_id,))
+        " AND assignment_role = 'referee' AND status = 'confirmed'", (fixture_id,))
     counts = _squad_counts(repo, int(division["season_id"]), team_ids)
     blockers, suspended_count = _hard_blockers(
         repo, fixture, division, playing_ids, team_ids, counts, referee)
     facts = _readiness_facts(repo, fixture, division, playing_ids,
                              team_ids, counts, referee, suspended_count)
     team_sheets = _sheet_rows(repo, fixture_id, playing_ids)
-    return {"fixture_id": fixture_id,
-            "scheduled_on": str(fixture["scheduled_on"]),
-            "ready": not blockers, "blockers": blockers,
-            "team_sheets": team_sheets,
+    return {"fixture_id": fixture_id, "scheduled_on": str(fixture["scheduled_on"]),
+            "ready": not blockers, "blockers": blockers, "team_sheets": team_sheets,
             "sheets_locked": sum(1 for row in team_sheets
                                  if row["sheet_status"] == "locked"),
             **_score_block(facts, fixture, readiness_on)}
@@ -201,21 +184,17 @@ def fixture_readiness(repo: Repository, fixture_id: int, *, as_of: str) -> dict[
 def confirm_fixture(repo: Repository, fixture_id: int, *, as_of: str, actor: str, at: str) -> Row:
     """Confirm only when readiness is clear; blockers refuse together."""
     fixture = repo.get("fixture", fixture_id)
-    require_status(fixture, ("scheduled",), "fixture_not_scheduled",
-                   "fixture")
+    require_status(fixture, ("scheduled",), "fixture_not_scheduled", "fixture")
     readiness = fixture_readiness(repo, fixture_id, as_of=as_of)
     blockers = readiness["blockers"]
     if isinstance(blockers, list) and blockers:
-        raise RefusalError("fixture_not_ready",
-            "; ".join(str(blocker) for blocker in blockers),
+        raise RefusalError("fixture_not_ready", "; ".join(str(blocker) for blocker in blockers),
         )
-    return repo.domain_transition("fixture", fixture_id, "confirmed", actor, at
-    )
+    return repo.domain_transition("fixture", fixture_id, "confirmed", actor, at)
 
 
 @atomic("report_incident")
-def report_incident(
-    repo: Repository, fixture_id: int | None = None, *, severity: str,
+def report_incident(repo: Repository, fixture_id: int | None = None, *, severity: str,
     description: str, reported_by: str, occurred_on: str, reported_at: str,
     actor: str, at: str, safeguarding: bool = False,
     match_stopped: bool = False, venue_id: int | None = None) -> dict[str, object]:
@@ -225,11 +204,9 @@ def report_incident(
     a fixture incident refuses, as does an occurrence after the report.
     """
     if not description.strip():
-        raise InputError("incident_description_required",
-                         "incident description must not be blank")
+        raise InputError("incident_description_required", "incident description must not be blank")
     if not reported_by.strip():
-        raise InputError("incident_reporter_required",
-                         "incident reported_by must not be blank")
+        raise InputError("incident_reporter_required", "incident reported_by must not be blank")
     occurred = parse_date(occurred_on, field="occurred_on")
     reported = parse_moment(reported_at, field="reported_at")
     if occurred > reported.date():
@@ -242,18 +219,15 @@ def report_incident(
         fixture_venue = fixture["venue_id"]
         if venue_id is not None and fixture_venue is not None \
                 and venue_id != int(fixture_venue):
-            raise RefusalError("incident_venue_mismatch",
-                               "incident venue is not the fixture venue")
+            raise RefusalError("incident_venue_mismatch", "incident venue is not the fixture venue")
         if venue_id is None and fixture_venue is not None:
             venue_id = int(fixture_venue)
     incident = repo.create("incident", {"fixture_id": fixture_id, "venue_id": venue_id,
         "occurred_on": occurred.isoformat(), "severity": severity,
-        "description": description.strip(),
-        "reported_by": reported_by.strip(),
+        "description": description.strip(), "reported_by": reported_by.strip(),
     }, actor=actor, at=at, status="reported")
     triage = follow_up.triage
     return {**incident, "effective_severity": triage.severity,
             "acknowledge_by": triage.acknowledge_by.isoformat(),
-            "resolve_by": triage.resolve_by.isoformat(),
-            "escalate_to": triage.escalate_to,
+            "resolve_by": triage.resolve_by.isoformat(), "escalate_to": triage.escalate_to,
             "follow_up_actions": list(follow_up.actions)}
