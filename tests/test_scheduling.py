@@ -61,8 +61,7 @@ def test_venue_and_team_overlap_conflicts(repo: Repository, setup4: dict) -> Non
     venue_and_conflicts = fixture_conflicts(repo, setup4, gamma, delta, kickoff_at="15:30")
     assert any("venue pitch 1" in conflict for conflict in venue_and_conflicts)
     # Same time, other pitch: clear.
-    assert fixture_conflicts(repo, setup4, gamma, delta, pitch=2,
-                             kickoff_at="15:30") == []
+    assert fixture_conflicts(repo, setup4, gamma, delta, pitch=2, kickoff_at="15:30") == []
     # Alpha again at an overlapping time on a free pitch: team clash.
     venue_and_conflicts = fixture_conflicts(
         repo, setup4, setup4["teams"][0], gamma, pitch=2, kickoff_at="16:00")
@@ -73,11 +72,9 @@ def test_rest_days_rule(repo: Repository, setup3: dict) -> None:
     make_fixture(repo, setup3)  # 2026-09-05, rest_days=2
     with refused("fixture_conflict", message="rest day"):
         make_fixture(repo, setup3, away_team_id=int(setup3["teams"][2]["id"]),
-            round_number=2, scheduled_on="2026-09-07",
-        )
+            round_number=2, scheduled_on="2026-09-07",)
     ok = make_fixture(repo, setup3, away_team_id=int(setup3["teams"][2]["id"]),
-        round_number=2, scheduled_on="2026-09-08",
-    )
+        round_number=2, scheduled_on="2026-09-08",)
     assert ok["scheduled_on"] == "2026-09-08"
 
 
@@ -85,8 +82,7 @@ def test_generate_round_robin_creates_calendar(repo: Repository, setup4: dict) -
     fixtures = round_robin(repo, setup4)
     assert len(fixtures) == 6
     assert {f["round_number"] for f in fixtures} == {1, 2, 3}
-    assert {f["scheduled_on"] for f in fixtures} == {
-        "2026-09-05", "2026-09-12", "2026-09-19",
+    assert {f["scheduled_on"] for f in fixtures} == {"2026-09-05", "2026-09-12", "2026-09-19",
     }
     assert {f["pitch"] for f in fixtures} == {1, 2}
 
@@ -98,8 +94,7 @@ def test_generate_round_robin_rolls_back_on_conflict(repo: Repository, setup4: d
     make_fixture(repo, other, venue_id=int(setup4["venue"]["id"]))
     with refused("fixture_conflict"):
         round_robin(repo, setup4)
-    remaining = repo.list_rows(
-        "fixture", filters={"division_id": int(setup4["division"]["id"])}
+    remaining = repo.list_rows("fixture", filters={"division_id": int(setup4["division"]["id"])}
     )
     assert remaining == []
 
@@ -108,8 +103,7 @@ def test_postpone_and_reschedule(repo: Repository, setup: dict, fixture: dict) -
     postponed = postpone_fixture(repo, fixture, "waterlogged pitch")
     assert postponed["status"] == "postponed"
     assert postponed["originally_on"] == "2026-09-05"
-    moved = reschedule_fixture(repo, fixture, scheduled_on="2026-09-19",
-                               kickoff_at="17:30")
+    moved = reschedule_fixture(repo, fixture, scheduled_on="2026-09-19", kickoff_at="17:30")
     assert moved["status"] == "scheduled"
     assert moved["scheduled_on"] == "2026-09-19"
     assert moved["kickoff_at"] == "17:30"
@@ -124,8 +118,7 @@ def test_cancel_fixture_requires_reason_and_state(repo: Repository, setup: dict,
 
 
 def test_self_play_and_cross_division_conflicts(repo: Repository, setup: dict, alpha: dict) -> None:
-    self_play_conflicts = fixture_conflicts(repo, setup, alpha, alpha,
-                                            venue_id=None)
+    self_play_conflicts = fixture_conflicts(repo, setup, alpha, alpha, venue_id=None)
     assert "a team cannot play itself" in self_play_conflicts
 
 
@@ -145,8 +138,7 @@ def test_generate_double_round_robin(repo: Repository, setup4: dict) -> None:
 def test_reschedule_into_conflict_refused(repo: Repository, setup: dict) -> None:
     first = make_fixture(repo, setup)
     second = make_fixture(repo, setup, round_number=2, scheduled_on="2026-09-12",
-        home_team_id=int(setup["teams"][1]["id"]), away_team_id=int(setup["teams"][0]["id"]),
-    )
+        home_team_id=int(setup["teams"][1]["id"]), away_team_id=int(setup["teams"][0]["id"]),)
     postpone_fixture(repo, second, "cup tie")
     with refused("fixture_conflict"):
         reschedule_fixture(repo, second, scheduled_on="2026-09-05")
@@ -157,8 +149,7 @@ def test_reschedule_into_conflict_refused(repo: Repository, setup: dict) -> None
 def test_venue_blackout_and_opening_window_block_fixture(
         repo: Repository, setup: dict, alpha: dict, beta: dict) -> None:
     venue_blackout_ids = setup_ids(setup)
-    booking = request_booking(
-        repo, setup, booked_on="2026-09-12", starts_at="14:00",
+    booking = request_booking(repo, setup, booked_on="2026-09-12", starts_at="14:00",
         ends_at="18:00", purpose="school fair")
     confirm_booking(repo, booking)
     venue_blackout_conflicts = fixture_conflicts(
@@ -167,14 +158,12 @@ def test_venue_blackout_and_opening_window_block_fixture(
     repo.update("venue", venue_blackout_ids["venue"], {"opens_at": "16:00", "closes_at": "16:30"},
                 actor=ACTOR, at=AT)
     early = fixture_conflicts(repo, setup, alpha, beta, pitch=2, scheduled_on="2026-09-19")
-    assert early == ["kickoff before venue opens 16:00",
-                     "window ends after venue closes 16:30"]
+    assert early == ["kickoff before venue opens 16:00", "window ends after venue closes 16:30"]
 
 
 def test_double_header_and_rest_hours_gate(repo: Repository, setup: dict, fixture: dict) -> None:
     alpha_id, beta_id = team_ids(setup)
-    same_day = fixture_conflicts(repo, setup, beta_id, alpha_id, pitch=2,
-                                 kickoff_at="20:00")
+    same_day = fixture_conflicts(repo, setup, beta_id, alpha_id, pitch=2, kickoff_at="20:00")
     assert any("double_header" in conflict for conflict in same_day)
     allowed = fixture_conflicts(repo, setup, beta_id, alpha_id, pitch=2,
                                 kickoff_at="20:00", allow_double_header=True)
@@ -225,18 +214,15 @@ def test_reschedule_plan_and_official_recheck(repo: Repository, setup4: dict) ->
     assert plan["affected"]
     # Moving onto the official's other fixture that day refuses.
     assign_official(repo, fixtures[2], official)
-    clash = reschedule_plan(
-        repo, fixtures[0], scheduled_on=str(fixtures[2]["scheduled_on"]),
+    clash = reschedule_plan(repo, fixtures[0], scheduled_on=str(fixtures[2]["scheduled_on"]),
         kickoff_at=str(fixtures[2]["kickoff_at"]), pitch=2)
     assert clash["feasible"] is False
     assert any("already covers fixture" in blocker
                for blocker in clash["blockers"])
     with refused("fixture_conflict", message="already covers fixture"):
-        reschedule_fixture(
-            repo, fixtures[0],
+        reschedule_fixture(repo, fixtures[0],
             scheduled_on=str(fixtures[2]["scheduled_on"]),
-            kickoff_at=str(fixtures[2]["kickoff_at"]), pitch=2,
-            allow_double_header=True)
+            kickoff_at=str(fixtures[2]["kickoff_at"]), pitch=2, allow_double_header=True)
 
 
 def test_calendar_plan_flags_blacked_out_rows(repo: Repository, setup4: dict) -> None:
@@ -304,12 +290,10 @@ def test_fixture_conflicts_factory_defaults_mirror_make_fixture(
     by_id = fixture_conflicts(repo, setup, int(alpha["id"]), int(beta["id"]))
     assert by_id == clashes
     # A week later on the same pitch the proposal is clear again.
-    assert fixture_conflicts(repo, setup, alpha, beta,
-                             scheduled_on="2026-09-12") == []
+    assert fixture_conflicts(repo, setup, alpha, beta, scheduled_on="2026-09-12") == []
 
 
-def test_round_robin_refuses_unknown_division_atomically(
-        repo: Repository, setup4: dict) -> None:
+def test_round_robin_refuses_unknown_division_atomically(repo: Repository, setup4: dict) -> None:
     from seasonline.domain_calendar import generate_round_robin
     from tests.factories import ACTOR, AT, refused
 
@@ -320,6 +304,5 @@ def test_round_robin_refuses_unknown_division_atomically(
     assert repo.count("fixture") == before_fixtures
     with refused("round_gap", InputError):
         generate_round_robin(repo, division_id=int(setup4["division"]["id"]),
-            first_round_on="2026-09-05", kickoff_at="15:00",
-            actor=ACTOR, at=AT, round_gap_days=0)
+            first_round_on="2026-09-05", kickoff_at="15:00", actor=ACTOR, at=AT, round_gap_days=0)
     assert repo.count("fixture") == before_fixtures

@@ -10,14 +10,11 @@ ENDS = date(2027, 5, 29)
 
 
 def test_rollover_plan_exact_dispositions() -> None:
-    plan = rollover_plan([
-        RolloverCount("venue", 4), RolloverCount("team", 12),
+    plan = rollover_plan([RolloverCount("venue", 4), RolloverCount("team", 12),
         RolloverCount("fixture", 132, 0), RolloverCount("result", 132),
-        RolloverCount("registration", 300, 300),
-    ], as_of=date(2027, 6, 1), season_ends_on=ENDS)
+        RolloverCount("registration", 300, 300),], as_of=date(2027, 6, 1), season_ends_on=ENDS)
     assert plan.plan_ready is True
-    assert (plan.plan_carry_rows, plan.plan_reset_rows,
-            plan.plan_archive_rows) == (4, 312, 264)
+    assert (plan.plan_carry_rows, plan.plan_reset_rows, plan.plan_archive_rows) == (4, 312, 264)
     by_entity = {line.line_entity: line for line in plan.plan_lines}
     assert by_entity["venue"].line_disposition == "carry"
     assert by_entity["team"].line_disposition == "reset"
@@ -25,36 +22,29 @@ def test_rollover_plan_exact_dispositions() -> None:
 
 
 def test_rollover_blockers_accumulate() -> None:
-    blocked_plan = rollover_plan([
-        RolloverCount("discipline-case", 9, 2),
-        RolloverCount("invoice", 40, 3),
-        RolloverCount("fixture", 132, 1),
+    blocked_plan = rollover_plan([RolloverCount("discipline-case", 9, 2),
+        RolloverCount("invoice", 40, 3), RolloverCount("fixture", 132, 1),
     ], as_of=date(2027, 5, 1), season_ends_on=ENDS)
     assert blocked_plan.plan_ready is False
-    assert blocked_plan.plan_blockers == (
-        "season_not_ended:2027-05-29", "open_discipline_cases:2",
+    assert blocked_plan.plan_blockers == ("season_not_ended:2027-05-29", "open_discipline_cases:2",
         "unsettled_invoices:3", "unplayed_fixtures:1")
 
 
 def test_rollover_refusals() -> None:
-    rollover_cases = [
-        ("rollover_counts_empty", lambda: rollover_plan(
+    rollover_cases = [("rollover_counts_empty", lambda: rollover_plan(
             [], as_of=ENDS, season_ends_on=ENDS)),
         ("rollover_entity_unknown", lambda: rollover_plan(
             [RolloverCount("mascot", 1)], as_of=ENDS, season_ends_on=ENDS)),
         ("rollover_counts", lambda: rollover_plan(
-            [RolloverCount("team", 2, 3)], as_of=ENDS, season_ends_on=ENDS)),
-    ]
+            [RolloverCount("team", 2, 3)], as_of=ENDS, season_ends_on=ENDS)),]
     assert_refusals(tuple(rollover_cases), InputError)
 
 
 def test_archive_completeness_exact_gaps() -> None:
     from seasonline.season_rollover import archive_completeness
 
-    audit = archive_completeness(
-        [RolloverCount("fixture", 132), RolloverCount("result", 132),
-         RolloverCount("award", 5)],
-        [RolloverCount("fixture", 132), RolloverCount("result", 130),
+    audit = archive_completeness([RolloverCount("fixture", 132), RolloverCount("result", 132),
+         RolloverCount("award", 5)], [RolloverCount("fixture", 132), RolloverCount("result", 130),
          RolloverCount("incident", 2)])
     assert audit.audit_complete is False
     assert audit.audit_problem_entities == ("award", "incident", "result")
@@ -63,8 +53,7 @@ def test_archive_completeness_exact_gaps() -> None:
     assert by_entity["result"].audit_missing == 2
     assert by_entity["incident"].audit_extra == 2
     assert by_entity["fixture"].audit_status == "complete"
-    exact = archive_completeness([RolloverCount("team", 4)],
-                                 [RolloverCount("team", 4)])
+    exact = archive_completeness([RolloverCount("team", 4)], [RolloverCount("team", 4)])
     assert exact.audit_complete is True
     assert exact.audit_completeness_bp == 10000
 
@@ -72,11 +61,9 @@ def test_archive_completeness_exact_gaps() -> None:
 def test_next_season_seeding_exact_movements() -> None:
     from seasonline.season_rollover import FinalTableLine, next_season_seeding
 
-    finals = [FinalTableLine(f"T{tier}-{pos}", f"Div{tier}", tier, pos,
-                             50 - pos)
+    finals = [FinalTableLine(f"T{tier}-{pos}", f"Div{tier}", tier, pos, 50 - pos)
               for tier in (1, 2) for pos in range(1, 7)]
-    seeds = next_season_seeding(finals, promotion_places=2,
-                                relegation_places=2, tier_count=2)
+    seeds = next_season_seeding(finals, promotion_places=2, relegation_places=2, tier_count=2)
     by_team = {line.seed_team: line for line in seeds}
     assert by_team["T2-1"].seed_movement == "promoted"
     assert by_team["T2-1"].seed_to_tier == 1
@@ -87,11 +74,9 @@ def test_next_season_seeding_exact_movements() -> None:
     tier_one = [line for line in seeds if line.seed_to_tier == 1]
     assert [line.seed_number for line in tier_one] == [1, 2, 3, 4, 5, 6]
     assert tier_one[0].seed_team == "T1-1"
-    seeding_cases = [
-        ("seeding_finals_empty", lambda: next_season_seeding([])),
+    seeding_cases = [("seeding_finals_empty", lambda: next_season_seeding([])),
         ("seeding_positions_gap", lambda: next_season_seeding(
-            [FinalTableLine("A", "D1", 1, 2, 10)])),
-    ]
+            [FinalTableLine("A", "D1", 1, 2, 10)])),]
     assert_refusals(tuple(seeding_cases), InputError)
 
 
@@ -130,8 +115,7 @@ def test_archive_audit_complete_and_tampered(repo, setup, tmp_path) -> None:
     assert audit["expected_rows"] == audit["archived_rows"] > 0
     bundle = json.loads(archive.read_text(encoding="utf-8"))
     bundle["tables"]["team"].pop()
-    bundle["tables"]["league"].append(dict(bundle["tables"]["league"][0],
-                                           id=9999))
+    bundle["tables"]["league"].append(dict(bundle["tables"]["league"][0], id=9999))
     archive.write_text(json.dumps(bundle), encoding="utf-8")
     tampered = season_archive_audit(repo, season_id, archive)
     assert tampered["complete"] is False
@@ -153,8 +137,7 @@ def test_archive_audit_cli_exit_codes(repo, setup, tmp_path, capsys) -> None:
     # CLI needs a file database; the in-memory repo cannot be reopened,
     # so judge the missing-bundle refusal through the demo database.
     assert cli_run(str(tmp_path / "none.db"), "season", "archive-audit",
-                   "--season-id", "1", "--path", str(archive),
-                   role="supervisor") == 1
+                   "--season-id", "1", "--path", str(archive), role="supervisor") == 1
     capsys.readouterr()
 
 
@@ -176,8 +159,7 @@ def test_handover_readiness_composes_legs(repo, setup, tmp_path) -> None:
                for blocker in early["blockers"])
     archive = tmp_path / "season.json"
     season_bundle.write_season_bundle(repo, season_id, archive, exported_at=AT)
-    ready = season_handover_readiness(
-        repo, season_id, as_of="2027-06-01", path=str(archive))
+    ready = season_handover_readiness(repo, season_id, as_of="2027-06-01", path=str(archive))
     assert ready["ready"] is True
     assert ready["blockers"] == []
     assert ready["archive_complete"] is True
@@ -198,17 +180,14 @@ def test_archive_compare_names_closer(repo, setup, tmp_path) -> None:
     bundle = json.loads(left.read_text(encoding="utf-8"))
     bundle["tables"]["team"].pop()
     right.write_text(json.dumps(bundle), encoding="utf-8")
-    board = season_archive_compare(repo, season_id, left=str(left),
-                                   right=str(right))
+    board = season_archive_compare(repo, season_id, left=str(left), right=str(right))
     assert board["closer"] == "left"
     assert board["left_complete"] is True
     assert board["right_complete"] is False
     assert board["completeness_delta_basis_points"] < 0
-    assert board["entity_deltas"] == [
-        {"entity": "team", "expected": 2, "left": 2, "right": 1,
+    assert board["entity_deltas"] == [{"entity": "team", "expected": 2, "left": 2, "right": 1,
          "delta": -1}]
-    same = season_archive_compare(repo, season_id, left=str(left),
-                                  right=str(left))
+    same = season_archive_compare(repo, season_id, left=str(left), right=str(left))
     assert same["closer"] == "identical"
     assert same["entity_deltas"] == []
 
@@ -222,8 +201,7 @@ def test_archive_audit_scope_mismatch_fails_complete(repo, setup, tmp_path) -> N
 
     scope_season = int(setup["season"]["id"])
     scope_archive = tmp_path / "scope.json"
-    season_bundle.write_season_bundle(repo, scope_season, scope_archive,
-                                      exported_at=AT)
+    season_bundle.write_season_bundle(repo, scope_season, scope_archive, exported_at=AT)
     scope_bundle = json.loads(scope_archive.read_text(encoding="utf-8"))
     scope_bundle["scope"]["season_id"] = scope_season + 41
     scope_archive.write_text(json.dumps(scope_bundle), encoding="utf-8")
@@ -247,8 +225,7 @@ def test_archive_compare_tied_when_gaps_differ(repo, setup, tmp_path) -> None:
 
     tied_season = int(setup["season"]["id"])
     tied_source = tmp_path / "tied-source.json"
-    season_bundle.write_season_bundle(repo, tied_season, tied_source,
-                                      exported_at=AT)
+    season_bundle.write_season_bundle(repo, tied_season, tied_source, exported_at=AT)
     tied_bundle = json.loads(tied_source.read_text(encoding="utf-8"))
     team_gap = json.loads(json.dumps(tied_bundle))
     team_gap["tables"]["team"].pop()
@@ -258,8 +235,7 @@ def test_archive_compare_tied_when_gaps_differ(repo, setup, tmp_path) -> None:
     division_gap["tables"]["division"].pop()
     division_gap_path = tmp_path / "division-gap.json"
     division_gap_path.write_text(json.dumps(division_gap), encoding="utf-8")
-    tied_board = season_archive_compare(
-        repo, tied_season, left=str(team_gap_path),
+    tied_board = season_archive_compare(repo, tied_season, left=str(team_gap_path),
         right=str(division_gap_path))
     assert tied_board["closer"] == "tied"
     assert tied_board["completeness_delta_basis_points"] == 0
@@ -287,15 +263,11 @@ def test_handover_tampered_archive_blocks_ready(repo, setup, tmp_path) -> None:
     record_result(repo, handover_fixture, 3, 1)
     handover_season = int(setup["season"]["id"])
     handover_archive = tmp_path / "handover.json"
-    season_bundle.write_season_bundle(repo, handover_season,
-                                      handover_archive, exported_at=AT)
-    handover_bundle = json.loads(
-        handover_archive.read_text(encoding="utf-8"))
+    season_bundle.write_season_bundle(repo, handover_season, handover_archive, exported_at=AT)
+    handover_bundle = json.loads(handover_archive.read_text(encoding="utf-8"))
     handover_bundle["tables"]["fixture"].pop()
-    handover_archive.write_text(json.dumps(handover_bundle),
-                                encoding="utf-8")
-    blocked_handover = season_handover_readiness(
-        repo, handover_season, as_of="2027-06-01",
+    handover_archive.write_text(json.dumps(handover_bundle), encoding="utf-8")
+    blocked_handover = season_handover_readiness(repo, handover_season, as_of="2027-06-01",
         path=str(handover_archive))
     assert blocked_handover["ready"] is False
     assert blocked_handover["rollover_ready"] is True
@@ -304,8 +276,7 @@ def test_handover_tampered_archive_blocks_ready(repo, setup, tmp_path) -> None:
     assert blocked_handover["blockers"] == ["archive_incomplete:fixture"]
     assert blocked_handover["seeds"] == 2
     assert blocked_handover["archive_completeness_basis_points"] < 10000
-    unjudged_handover = season_handover_readiness(
-        repo, handover_season, as_of="2027-06-01")
+    unjudged_handover = season_handover_readiness(repo, handover_season, as_of="2027-06-01")
     assert unjudged_handover["archive_judged"] is False
     assert unjudged_handover["archive_complete"] is None
     assert unjudged_handover["archive_completeness_basis_points"] is None

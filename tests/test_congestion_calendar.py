@@ -13,19 +13,14 @@ from tests.factories import refused
 
 
 def _slot(team: int, competition: str, on: date) -> CupFixtureSlot:
-    return CupFixtureSlot(slot_team_id=team, slot_competition=competition,
-                          slot_on=on)
+    return CupFixtureSlot(slot_team_id=team, slot_competition=competition, slot_on=on)
 
 
 # 2026-09-07 is a Monday; the week runs to Sunday 2026-09-13.
-SLOTS = (
-    _slot(1, "Premier", date(2026, 9, 7)), _slot(1, "Cup", date(2026, 9, 9)),
-    _slot(1, "Premier", date(2026, 9, 12)),
-    _slot(1, "Playoffs", date(2026, 9, 13)),
-    _slot(1, "Premier", date(2026, 9, 19)),
-    _slot(2, "Premier", date(2026, 9, 8)),
-    _slot(2, "Championship", date(2026, 9, 10)),
-)
+SLOTS = (_slot(1, "Premier", date(2026, 9, 7)), _slot(1, "Cup", date(2026, 9, 9)),
+    _slot(1, "Premier", date(2026, 9, 12)), _slot(1, "Playoffs", date(2026, 9, 13)),
+    _slot(1, "Premier", date(2026, 9, 19)), _slot(2, "Premier", date(2026, 9, 8)),
+    _slot(2, "Championship", date(2026, 9, 10)),)
 
 
 def test_weekly_board_buckets_kinds_and_verdicts() -> None:
@@ -33,8 +28,7 @@ def test_weekly_board_buckets_kinds_and_verdicts() -> None:
     assert [(row.load_team_id, row.load_week_start.isoformat(),
              row.load_league, row.load_cup, row.load_playoff,
              row.load_total, row.load_verdict) for row in board] == [
-        (1, "2026-09-07", 2, 1, 1, 4, "overloaded"),
-        (2, "2026-09-07", 2, 0, 0, 2, "busy"),
+        (1, "2026-09-07", 2, 1, 1, 4, "overloaded"), (2, "2026-09-07", 2, 0, 0, 2, "busy"),
         (1, "2026-09-14", 1, 0, 0, 1, "clear")]
     assert board[0].load_competitions == ("Cup", "Playoffs", "Premier")
     assert board[1].load_competitions == ("Championship", "Premier")
@@ -43,12 +37,10 @@ def test_weekly_board_buckets_kinds_and_verdicts() -> None:
 def test_weekly_board_at_cap_and_custom_names() -> None:
     board = weekly_load_board(SLOTS, max_per_week=4)
     assert board[0].load_verdict == "at_cap"
-    renamed = weekly_load_board(
-        (_slot(3, "League Cup", date(2026, 9, 7)),
+    renamed = weekly_load_board((_slot(3, "League Cup", date(2026, 9, 7)),
          _slot(3, "Finals", date(2026, 9, 8))),
         cup_competition="League Cup", playoff_competition="Finals")
-    assert (renamed[0].load_cup, renamed[0].load_playoff,
-            renamed[0].load_league) == (1, 1, 0)
+    assert (renamed[0].load_cup, renamed[0].load_playoff, renamed[0].load_league) == (1, 1, 0)
 
 
 def test_weekly_summaries_roll_up_per_club() -> None:
@@ -56,10 +48,8 @@ def test_weekly_summaries_roll_up_per_club() -> None:
     assert [(row.weekly_team_id, row.weekly_weeks, row.weekly_league,
              row.weekly_cup, row.weekly_playoff,
              row.weekly_busiest_week.isoformat(), row.weekly_busiest_total,
-             row.weekly_overloaded_weeks,
-             row.weekly_multi_competition_weeks, row.weekly_verdict)
-            for row in summaries] == [
-        (1, 2, 3, 1, 1, "2026-09-07", 4, 1, 1, "overloaded"),
+             row.weekly_overloaded_weeks, row.weekly_multi_competition_weeks, row.weekly_verdict)
+            for row in summaries] == [(1, 2, 3, 1, 1, "2026-09-07", 4, 1, 1, "overloaded"),
         (2, 1, 2, 0, 0, "2026-09-07", 2, 0, 1, "clear")]
     stretched = weekly_load_summaries(SLOTS, max_per_week=4)
     assert stretched[0].weekly_verdict == "stretched"
@@ -94,11 +84,9 @@ def test_congestion_risk_scores_breaches_and_overload() -> None:
     assert [(row.risk_team_id, row.risk_score, row.risk_rest_breaches,
              row.risk_cross_breaches, row.risk_overloaded_weeks,
              row.risk_busiest_total, row.risk_worst_shortfall_days,
-             row.risk_verdict) for row in lines] == [
-        (1, 12, 2, 2, 1, 4, 2, "postpone"),
+             row.risk_verdict) for row in lines] == [(1, 12, 2, 2, 1, 4, 2, "postpone"),
         (2, 4, 1, 1, 0, 2, 1, "watch")]
-    calm = congestion_risk_lines(
-        (_slot(4, "Premier", date(2026, 9, 7)),
+    calm = congestion_risk_lines((_slot(4, "Premier", date(2026, 9, 7)),
          _slot(4, "Premier", date(2026, 9, 14))))
     assert (calm[0].risk_score, calm[0].risk_verdict) == (0, "clear")
     with refused("cup_rest_minimum", InputError):
@@ -108,22 +96,16 @@ def test_congestion_risk_scores_breaches_and_overload() -> None:
 def test_congestion_streaks_exact() -> None:
     from seasonline.congestion_calendar import congestion_streak_lines
 
-    slots = (
-        _slot(1, "Premier", date(2026, 9, 7)),
-        _slot(1, "Cup", date(2026, 9, 9)),
-        _slot(1, "Premier", date(2026, 9, 14)),
-        _slot(1, "Cup", date(2026, 9, 16)),
-        _slot(1, "Premier", date(2026, 9, 21)),
-        _slot(1, "Playoffs", date(2026, 9, 23)),
-        _slot(1, "Premier", date(2026, 10, 5)),
-        _slot(2, "Premier", date(2026, 9, 7)),
-    )
+    slots = (_slot(1, "Premier", date(2026, 9, 7)),
+        _slot(1, "Cup", date(2026, 9, 9)), _slot(1, "Premier", date(2026, 9, 14)),
+        _slot(1, "Cup", date(2026, 9, 16)), _slot(1, "Premier", date(2026, 9, 21)),
+        _slot(1, "Playoffs", date(2026, 9, 23)), _slot(1, "Premier", date(2026, 10, 5)),
+        _slot(2, "Premier", date(2026, 9, 7)),)
     lines = congestion_streak_lines(slots)
     assert [(row.streak_team_id, row.streak_longest_loaded_weeks,
              row.streak_starts_on.isoformat() if row.streak_starts_on else None,
              row.streak_loaded_weeks, row.streak_verdict)
-            for row in lines] == [
-        (1, 3, "2026-09-07", 3, "sustained"),
+            for row in lines] == [(1, 3, "2026-09-07", 3, "sustained"),
         (2, 0, None, 0, "clear")]
     watched = congestion_streak_lines(slots, streak_limit=4)
     assert watched[0].streak_verdict == "clear"  # 3 < limit, not watch=2
@@ -141,15 +123,13 @@ def test_competition_mix_and_rest_gaps_exact() -> None:
     assert [(row.mix_team_id, row.mix_total, row.mix_league_basis_points,
              row.mix_cup_basis_points, row.mix_playoff_basis_points,
              row.mix_competitions, row.mix_verdict) for row in mix] == [
-        (1, 5, 6_000, 2_000, 2_000, 3, "cup_heavy"),
-        (2, 2, 10_000, 0, 0, 2, "league_only")]
+        (1, 5, 6_000, 2_000, 2_000, 3, "cup_heavy"), (2, 2, 10_000, 0, 0, 2, "league_only")]
     gaps = rest_gap_lines(SLOTS)
     # Club 1 gaps: 2, 3, 1, 6 (mean 3.0 days = 4285bp of a week).
     assert [(row.gap_team_id, row.gap_fixtures, row.gap_same_day,
              row.gap_one_day, row.gap_two_days, row.gap_three_plus,
              row.gap_mean_basis_points, row.gap_verdict)
-            for row in gaps] == [
-        (1, 5, 0, 1, 1, 2, 4_285, "tight"),
+            for row in gaps] == [(1, 5, 0, 1, 1, 2, 4_285, "tight"),
         (2, 2, 0, 0, 1, 0, 2_857, "tight")]
     single = rest_gap_lines((_slot(9, "Premier", date(2026, 9, 7)),))
     assert single[0].gap_verdict == "single"
@@ -169,8 +149,7 @@ def test_congestion_summary_exact() -> None:
             summary.summary_cross_breaches, summary.summary_overloaded_weeks,
             summary.summary_worst_club_id, summary.summary_worst_score,
             summary.summary_verdict) == (
-        2, 7, ("Championship", "Cup", "Playoffs", "Premier"), 1, 1, 3, 3, 1,
-        1, 12, "congested")
+        2, 7, ("Championship", "Cup", "Playoffs", "Premier"), 1, 1, 3, 3, 1, 1, 12, "congested")
     calm = congestion_summary((_slot(1, "Premier", date(2026, 9, 7)),
                                _slot(1, "Premier", date(2026, 9, 14))))
     assert (calm.summary_verdict, calm.summary_worst_score) == ("clear", 0)
