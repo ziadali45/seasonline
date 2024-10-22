@@ -15,58 +15,46 @@ WINDOW = {"starts_on": "2026-09-01", "ends_on": "2026-11-29"}  # 90 days
 
 def test_recognition_exact_legs() -> None:
     # 45 of 90 days elapsed: half the 900_00 package recognised.
-    row = sponsor_recognition(90_000, 45_000, 45_000,
-                              as_of="2026-10-15", **WINDOW)
+    row = sponsor_recognition(90_000, 45_000, 45_000, as_of="2026-10-15", **WINDOW)
     assert (row.recognition_recognised_cents,
             row.recognition_deferred_cents, row.recognition_elapsed_days,
             row.recognition_total_days, row.recognition_invoiced_gap_cents,
             row.recognition_paid_gap_cents, row.recognition_verdict) == (
         45_000, 45_000, 45, 90, 0, 0, "on_track")
     before = sponsor_recognition(90_000, 0, 0, as_of="2026-08-01", **WINDOW)
-    assert (before.recognition_elapsed_days,
-            before.recognition_recognised_cents) == (0, 0)
-    after = sponsor_recognition(90_000, 90_000, 90_000,
-                                as_of="2027-01-01", **WINDOW)
-    assert (after.recognition_elapsed_days,
-            after.recognition_recognised_cents,
+    assert (before.recognition_elapsed_days, before.recognition_recognised_cents) == (0, 0)
+    after = sponsor_recognition(90_000, 90_000, 90_000, as_of="2027-01-01", **WINDOW)
+    assert (after.recognition_elapsed_days, after.recognition_recognised_cents,
             after.recognition_deferred_cents) == (90, 90_000, 0)
 
 
 def test_recognition_verdicts() -> None:
-    assert sponsor_recognition(90_000, 95_000, 95_000,
-                               as_of="2026-10-15", **WINDOW
+    assert sponsor_recognition(90_000, 95_000, 95_000, as_of="2026-10-15", **WINDOW
                                ).recognition_verdict == "over_invoiced"
-    assert sponsor_recognition(90_000, 60_000, 60_000,
-                               as_of="2026-10-15", **WINDOW
+    assert sponsor_recognition(90_000, 60_000, 60_000, as_of="2026-10-15", **WINDOW
                                ).recognition_verdict == "billing_ahead"
-    assert sponsor_recognition(90_000, 30_000, 30_000,
-                               as_of="2026-10-15", **WINDOW
+    assert sponsor_recognition(90_000, 30_000, 30_000, as_of="2026-10-15", **WINDOW
                                ).recognition_verdict == "billing_behind"
-    assert sponsor_recognition(90_000, 45_000, 10_000,
-                               as_of="2026-10-15", **WINDOW
+    assert sponsor_recognition(90_000, 45_000, 10_000, as_of="2026-10-15", **WINDOW
                                ).recognition_verdict == "cash_behind"
 
 
 def test_ageing_by_fee_type_exact() -> None:
-    balances = (
-        OpenBalance("sponsor", date(2026, 12, 1), 10_000),
+    balances = (OpenBalance("sponsor", date(2026, 12, 1), 10_000),
         OpenBalance("sponsor", date(2026, 9, 15), 20_000),
         OpenBalance("team_fee", date(2026, 10, 20), 5_000),
-        OpenBalance("team_fee", date(2026, 11, 20), 15_000),
-    )
+        OpenBalance("team_fee", date(2026, 11, 20), 15_000),)
     lines = arrears_ageing_by_fee_type(balances, as_of="2026-11-14")
     assert [(row.ageing_fee_type, row.ageing_invoices,
              row.ageing_current_cents, row.ageing_1_30_cents,
              row.ageing_31_60_cents, row.ageing_61_90_cents,
              row.ageing_over_90_cents, row.ageing_total_cents,
              row.ageing_overdue_basis_points, row.ageing_verdict)
-            for row in lines] == [
-        ("sponsor", 2, 10_000, 0, 20_000, 0, 0, 30_000, 6_666, "watch"),
+            for row in lines] == [("sponsor", 2, 10_000, 0, 20_000, 0, 0, 30_000, 6_666, "watch"),
         ("team_fee", 2, 15_000, 5_000, 0, 0, 0, 20_000, 2_500, "clear")]
     critical = arrears_ageing_by_fee_type(
         (OpenBalance("fine", date(2026, 7, 1), 700),), as_of="2026-11-14")
-    assert (critical[0].ageing_over_90_cents,
-            critical[0].ageing_verdict) == (700, "critical")
+    assert (critical[0].ageing_over_90_cents, critical[0].ageing_verdict) == (700, "critical")
 
 
 def test_recognition_and_ageing_refusals() -> None:
@@ -80,8 +68,7 @@ def test_recognition_and_ageing_refusals() -> None:
     with refused("ageing_balances_empty", InputError):
         arrears_ageing_by_fee_type((), as_of="2026-11-14")
     with refused("ageing_fee_type_blank", InputError):
-        arrears_ageing_by_fee_type(
-            (OpenBalance(" ", date(2026, 11, 1), 100),), as_of="2026-11-14")
+        arrears_ageing_by_fee_type((OpenBalance(" ", date(2026, 11, 1), 100),), as_of="2026-11-14")
     with refused("ageing_balance_nonpositive", InputError):
         arrears_ageing_by_fee_type(
             (OpenBalance("fine", date(2026, 11, 1), 0),), as_of="2026-11-14")
@@ -95,20 +82,15 @@ def test_reconciliation_exceptions_exact() -> None:
         ("Beta", 90_000, 45_000, 50_000, "2026-09-01", "2026-11-29"),
         ("Gamma", 90_000, 45_000, 0, "2026-09-01", "2026-11-29"),
         ("Delta", 0, 5_000, 5_000, "", ""),
-        ("Epsilon", 90_000, 45_000, 45_000, "2026-09-01", "2026-11-29"),
-    ), as_of="2026-10-15")
+        ("Epsilon", 90_000, 45_000, 45_000, "2026-09-01", "2026-11-29"),), as_of="2026-10-15")
     assert [(row.exception_sponsor, row.exception_kind,
-             row.exception_amount_cents) for row in lines] == [
-        ("Acme", "over_invoiced", 5_000),
-        ("Beta", "overpaid", 5_000),
-        ("Gamma", "recognised_unpaid", 45_000),
+             row.exception_amount_cents) for row in lines] == [("Acme", "over_invoiced", 5_000),
+        ("Beta", "overpaid", 5_000), ("Gamma", "recognised_unpaid", 45_000),
         ("Delta", "no_package_billing", 5_000)]
     expired = reconciliation_exceptions((
-        ("Zeta", 90_000, 45_000, 45_000, "2026-09-01", "2026-11-29"),),
-        as_of="2026-12-15")
+        ("Zeta", 90_000, 45_000, 45_000, "2026-09-01", "2026-11-29"),), as_of="2026-12-15")
     assert [(row.exception_kind, row.exception_amount_cents)
-            for row in expired] == [
-        ("uninvoiced_expired", 45_000), ("recognised_unpaid", 45_000)]
+            for row in expired] == [("uninvoiced_expired", 45_000), ("recognised_unpaid", 45_000)]
     with refused("exceptions_sponsors_empty", InputError):
         from seasonline.sponsor_recognition import reconciliation_exceptions
         reconciliation_exceptions((), as_of="2026-10-15")
@@ -132,20 +114,16 @@ def test_recognition_exceptions_ageing_boards(repo, setup) -> None:
     assert isinstance(repo, Repository)
     sponsor = repo.create("sponsor", {
         "name": "Acme", "package_name": "official", "amount_cents": 90_000,
-        "starts_on": "2026-09-01", "ends_on": "2026-11-29"},
-        actor=ACTOR, at=AT, status="active")
+        "starts_on": "2026-09-01", "ends_on": "2026-11-29"}, actor=ACTOR, at=AT, status="active")
     repo.create("sponsor", {"name": "Undated", "amount_cents": 10_000},
                 actor=ACTOR, at=AT, status="active")
     invoice = create_invoice(repo, setup, description="Acme instalment",
-                             sponsor_id=int(sponsor["id"]),
-                             due_on="2026-09-15")
-    add_invoice_line(repo, invoice, description="Rights", quantity=1,
-                     unit_cents=45_000)
+                             sponsor_id=int(sponsor["id"]), due_on="2026-09-15")
+    add_invoice_line(repo, invoice, description="Rights", quantity=1, unit_cents=45_000)
     issue_invoice(repo, invoice, as_of="2026-09-01")
     board = sponsor_recognition_board(repo, as_of="2026-10-15")
     assert board["unrecognised"] == ["Undated"]
-    assert (board["recognised_cents"], board["deferred_cents"]) == (
-        45_000, 45_000)
+    assert (board["recognised_cents"], board["deferred_cents"]) == (45_000, 45_000)
     assert board["sponsors"][0]["verdict"] == "cash_behind"
     schedule = board["sponsors"][0]["schedule"]
     assert [(row["month_start"], row["recognised_cents"],
@@ -154,11 +132,9 @@ def test_recognition_exceptions_ageing_boards(repo, setup) -> None:
         ("2026-11-01", 29_000, 90_000)]
     exceptions = sponsor_exceptions_board(repo, as_of="2026-10-15")
     assert [(row["sponsor"], row["kind"], row["amount_cents"])
-            for row in exceptions["exceptions"]] == [
-        ("Acme", "recognised_unpaid", 45_000)]
+            for row in exceptions["exceptions"]] == [("Acme", "recognised_unpaid", 45_000)]
     assert [(row["kind"], row["share_basis_points"])
-            for row in exceptions["kinds"]] == [
-        ("recognised_unpaid", 10_000)]
+            for row in exceptions["kinds"]] == [("recognised_unpaid", 10_000)]
     ageing = fees_ageing_by_type(repo, as_of="2026-11-14")
     assert ageing["concentration"]["worst_fee_type"] == "sponsor"
     assert ageing["concentration"]["verdict"] == "concentrated"
@@ -178,12 +154,10 @@ def test_recognition_schedule_exact_months() -> None:
     assert [(row.month_start.isoformat(), row.month_days_covered,
              row.month_recognised_cents, row.month_cumulative_cents,
              row.month_cumulative_basis_points) for row in lines] == [
-        ("2026-09-01", 30, 30_000, 30_000, 3_333),
-        ("2026-10-01", 31, 31_000, 61_000, 6_777),
+        ("2026-09-01", 30, 30_000, 30_000, 3_333), ("2026-10-01", 31, 31_000, 61_000, 6_777),
         ("2026-11-01", 29, 29_000, 90_000, 10_000)]
     # Odd cents: floors per month, last month takes the remainder.
-    odd = recognition_schedule(100_001, starts_on="2026-09-15",
-                               ends_on="2026-11-14")
+    odd = recognition_schedule(100_001, starts_on="2026-09-15", ends_on="2026-11-14")
     assert sum(row.month_recognised_cents for row in odd) == 100_001
     assert [row.month_days_covered for row in odd] == [16, 31, 14]
     assert deferred_at_month_end(90_000, as_of="2026-08-15", **WINDOW) == 90_000
@@ -192,40 +166,33 @@ def test_recognition_schedule_exact_months() -> None:
     with refused("schedule_package", InputError):
         recognition_schedule(0, **WINDOW)
     with refused("schedule_window", InputError):
-        recognition_schedule(90_000, starts_on="2026-11-29",
-                             ends_on="2026-09-01")
+        recognition_schedule(90_000, starts_on="2026-11-29", ends_on="2026-09-01")
 
 
 def test_recognition_schedule_year_boundary_and_single_day() -> None:
     from seasonline.sponsor_recognition import recognition_schedule
 
-    crossing = recognition_schedule(62_000, starts_on="2026-12-15",
-                                    ends_on="2027-01-15")
+    crossing = recognition_schedule(62_000, starts_on="2026-12-15", ends_on="2027-01-15")
     assert [(row.month_start.isoformat(), row.month_days_covered,
              row.month_recognised_cents) for row in crossing] == [
         ("2026-12-01", 17, 32_937), ("2027-01-01", 15, 29_063)]
-    single = recognition_schedule(5_000, starts_on="2026-09-10",
-                                  ends_on="2026-09-10")
+    single = recognition_schedule(5_000, starts_on="2026-09-10", ends_on="2026-09-10")
     assert [(row.month_days_covered, row.month_recognised_cents,
-             row.month_cumulative_basis_points) for row in single] == [
-        (1, 5_000, 10_000)]
-    leap = recognition_schedule(29_000, starts_on="2028-02-01",
-                                ends_on="2028-02-29")
+             row.month_cumulative_basis_points) for row in single] == [(1, 5_000, 10_000)]
+    leap = recognition_schedule(29_000, starts_on="2028-02-01", ends_on="2028-02-29")
     assert [(row.month_days_covered, row.month_recognised_cents)
             for row in leap] == [(29, 29_000)]
 
 
 def test_ageing_bucket_boundaries_exact() -> None:
-    balances = tuple(
-        OpenBalance("team_fee", date(2026, 11, 14)
+    balances = tuple(OpenBalance("team_fee", date(2026, 11, 14)
                     - timedelta(days=overdue), 100 * (index + 1))
         for index, overdue in enumerate((0, 1, 30, 31, 60, 61, 90, 91)))
     line = arrears_ageing_by_fee_type(balances, as_of="2026-11-14")[0]
     assert (line.ageing_current_cents, line.ageing_1_30_cents,
             line.ageing_31_60_cents, line.ageing_61_90_cents,
             line.ageing_over_90_cents, line.ageing_total_cents,
-            line.ageing_verdict) == (100, 500, 900, 1_300, 800, 3_600,
-                                     "critical")
+            line.ageing_verdict) == (100, 500, 900, 1_300, 800, 3_600, "critical")
 
 
 def test_exception_kinds_and_ageing_concentration() -> None:
@@ -238,26 +205,19 @@ def test_exception_kinds_and_ageing_concentration() -> None:
     exceptions = reconciliation_exceptions((
         ("Acme", 90_000, 95_000, 95_000, "2026-09-01", "2026-11-29"),
         ("Beta", 90_000, 45_000, 50_000, "2026-09-01", "2026-11-29"),
-        ("Gamma", 90_000, 45_000, 0, "2026-09-01", "2026-11-29"),
-    ), as_of="2026-10-15")
+        ("Gamma", 90_000, 45_000, 0, "2026-09-01", "2026-11-29"),), as_of="2026-10-15")
     kinds = exception_kind_lines(exceptions)
     assert [(row.kind_name, row.kind_count, row.kind_amount_cents,
              row.kind_share_basis_points, row.kind_sponsors)
-            for row in kinds] == [
-        ("recognised_unpaid", 1, 45_000, 8_181, ("Gamma",)),
-        ("over_invoiced", 1, 5_000, 909, ("Acme",)),
-        ("overpaid", 1, 5_000, 909, ("Beta",))]
-    ageing = arrears_ageing_by_fee_type((
-        OpenBalance("sponsor", date(2026, 9, 15), 30_000),
-        OpenBalance("team_fee", date(2026, 12, 1), 10_000),
-    ), as_of="2026-11-14")
+            for row in kinds] == [("recognised_unpaid", 1, 45_000, 8_181, ("Gamma",)),
+        ("over_invoiced", 1, 5_000, 909, ("Acme",)), ("overpaid", 1, 5_000, 909, ("Beta",))]
+    ageing = arrears_ageing_by_fee_type((OpenBalance("sponsor", date(2026, 9, 15), 30_000),
+        OpenBalance("team_fee", date(2026, 12, 1), 10_000),), as_of="2026-11-14")
     concentration = ageing_concentration(ageing)
-    assert (concentration.concentration_fee_types,
-            concentration.concentration_total_cents,
+    assert (concentration.concentration_fee_types, concentration.concentration_total_cents,
             concentration.concentration_worst_fee_type,
             concentration.concentration_worst_basis_points,
-            concentration.concentration_overdue_cents,
-            concentration.concentration_verdict) == (
+            concentration.concentration_overdue_cents, concentration.concentration_verdict) == (
         2, 40_000, "sponsor", 7_500, 30_000, "concentrated")
     with refused("exception_kinds_empty", InputError):
         exception_kind_lines(())

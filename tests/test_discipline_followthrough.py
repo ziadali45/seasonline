@@ -9,16 +9,12 @@ from seasonline.discipline_followthrough import (
 from seasonline.errors import InputError
 from tests.factories import assert_refusals
 
-FIXTURES = (
-    ServingFixture(1, 10, "2026-09-05", "played"),
-    ServingFixture(2, 10, "2026-09-12", "played"),
-    ServingFixture(3, 20, "2026-09-19", "played"),
+FIXTURES = (ServingFixture(1, 10, "2026-09-05", "played"),
+    ServingFixture(2, 10, "2026-09-12", "played"), ServingFixture(3, 20, "2026-09-19", "played"),
     ServingFixture(4, 10, "2026-09-26", "postponed"),
-    ServingFixture(5, 10, "2026-10-03", "forfeited"),
-    ServingFixture(6, 10, "2026-10-10", "played"),
+    ServingFixture(5, 10, "2026-10-03", "forfeited"), ServingFixture(6, 10, "2026-10-10", "played"),
     ServingFixture(7, 10, "2026-10-17", "scheduled"),
-    ServingFixture(8, 20, "2026-10-24", "confirmed"),
-)
+    ServingFixture(8, 20, "2026-10-24", "confirmed"),)
 
 
 def test_scoped_ledger_counts_only_case_division() -> None:
@@ -57,8 +53,7 @@ def test_serving_ledger_input_refusals() -> None:
             matches_banned=0, starts_on="2026-09-01", scope_division_id=None,
             fixtures=(), as_of="2026-10-01")), ("serving_as_of", lambda: assess_serving_ledger(
             matches_banned=1, starts_on="2026-09-10", scope_division_id=None,
-            fixtures=(), as_of="2026-09-01")),
-        ("date_format", lambda: assess_serving_ledger(
+            fixtures=(), as_of="2026-09-01")), ("date_format", lambda: assess_serving_ledger(
             matches_banned=1, starts_on="01/09/2026", scope_division_id=None,
             fixtures=(), as_of="2026-10-01")),], InputError)
     empty_ledger = assess_serving_ledger(
@@ -71,16 +66,14 @@ def test_serving_ledger_input_refusals() -> None:
 
 def test_serving_ledger_counts_reconcile_property() -> None:
     rng = random.Random(20260912)
-    statuses = ("played", "forfeited", "scheduled", "confirmed",
-                "postponed", "cancelled")
+    statuses = ("played", "forfeited", "scheduled", "confirmed", "postponed", "cancelled")
     for _trial in range(250):
         banned = rng.randint(1, 6)
         scope = rng.choice((None, 10, 20))
         rows = tuple(ServingFixture(index + 1, rng.choice((10, 20)),
             f"2026-{rng.randint(9, 12):02d}-{rng.randint(1, 28):02d}",
             rng.choice(statuses)) for index in range(rng.randint(0, 14)))
-        property_ledger = assess_serving_ledger(
-            matches_banned=banned, starts_on="2026-09-15",
+        property_ledger = assess_serving_ledger(matches_banned=banned, starts_on="2026-09-15",
             scope_division_id=scope, fixtures=rows, as_of="2026-11-15")
         counted_entries = [entry for entry in property_ledger.entries if entry.counted]
         assert property_ledger.served == len(counted_entries)
@@ -98,8 +91,7 @@ def test_serving_ledger_counts_reconcile_property() -> None:
 def _played_alpha_fixture(repo, setup, scheduled_on, round_number):
     from tests.factories import make_fixture, record_result
 
-    played = make_fixture(repo, setup, scheduled_on=scheduled_on,
-                          round_number=round_number)
+    played = make_fixture(repo, setup, scheduled_on=scheduled_on, round_number=round_number)
     record_result(repo, played, 2, 1, recorded_on=scheduled_on)
     return played
 
@@ -112,16 +104,14 @@ def test_suspension_serving_domain_ledger(repo, setup) -> None:
         make_suspension,
     )
 
-    banned_player = make_registered_player(
-        repo, "Banned Player", setup["teams"][0])
+    banned_player = make_registered_player(repo, "Banned Player", setup["teams"][0])
     make_registered_player(repo, "Alpha Mate", setup["teams"][0])
     make_registered_player(repo, "Beta One", setup["teams"][1])
     make_registered_player(repo, "Beta Two", setup["teams"][1])
     suspension = make_suspension(repo, banned_player, matches_banned=2)
     _played_alpha_fixture(repo, setup, "2026-09-05", 1)
     _played_alpha_fixture(repo, setup, "2026-09-12", 2)
-    upcoming = make_fixture(repo, setup, scheduled_on="2026-09-19",
-                            round_number=3)
+    upcoming = make_fixture(repo, setup, scheduled_on="2026-09-19", round_number=3)
     domain_serving = suspension_serving(repo, int(suspension["id"]), as_of="2026-09-15")
     assert (domain_serving["served"], domain_serving["remaining"]) == (2, 0)
     assert domain_serving["completed_on"] == "2026-09-12"
@@ -152,10 +142,8 @@ def test_suspension_serving_through_cli(repo, setup, db_path, capsys) -> None:
     assert "not_found" in missing_err
 
 
-APPEAL_CASE = {
-    "fee_cents": 1001, "matches_banned": 5, "matches_served": 2,
-    "fine_cents": 10001, "points_deducted": 3,
-}
+APPEAL_CASE = {"fee_cents": 1001, "matches_banned": 5, "matches_served": 2,
+    "fine_cents": 10001, "points_deducted": 3,}
 
 
 def test_appeal_effects_by_outcome() -> None:
@@ -170,8 +158,7 @@ def test_appeal_effects_by_outcome() -> None:
     partial_effects = assess_appeal_effects(outcome="partially_upheld", **APPEAL_CASE)
     assert (partial_effects.refund_cents, partial_effects.retained_cents) == (500, 501)
     assert partial_effects.remaining_after == 1
-    assert (partial_effects.fine_payable_cents, partial_effects.fine_waived_cents) == (
-        5000, 5001)
+    assert (partial_effects.fine_payable_cents, partial_effects.fine_waived_cents) == (5000, 5001)
     assert partial_effects.points_after == 1
     assert partial_effects.sanction_lifted is False
     dismissed_effects = assess_appeal_effects(outcome="dismissed", **APPEAL_CASE)
@@ -183,12 +170,10 @@ def test_appeal_effects_by_outcome() -> None:
 def test_appeal_withdrawal_refund_depends_on_hearing() -> None:
     from seasonline.discipline_followthrough import assess_appeal_effects
 
-    before_hearing = assess_appeal_effects(
-        outcome="withdrawn_before_hearing", **APPEAL_CASE)
+    before_hearing = assess_appeal_effects(outcome="withdrawn_before_hearing", **APPEAL_CASE)
     assert before_hearing.refund_cents == 750
     assert before_hearing.remaining_after == 3
-    after_hearing = assess_appeal_effects(
-        outcome="withdrawn_after_hearing", **APPEAL_CASE)
+    after_hearing = assess_appeal_effects(outcome="withdrawn_after_hearing", **APPEAL_CASE)
     assert after_hearing.refund_cents == 250
     assert after_hearing.fine_payable_cents == 10001
 
@@ -200,8 +185,7 @@ def test_appeal_effects_over_served_and_refusals() -> None:
         **APPEAL_CASE, "outcome": "partially_upheld", "matches_served": 9})
     assert (over_served.remaining_before, over_served.remaining_after) == (0, 0)
     assert_refusals([("unknown_appeal_outcome", lambda: assess_appeal_effects(
-            outcome="ignored", **APPEAL_CASE)),
-        ("appeal_fine_cents", lambda: assess_appeal_effects(
+            outcome="ignored", **APPEAL_CASE)), ("appeal_fine_cents", lambda: assess_appeal_effects(
             outcome="upheld", **{**APPEAL_CASE, "fine_cents": -1})),
         ("appeal_matches_served", lambda: assess_appeal_effects(
             outcome="upheld", **{**APPEAL_CASE, "matches_served": -1})),], InputError)
@@ -223,8 +207,7 @@ def test_appeal_effects_never_worsen_sanction_property() -> None:
         for outcome in APPEAL_OUTCOMES:
             outcome_effects = assess_appeal_effects(
                 outcome=outcome, fee_cents=fee, matches_banned=banned,
-                matches_served=served, fine_cents=fine,
-                points_deducted=points)
+                matches_served=served, fine_cents=fine, points_deducted=points)
             assert outcome_effects.refund_cents + outcome_effects.retained_cents == fee
             assert 0 <= outcome_effects.remaining_after <= outcome_effects.remaining_before
             assert outcome_effects.fine_payable_cents + outcome_effects.fine_waived_cents == fine
@@ -241,11 +224,9 @@ def _appealed_case(repo, setup, *, fee_cents=2000):
     )
 
     appellant = make_registered_player(repo, "Appellant", setup["teams"][0])
-    case = make_case(repo, appellant, setup["teams"][0],
-                     offence="violent-conduct")
+    case = make_case(repo, appellant, setup["teams"][0], offence="violent-conduct")
     charge_case(repo, case)
-    decide_case(repo, case, matches_banned=4, fine_cents=8000,
-                points_deducted=2)
+    decide_case(repo, case, matches_banned=4, fine_cents=8000, points_deducted=2)
     appeal = lodge_appeal(repo, case, lodged_on="2026-09-12",
                           grounds="mistaken identity", fee_cents=fee_cents)
     return case, appeal
@@ -255,11 +236,9 @@ def test_appeal_effects_view_prices_each_outcome(repo, setup) -> None:
     from seasonline.discipline_followthrough import appeal_effects
 
     _case, priced_appeal = _appealed_case(repo, setup)
-    priced_partial = appeal_effects(repo, int(priced_appeal["id"]),
-                             outcome="partially_upheld")
+    priced_partial = appeal_effects(repo, int(priced_appeal["id"]), outcome="partially_upheld")
     assert (priced_partial["refund_cents"], priced_partial["remaining_after"]) == (1000, 2)
-    assert (priced_partial["fine_payable_cents"], priced_partial["points_after"]) == (
-        4000, 1)
+    assert (priced_partial["fine_payable_cents"], priced_partial["points_after"]) == (4000, 1)
     priced_upheld = appeal_effects(repo, int(priced_appeal["id"]), outcome="upheld")
     assert (priced_upheld["refund_cents"], priced_upheld["remaining_after"]) == (2000, 0)
     assert repo.get("appeal", int(priced_appeal["id"]))["status"] == "lodged"
@@ -290,8 +269,7 @@ def test_withdraw_appeal_after_hearing_through_cli(repo, setup, db_path, capsys)
     repo.update("appeal", int(appeal["id"]), {"hearing_on": "2026-09-20"}, actor=ACTOR, at=AT)
     repo.domain_transition("appeal", int(appeal["id"]), "hearing", ACTOR, AT)
     withdraw_args = ("appeal", "withdraw", "--appeal-id", str(appeal["id"]),
-                     "--withdrawn-on", "2026-09-21",
-                     "--reason", "panel persuaded us")
+                     "--withdrawn-on", "2026-09-21", "--reason", "panel persuaded us")
     withdraw_operator_err = cli_fails(capsys, str(db_path), 1, *withdraw_args, role="operator")
     assert "role_forbidden" in withdraw_operator_err
     cli_withdrawal = cli_json(capsys, str(db_path), *withdraw_args)
