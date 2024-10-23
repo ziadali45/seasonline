@@ -223,3 +223,35 @@ def test_exception_kinds_and_ageing_concentration() -> None:
         exception_kind_lines(())
     with refused("concentration_lines_empty", InputError):
         ageing_concentration(())
+
+
+def test_ageing_by_party_exact() -> None:
+    from seasonline.sponsor_recognition import (
+        PartyBalance,
+        arrears_ageing_by_party,
+    )
+
+    lines = arrears_ageing_by_party((
+        PartyBalance("Acme", "sponsor", date(2026, 8, 1), 40_000),
+        PartyBalance("Acme", "sponsor", date(2026, 12, 1), 10_000),
+        PartyBalance("Alpha", "team_fee", date(2026, 11, 1), 5_000),
+        PartyBalance("Beta", "team_fee", date(2026, 12, 15), 7_500),
+    ), as_of="2026-11-14")
+    assert [(row.partyageing_name, row.partyageing_invoices,
+             row.partyageing_fee_types, row.partyageing_current_cents,
+             row.partyageing_overdue_cents, row.partyageing_oldest_days,
+             row.partyageing_total_cents, row.partyageing_verdict)
+            for row in lines] == [
+        ("Acme", 2, ("sponsor",), 10_000, 40_000, 105, 50_000, "critical"),
+        ("Alpha", 1, ("team_fee",), 0, 5_000, 13, 5_000, "watch"),
+        ("Beta", 1, ("team_fee",), 7_500, 0, 0, 7_500, "clear")]
+    with refused("party_balances_empty", InputError):
+        arrears_ageing_by_party((), as_of="2026-11-14")
+    with refused("party_balance_blank", InputError):
+        arrears_ageing_by_party(
+            (PartyBalance(" ", "sponsor", date(2026, 11, 1), 100),),
+            as_of="2026-11-14")
+    with refused("party_balance_nonpositive", InputError):
+        arrears_ageing_by_party(
+            (PartyBalance("Acme", "sponsor", date(2026, 11, 1), 0),),
+            as_of="2026-11-14")
