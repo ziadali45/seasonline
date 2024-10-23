@@ -369,3 +369,81 @@ def ageing_concentration(lines: Sequence[AgeingLine]) -> AgeingConcentration:
         concentration_worst_basis_points=concentration_share, concentration_overdue_cents=sum(
             row.ageing_total_cents - row.ageing_current_cents
             for row in lines), concentration_verdict=concentration_verdict)
+
+
+class PartyBalance(NamedTuple):
+    """One open balance naming the billed party and fee type."""
+
+    party_name: str
+    party_fee_type: str
+    party_due_on: date
+    party_cents: int
+
+
+class PartyAgeingLine(NamedTuple):
+    """Arrears ageing for one billed party across fee types."""
+
+    partyageing_name: str
+    partyageing_invoices: int
+    partyageing_fee_types: tuple[str, ...]
+    partyageing_current_cents: int
+    partyageing_overdue_cents: int
+    partyageing_oldest_days: int
+    partyageing_total_cents: int
+    partyageing_verdict: str
+
+
+def arrears_ageing_by_party(balances: Sequence[PartyBalance], *,
+                            as_of: str) -> tuple[PartyAgeingLine, ...]:
+    """Age open balances per billed party, worst first.
+
+    The fee-type lines say what kind of money is late; the party
+    lines say who to chase.  Oldest days is the maximum whole
+    days past due (zero when nothing is overdue).  The verdict
+    is ``critical`` past ninety days, ``watch`` when any balance
+    is overdue, and ``clear`` otherwise.  Rows sort worst
+    verdict, then largest overdue, then party name.
+    """
+    _recognition_bad(not balances, "party_balances_empty",
+                     "at least one party balance is required")
+    _recognition_bad(any(not balance.party_name.strip()
+                         or not balance.party_fee_type.strip()
+                         for balance in balances),
+                     "party_balance_blank",
+                     "party and fee type must be named")
+    _recognition_bad(any(balance.party_cents <= 0 for balance in balances),
+                     "party_balance_nonpositive",
+                     "party balance must be positive cents")
+    partyageing_day = parse_date(as_of, field="as_of")
+    partyageing_lines: list[PartyAgeingLine] = []
+    for partyageing_name in sorted({balance.party_name
+                                    for balance in balances}):
+        partyageing_mine = [balance for balance in balances
+                            if balance.party_name == partyageing_name]
+        partyageing_overdue = [
+            balance for balance in partyageing_mine
+            if balance.party_due_on < partyageing_day]
+        partyageing_oldest = max(
+            ((partyageing_day - balance.party_due_on).days
+             for balance in partyageing_overdue), default=0)
+        partyageing_verdict = (
+            "critical" if partyageing_oldest > 90
+            else "watch" if partyageing_overdue else "clear")
+        partyageing_lines.append(PartyAgeingLine(
+            partyageing_name=partyageing_name,
+            partyageing_invoices=len(partyageing_mine),
+            partyageing_fee_types=tuple(sorted(
+                {balance.party_fee_type for balance in partyageing_mine})),
+            partyageing_current_cents=sum(
+                balance.party_cents for balance in partyageing_mine
+                if balance.party_due_on >= partyageing_day),
+            partyageing_overdue_cents=sum(
+                balance.party_cents for balance in partyageing_overdue),
+            partyageing_oldest_days=partyageing_oldest,
+            partyageing_total_cents=sum(
+                balance.party_cents for balance in partyageing_mine),
+            partyageing_verdict=partyageing_verdict))
+    partyageing_rank = {"critical": 0, "watch": 1, "clear": 2}
+    return tuple(sorted(partyageing_lines, key=lambda row: (
+        partyageing_rank[row.partyageing_verdict],
+        -row.partyageing_overdue_cents, row.partyageing_name)))
