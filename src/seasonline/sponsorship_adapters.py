@@ -217,11 +217,15 @@ def fees_ageing_by_type(repo: Repository, *, as_of: str) -> dict[str, object]:
     """
     from seasonline.sponsor_recognition import (
         OpenBalance,
+        PartyBalance,
         arrears_ageing_by_fee_type,
+        arrears_ageing_by_party,
     )
 
     ageing_day = parse_date(as_of, field="as_of").isoformat()
-    ageing_rows = repo.store.query("SELECT i.due_on, i.balance_cents,"
+    ageing_rows = repo.store.query(
+        "SELECT i.due_on, i.balance_cents,"
+        " COALESCE(sp.name, t.name, p.full_name, 'Unassigned') AS party,"
         " CASE WHEN i.sponsor_id IS NOT NULL THEN 'sponsor'"
         " WHEN fs.applies_to IS NOT NULL THEN fs.applies_to || '_fee'"
         " WHEN i.team_id IS NOT NULL THEN 'team_fee'"
@@ -229,6 +233,9 @@ def fees_ageing_by_type(repo: Repository, *, as_of: str) -> dict[str, object]:
         " ELSE 'other' END AS fee_type"
         " FROM invoices i"
         " LEFT JOIN fee_schedules fs ON fs.id = i.fee_schedule_id"
+        " LEFT JOIN sponsors sp ON sp.id = i.sponsor_id"
+        " LEFT JOIN teams t ON t.id = i.team_id"
+        " LEFT JOIN players p ON p.id = i.player_id"
         " WHERE i.status IN ('issued', 'part-paid', 'overdue')"
         " AND i.balance_cents > 0 ORDER BY i.due_on, i.id", ())
     if not ageing_rows:
@@ -248,4 +255,21 @@ def fees_ageing_by_type(repo: Repository, *, as_of: str) -> dict[str, object]:
                            "total_cents": row.ageing_total_cents, "overdue_basis_points":
                                row.ageing_overdue_basis_points, "verdict": row.ageing_verdict}
                           for row in ageing_lines],
-            "concentration": _concentration_row(ageing_lines)}
+            "concentration": _concentration_row(ageing_lines),
+            "parties": [{"party": row.partyageing_name,
+                         "invoices": row.partyageing_invoices,
+                         "fee_types": list(row.partyageing_fee_types),
+                         "current_cents": row.partyageing_current_cents,
+                         "overdue_cents": row.partyageing_overdue_cents,
+                         "oldest_days": row.partyageing_oldest_days,
+                         "total_cents": row.partyageing_total_cents,
+                         "verdict": row.partyageing_verdict}
+                        for row in arrears_ageing_by_party(
+                            [PartyBalance(
+                                party_name=str(row["party"]),
+                                party_fee_type=str(row["fee_type"]),
+                                party_due_on=parse_date(
+                                    str(row["due_on"]), field="due_on"),
+                                party_cents=int(row["balance_cents"]))
+                             for row in ageing_rows],
+                            as_of=ageing_day)]}

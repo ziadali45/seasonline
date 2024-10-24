@@ -138,6 +138,9 @@ def test_recognition_exceptions_ageing_boards(repo, setup) -> None:
     ageing = fees_ageing_by_type(repo, as_of="2026-11-14")
     assert ageing["concentration"]["worst_fee_type"] == "sponsor"
     assert ageing["concentration"]["verdict"] == "concentrated"
+    assert [(row["party"], row["overdue_cents"], row["oldest_days"],
+             row["verdict"]) for row in ageing["parties"]] == [
+        ("Acme", 45_000, 60, "watch")]
     assert ageing["total_cents"] == 45_000
     assert [(row["fee_type"], row["days_31_60_cents"], row["verdict"])
             for row in ageing["fee_types"]] == [("sponsor", 45_000, "watch")]
