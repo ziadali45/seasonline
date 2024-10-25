@@ -81,3 +81,17 @@ def test_duty_week_lines_exact() -> None:
     assert overloaded[0].dutyweek_verdict == "overloaded"
     with refused("duty_week_cap", InputError):
         duty_week_lines(DUTIES, max_per_week=15)
+
+
+def test_duty_summary_exact() -> None:
+    from seasonline.officials_double import duty_summary
+
+    summary = duty_summary(DUTIES)
+    assert (summary.dutysummary_officials, summary.dutysummary_duties,
+            summary.dutysummary_competitions, summary.dutysummary_overloaded,
+            summary.dutysummary_stretched, summary.dutysummary_same_day,
+            summary.dutysummary_cross_days,
+            summary.dutysummary_rest_breaches,
+            summary.dutysummary_worst_official_id,
+            summary.dutysummary_verdict) == (
+        3, 7, ("Cup", "Premier"), 1, 1, 1, 1, 2, 1, "overloaded")

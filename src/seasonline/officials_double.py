@@ -154,3 +154,61 @@ def duty_week_lines(duties: Sequence[DutySlot], *,
             dutyweek_verdict=dutyweek_verdict))
     return tuple(sorted(dutyweek_lines, key=lambda row: (
         row.dutyweek_week_start, -row.dutyweek_duties, row.dutyweek_official_id)))
+
+
+class DutySummary(NamedTuple):
+    """Season-level official duty across competitions."""
+
+    dutysummary_officials: int
+    dutysummary_duties: int
+    dutysummary_competitions: tuple[str, ...]
+    dutysummary_overloaded: int
+    dutysummary_stretched: int
+    dutysummary_same_day: int
+    dutysummary_cross_days: int
+    dutysummary_rest_breaches: int
+    dutysummary_worst_official_id: int
+    dutysummary_verdict: str
+
+
+def duty_summary(duties: Sequence[DutySlot], *, min_rest_days: int = 1,
+                 max_per_week: int = 3) -> DutySummary:
+    """One-line official-duty verdict over the combined calendar.
+
+    The verdict is ``overloaded`` when any official is, ``stretched``
+    when any official is stretched or any cross-competition day
+    occurs, and ``clear`` otherwise.  The worst official is the
+    first double-duty line, whose sort already ranks verdict,
+    duties and id, so the summary names the same official the
+    board puts first.
+    """
+    dutysummary_lines = double_duty_lines(
+        duties, min_rest_days=min_rest_days, max_per_week=max_per_week)
+    dutysummary_overloaded = sum(
+        1 for row in dutysummary_lines
+        if row.double_verdict == "overloaded")
+    dutysummary_stretched = sum(
+        1 for row in dutysummary_lines
+        if row.double_verdict == "stretched")
+    dutysummary_cross = sum(row.double_cross_competition_days
+                            for row in dutysummary_lines)
+    dutysummary_verdict = (
+        "overloaded" if dutysummary_overloaded
+        else "stretched" if dutysummary_stretched or dutysummary_cross
+        else "clear")
+    return DutySummary(
+        dutysummary_officials=len(dutysummary_lines),
+        dutysummary_duties=sum(row.double_duties
+                               for row in dutysummary_lines),
+        dutysummary_competitions=tuple(sorted(
+            {competition for row in dutysummary_lines
+             for competition in row.double_competitions})),
+        dutysummary_overloaded=dutysummary_overloaded,
+        dutysummary_stretched=dutysummary_stretched,
+        dutysummary_same_day=sum(row.double_same_day
+                                 for row in dutysummary_lines),
+        dutysummary_cross_days=dutysummary_cross,
+        dutysummary_rest_breaches=sum(row.double_rest_breaches
+                                      for row in dutysummary_lines),
+        dutysummary_worst_official_id=dutysummary_lines[0].double_official_id,
+        dutysummary_verdict=dutysummary_verdict)

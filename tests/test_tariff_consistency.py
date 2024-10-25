@@ -171,3 +171,20 @@ def test_division_appeal_lines_exact() -> None:
         ("Premier", 2, 0, 1, 1, 0, 0, 0, "aligned")]
     with refused("tariff_deviations_empty", InputError):
         division_appeal_lines(())
+
+
+def test_tariff_summary_exact() -> None:
+    from seasonline.tariff_consistency import tariff_summary
+
+    summary = tariff_summary(CASES)
+    assert (summary.tariffsummary_cases, summary.tariffsummary_offences,
+            summary.tariffsummary_divisions,
+            summary.tariffsummary_inconsistent_offences,
+            summary.tariffsummary_harsh_divisions,
+            summary.tariffsummary_lenient_divisions,
+            summary.tariffsummary_worst_offence,
+            summary.tariffsummary_worst_spread_basis_points,
+            summary.tariffsummary_verdict) == (
+        5, 3, 2, 1, 1, 0, "violent_conduct", 10_000, "inconsistent")
+    aligned = tariff_summary((_case(1, "dissent", "Premier", 2_500, ban=1),))
+    assert aligned.tariffsummary_verdict == "consistent"

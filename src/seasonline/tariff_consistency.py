@@ -356,3 +356,63 @@ def division_appeal_lines(deviations: Sequence[AppealDeviation]) -> tuple[Divisi
     return tuple(sorted(appealdivision_lines, key=lambda row: (
         appealdivision_rank[row.appealdivision_verdict],
         -row.appealdivision_appeals, row.appealdivision_name)))
+
+
+class TariffSummary(NamedTuple):
+    """Season-level tariff consistency across divisions."""
+
+    tariffsummary_cases: int
+    tariffsummary_offences: int
+    tariffsummary_divisions: int
+    tariffsummary_inconsistent_offences: int
+    tariffsummary_harsh_divisions: int
+    tariffsummary_lenient_divisions: int
+    tariffsummary_worst_offence: str
+    tariffsummary_worst_spread_basis_points: int
+    tariffsummary_verdict: str
+
+
+def tariff_summary(cases: Sequence[DecidedSanction], *,
+                   spread_tolerance_bp: int = 2500) -> TariffSummary:
+    """One-line tariff verdict composing offence and division lines.
+
+    The verdict is ``inconsistent`` when any offence spreads
+    beyond tolerance or bans differ, ``skewed`` when no offence
+    is inconsistent but a division sanctions harshly or
+    leniently against tariff, and ``consistent`` otherwise.
+    The worst offence is the largest fine spread, ties to the
+    alphabetically first offence.
+    """
+    tariffsummary_offences = offence_consistency_lines(
+        cases, spread_tolerance_bp=spread_tolerance_bp)
+    tariffsummary_divisions = division_tariff_lines(cases)
+    tariffsummary_worst = max(
+        tariffsummary_offences,
+        key=lambda row: (row.consistency_fine_spread_basis_points,
+                         tuple(-ord(char)
+                               for char in row.consistency_offence)))
+    tariffsummary_inconsistent = sum(
+        1 for row in tariffsummary_offences
+        if row.consistency_verdict == "inconsistent")
+    tariffsummary_harsh = sum(
+        1 for row in tariffsummary_divisions
+        if row.division_verdict == "harsh")
+    tariffsummary_lenient = sum(
+        1 for row in tariffsummary_divisions
+        if row.division_verdict == "lenient")
+    tariffsummary_verdict = (
+        "inconsistent" if tariffsummary_inconsistent
+        else "skewed" if tariffsummary_harsh or tariffsummary_lenient
+        else "consistent")
+    return TariffSummary(
+        tariffsummary_cases=sum(row.consistency_cases
+                                for row in tariffsummary_offences),
+        tariffsummary_offences=len(tariffsummary_offences),
+        tariffsummary_divisions=len(tariffsummary_divisions),
+        tariffsummary_inconsistent_offences=tariffsummary_inconsistent,
+        tariffsummary_harsh_divisions=tariffsummary_harsh,
+        tariffsummary_lenient_divisions=tariffsummary_lenient,
+        tariffsummary_worst_offence=tariffsummary_worst.consistency_offence,
+        tariffsummary_worst_spread_basis_points=(
+            tariffsummary_worst.consistency_fine_spread_basis_points),
+        tariffsummary_verdict=tariffsummary_verdict)
