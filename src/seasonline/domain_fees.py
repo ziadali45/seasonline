@@ -32,16 +32,13 @@ def refresh_invoice(repo: Repository, invoice_id: int, *, at: str) -> Row:
         "   WHERE invoice_id = ? AND status = 'active') AS paid,"
         " (SELECT COALESCE(SUM(applied_cents),0) FROM credit_notes"
         "   WHERE invoice_id = ? AND status = 'applied') AS credited",
-        (invoice_id, invoice_id, invoice_id),
-    ) or {}
+        (invoice_id, invoice_id, invoice_id),) or {}
     total = int(invoice_totals.get("total") or 0)
     paid = int(invoice_totals.get("paid") or 0)
     credited = int(invoice_totals.get("credited") or 0)
     balance = total - paid - credited
-    repo.set_derived("invoice", invoice_id,
-        {"total_cents": total, "paid_cents": paid,
-         "credited_cents": credited, "balance_cents": balance},
-        at=at,
+    repo.set_derived("invoice", invoice_id, {"total_cents": total, "paid_cents": paid,
+         "credited_cents": credited, "balance_cents": balance}, at=at,
     )
     return repo.get("invoice", invoice_id)
 
@@ -67,23 +64,18 @@ def refresh_sponsor_invoiced(repo: Repository, sponsor_id: int, *, at: str) -> N
     including written-off, because the sponsor was billed.  This is
     the one definition reconciliation recomputes against.
     """
-    invoiced_total = repo.store.scalar_int(
-        "SELECT COALESCE(SUM(total_cents), 0) FROM invoices"
-        " WHERE sponsor_id = ? AND status NOT IN ('draft', 'void')",
-        (sponsor_id,))
-    repo.set_derived("sponsor", sponsor_id,
-                     {"invoiced_cents": invoiced_total}, at=at)
+    invoiced_total = repo.store.scalar_int("SELECT COALESCE(SUM(total_cents), 0) FROM invoices"
+        " WHERE sponsor_id = ? AND status NOT IN ('draft', 'void')", (sponsor_id,))
+    repo.set_derived("sponsor", sponsor_id, {"invoiced_cents": invoiced_total}, at=at)
 
 
-def create_invoice(
-    repo: Repository, *, season_id: int, issued_on: str, description: str,
+def create_invoice(repo: Repository, *, season_id: int, issued_on: str, description: str,
     actor: str, at: str, team_id: int | None = None, player_id: int | None = None,
     sponsor_id: int | None = None, due_on: str | None = None,
     fee_schedule_id: int | None = None,) -> Row:
     issued = parse_date(issued_on, field="issued_on")
     if team_id is None and player_id is None and sponsor_id is None:
-        raise InputError("invoice_party",
-                         "an invoice needs a team, a player or a sponsor")
+        raise InputError("invoice_party", "an invoice needs a team, a player or a sponsor")
     due = due_on
     if due is None:
         days = 30
@@ -96,28 +88,21 @@ def create_invoice(
         raise InputError("invoice_due", "due date is before the issue date")
     return repo.create("invoice",
         {"season_id": season_id, "team_id": team_id, "player_id": player_id,
-            "sponsor_id": sponsor_id, "fee_schedule_id": fee_schedule_id,
-            "issued_on": issued_on,
-            "due_on": due, "description": description,},
-        actor=actor, at=at, status="draft",
+            "sponsor_id": sponsor_id, "fee_schedule_id": fee_schedule_id, "issued_on": issued_on,
+            "due_on": due, "description": description,}, actor=actor, at=at, status="draft",
     )
 
 
 @atomic("add_invoice_line")
-def add_invoice_line(
-    repo: Repository, invoice_id: int, *, description: str, quantity: int,
+def add_invoice_line(repo: Repository, invoice_id: int, *, description: str, quantity: int,
     unit_cents: int, actor: str, at: str,) -> Row:
     require_positive(quantity, "line_quantity", "quantity must be positive")
     line_invoice = repo.get("invoice", invoice_id)
-    require_status(
-        line_invoice, ("draft", "issued", "part-paid", "overdue"),
-        "invoice_not_editable", "invoice",
-    )
-    line = repo.create(
-        "invoice-line",
+    require_status(line_invoice, ("draft", "issued", "part-paid", "overdue"),
+        "invoice_not_editable", "invoice",)
+    line = repo.create("invoice-line",
         {"invoice_id": invoice_id, "description": description,
-         "quantity": quantity, "unit_cents": unit_cents}, actor=actor, at=at, status="active",
-    )
+         "quantity": quantity, "unit_cents": unit_cents}, actor=actor, at=at, status="active",)
     repo.set_derived("invoice-line", int(line["id"]),
                      {"amount_cents": quantity * unit_cents}, at=at)
     refresh_invoice(repo, invoice_id, at=at)
@@ -140,8 +125,7 @@ def issue_invoice(repo: Repository, invoice_id: int, *, actor: str, at: str, as_
     return issued_row
 
 
-def issue_schedule_invoice(
-    repo: Repository, schedule: Row, *, party_name: str, shares: list[int],
+def issue_schedule_invoice(repo: Repository, schedule: Row, *, party_name: str, shares: list[int],
     description: str, line_label: str, issued_on: str, actor: str, at: str,
     team_id: int | None = None, player_id: int | None = None) -> Row:
     """Create, line and issue one schedule invoice from exact shares.
@@ -149,30 +133,24 @@ def issue_schedule_invoice(
     Shared by the full fee run and mid-season proration so instalment
     lines, zero-share skipping and issuing cannot drift apart.
     """
-    invoice = create_invoice(
-        repo, season_id=int(schedule["season_id"]),
+    invoice = create_invoice(repo, season_id=int(schedule["season_id"]),
         fee_schedule_id=int(schedule["id"]), issued_on=issued_on,
         description=f"{description} - {party_name}", actor=actor, at=at,
         team_id=team_id, player_id=player_id)
     for index, share in enumerate(shares, start=1):
         if share:
-            add_invoice_line(
-                repo, int(invoice["id"]), quantity=1, unit_cents=share,
+            add_invoice_line(repo, int(invoice["id"]), quantity=1, unit_cents=share,
                 description=f"{line_label} {index}/{len(shares)}", actor=actor, at=at)
-    return issue_invoice(repo, int(invoice["id"]), actor=actor, at=at,
-                         as_of=issued_on)
+    return issue_invoice(repo, int(invoice["id"]), actor=actor, at=at, as_of=issued_on)
 
 
 # Party kind -> (invoice column, party query).  Team and player fee runs
 # share one generation path; adding a party kind is a row here.
-_PARTIES = {"team": (
-        "team_id",
+_PARTIES = {"team": ("team_id",
         "SELECT t.id, t.name FROM teams t JOIN divisions d"
         " ON d.id = t.division_id"
-        " WHERE d.season_id = ? AND t.status = 'active' ORDER BY t.name",
-    ),
-    "player": (
-        "player_id",
+        " WHERE d.season_id = ? AND t.status = 'active' ORDER BY t.name",),
+    "player": ("player_id",
         "SELECT DISTINCT p.id, p.full_name AS name FROM players p"
         " JOIN registrations r ON r.player_id = p.id" + APPROVED_SEASON_REGISTRATIONS +
         " ORDER BY p.full_name",),}
@@ -189,20 +167,16 @@ def _generate_fees(repo: Repository, *, fee_schedule_id: int, issued_on: str,
     parse_date(issued_on, field="issued_on")
     column, party_sql = _PARTIES[applies_to]  # closed table, never caller text
     generated_schedule = repo.get("fee-schedule", fee_schedule_id)
-    require_status(generated_schedule, ("active",), "schedule_not_active",
-                   "fee generated_schedule")
+    require_status(generated_schedule, ("active",), "schedule_not_active", "fee generated_schedule")
     if generated_schedule["applies_to"] != applies_to:
         raise RefusalError(f"schedule_not_{applies_to}",
-            f"schedule does not apply to {applies_to}s",
-        )
+            f"schedule does not apply to {applies_to}s",)
     season_id = int(generated_schedule["season_id"])
     parties = repo.store.query(party_sql, (season_id,))
-    invoiced = {
-        int(row[column])
+    invoiced = {int(row[column])
         for row in repo.store.query(f"SELECT DISTINCT {column} FROM invoices"
             " WHERE fee_schedule_id = ? AND status != 'void'"
-            f" AND {column} IS NOT NULL",
-            (fee_schedule_id,),
+            f" AND {column} IS NOT NULL", (fee_schedule_id,),
         )}
     shares = split_cents(int(generated_schedule["amount_cents"]),
                          int(generated_schedule["instalments"]))
@@ -220,13 +194,11 @@ def generate_team_fees(repo: Repository, *, fee_schedule_id: int, issued_on: str
     actor: str, at: str,) -> list[Row]:
     """Invoice every active team in the schedule's season, once."""
     return _generate_fees(repo, fee_schedule_id=fee_schedule_id, issued_on=issued_on,
-        actor=actor, at=at, applies_to="team",
-    )
+        actor=actor, at=at, applies_to="team",)
 
 
 def generate_player_fees(repo: Repository, *, fee_schedule_id: int, issued_on: str,
     actor: str, at: str,) -> list[Row]:
     """Invoice every approved player in the schedule's season, once."""
     return _generate_fees(repo, fee_schedule_id=fee_schedule_id, issued_on=issued_on,
-        actor=actor, at=at, applies_to="player",
-    )
+        actor=actor, at=at, applies_to="player",)

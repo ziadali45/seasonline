@@ -25,20 +25,15 @@ from seasonline.timeutil import parse_date
 
 # One row per audience: (SQL, parameter field or None).  Adding an audience
 # is a data row here, not another branch in the counting code.
-_AUDIENCE_QUERIES = {
-    "all-teams": (
+_AUDIENCE_QUERIES = {"all-teams": (
         "SELECT COUNT(*) FROM teams WHERE status = 'active'"
-        " AND contact_email IS NOT NULL", None),
-    "division": (
+        " AND contact_email IS NOT NULL", None), "division": (
         "SELECT COUNT(*) FROM teams WHERE division_id = ?"
-        " AND status = 'active' AND contact_email IS NOT NULL", "division_id"),
-    "team": (
+        " AND status = 'active' AND contact_email IS NOT NULL", "division_id"), "team": (
         "SELECT COUNT(*) FROM teams WHERE id = ?"
-        " AND contact_email IS NOT NULL", "team_id"),
-    "officials": (
+        " AND contact_email IS NOT NULL", "team_id"), "officials": (
         "SELECT COUNT(*) FROM officials WHERE status = 'active'"
-        " AND email IS NOT NULL", None),
-    "players": (
+        " AND email IS NOT NULL", None), "players": (
         "SELECT COUNT(DISTINCT p.id) FROM players p"
         " JOIN registrations r ON r.player_id = p.id AND r.status = 'approved'"
         " WHERE p.email IS NOT NULL", None),}
@@ -64,45 +59,37 @@ def send_communication(
     if recipients == 0:
         raise RefusalError("audience_empty", "audience resolves to zero recipients")
     repo.update("communication", communication_id, {"sent_on": sent_on}, actor=actor, at=at)
-    repo.set_derived("communication", communication_id,
-                     {"recipients": recipients}, at=at)
+    repo.set_derived("communication", communication_id, {"recipients": recipients}, at=at)
     return repo.domain_transition("communication", communication_id, "sent", actor, at)
 
 
 @atomic("request_transfer")
-def request_transfer(
-    repo: Repository, *, player_id: int, to_team_id: int, requested_on: str,
+def request_transfer(repo: Repository, *, player_id: int, to_team_id: int, requested_on: str,
     actor: str, at: str, fee_cents: int = 0, reason: str = "",) -> Row:
     parse_date(requested_on, field="requested_on")
     current_registration = repo.store.query_one(
         "SELECT * FROM registrations WHERE player_id = ? AND status = 'approved'"
-        " ORDER BY id DESC LIMIT 1",
-        (player_id,),
+        " ORDER BY id DESC LIMIT 1", (player_id,),
     )
     if current_registration is None:
         raise RefusalError("transfer_no_registration",
                            "player has no approved registration to transfer from")
     if int(current_registration["team_id"]) == to_team_id:
         raise RefusalError("transfer_same_team", "player already plays for that team")
-    open_transfer = repo.store.query_one(
-        "SELECT id FROM transfers WHERE player_id = ?"
-        " AND status IN ('requested','approved')",
-        (player_id,),
+    open_transfer = repo.store.query_one("SELECT id FROM transfers WHERE player_id = ?"
+        " AND status IN ('requested','approved')", (player_id,),
     )
     if open_transfer is not None:
         raise RefusalError("transfer_open", "a transfer is already open for this player")
     return repo.create("transfer",
         {"player_id": player_id, "from_team_id": int(current_registration["team_id"]),
             "to_team_id": to_team_id, "season_id": int(current_registration["season_id"]),
-            "requested_on": requested_on, "fee_cents": fee_cents,
-            "reason": reason or None,},
-        actor=actor, at=at, status="requested",
-    )
+            "requested_on": requested_on, "fee_cents": fee_cents, "reason": reason or None,},
+        actor=actor, at=at, status="requested",)
 
 
 @atomic("decide_transfer")
-def decide_transfer(
-    repo: Repository, transfer_id: int, *, approve: bool, actor: str, at: str,
+def decide_transfer(repo: Repository, transfer_id: int, *, approve: bool, actor: str, at: str,
     effective_on: str | None = None, reason: str = "",) -> dict[str, object]:
     transfer = repo.get("transfer", transfer_id)
     require_status(transfer, ("requested", "approved"), "transfer_not_open", "transfer")
@@ -116,38 +103,31 @@ def decide_transfer(
     transfer_registration = repo.store.query_one(
         "SELECT * FROM registrations WHERE player_id = ? AND team_id = ?"
         " AND season_id = ? AND status = 'approved'",
-        (int(transfer["player_id"]), int(transfer["from_team_id"]),
-         int(transfer["season_id"])),
+        (int(transfer["player_id"]), int(transfer["from_team_id"]), int(transfer["season_id"])),
     )
     if transfer_registration is None:
-        raise RefusalError("transfer_source_gone",
-                           "source registration is no longer approved")
+        raise RefusalError("transfer_source_gone", "source registration is no longer approved")
     repo.domain_transition("registration", int(transfer_registration["id"]), "transferred",
         actor, at, reason=f"transfer {transfer_id}")
-    registration = repo.create(
-        "registration",
-        {"player_id": int(transfer["player_id"]),
-            "team_id": int(transfer["to_team_id"]),
+    registration = repo.create("registration",
+        {"player_id": int(transfer["player_id"]), "team_id": int(transfer["to_team_id"]),
             "season_id": int(transfer["season_id"]),
             "registered_on": effective, "eligible_from": effective,
             "consent_recorded": bool(transfer_registration["consent_recorded"]),},
-        actor=actor, at=at, status="pending",
-    )
+        actor=actor, at=at, status="pending",)
     repo.update("transfer", transfer_id, {"effective_on": effective}, actor=actor, at=at)
     updated = repo.domain_transition("transfer", transfer_id, "completed", actor, at)
     return {"transfer": updated, "registration": registration}
 
 
 @atomic("offer_waitlist_place")
-def offer_waitlist_place(
-    repo: Repository, entry_id: int, *, offered_on: str, actor: str, at: str,
+def offer_waitlist_place(repo: Repository, entry_id: int, *, offered_on: str, actor: str, at: str,
     offer_days: int = 7, division_capacity: int | None = None,) -> Row:
     offered = parse_date(offered_on, field="offered_on")
     require_positive(offer_days, "offer_days", "offer window must be positive")
     offered_place = repo.get("waitlist-entry", entry_id)
     require_status(offered_place, ("waiting",), "waitlist_not_waiting", "entry")
-    ahead = repo.store.query_one(
-        "SELECT id, team_name FROM waitlist_entries"
+    ahead = repo.store.query_one("SELECT id, team_name FROM waitlist_entries"
         " WHERE division_id = ? AND status = 'waiting'"
         " AND (joined_on < ? OR (joined_on = ? AND id < ?))"
         " ORDER BY joined_on, id LIMIT 1",
@@ -159,15 +139,12 @@ def offer_waitlist_place(
     if division_capacity is not None:
         active = repo.store.scalar_int(
             "SELECT COUNT(*) FROM teams WHERE division_id = ? AND status = 'active'",
-            (int(offered_place["division_id"]),),
-        )
+            (int(offered_place["division_id"]),),)
         if active >= division_capacity:
             raise RefusalError("division_full", "division has no free place")
-    repo.update("waitlist-entry", entry_id,
-        {"offered_on": offered_on,
+    repo.update("waitlist-entry", entry_id, {"offered_on": offered_on,
          "offer_expires_on": (offered + timedelta(days=offer_days)).isoformat()},
-        actor=actor, at=at,
-    )
+        actor=actor, at=at,)
     return repo.domain_transition("waitlist-entry", entry_id, "offered", actor, at)
 
 
@@ -191,21 +168,17 @@ def respond_waitlist_offer(
             repo.domain_transition("waitlist-entry", entry_id, "expired", actor, at)
             expired = True
         elif not accept:
-            updated = repo.domain_transition(
-                "waitlist-entry", entry_id, "declined", actor, at)
+            updated = repo.domain_transition("waitlist-entry", entry_id, "declined", actor, at)
             result = {"entry": updated, "team": None}
         elif accept:
-            team = repo.create(
-                "team",
+            team = repo.create("team",
                 {"division_id": int(responded_entry["division_id"]),
-                 "name": responded_entry["team_name"],
-                 "short_name": short_name
+                 "name": responded_entry["team_name"], "short_name": short_name
                  or str(responded_entry["team_name"])[:3].upper(),
                  "contact_name": responded_entry["contact_name"],
                  "contact_email": responded_entry["contact_email"]},
                 actor=actor, at=at, status="forming")
-            updated = repo.domain_transition(
-                "waitlist-entry", entry_id, "accepted", actor, at)
+            updated = repo.domain_transition("waitlist-entry", entry_id, "accepted", actor, at)
             result = {"entry": updated, "team": team}
     if expired:
         raise RefusalError("offer_expired", "the waitlist offer has expired")

@@ -48,17 +48,14 @@ def sheet_limits(division: Row) -> SheetLimits:
     if roster_max < roster_min:
         raise RefusalError("division_roster_incoherent",
             f"roster_max {roster_max} below roster_min {roster_min}")
-    return SheetLimits(min_starters=roster_min,
-                       max_starters=min(FULL_SIDE_STARTERS, roster_max),
+    return SheetLimits(min_starters=roster_min, max_starters=min(FULL_SIDE_STARTERS, roster_max),
                        max_bench=MAX_BENCH_NAMED)
 
 
 @atomic("submit_team_sheet")
-def submit_team_sheet(
-    repo: Repository, fixture_id: int, *, team_id: int, starters: str,
+def submit_team_sheet(repo: Repository, fixture_id: int, *, team_id: int, starters: str,
     submitted_on: str, actor: str, at: str, substitutes: str = "",
-    captain_player_id: int | None = None, formation: str | None = None,
-    notes: str = "") -> Row:
+    captain_player_id: int | None = None, formation: str | None = None, notes: str = "") -> Row:
     """Lodge one team's sheet for a submitted_fixture, shape judged exactly."""
     parse_date(submitted_on, field="submitted_on")
     submitted_fixture, submitted_division = _fixture_for_team(repo, fixture_id, team_id)
@@ -74,15 +71,12 @@ def submit_team_sheet(
                                  formation, sheet_limits(submitted_division))
     shape.require_ok("sheet_shape_invalid")
     if shape.squad_size > int(submitted_division["roster_max"]):
-        raise RefusalError("sheet_squad_over_roster",
-            f"squad {shape.squad_size} over roster_max "
+        raise RefusalError("sheet_squad_over_roster", f"squad {shape.squad_size} over roster_max "
             f"{submitted_division['roster_max']}")
     payload = {"fixture_id": fixture_id, "team_id": team_id,
                "submitted_on": submitted_on, "formation": shape.formation,
-               "captain_player_id": captain_player_id,
-               "starters": format_player_ids(starter_ids),
-               "substitutes": format_player_ids(bench_ids) or None,
-               "notes": notes or None}
+               "captain_player_id": captain_player_id, "starters": format_player_ids(starter_ids),
+               "substitutes": format_player_ids(bench_ids) or None, "notes": notes or None}
     existing = sheet_for(repo, fixture_id, team_id)
     if existing is not None and existing["status"] != "withdrawn":
         raise RefusalError("sheet_already_submitted",
@@ -91,39 +85,31 @@ def submit_team_sheet(
         # A withdrawn sheet is corrected by resubmission on the same
         # row, so the audit trail keeps the whole lodging history.
         repo.update("team-sheet", int(existing["id"]), payload, actor=actor, at=at)
-        return repo.domain_transition("team-sheet", int(existing["id"]),
-                                      "submitted", actor, at)
-    return repo.create("team-sheet", payload, actor=actor, at=at,
-                       status="submitted")
+        return repo.domain_transition("team-sheet", int(existing["id"]), "submitted", actor, at)
+    return repo.create("team-sheet", payload, actor=actor, at=at, status="submitted")
 
 
 def _change_state(repo: Repository, sheet: Row, fixture_id: int,
                   team_id: int, match_minutes: int) -> ChangeState:
     """Current substitution state from the locked sheet and its events."""
-    state = ChangeState(
-        on_pitch=parse_player_ids(str(sheet["starters"]), field="starters"),
+    state = ChangeState(on_pitch=parse_player_ids(str(sheet["starters"]), field="starters"),
         bench=parse_player_ids(sheet["substitutes"], field="substitutes"))
-    events = repo.store.query(
-        "SELECT minute, detail FROM match_events WHERE fixture_id = ?"
+    events = repo.store.query("SELECT minute, detail FROM match_events WHERE fixture_id = ?"
         " AND team_id = ? AND event_type = 'substitution'"
-        " AND status != 'void' ORDER BY minute, id",
-        (fixture_id, team_id))
+        " AND status != 'void' ORDER BY minute, id", (fixture_id, team_id))
     for event in events:
         detail = str(event["detail"] or "")
         parts = dict(part.split("=", 1) for part in detail.split()
                      if "=" in part)
-        state = apply_change(
-            state, off_id=int(parts["off"]), on_id=int(parts["on"]),
+        state = apply_change(state, off_id=int(parts["off"]), on_id=int(parts["on"]),
             minute=int(event["minute"]),
-            limits=SubstitutionLimits(rolling=True, max_substitutions=99,
-                                      max_windows=99,
+            limits=SubstitutionLimits(rolling=True, max_substitutions=99, max_windows=99,
                                       match_minutes=match_minutes))
     return state
 
 
 @atomic("record_substitution")
-def record_substitution(
-    repo: Repository, fixture_id: int, *, team_id: int,
+def record_substitution(repo: Repository, fixture_id: int, *, team_id: int,
     off_player_id: int, on_player_id: int, minute: int, actor: str,
     at: str, rolling: bool = False) -> Row:
     """Record one substitution against the team's locked substitution_sheet.
@@ -134,24 +120,18 @@ def record_substitution(
     limits unless the competition plays rolling substitutions.
     """
     substitution_fixture, substitution_division = _fixture_for_team(repo, fixture_id, team_id)
-    require_status(substitution_fixture, ("confirmed", "played"),
-                   "fixture_not_in_play", "fixture")
+    require_status(substitution_fixture, ("confirmed", "played"), "fixture_not_in_play", "fixture")
     substitution_sheet = sheet_for(repo, fixture_id, team_id)
     if substitution_sheet is None or substitution_sheet["status"] != "locked":
         raise RefusalError("sheet_not_locked",
             "substitutions need a locked team substitution_sheet for this substitution_fixture")
     limits = SubstitutionLimits(
         match_minutes=int(substitution_division["match_minutes"]), rolling=rolling)
-    verdict = validate_change(
-        _change_state(repo, substitution_sheet, fixture_id, team_id,
+    verdict = validate_change(_change_state(repo, substitution_sheet, fixture_id, team_id,
                       int(substitution_division["match_minutes"])),
-        off_id=off_player_id, on_id=on_player_id, minute=minute,
-        limits=limits)
+        off_id=off_player_id, on_id=on_player_id, minute=minute, limits=limits)
     verdict.require_ok("substitution_not_legal")
-    return repo.create(
-        "match-event",
+    return repo.create("match-event",
         {"fixture_id": fixture_id, "team_id": team_id,
-         "player_id": on_player_id, "event_type": "substitution",
-         "minute": minute,
-         "detail": f"off={off_player_id} on={on_player_id}"},
-        actor=actor, at=at, status="recorded")
+         "player_id": on_player_id, "event_type": "substitution", "minute": minute,
+         "detail": f"off={off_player_id} on={on_player_id}"}, actor=actor, at=at, status="recorded")
