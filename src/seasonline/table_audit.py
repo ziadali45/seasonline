@@ -26,8 +26,7 @@ from seasonline.sql_shapes import CASE_TEAM_JOIN
 from seasonline.timeutil import parse_date
 
 
-def _forfeit_lines(counted: list, names: dict[int, str], *,
-                   forfeit_home: int, forfeit_away: int,
+def _forfeit_lines(counted: list, names: dict[int, str], *, forfeit_home: int, forfeit_away: int,
                    scoring: Any) -> list[dict[str, object]]:
     """Forfeited counted results judged against the season score.
 
@@ -39,8 +38,7 @@ def _forfeit_lines(counted: list, names: dict[int, str], *,
     for result_row in [row for row in counted
                        if row["fixture_status"] == "forfeited"]:
         home_score, away_score = int(result_row["home_score"]), int(result_row["away_score"])
-        forfeiting = (
-            int(result_row["home_team_id"])
+        forfeiting = (int(result_row["home_team_id"])
             if (home_score, away_score) == (forfeit_home, forfeit_away)
             else int(result_row["away_team_id"])
             if (home_score, away_score) == (forfeit_away, forfeit_home)
@@ -80,8 +78,7 @@ def division_table_audit(repo: Repository, division_id: int, *, as_of: str) -> d
     table = {table_cell(row, "team_id"): row
              for row in standings(repo, division_id, as_of=as_of)}
     names = {team_id: str(row["team"]) for team_id, row in table.items()}
-    case_rows = repo.store.query(
-        "SELECT c.id AS case_id, c.team_id, c.offence, c.status,"
+    case_rows = repo.store.query("SELECT c.id AS case_id, c.team_id, c.offence, c.status,"
         " c.points_deducted, c.reported_on FROM discipline_cases c"
         + CASE_TEAM_JOIN + " WHERE t.division_id = ?"
         " AND c.points_deducted > 0 ORDER BY c.id", (division_id,))
@@ -92,14 +89,11 @@ def division_table_audit(repo: Repository, division_id: int, *, as_of: str) -> d
         counts = case["status"] == "decided"
         if counts:
             applied[team_id] = applied.get(team_id, 0) + int(case["points_deducted"])
-        deductions.append({
-            "case_id": case["case_id"], "team_id": team_id,
+        deductions.append({"case_id": case["case_id"], "team_id": team_id,
             "team": names.get(team_id), "offence": case["offence"],
             "status": case["status"], "reported_on": case["reported_on"],
-            "points_deducted": case["points_deducted"],
-            "counts_toward_table": counts})
-    reconciles = all(
-        applied.get(team_id, 0) == table_cell(row, "deducted")
+            "points_deducted": case["points_deducted"], "counts_toward_table": counts})
+    reconciles = all(applied.get(team_id, 0) == table_cell(row, "deducted")
         for team_id, row in table.items())
     forfeit_home = int(season["forfeit_home_score"])
     forfeit_away = int(season["forfeit_away_score"])
@@ -116,34 +110,27 @@ def division_table_audit(repo: Repository, division_id: int, *, as_of: str) -> d
                          else scoring.win + scoring.loss)
     forfeits = _forfeit_lines(counted, names, forfeit_home=forfeit_home,
                               forfeit_away=forfeit_away, scoring=scoring)
-    excluded = repo.store.query(
-        "SELECT r.id AS result_id, f.id AS fixture_id, f.scheduled_on,"
+    excluded = repo.store.query("SELECT r.id AS result_id, f.id AS fixture_id, f.scheduled_on,"
         " r.home_score, r.away_score FROM results r"
         " JOIN fixtures f ON f.id = r.fixture_id"
-        " WHERE f.division_id = ? AND r.status = 'void' ORDER BY f.id",
-        (division_id,))
+        " WHERE f.division_id = ? AND r.status = 'void' ORDER BY f.id", (division_id,))
     net_points = sum(table_cell(row, "points") for row in table.values())
     applied_total = sum(applied.values())
     return {"deductions": deductions, "division_id": division_id,
-            "division": division["name"], "as_of": as_of,
-            "counted_results": len(counted),
+            "division": division["name"], "as_of": as_of, "counted_results": len(counted),
             "disputed_results_counted": disputed_counted,
-            "void_results_excluded_count": len(excluded),
-            "gross_points_from_results": gross_points,
+            "void_results_excluded_count": len(excluded), "gross_points_from_results": gross_points,
             "net_points_in_table": net_points,
             "points_reconcile": gross_points - applied_total == net_points,
             "deductions_applied_total": applied_total,
-            "deductions_reconcile_with_table": reconciles,
-            "forfeits": forfeits,
+            "deductions_reconcile_with_table": reconciles, "forfeits": forfeits,
             "forfeit_score_mismatches": sum(
                 1 for item in forfeits if not item["score_matches_config"]),
             "void_results_excluded": excluded}
 
 
-def result_impact(repo: Repository, result_id: int, *, as_of: str,
-                  home_score: int | None = None,
-                  away_score: int | None = None,
-                  void: bool = False) -> dict[str, object]:
+def result_impact(repo: Repository, result_id: int, *, as_of: str, home_score: int | None = None,
+                  away_score: int | None = None, void: bool = False) -> dict[str, object]:
     """Preview correcting or voiding one impacted_result: table before and after.
 
     Nothing is written.  The altered table recomputes from the counted
@@ -156,20 +143,16 @@ def result_impact(repo: Repository, result_id: int, *, as_of: str,
     parse_date(as_of, field="as_of")  # before any lexical date comparison
     corrected = home_score is not None or away_score is not None
     if corrected and void:
-        raise InputError("impact_conflict",
-                         "choose a corrected score or void, not both")
+        raise InputError("impact_conflict", "choose a corrected score or void, not both")
     if not corrected and not void:
-        raise InputError("impact_no_change",
-                         "supply a corrected score or --void")
+        raise InputError("impact_no_change", "supply a corrected score or --void")
     if corrected and (home_score is None or away_score is None):
-        raise InputError("impact_score_pair",
-                         "a correction needs both home and away scores")
+        raise InputError("impact_score_pair", "a correction needs both home and away scores")
     if corrected and (int(home_score or 0) < 0 or int(away_score or 0) < 0):
         raise InputError("impact_score_negative", "scores cannot be negative")
     impacted_result = repo.get("result", result_id)
     if impacted_result["status"] == "void":
-        raise RefusalError("result_already_void",
-                           f"result {result_id} is void and not counted")
+        raise RefusalError("result_already_void", f"result {result_id} is void and not counted")
     fixture, division = repo.fixture_and_division(int(impacted_result["fixture_id"]))
     if str(fixture["scheduled_on"]) > as_of:
         raise RefusalError("impact_before_fixture",
@@ -180,31 +163,25 @@ def result_impact(repo: Repository, result_id: int, *, as_of: str,
     altered: list[tuple[int, int, int, int]] = []
     for row in counted:
         if int(row["result_id"]) == result_id and not void:
-            altered.append((int(row["home_team_id"]),
-                            int(row["away_team_id"]),
+            altered.append((int(row["home_team_id"]), int(row["away_team_id"]),
                             int(home_score or 0), int(away_score or 0)))
         if int(row["result_id"]) != result_id:
             altered.append((int(row["home_team_id"]), int(row["away_team_id"]),
                             int(row["home_score"]), int(row["away_score"])))
     before = {table_cell(row, "team_id"): row
               for row in standings(repo, division_id, as_of=as_of)}
-    after_lines = compute_table(
-        division_teams(repo, division_id), altered,
-        scoring=scoring_of(season),
-        deductions=deduction_totals(repo, division_id),
+    after_lines = compute_table(division_teams(repo, division_id), altered,
+        scoring=scoring_of(season), deductions=deduction_totals(repo, division_id),
         disciplinary=disciplinary_totals(repo, division_id))
     movements: list[dict[str, object]] = []
     for position, line in enumerate(after_lines, start=1):
         prior = before[line.team_id]
-        movements.append({
-            "team_id": line.team_id, "team": line.name,
+        movements.append({"team_id": line.team_id, "team": line.name,
             "position_before": prior["position"], "position_after": position,
             "movement": table_cell(prior, "position") - position,
             "points_before": prior["points"], "points_after": line.points,
             "difference_after": line.difference})
     return {"result_id": result_id, "fixture_id": fixture["id"],
-            "division_id": division_id, "as_of": as_of,
-            "action": "void" if void else "correct",
+            "division_id": division_id, "as_of": as_of, "action": "void" if void else "correct",
             "score_before": [impacted_result["home_score"], impacted_result["away_score"]],
-            "score_after": None if void else [home_score, away_score],
-            "movements": movements}
+            "score_after": None if void else [home_score, away_score], "movements": movements}
