@@ -25,6 +25,7 @@ from seasonline.errors import RefusalError
 from seasonline.officials_double import (
     DutySlot,
     double_duty_lines,
+    duty_summary,
     duty_week_lines,
 )
 from seasonline.repository import Repository
@@ -200,4 +201,24 @@ def season_official_double_duty(repo: Repository, season_id: int, *,
                        "same_day": row.dutyweek_same_day,
                        "verdict": row.dutyweek_verdict}
                       for row in duty_week_lines(
-                          duty_slots, max_per_week=max_per_week)]}
+                          duty_slots, max_per_week=max_per_week)],
+            "summary": _duty_summary_row(duty_slots, duty_names,
+                                         min_rest_days=min_rest_days,
+                                         max_per_week=max_per_week)}
+
+def _duty_summary_row(slots: list, names: dict[int, str], *,
+                      min_rest_days: int,
+                      max_per_week: int) -> dict[str, object]:
+    """Official duty summary as a plain board row."""
+    summary = duty_summary(slots, min_rest_days=min_rest_days,
+                           max_per_week=max_per_week)
+    return {"officials": summary.dutysummary_officials,
+            "duties": summary.dutysummary_duties,
+            "competitions": list(summary.dutysummary_competitions),
+            "overloaded": summary.dutysummary_overloaded,
+            "stretched": summary.dutysummary_stretched,
+            "same_day": summary.dutysummary_same_day,
+            "cross_competition_days": summary.dutysummary_cross_days,
+            "rest_breaches": summary.dutysummary_rest_breaches,
+            "worst_official": names[summary.dutysummary_worst_official_id],
+            "verdict": summary.dutysummary_verdict}

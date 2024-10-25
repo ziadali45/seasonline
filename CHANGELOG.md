@@ -7,9 +7,15 @@ semantic versioning; the version in `pyproject.toml` and
 ## Unreleased
 
 Emergency-loan, recall, archive and safeguarding boards wired as
-verbs, with cup displacement rebooking (431 commands; 38 entities,
+verbs, with cup displacement rebooking (436 commands; 38 entities,
 23 reports, 20 checks).
 
+- `season tariff-consistency` and `season appeal-deviations`
+  audit decided sanctions across divisions against the published
+  tariff, with offence-by-division matrix and appeal deviation.
+- `sponsor recognition`, `sponsor exceptions` and
+  `fees ageing-by-type` reconcile invoiced, paid and recognised
+  sponsor revenue and age arrears by fee type and billed party.
 - `season weekly-load`, `season congestion-risk` and
   `season official-double-duty` judge fixture congestion across
   league, cup and playoff divisions: weekly load per club,

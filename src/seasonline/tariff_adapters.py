@@ -23,6 +23,7 @@ from seasonline.tariff_consistency import (
     division_tariff_lines,
     offence_consistency_lines,
     offence_division_matrix,
+    tariff_summary,
 )
 
 
@@ -97,7 +98,27 @@ def season_tariff_consistency(repo: Repository, season_id: int, *, spread_tolera
                     row.cell_mean_deviation_basis_points,
                 "mean_ban_matches": row.cell_mean_ban_matches,
                 "verdict": row.cell_verdict}
-                for row in offence_division_matrix(consistency_cases)]}
+                for row in offence_division_matrix(consistency_cases)],
+            "summary": _tariff_summary_row(consistency_cases,
+                                           spread_tolerance_bp)}
+
+
+def _tariff_summary_row(cases: list[DecidedSanction],
+                        spread_tolerance_bp: int) -> dict[str, object]:
+    """Tariff season summary as a plain board row."""
+    summary = tariff_summary(cases,
+                             spread_tolerance_bp=spread_tolerance_bp)
+    return {"cases": summary.tariffsummary_cases,
+            "offences": summary.tariffsummary_offences,
+            "divisions": summary.tariffsummary_divisions,
+            "inconsistent_offences":
+                summary.tariffsummary_inconsistent_offences,
+            "harsh_divisions": summary.tariffsummary_harsh_divisions,
+            "lenient_divisions": summary.tariffsummary_lenient_divisions,
+            "worst_offence": summary.tariffsummary_worst_offence,
+            "worst_spread_basis_points":
+                summary.tariffsummary_worst_spread_basis_points,
+            "verdict": summary.tariffsummary_verdict}
 
 
 def season_appeal_deviations(repo: Repository, season_id: int) -> dict[str, object]:
