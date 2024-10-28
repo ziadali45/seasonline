@@ -71,13 +71,13 @@ def test_homegrown_and_callup_verbs_over_stored_rows(repo, setup) -> None:
 
     alpha = setup["teams"][0]
     make_registered_player(repo, "Local Lad", alpha)
-    season_id = int(setup["season"]["id"])
+    pathway_credits_season_id = int(setup["season"]["id"])
     credits = team_homegrown_credits(
-        repo, int(alpha["id"]), season_id=season_id, as_of="2026-09-01",
+        repo, int(alpha["id"]), season_id=pathway_credits_season_id, as_of="2026-09-01",
         required_years=1, quota_minimum=1)
     assert credits["club_trained"] == 1
     assert credits["verdict"] == "quota_met"
     callup = team_reserve_callup(
-        repo, int(alpha["id"]), season_id=season_id, as_of="2026-09-01")
+        repo, int(alpha["id"]), season_id=pathway_credits_season_id, as_of="2026-09-01")
     assert callup["within_cap"] == 1
     assert callup["players"][0]["remaining"] == 5

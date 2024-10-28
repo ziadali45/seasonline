@@ -155,11 +155,11 @@ def test_emergency_loan_open_window_and_cover_block(repo, setup) -> None:
     _keeper(repo, setup, "First Keeper")
     _keeper(repo, setup, "Second Keeper")
     alpha = int(setup["teams"][0]["id"])
-    season_id = int(setup["season"]["id"])
-    covered = team_emergency_loan(repo, alpha, season_id=season_id, as_of="2026-10-15")
+    loan_rules_season_id = int(setup["season"]["id"])
+    covered = team_emergency_loan(repo, alpha, season_id=loan_rules_season_id, as_of="2026-10-15")
     assert covered["eligible"] is False
     assert covered["blockers"] == ["fit_goalkeepers:2/2"]
-    inside = team_emergency_loan(repo, alpha, season_id=season_id, as_of="2026-09-15")
+    inside = team_emergency_loan(repo, alpha, season_id=loan_rules_season_id, as_of="2026-09-15")
     assert inside["open_window"] == "Registration"
     assert inside["blockers"] == ["window_open_sign_normally", "fit_goalkeepers:2/2"]
     from tests.factories import make_league, make_season
@@ -301,13 +301,14 @@ def test_team_loan_cover_combines_legs(repo, setup) -> None:
     _keeper(repo, setup, "Banned Keeper", suspended=True)
     _loan_transfer(repo, setup)
     alpha = int(setup["teams"][0]["id"])
-    season_id = int(setup["season"]["id"])
-    usable = team_loan_cover(repo, alpha, season_id=season_id, as_of="2026-10-15")
+    loan_rules_season_id = int(setup["season"]["id"])
+    usable = team_loan_cover(repo, alpha, season_id=loan_rules_season_id, as_of="2026-10-15")
     assert usable["emergency_eligible"] is True
     assert usable["loan_verdict"] == "within_limits"
     assert usable["usable_now"] is True
     assert usable["blockers"] == []
-    capped = team_loan_cover(repo, alpha, season_id=season_id, as_of="2026-10-15", max_in=0,
+    capped = team_loan_cover(repo, alpha, as_of="2026-10-15", max_in=0,
+                             season_id=loan_rules_season_id,
                              max_same_division_in=0)
     assert capped["usable_now"] is False
     assert capped["blockers"] == ["caps:loans_in_over_cap:1/0", "caps:same_division_over_cap:1/0"]

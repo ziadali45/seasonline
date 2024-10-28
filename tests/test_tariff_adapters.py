@@ -30,15 +30,15 @@ def _decided(repo: Repository, setup: dict, team: dict, offence: str,
 
 def test_tariff_boards_over_stored_cases(repo: Repository) -> None:
     setup = league_setup(repo)
-    season_id = int(setup["season"]["id"])
+    tariff_season_id = int(setup["season"]["id"])
     premier_team = setup["teams"][0]
-    championship = make_division(repo, season_id, name="Championship",
+    championship = make_division(repo, tariff_season_id, name="Championship",
                                  tier=2)
     champ_team = make_team(repo, int(championship["id"]), "Gamma")
     _decided(repo, setup, premier_team, "violent-conduct", 15_000)
     deviant = _decided(repo, setup, champ_team, "violent-conduct", 30_000)
     _decided(repo, setup, premier_team, "other", 1_000)
-    board = season_tariff_consistency(repo, season_id)
+    board = season_tariff_consistency(repo, tariff_season_id)
     assert (board["decided_cases"], board["unpriced_cases"],
             board["inconsistent_offences"]) == (2, 1, 1)
     line = board["offences"][0]
@@ -54,10 +54,10 @@ def test_tariff_boards_over_stored_cases(repo: Repository) -> None:
         ("violent_conduct", "Championship", "above"),
         ("violent_conduct", "Premier", "at")]
     with refused("appeal_deviations_no_appeals"):
-        season_appeal_deviations(repo, season_id)
+        season_appeal_deviations(repo, tariff_season_id)
     appeal = lodge_appeal(repo, deviant)
     decide_appeal(repo, appeal, uphold=False)
-    deviations = season_appeal_deviations(repo, season_id)
+    deviations = season_appeal_deviations(repo, tariff_season_id)
     assert (deviations["appeals"], deviations["still_deviant"]) == (1, 1)
     row = deviations["deviations"][0]
     assert (row["outcome"], row["fine_before_cents"],
@@ -68,8 +68,8 @@ def test_tariff_boards_over_stored_cases(repo: Repository) -> None:
 
 def test_tariff_boards_refuse_empty_season(repo: Repository) -> None:
     setup = league_setup(repo)
-    season_id = int(setup["season"]["id"])
+    tariff_season_id = int(setup["season"]["id"])
     with refused("tariff_consistency_no_cases"):
-        season_tariff_consistency(repo, season_id)
+        season_tariff_consistency(repo, tariff_season_id)
     with refused("appeal_deviations_no_cases"):
-        season_appeal_deviations(repo, season_id)
+        season_appeal_deviations(repo, tariff_season_id)

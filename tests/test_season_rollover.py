@@ -89,11 +89,11 @@ def test_rollover_and_seeding_verbs_over_stored_rows(repo, setup) -> None:
 
     fixture = make_fixture(repo, setup)
     record_result(repo, fixture, 2, 0)
-    season_id = int(setup["season"]["id"])
-    plan = season_rollover(repo, season_id, as_of="2027-06-01")
+    season_rollover_season_id = int(setup["season"]["id"])
+    plan = season_rollover(repo, season_rollover_season_id, as_of="2027-06-01")
     assert plan["ready"] is True
     assert plan["archive_rows"] >= 2
-    seeding = season_seeding(repo, season_id, as_of="2027-06-01")
+    seeding = season_seeding(repo, season_rollover_season_id, as_of="2027-06-01")
     assert seeding["seeds"][0]["team"] == "Alpha"
     assert seeding["seeds"][0]["movement"] == "stayed"
 
@@ -105,10 +105,10 @@ def test_archive_audit_complete_and_tampered(repo, setup, tmp_path) -> None:
     from seasonline.season_rollover_adapters import season_archive_audit
     from tests.factories import AT
 
-    season_id = int(setup["season"]["id"])
+    season_rollover_season_id = int(setup["season"]["id"])
     archive = tmp_path / "season.json"
-    season_bundle.write_season_bundle(repo, season_id, archive, exported_at=AT)
-    audit = season_archive_audit(repo, season_id, archive)
+    season_bundle.write_season_bundle(repo, season_rollover_season_id, archive, exported_at=AT)
+    audit = season_archive_audit(repo, season_rollover_season_id, archive)
     assert audit["complete"] is True
     assert audit["completeness_basis_points"] == 10000
     assert audit["problem_entities"] == []
@@ -117,7 +117,7 @@ def test_archive_audit_complete_and_tampered(repo, setup, tmp_path) -> None:
     bundle["tables"]["team"].pop()
     bundle["tables"]["league"].append(dict(bundle["tables"]["league"][0], id=9999))
     archive.write_text(json.dumps(bundle), encoding="utf-8")
-    tampered = season_archive_audit(repo, season_id, archive)
+    tampered = season_archive_audit(repo, season_rollover_season_id, archive)
     assert tampered["complete"] is False
     assert tampered["problem_entities"] == ["league", "team"]
     by_entity = {row["entity"]: row for row in tampered["entities"]}
@@ -131,9 +131,9 @@ def test_archive_audit_cli_exit_codes(repo, setup, tmp_path, capsys) -> None:
     from seasonline import season_bundle
     from tests.factories import AT, cli_run
 
-    season_id = int(setup["season"]["id"])
+    season_rollover_season_id = int(setup["season"]["id"])
     archive = tmp_path / "season.json"
-    season_bundle.write_season_bundle(repo, season_id, archive, exported_at=AT)
+    season_bundle.write_season_bundle(repo, season_rollover_season_id, archive, exported_at=AT)
     # CLI needs a file database; the in-memory repo cannot be reopened,
     # so judge the missing-bundle refusal through the demo database.
     assert cli_run(str(tmp_path / "none.db"), "season", "archive-audit",
@@ -150,16 +150,17 @@ def test_handover_readiness_composes_legs(repo, setup, tmp_path) -> None:
 
     fixture = make_fixture(repo, setup)
     record_result(repo, fixture, 2, 0)
-    season_id = int(setup["season"]["id"])
-    early = season_handover_readiness(repo, season_id, as_of="2027-05-01")
+    season_rollover_season_id = int(setup["season"]["id"])
+    early = season_handover_readiness(repo, season_rollover_season_id, as_of="2027-05-01")
     assert early["ready"] is False
     assert early["archive_judged"] is False
     assert early["archive_complete"] is None
     assert any(blocker.startswith("rollover:season_not_ended")
                for blocker in early["blockers"])
     archive = tmp_path / "season.json"
-    season_bundle.write_season_bundle(repo, season_id, archive, exported_at=AT)
-    ready = season_handover_readiness(repo, season_id, as_of="2027-06-01", path=str(archive))
+    season_bundle.write_season_bundle(repo, season_rollover_season_id, archive, exported_at=AT)
+    ready = season_handover_readiness(repo, season_rollover_season_id, as_of="2027-06-01",
+        path=str(archive))
     assert ready["ready"] is True
     assert ready["blockers"] == []
     assert ready["archive_complete"] is True
@@ -173,21 +174,22 @@ def test_archive_compare_names_closer(repo, setup, tmp_path) -> None:
     from seasonline.season_rollover_adapters import season_archive_compare
     from tests.factories import AT
 
-    season_id = int(setup["season"]["id"])
+    season_rollover_season_id = int(setup["season"]["id"])
     left = tmp_path / "left.json"
     right = tmp_path / "right.json"
-    season_bundle.write_season_bundle(repo, season_id, left, exported_at=AT)
+    season_bundle.write_season_bundle(repo, season_rollover_season_id, left, exported_at=AT)
     bundle = json.loads(left.read_text(encoding="utf-8"))
     bundle["tables"]["team"].pop()
     right.write_text(json.dumps(bundle), encoding="utf-8")
-    board = season_archive_compare(repo, season_id, left=str(left), right=str(right))
+    board = season_archive_compare(repo, season_rollover_season_id, left=str(left),
+        right=str(right))
     assert board["closer"] == "left"
     assert board["left_complete"] is True
     assert board["right_complete"] is False
     assert board["completeness_delta_basis_points"] < 0
     assert board["entity_deltas"] == [{"entity": "team", "expected": 2, "left": 2, "right": 1,
          "delta": -1}]
-    same = season_archive_compare(repo, season_id, left=str(left), right=str(left))
+    same = season_archive_compare(repo, season_rollover_season_id, left=str(left), right=str(left))
     assert same["closer"] == "identical"
     assert same["entity_deltas"] == []
 
