@@ -51,8 +51,8 @@ def _combined_setup(repo: Repository) -> dict:
 
 def test_weekly_load_and_risk_boards(repo: Repository) -> None:
     setup = _combined_setup(repo)
-    season_id = int(setup["season"]["id"])
-    board = season_weekly_load(repo, season_id, as_of="2026-09-01")
+    congestion_season_id = int(setup["season"]["id"])
+    board = season_weekly_load(repo, congestion_season_id, as_of="2026-09-01")
     assert (board["club_weeks"], board["overloaded_weeks"]) == (4, 2)
     assert board["multi_competition_share_basis_points"] == 5000
     alpha_week = board["weeks"][0]
@@ -63,7 +63,7 @@ def test_weekly_load_and_risk_boards(repo: Repository) -> None:
     assert [(row["club"], row["longest_loaded_weeks"], row["verdict"])
             for row in board["streaks"]] == [
         ("Alpha", 1, "clear"), ("Beta", 1, "clear")]
-    risk = season_congestion_risk(repo, season_id, as_of="2026-09-01")
+    risk = season_congestion_risk(repo, congestion_season_id, as_of="2026-09-01")
     assert risk["clubs_at_risk"] == 2
     assert [(row["club"], row["score"], row["verdict"])
             for row in risk["clubs"]] == [
@@ -77,25 +77,25 @@ def test_weekly_load_and_risk_boards(repo: Repository) -> None:
             for row in risk["rest_gaps"]] == [
         ("Alpha", 1, "tight"), ("Beta", 1, "tight")]
     with refused("weekly_load_no_fixtures"):
-        season_weekly_load(repo, season_id, as_of="2027-06-01")
+        season_weekly_load(repo, congestion_season_id, as_of="2027-06-01")
     with refused("congestion_risk_no_fixtures"):
-        season_congestion_risk(repo, season_id, as_of="2027-06-01")
+        season_congestion_risk(repo, congestion_season_id, as_of="2027-06-01")
 
 
 def test_official_double_duty_board(repo: Repository) -> None:
     setup = _combined_setup(repo)
-    season_id = int(setup["season"]["id"])
+    congestion_season_id = int(setup["season"]["id"])
     official = make_official(repo, "Rita Referee")
     respond_assignment(repo, assign_official(
         repo, setup["fixtures"][2], official))
     respond_assignment(repo, assign_official(
         repo, setup["fixtures"][3], official,
         assignment_role="assistant-1"))
-    board = season_official_double_duty(repo, season_id, as_of="2026-09-01")
+    board = season_official_double_duty(repo, congestion_season_id, as_of="2026-09-01")
     assert board["officials_overloaded"] == 0
     row = board["officials"][0]
     assert (row["official"], row["duties"], row["competitions"],
             row["rest_breaches"], row["verdict"]) == (
         "Rita Referee", 2, ["Playoffs", "Premier"], 1, "stretched")
     with refused("double_duty_no_appointments"):
-        season_official_double_duty(repo, season_id, as_of="2027-06-01")
+        season_official_double_duty(repo, congestion_season_id, as_of="2027-06-01")
