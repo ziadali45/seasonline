@@ -447,3 +447,75 @@ def arrears_ageing_by_party(balances: Sequence[PartyBalance], *,
     return tuple(sorted(partyageing_lines, key=lambda row: (
         partyageing_rank[row.partyageing_verdict],
         -row.partyageing_overdue_cents, row.partyageing_name)))
+
+
+class InstalmentAlignment(NamedTuple):
+    """One billing instalment against revenue recognised by then."""
+
+    alignment_number: int
+    alignment_due_on: date
+    alignment_instalment_cents: int
+    alignment_billed_cumulative_cents: int
+    alignment_recognised_cents: int
+    alignment_gap_cents: int
+    alignment_verdict: str
+
+
+def instalment_alignment(package_cents: int, instalments: Sequence[int],
+                         due_dates: Sequence[str], *, starts_on: str,
+                         ends_on: str, tolerance_bp: int = 500
+                         ) -> tuple[InstalmentAlignment, ...]:
+    """Billing instalments judged against recognised revenue.
+
+    At each due date, cumulative billed is compared with revenue
+    recognised by elapsed coverage: ``ahead`` when billing leads
+    recognition beyond ``tolerance_bp`` of the package,
+    ``behind`` when it lags beyond it, ``aligned`` inside.
+    Instalments must sum to the package exactly -- a schedule
+    that bills a different total than the package sold refuses,
+    never prorated into agreement.
+    """
+    _recognition_bad(package_cents <= 0, "alignment_package",
+                     "aligned package price must be positive cents")
+    _recognition_bad(not instalments or len(instalments) != len(due_dates),
+                     "alignment_schedule_shape",
+                     "instalments and due dates must pair up")
+    _recognition_bad(any(amount <= 0 for amount in instalments),
+                     "alignment_instalment_nonpositive",
+                     "instalment must be positive cents")
+    _recognition_bad(sum(instalments) != package_cents,
+                     "alignment_schedule_total",
+                     "instalments must sum to the package price")
+    _recognition_bad(not 0 <= tolerance_bp <= 10_000,
+                     "alignment_tolerance",
+                     "alignment tolerance must lie in 0..10000bp")
+    alignment_tolerance = package_cents * tolerance_bp // 10_000
+    alignment_lines: list[InstalmentAlignment] = []
+    alignment_billed = 0
+    alignment_previous: date | None = None
+    for alignment_index, (alignment_amount, alignment_due) in enumerate(
+            zip(instalments, due_dates, strict=True), start=1):
+        alignment_day = parse_date(alignment_due, field="due_on")
+        _recognition_bad(
+            alignment_previous is not None
+            and alignment_day <= alignment_previous,
+            "alignment_due_order", "instalment due dates must increase")
+        alignment_previous = alignment_day
+        alignment_billed += alignment_amount
+        alignment_recognised = sponsor_recognition(
+            package_cents, alignment_billed, alignment_billed,
+            starts_on=starts_on, ends_on=ends_on,
+            as_of=alignment_day.isoformat()).recognition_recognised_cents
+        alignment_gap = alignment_billed - alignment_recognised
+        alignment_verdict = (
+            "ahead" if alignment_gap > alignment_tolerance
+            else "behind" if alignment_gap < -alignment_tolerance
+            else "aligned")
+        alignment_lines.append(InstalmentAlignment(
+            alignment_number=alignment_index, alignment_due_on=alignment_day,
+            alignment_instalment_cents=alignment_amount,
+            alignment_billed_cumulative_cents=alignment_billed,
+            alignment_recognised_cents=alignment_recognised,
+            alignment_gap_cents=alignment_gap,
+            alignment_verdict=alignment_verdict))
+    return tuple(alignment_lines)

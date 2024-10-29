@@ -258,3 +258,26 @@ def test_ageing_by_party_exact() -> None:
         arrears_ageing_by_party(
             (PartyBalance("Acme", "sponsor", date(2026, 11, 1), 0),),
             as_of="2026-11-14")
+
+
+def test_instalment_alignment_exact() -> None:
+    from seasonline.sponsor_recognition import instalment_alignment
+
+    lines = instalment_alignment(
+        90_000, (45_000, 45_000), ("2026-09-01", "2026-11-29"), **WINDOW)
+    assert [(row.alignment_number, row.alignment_due_on.isoformat(),
+             row.alignment_billed_cumulative_cents,
+             row.alignment_recognised_cents, row.alignment_gap_cents,
+             row.alignment_verdict) for row in lines] == [
+        (1, "2026-09-01", 45_000, 1_000, 44_000, "ahead"),
+        (2, "2026-11-29", 90_000, 90_000, 0, "aligned")]
+    behind = instalment_alignment(
+        90_000, (10_000, 80_000), ("2026-10-15", "2026-11-29"), **WINDOW)
+    assert behind[0].alignment_verdict == "behind"
+    with refused("alignment_schedule_total", InputError):
+        instalment_alignment(90_000, (45_000,), ("2026-09-01",), **WINDOW)
+    with refused("alignment_due_order", InputError):
+        instalment_alignment(90_000, (45_000, 45_000),
+                             ("2026-11-29", "2026-09-01"), **WINDOW)
+    with refused("alignment_schedule_shape", InputError):
+        instalment_alignment(90_000, (90_000,), (), **WINDOW)
