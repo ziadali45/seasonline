@@ -281,3 +281,33 @@ def test_instalment_alignment_exact() -> None:
                              ("2026-11-29", "2026-09-01"), **WINDOW)
     with refused("alignment_schedule_shape", InputError):
         instalment_alignment(90_000, (90_000,), (), **WINDOW)
+
+
+def test_sponsor_cash_forecast_exact() -> None:
+    from seasonline.sponsor_recognition import sponsor_cash_forecast
+
+    lines = sponsor_cash_forecast((
+        ("Acme", 90_000, 45_000, "2026-09-01", "2026-11-29", 2),
+        ("Beta", 60_000, 60_000, "2026-09-01", "2026-11-29", 2),
+        ("Gamma", 30_000, 0, "2026-12-01", "2027-02-28", 3),
+    ), as_of="2026-10-15", horizon_months=4)
+    assert [(row.forecast_month_start.isoformat(), row.forecast_due_cents,
+             row.forecast_overdue_cents, row.forecast_cumulative_cents,
+             row.forecast_sponsors) for row in lines] == [
+        ("2026-10-01", 45_000, 45_000, 45_000, ("Acme",)),
+        ("2026-11-01", 0, 0, 45_000, ()),
+        ("2026-12-01", 10_000, 0, 55_000, ("Gamma",)),
+        ("2027-01-01", 10_000, 0, 65_000, ("Gamma",))]
+    overdue = sponsor_cash_forecast((
+        ("Acme", 90_000, 0, "2026-09-01", "2026-11-29", 2),),
+        as_of="2026-10-15", horizon_months=2)
+    assert (overdue[0].forecast_due_cents,
+            overdue[0].forecast_overdue_cents) == (90_000, 90_000)
+    with refused("forecast_overpaid", InputError):
+        sponsor_cash_forecast(
+            (("Acme", 100, 200, "2026-09-01", "2026-11-29", 1),),
+            as_of="2026-10-15")
+    with refused("forecast_horizon", InputError):
+        sponsor_cash_forecast(
+            (("Acme", 100, 0, "2026-09-01", "2026-11-29", 1),),
+            as_of="2026-10-15", horizon_months=25)

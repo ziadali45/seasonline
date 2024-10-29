@@ -519,3 +519,100 @@ def instalment_alignment(package_cents: int, instalments: Sequence[int],
             alignment_gap_cents=alignment_gap,
             alignment_verdict=alignment_verdict))
     return tuple(alignment_lines)
+
+
+class CashForecastMonth(NamedTuple):
+    """Expected sponsor receipts inside one calendar month."""
+
+    forecast_month_start: date
+    forecast_due_cents: int
+    forecast_overdue_cents: int
+    forecast_cumulative_cents: int
+    forecast_sponsors: tuple[str, ...]
+
+
+def sponsor_cash_forecast(
+        sponsors: Sequence[tuple[str, int, int, str, str, int]], *,
+        as_of: str, horizon_months: int = 6
+        ) -> tuple[CashForecastMonth, ...]:
+    """Expected sponsor cash by month from unpaid package balances.
+
+    Each sponsor is ``(name, package, paid, starts_on, ends_on,
+    instalments)``; the unpaid remainder spreads over the
+    remaining instalment dates implied by an even schedule from
+    the window start, using the same exact split as billing.
+    Amounts already due at ``as_of`` land in the first forecast
+    month as overdue, never dropped for being late.  Fully paid
+    sponsors contribute nothing and are not named.  Months with
+    no expected cash inside the horizon still appear, so a dry
+    month reads as zero rather than missing.
+    """
+    from seasonline.money import split_cents
+    from seasonline.timeutil import add_months
+
+    _recognition_bad(not sponsors, "forecast_sponsors_empty",
+                     "at least one sponsor is required")
+    _recognition_bad(not 1 <= horizon_months <= 24, "forecast_horizon",
+                     "forecast horizon must lie in 1..24 months")
+    forecast_day = parse_date(as_of, field="as_of")
+    forecast_first = date(forecast_day.year, forecast_day.month, 1)
+    forecast_buckets: dict[date, list[int]] = {}
+    forecast_names: dict[date, set[str]] = {}
+    for (forecast_name, forecast_package, forecast_paid, forecast_starts,
+         forecast_ends, forecast_count) in sponsors:
+        _recognition_bad(not forecast_name.strip(), "forecast_sponsor_blank",
+                         "sponsor must be named")
+        _recognition_bad(forecast_package < 0 or forecast_paid < 0,
+                         "forecast_amount_negative",
+                         "sponsor amounts must not be negative")
+        _recognition_bad(forecast_paid > forecast_package,
+                         "forecast_overpaid",
+                         "paid beyond the package price")
+        _recognition_bad(not 1 <= forecast_count <= 24,
+                         "forecast_instalment_count",
+                         "instalment count must lie in 1..24")
+        if forecast_package == forecast_paid:
+            continue  # settled: no cash to forecast
+        forecast_start = parse_date(forecast_starts, field="starts_on")
+        forecast_end = parse_date(forecast_ends, field="ends_on")
+        _recognition_bad(forecast_start > forecast_end,
+                         "forecast_window", "package starts after it ends")
+        forecast_amounts = split_cents(forecast_package, forecast_count)
+        forecast_span_months = max(
+            1, (forecast_end.year - forecast_start.year) * 12
+            + forecast_end.month - forecast_start.month)
+        forecast_interval = max(1, forecast_span_months // forecast_count)
+        forecast_paid_left = forecast_paid
+        for forecast_index, forecast_amount in enumerate(forecast_amounts):
+            forecast_covered = min(forecast_amount, forecast_paid_left)
+            forecast_paid_left -= forecast_covered
+            forecast_owed = forecast_amount - forecast_covered
+            if forecast_owed <= 0:
+                continue  # paid cash covers the earliest instalments
+            forecast_due = add_months(
+                forecast_start, forecast_index * forecast_interval)
+            forecast_overdue = forecast_due < forecast_day
+            forecast_month = (forecast_first if forecast_overdue
+                              else date(forecast_due.year,
+                                        forecast_due.month, 1))
+            forecast_bucket = forecast_buckets.setdefault(
+                forecast_month, [0, 0])
+            forecast_bucket[0] += forecast_owed
+            forecast_bucket[1] += forecast_owed if forecast_overdue else 0
+            forecast_names.setdefault(forecast_month, set()).add(
+                forecast_name)
+    forecast_lines: list[CashForecastMonth] = []
+    forecast_cumulative = 0
+    for forecast_offset in range(horizon_months):
+        forecast_month = add_months(forecast_first, forecast_offset)
+        forecast_due_cents, forecast_overdue_cents = forecast_buckets.get(
+            forecast_month, [0, 0])
+        forecast_cumulative += forecast_due_cents
+        forecast_lines.append(CashForecastMonth(
+            forecast_month_start=forecast_month,
+            forecast_due_cents=forecast_due_cents,
+            forecast_overdue_cents=forecast_overdue_cents,
+            forecast_cumulative_cents=forecast_cumulative,
+            forecast_sponsors=tuple(sorted(
+                forecast_names.get(forecast_month, ())))))
+    return tuple(forecast_lines)
