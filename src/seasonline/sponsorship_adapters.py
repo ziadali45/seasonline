@@ -157,7 +157,38 @@ def sponsor_recognition_board(repo: Repository, *, as_of: str,
             "recognised_cents": sum(int(str(row["recognised_cents"]))
                 for row in recognition_sponsors), "deferred_cents": sum(
                 int(str(row["deferred_cents"]))
-                for row in recognition_sponsors)}
+                for row in recognition_sponsors),
+            "cash_forecast": _cash_forecast_rows(recognition_rows,
+                                                 recognition_day)}
+
+
+
+def _cash_forecast_rows(rows: list[dict[str, object]],
+                        as_of: str) -> list[dict[str, object]]:
+    """Expected sponsor cash by month; undated sponsors excluded.
+
+    Four instalments over the package window is the board's
+    stated assumption, named here rather than hidden in the
+    forecast engine; overpaid sponsors cap at the package so
+    the forecast never expects negative cash.
+    """
+    from seasonline.sponsor_recognition import sponsor_cash_forecast
+
+    dated = [row for row in rows if row["package_cents"]
+             and row["starts_on"] and row["ends_on"]]
+    if not dated:
+        return []
+    return [{"month_start": row.forecast_month_start.isoformat(),
+             "due_cents": row.forecast_due_cents,
+             "overdue_cents": row.forecast_overdue_cents,
+             "cumulative_cents": row.forecast_cumulative_cents,
+             "sponsors": list(row.forecast_sponsors)}
+            for row in sponsor_cash_forecast(
+                [(str(row["sponsor"]), int(str(row["package_cents"])),
+                  min(int(str(row["paid_cents"])),
+                      int(str(row["package_cents"]))),
+                  str(row["starts_on"]), str(row["ends_on"]), 4)
+                 for row in dated], as_of=as_of)]
 
 
 def sponsor_exceptions_board(repo: Repository, *, as_of: str,
