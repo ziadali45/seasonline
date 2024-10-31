@@ -153,3 +153,30 @@ def test_congestion_summary_exact() -> None:
     calm = congestion_summary((_slot(1, "Premier", date(2026, 9, 7)),
                                _slot(1, "Premier", date(2026, 9, 14))))
     assert (calm.summary_verdict, calm.summary_worst_score) == ("clear", 0)
+
+
+def test_venue_clash_lines_exact() -> None:
+    from seasonline.congestion_calendar import venue_clash_lines
+
+    lines = venue_clash_lines((
+        ("Arena", "Premier", date(2026, 9, 12)),
+        ("Arena", "Cup", date(2026, 9, 12)),
+        ("Arena", "Premier", date(2026, 9, 19)),
+        ("Dome", "Premier", date(2026, 9, 12)),
+    ))
+    assert [(row.venue_name, row.venue_fixtures, row.venue_competitions,
+             row.venue_same_day, row.venue_busiest_week.isoformat(),
+             row.venue_busiest_week_fixtures, row.venue_verdict)
+            for row in lines] == [
+        ("Arena", 3, ("Cup", "Premier"), 1, "2026-09-07", 2, "shared"),
+        ("Dome", 1, ("Premier",), 0, "2026-09-07", 1, "clear")]
+    overloaded = venue_clash_lines((
+        ("Arena", "Premier", date(2026, 9, 7)),
+        ("Arena", "Cup", date(2026, 9, 8)),
+    ), max_per_week=1)
+    assert overloaded[0].venue_verdict == "overloaded"
+    with refused("venue_fixtures_empty", InputError):
+        venue_clash_lines(())
+    with refused("venue_fixture_duplicate", InputError):
+        venue_clash_lines((("Arena", "Cup", date(2026, 9, 8)),
+                           ("Arena", "Cup", date(2026, 9, 8))))
