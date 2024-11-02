@@ -18,6 +18,7 @@ from seasonline.congestion_calendar import (
     congestion_summary,
     load_share_basis_points,
     rest_gap_lines,
+    venue_clash_lines,
     weekly_load_board,
     weekly_load_summaries,
 )
@@ -74,7 +75,39 @@ def season_weekly_load(repo: Repository, season_id: int, *, as_of: str,
                          "loaded_weeks": row.streak_loaded_weeks, "verdict": row.streak_verdict}
                         for row in congestion_streak_lines(
                             load_slots, cup_competition=cup_competition,
-                            playoff_competition=playoff_competition, max_per_week=max_per_week)]}
+                            playoff_competition=playoff_competition, max_per_week=max_per_week)],
+            "venues": _venue_rows(repo, season_id, as_of=as_of)}
+
+
+def _venue_rows(repo: Repository, season_id: int, *,
+                as_of: str) -> list[dict[str, object]]:
+    """Venue load across the season's competitions.
+
+    Fixtures without a venue cannot clash and are excluded;
+    every named venue is judged on its combined calendar.
+    """
+    venue_day = parse_date(as_of, field="as_of").isoformat()
+    venue_rows = repo.store.query(
+        "SELECT v.name AS venue, d.name AS competition, f.scheduled_on"
+        " FROM fixtures f JOIN divisions d ON d.id = f.division_id"
+        " JOIN venues v ON v.id = f.venue_id"
+        " WHERE d.season_id = ? AND f.scheduled_on >= ?"
+        " AND f.status IN ('scheduled', 'confirmed', 'postponed',"
+        " 'played', 'forfeited') ORDER BY f.scheduled_on, f.id",
+        (season_id, venue_day))
+    if not venue_rows:
+        return []
+    venue_fixtures = sorted({
+        (str(row["venue"]), str(row["competition"]),
+         parse_date(str(row["scheduled_on"]), field="scheduled_on"))
+        for row in venue_rows})
+    return [{"venue": row.venue_name, "fixtures": row.venue_fixtures,
+             "competitions": list(row.venue_competitions),
+             "same_day": row.venue_same_day,
+             "busiest_week": row.venue_busiest_week.isoformat(),
+             "busiest_week_fixtures": row.venue_busiest_week_fixtures,
+             "verdict": row.venue_verdict}
+            for row in venue_clash_lines(venue_fixtures)]
 
 
 def season_congestion_risk(repo: Repository, season_id: int, *, as_of: str,
