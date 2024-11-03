@@ -145,3 +145,52 @@ def test_ageing_concentration_edges() -> None:
     assert (concentration.concentration_worst_basis_points,
             concentration.concentration_verdict) == (2_500, "spread")
     assert all(row.ageing_verdict == "clear" for row in lines)
+
+
+def test_summary_and_forecast_boundaries() -> None:
+    from seasonline.congestion_calendar import congestion_summary
+    from seasonline.officials_double import duty_summary
+    from seasonline.sponsor_recognition import (
+        instalment_alignment,
+        sponsor_cash_forecast,
+    )
+    from seasonline.tariff_consistency import tariff_summary
+
+    stretched = congestion_summary((_slot(1, "Premier", 7), _slot(1, "Cup", 9)))
+    assert stretched.summary_verdict == "stretched"
+    duty = duty_summary((DutySlot(1, "Premier", date(2026, 9, 12)),))
+    assert (duty.dutysummary_verdict, duty.dutysummary_worst_official_id) == (
+        "clear", 1)
+    skewed = tariff_summary((_case(1, "Premier", 5_000),))
+    assert skewed.tariffsummary_verdict == "skewed"
+    aligned = instalment_alignment(
+        30_000, (30_000,), ("2026-09-30",),
+        starts_on="2026-09-01", ends_on="2026-09-30")
+    assert aligned[0].alignment_verdict == "aligned"
+    forecast = sponsor_cash_forecast(
+        (("Acme", 30_000, 30_000, "2026-09-01", "2026-09-30", 1),),
+        as_of="2026-09-15", horizon_months=3)
+    assert [row.forecast_due_cents for row in forecast] == [0, 0, 0]
+    assert forecast[-1].forecast_month_start == date(2026, 11, 1)
+
+
+def test_venue_and_party_boundaries() -> None:
+    from seasonline.congestion_calendar import venue_clash_lines
+    from seasonline.sponsor_recognition import (
+        PartyBalance,
+        arrears_ageing_by_party,
+    )
+
+    venue = venue_clash_lines(
+        (("Arena", "Premier", date(2026, 9, 7)),), max_per_week=1)
+    assert venue[0].venue_verdict == "clear"
+    party = arrears_ageing_by_party(
+        (PartyBalance("Acme", "sponsor", date(2026, 11, 14), 100),),
+        as_of="2026-11-14")
+    assert (party[0].partyageing_oldest_days,
+            party[0].partyageing_verdict) == (0, "clear")
+    critical = arrears_ageing_by_party(
+        (PartyBalance("Acme", "sponsor", date(2026, 8, 15), 100),),
+        as_of="2026-11-14")
+    assert critical[0].partyageing_oldest_days == 91
+    assert critical[0].partyageing_verdict == "critical"
