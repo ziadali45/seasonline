@@ -180,3 +180,22 @@ def test_venue_clash_lines_exact() -> None:
     with refused("venue_fixture_duplicate", InputError):
         venue_clash_lines((("Arena", "Cup", date(2026, 9, 8)),
                            ("Arena", "Cup", date(2026, 9, 8))))
+
+
+def test_postponement_candidates_exact() -> None:
+    from seasonline.congestion_calendar import postponement_candidates
+
+    candidates = postponement_candidates(SLOTS)
+    assert candidates
+    assert candidates[0].candidate_relief >= candidates[-1].candidate_relief
+    assert all(row.candidate_relief > 0 for row in candidates)
+    top = candidates[0]
+    assert (top.candidate_team_id, top.candidate_week_total) == (1, 4)
+    calm = postponement_candidates(
+        (_slot(1, "Premier", date(2026, 9, 7)),
+         _slot(1, "Premier", date(2026, 9, 14))))
+    assert calm == ()
+    limited = postponement_candidates(SLOTS, limit=1)
+    assert len(limited) == 1
+    with refused("load_candidate_limit", InputError):
+        postponement_candidates(SLOTS, limit=0)

@@ -484,3 +484,79 @@ def venue_clash_lines(
     return tuple(sorted(venue_lines, key=lambda row: (
         venue_rank[row.venue_verdict], -row.venue_fixtures,
         row.venue_name)))
+
+
+class PostponementCandidate(NamedTuple):
+    """One fixture whose move relieves the most congestion."""
+
+    candidate_team_id: int
+    candidate_competition: str
+    candidate_on: date
+    candidate_relief: int
+    candidate_breaches_removed: int
+    candidate_week_total: int
+
+
+def postponement_candidates(slots: Sequence[CupFixtureSlot], *,
+                            min_rest_days: int = 2,
+                            max_per_week: int = 3,
+                            cup_competition: str = "Cup",
+                            playoff_competition: str = "Playoffs",
+                            limit: int = 5
+                            ) -> tuple[PostponementCandidate, ...]:
+    """Fixtures to move first, ranked by congestion relief.
+
+    Relief is exact, not modelled: removing the fixture is
+    re-judged, and relief counts rest breaches removed plus
+    overloaded weeks removed, weighted as the risk score weights
+    them (breach two, overloaded week four).  Only fixtures with
+    positive relief are candidates; a clear calendar returns an
+    empty tuple rather than naming fixtures to move for nothing.
+    Ties break earliest date, then club, then competition.
+    """
+    from seasonline.cup_rest import rest_violations
+
+    _load_bad(not 1 <= limit <= 50, "load_candidate_limit",
+              "candidate limit must lie in 1..50")
+    candidate_ordered = _checked_slots(slots)
+    candidate_base_breaches = len(rest_violations(
+        candidate_ordered, min_rest_days=min_rest_days))
+    candidate_board = weekly_load_board(
+        candidate_ordered, cup_competition=cup_competition,
+        playoff_competition=playoff_competition, max_per_week=max_per_week)
+    candidate_base_overloaded = sum(
+        1 for row in candidate_board if row.load_verdict == "overloaded")
+    candidate_week_totals = {
+        (row.load_team_id, row.load_week_start): row.load_total
+        for row in candidate_board}
+    candidate_lines: list[PostponementCandidate] = []
+    for candidate_slot in candidate_ordered:
+        candidate_rest = tuple(
+            slot for slot in candidate_ordered if slot != candidate_slot)
+        if not candidate_rest:
+            continue  # moving the only fixture relieves nothing
+        candidate_breaches_removed = candidate_base_breaches - len(
+            rest_violations(candidate_rest, min_rest_days=min_rest_days))
+        candidate_overloaded_removed = candidate_base_overloaded - sum(
+            1 for row in weekly_load_board(
+                candidate_rest, cup_competition=cup_competition,
+                playoff_competition=playoff_competition,
+                max_per_week=max_per_week)
+            if row.load_verdict == "overloaded")
+        candidate_relief = (2 * candidate_breaches_removed
+                            + 4 * candidate_overloaded_removed)
+        if candidate_relief <= 0:
+            continue
+        candidate_monday = candidate_slot.slot_on - timedelta(
+            days=candidate_slot.slot_on.weekday())
+        candidate_lines.append(PostponementCandidate(
+            candidate_team_id=candidate_slot.slot_team_id,
+            candidate_competition=candidate_slot.slot_competition,
+            candidate_on=candidate_slot.slot_on,
+            candidate_relief=candidate_relief,
+            candidate_breaches_removed=candidate_breaches_removed,
+            candidate_week_total=candidate_week_totals[
+                (candidate_slot.slot_team_id, candidate_monday)]))
+    return tuple(sorted(candidate_lines, key=lambda row: (
+        -row.candidate_relief, row.candidate_on, row.candidate_team_id,
+        row.candidate_competition))[:limit])
