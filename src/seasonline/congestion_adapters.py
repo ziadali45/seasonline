@@ -17,6 +17,7 @@ from seasonline.congestion_calendar import (
     congestion_streak_lines,
     congestion_summary,
     load_share_basis_points,
+    postponement_candidates,
     rest_gap_lines,
     venue_clash_lines,
     weekly_load_board,
@@ -153,6 +154,18 @@ def season_congestion_risk(repo: Repository, season_id: int, *, as_of: str,
                            "verdict": row.gap_verdict}
                           for row in rest_gap_lines(
                               risk_slots, min_rest_days=min_rest_days)],
+            "postponement_candidates": [{
+                "club": risk_names[row.candidate_team_id],
+                "competition": row.candidate_competition,
+                "on": row.candidate_on.isoformat(),
+                "relief": row.candidate_relief,
+                "breaches_removed": row.candidate_breaches_removed,
+                "week_total": row.candidate_week_total}
+                for row in postponement_candidates(
+                    risk_slots, min_rest_days=min_rest_days,
+                    max_per_week=max_per_week,
+                    cup_competition=cup_competition,
+                    playoff_competition=playoff_competition)],
             "summary": _summary_row(risk_slots, risk_names,
                                     min_rest_days=min_rest_days,
                                     max_per_week=max_per_week,
