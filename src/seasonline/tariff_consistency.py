@@ -416,3 +416,69 @@ def tariff_summary(cases: Sequence[DecidedSanction], *,
         tariffsummary_worst_spread_basis_points=(
             tariffsummary_worst.consistency_fine_spread_basis_points),
         tariffsummary_verdict=tariffsummary_verdict)
+
+
+class FineCollectionLine(NamedTuple):
+    """Fines imposed, paid and waived for one offence."""
+
+    collection_offence: str
+    collection_cases: int
+    collection_imposed_cents: int
+    collection_paid_cents: int
+    collection_waived_cents: int
+    collection_outstanding_cents: int
+    collection_collected_basis_points: int
+    collection_verdict: str
+
+
+def fine_collection_lines(
+        fines: Sequence[tuple[str, int, int, int]]
+        ) -> tuple[FineCollectionLine, ...]:
+    """Fine collection per offence from (offence, imposed, paid, waived).
+
+    Outstanding is imposed minus paid minus waived, signed: a
+    negative outstanding means more was collected or waived than
+    imposed and is named ``over_collected``, never clamped to
+    zero.  Collected share is paid over imposed in basis
+    points.  The verdict is ``settled`` with nothing
+    outstanding, ``collecting`` at half or more collected, and
+    ``arrears`` below that.  Rows sort worst verdict, then
+    largest outstanding.
+    """
+    _tariff_bad(not fines, "collection_fines_empty",
+                "at least one fine record is required")
+    collection_lines: list[FineCollectionLine] = []
+    for collection_offence in sorted({_canonical(fine[0]) for fine in fines}):
+        collection_mine = [fine for fine in fines
+                           if _canonical(fine[0]) == collection_offence]
+        tariff_for(collection_offence)  # unknown offence refuses
+        _tariff_bad(any(min(fine[1], fine[2], fine[3]) < 0
+                        for fine in collection_mine),
+                    "collection_amount_negative",
+                    "fine amounts must not be negative")
+        collection_imposed = sum(fine[1] for fine in collection_mine)
+        collection_paid = sum(fine[2] for fine in collection_mine)
+        collection_waived = sum(fine[3] for fine in collection_mine)
+        collection_outstanding = (collection_imposed - collection_paid
+                                  - collection_waived)
+        collection_share = basis_points_of(collection_paid,
+                                           collection_imposed)
+        collection_verdict = (
+            "over_collected" if collection_outstanding < 0
+            else "settled" if collection_outstanding == 0
+            else "collecting" if collection_share >= 5_000
+            else "arrears")
+        collection_lines.append(FineCollectionLine(
+            collection_offence=collection_offence,
+            collection_cases=len(collection_mine),
+            collection_imposed_cents=collection_imposed,
+            collection_paid_cents=collection_paid,
+            collection_waived_cents=collection_waived,
+            collection_outstanding_cents=collection_outstanding,
+            collection_collected_basis_points=collection_share,
+            collection_verdict=collection_verdict))
+    collection_rank = {"over_collected": 0, "arrears": 1,
+                       "collecting": 2, "settled": 3}
+    return tuple(sorted(collection_lines, key=lambda row: (
+        collection_rank[row.collection_verdict],
+        -row.collection_outstanding_cents, row.collection_offence)))

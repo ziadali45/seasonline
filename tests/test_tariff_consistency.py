@@ -188,3 +188,31 @@ def test_tariff_summary_exact() -> None:
         5, 3, 2, 1, 1, 0, "violent_conduct", 10_000, "inconsistent")
     aligned = tariff_summary((_case(1, "dissent", "Premier", 2_500, ban=1),))
     assert aligned.tariffsummary_verdict == "consistent"
+
+
+def test_fine_collection_lines_exact() -> None:
+    from seasonline.tariff_consistency import fine_collection_lines
+
+    lines = fine_collection_lines((
+        ("violent-conduct", 15_000, 15_000, 0),
+        ("violent_conduct", 30_000, 10_000, 5_000),
+        ("dissent", 2_500, 0, 0),
+        ("spitting", 25_000, 0, 25_000),
+    ))
+    assert [(row.collection_offence, row.collection_cases,
+             row.collection_imposed_cents, row.collection_paid_cents,
+             row.collection_waived_cents,
+             row.collection_outstanding_cents,
+             row.collection_collected_basis_points,
+             row.collection_verdict) for row in lines] == [
+        ("dissent", 1, 2_500, 0, 0, 2_500, 0, "arrears"),
+        ("violent_conduct", 2, 45_000, 25_000, 5_000, 15_000, 5_555,
+         "collecting"),
+        ("spitting", 1, 25_000, 0, 25_000, 0, 0, "settled")]
+    over = fine_collection_lines((("dissent", 2_500, 3_000, 0),))
+    assert over[0].collection_verdict == "over_collected"
+    assert over[0].collection_outstanding_cents == -500
+    with refused("collection_fines_empty", InputError):
+        fine_collection_lines(())
+    with refused("collection_amount_negative", InputError):
+        fine_collection_lines((("dissent", -1, 0, 0),))
