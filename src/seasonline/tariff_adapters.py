@@ -13,6 +13,8 @@ dropped or forced into a tariff row.  Nothing here writes.
 
 from __future__ import annotations
 
+import json
+
 from seasonline.discipline_tariff import known_offences
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
@@ -21,6 +23,7 @@ from seasonline.tariff_consistency import (
     appeal_deviation_lines,
     division_appeal_lines,
     division_tariff_lines,
+    fine_collection_lines,
     offence_consistency_lines,
     offence_division_matrix,
     tariff_summary,
@@ -100,7 +103,48 @@ def season_tariff_consistency(repo: Repository, season_id: int, *, spread_tolera
                 "verdict": row.cell_verdict}
                 for row in offence_division_matrix(consistency_cases)],
             "summary": _tariff_summary_row(consistency_cases,
-                                           spread_tolerance_bp)}
+                                           spread_tolerance_bp),
+            "fine_collection": _fine_collection_rows(
+                repo, consistency_cases)}
+
+
+def _fine_collection_rows(
+        repo: Repository,
+        cases: list[DecidedSanction]) -> list[dict[str, object]]:
+    """Fine collection per offence for the season's decided cases.
+
+    Fine rows link to cases; paid and waived read the fine
+    status, imposed reads the amount.  Cases whose offence is
+    outside the tariff were already counted unpriced and their
+    fines stay out of this board for the same reason.
+    """
+    collection_case_ids = [case.decided_case_id for case in cases]
+    collection_offences = {case.decided_case_id: case.decided_offence
+                           for case in cases}
+    collection_rows = repo.store.query(
+        "SELECT case_id, amount_cents, status FROM fines"
+        " WHERE case_id IN (SELECT value FROM json_each(?))"
+        " ORDER BY id",
+        (json.dumps(collection_case_ids),))
+    collection_fines = [
+        (collection_offences[int(row["case_id"])],
+         int(row["amount_cents"]),
+         int(row["amount_cents"]) if row["status"] == "paid" else 0,
+         int(row["amount_cents"])
+         if row["status"] in ("waived", "overturned") else 0)
+        for row in collection_rows
+        if int(row["case_id"]) in collection_offences]
+    if not collection_fines:
+        return []
+    return [{"offence": row.collection_offence, "cases": row.collection_cases,
+             "imposed_cents": row.collection_imposed_cents,
+             "paid_cents": row.collection_paid_cents,
+             "waived_cents": row.collection_waived_cents,
+             "outstanding_cents": row.collection_outstanding_cents,
+             "collected_basis_points":
+                 row.collection_collected_basis_points,
+             "verdict": row.collection_verdict}
+            for row in fine_collection_lines(collection_fines)]
 
 
 def _tariff_summary_row(cases: list[DecidedSanction],
