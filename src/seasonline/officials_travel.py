@@ -51,10 +51,8 @@ class OfficialTravelRest(BlockerVerdict):
     busiest_day_matches: int
 
 
-def assess_official_travel_rest(
-        appointments: Iterable[OfficialAppointment], *,
-        max_travel_km: int, speed_kmh: int = 60,
-        min_rest_hours: int = 12,
+def assess_official_travel_rest(appointments: Iterable[OfficialAppointment], *,
+        max_travel_km: int, speed_kmh: int = 60, min_rest_hours: int = 12,
         daily_cap: int = 2) -> OfficialTravelRest:
     """Judge whether an official can travel and rest between matches.
 
@@ -66,13 +64,10 @@ def assess_official_travel_rest(
     ``daily_cap`` matches in a day blocks the excess appointments.
     """
     require_positive(speed_kmh, "travel_speed", "speed must be positive")
-    require_input(max_travel_km >= 0, "max_travel_km",
-                  "max travel must not be negative")
-    require_input(min_rest_hours >= 0, "min_rest_hours",
-                  "minimum rest must not be negative")
+    require_input(max_travel_km >= 0, "max_travel_km", "max travel must not be negative")
+    require_input(min_rest_hours >= 0, "min_rest_hours", "minimum rest must not be negative")
     require_positive(daily_cap, "daily_cap", "daily cap must be positive")
-    ordered_appointments = sorted(
-        appointments,
+    ordered_appointments = sorted(appointments,
         key=lambda row: (row.scheduled_on, row.kickoff_at, row.fixture_id))
     travel_legs: list[TravelLeg] = []
     all_blockers: list[str] = []
@@ -83,54 +78,42 @@ def assess_official_travel_rest(
                          "fixture duration must be positive")
         require_input(appointment.travel_km >= 0, "travel_km",
                       "travel distance must not be negative")
-        appointment_day = parse_date(appointment.scheduled_on,
-                                     field="scheduled_on")
-        kickoff = minutes_of(parse_time(appointment.kickoff_at,
-                                        field="kickoff_at"))
+        appointment_day = parse_date(appointment.scheduled_on, field="scheduled_on")
+        kickoff = minutes_of(parse_time(appointment.kickoff_at, field="kickoff_at"))
         travel_minutes = -(-appointment.travel_km * 60 // speed_kmh)
         leg_blockers: list[str] = []
 
-        def add_leg_blocker(blocker_text: str,
-                            target: list[str] = leg_blockers) -> None:
+        def add_leg_blocker(blocker_text: str, target: list[str] = leg_blockers) -> None:
             target.append(blocker_text)
 
         if appointment.travel_km > max_travel_km:
-            add_leg_blocker(
-                f"travel_exceeds_max:{appointment.travel_km}>{max_travel_km}")
+            add_leg_blocker(f"travel_exceeds_max:{appointment.travel_km}>{max_travel_km}")
         gap_minutes: int | None = None
         if previous_finish is not None:
             previous_day, previous_end = previous_finish
             day_gap = (appointment_day - parse_date(previous_day)).days
             gap_minutes = day_gap * 1440 + kickoff - previous_end
             if day_gap == 0 and gap_minutes < travel_minutes:
-                add_leg_blocker(
-                    f"insufficient_gap:{gap_minutes}<{travel_minutes}")
+                add_leg_blocker(f"insufficient_gap:{gap_minutes}<{travel_minutes}")
             if day_gap > 0 and gap_minutes < min_rest_hours * 60:
-                add_leg_blocker(
-                    f"rest_shortfall:{gap_minutes}<{min_rest_hours * 60}")
+                add_leg_blocker(f"rest_shortfall:{gap_minutes}<{min_rest_hours * 60}")
         day_key = appointment_day.isoformat()
         day_counts[day_key] = day_counts.get(day_key, 0) + 1
         if day_counts[day_key] > daily_cap:
             add_leg_blocker(f"daily_cap:{day_counts[day_key]}>{daily_cap}")
-        travel_legs.append(TravelLeg(
-            appointment.fixture_id, travel_minutes, gap_minutes,
+        travel_legs.append(TravelLeg(appointment.fixture_id, travel_minutes, gap_minutes,
             tuple(leg_blockers)))
-        all_blockers.extend(
-            f"{blocker}:fixture{appointment.fixture_id}"
+        all_blockers.extend(f"{blocker}:fixture{appointment.fixture_id}"
             for blocker in leg_blockers)
         previous_finish = (day_key, kickoff + appointment.duration_minutes)
-    busiest = max(day_counts.items(), key=lambda item: (item[1], item[0]),
-                  default=(None, 0))
-    return OfficialTravelRest(
-        legs=tuple(travel_legs),
+    busiest = max(day_counts.items(), key=lambda item: (item[1], item[0]), default=(None, 0))
+    return OfficialTravelRest(legs=tuple(travel_legs),
         total_travel_km=sum(row.travel_km for row in ordered_appointments),
         total_travel_minutes=sum(leg.travel_minutes for leg in travel_legs),
-        busiest_day=busiest[0], busiest_day_matches=busiest[1],
-        blockers=tuple(all_blockers))
+        busiest_day=busiest[0], busiest_day_matches=busiest[1], blockers=tuple(all_blockers))
 
 
-def official_travel_rest(
-        repo: Repository, official_id: int, *, on: str,
+def official_travel_rest(repo: Repository, official_id: int, *, on: str,
         window_days: int = 7) -> dict[str, object]:
     """Travel and rest judgement for an official's coming window.
 
@@ -142,8 +125,7 @@ def official_travel_rest(
     """
     official_row = repo.get("official", official_id)
     window_start = parse_date(on, field="on")
-    require_positive(window_days, "window_days",
-                     "window days must be positive")
+    require_positive(window_days, "window_days", "window days must be positive")
     first_day = (window_start - timedelta(days=1)).isoformat()
     last_day = (window_start + timedelta(days=window_days)).isoformat()
     assignment_rows = repo.store.query(
@@ -155,25 +137,17 @@ def official_travel_rest(
         " WHERE a.official_id = ?"
         " AND a.status IN ('offered','confirmed','completed')"
         " AND f.scheduled_on >= ? AND f.scheduled_on <= ?"
-        " ORDER BY f.scheduled_on, f.kickoff_at, a.id",
-        (official_id, first_day, last_day))
+        " ORDER BY f.scheduled_on, f.kickoff_at, a.id", (official_id, first_day, last_day))
     recorded_cap = official_row["max_travel_km"]
-    verdict = assess_official_travel_rest(
-        [OfficialAppointment(int(row["fixture_id"]),
+    verdict = assess_official_travel_rest([OfficialAppointment(int(row["fixture_id"]),
                              str(row["scheduled_on"]), str(row["kickoff_at"]),
-                             int(row["duration_minutes"]),
-                             int(row["travel_km"] or 0))
+                             int(row["duration_minutes"]), int(row["travel_km"] or 0))
          for row in assignment_rows],
         max_travel_km=int(recorded_cap) if recorded_cap is not None else 10**9)
-    return {
-        "official_id": official_id, "official": official_row["full_name"],
+    return {"official_id": official_id, "official": official_row["full_name"],
         "home_city": official_row["home_city"], "on": window_start.isoformat(),
-        "window_days": window_days,
-        "max_travel_km": recorded_cap,
-        "legs": [leg._asdict() for leg in verdict.legs],
-        "total_travel_km": verdict.total_travel_km,
-        "total_travel_minutes": verdict.total_travel_minutes,
-        "busiest_day": verdict.busiest_day,
+        "window_days": window_days, "max_travel_km": recorded_cap,
+        "legs": [leg._asdict() for leg in verdict.legs], "total_travel_km": verdict.total_travel_km,
+        "total_travel_minutes": verdict.total_travel_minutes, "busiest_day": verdict.busiest_day,
         "busiest_day_matches": verdict.busiest_day_matches,
-        "blockers": list(verdict.blockers), "ok": verdict.ok,
-    }
+        "blockers": list(verdict.blockers), "ok": verdict.ok,}

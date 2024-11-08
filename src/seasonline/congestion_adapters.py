@@ -80,34 +80,28 @@ def season_weekly_load(repo: Repository, season_id: int, *, as_of: str,
             "venues": _venue_rows(repo, season_id, as_of=as_of)}
 
 
-def _venue_rows(repo: Repository, season_id: int, *,
-                as_of: str) -> list[dict[str, object]]:
+def _venue_rows(repo: Repository, season_id: int, *, as_of: str) -> list[dict[str, object]]:
     """Venue load across the season's competitions.
 
     Fixtures without a venue cannot clash and are excluded;
     every named venue is judged on its combined calendar.
     """
     venue_day = parse_date(as_of, field="as_of").isoformat()
-    venue_rows = repo.store.query(
-        "SELECT v.name AS venue, d.name AS competition, f.scheduled_on"
+    venue_rows = repo.store.query("SELECT v.name AS venue, d.name AS competition, f.scheduled_on"
         " FROM fixtures f JOIN divisions d ON d.id = f.division_id"
         " JOIN venues v ON v.id = f.venue_id"
         " WHERE d.season_id = ? AND f.scheduled_on >= ?"
         " AND f.status IN ('scheduled', 'confirmed', 'postponed',"
-        " 'played', 'forfeited') ORDER BY f.scheduled_on, f.id",
-        (season_id, venue_day))
+        " 'played', 'forfeited') ORDER BY f.scheduled_on, f.id", (season_id, venue_day))
     if not venue_rows:
         return []
-    venue_fixtures = sorted({
-        (str(row["venue"]), str(row["competition"]),
+    venue_fixtures = sorted({(str(row["venue"]), str(row["competition"]),
          parse_date(str(row["scheduled_on"]), field="scheduled_on"))
         for row in venue_rows})
     return [{"venue": row.venue_name, "fixtures": row.venue_fixtures,
-             "competitions": list(row.venue_competitions),
-             "same_day": row.venue_same_day,
+             "competitions": list(row.venue_competitions), "same_day": row.venue_same_day,
              "busiest_week": row.venue_busiest_week.isoformat(),
-             "busiest_week_fixtures": row.venue_busiest_week_fixtures,
-             "verdict": row.venue_verdict}
+             "busiest_week_fixtures": row.venue_busiest_week_fixtures, "verdict": row.venue_verdict}
             for row in venue_clash_lines(venue_fixtures)]
 
 
@@ -134,56 +128,37 @@ def season_congestion_risk(repo: Repository, season_id: int, *, as_of: str,
                        "busiest_week_total": row.risk_busiest_total,
                        "worst_shortfall_days": row.risk_worst_shortfall_days,
                        "verdict": row.risk_verdict} for row in risk_lines],
-            "mix": [{"club": risk_names[row.mix_team_id],
-                     "fixtures": row.mix_total,
+            "mix": [{"club": risk_names[row.mix_team_id], "fixtures": row.mix_total,
                      "league_basis_points": row.mix_league_basis_points,
                      "cup_basis_points": row.mix_cup_basis_points,
                      "playoff_basis_points": row.mix_playoff_basis_points,
-                     "competitions": row.mix_competitions,
-                     "verdict": row.mix_verdict}
-                    for row in competition_mix_lines(
-                        risk_slots, cup_competition=cup_competition,
+                     "competitions": row.mix_competitions, "verdict": row.mix_verdict}
+                    for row in competition_mix_lines(risk_slots, cup_competition=cup_competition,
                         playoff_competition=playoff_competition)],
-            "rest_gaps": [{"club": risk_names[row.gap_team_id],
-                           "fixtures": row.gap_fixtures,
-                           "same_day": row.gap_same_day,
-                           "one_day": row.gap_one_day,
-                           "two_days": row.gap_two_days,
-                           "three_plus": row.gap_three_plus,
+            "rest_gaps": [{"club": risk_names[row.gap_team_id], "fixtures": row.gap_fixtures,
+                           "same_day": row.gap_same_day, "one_day": row.gap_one_day,
+                           "two_days": row.gap_two_days, "three_plus": row.gap_three_plus,
                            "mean_basis_points": row.gap_mean_basis_points,
                            "verdict": row.gap_verdict}
-                          for row in rest_gap_lines(
-                              risk_slots, min_rest_days=min_rest_days)],
-            "postponement_candidates": [{
-                "club": risk_names[row.candidate_team_id],
-                "competition": row.candidate_competition,
-                "on": row.candidate_on.isoformat(),
-                "relief": row.candidate_relief,
-                "breaches_removed": row.candidate_breaches_removed,
+                          for row in rest_gap_lines(risk_slots, min_rest_days=min_rest_days)],
+            "postponement_candidates": [{"club": risk_names[row.candidate_team_id],
+                "competition": row.candidate_competition, "on": row.candidate_on.isoformat(),
+                "relief": row.candidate_relief, "breaches_removed": row.candidate_breaches_removed,
                 "week_total": row.candidate_week_total}
-                for row in postponement_candidates(
-                    risk_slots, min_rest_days=min_rest_days,
-                    max_per_week=max_per_week,
-                    cup_competition=cup_competition,
+                for row in postponement_candidates(risk_slots, min_rest_days=min_rest_days,
+                    max_per_week=max_per_week, cup_competition=cup_competition,
                     playoff_competition=playoff_competition)],
-            "summary": _summary_row(risk_slots, risk_names,
-                                    min_rest_days=min_rest_days,
-                                    max_per_week=max_per_week,
-                                    cup_competition=cup_competition,
+            "summary": _summary_row(risk_slots, risk_names, min_rest_days=min_rest_days,
+                                    max_per_week=max_per_week, cup_competition=cup_competition,
                                     playoff_competition=playoff_competition)}
 
 
-def _summary_row(slots: list, names: dict[int, str], *,
-                 min_rest_days: int, max_per_week: int,
-                 cup_competition: str,
-                 playoff_competition: str) -> dict[str, object]:
+def _summary_row(slots: list, names: dict[int, str], *, min_rest_days: int, max_per_week: int,
+                 cup_competition: str, playoff_competition: str) -> dict[str, object]:
     """Season congestion summary as a plain board row."""
-    summary = congestion_summary(
-        slots, min_rest_days=min_rest_days, max_per_week=max_per_week,
-        cup_competition=cup_competition,
-        playoff_competition=playoff_competition)
-    return {"clubs": summary.summary_clubs,
-            "fixtures": summary.summary_fixtures,
+    summary = congestion_summary(slots, min_rest_days=min_rest_days, max_per_week=max_per_week,
+        cup_competition=cup_competition, playoff_competition=playoff_competition)
+    return {"clubs": summary.summary_clubs, "fixtures": summary.summary_fixtures,
             "competitions": list(summary.summary_competitions),
             "clubs_overloaded": summary.summary_clubs_overloaded,
             "clubs_at_risk": summary.summary_clubs_at_risk,
@@ -191,8 +166,7 @@ def _summary_row(slots: list, names: dict[int, str], *,
             "cross_competition_breaches": summary.summary_cross_breaches,
             "overloaded_weeks": summary.summary_overloaded_weeks,
             "worst_club": names[summary.summary_worst_club_id],
-            "worst_score": summary.summary_worst_score,
-            "verdict": summary.summary_verdict}
+            "worst_score": summary.summary_worst_score, "verdict": summary.summary_verdict}
 
 
 def season_official_double_duty(repo: Repository, season_id: int, *,
@@ -244,26 +218,19 @@ def season_official_double_duty(repo: Repository, season_id: int, *,
                        "week_start": row.dutyweek_week_start.isoformat(),
                        "duties": row.dutyweek_duties,
                        "competitions": list(row.dutyweek_competitions),
-                       "same_day": row.dutyweek_same_day,
-                       "verdict": row.dutyweek_verdict}
-                      for row in duty_week_lines(
-                          duty_slots, max_per_week=max_per_week)],
-            "summary": _duty_summary_row(duty_slots, duty_names,
-                                         min_rest_days=min_rest_days,
+                       "same_day": row.dutyweek_same_day, "verdict": row.dutyweek_verdict}
+                      for row in duty_week_lines(duty_slots, max_per_week=max_per_week)],
+            "summary": _duty_summary_row(duty_slots, duty_names, min_rest_days=min_rest_days,
                                          max_per_week=max_per_week)}
 
-def _duty_summary_row(slots: list, names: dict[int, str], *,
-                      min_rest_days: int,
+def _duty_summary_row(slots: list, names: dict[int, str], *, min_rest_days: int,
                       max_per_week: int) -> dict[str, object]:
     """Official duty summary as a plain board row."""
-    summary = duty_summary(slots, min_rest_days=min_rest_days,
-                           max_per_week=max_per_week)
-    return {"officials": summary.dutysummary_officials,
-            "duties": summary.dutysummary_duties,
+    summary = duty_summary(slots, min_rest_days=min_rest_days, max_per_week=max_per_week)
+    return {"officials": summary.dutysummary_officials, "duties": summary.dutysummary_duties,
             "competitions": list(summary.dutysummary_competitions),
             "overloaded": summary.dutysummary_overloaded,
-            "stretched": summary.dutysummary_stretched,
-            "same_day": summary.dutysummary_same_day,
+            "stretched": summary.dutysummary_stretched, "same_day": summary.dutysummary_same_day,
             "cross_competition_days": summary.dutysummary_cross_days,
             "rest_breaches": summary.dutysummary_rest_breaches,
             "worst_official": names[summary.dutysummary_worst_official_id],
