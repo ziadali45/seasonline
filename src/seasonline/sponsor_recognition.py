@@ -355,8 +355,7 @@ def ageing_concentration(lines: Sequence[AgeingLine]) -> AgeingConcentration:
     """
     _recognition_bad(not lines, "concentration_lines_empty", "at least one ageing line is required")
     concentration_total = sum(row.ageing_total_cents for row in lines)
-    concentration_worst = max(lines, key=lambda row: (row.ageing_total_cents,
-                                tuple(-ord(char)
+    concentration_worst = max(lines, key=lambda row: (row.ageing_total_cents, tuple(-ord(char)
                                       for char in row.ageing_fee_type)))
     concentration_share = basis_points_of(
         concentration_worst.ageing_total_cents, concentration_total)
@@ -404,43 +403,32 @@ def arrears_ageing_by_party(balances: Sequence[PartyBalance], *,
     is overdue, and ``clear`` otherwise.  Rows sort worst
     verdict, then largest overdue, then party name.
     """
-    _recognition_bad(not balances, "party_balances_empty",
-                     "at least one party balance is required")
+    _recognition_bad(not balances, "party_balances_empty", "at least one party balance is required")
     _recognition_bad(any(not balance.party_name.strip()
                          or not balance.party_fee_type.strip()
-                         for balance in balances),
-                     "party_balance_blank",
+                         for balance in balances), "party_balance_blank",
                      "party and fee type must be named")
     _recognition_bad(any(balance.party_cents <= 0 for balance in balances),
-                     "party_balance_nonpositive",
-                     "party balance must be positive cents")
+                     "party_balance_nonpositive", "party balance must be positive cents")
     partyageing_day = parse_date(as_of, field="as_of")
     partyageing_lines: list[PartyAgeingLine] = []
     for partyageing_name in sorted({balance.party_name
                                     for balance in balances}):
         partyageing_mine = [balance for balance in balances
                             if balance.party_name == partyageing_name]
-        partyageing_overdue = [
-            balance for balance in partyageing_mine
+        partyageing_overdue = [balance for balance in partyageing_mine
             if balance.party_due_on < partyageing_day]
-        partyageing_oldest = max(
-            ((partyageing_day - balance.party_due_on).days
+        partyageing_oldest = max(((partyageing_day - balance.party_due_on).days
              for balance in partyageing_overdue), default=0)
-        partyageing_verdict = (
-            "critical" if partyageing_oldest > 90
+        partyageing_verdict = ("critical" if partyageing_oldest > 90
             else "watch" if partyageing_overdue else "clear")
-        partyageing_lines.append(PartyAgeingLine(
-            partyageing_name=partyageing_name,
-            partyageing_invoices=len(partyageing_mine),
-            partyageing_fee_types=tuple(sorted(
+        partyageing_lines.append(PartyAgeingLine(partyageing_name=partyageing_name,
+            partyageing_invoices=len(partyageing_mine), partyageing_fee_types=tuple(sorted(
                 {balance.party_fee_type for balance in partyageing_mine})),
-            partyageing_current_cents=sum(
-                balance.party_cents for balance in partyageing_mine
-                if balance.party_due_on >= partyageing_day),
-            partyageing_overdue_cents=sum(
+            partyageing_current_cents=sum(balance.party_cents for balance in partyageing_mine
+                if balance.party_due_on >= partyageing_day), partyageing_overdue_cents=sum(
                 balance.party_cents for balance in partyageing_overdue),
-            partyageing_oldest_days=partyageing_oldest,
-            partyageing_total_cents=sum(
+            partyageing_oldest_days=partyageing_oldest, partyageing_total_cents=sum(
                 balance.party_cents for balance in partyageing_mine),
             partyageing_verdict=partyageing_verdict))
     partyageing_rank = {"critical": 0, "watch": 1, "clear": 2}
@@ -463,8 +451,7 @@ class InstalmentAlignment(NamedTuple):
 
 def instalment_alignment(package_cents: int, instalments: Sequence[int],
                          due_dates: Sequence[str], *, starts_on: str,
-                         ends_on: str, tolerance_bp: int = 500
-                         ) -> tuple[InstalmentAlignment, ...]:
+                         ends_on: str, tolerance_bp: int = 500) -> tuple[InstalmentAlignment, ...]:
     """Billing instalments judged against recognised revenue.
 
     At each due date, cumulative billed is compared with revenue
@@ -472,22 +459,17 @@ def instalment_alignment(package_cents: int, instalments: Sequence[int],
     recognition beyond ``tolerance_bp`` of the package,
     ``behind`` when it lags beyond it, ``aligned`` inside.
     Instalments must sum to the package exactly -- a schedule
-    that bills a different total than the package sold refuses,
-    never prorated into agreement.
+    that bills a different total than the package sold refuses, never prorated into agreement.
     """
     _recognition_bad(package_cents <= 0, "alignment_package",
                      "aligned package price must be positive cents")
     _recognition_bad(not instalments or len(instalments) != len(due_dates),
-                     "alignment_schedule_shape",
-                     "instalments and due dates must pair up")
-    _recognition_bad(any(amount <= 0 for amount in instalments),
-                     "alignment_instalment_nonpositive",
+                     "alignment_schedule_shape", "instalments and due dates must pair up")
+    _recognition_bad(any(amount <= 0 for amount in instalments), "alignment_instalment_nonpositive",
                      "instalment must be positive cents")
-    _recognition_bad(sum(instalments) != package_cents,
-                     "alignment_schedule_total",
+    _recognition_bad(sum(instalments) != package_cents, "alignment_schedule_total",
                      "instalments must sum to the package price")
-    _recognition_bad(not 0 <= tolerance_bp <= 10_000,
-                     "alignment_tolerance",
+    _recognition_bad(not 0 <= tolerance_bp <= 10_000, "alignment_tolerance",
                      "alignment tolerance must lie in 0..10000bp")
     alignment_tolerance = package_cents * tolerance_bp // 10_000
     alignment_lines: list[InstalmentAlignment] = []
@@ -496,27 +478,23 @@ def instalment_alignment(package_cents: int, instalments: Sequence[int],
     for alignment_index, (alignment_amount, alignment_due) in enumerate(
             zip(instalments, due_dates, strict=True), start=1):
         alignment_day = parse_date(alignment_due, field="due_on")
-        _recognition_bad(
-            alignment_previous is not None
+        _recognition_bad(alignment_previous is not None
             and alignment_day <= alignment_previous,
             "alignment_due_order", "instalment due dates must increase")
         alignment_previous = alignment_day
         alignment_billed += alignment_amount
         alignment_recognised = sponsor_recognition(
-            package_cents, alignment_billed, alignment_billed,
-            starts_on=starts_on, ends_on=ends_on,
+            package_cents, alignment_billed, alignment_billed, starts_on=starts_on, ends_on=ends_on,
             as_of=alignment_day.isoformat()).recognition_recognised_cents
         alignment_gap = alignment_billed - alignment_recognised
-        alignment_verdict = (
-            "ahead" if alignment_gap > alignment_tolerance
+        alignment_verdict = ("ahead" if alignment_gap > alignment_tolerance
             else "behind" if alignment_gap < -alignment_tolerance
             else "aligned")
         alignment_lines.append(InstalmentAlignment(
             alignment_number=alignment_index, alignment_due_on=alignment_day,
             alignment_instalment_cents=alignment_amount,
             alignment_billed_cumulative_cents=alignment_billed,
-            alignment_recognised_cents=alignment_recognised,
-            alignment_gap_cents=alignment_gap,
+            alignment_recognised_cents=alignment_recognised, alignment_gap_cents=alignment_gap,
             alignment_verdict=alignment_verdict))
     return tuple(alignment_lines)
 
@@ -531,10 +509,8 @@ class CashForecastMonth(NamedTuple):
     forecast_sponsors: tuple[str, ...]
 
 
-def sponsor_cash_forecast(
-        sponsors: Sequence[tuple[str, int, int, str, str, int]], *,
-        as_of: str, horizon_months: int = 6
-        ) -> tuple[CashForecastMonth, ...]:
+def sponsor_cash_forecast(sponsors: Sequence[tuple[str, int, int, str, str, int]], *,
+        as_of: str, horizon_months: int = 6) -> tuple[CashForecastMonth, ...]:
     """Expected sponsor cash by month from unpaid package balances.
 
     Each sponsor is ``(name, package, paid, starts_on, ends_on,
@@ -550,8 +526,7 @@ def sponsor_cash_forecast(
     from seasonline.money import split_cents
     from seasonline.timeutil import add_months
 
-    _recognition_bad(not sponsors, "forecast_sponsors_empty",
-                     "at least one sponsor is required")
+    _recognition_bad(not sponsors, "forecast_sponsors_empty", "at least one sponsor is required")
     _recognition_bad(not 1 <= horizon_months <= 24, "forecast_horizon",
                      "forecast horizon must lie in 1..24 months")
     forecast_day = parse_date(as_of, field="as_of")
@@ -562,14 +537,11 @@ def sponsor_cash_forecast(
          forecast_ends, forecast_count) in sponsors:
         _recognition_bad(not forecast_name.strip(), "forecast_sponsor_blank",
                          "sponsor must be named")
-        _recognition_bad(forecast_package < 0 or forecast_paid < 0,
-                         "forecast_amount_negative",
+        _recognition_bad(forecast_package < 0 or forecast_paid < 0, "forecast_amount_negative",
                          "sponsor amounts must not be negative")
-        _recognition_bad(forecast_paid > forecast_package,
-                         "forecast_overpaid",
+        _recognition_bad(forecast_paid > forecast_package, "forecast_overpaid",
                          "paid beyond the package price")
-        _recognition_bad(not 1 <= forecast_count <= 24,
-                         "forecast_instalment_count",
+        _recognition_bad(not 1 <= forecast_count <= 24, "forecast_instalment_count",
                          "instalment count must lie in 1..24")
         if forecast_package == forecast_paid:
             continue  # settled: no cash to forecast
@@ -578,8 +550,7 @@ def sponsor_cash_forecast(
         _recognition_bad(forecast_start > forecast_end,
                          "forecast_window", "package starts after it ends")
         forecast_amounts = split_cents(forecast_package, forecast_count)
-        forecast_span_months = max(
-            1, (forecast_end.year - forecast_start.year) * 12
+        forecast_span_months = max(1, (forecast_end.year - forecast_start.year) * 12
             + forecast_end.month - forecast_start.month)
         forecast_interval = max(1, forecast_span_months // forecast_count)
         forecast_paid_left = forecast_paid
@@ -589,30 +560,22 @@ def sponsor_cash_forecast(
             forecast_owed = forecast_amount - forecast_covered
             if forecast_owed <= 0:
                 continue  # paid cash covers the earliest instalments
-            forecast_due = add_months(
-                forecast_start, forecast_index * forecast_interval)
+            forecast_due = add_months(forecast_start, forecast_index * forecast_interval)
             forecast_overdue = forecast_due < forecast_day
             forecast_month = (forecast_first if forecast_overdue
-                              else date(forecast_due.year,
-                                        forecast_due.month, 1))
-            forecast_bucket = forecast_buckets.setdefault(
-                forecast_month, [0, 0])
+                              else date(forecast_due.year, forecast_due.month, 1))
+            forecast_bucket = forecast_buckets.setdefault(forecast_month, [0, 0])
             forecast_bucket[0] += forecast_owed
             forecast_bucket[1] += forecast_owed if forecast_overdue else 0
-            forecast_names.setdefault(forecast_month, set()).add(
-                forecast_name)
+            forecast_names.setdefault(forecast_month, set()).add(forecast_name)
     forecast_lines: list[CashForecastMonth] = []
     forecast_cumulative = 0
     for forecast_offset in range(horizon_months):
         forecast_month = add_months(forecast_first, forecast_offset)
-        forecast_due_cents, forecast_overdue_cents = forecast_buckets.get(
-            forecast_month, [0, 0])
+        forecast_due_cents, forecast_overdue_cents = forecast_buckets.get(forecast_month, [0, 0])
         forecast_cumulative += forecast_due_cents
-        forecast_lines.append(CashForecastMonth(
-            forecast_month_start=forecast_month,
-            forecast_due_cents=forecast_due_cents,
-            forecast_overdue_cents=forecast_overdue_cents,
-            forecast_cumulative_cents=forecast_cumulative,
-            forecast_sponsors=tuple(sorted(
+        forecast_lines.append(CashForecastMonth(forecast_month_start=forecast_month,
+            forecast_due_cents=forecast_due_cents, forecast_overdue_cents=forecast_overdue_cents,
+            forecast_cumulative_cents=forecast_cumulative, forecast_sponsors=tuple(sorted(
                 forecast_names.get(forecast_month, ())))))
     return tuple(forecast_lines)

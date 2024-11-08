@@ -92,24 +92,17 @@ def season_tariff_consistency(repo: Repository, season_id: int, *, spread_tolera
                 "below_tariff": row.division_below_tariff, "at_tariff": row.division_at_tariff,
                 "worst_deviation_basis_points":
                     row.division_worst_deviation_basis_points, "verdict": row.division_verdict}
-                for row in division_tariff_lines(consistency_cases)],
-            "matrix": [{
-                "offence": row.cell_offence, "division": row.cell_division,
-                "cases": row.cell_cases,
-                "mean_fine_cents": row.cell_mean_fine_cents,
-                "mean_deviation_basis_points":
+                for row in division_tariff_lines(consistency_cases)], "matrix": [{
+                "offence": row.cell_offence, "division": row.cell_division, "cases": row.cell_cases,
+                "mean_fine_cents": row.cell_mean_fine_cents, "mean_deviation_basis_points":
                     row.cell_mean_deviation_basis_points,
-                "mean_ban_matches": row.cell_mean_ban_matches,
-                "verdict": row.cell_verdict}
+                "mean_ban_matches": row.cell_mean_ban_matches, "verdict": row.cell_verdict}
                 for row in offence_division_matrix(consistency_cases)],
-            "summary": _tariff_summary_row(consistency_cases,
-                                           spread_tolerance_bp),
-            "fine_collection": _fine_collection_rows(
-                repo, consistency_cases)}
+            "summary": _tariff_summary_row(consistency_cases, spread_tolerance_bp),
+            "fine_collection": _fine_collection_rows(repo, consistency_cases)}
 
 
-def _fine_collection_rows(
-        repo: Repository,
+def _fine_collection_rows(repo: Repository,
         cases: list[DecidedSanction]) -> list[dict[str, object]]:
     """Fine collection per offence for the season's decided cases.
 
@@ -121,15 +114,11 @@ def _fine_collection_rows(
     collection_case_ids = [case.decided_case_id for case in cases]
     collection_offences = {case.decided_case_id: case.decided_offence
                            for case in cases}
-    collection_rows = repo.store.query(
-        "SELECT case_id, amount_cents, status FROM fines"
+    collection_rows = repo.store.query("SELECT case_id, amount_cents, status FROM fines"
         " WHERE case_id IN (SELECT value FROM json_each(?))"
-        " ORDER BY id",
-        (json.dumps(collection_case_ids),))
-    collection_fines = [
-        (collection_offences[int(row["case_id"])],
-         int(row["amount_cents"]),
-         int(row["amount_cents"]) if row["status"] == "paid" else 0,
+        " ORDER BY id", (json.dumps(collection_case_ids),))
+    collection_fines = [(collection_offences[int(row["case_id"])],
+         int(row["amount_cents"]), int(row["amount_cents"]) if row["status"] == "paid" else 0,
          int(row["amount_cents"])
          if row["status"] in ("waived", "overturned") else 0)
         for row in collection_rows
@@ -137,30 +126,23 @@ def _fine_collection_rows(
     if not collection_fines:
         return []
     return [{"offence": row.collection_offence, "cases": row.collection_cases,
-             "imposed_cents": row.collection_imposed_cents,
-             "paid_cents": row.collection_paid_cents,
+             "imposed_cents": row.collection_imposed_cents, "paid_cents": row.collection_paid_cents,
              "waived_cents": row.collection_waived_cents,
-             "outstanding_cents": row.collection_outstanding_cents,
-             "collected_basis_points":
-                 row.collection_collected_basis_points,
-             "verdict": row.collection_verdict}
+             "outstanding_cents": row.collection_outstanding_cents, "collected_basis_points":
+                 row.collection_collected_basis_points, "verdict": row.collection_verdict}
             for row in fine_collection_lines(collection_fines)]
 
 
 def _tariff_summary_row(cases: list[DecidedSanction],
                         spread_tolerance_bp: int) -> dict[str, object]:
     """Tariff season summary as a plain board row."""
-    summary = tariff_summary(cases,
-                             spread_tolerance_bp=spread_tolerance_bp)
-    return {"cases": summary.tariffsummary_cases,
-            "offences": summary.tariffsummary_offences,
-            "divisions": summary.tariffsummary_divisions,
-            "inconsistent_offences":
+    summary = tariff_summary(cases, spread_tolerance_bp=spread_tolerance_bp)
+    return {"cases": summary.tariffsummary_cases, "offences": summary.tariffsummary_offences,
+            "divisions": summary.tariffsummary_divisions, "inconsistent_offences":
                 summary.tariffsummary_inconsistent_offences,
             "harsh_divisions": summary.tariffsummary_harsh_divisions,
             "lenient_divisions": summary.tariffsummary_lenient_divisions,
-            "worst_offence": summary.tariffsummary_worst_offence,
-            "worst_spread_basis_points":
+            "worst_offence": summary.tariffsummary_worst_offence, "worst_spread_basis_points":
                 summary.tariffsummary_worst_spread_basis_points,
             "verdict": summary.tariffsummary_verdict}
 
@@ -176,8 +158,7 @@ def season_appeal_deviations(repo: Repository, season_id: int) -> dict[str, obje
     deviation_rows = repo.store.query("SELECT case_id, status FROM appeals"
         " WHERE status IN ('upheld', 'rejected', 'withdrawn')"
         " ORDER BY id", ())
-    deviation_appeals = [(int(row["case_id"]), str(row["status"]),
-         0 if row["status"] == "upheld"
+    deviation_appeals = [(int(row["case_id"]), str(row["status"]), 0 if row["status"] == "upheld"
          else deviation_by_id[int(row["case_id"])].decided_fine_cents)
         for row in deviation_rows if int(row["case_id"]) in deviation_by_id]
     if not deviation_appeals:
@@ -195,14 +176,10 @@ def season_appeal_deviations(repo: Repository, season_id: int) -> dict[str, obje
                 "before_basis_points": row.deviation_before_basis_points,
                 "after_basis_points": row.deviation_after_basis_points,
                 "verdict": row.deviation_verdict}
-                for row in deviation_lines],
-            "divisions": [{
-                "division": row.appealdivision_name,
-                "appeals": row.appealdivision_appeals,
-                "upheld": row.appealdivision_upheld,
-                "rejected": row.appealdivision_rejected,
-                "withdrawn": row.appealdivision_withdrawn,
-                "upheld_basis_points":
+                for row in deviation_lines], "divisions": [{
+                "division": row.appealdivision_name, "appeals": row.appealdivision_appeals,
+                "upheld": row.appealdivision_upheld, "rejected": row.appealdivision_rejected,
+                "withdrawn": row.appealdivision_withdrawn, "upheld_basis_points":
                     row.appealdivision_upheld_basis_points,
                 "corrected": row.appealdivision_corrected,
                 "still_deviant": row.appealdivision_still_deviant,
