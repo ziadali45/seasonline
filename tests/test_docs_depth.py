@@ -16,17 +16,13 @@ from tests.factories import cli_json as _payload
 
 ROOT = Path(__file__).resolve().parent.parent
 
-STANDINGS_ELIGIBILITY_VERBS = (
-    "division tied-groups", "team form-splits", "division table-audit",
+STANDINGS_ELIGIBILITY_VERBS = ("division tied-groups", "team form-splits", "division table-audit",
     "result impact", "player age-band", "season registration-window",
     "division waitlist-order", "team squad-readiness",
-    "player transfer-check", "registration audit",
-)
+    "player transfer-check", "registration audit",)
 
-DISCIPLINE_VERBS = (
-    "player suspension-scope", "case sanction-preview",
-    "player card-accumulation", "case appeal-window",
-    "case hearing-board",
+DISCIPLINE_VERBS = ("player suspension-scope", "case sanction-preview",
+    "player card-accumulation", "case appeal-window", "case hearing-board",
 )
 
 
@@ -45,8 +41,7 @@ def _assert_documented(verbs: tuple[str, ...], *sources: str) -> None:
 def test_documented_verbs_exist_and_are_documented() -> None:
     readme, operations, commands = (_read("README.md"), _read("docs/operations.md"),
                                     _read("docs/commands.md"))
-    _assert_documented(STANDINGS_ELIGIBILITY_VERBS + DISCIPLINE_VERBS,
-                       readme, operations)
+    _assert_documented(STANDINGS_ELIGIBILITY_VERBS + DISCIPLINE_VERBS, readme, operations)
     for verb in STANDINGS_ELIGIBILITY_VERBS + DISCIPLINE_VERBS:
         assert f"seasonline {verb}`" in commands, verb
 
@@ -56,16 +51,13 @@ def test_standings_views_on_seeded_demo(demo_db: str, capsys: pytest.CaptureFixt
                     "--division-id", "1", "--as-of", "2026-09-30")
     assert tied["division"] == "Premier Division"
     form = _payload(capsys, demo_db, "team", "form-splits",
-                    "--team-id", "1", "--as-of", "2026-09-30",
-                    "--window", "3")
-    assert [row["split"] for row in form["splits"]] == [
-        "all", "home", "away", "last_3"]
+                    "--team-id", "1", "--as-of", "2026-09-30", "--window", "3")
+    assert [row["split"] for row in form["splits"]] == ["all", "home", "away", "last_3"]
     audit = _payload(capsys, demo_db, "division", "table-audit",
                      "--division-id", "1", "--as-of", "2026-09-30")
     assert audit["deductions_reconcile_with_table"] is True
     projection = _payload(capsys, demo_db, "division", "projection",
-                          "--division-id", "1", "--as-of", "2026-09-30",
-                          "--top-n", "1")
+                          "--division-id", "1", "--as-of", "2026-09-30", "--top-n", "1")
     leader = projection["teams"][0]
     assert leader["best_possible_position"] == 1
     assert leader["worst_possible_position"] >= 1
@@ -88,8 +80,7 @@ def test_eligibility_views_on_seeded_demo(
                      "--division-id", "1", "--on", "2026-09-15")
     assert audit["registrations_checked"] > 0
     readiness = _payload(capsys, demo_db, "team", "squad-readiness",
-                         "--team-id", "1", "--as-of", "2026-09-15",
-                         "--squad-size", "2")
+                         "--team-id", "1", "--as-of", "2026-09-15", "--squad-size", "2")
     assert readiness["approved"] >= readiness["available"]
     waitlist = _payload(capsys, demo_db, "division", "waitlist-order",
                         "--division-id", "1", "--as-of", "2026-09-15")
@@ -97,8 +88,7 @@ def test_eligibility_views_on_seeded_demo(
 
 
 def test_discipline_views_on_seeded_demo(demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
-    board = _payload(capsys, demo_db, "case", "hearing-board",
-                     "--on", "2026-09-10")
+    board = _payload(capsys, demo_db, "case", "hearing-board", "--on", "2026-09-10")
     assert board["hearing_count"] == 0 and board["ready_count"] == 0
     scope = _payload(capsys, demo_db, "player", "suspension-scope",
                      "--player-id", "1", "--on", "2026-09-10")
@@ -121,27 +111,21 @@ def test_discipline_views_on_seeded_demo(demo_db: str, capsys: pytest.CaptureFix
     assert window["open"] is True and window["days_remaining"] == 4
 
 
-PORTABILITY_VERBS = (
-    "bundle validate", "bundle plan", "bundle manifest", "bundle page",
+PORTABILITY_VERBS = ("bundle validate", "bundle plan", "bundle manifest", "bundle page",
     "bundle dry-run", "bundle compare", "backup-verify",
     "backup-restore-proof", "audit trail", "audit segment",
     "audit entity", "integrity proof", "integrity repair-proof",
-    "season export", "season verify-bundle",
-)
+    "season export", "season verify-bundle",)
 
 
-LIBRARY_VIEWS = (
-    "bundle_views.import_readiness", "backup_views.restore_readiness",
+LIBRARY_VIEWS = ("bundle_views.import_readiness", "backup_views.restore_readiness",
     "backup_views.compare_backups", "bundle_views.retry_bundle",
     "audit_views.actor_activity", "audit_views.chain_head",
-    "season_bundle.archive_summary", "season_bundle.archive_readiness",
-)
+    "season_bundle.archive_summary", "season_bundle.archive_readiness",)
 
-MATCHDAY_VERBS = (
-    "team-sheet submit", "team-sheet lock", "team-sheet withdraw",
+MATCHDAY_VERBS = ("team-sheet submit", "team-sheet lock", "team-sheet withdraw",
     "fixture lineup-check", "fixture substitution", "incident report",
-    "result correct", "result confirmation",
-)
+    "result correct", "result confirmation",)
 
 def test_portability_verbs_documented() -> None:
     readme, operations, architecture = (_read("README.md"), _read("docs/operations.md"),
@@ -173,19 +157,15 @@ def test_matchday_verbs_documented() -> None:
     for module in ("domain_sheets.py", "matchday_sheets.py",
                    "matchday_changes.py", "matchday_planning.py"):
         assert module in architecture, module
-    for phrase in ("five-substitution, three-window",
-                   "confirm-by (7 days)",
+    for phrase in ("five-substitution, three-window", "confirm-by (7 days)",
                    "dispute/correct-by (14 days)"):
         assert phrase in readme, phrase
-    for code in ("sheet_missing", "clearance_not_valid",
-                 "substitution_not_legal"):
+    for code in ("sheet_missing", "clearance_not_valid", "substitution_not_legal"):
         assert f"`{code}`" in operations, code
 
 
-CLOSEOUT_VERBS = (
-    "bracket honours", "season honours-roll",
-    "invoice write-off-request", "write-off decide",
-    "fees settlement-plan",
+CLOSEOUT_VERBS = ("bracket honours", "season honours-roll",
+    "invoice write-off-request", "write-off decide", "fees settlement-plan",
 )
 
 
@@ -200,25 +180,21 @@ def test_closeout_verbs_documented() -> None:
     for module in ("playoff_honours.py", "playoff_ceremony.py",
                    "fees_writeoff.py", "writeoff_workflow.py",
                    "fees_settlement.py", "settlement_plan.py",
-                   "fees_refund_waterfall.py", "refund_party.py",
-                   "fees_closeout.py"):
+                   "fees_refund_waterfall.py", "refund_party.py", "fees_closeout.py"):
         assert module in architecture, module
     assert "Playoff honours and fees closeout" in readme
     for code in ("honours_blocked", "ceremony_exists",
-                 "approver_same_as_requester", "settlement_blocked",
-                 "refund_blocked"):
+                 "approver_same_as_requester", "settlement_blocked", "refund_blocked"):
         assert f"`{code}`" in operations, code
 
 
-LOAN_SAFEGUARDING_VERBS = (
-    "team emergency-loan", "transfer recall-check",
+LOAN_SAFEGUARDING_VERBS = ("team emergency-loan", "transfer recall-check",
     "season archive-audit", "incident closure-check",
     "incident referral-escalation", "season cup-displacement",
     "season goalkeeper-cover", "season recall-queue",
     "season handover-readiness", "team loan-cover",
     "incident closure-queue", "team emergency-candidates",
-    "transfer recall-impact", "season archive-compare",
-    "incident escalation-queue",
+    "transfer recall-impact", "season archive-compare", "incident escalation-queue",
 )
 
 
@@ -233,10 +209,8 @@ def test_loan_safeguarding_verbs_documented() -> None:
     assert "436 commands" in loan_commands
 
 
-def test_loan_boards_on_seeded_demo(demo_db: str,
-                                    capsys: pytest.CaptureFixture[str]) -> None:
-    cover_payload = _payload(capsys, demo_db, "season",
-                             "goalkeeper-cover", "--season-id", "1",
+def test_loan_boards_on_seeded_demo(demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
+    cover_payload = _payload(capsys, demo_db, "season", "goalkeeper-cover", "--season-id", "1",
                              "--as-of", "2026-10-15")
     assert cover_payload["teams"] == len(cover_payload["cover"])
     queue_payload = _payload(capsys, demo_db, "season", "recall-queue",
@@ -246,8 +220,7 @@ def test_loan_boards_on_seeded_demo(demo_db: str,
         capsys, demo_db, "season", "cup-displacement", "--season-id", "1", "--as-of", "2026-09-01")
     assert displacement_payload["displaced"] == (
         displacement_payload["rebooked"] + displacement_payload["no_slot"])
-    handover_payload = _payload(
-        capsys, demo_db, "season", "handover-readiness",
+    handover_payload = _payload(capsys, demo_db, "season", "handover-readiness",
         "--season-id", "1", "--as-of", "2027-06-01")
     assert handover_payload["archive_judged"] is False
     assert handover_payload["archive_complete"] is None
@@ -260,8 +233,7 @@ def test_safeguarding_queues_on_seeded_demo(
     assert closure_payload["open_incidents"] == len(closure_payload["queue"])
     escalation_payload = _payload(
         capsys, demo_db, "incident", "escalation-queue", "--as-of", "2026-09-20")
-    assert escalation_payload["open_incidents"] == len(
-        escalation_payload["queue"])
+    assert escalation_payload["open_incidents"] == len(escalation_payload["queue"])
     assert escalation_payload["current_rung"] == "club_welfare_officer"
 
 
