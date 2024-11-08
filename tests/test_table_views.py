@@ -20,10 +20,8 @@ from tests.factories import (
 
 def _play(repo: Repository, setup: dict, home: int, away: int,
           home_score: int, away_score: int, on: str, round_number: int) -> None:
-    fixture = make_fixture(
-        repo, setup, home_team_id=int(setup["teams"][home]["id"]),
-        away_team_id=int(setup["teams"][away]["id"]),
-        round_number=round_number, scheduled_on=on)
+    fixture = make_fixture(repo, setup, home_team_id=int(setup["teams"][home]["id"]),
+        away_team_id=int(setup["teams"][away]["id"]), round_number=round_number, scheduled_on=on)
     record_result(repo, fixture, home_score, away_score, recorded_on=on)
 
 
@@ -38,8 +36,7 @@ def test_tied_groups_three_way_mini_table(repo: Repository, setup4: dict) -> Non
     _play(repo, setup4, 0, 3, 1, 0, "2026-09-26", 4)
     _play(repo, setup4, 1, 3, 5, 0, "2026-10-03", 5)
     _play(repo, setup4, 2, 3, 1, 0, "2026-10-10", 6)
-    view = table_views.division_tied_groups(
-        repo, division_id(setup4), as_of="2026-10-31")
+    view = table_views.division_tied_groups(repo, division_id(setup4), as_of="2026-10-31")
     assert view["tied_group_count"] == 1
     group = view["groups"][0]
     assert (group["points"], group["teams"], group["positions"],
@@ -50,18 +47,15 @@ def test_tied_groups_three_way_mini_table(repo: Repository, setup4: dict) -> Non
              line["separated_from_next_by"]) for line in group["mini_table"]] == [
         ("Alpha", 2, 1, 1, 2, 1, 1, 3, "head_to_head_difference"),
         ("Gamma", 2, 1, 1, 1, 1, 0, 3, "head_to_head_difference"),
-        ("Beta", 2, 1, 1, 1, 2, -1, 3, None),
-    ]
+        ("Beta", 2, 1, 1, 1, 2, -1, 3, None),]
     beta = group["mini_table"][2]
     assert beta["overall_difference"] == 4  # best overall, still third
 
 
 def test_tied_groups_none_when_points_differ(repo: Repository, setup: dict, fixture: dict) -> None:
     record_result(repo, fixture, 3, 1)
-    view = table_views.division_tied_groups(
-        repo, division_id(setup), as_of="2026-09-30")
-    assert view == {"division_id": division_id(setup),
-                    "division": "Premier", "as_of": "2026-09-30",
+    view = table_views.division_tied_groups(repo, division_id(setup), as_of="2026-09-30")
+    assert view == {"division_id": division_id(setup), "division": "Premier", "as_of": "2026-09-30",
                     "tied_group_count": 0, "groups": []}
     with refused("not_found", message="division 999"):
         table_views.division_tied_groups(repo, 999, as_of="2026-09-30")
@@ -86,12 +80,10 @@ def test_form_splits_home_away_window_and_streaks(repo: Repository, setup4: dict
     assert (splits["away"]["form"], splits["away"]["points"],
             splits["away"]["failed_to_score"]) == ("DLW", 4, 1)
     assert (splits["last_4"]["form"], splits["last_4"]["points"],
-            splits["last_4"]["scored"], splits["last_4"]["conceded"]) == (
-        "WLWW", 9, 6, 2)
+            splits["last_4"]["scored"], splits["last_4"]["conceded"]) == ("WLWW", 9, 6, 2)
     assert view["streaks"] == {"current_kind": "winning", "current_length": 2,
                                "current_unbeaten": 2, "current_winless": 0,
-                               "longest_winning": 2, "longest_unbeaten": 3,
-                               "longest_winless": 1}
+                               "longest_winning": 2, "longest_unbeaten": 3, "longest_winless": 1}
     from seasonline.errors import InputError
 
     with refused("form_window_range", InputError, message="between 1 and 60"):
@@ -102,35 +94,26 @@ def test_form_splits_home_away_window_and_streaks(repo: Repository, setup4: dict
 def test_table_audit_deductions_forfeit_and_void(repo: Repository, setup4: dict) -> None:
 
     _play(repo, setup4, 0, 1, 2, 0, "2026-09-05", 1)
-    alpha_result = int(repo.store.scalar_int(
-        "SELECT id FROM results ORDER BY id LIMIT 1"))
+    alpha_result = int(repo.store.scalar_int("SELECT id FROM results ORDER BY id LIMIT 1"))
     dispute_result(repo, alpha_result, "Beta claim the second goal was offside")
     # Beta forfeits away at Gamma: season forfeit score 0-3 flipped.
-    forfeited_fixture = make_fixture(
-        repo, setup4, home_team_id=int(setup4["teams"][2]["id"]),
-        away_team_id=int(setup4["teams"][1]["id"]), round_number=2,
-        scheduled_on="2026-09-12")
+    forfeited_fixture = make_fixture(repo, setup4, home_team_id=int(setup4["teams"][2]["id"]),
+        away_team_id=int(setup4["teams"][1]["id"]), round_number=2, scheduled_on="2026-09-12")
     forfeit_fixture(repo, forfeited_fixture, setup4["teams"][1],
                     recorded_on="2026-09-12", reason="no transport")
     # A voided Delta result is excluded and listed.
-    void_fixture = make_fixture(
-        repo, setup4, home_team_id=int(setup4["teams"][3]["id"]),
-        away_team_id=int(setup4["teams"][0]["id"]), round_number=3,
-        scheduled_on="2026-09-19")
+    void_fixture = make_fixture(repo, setup4, home_team_id=int(setup4["teams"][3]["id"]),
+        away_team_id=int(setup4["teams"][0]["id"]), round_number=3, scheduled_on="2026-09-19")
     voided = record_result(repo, void_fixture, 1, 0, recorded_on="2026-09-19")
     void_result(repo, voided, "ineligible scorer, replay ordered")
     # Alpha loses 2 points by decided case; Gamma's 3 are under appeal.
     for team_index, points, appeal in ((0, 2, False), (2, 3, True)):
-        case = report_case(
-            repo, offence="ineligible-player", reported_on="2026-09-20",
+        case = report_case(repo, offence="ineligible-player", reported_on="2026-09-20",
             team_id=int(setup4["teams"][team_index]["id"]))
-        decide_case(repo, case, decided_on="2026-09-21",
-                    matches_banned=0, points_deducted=points)
+        decide_case(repo, case, decided_on="2026-09-21", matches_banned=0, points_deducted=points)
         if appeal:
-            lodge_appeal(repo, case, lodged_on="2026-09-22",
-                         grounds="player was registered")
-    audit = table_audit.division_table_audit(
-        repo, division_id(setup4), as_of="2026-09-30")
+            lodge_appeal(repo, case, lodged_on="2026-09-22", grounds="player was registered")
+    audit = table_audit.division_table_audit(repo, division_id(setup4), as_of="2026-09-30")
     assert [(item["team"], item["points_deducted"], item["status"],
              item["counts_toward_table"]) for item in audit["deductions"]] == [
         ("Alpha", 2, "decided", True), ("Gamma", 3, "appealed", False)]
@@ -143,8 +126,7 @@ def test_table_audit_deductions_forfeit_and_void(repo: Repository, setup4: dict)
         ("Gamma", "Beta", 3, 0, "Beta", True, 3, 0)]
     assert audit["forfeit_score_mismatches"] == 0
     assert [(item["fixture_id"], item["home_score"], item["away_score"])
-            for item in audit["void_results_excluded"]] == [
-        (void_fixture["id"], 1, 0)]
+            for item in audit["void_results_excluded"]] == [(void_fixture["id"], 1, 0)]
     # Recomputation proof: two counted wins award 6 gross points, the
     # disputed Alpha result still counts, the void one does not, and
     # 6 gross minus Alpha's applied 2 leaves 4 net in the table.
@@ -155,12 +137,9 @@ def test_table_audit_deductions_forfeit_and_void(repo: Repository, setup4: dict)
     # A draw awards both sides the draw points: gross and net each
     # rise by exactly two, so the proof still reconciles.
     _play(repo, setup4, 3, 1, 1, 1, "2026-09-26", 4)
-    redrawn = table_audit.division_table_audit(
-        repo, division_id(setup4), as_of="2026-09-30")
-    assert (redrawn["counted_results"],
-            redrawn["gross_points_from_results"],
-            redrawn["net_points_in_table"],
-            redrawn["points_reconcile"]) == (3, 8, 6, True)
+    redrawn = table_audit.division_table_audit(repo, division_id(setup4), as_of="2026-09-30")
+    assert (redrawn["counted_results"], redrawn["gross_points_from_results"],
+            redrawn["net_points_in_table"], redrawn["points_reconcile"]) == (3, 8, 6, True)
 
 
 def test_result_impact_correction_and_void_preview(repo: Repository, setup4: dict) -> None:
@@ -168,8 +147,7 @@ def test_result_impact_correction_and_void_preview(repo: Repository, setup4: dic
 
     _play(repo, setup4, 0, 1, 1, 0, "2026-09-05", 1)   # Alpha beat Beta
     _play(repo, setup4, 2, 3, 2, 0, "2026-09-12", 2)   # Gamma beat Delta
-    result_id = int(repo.store.scalar_int(
-        "SELECT id FROM results ORDER BY id LIMIT 1"))
+    result_id = int(repo.store.scalar_int("SELECT id FROM results ORDER BY id LIMIT 1"))
     corrected = table_audit.result_impact(
         repo, result_id, as_of="2026-09-30", home_score=0, away_score=2)
     assert (corrected["action"], corrected["score_before"],
@@ -181,24 +159,19 @@ def test_result_impact_correction_and_void_preview(repo: Repository, setup4: dic
             moves["Beta"]["movement"], moves["Beta"]["points_after"]) == (3, 1, 2, 3)
     assert (moves["Alpha"]["position_after"], moves["Alpha"]["points_after"],
             moves["Alpha"]["difference_after"]) == (3, 0, -2)
-    voided = table_audit.result_impact(repo, result_id, as_of="2026-09-30",
-                                       void=True)
+    voided = table_audit.result_impact(repo, result_id, as_of="2026-09-30", void=True)
     assert voided["score_after"] is None
     void_moves = {row["team"]: row for row in voided["movements"]}
-    assert (void_moves["Gamma"]["position_after"],
-            void_moves["Alpha"]["points_after"],
+    assert (void_moves["Gamma"]["position_after"], void_moves["Alpha"]["points_after"],
             void_moves["Beta"]["points_after"]) == (1, 0, 0)
     # Preview writes nothing: the stored result still reads 1-0 recorded.
     stored = repo.get("result", result_id)
-    assert (stored["home_score"], stored["away_score"], stored["status"]) == (
-        1, 0, "recorded")
+    assert (stored["home_score"], stored["away_score"], stored["status"]) == (1, 0, "recorded")
     for kwargs, code in (({}, "impact_no_change"),
                          ({"home_score": 1, "void": True}, "impact_conflict"),
                          ({"home_score": 1}, "impact_score_pair"),
-                         ({"home_score": -1, "away_score": 0},
-                          "impact_score_negative")):
+                         ({"home_score": -1, "away_score": 0}, "impact_score_negative")):
         with refused(code, InputError):
-            table_audit.result_impact(repo, result_id, as_of="2026-09-30",
-                                      **kwargs)
+            table_audit.result_impact(repo, result_id, as_of="2026-09-30", **kwargs)
     with refused("impact_before_fixture", message="after 2026-09-01"):
         table_audit.result_impact(repo, result_id, as_of="2026-09-01", void=True)

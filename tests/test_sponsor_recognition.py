@@ -139,8 +139,7 @@ def test_recognition_exceptions_ageing_boards(repo, setup) -> None:
     assert ageing["concentration"]["worst_fee_type"] == "sponsor"
     assert ageing["concentration"]["verdict"] == "concentrated"
     assert [(row["party"], row["overdue_cents"], row["oldest_days"],
-             row["verdict"]) for row in ageing["parties"]] == [
-        ("Acme", 45_000, 60, "watch")]
+             row["verdict"]) for row in ageing["parties"]] == [("Acme", 45_000, 60, "watch")]
     assert ageing["total_cents"] == 45_000
     assert [(row["fee_type"], row["days_31_60_cents"], row["verdict"])
             for row in ageing["fee_types"]] == [("sponsor", 45_000, "watch")]
@@ -234,12 +233,10 @@ def test_ageing_by_party_exact() -> None:
         arrears_ageing_by_party,
     )
 
-    lines = arrears_ageing_by_party((
-        PartyBalance("Acme", "sponsor", date(2026, 8, 1), 40_000),
+    lines = arrears_ageing_by_party((PartyBalance("Acme", "sponsor", date(2026, 8, 1), 40_000),
         PartyBalance("Acme", "sponsor", date(2026, 12, 1), 10_000),
         PartyBalance("Alpha", "team_fee", date(2026, 11, 1), 5_000),
-        PartyBalance("Beta", "team_fee", date(2026, 12, 15), 7_500),
-    ), as_of="2026-11-14")
+        PartyBalance("Beta", "team_fee", date(2026, 12, 15), 7_500),), as_of="2026-11-14")
     assert [(row.partyageing_name, row.partyageing_invoices,
              row.partyageing_fee_types, row.partyageing_current_cents,
              row.partyageing_overdue_cents, row.partyageing_oldest_days,
@@ -251,34 +248,29 @@ def test_ageing_by_party_exact() -> None:
     with refused("party_balances_empty", InputError):
         arrears_ageing_by_party((), as_of="2026-11-14")
     with refused("party_balance_blank", InputError):
-        arrears_ageing_by_party(
-            (PartyBalance(" ", "sponsor", date(2026, 11, 1), 100),),
+        arrears_ageing_by_party((PartyBalance(" ", "sponsor", date(2026, 11, 1), 100),),
             as_of="2026-11-14")
     with refused("party_balance_nonpositive", InputError):
-        arrears_ageing_by_party(
-            (PartyBalance("Acme", "sponsor", date(2026, 11, 1), 0),),
+        arrears_ageing_by_party((PartyBalance("Acme", "sponsor", date(2026, 11, 1), 0),),
             as_of="2026-11-14")
 
 
 def test_instalment_alignment_exact() -> None:
     from seasonline.sponsor_recognition import instalment_alignment
 
-    lines = instalment_alignment(
-        90_000, (45_000, 45_000), ("2026-09-01", "2026-11-29"), **WINDOW)
+    lines = instalment_alignment(90_000, (45_000, 45_000), ("2026-09-01", "2026-11-29"), **WINDOW)
     assert [(row.alignment_number, row.alignment_due_on.isoformat(),
              row.alignment_billed_cumulative_cents,
              row.alignment_recognised_cents, row.alignment_gap_cents,
              row.alignment_verdict) for row in lines] == [
         (1, "2026-09-01", 45_000, 1_000, 44_000, "ahead"),
         (2, "2026-11-29", 90_000, 90_000, 0, "aligned")]
-    behind = instalment_alignment(
-        90_000, (10_000, 80_000), ("2026-10-15", "2026-11-29"), **WINDOW)
+    behind = instalment_alignment(90_000, (10_000, 80_000), ("2026-10-15", "2026-11-29"), **WINDOW)
     assert behind[0].alignment_verdict == "behind"
     with refused("alignment_schedule_total", InputError):
         instalment_alignment(90_000, (45_000,), ("2026-09-01",), **WINDOW)
     with refused("alignment_due_order", InputError):
-        instalment_alignment(90_000, (45_000, 45_000),
-                             ("2026-11-29", "2026-09-01"), **WINDOW)
+        instalment_alignment(90_000, (45_000, 45_000), ("2026-11-29", "2026-09-01"), **WINDOW)
     with refused("alignment_schedule_shape", InputError):
         instalment_alignment(90_000, (90_000,), (), **WINDOW)
 
@@ -286,28 +278,22 @@ def test_instalment_alignment_exact() -> None:
 def test_sponsor_cash_forecast_exact() -> None:
     from seasonline.sponsor_recognition import sponsor_cash_forecast
 
-    lines = sponsor_cash_forecast((
-        ("Acme", 90_000, 45_000, "2026-09-01", "2026-11-29", 2),
+    lines = sponsor_cash_forecast((("Acme", 90_000, 45_000, "2026-09-01", "2026-11-29", 2),
         ("Beta", 60_000, 60_000, "2026-09-01", "2026-11-29", 2),
         ("Gamma", 30_000, 0, "2026-12-01", "2027-02-28", 3),
     ), as_of="2026-10-15", horizon_months=4)
     assert [(row.forecast_month_start.isoformat(), row.forecast_due_cents,
              row.forecast_overdue_cents, row.forecast_cumulative_cents,
              row.forecast_sponsors) for row in lines] == [
-        ("2026-10-01", 45_000, 45_000, 45_000, ("Acme",)),
-        ("2026-11-01", 0, 0, 45_000, ()),
+        ("2026-10-01", 45_000, 45_000, 45_000, ("Acme",)), ("2026-11-01", 0, 0, 45_000, ()),
         ("2026-12-01", 10_000, 0, 55_000, ("Gamma",)),
         ("2027-01-01", 10_000, 0, 65_000, ("Gamma",))]
-    overdue = sponsor_cash_forecast((
-        ("Acme", 90_000, 0, "2026-09-01", "2026-11-29", 2),),
+    overdue = sponsor_cash_forecast((("Acme", 90_000, 0, "2026-09-01", "2026-11-29", 2),),
         as_of="2026-10-15", horizon_months=2)
-    assert (overdue[0].forecast_due_cents,
-            overdue[0].forecast_overdue_cents) == (90_000, 90_000)
+    assert (overdue[0].forecast_due_cents, overdue[0].forecast_overdue_cents) == (90_000, 90_000)
     with refused("forecast_overpaid", InputError):
-        sponsor_cash_forecast(
-            (("Acme", 100, 200, "2026-09-01", "2026-11-29", 1),),
+        sponsor_cash_forecast((("Acme", 100, 200, "2026-09-01", "2026-11-29", 1),),
             as_of="2026-10-15")
     with refused("forecast_horizon", InputError):
-        sponsor_cash_forecast(
-            (("Acme", 100, 0, "2026-09-01", "2026-11-29", 1),),
+        sponsor_cash_forecast((("Acme", 100, 0, "2026-09-01", "2026-11-29", 1),),
             as_of="2026-10-15", horizon_months=25)

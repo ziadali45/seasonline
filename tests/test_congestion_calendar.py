@@ -105,8 +105,7 @@ def test_congestion_streaks_exact() -> None:
     assert [(row.streak_team_id, row.streak_longest_loaded_weeks,
              row.streak_starts_on.isoformat() if row.streak_starts_on else None,
              row.streak_loaded_weeks, row.streak_verdict)
-            for row in lines] == [(1, 3, "2026-09-07", 3, "sustained"),
-        (2, 0, None, 0, "clear")]
+            for row in lines] == [(1, 3, "2026-09-07", 3, "sustained"), (2, 0, None, 0, "clear")]
     watched = congestion_streak_lines(slots, streak_limit=4)
     assert watched[0].streak_verdict == "clear"  # 3 < limit, not watch=2
     with refused("load_streak_limit", InputError):
@@ -158,28 +157,21 @@ def test_congestion_summary_exact() -> None:
 def test_venue_clash_lines_exact() -> None:
     from seasonline.congestion_calendar import venue_clash_lines
 
-    lines = venue_clash_lines((
-        ("Arena", "Premier", date(2026, 9, 12)),
-        ("Arena", "Cup", date(2026, 9, 12)),
-        ("Arena", "Premier", date(2026, 9, 19)),
-        ("Dome", "Premier", date(2026, 9, 12)),
-    ))
+    lines = venue_clash_lines((("Arena", "Premier", date(2026, 9, 12)),
+        ("Arena", "Cup", date(2026, 9, 12)), ("Arena", "Premier", date(2026, 9, 19)),
+        ("Dome", "Premier", date(2026, 9, 12)),))
     assert [(row.venue_name, row.venue_fixtures, row.venue_competitions,
              row.venue_same_day, row.venue_busiest_week.isoformat(),
              row.venue_busiest_week_fixtures, row.venue_verdict)
-            for row in lines] == [
-        ("Arena", 3, ("Cup", "Premier"), 1, "2026-09-07", 2, "shared"),
+            for row in lines] == [("Arena", 3, ("Cup", "Premier"), 1, "2026-09-07", 2, "shared"),
         ("Dome", 1, ("Premier",), 0, "2026-09-07", 1, "clear")]
-    overloaded = venue_clash_lines((
-        ("Arena", "Premier", date(2026, 9, 7)),
-        ("Arena", "Cup", date(2026, 9, 8)),
-    ), max_per_week=1)
+    overloaded = venue_clash_lines((("Arena", "Premier", date(2026, 9, 7)),
+        ("Arena", "Cup", date(2026, 9, 8)),), max_per_week=1)
     assert overloaded[0].venue_verdict == "overloaded"
     with refused("venue_fixtures_empty", InputError):
         venue_clash_lines(())
     with refused("venue_fixture_duplicate", InputError):
-        venue_clash_lines((("Arena", "Cup", date(2026, 9, 8)),
-                           ("Arena", "Cup", date(2026, 9, 8))))
+        venue_clash_lines((("Arena", "Cup", date(2026, 9, 8)), ("Arena", "Cup", date(2026, 9, 8))))
 
 
 def test_postponement_candidates_exact() -> None:
@@ -191,8 +183,7 @@ def test_postponement_candidates_exact() -> None:
     assert all(row.candidate_relief > 0 for row in candidates)
     top = candidates[0]
     assert (top.candidate_team_id, top.candidate_week_total) == (1, 4)
-    calm = postponement_candidates(
-        (_slot(1, "Premier", date(2026, 9, 7)),
+    calm = postponement_candidates((_slot(1, "Premier", date(2026, 9, 7)),
          _slot(1, "Premier", date(2026, 9, 14))))
     assert calm == ()
     limited = postponement_candidates(SLOTS, limit=1)
