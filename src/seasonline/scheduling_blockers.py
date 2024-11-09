@@ -41,19 +41,14 @@ def _venue_blockers(repo: Repository, venue_id: int, pitch: int,
                     scheduled_on: str, start: int, end: int) -> list[str]:
     """Shared venue gate plus confirmed-booking blackouts on the pitch."""
     found = venue_gate_blockers(repo, venue_id, pitch, start, end)
-    venue_bookings = repo.store.query(
-        "SELECT starts_at, ends_at, purpose FROM venue_bookings"
+    venue_bookings = repo.store.query("SELECT starts_at, ends_at, purpose FROM venue_bookings"
         " WHERE venue_id = ? AND pitch = ? AND booked_on = ?"
-        " AND status = 'confirmed' ORDER BY starts_at",
-        (venue_id, pitch, scheduled_on))
+        " AND status = 'confirmed' ORDER BY starts_at", (venue_id, pitch, scheduled_on))
     venue_day = parse_date(scheduled_on, field="scheduled_on")
-    blackouts = tuple(
-        Blackout(venue_id, venue_day, minutes_of(parse_time(str(row["starts_at"]))),
-                 minutes_of(parse_time(str(row["ends_at"]))),
-                 str(row["purpose"] or "booked"))
+    blackouts = tuple(Blackout(venue_id, venue_day, minutes_of(parse_time(str(row["starts_at"]))),
+                 minutes_of(parse_time(str(row["ends_at"]))), str(row["purpose"] or "booked"))
         for row in venue_bookings)
-    found.extend(blackout_blockers(venue_id, venue_day, start, end - start,
-                                   blackouts))
+    found.extend(blackout_blockers(venue_id, venue_day, start, end - start, blackouts))
     return found
 
 
@@ -63,21 +58,17 @@ def _rest_blockers(repo: Repository, division: Row, team_ids: tuple[int, int],
                    allow_double_header: bool) -> list[str]:
     """Same-day and rest-hours blockers from each side's nearby fixtures."""
     span = max(2, min_rest_hours // 24 + 2)
-    rest_rows = repo.store.query(
-        "SELECT f.id, f.scheduled_on, f.kickoff_at, f.home_team_id,"
+    rest_rows = repo.store.query("SELECT f.id, f.scheduled_on, f.kickoff_at, f.home_team_id,"
         " f.away_team_id, d.match_minutes, d.turnaround_minutes"
-        " FROM fixtures f" + FIXTURE_DIVISION_JOIN +
-        " WHERE " + team_fixture_clause()
-        + " AND " + live_fixture_clause(rest=True) +
-        " AND (? IS NULL OR f.id != ?)"
+        " FROM fixtures f" + FIXTURE_DIVISION_JOIN + " WHERE " + team_fixture_clause()
+        + " AND " + live_fixture_clause(rest=True) + " AND (? IS NULL OR f.id != ?)"
         " AND f.scheduled_on BETWEEN ? AND ? ORDER BY f.scheduled_on, f.id",
         (json_ids(team_ids), json_ids(team_ids), exclude_fixture_id,
          exclude_fixture_id, (day - timedelta(days=span)).isoformat(),
          (day + timedelta(days=span)).isoformat()))
     rest_found: list[str] = []
     for side in dict.fromkeys(team_ids):
-        candidate = TeamFixture(0, side, absolute_minutes(day, start),
-                                absolute_minutes(day, end))
+        candidate = TeamFixture(0, side, absolute_minutes(day, start), absolute_minutes(day, end))
         existing = []
         for fixture_row in [row for row in rest_rows if side in (
                 row["home_team_id"], row["away_team_id"])]:
@@ -111,22 +102,18 @@ def _team_blockers(repo: Repository, division_id: int,
 
 def _same_day_blockers(repo: Repository, *, teams: dict[int, Row],
                        home_team_id: int, away_team_id: int,
-                       venue_id: int | None, pitch: int, scheduled_on: str,
-                       start: int, end: int,
+                       venue_id: int | None, pitch: int, scheduled_on: str, start: int, end: int,
                        exclude_fixture_id: int | None) -> list[str]:
     """Pitch and team clashes with fixtures overlapping the window."""
     same_day = repo.store.query(
         "SELECT f.id, f.kickoff_at, f.venue_id, f.pitch, f.home_team_id, f.away_team_id,"
         " d.match_minutes, d.turnaround_minutes FROM fixtures f" + FIXTURE_DIVISION_JOIN +
-        " WHERE f.scheduled_on = ? AND " + live_fixture_clause() +
-        " AND (? IS NULL OR f.id != ?)",
-        (scheduled_on, exclude_fixture_id, exclude_fixture_id),
-    )
+        " WHERE f.scheduled_on = ? AND " + live_fixture_clause() + " AND (? IS NULL OR f.id != ?)",
+        (scheduled_on, exclude_fixture_id, exclude_fixture_id),)
     same_day_issue_list: list[str] = []
     for other in same_day:
         same_day_start, same_day_end = occupancy_window(
-            str(other["kickoff_at"]), int(other["match_minutes"]),
-            int(other["turnaround_minutes"]))
+            str(other["kickoff_at"]), int(other["match_minutes"]), int(other["turnaround_minutes"]))
         if overlaps(start, end, same_day_start, same_day_end) and \
                 venue_id is not None and other["venue_id"] == venue_id \
                 and other["pitch"] == pitch:
@@ -141,25 +128,21 @@ def _same_day_blockers(repo: Repository, *, teams: dict[int, Row],
     return same_day_issue_list
 
 
-def _rest_day_blockers(repo: Repository, *, division: Row,
-                       teams: dict[int, Row], home_team_id: int,
+def _rest_day_blockers(repo: Repository, *, division: Row, teams: dict[int, Row], home_team_id: int,
                        away_team_id: int, scheduled_on: str, day: date,
                        exclude_fixture_id: int | None) -> list[str]:
     """Division rest-day blockers from nearby fixtures of either team."""
     rest = int(division["rest_days"])
     if not rest:
         return []
-    nearby = repo.store.query(
-        "SELECT id, scheduled_on, home_team_id, away_team_id FROM fixtures"
+    nearby = repo.store.query("SELECT id, scheduled_on, home_team_id, away_team_id FROM fixtures"
         " WHERE " + team_fixture_clause("")
         + " AND " + live_fixture_clause("", rest=True) +
         " AND scheduled_on != ? AND (? IS NULL OR id != ?)"
         " AND scheduled_on BETWEEN ? AND ? ORDER BY scheduled_on, id",
-        (json_ids((home_team_id, away_team_id)),
-         json_ids((home_team_id, away_team_id)),
+        (json_ids((home_team_id, away_team_id)), json_ids((home_team_id, away_team_id)),
          scheduled_on, exclude_fixture_id, exclude_fixture_id,
-         (day - timedelta(days=rest)).isoformat(),
-         (day + timedelta(days=rest)).isoformat()),
+         (day - timedelta(days=rest)).isoformat(), (day + timedelta(days=rest)).isoformat()),
     )
     rest_day_issue_list: list[str] = []
     for other in nearby:
@@ -168,7 +151,6 @@ def _rest_day_blockers(repo: Repository, *, division: Row,
                    if gap <= rest else set())
         for team_id in dict.fromkeys((home_team_id, away_team_id)):
             if team_id in playing and team_id in teams:
-                rest_day_issue_list.append(
-                    f"{teams[team_id]['name']} plays fixture {other['id']}"
+                rest_day_issue_list.append(f"{teams[team_id]['name']} plays fixture {other['id']}"
                     f" {gap} day(s) away; division needs {rest} rest day(s)")
     return rest_day_issue_list
