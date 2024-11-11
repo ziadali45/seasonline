@@ -560,3 +560,62 @@ def postponement_candidates(slots: Sequence[CupFixtureSlot], *,
     return tuple(sorted(candidate_lines, key=lambda row: (
         -row.candidate_relief, row.candidate_on, row.candidate_team_id,
         row.candidate_competition))[:limit])
+
+
+class CompetitionPairLine(NamedTuple):
+    """Rest gaps between one ordered pair of competitions."""
+
+    pair_from_competition: str
+    pair_to_competition: str
+    pair_gaps: int
+    pair_minimum_gap_days: int
+    pair_mean_gap_basis_points: int
+    pair_breaches: int
+    pair_verdict: str
+
+
+def competition_pair_lines(slots: Sequence[CupFixtureSlot], *,
+                           min_rest_days: int = 2
+                           ) -> tuple[CompetitionPairLine, ...]:
+    """Which competition transitions squeeze clubs hardest.
+
+    Consecutive fixtures per club form ordered competition
+    pairs (league to cup, cup to league, league to league);
+    each pair's gaps are judged together.  Mean gap is basis
+    points of a week.  The verdict is ``squeezed`` when any gap
+    breaches the rest minimum, ``tight`` when the minimum gap
+    sits within a day above it, and ``clear`` otherwise.  Rows
+    sort most breaches first, then smallest mean gap.
+    """
+    from itertools import pairwise
+
+    _load_bad(not 0 <= min_rest_days <= 14, "load_pair_minimum",
+              "minimum rest must lie in 0..14 days")
+    pair_ordered = _checked_slots(slots)
+    pair_gaps: dict[tuple[str, str], list[int]] = {}
+    for pair_earlier, pair_later in pairwise(pair_ordered):
+        if pair_earlier.slot_team_id != pair_later.slot_team_id:
+            continue  # sorted by club first; pairs never span clubs
+        pair_key = (pair_earlier.slot_competition,
+                    pair_later.slot_competition)
+        pair_gaps.setdefault(pair_key, []).append(
+            (pair_later.slot_on - pair_earlier.slot_on).days)
+    _load_bad(not pair_gaps, "load_pair_empty",
+              "at least one club needs two fixtures")
+    pair_lines: list[CompetitionPairLine] = []
+    for (pair_from, pair_to), pair_values in pair_gaps.items():
+        pair_breaches = sum(1 for gap in pair_values
+                            if gap <= min_rest_days)
+        pair_minimum = min(pair_values)
+        pair_verdict = ("squeezed" if pair_breaches
+                        else "tight" if pair_minimum <= min_rest_days + 1
+                        else "clear")
+        pair_lines.append(CompetitionPairLine(
+            pair_from_competition=pair_from, pair_to_competition=pair_to,
+            pair_gaps=len(pair_values), pair_minimum_gap_days=pair_minimum,
+            pair_mean_gap_basis_points=basis_points_of(
+                sum(pair_values), len(pair_values) * 7),
+            pair_breaches=pair_breaches, pair_verdict=pair_verdict))
+    return tuple(sorted(pair_lines, key=lambda row: (
+        -row.pair_breaches, row.pair_mean_gap_basis_points,
+        row.pair_from_competition, row.pair_to_competition)))
