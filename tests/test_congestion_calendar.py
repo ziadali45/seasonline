@@ -190,3 +190,20 @@ def test_postponement_candidates_exact() -> None:
     assert len(limited) == 1
     with refused("load_candidate_limit", InputError):
         postponement_candidates(SLOTS, limit=0)
+
+
+def test_competition_pair_lines_exact() -> None:
+    from seasonline.congestion_calendar import competition_pair_lines
+
+    lines = competition_pair_lines(SLOTS)
+    assert [(row.pair_from_competition, row.pair_to_competition,
+             row.pair_gaps, row.pair_minimum_gap_days,
+             row.pair_mean_gap_basis_points, row.pair_breaches,
+             row.pair_verdict) for row in lines] == [
+        ("Premier", "Playoffs", 1, 1, 1_428, 1, "squeezed"),
+        ("Premier", "Championship", 1, 2, 2_857, 1, "squeezed"),
+        ("Premier", "Cup", 1, 2, 2_857, 1, "squeezed"),
+        ("Cup", "Premier", 1, 3, 4_285, 0, "tight"),
+        ("Playoffs", "Premier", 1, 6, 8_571, 0, "clear")]
+    with refused("load_pair_empty", InputError):
+        competition_pair_lines((_slot(1, "Premier", date(2026, 9, 7)),))
