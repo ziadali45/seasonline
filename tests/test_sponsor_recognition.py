@@ -297,3 +297,21 @@ def test_sponsor_cash_forecast_exact() -> None:
     with refused("forecast_horizon", InputError):
         sponsor_cash_forecast((("Acme", 100, 0, "2026-09-01", "2026-11-29", 1),),
             as_of="2026-10-15", horizon_months=25)
+
+
+def test_deferred_summary_exact() -> None:
+    from seasonline.sponsor_recognition import deferred_summary
+
+    summary = deferred_summary((
+        ("Acme", 90_000, "2026-09-01", "2026-11-29"),
+        ("Beta", 30_000, "2026-12-01", "2027-02-28"),
+    ), as_of="2026-10-15")
+    assert (summary.deferred_sponsors, summary.deferred_package_cents,
+            summary.deferred_recognised_cents,
+            summary.deferred_deferred_cents,
+            summary.deferred_recognised_basis_points,
+            summary.deferred_next_month_cents,
+            summary.deferred_verdict) == (
+        2, 120_000, 45_000, 75_000, 3_750, 29_000, "midway")
+    with refused("deferred_sponsors_empty", InputError):
+        deferred_summary((), as_of="2026-10-15")
