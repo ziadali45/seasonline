@@ -579,3 +579,66 @@ def sponsor_cash_forecast(sponsors: Sequence[tuple[str, int, int, str, str, int]
             forecast_cumulative_cents=forecast_cumulative, forecast_sponsors=tuple(sorted(
                 forecast_names.get(forecast_month, ())))))
     return tuple(forecast_lines)
+
+
+class DeferredSummary(NamedTuple):
+    """Deferred sponsor revenue across dated packages at a date."""
+
+    deferred_sponsors: int
+    deferred_package_cents: int
+    deferred_recognised_cents: int
+    deferred_deferred_cents: int
+    deferred_recognised_basis_points: int
+    deferred_next_month_cents: int
+    deferred_verdict: str
+
+
+def deferred_summary(
+        sponsors: Sequence[tuple[str, int, str, str]], *, as_of: str
+        ) -> DeferredSummary:
+    """Deferred revenue roll-up over dated sponsor packages.
+
+    Each sponsor is ``(name, package, starts_on, ends_on)``.
+    Next-month cents is revenue the schedules recognise in the
+    calendar month after ``as_of`` -- the release already baked
+    into next month's accounts.  The verdict is ``early`` under
+    a quarter recognised, ``midway`` under three quarters, and
+    ``late`` beyond, so a board reads season progress in one
+    word beside the exact cents.
+    """
+    _recognition_bad(not sponsors, "deferred_sponsors_empty",
+                     "at least one sponsor is required")
+    deferred_day = parse_date(as_of, field="as_of")
+    deferred_package = 0
+    deferred_recognised = 0
+    deferred_next = 0
+    for deferred_name, deferred_amount, deferred_starts, deferred_ends \
+            in sponsors:
+        _recognition_bad(not deferred_name.strip(), "deferred_sponsor_blank",
+                         "sponsor must be named")
+        deferred_package += deferred_amount
+        deferred_recognised += sponsor_recognition(
+            deferred_amount, 0, 0, starts_on=deferred_starts,
+            ends_on=deferred_ends,
+            as_of=as_of).recognition_recognised_cents
+        for deferred_month in recognition_schedule(
+                deferred_amount, starts_on=deferred_starts,
+                ends_on=deferred_ends):
+            deferred_month_key = (deferred_month.month_start.year,
+                                  deferred_month.month_start.month)
+            deferred_next_key = (
+                deferred_day.year + deferred_day.month // 12,
+                deferred_day.month % 12 + 1)
+            if deferred_month_key == deferred_next_key:
+                deferred_next += deferred_month.month_recognised_cents
+    deferred_share = basis_points_of(deferred_recognised, deferred_package)
+    deferred_verdict = ("early" if deferred_share < 2_500
+                        else "midway" if deferred_share < 7_500 else "late")
+    return DeferredSummary(
+        deferred_sponsors=len(sponsors),
+        deferred_package_cents=deferred_package,
+        deferred_recognised_cents=deferred_recognised,
+        deferred_deferred_cents=deferred_package - deferred_recognised,
+        deferred_recognised_basis_points=deferred_share,
+        deferred_next_month_cents=deferred_next,
+        deferred_verdict=deferred_verdict)
