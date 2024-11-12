@@ -159,8 +159,33 @@ def sponsor_recognition_board(repo: Repository, *, as_of: str,
                 int(str(row["deferred_cents"]))
                 for row in recognition_sponsors),
             "cash_forecast": _cash_forecast_rows(recognition_rows,
-                                                 recognition_day)}
+                                                 recognition_day),
+            "deferred_summary": _deferred_summary_row(recognition_rows,
+                                                      recognition_day)}
 
+
+
+def _deferred_summary_row(rows: list[dict[str, object]],
+                          as_of: str) -> dict[str, object] | None:
+    """Deferred revenue summary; None when no dated package exists."""
+    from seasonline.sponsor_recognition import deferred_summary
+
+    dated = [row for row in rows if row["package_cents"]
+             and row["starts_on"] and row["ends_on"]]
+    if not dated:
+        return None
+    summary = deferred_summary(
+        [(str(row["sponsor"]), int(str(row["package_cents"])),
+          str(row["starts_on"]), str(row["ends_on"])) for row in dated],
+        as_of=as_of)
+    return {"sponsors": summary.deferred_sponsors,
+            "package_cents": summary.deferred_package_cents,
+            "recognised_cents": summary.deferred_recognised_cents,
+            "deferred_cents": summary.deferred_deferred_cents,
+            "recognised_basis_points":
+                summary.deferred_recognised_basis_points,
+            "next_month_cents": summary.deferred_next_month_cents,
+            "verdict": summary.deferred_verdict}
 
 
 def _cash_forecast_rows(rows: list[dict[str, object]],
