@@ -13,6 +13,7 @@ from __future__ import annotations
 from seasonline.competition_adapters import _season_club_slots
 from seasonline.congestion_calendar import (
     competition_mix_lines,
+    competition_pair_lines,
     congestion_risk_lines,
     congestion_streak_lines,
     congestion_summary,
@@ -141,6 +142,15 @@ def season_congestion_risk(repo: Repository, season_id: int, *, as_of: str,
                            "mean_basis_points": row.gap_mean_basis_points,
                            "verdict": row.gap_verdict}
                           for row in rest_gap_lines(risk_slots, min_rest_days=min_rest_days)],
+            "competition_pairs": [{
+                "from_competition": row.pair_from_competition,
+                "to_competition": row.pair_to_competition,
+                "gaps": row.pair_gaps,
+                "minimum_gap_days": row.pair_minimum_gap_days,
+                "mean_gap_basis_points": row.pair_mean_gap_basis_points,
+                "breaches": row.pair_breaches, "verdict": row.pair_verdict}
+                for row in competition_pair_lines(
+                    risk_slots, min_rest_days=min_rest_days)],
             "postponement_candidates": [{"club": risk_names[row.candidate_team_id],
                 "competition": row.candidate_competition, "on": row.candidate_on.isoformat(),
                 "relief": row.candidate_relief, "breaches_removed": row.candidate_breaches_removed,
