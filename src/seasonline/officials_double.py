@@ -212,3 +212,60 @@ def duty_summary(duties: Sequence[DutySlot], *, min_rest_days: int = 1,
                                       for row in dutysummary_lines),
         dutysummary_worst_official_id=dutysummary_lines[0].double_official_id,
         dutysummary_verdict=dutysummary_verdict)
+
+
+class RoleLoadLine(NamedTuple):
+    """Duty load for one appointment role across competitions."""
+
+    roleload_role: str
+    roleload_duties: int
+    roleload_officials: int
+    roleload_competitions: tuple[str, ...]
+    roleload_same_day: int
+    roleload_share_basis_points: int
+    roleload_verdict: str
+
+
+def role_load_lines(duties: Sequence[DutySlot]) -> tuple[RoleLoadLine, ...]:
+    """Which roles carry the combined-calendar load.
+
+    Share is basis points of all judged duties.  Same-day counts
+    official-dates holding two-plus duties in this role.  The
+    verdict is ``concentrated`` when one role holds over half
+    the duties, ``shared`` when it spans two-plus competitions,
+    and ``narrow`` otherwise -- a referee pool stretched across
+    league and cup reads differently from assistants in one
+    competition.  Rows sort largest share first, then role.
+    """
+    from seasonline.money import basis_points_of
+
+    roleload_ordered = _checked_duties(duties)
+    roleload_lines: list[RoleLoadLine] = []
+    for roleload_role in sorted({slot.duty_role
+                                 for slot in roleload_ordered}):
+        roleload_mine = [slot for slot in roleload_ordered
+                         if slot.duty_role == roleload_role]
+        roleload_days: dict[tuple[int, date], int] = {}
+        for roleload_slot in roleload_mine:
+            roleload_key = (roleload_slot.duty_official_id,
+                            roleload_slot.duty_on)
+            roleload_days[roleload_key] = roleload_days.get(
+                roleload_key, 0) + 1
+        roleload_share = basis_points_of(len(roleload_mine),
+                                         len(roleload_ordered))
+        roleload_competitions = tuple(sorted(
+            {slot.duty_competition for slot in roleload_mine}))
+        roleload_verdict = (
+            "concentrated" if roleload_share > 5_000
+            else "shared" if len(roleload_competitions) > 1 else "narrow")
+        roleload_lines.append(RoleLoadLine(
+            roleload_role=roleload_role, roleload_duties=len(roleload_mine),
+            roleload_officials=len({slot.duty_official_id
+                                    for slot in roleload_mine}),
+            roleload_competitions=roleload_competitions,
+            roleload_same_day=sum(1 for count in roleload_days.values()
+                                  if count > 1),
+            roleload_share_basis_points=roleload_share,
+            roleload_verdict=roleload_verdict))
+    return tuple(sorted(roleload_lines, key=lambda row: (
+        -row.roleload_share_basis_points, row.roleload_role)))
