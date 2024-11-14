@@ -95,3 +95,15 @@ def test_duty_summary_exact() -> None:
             summary.dutysummary_worst_official_id,
             summary.dutysummary_verdict) == (
         3, 7, ("Cup", "Premier"), 1, 1, 1, 1, 2, 1, "overloaded")
+
+
+def test_role_load_lines_exact() -> None:
+    from seasonline.officials_double import role_load_lines
+
+    lines = role_load_lines(DUTIES)
+    assert [(row.roleload_role, row.roleload_duties,
+             row.roleload_officials, row.roleload_competitions,
+             row.roleload_same_day, row.roleload_share_basis_points,
+             row.roleload_verdict) for row in lines] == [
+        ("referee", 6, 3, ("Cup", "Premier"), 0, 8_571, "concentrated"),
+        ("assistant-1", 1, 1, ("Cup",), 0, 1_428, "narrow")]
