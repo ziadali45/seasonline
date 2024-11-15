@@ -30,6 +30,7 @@ from seasonline.officials_double import (
     double_duty_lines,
     duty_summary,
     duty_week_lines,
+    role_load_lines,
 )
 from seasonline.repository import Repository
 from seasonline.timeutil import parse_date
@@ -231,7 +232,14 @@ def season_official_double_duty(repo: Repository, season_id: int, *,
                        "same_day": row.dutyweek_same_day, "verdict": row.dutyweek_verdict}
                       for row in duty_week_lines(duty_slots, max_per_week=max_per_week)],
             "summary": _duty_summary_row(duty_slots, duty_names, min_rest_days=min_rest_days,
-                                         max_per_week=max_per_week)}
+                                         max_per_week=max_per_week),
+            "roles": [{"role": row.roleload_role, "duties": row.roleload_duties,
+                       "officials": row.roleload_officials,
+                       "competitions": list(row.roleload_competitions),
+                       "same_day": row.roleload_same_day,
+                       "share_basis_points": row.roleload_share_basis_points,
+                       "verdict": row.roleload_verdict}
+                      for row in role_load_lines(duty_slots)]}
 
 def _duty_summary_row(slots: list, names: dict[int, str], *, min_rest_days: int,
                       max_per_week: int) -> dict[str, object]:
