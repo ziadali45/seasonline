@@ -639,19 +639,47 @@ appointments across divisions for same-day and rest breaches.
 The weekly board also names loaded-week streaks and venue load
 across competitions; the risk board adds competition mix,
 rest-gap distribution, postponement candidates ranked by exact
-relief, and a season summary verdict.
+relief, competition-pair spacing, and a season summary verdict.
+The double-duty board adds weekly duty load, role load across
+competitions, and a duty summary.  Week buckets start Monday;
+a week over the cap is overloaded, at the cap is at-cap, and a
+multi-competition week under the cap is busy.  Risk weights a
+cross-competition rest breach at three, a same-competition
+breach at two, and an overloaded week at four, plus the worst
+rest shortfall in days; eight or more is postpone, three or
+more is watch.  Postponement candidates are exact: each
+fixture is removed and the calendar re-judged, so relief
+counts breaches and overloaded weeks actually removed, never
+a model.  Only confirmed or completed appointments count
+toward double duty; offered assignments are not duties.
 `season tariff-consistency --season-id N` audits decided
 sanctions offence by offence: fine spread in basis points of
-the published tariff, ban and points spread across divisions.
-`season appeal-deviations --season-id N` tracks each decided
-appeal against tariff deviation; an upheld appeal waives the
-fine, so its standing fine is zero.
+the published tariff, ban and points spread across divisions,
+plus per-division deviation, an offence-by-division matrix,
+fine collection per offence, and a season tariff summary.
+Stored offences outside the published tariff are counted as
+unpriced cases rather than priced at an invented rate; a
+division is read from the team, else the fixture, else named
+as no division.  `season appeal-deviations --season-id N`
+tracks each decided appeal against tariff deviation, with
+per-division outcome lines; an upheld appeal waives the
+fine, so its standing fine is zero, while rejected and
+withdrawn appeals leave the fine standing.  Deviation inside
+75 to 125 percent of tariff is within tariff.
 `sponsor recognition --as-of D` reports invoiced, paid and
 recognised (elapsed-coverage) cents per dated package with the
-deferred remainder; `sponsor exceptions` lists over-invoiced,
-overpaid, uninvoiced-expired and recognised-unpaid sponsors at
-exact cents; `fees ageing-by-type` ages open balances split by
-sponsor, team, player and official fee types.
+deferred remainder, a monthly recognition schedule whose last
+month takes the exact remainder, instalment billing against
+recognition, a cash forecast, and a deferred summary naming
+next month's release.  Recognition clamps elapsed days to the
+package window; a reversed window refuses rather than
+recognising a negative share.  `sponsor exceptions` lists
+over-invoiced, overpaid, uninvoiced-expired and
+recognised-unpaid sponsors at exact cents, with exception
+kinds counted; `fees ageing-by-type` ages open balances split
+by sponsor, team, player and official fee types, with arrears
+concentration and per-party ageing.  Ageing buckets are
+current, 1-30, 31-60, 61-90 and over 90 days.
 
 ## Analytics and league health
 
