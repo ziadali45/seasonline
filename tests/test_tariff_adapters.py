@@ -73,3 +73,59 @@ def test_tariff_boards_refuse_empty_season(repo: Repository) -> None:
         season_tariff_consistency(repo, tariff_season_id)
     with refused("appeal_deviations_no_cases"):
         season_appeal_deviations(repo, tariff_season_id)
+
+
+def test_tariff_summary_and_collection_exact(repo: Repository) -> None:
+    collection_setup = league_setup(repo)
+    collection_season_id = int(collection_setup["season"]["id"])
+    collection_premier = collection_setup["teams"][0]
+    collection_championship = make_division(
+        repo, collection_season_id, name="Championship", tier=2)
+    collection_champ_team = make_team(
+        repo, int(collection_championship["id"]), "Gamma")
+    _decided(repo, collection_setup, collection_premier,
+             "violent-conduct", 15_000)
+    collection_deviant = _decided(
+        repo, collection_setup, collection_champ_team,
+        "violent-conduct", 30_000)
+    _decided(repo, collection_setup, collection_premier, "dissent", 2_500)
+    collection_board = season_tariff_consistency(
+        repo, collection_season_id)
+    assert [(collection_row["offence"], collection_row["cases"],
+             collection_row["imposed_cents"],
+             collection_row["paid_cents"],
+             collection_row["waived_cents"],
+             collection_row["outstanding_cents"],
+             collection_row["collected_basis_points"],
+             collection_row["verdict"]) for collection_row in
+            collection_board["fine_collection"]] == [
+        ("violent_conduct", 2, 45_000, 0, 0, 45_000, 0, "arrears"),
+        ("dissent", 1, 2_500, 0, 0, 2_500, 0, "arrears")]
+    collection_summary = collection_board["summary"]
+    assert (collection_summary["cases"], collection_summary["offences"],
+            collection_summary["divisions"],
+            collection_summary["inconsistent_offences"],
+            collection_summary["harsh_divisions"],
+            collection_summary["lenient_divisions"],
+            collection_summary["worst_offence"],
+            collection_summary["worst_spread_basis_points"],
+            collection_summary["verdict"]) == (
+        3, 2, 2, 1, 1, 0, "violent_conduct", 10_000, "inconsistent")
+    collection_appeal = lodge_appeal(repo, collection_deviant)
+    decide_appeal(repo, collection_appeal, uphold=True)
+    collection_deviations = season_appeal_deviations(
+        repo, collection_season_id)
+    assert [(division_row["division"], division_row["appeals"],
+             division_row["upheld"], division_row["rejected"],
+             division_row["withdrawn"],
+             division_row["upheld_basis_points"],
+             division_row["verdict"]) for division_row in
+            collection_deviations["divisions"]] == [
+        ("Championship", 1, 1, 0, 0, 10_000, "appeal_prone")]
+    collection_row = collection_deviations["deviations"][0]
+    assert (collection_row["outcome"],
+            collection_row["fine_before_cents"],
+            collection_row["fine_after_cents"],
+            collection_row["after_basis_points"],
+            collection_row["verdict"]) == (
+        "upheld", 30_000, 0, 0, "still_deviant")
