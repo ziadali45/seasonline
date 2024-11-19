@@ -315,3 +315,57 @@ def test_deferred_summary_exact() -> None:
         2, 120_000, 45_000, 75_000, 3_750, 29_000, "midway")
     with refused("deferred_sponsors_empty", InputError):
         deferred_summary((), as_of="2026-10-15")
+
+
+def test_recognition_board_deferred_and_forecast(repo, setup) -> None:
+    from seasonline.sponsorship_adapters import sponsor_recognition_board
+    from tests.factories import (
+        ACTOR,
+        AT,
+        add_invoice_line,
+        create_invoice,
+        issue_invoice,
+    )
+
+    forecast_sponsor = repo.create("sponsor", {
+        "name": "Acme", "package_name": "official",
+        "amount_cents": 90_000, "starts_on": "2026-09-01",
+        "ends_on": "2026-11-29"}, actor=ACTOR, at=AT, status="active")
+    forecast_invoice = create_invoice(
+        repo, setup, description="Acme instalment",
+        sponsor_id=int(forecast_sponsor["id"]), due_on="2026-09-15")
+    add_invoice_line(repo, forecast_invoice, description="Rights",
+                     quantity=1, unit_cents=45_000)
+    issue_invoice(repo, forecast_invoice, as_of="2026-09-01")
+    forecast_board = sponsor_recognition_board(
+        repo, as_of="2026-10-15")
+    forecast_summary = forecast_board["deferred_summary"]
+    assert (forecast_summary["sponsors"],
+            forecast_summary["package_cents"],
+            forecast_summary["recognised_cents"],
+            forecast_summary["deferred_cents"],
+            forecast_summary["recognised_basis_points"],
+            forecast_summary["next_month_cents"],
+            forecast_summary["verdict"]) == (
+        1, 90_000, 45_000, 45_000, 5_000, 29_000, "midway")
+    assert [(forecast_row["month_start"], forecast_row["due_cents"],
+             forecast_row["overdue_cents"],
+             forecast_row["cumulative_cents"],
+             forecast_row["sponsors"]) for forecast_row in
+            forecast_board["cash_forecast"]] == [
+        ("2026-10-01", 45_000, 45_000, 45_000, ["Acme"]),
+        ("2026-11-01", 22_500, 0, 67_500, ["Acme"]),
+        ("2026-12-01", 22_500, 0, 90_000, ["Acme"]),
+        ("2027-01-01", 0, 0, 90_000, []),
+        ("2027-02-01", 0, 0, 90_000, []),
+        ("2027-03-01", 0, 0, 90_000, [])]
+    forecast_line = forecast_board["sponsors"][0]
+    assert (forecast_line["sponsor"], forecast_line["package_cents"],
+            forecast_line["invoiced_cents"], forecast_line["paid_cents"],
+            forecast_line["recognised_cents"],
+            forecast_line["deferred_cents"],
+            forecast_line["invoiced_gap_cents"],
+            forecast_line["paid_gap_cents"],
+            forecast_line["verdict"]) == (
+        "Acme", 90_000, 45_000, 0, 45_000, 45_000, 0, -45_000,
+        "cash_behind")
