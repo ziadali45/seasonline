@@ -13,8 +13,7 @@ from tests.factories import assert_refusals
 WEIGHTS = (("control", 5000), ("fitness", 2000), ("communication", 3000))
 
 
-def _mark(match_id: int, control: int, fitness: int,
-          communication: int) -> ObserverMark:
+def _mark(match_id: int, control: int, fitness: int, communication: int) -> ObserverMark:
     return ObserverMark(match_id, f"Observer {match_id}",
                         (("control", control), ("fitness", fitness),
                          ("communication", communication)))
@@ -32,8 +31,7 @@ def test_weighted_match_mark_floors_once() -> None:
 
 
 def test_aggregate_trims_outliers_and_names_them() -> None:
-    marks = [_flat(11, 6000), _flat(12, 8200), _flat(13, 8400),
-             _flat(14, 8600), _flat(15, 9800)]
+    marks = [_flat(11, 6000), _flat(12, 8200), _flat(13, 8400), _flat(14, 8600), _flat(15, 9800)]
     judged = aggregate_marks(marks, WEIGHTS)
     assert (judged.aggregate_matches, judged.aggregate_kept) == (5, 3)
     assert judged.aggregate_trimmed_match_ids == (11, 15)
@@ -56,38 +54,29 @@ def test_aggregate_small_sample_is_judged_whole() -> None:
 
 
 def test_aggregate_bands_at_boundaries() -> None:
-    for score, band in ((9000, "outstanding"), (8999, "strong"),
-                        (8500, "strong"), (8000, "sound"),
+    for score, band in ((9000, "outstanding"), (8999, "strong"), (8500, "strong"), (8000, "sound"),
                         (7500, "developing"), (7499, "below_standard")):
         assert aggregate_marks([_flat(1, score)], WEIGHTS).aggregate_band == band
 
 
 def test_assessment_refusals() -> None:
     good = _flat(1, 8000)
-    assessment_cases = (
-        ("assessment_weights_empty", lambda: match_mark_milli(good, ())),
-        ("assessment_criterion_blank",
-         lambda: match_mark_milli(good, ((" ", 10000),))),
+    assessment_cases = (("assessment_weights_empty", lambda: match_mark_milli(good, ())),
+        ("assessment_criterion_blank", lambda: match_mark_milli(good, ((" ", 10000),))),
         ("assessment_criterion_duplicate",
          lambda: match_mark_milli(good, (("control", 5000), ("control", 5000)))),
         ("assessment_weight_range",
          lambda: match_mark_milli(good, (("control", 0), ("fitness", 10000)))),
-        ("assessment_weights_total",
-         lambda: match_mark_milli(good, (("control", 9999),))),
+        ("assessment_weights_total", lambda: match_mark_milli(good, (("control", 9999),))),
         ("assessment_match_id", lambda: match_mark_milli(_flat(0, 8000), WEIGHTS)),
         ("assessment_observer_blank",
          lambda: match_mark_milli(good._replace(mark_observer=" "), WEIGHTS)),
-        ("assessment_criteria_mismatch",
-         lambda: match_mark_milli(good._replace(
-             mark_criteria=(("control", 8000),)), WEIGHTS)),
-        ("assessment_mark_range",
+        ("assessment_criteria_mismatch", lambda: match_mark_milli(good._replace(
+             mark_criteria=(("control", 8000),)), WEIGHTS)), ("assessment_mark_range",
          lambda: match_mark_milli(_flat(1, 10001), WEIGHTS)),
-        ("assessment_marks_empty", lambda: aggregate_marks([], WEIGHTS)),
-        ("assessment_trim_range",
-         lambda: aggregate_marks([good], WEIGHTS, trim_each_side=6)),
-        ("assessment_match_duplicate",
-         lambda: aggregate_marks([good, good], WEIGHTS)),
-    )
+        ("assessment_marks_empty", lambda: aggregate_marks([], WEIGHTS)), ("assessment_trim_range",
+         lambda: aggregate_marks([good], WEIGHTS, trim_each_side=6)), ("assessment_match_duplicate",
+         lambda: aggregate_marks([good, good], WEIGHTS)),)
     assert_refusals(assessment_cases, InputError)
 
 
@@ -110,12 +99,10 @@ def test_aggregate_property_order_independent_and_bounded() -> None:
 def _aggregate(matches: int, mean: int):
     from seasonline.official_assessment import MarkAggregate
 
-    return MarkAggregate(matches, matches, (), mean, mean, mean, mean,
-                         10000, "sound")
+    return MarkAggregate(matches, matches, (), mean, mean, mean, mean, 10000, "sound")
 
 
-def _verdict(grade: int, matches: int, mean: int, *,
-             fitness_passed_on: str = "2026-08-31",
+def _verdict(grade: int, matches: int, mean: int, *, fitness_passed_on: str = "2026-08-31",
              as_of: str = "2027-05-01", fitness_valid_months: int = 12):
     from seasonline.official_assessment import grade_verdict
 
@@ -141,8 +128,7 @@ def test_grade_promotion_relegation_and_evidence_floor() -> None:
 
 
 def test_grade_fitness_expiry_blocks_promotion_not_retention() -> None:
-    expired = _verdict(5, 9, 9000, fitness_passed_on="2025-01-31",
-                       as_of="2026-02-01")
+    expired = _verdict(5, 9, 9000, fitness_passed_on="2025-01-31", as_of="2026-02-01")
     assert expired.grade_outcome == "retain"
     assert expired.grade_fitness_valid_until == "2026-01-31"
     assert expired.grade_fitness_days_left == -1
@@ -154,11 +140,8 @@ def test_grade_fitness_expiry_blocks_promotion_not_retention() -> None:
 
 
 def test_grade_refusals() -> None:
-    grade_cases = (
-        ("assessment_grade_range", lambda: _verdict(0, 9, 9000)),
-        ("assessment_fitness_validity",
-         lambda: _verdict(5, 9, 9000, fitness_valid_months=37)),
-        ("assessment_fitness_future",
-         lambda: _verdict(5, 9, 9000, fitness_passed_on="2027-06-01")),
+    grade_cases = (("assessment_grade_range", lambda: _verdict(0, 9, 9000)),
+        ("assessment_fitness_validity", lambda: _verdict(5, 9, 9000, fitness_valid_months=37)),
+        ("assessment_fitness_future", lambda: _verdict(5, 9, 9000, fitness_passed_on="2027-06-01")),
     )
     assert_refusals(grade_cases, InputError)
