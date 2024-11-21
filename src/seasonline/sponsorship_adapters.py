@@ -158,15 +158,12 @@ def sponsor_recognition_board(repo: Repository, *, as_of: str,
                 for row in recognition_sponsors), "deferred_cents": sum(
                 int(str(row["deferred_cents"]))
                 for row in recognition_sponsors),
-            "cash_forecast": _cash_forecast_rows(recognition_rows,
-                                                 recognition_day),
-            "deferred_summary": _deferred_summary_row(recognition_rows,
-                                                      recognition_day)}
+            "cash_forecast": _cash_forecast_rows(recognition_rows, recognition_day),
+            "deferred_summary": _deferred_summary_row(recognition_rows, recognition_day)}
 
 
 
-def _deferred_summary_row(rows: list[dict[str, object]],
-                          as_of: str) -> dict[str, object] | None:
+def _deferred_summary_row(rows: list[dict[str, object]], as_of: str) -> dict[str, object] | None:
     """Deferred revenue summary; None when no dated package exists."""
     from seasonline.sponsor_recognition import deferred_summary
 
@@ -174,22 +171,17 @@ def _deferred_summary_row(rows: list[dict[str, object]],
              and row["starts_on"] and row["ends_on"]]
     if not dated:
         return None
-    summary = deferred_summary(
-        [(str(row["sponsor"]), int(str(row["package_cents"])),
-          str(row["starts_on"]), str(row["ends_on"])) for row in dated],
-        as_of=as_of)
-    return {"sponsors": summary.deferred_sponsors,
-            "package_cents": summary.deferred_package_cents,
+    summary = deferred_summary([(str(row["sponsor"]), int(str(row["package_cents"])),
+          str(row["starts_on"]), str(row["ends_on"])) for row in dated], as_of=as_of)
+    return {"sponsors": summary.deferred_sponsors, "package_cents": summary.deferred_package_cents,
             "recognised_cents": summary.deferred_recognised_cents,
-            "deferred_cents": summary.deferred_deferred_cents,
-            "recognised_basis_points":
+            "deferred_cents": summary.deferred_deferred_cents, "recognised_basis_points":
                 summary.deferred_recognised_basis_points,
             "next_month_cents": summary.deferred_next_month_cents,
             "verdict": summary.deferred_verdict}
 
 
-def _cash_forecast_rows(rows: list[dict[str, object]],
-                        as_of: str) -> list[dict[str, object]]:
+def _cash_forecast_rows(rows: list[dict[str, object]], as_of: str) -> list[dict[str, object]]:
     """Expected sponsor cash by month; undated sponsors excluded.
 
     Four instalments over the package window is the board's
@@ -204,14 +196,11 @@ def _cash_forecast_rows(rows: list[dict[str, object]],
     if not dated:
         return []
     return [{"month_start": row.forecast_month_start.isoformat(),
-             "due_cents": row.forecast_due_cents,
-             "overdue_cents": row.forecast_overdue_cents,
+             "due_cents": row.forecast_due_cents, "overdue_cents": row.forecast_overdue_cents,
              "cumulative_cents": row.forecast_cumulative_cents,
              "sponsors": list(row.forecast_sponsors)}
-            for row in sponsor_cash_forecast(
-                [(str(row["sponsor"]), int(str(row["package_cents"])),
-                  min(int(str(row["paid_cents"])),
-                      int(str(row["package_cents"]))),
+            for row in sponsor_cash_forecast([(str(row["sponsor"]), int(str(row["package_cents"])),
+                  min(int(str(row["paid_cents"])), int(str(row["package_cents"]))),
                   str(row["starts_on"]), str(row["ends_on"]), 4)
                  for row in dated], as_of=as_of)]
 
@@ -279,8 +268,7 @@ def fees_ageing_by_type(repo: Repository, *, as_of: str) -> dict[str, object]:
     )
 
     ageing_day = parse_date(as_of, field="as_of").isoformat()
-    ageing_rows = repo.store.query(
-        "SELECT i.due_on, i.balance_cents,"
+    ageing_rows = repo.store.query("SELECT i.due_on, i.balance_cents,"
         " COALESCE(sp.name, t.name, p.full_name, 'Unassigned') AS party,"
         " CASE WHEN i.sponsor_id IS NOT NULL THEN 'sponsor'"
         " WHEN fs.applies_to IS NOT NULL THEN fs.applies_to || '_fee'"
@@ -312,20 +300,15 @@ def fees_ageing_by_type(repo: Repository, *, as_of: str) -> dict[str, object]:
                                row.ageing_overdue_basis_points, "verdict": row.ageing_verdict}
                           for row in ageing_lines],
             "concentration": _concentration_row(ageing_lines),
-            "parties": [{"party": row.partyageing_name,
-                         "invoices": row.partyageing_invoices,
+            "parties": [{"party": row.partyageing_name, "invoices": row.partyageing_invoices,
                          "fee_types": list(row.partyageing_fee_types),
                          "current_cents": row.partyageing_current_cents,
                          "overdue_cents": row.partyageing_overdue_cents,
                          "oldest_days": row.partyageing_oldest_days,
                          "total_cents": row.partyageing_total_cents,
                          "verdict": row.partyageing_verdict}
-                        for row in arrears_ageing_by_party(
-                            [PartyBalance(
-                                party_name=str(row["party"]),
-                                party_fee_type=str(row["fee_type"]),
-                                party_due_on=parse_date(
-                                    str(row["due_on"]), field="due_on"),
+                        for row in arrears_ageing_by_party([PartyBalance(
+                                party_name=str(row["party"]), party_fee_type=str(row["fee_type"]),
+                                party_due_on=parse_date(str(row["due_on"]), field="due_on"),
                                 party_cents=int(row["balance_cents"]))
-                             for row in ageing_rows],
-                            as_of=ageing_day)]}
+                             for row in ageing_rows], as_of=ageing_day)]}
