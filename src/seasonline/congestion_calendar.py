@@ -619,3 +619,57 @@ def competition_pair_lines(slots: Sequence[CupFixtureSlot], *,
     return tuple(sorted(pair_lines, key=lambda row: (
         -row.pair_breaches, row.pair_mean_gap_basis_points,
         row.pair_from_competition, row.pair_to_competition)))
+
+
+class ClubSpanLine(NamedTuple):
+    """Calendar span and fixture density for one club."""
+
+    span_team_id: int
+    span_first_on: date
+    span_last_on: date
+    span_days: int
+    span_fixtures: int
+    span_competitions: tuple[str, ...]
+    span_density_basis_points: int
+    span_longest_gap_days: int
+    span_verdict: str
+
+
+def club_span_lines(slots: Sequence[CupFixtureSlot]) -> tuple[ClubSpanLine, ...]:
+    """How compressed each club's whole calendar span is.
+
+    Density is fixtures per week over the span from first to
+    last fixture inclusive, in basis points of three fixtures
+    a week.  The verdict is ``compressed`` at two-thirds of
+    that density or more, ``spread`` under one third, and
+    ``balanced`` between, so a club crammed into a short window
+    reads apart from one stretched over a season.  A single
+    fixture spans one day.  Rows sort densest first, then club.
+    """
+    from itertools import pairwise
+
+    span_ordered = _checked_slots(slots)
+    span_lines: list[ClubSpanLine] = []
+    for span_team_id in sorted({slot.slot_team_id for slot in span_ordered}):
+        span_mine = [slot for slot in span_ordered
+                     if slot.slot_team_id == span_team_id]
+        span_first = min(slot.slot_on for slot in span_mine)
+        span_last = max(slot.slot_on for slot in span_mine)
+        span_days = (span_last - span_first).days + 1
+        span_density = basis_points_of(len(span_mine) * 7, span_days * 3)
+        span_gaps = [(later.slot_on - earlier.slot_on).days
+                     for earlier, later in pairwise(span_mine)]
+        span_verdict = ("compressed" if span_density >= 6_666
+                        else "spread" if span_density < 3_333
+                        else "balanced")
+        span_lines.append(ClubSpanLine(
+            span_team_id=span_team_id, span_first_on=span_first,
+            span_last_on=span_last, span_days=span_days,
+            span_fixtures=len(span_mine),
+            span_competitions=tuple(sorted(
+                {slot.slot_competition for slot in span_mine})),
+            span_density_basis_points=span_density,
+            span_longest_gap_days=max(span_gaps, default=0),
+            span_verdict=span_verdict))
+    return tuple(sorted(span_lines, key=lambda row: (
+        -row.span_density_basis_points, row.span_team_id)))

@@ -207,3 +207,28 @@ def test_competition_pair_lines_exact() -> None:
         ("Playoffs", "Premier", 1, 6, 8_571, 0, "clear")]
     with refused("load_pair_empty", InputError):
         competition_pair_lines((_slot(1, "Premier", date(2026, 9, 7)),))
+
+
+def test_club_span_lines_exact() -> None:
+    from seasonline.congestion_calendar import club_span_lines
+
+    span_lines = club_span_lines(SLOTS)
+    assert [(span_row.span_team_id, span_row.span_first_on.isoformat(),
+             span_row.span_last_on.isoformat(), span_row.span_days,
+             span_row.span_fixtures, span_row.span_competitions,
+             span_row.span_density_basis_points,
+             span_row.span_longest_gap_days, span_row.span_verdict)
+            for span_row in span_lines] == [
+        (2, "2026-09-08", "2026-09-10", 3, 2,
+         ("Championship", "Premier"), 15_555, 2, "compressed"),
+        (1, "2026-09-07", "2026-09-19", 13, 5,
+         ("Cup", "Playoffs", "Premier"), 8_974, 6, "compressed")]
+    span_single = club_span_lines(
+        (_slot(7, "Premier", date(2026, 10, 3)),))
+    assert (span_single[0].span_days, span_single[0].span_longest_gap_days,
+            span_single[0].span_verdict) == (1, 0, "compressed")
+    span_spread = club_span_lines((
+        _slot(8, "Premier", date(2026, 9, 5)),
+        _slot(8, "Premier", date(2026, 11, 28))))
+    assert span_spread[0].span_verdict == "spread"
+    assert span_spread[0].span_longest_gap_days == 84
