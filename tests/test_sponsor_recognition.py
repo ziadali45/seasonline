@@ -348,3 +348,31 @@ def test_recognition_board_deferred_and_forecast(repo, setup) -> None:
             forecast_line["invoiced_gap_cents"], forecast_line["paid_gap_cents"],
             forecast_line["verdict"]) == ("Acme", 90_000, 45_000, 0, 45_000, 45_000, 0, -45_000,
         "cash_behind")
+
+
+def test_renewal_risk_lines_exact() -> None:
+    from seasonline.sponsor_recognition import renewal_risk_lines
+
+    renewal_lines = renewal_risk_lines((
+        ("Acme", 90_000, 30_000, "2026-11-29"),
+        ("Beta", 60_000, 60_000, "2026-11-20"),
+        ("Gamma", 50_000, 45_000, "2026-12-31"),
+        ("Delta", 40_000, 0, "2026-09-30"),
+        ("Epsilon", 40_000, 0, "2027-06-30"),
+    ), as_of="2026-11-14")
+    assert [(renewal_row.renewal_sponsor,
+             renewal_row.renewal_package_cents,
+             renewal_row.renewal_paid_cents,
+             renewal_row.renewal_days_left,
+             renewal_row.renewal_unpaid_basis_points,
+             renewal_row.renewal_verdict) for renewal_row in
+            renewal_lines] == [
+        ("Acme", 90_000, 30_000, 15, 6_666, "at_risk"),
+        ("Gamma", 50_000, 45_000, 47, 1_000, "watch"),
+        ("Beta", 60_000, 60_000, 6, 0, "settled")]
+    with refused("renewal_horizon", InputError):
+        renewal_risk_lines((("Acme", 1, 0, "2026-11-29"),),
+                           as_of="2026-11-14", horizon_days=0)
+    with refused("renewal_paid", InputError):
+        renewal_risk_lines((("Acme", 100, 101, "2026-11-29"),),
+                           as_of="2026-11-14")

@@ -642,3 +642,65 @@ def deferred_summary(
         deferred_recognised_basis_points=deferred_share,
         deferred_next_month_cents=deferred_next,
         deferred_verdict=deferred_verdict)
+
+
+class RenewalRiskLine(NamedTuple):
+    """Renewal exposure for one expiring sponsor package."""
+
+    renewal_sponsor: str
+    renewal_package_cents: int
+    renewal_paid_cents: int
+    renewal_days_left: int
+    renewal_unpaid_basis_points: int
+    renewal_verdict: str
+
+
+def renewal_risk_lines(
+        sponsors: Sequence[tuple[str, int, int, str]], *, as_of: str,
+        horizon_days: int = 60) -> tuple[RenewalRiskLine, ...]:
+    """Packages expiring inside the horizon, worst exposure first.
+
+    Each sponsor is ``(name, package, paid, ends_on)``.  Only
+    packages ending from ``as_of`` through the horizon appear;
+    expired and distant packages are other boards' business.
+    The verdict is ``at_risk`` when over half the package is
+    still unpaid inside thirty days of expiry, ``watch`` when
+    any balance remains, and ``settled`` when paid in full, so
+    renewal talks start with the sponsors who still owe.
+    """
+    _recognition_bad(not sponsors, "renewal_sponsors_empty",
+                     "at least one sponsor is required")
+    _recognition_bad(not 1 <= horizon_days <= 365, "renewal_horizon",
+                     "renewal horizon must lie in 1..365 days")
+    renewal_day = parse_date(as_of, field="as_of")
+    renewal_lines: list[RenewalRiskLine] = []
+    for renewal_name, renewal_package, renewal_paid, renewal_ends \
+            in sponsors:
+        _recognition_bad(not renewal_name.strip(), "renewal_sponsor_blank",
+                         "sponsor must be named")
+        _recognition_bad(renewal_package <= 0, "renewal_package",
+                         "package must be positive")
+        _recognition_bad(not 0 <= renewal_paid <= renewal_package,
+                         "renewal_paid",
+                         "paid must lie within the package")
+        renewal_days_left = (
+            parse_date(renewal_ends, field="ends_on") - renewal_day).days
+        if not 0 <= renewal_days_left <= horizon_days:
+            continue  # expired or beyond the renewal horizon
+        renewal_unpaid = basis_points_of(
+            renewal_package - renewal_paid, renewal_package)
+        renewal_verdict = (
+            "at_risk" if renewal_days_left <= 30
+            and renewal_unpaid > 5_000
+            else "watch" if renewal_unpaid else "settled")
+        renewal_lines.append(RenewalRiskLine(
+            renewal_sponsor=renewal_name,
+            renewal_package_cents=renewal_package,
+            renewal_paid_cents=renewal_paid,
+            renewal_days_left=renewal_days_left,
+            renewal_unpaid_basis_points=renewal_unpaid,
+            renewal_verdict=renewal_verdict))
+    renewal_rank = {"at_risk": 0, "watch": 1, "settled": 2}
+    return tuple(sorted(renewal_lines, key=lambda row: (
+        renewal_rank[row.renewal_verdict], row.renewal_days_left,
+        row.renewal_sponsor)))
