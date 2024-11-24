@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from seasonline.competition_adapters import _season_club_slots
 from seasonline.congestion_calendar import (
+    club_span_lines,
     competition_mix_lines,
     competition_pair_lines,
     congestion_risk_lines,
@@ -79,7 +80,17 @@ def season_weekly_load(repo: Repository, season_id: int, *, as_of: str,
                         for row in congestion_streak_lines(
                             load_slots, cup_competition=cup_competition,
                             playoff_competition=playoff_competition, max_per_week=max_per_week)],
-            "venues": _venue_rows(repo, season_id, as_of=as_of)}
+            "venues": _venue_rows(repo, season_id, as_of=as_of),
+            "spans": [{"club": load_names[row.span_team_id],
+                       "first_on": row.span_first_on.isoformat(),
+                       "last_on": row.span_last_on.isoformat(),
+                       "days": row.span_days, "fixtures": row.span_fixtures,
+                       "competitions": list(row.span_competitions),
+                       "density_basis_points":
+                           row.span_density_basis_points,
+                       "longest_gap_days": row.span_longest_gap_days,
+                       "verdict": row.span_verdict}
+                      for row in club_span_lines(load_slots)]}
 
 
 def _venue_rows(repo: Repository, season_id: int, *, as_of: str) -> list[dict[str, object]]:
