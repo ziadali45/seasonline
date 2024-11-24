@@ -159,8 +159,31 @@ def sponsor_recognition_board(repo: Repository, *, as_of: str,
                 int(str(row["deferred_cents"]))
                 for row in recognition_sponsors),
             "cash_forecast": _cash_forecast_rows(recognition_rows, recognition_day),
-            "deferred_summary": _deferred_summary_row(recognition_rows, recognition_day)}
+            "deferred_summary": _deferred_summary_row(recognition_rows, recognition_day),
+            "renewal_risk": _renewal_risk_rows(recognition_rows,
+                                               recognition_day)}
 
+
+
+def _renewal_risk_rows(rows: list[dict[str, object]],
+                       as_of: str) -> list[dict[str, object]]:
+    """Renewal exposure for dated packages expiring soon."""
+    from seasonline.sponsor_recognition import renewal_risk_lines
+
+    dated = [row for row in rows if row["package_cents"] and row["ends_on"]]
+    if not dated:
+        return []
+    return [{"sponsor": row.renewal_sponsor,
+             "package_cents": row.renewal_package_cents,
+             "paid_cents": row.renewal_paid_cents,
+             "days_left": row.renewal_days_left,
+             "unpaid_basis_points": row.renewal_unpaid_basis_points,
+             "verdict": row.renewal_verdict}
+            for row in renewal_risk_lines(
+                [(str(row["sponsor"]), int(str(row["package_cents"])),
+                  min(int(str(row["paid_cents"])),
+                      int(str(row["package_cents"]))),
+                  str(row["ends_on"])) for row in dated], as_of=as_of)]
 
 
 def _deferred_summary_row(rows: list[dict[str, object]], as_of: str) -> dict[str, object] | None:
