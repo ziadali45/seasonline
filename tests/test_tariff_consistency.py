@@ -183,3 +183,26 @@ def test_fine_collection_lines_exact() -> None:
         fine_collection_lines(())
     with refused("collection_amount_negative", InputError):
         fine_collection_lines((("dissent", -1, 0, 0),))
+
+
+def test_division_severity_lines_exact() -> None:
+    from seasonline.tariff_consistency import division_severity_lines
+
+    severity_lines = division_severity_lines(CASES)
+    assert [(severity_row.severity_division, severity_row.severity_cases,
+             severity_row.severity_fines_cents,
+             severity_row.severity_ban_matches,
+             severity_row.severity_points_deducted,
+             severity_row.severity_mean_deviation_basis_points,
+             severity_row.severity_index, severity_row.severity_verdict)
+            for severity_row in severity_lines] == [
+        ("Premier", 3, 42_500, 10, 0, 10_000, 130, "standard"),
+        ("Championship", 2, 32_600, 4, 0, 15_200, 70, "standard")]
+    severity_heavy = division_severity_lines((
+        _case(11, "spitting", "Premier", 25_000, ban=6, points=2),))
+    assert (severity_heavy[0].severity_index,
+            severity_heavy[0].severity_verdict) == (120, "heavy")
+    severity_light = division_severity_lines((
+        _case(12, "dissent", "Premier", 2_500),))
+    assert (severity_light[0].severity_index,
+            severity_light[0].severity_verdict) == (10, "light")
