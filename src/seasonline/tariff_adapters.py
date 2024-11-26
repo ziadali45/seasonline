@@ -22,6 +22,7 @@ from seasonline.tariff_consistency import (
     DecidedSanction,
     appeal_deviation_lines,
     division_appeal_lines,
+    division_severity_lines,
     division_tariff_lines,
     fine_collection_lines,
     offence_consistency_lines,
@@ -99,7 +100,18 @@ def season_tariff_consistency(repo: Repository, season_id: int, *, spread_tolera
                 "mean_ban_matches": row.cell_mean_ban_matches, "verdict": row.cell_verdict}
                 for row in offence_division_matrix(consistency_cases)],
             "summary": _tariff_summary_row(consistency_cases, spread_tolerance_bp),
-            "fine_collection": _fine_collection_rows(repo, consistency_cases)}
+            "fine_collection": _fine_collection_rows(repo, consistency_cases),
+            "severity": [{"division": row.severity_division,
+                          "cases": row.severity_cases,
+                          "fines_cents": row.severity_fines_cents,
+                          "ban_matches": row.severity_ban_matches,
+                          "points_deducted": row.severity_points_deducted,
+                          "mean_deviation_basis_points":
+                              row.severity_mean_deviation_basis_points,
+                          "index": row.severity_index,
+                          "verdict": row.severity_verdict}
+                         for row in division_severity_lines(
+                             consistency_cases)]}
 
 
 def _fine_collection_rows(repo: Repository,
