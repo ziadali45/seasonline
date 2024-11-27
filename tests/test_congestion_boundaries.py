@@ -173,3 +173,34 @@ def test_venue_and_party_boundaries() -> None:
         as_of="2026-11-14")
     assert critical[0].partyageing_oldest_days == 91
     assert critical[0].partyageing_verdict == "critical"
+
+
+def test_span_renewal_severity_boundaries() -> None:
+    from seasonline.congestion_calendar import club_span_lines
+    from seasonline.sponsor_recognition import renewal_risk_lines
+    from seasonline.tariff_consistency import division_severity_lines
+
+    span_balanced = club_span_lines((
+        _slot(3, "Premier", 7),
+        _slot(3, "Premier", 20)))
+    assert (span_balanced[0].span_days,
+            span_balanced[0].span_density_basis_points,
+            span_balanced[0].span_verdict) == (14, 3_333, "balanced")
+    renewal_today = renewal_risk_lines(
+        (("Acme", 10_000, 10_000, "2026-11-14"),), as_of="2026-11-14")
+    assert (renewal_today[0].renewal_days_left,
+            renewal_today[0].renewal_verdict) == (0, "settled")
+    renewal_edge = renewal_risk_lines(
+        (("Beta", 10_000, 4_999, "2026-12-14"),), as_of="2026-11-14")
+    assert (renewal_edge[0].renewal_days_left,
+            renewal_edge[0].renewal_unpaid_basis_points,
+            renewal_edge[0].renewal_verdict) == (30, 5_001, "at_risk")
+    renewal_outside = renewal_risk_lines(
+        (("Gamma", 10_000, 0, "2027-01-14"),), as_of="2026-11-14")
+    assert renewal_outside == ()
+    severity_edge = division_severity_lines((DecidedSanction(
+        decided_case_id=21, decided_offence="dissent",
+        decided_division="Premier", decided_fine_cents=2_500,
+        decided_matches_banned=4, decided_points_deducted=0),))
+    assert (severity_edge[0].severity_index,
+            severity_edge[0].severity_verdict) == (50, "heavy")
