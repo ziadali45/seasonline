@@ -641,7 +641,8 @@ across competitions; the risk board adds competition mix,
 rest-gap distribution, postponement candidates ranked by exact
 relief, competition-pair spacing, and a season summary verdict.
 The double-duty board adds weekly duty load, role load across
-competitions, and a duty summary.  Week buckets start Monday;
+competitions, and a duty summary.  The weekly board also
+names each club's calendar span and fixture density.  Week buckets start Monday;
 a week over the cap is overloaded, at the cap is at-cap, and a
 multi-competition week under the cap is busy.  Risk weights a
 cross-competition rest breach at three, a same-competition
@@ -656,7 +657,8 @@ toward double duty; offered assignments are not duties.
 sanctions offence by offence: fine spread in basis points of
 the published tariff, ban and points spread across divisions,
 plus per-division deviation, an offence-by-division matrix,
-fine collection per offence, and a season tariff summary.
+fine collection per offence, division sanction severity
+load, and a season tariff summary.
 Stored offences outside the published tariff are counted as
 unpriced cases rather than priced at an invented rate; a
 division is read from the team, else the fixture, else named
@@ -671,7 +673,8 @@ recognised (elapsed-coverage) cents per dated package with the
 deferred remainder, a monthly recognition schedule whose last
 month takes the exact remainder, instalment billing against
 recognition, a cash forecast, and a deferred summary naming
-next month's release.  Recognition clamps elapsed days to the
+next month's release, plus renewal risk for packages
+expiring inside sixty days.  Recognition clamps elapsed days to the
 package window; a reversed window refuses rather than
 recognising a negative share.  `sponsor exceptions` lists
 over-invoiced, overpaid, uninvoiced-expired and
