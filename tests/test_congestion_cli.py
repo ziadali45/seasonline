@@ -46,3 +46,35 @@ def test_tariff_and_sponsor_verbs_on_seeded_demo(
     assert ageing["total_cents"] == sum(
         row["total_cents"] for row in ageing["fee_types"])
     assert ageing["fee_types"]
+
+
+def test_weekly_and_risk_board_sections_present(
+        demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
+    section_weekly = _payload(
+        capsys, demo_db, "season", "weekly-load",
+        "--season-id", "1", "--as-of", "2026-09-01")
+    assert {"season_id", "as_of", "club_weeks", "overloaded_weeks",
+            "multi_competition_share_basis_points", "weeks", "clubs",
+            "streaks", "venues", "spans"} <= set(section_weekly)
+    assert section_weekly["spans"]
+    for section_span in section_weekly["spans"]:
+        assert section_span["days"] >= 1
+        assert section_span["fixtures"] >= 1
+        assert section_span["verdict"] in (
+            "compressed", "balanced", "spread")
+    section_risk = _payload(
+        capsys, demo_db, "season", "congestion-risk",
+        "--season-id", "1", "--as-of", "2026-09-01")
+    assert {"clubs", "mix", "rest_gaps", "competition_pairs",
+            "postponement_candidates", "summary"} <= set(section_risk)
+    assert section_risk["summary"]["verdict"] in (
+        "congested", "stretched", "clear")
+    for section_candidate in section_risk["postponement_candidates"]:
+        assert section_candidate["relief"] > 0
+    section_ageing = _payload(
+        capsys, demo_db, "fees", "ageing-by-type",
+        "--as-of", "2026-10-01")
+    assert {"fee_types", "parties", "concentration",
+            "total_cents"} <= set(section_ageing)
+    assert section_ageing["concentration"]["verdict"] in (
+        "concentrated", "spread", "clear")
