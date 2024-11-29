@@ -152,3 +152,20 @@ def test_double_duty_roles_and_weeks_exact(repo: Repository) -> None:
             role_board["summary"]["overloaded"], role_board["summary"]["stretched"],
             role_board["summary"]["worst_official"], role_board["summary"]["verdict"]) == (
         1, 2, 0, 1, "Rita Referee", "stretched")
+
+
+def test_weekly_board_spans_exact(repo: Repository) -> None:
+    span_setup = _combined_setup(repo)
+    span_season_id = int(span_setup["season"]["id"])
+    span_board = season_weekly_load(
+        repo, span_season_id, as_of="2026-09-01")
+    assert [(span_row["club"], span_row["first_on"],
+             span_row["last_on"], span_row["days"],
+             span_row["fixtures"], span_row["competitions"],
+             span_row["density_basis_points"],
+             span_row["longest_gap_days"], span_row["verdict"])
+            for span_row in span_board["spans"]] == [
+        ("Alpha", "2026-09-07", "2026-09-19", 13, 5,
+         ["Cup", "Playoffs", "Premier"], 8_974, 6, "compressed"),
+        ("Beta", "2026-09-07", "2026-09-19", 13, 5,
+         ["Cup", "Playoffs", "Premier"], 8_974, 6, "compressed")]
