@@ -269,3 +269,66 @@ def role_load_lines(duties: Sequence[DutySlot]) -> tuple[RoleLoadLine, ...]:
             roleload_verdict=roleload_verdict))
     return tuple(sorted(roleload_lines, key=lambda row: (
         -row.roleload_share_basis_points, row.roleload_role)))
+
+
+class OfficialRestLine(NamedTuple):
+    """Rest profile between one official's consecutive duties."""
+
+    restline_official_id: int
+    restline_duties: int
+    restline_minimum_gap_days: int
+    restline_mean_gap_basis_points: int
+    restline_breaches: int
+    restline_cross_competition_breaches: int
+    restline_verdict: str
+
+
+def official_rest_lines(duties: Sequence[DutySlot], *,
+                        min_rest_days: int = 2
+                        ) -> tuple[OfficialRestLine, ...]:
+    """How much rest each official actually gets between duties.
+
+    Mean gap is basis points of a week.  A breach is a gap at
+    or under the rest minimum, matching the double-duty rule;
+    cross-competition breaches are named separately because
+    league-to-cup turnarounds are where officials get squeezed
+    unseen by either competition alone.  The verdict is
+    ``squeezed`` with any cross-competition breach, ``tight``
+    with only same-competition breaches, and ``rested``
+    otherwise.  Rows sort most breaches first, then official.
+    """
+    from itertools import pairwise
+
+    from seasonline.money import basis_points_of
+
+    _duty_bad(not 0 <= min_rest_days <= 14, "restline_minimum",
+              "minimum rest must lie in 0..14 days")
+    restline_ordered = _checked_duties(duties)
+    restline_lines: list[OfficialRestLine] = []
+    for restline_official_id in sorted(
+            {slot.duty_official_id for slot in restline_ordered}):
+        restline_mine = [slot for slot in restline_ordered
+                         if slot.duty_official_id == restline_official_id]
+        restline_gaps = [(later.duty_on - earlier.duty_on).days
+                         for earlier, later in pairwise(restline_mine)]
+        restline_breaches = sum(1 for gap in restline_gaps
+                                if gap <= min_rest_days)
+        restline_cross = sum(
+            1 for earlier, later in pairwise(restline_mine)
+            if (later.duty_on - earlier.duty_on).days <= min_rest_days
+            and earlier.duty_competition != later.duty_competition)
+        restline_verdict = ("squeezed" if restline_cross
+                            else "tight" if restline_breaches
+                            else "rested")
+        restline_lines.append(OfficialRestLine(
+            restline_official_id=restline_official_id,
+            restline_duties=len(restline_mine),
+            restline_minimum_gap_days=min(restline_gaps, default=0),
+            restline_mean_gap_basis_points=basis_points_of(
+                sum(restline_gaps), len(restline_gaps) * 7)
+            if restline_gaps else 0,
+            restline_breaches=restline_breaches,
+            restline_cross_competition_breaches=restline_cross,
+            restline_verdict=restline_verdict))
+    return tuple(sorted(restline_lines, key=lambda row: (
+        -row.restline_breaches, row.restline_official_id)))
