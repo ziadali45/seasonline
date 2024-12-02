@@ -107,3 +107,27 @@ def test_role_load_lines_exact() -> None:
              row.roleload_verdict) for row in lines] == [
         ("referee", 6, 3, ("Cup", "Premier"), 0, 8_571, "concentrated"),
         ("assistant-1", 1, 1, ("Cup",), 0, 1_428, "narrow")]
+
+
+def test_official_rest_lines_exact() -> None:
+    from seasonline.officials_double import official_rest_lines
+
+    restline_lines = official_rest_lines(DUTIES)
+    assert [(restline_row.restline_official_id,
+             restline_row.restline_duties,
+             restline_row.restline_minimum_gap_days,
+             restline_row.restline_mean_gap_basis_points,
+             restline_row.restline_breaches,
+             restline_row.restline_cross_competition_breaches,
+             restline_row.restline_verdict) for restline_row in
+            restline_lines] == [
+        (1, 3, 0, 5_000, 1, 1, "squeezed"),
+        (2, 2, 1, 1_428, 1, 0, "tight"),
+        (3, 2, 14, 20_000, 0, 0, "rested")]
+    restline_single = official_rest_lines(
+        (_duty(9, "Premier", date(2026, 10, 3)),))
+    assert (restline_single[0].restline_minimum_gap_days,
+            restline_single[0].restline_mean_gap_basis_points,
+            restline_single[0].restline_verdict) == (0, 0, "rested")
+    with refused("restline_minimum", InputError):
+        official_rest_lines(DUTIES, min_rest_days=15)
