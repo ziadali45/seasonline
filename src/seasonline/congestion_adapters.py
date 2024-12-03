@@ -31,6 +31,7 @@ from seasonline.officials_double import (
     double_duty_lines,
     duty_summary,
     duty_week_lines,
+    official_rest_lines,
     role_load_lines,
 )
 from seasonline.repository import Repository
@@ -250,7 +251,18 @@ def season_official_double_duty(repo: Repository, season_id: int, *,
                        "same_day": row.roleload_same_day,
                        "share_basis_points": row.roleload_share_basis_points,
                        "verdict": row.roleload_verdict}
-                      for row in role_load_lines(duty_slots)]}
+                      for row in role_load_lines(duty_slots)],
+            "rest": [{"official": duty_names[row.restline_official_id],
+                      "duties": row.restline_duties,
+                      "minimum_gap_days": row.restline_minimum_gap_days,
+                      "mean_gap_basis_points":
+                          row.restline_mean_gap_basis_points,
+                      "breaches": row.restline_breaches,
+                      "cross_competition_breaches":
+                          row.restline_cross_competition_breaches,
+                      "verdict": row.restline_verdict}
+                     for row in official_rest_lines(
+                         duty_slots, min_rest_days=min_rest_days)]}
 
 def _duty_summary_row(slots: list, names: dict[int, str], *, min_rest_days: int,
                       max_per_week: int) -> dict[str, object]:
