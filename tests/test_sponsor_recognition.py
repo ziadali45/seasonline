@@ -376,3 +376,23 @@ def test_renewal_risk_lines_exact() -> None:
     with refused("renewal_paid", InputError):
         renewal_risk_lines((("Acme", 100, 101, "2026-11-29"),),
                            as_of="2026-11-14")
+
+
+def test_recognition_board_renewal_risk_exact(repo, setup) -> None:
+    from seasonline.sponsorship_adapters import sponsor_recognition_board
+    from tests.factories import ACTOR, AT
+
+    repo.create("sponsor", {
+        "name": "Acme", "package_name": "official",
+        "amount_cents": 90_000, "starts_on": "2026-09-01",
+        "ends_on": "2026-11-29"}, actor=ACTOR, at=AT, status="active")
+    repo.create("sponsor", {
+        "name": "Beta", "package_name": "partner",
+        "amount_cents": 60_000, "starts_on": "2026-09-01",
+        "ends_on": "2027-05-31"}, actor=ACTOR, at=AT, status="active")
+    renewal_board = sponsor_recognition_board(repo, as_of="2026-11-14")
+    assert [(renewal_row["sponsor"], renewal_row["package_cents"],
+             renewal_row["paid_cents"], renewal_row["days_left"],
+             renewal_row["unpaid_basis_points"], renewal_row["verdict"])
+            for renewal_row in renewal_board["renewal_risk"]] == [
+        ("Acme", 90_000, 0, 15, 10_000, "at_risk")]
