@@ -108,3 +108,27 @@ def test_tariff_summary_and_collection_exact(repo: Repository) -> None:
     assert (collection_row["outcome"], collection_row["fine_before_cents"],
             collection_row["fine_after_cents"], collection_row["after_basis_points"],
             collection_row["verdict"]) == ("upheld", 30_000, 0, 0, "still_deviant")
+
+
+def test_tariff_board_severity_exact(repo: Repository) -> None:
+    severity_setup = league_setup(repo)
+    severity_season_id = int(severity_setup["season"]["id"])
+    severity_premier = severity_setup["teams"][0]
+    severity_championship = make_division(
+        repo, severity_season_id, name="Championship", tier=2)
+    severity_champ_team = make_team(
+        repo, int(severity_championship["id"]), "Gamma")
+    _decided(repo, severity_setup, severity_premier,
+             "violent-conduct", 15_000)
+    _decided(repo, severity_setup, severity_champ_team,
+             "violent-conduct", 30_000)
+    _decided(repo, severity_setup, severity_premier, "dissent", 2_500)
+    severity_board = season_tariff_consistency(repo, severity_season_id)
+    assert [(severity_row["division"], severity_row["cases"],
+             severity_row["fines_cents"], severity_row["ban_matches"],
+             severity_row["points_deducted"],
+             severity_row["mean_deviation_basis_points"],
+             severity_row["index"], severity_row["verdict"])
+            for severity_row in severity_board["severity"]] == [
+        ("Premier", 2, 17_500, 4, 0, 10_000, 60, "standard"),
+        ("Championship", 1, 30_000, 3, 0, 20_000, 50, "heavy")]
