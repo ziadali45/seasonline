@@ -593,8 +593,7 @@ class DeferredSummary(NamedTuple):
     deferred_verdict: str
 
 
-def deferred_summary(
-        sponsors: Sequence[tuple[str, int, str, str]], *, as_of: str
+def deferred_summary(sponsors: Sequence[tuple[str, int, str, str]], *, as_of: str
         ) -> DeferredSummary:
     """Deferred revenue roll-up over dated sponsor packages.
 
@@ -606,8 +605,7 @@ def deferred_summary(
     ``late`` beyond, so a board reads season progress in one
     word beside the exact cents.
     """
-    _recognition_bad(not sponsors, "deferred_sponsors_empty",
-                     "at least one sponsor is required")
+    _recognition_bad(not sponsors, "deferred_sponsors_empty", "at least one sponsor is required")
     deferred_day = parse_date(as_of, field="as_of")
     deferred_package = 0
     deferred_recognised = 0
@@ -618,29 +616,22 @@ def deferred_summary(
                          "sponsor must be named")
         deferred_package += deferred_amount
         deferred_recognised += sponsor_recognition(
-            deferred_amount, 0, 0, starts_on=deferred_starts,
-            ends_on=deferred_ends,
+            deferred_amount, 0, 0, starts_on=deferred_starts, ends_on=deferred_ends,
             as_of=as_of).recognition_recognised_cents
-        for deferred_month in recognition_schedule(
-                deferred_amount, starts_on=deferred_starts,
+        for deferred_month in recognition_schedule(deferred_amount, starts_on=deferred_starts,
                 ends_on=deferred_ends):
-            deferred_month_key = (deferred_month.month_start.year,
-                                  deferred_month.month_start.month)
-            deferred_next_key = (
-                deferred_day.year + deferred_day.month // 12,
+            deferred_month_key = (deferred_month.month_start.year, deferred_month.month_start.month)
+            deferred_next_key = (deferred_day.year + deferred_day.month // 12,
                 deferred_day.month % 12 + 1)
             if deferred_month_key == deferred_next_key:
                 deferred_next += deferred_month.month_recognised_cents
     deferred_share = basis_points_of(deferred_recognised, deferred_package)
     deferred_verdict = ("early" if deferred_share < 2_500
                         else "midway" if deferred_share < 7_500 else "late")
-    return DeferredSummary(
-        deferred_sponsors=len(sponsors),
-        deferred_package_cents=deferred_package,
-        deferred_recognised_cents=deferred_recognised,
+    return DeferredSummary(deferred_sponsors=len(sponsors),
+        deferred_package_cents=deferred_package, deferred_recognised_cents=deferred_recognised,
         deferred_deferred_cents=deferred_package - deferred_recognised,
-        deferred_recognised_basis_points=deferred_share,
-        deferred_next_month_cents=deferred_next,
+        deferred_recognised_basis_points=deferred_share, deferred_next_month_cents=deferred_next,
         deferred_verdict=deferred_verdict)
 
 
@@ -655,8 +646,7 @@ class RenewalRiskLine(NamedTuple):
     renewal_verdict: str
 
 
-def renewal_risk_lines(
-        sponsors: Sequence[tuple[str, int, int, str]], *, as_of: str,
+def renewal_risk_lines(sponsors: Sequence[tuple[str, int, int, str]], *, as_of: str,
         horizon_days: int = 60) -> tuple[RenewalRiskLine, ...]:
     """Packages expiring inside the horizon, worst exposure first.
 
@@ -668,39 +658,28 @@ def renewal_risk_lines(
     any balance remains, and ``settled`` when paid in full, so
     renewal talks start with the sponsors who still owe.
     """
-    _recognition_bad(not sponsors, "renewal_sponsors_empty",
-                     "at least one sponsor is required")
+    _recognition_bad(not sponsors, "renewal_sponsors_empty", "at least one sponsor is required")
     _recognition_bad(not 1 <= horizon_days <= 365, "renewal_horizon",
                      "renewal horizon must lie in 1..365 days")
     renewal_day = parse_date(as_of, field="as_of")
     renewal_lines: list[RenewalRiskLine] = []
     for renewal_name, renewal_package, renewal_paid, renewal_ends \
             in sponsors:
-        _recognition_bad(not renewal_name.strip(), "renewal_sponsor_blank",
-                         "sponsor must be named")
-        _recognition_bad(renewal_package <= 0, "renewal_package",
-                         "package must be positive")
-        _recognition_bad(not 0 <= renewal_paid <= renewal_package,
-                         "renewal_paid",
+        _recognition_bad(not renewal_name.strip(), "renewal_sponsor_blank", "sponsor must be named")
+        _recognition_bad(renewal_package <= 0, "renewal_package", "package must be positive")
+        _recognition_bad(not 0 <= renewal_paid <= renewal_package, "renewal_paid",
                          "paid must lie within the package")
-        renewal_days_left = (
-            parse_date(renewal_ends, field="ends_on") - renewal_day).days
+        renewal_days_left = (parse_date(renewal_ends, field="ends_on") - renewal_day).days
         if not 0 <= renewal_days_left <= horizon_days:
             continue  # expired or beyond the renewal horizon
-        renewal_unpaid = basis_points_of(
-            renewal_package - renewal_paid, renewal_package)
-        renewal_verdict = (
-            "at_risk" if renewal_days_left <= 30
+        renewal_unpaid = basis_points_of(renewal_package - renewal_paid, renewal_package)
+        renewal_verdict = ("at_risk" if renewal_days_left <= 30
             and renewal_unpaid > 5_000
             else "watch" if renewal_unpaid else "settled")
-        renewal_lines.append(RenewalRiskLine(
-            renewal_sponsor=renewal_name,
-            renewal_package_cents=renewal_package,
-            renewal_paid_cents=renewal_paid,
-            renewal_days_left=renewal_days_left,
-            renewal_unpaid_basis_points=renewal_unpaid,
+        renewal_lines.append(RenewalRiskLine(renewal_sponsor=renewal_name,
+            renewal_package_cents=renewal_package, renewal_paid_cents=renewal_paid,
+            renewal_days_left=renewal_days_left, renewal_unpaid_basis_points=renewal_unpaid,
             renewal_verdict=renewal_verdict))
     renewal_rank = {"at_risk": 0, "watch": 1, "settled": 2}
     return tuple(sorted(renewal_lines, key=lambda row: (
-        renewal_rank[row.renewal_verdict], row.renewal_days_left,
-        row.renewal_sponsor)))
+        renewal_rank[row.renewal_verdict], row.renewal_days_left, row.renewal_sponsor)))

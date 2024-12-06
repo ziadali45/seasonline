@@ -434,8 +434,7 @@ class VenueClashLine(NamedTuple):
     venue_verdict: str
 
 
-def venue_clash_lines(
-        fixtures: Sequence[tuple[str, str, date]], *,
+def venue_clash_lines(fixtures: Sequence[tuple[str, str, date]], *,
         max_per_week: int = 4) -> tuple[VenueClashLine, ...]:
     """Venue load across competitions from (venue, competition, date).
 
@@ -446,10 +445,8 @@ def venue_clash_lines(
     that week, ``shared`` when competitions mix under it, and
     ``clear`` otherwise.  Exact duplicate fixtures refuse.
     """
-    _load_bad(not fixtures, "venue_fixtures_empty",
-              "at least one venue fixture is required")
-    _load_bad(not 1 <= max_per_week <= 21, "venue_week_cap",
-              "venue weekly cap must lie in 1..21")
+    _load_bad(not fixtures, "venue_fixtures_empty", "at least one venue fixture is required")
+    _load_bad(not 1 <= max_per_week <= 21, "venue_week_cap", "venue weekly cap must lie in 1..21")
     _load_bad(any(not venue.strip() or not competition.strip()
                   for venue, competition, _on in fixtures),
               "venue_fixture_blank", "venue and competition must be named")
@@ -464,26 +461,20 @@ def venue_clash_lines(
         for venue_day in venue_days:
             venue_monday = venue_day - timedelta(days=venue_day.weekday())
             venue_weeks[venue_monday] = venue_weeks.get(venue_monday, 0) + 1
-        venue_busiest_week, venue_busiest = max(
-            venue_weeks.items(),
+        venue_busiest_week, venue_busiest = max(venue_weeks.items(),
             key=lambda item: (item[1], -item[0].toordinal()))
-        venue_competitions = tuple(sorted(
-            {fixture[1] for fixture in venue_mine}))
-        venue_verdict = (
-            "overloaded" if venue_busiest > max_per_week
+        venue_competitions = tuple(sorted({fixture[1] for fixture in venue_mine}))
+        venue_verdict = ("overloaded" if venue_busiest > max_per_week
             else "shared" if len(venue_competitions) > 1 else "clear")
-        venue_lines.append(VenueClashLine(
-            venue_name=venue_name, venue_fixtures=len(venue_mine),
+        venue_lines.append(VenueClashLine(venue_name=venue_name, venue_fixtures=len(venue_mine),
             venue_competitions=venue_competitions,
             venue_same_day=sum(1 for venue_day in set(venue_days)
                                if venue_days.count(venue_day) > 1),
-            venue_busiest_week=venue_busiest_week,
-            venue_busiest_week_fixtures=venue_busiest,
+            venue_busiest_week=venue_busiest_week, venue_busiest_week_fixtures=venue_busiest,
             venue_verdict=venue_verdict))
     venue_rank = {"overloaded": 0, "shared": 1, "clear": 2}
     return tuple(sorted(venue_lines, key=lambda row: (
-        venue_rank[row.venue_verdict], -row.venue_fixtures,
-        row.venue_name)))
+        venue_rank[row.venue_verdict], -row.venue_fixtures, row.venue_name)))
 
 
 class PostponementCandidate(NamedTuple):
@@ -497,12 +488,9 @@ class PostponementCandidate(NamedTuple):
     candidate_week_total: int
 
 
-def postponement_candidates(slots: Sequence[CupFixtureSlot], *,
-                            min_rest_days: int = 2,
-                            max_per_week: int = 3,
-                            cup_competition: str = "Cup",
-                            playoff_competition: str = "Playoffs",
-                            limit: int = 5
+def postponement_candidates(slots: Sequence[CupFixtureSlot], *, min_rest_days: int = 2,
+                            max_per_week: int = 3, cup_competition: str = "Cup",
+                            playoff_competition: str = "Playoffs", limit: int = 5
                             ) -> tuple[PostponementCandidate, ...]:
     """Fixtures to move first, ranked by congestion relief.
 
@@ -516,32 +504,25 @@ def postponement_candidates(slots: Sequence[CupFixtureSlot], *,
     """
     from seasonline.cup_rest import rest_violations
 
-    _load_bad(not 1 <= limit <= 50, "load_candidate_limit",
-              "candidate limit must lie in 1..50")
+    _load_bad(not 1 <= limit <= 50, "load_candidate_limit", "candidate limit must lie in 1..50")
     candidate_ordered = _checked_slots(slots)
-    candidate_base_breaches = len(rest_violations(
-        candidate_ordered, min_rest_days=min_rest_days))
-    candidate_board = weekly_load_board(
-        candidate_ordered, cup_competition=cup_competition,
+    candidate_base_breaches = len(rest_violations(candidate_ordered, min_rest_days=min_rest_days))
+    candidate_board = weekly_load_board(candidate_ordered, cup_competition=cup_competition,
         playoff_competition=playoff_competition, max_per_week=max_per_week)
     candidate_base_overloaded = sum(
         1 for row in candidate_board if row.load_verdict == "overloaded")
-    candidate_week_totals = {
-        (row.load_team_id, row.load_week_start): row.load_total
+    candidate_week_totals = {(row.load_team_id, row.load_week_start): row.load_total
         for row in candidate_board}
     candidate_lines: list[PostponementCandidate] = []
     for candidate_slot in candidate_ordered:
-        candidate_rest = tuple(
-            slot for slot in candidate_ordered if slot != candidate_slot)
+        candidate_rest = tuple(slot for slot in candidate_ordered if slot != candidate_slot)
         if not candidate_rest:
             continue  # moving the only fixture relieves nothing
         candidate_breaches_removed = candidate_base_breaches - len(
             rest_violations(candidate_rest, min_rest_days=min_rest_days))
         candidate_overloaded_removed = candidate_base_overloaded - sum(
-            1 for row in weekly_load_board(
-                candidate_rest, cup_competition=cup_competition,
-                playoff_competition=playoff_competition,
-                max_per_week=max_per_week)
+            1 for row in weekly_load_board(candidate_rest, cup_competition=cup_competition,
+                playoff_competition=playoff_competition, max_per_week=max_per_week)
             if row.load_verdict == "overloaded")
         candidate_relief = (2 * candidate_breaches_removed
                             + 4 * candidate_overloaded_removed)
@@ -549,11 +530,9 @@ def postponement_candidates(slots: Sequence[CupFixtureSlot], *,
             continue
         candidate_monday = candidate_slot.slot_on - timedelta(
             days=candidate_slot.slot_on.weekday())
-        candidate_lines.append(PostponementCandidate(
-            candidate_team_id=candidate_slot.slot_team_id,
+        candidate_lines.append(PostponementCandidate(candidate_team_id=candidate_slot.slot_team_id,
             candidate_competition=candidate_slot.slot_competition,
-            candidate_on=candidate_slot.slot_on,
-            candidate_relief=candidate_relief,
+            candidate_on=candidate_slot.slot_on, candidate_relief=candidate_relief,
             candidate_breaches_removed=candidate_breaches_removed,
             candidate_week_total=candidate_week_totals[
                 (candidate_slot.slot_team_id, candidate_monday)]))
@@ -574,8 +553,7 @@ class CompetitionPairLine(NamedTuple):
     pair_verdict: str
 
 
-def competition_pair_lines(slots: Sequence[CupFixtureSlot], *,
-                           min_rest_days: int = 2
+def competition_pair_lines(slots: Sequence[CupFixtureSlot], *, min_rest_days: int = 2
                            ) -> tuple[CompetitionPairLine, ...]:
     """Which competition transitions squeeze clubs hardest.
 
@@ -596,12 +574,9 @@ def competition_pair_lines(slots: Sequence[CupFixtureSlot], *,
     for pair_earlier, pair_later in pairwise(pair_ordered):
         if pair_earlier.slot_team_id != pair_later.slot_team_id:
             continue  # sorted by club first; pairs never span clubs
-        pair_key = (pair_earlier.slot_competition,
-                    pair_later.slot_competition)
-        pair_gaps.setdefault(pair_key, []).append(
-            (pair_later.slot_on - pair_earlier.slot_on).days)
-    _load_bad(not pair_gaps, "load_pair_empty",
-              "at least one club needs two fixtures")
+        pair_key = (pair_earlier.slot_competition, pair_later.slot_competition)
+        pair_gaps.setdefault(pair_key, []).append((pair_later.slot_on - pair_earlier.slot_on).days)
+    _load_bad(not pair_gaps, "load_pair_empty", "at least one club needs two fixtures")
     pair_lines: list[CompetitionPairLine] = []
     for (pair_from, pair_to), pair_values in pair_gaps.items():
         pair_breaches = sum(1 for gap in pair_values
@@ -613,8 +588,7 @@ def competition_pair_lines(slots: Sequence[CupFixtureSlot], *,
         pair_lines.append(CompetitionPairLine(
             pair_from_competition=pair_from, pair_to_competition=pair_to,
             pair_gaps=len(pair_values), pair_minimum_gap_days=pair_minimum,
-            pair_mean_gap_basis_points=basis_points_of(
-                sum(pair_values), len(pair_values) * 7),
+            pair_mean_gap_basis_points=basis_points_of(sum(pair_values), len(pair_values) * 7),
             pair_breaches=pair_breaches, pair_verdict=pair_verdict))
     return tuple(sorted(pair_lines, key=lambda row: (
         -row.pair_breaches, row.pair_mean_gap_basis_points,
@@ -662,14 +636,10 @@ def club_span_lines(slots: Sequence[CupFixtureSlot]) -> tuple[ClubSpanLine, ...]
         span_verdict = ("compressed" if span_density >= 6_666
                         else "spread" if span_density < 3_333
                         else "balanced")
-        span_lines.append(ClubSpanLine(
-            span_team_id=span_team_id, span_first_on=span_first,
-            span_last_on=span_last, span_days=span_days,
-            span_fixtures=len(span_mine),
-            span_competitions=tuple(sorted(
-                {slot.slot_competition for slot in span_mine})),
-            span_density_basis_points=span_density,
-            span_longest_gap_days=max(span_gaps, default=0),
+        span_lines.append(ClubSpanLine(span_team_id=span_team_id, span_first_on=span_first,
+            span_last_on=span_last, span_days=span_days, span_fixtures=len(span_mine),
+            span_competitions=tuple(sorted({slot.slot_competition for slot in span_mine})),
+            span_density_basis_points=span_density, span_longest_gap_days=max(span_gaps, default=0),
             span_verdict=span_verdict))
     return tuple(sorted(span_lines, key=lambda row: (
         -row.span_density_basis_points, row.span_team_id)))
