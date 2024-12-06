@@ -169,3 +169,22 @@ def test_weekly_board_spans_exact(repo: Repository) -> None:
          ["Cup", "Playoffs", "Premier"], 8_974, 6, "compressed"),
         ("Beta", "2026-09-07", "2026-09-19", 13, 5,
          ["Cup", "Playoffs", "Premier"], 8_974, 6, "compressed")]
+
+
+def test_double_duty_rest_profile_exact(repo: Repository) -> None:
+    rest_setup = _combined_setup(repo)
+    rest_season_id = int(rest_setup["season"]["id"])
+    rest_official = make_official(repo, "Rita Referee")
+    respond_assignment(repo, assign_official(
+        repo, rest_setup["fixtures"][2], rest_official))
+    respond_assignment(repo, assign_official(
+        repo, rest_setup["fixtures"][3], rest_official,
+        assignment_role="assistant-1"))
+    rest_board = season_official_double_duty(
+        repo, rest_season_id, as_of="2026-09-01")
+    assert [(rest_row["official"], rest_row["duties"],
+             rest_row["minimum_gap_days"],
+             rest_row["mean_gap_basis_points"], rest_row["breaches"],
+             rest_row["cross_competition_breaches"], rest_row["verdict"])
+            for rest_row in rest_board["rest"]] == [
+        ("Rita Referee", 2, 1, 1_428, 1, 1, "squeezed")]
