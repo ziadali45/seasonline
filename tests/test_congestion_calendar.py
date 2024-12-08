@@ -232,3 +232,20 @@ def test_club_span_lines_exact() -> None:
         _slot(8, "Premier", date(2026, 11, 28))))
     assert span_spread[0].span_verdict == "spread"
     assert span_spread[0].span_longest_gap_days == 84
+
+
+def test_weekday_load_lines_exact() -> None:
+    from seasonline.congestion_calendar import weekday_load_lines
+
+    weekday_lines = weekday_load_lines(SLOTS)
+    assert [(weekday_row.weekday_name, weekday_row.weekday_fixtures,
+             weekday_row.weekday_clubs, weekday_row.weekday_competitions,
+             weekday_row.weekday_share_basis_points,
+             weekday_row.weekday_verdict) for weekday_row in
+            weekday_lines] == [
+        ("Saturday", 2, 1, ("Premier",), 2_857, "standard"),
+        ("Monday", 1, 1, ("Premier",), 1_428, "standard"),
+        ("Tuesday", 1, 1, ("Premier",), 1_428, "standard"),
+        ("Wednesday", 1, 1, ("Cup",), 1_428, "standard"),
+        ("Thursday", 1, 1, ("Championship",), 1_428, "standard"),
+        ("Sunday", 1, 1, ("Playoffs",), 1_428, "standard")]
