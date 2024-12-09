@@ -22,6 +22,7 @@ from seasonline.congestion_calendar import (
     postponement_candidates,
     rest_gap_lines,
     venue_clash_lines,
+    weekday_load_lines,
     weekly_load_board,
     weekly_load_summaries,
 )
@@ -91,7 +92,15 @@ def season_weekly_load(repo: Repository, season_id: int, *, as_of: str,
                            row.span_density_basis_points,
                        "longest_gap_days": row.span_longest_gap_days,
                        "verdict": row.span_verdict}
-                      for row in club_span_lines(load_slots)]}
+                      for row in club_span_lines(load_slots)],
+            "weekdays": [{"weekday": row.weekday_name,
+                          "fixtures": row.weekday_fixtures,
+                          "clubs": row.weekday_clubs,
+                          "competitions": list(row.weekday_competitions),
+                          "share_basis_points":
+                              row.weekday_share_basis_points,
+                          "verdict": row.weekday_verdict}
+                         for row in weekday_load_lines(load_slots)]}
 
 
 def _venue_rows(repo: Repository, season_id: int, *, as_of: str) -> list[dict[str, object]]:
