@@ -543,3 +543,59 @@ def division_severity_lines(
             severity_verdict=severity_verdict))
     return tuple(sorted(severity_lines, key=lambda row: (
         -row.severity_index, row.severity_division)))
+
+
+class OffenceSeverityLine(NamedTuple):
+    """Total sanction load imposed for one offence."""
+
+    offencesev_offence: str
+    offencesev_cases: int
+    offencesev_divisions: tuple[str, ...]
+    offencesev_fines_cents: int
+    offencesev_ban_matches: int
+    offencesev_points_deducted: int
+    offencesev_mean_deviation_basis_points: int
+    offencesev_verdict: str
+
+
+def offence_severity_lines(
+        cases: Sequence[DecidedSanction]) -> tuple[OffenceSeverityLine, ...]:
+    """Sanction load per offence, most cases first.
+
+    Mean deviation is fine over tariff in basis points.  The
+    verdict is ``escalating`` when the mean sits above the
+    tariff band, ``softening`` below it, and ``steady`` inside,
+    so an offence drifting away from its published price in
+    either direction is named.  Bans and points total beside
+    the fines because they, not money, change tables.
+    """
+    offencesev_checked = _checked_decided(cases)
+    offencesev_lines: list[OffenceSeverityLine] = []
+    for offencesev_offence in sorted(
+            {_canonical(case.decided_offence)
+             for case in offencesev_checked}):
+        offencesev_mine = [
+            case for case in offencesev_checked
+            if _canonical(case.decided_offence) == offencesev_offence]
+        offencesev_tariff = tariff_for(offencesev_offence).fine_cents
+        offencesev_mean = sum(
+            basis_points_of(case.decided_fine_cents, offencesev_tariff)
+            for case in offencesev_mine) // len(offencesev_mine)
+        offencesev_verdict = ("escalating" if offencesev_mean > 12_500
+                              else "softening" if offencesev_mean < 7_500
+                              else "steady")
+        offencesev_lines.append(OffenceSeverityLine(
+            offencesev_offence=offencesev_offence,
+            offencesev_cases=len(offencesev_mine),
+            offencesev_divisions=tuple(sorted(
+                {case.decided_division for case in offencesev_mine})),
+            offencesev_fines_cents=sum(
+                case.decided_fine_cents for case in offencesev_mine),
+            offencesev_ban_matches=sum(
+                case.decided_matches_banned for case in offencesev_mine),
+            offencesev_points_deducted=sum(
+                case.decided_points_deducted for case in offencesev_mine),
+            offencesev_mean_deviation_basis_points=offencesev_mean,
+            offencesev_verdict=offencesev_verdict))
+    return tuple(sorted(offencesev_lines, key=lambda row: (
+        -row.offencesev_cases, row.offencesev_offence)))
