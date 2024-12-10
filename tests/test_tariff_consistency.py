@@ -206,3 +206,23 @@ def test_division_severity_lines_exact() -> None:
         _case(12, "dissent", "Premier", 2_500),))
     assert (severity_light[0].severity_index,
             severity_light[0].severity_verdict) == (10, "light")
+
+
+def test_offence_severity_lines_exact() -> None:
+    from seasonline.tariff_consistency import offence_severity_lines
+
+    offencesev_lines = offence_severity_lines(CASES)
+    assert [(offencesev_row.offencesev_offence,
+             offencesev_row.offencesev_cases,
+             offencesev_row.offencesev_divisions,
+             offencesev_row.offencesev_fines_cents,
+             offencesev_row.offencesev_ban_matches,
+             offencesev_row.offencesev_points_deducted,
+             offencesev_row.offencesev_mean_deviation_basis_points,
+             offencesev_row.offencesev_verdict)
+            for offencesev_row in offencesev_lines] == [
+        ("dissent", 2, ("Championship", "Premier"), 5_100, 2, 0,
+         10_200, "steady"),
+        ("violent_conduct", 2, ("Championship", "Premier"), 45_000, 6, 0,
+         15_000, "escalating"),
+        ("spitting", 1, ("Premier",), 25_000, 6, 0, 10_000, "steady")]
