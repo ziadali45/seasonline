@@ -204,3 +204,29 @@ def test_span_renewal_severity_boundaries() -> None:
         decided_matches_banned=4, decided_points_deducted=0),))
     assert (severity_edge[0].severity_index,
             severity_edge[0].severity_verdict) == (50, "heavy")
+
+
+def test_weekday_and_offence_severity_boundaries() -> None:
+    from seasonline.congestion_calendar import weekday_load_lines
+    from seasonline.tariff_consistency import offence_severity_lines
+
+    weekday_peak = weekday_load_lines((
+        _slot(4, "Premier", 5), _slot(5, "Premier", 5),
+        _slot(6, "Cup", 5)))
+    assert [(weekday_row.weekday_name, weekday_row.weekday_fixtures,
+             weekday_row.weekday_clubs,
+             weekday_row.weekday_share_basis_points,
+             weekday_row.weekday_verdict) for weekday_row in
+            weekday_peak] == [("Saturday", 3, 3, 10_000, "peak")]
+    weekday_quiet = weekday_load_lines(tuple(
+        _slot(weekday_team, "Premier", 5 + weekday_team % 2)
+        for weekday_team in range(1, 21)))
+    assert weekday_quiet[0].weekday_verdict == "peak"
+    offencesev_soft = offence_severity_lines(
+        (_case(31, "Premier", 1_000),))
+    assert (offencesev_soft[0].offencesev_mean_deviation_basis_points,
+            offencesev_soft[0].offencesev_verdict) == (4_000, "softening")
+    offencesev_edge = offence_severity_lines(
+        (_case(32, "Premier", 3_125),))
+    assert (offencesev_edge[0].offencesev_mean_deviation_basis_points,
+            offencesev_edge[0].offencesev_verdict) == (12_500, "steady")
