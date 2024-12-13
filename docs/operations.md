@@ -642,7 +642,10 @@ rest-gap distribution, postponement candidates ranked by exact
 relief, competition-pair spacing, and a season summary verdict.
 The double-duty board adds weekly duty load, role load across
 competitions, and a duty summary.  The weekly board also
-names each club's calendar span and fixture density.  Week buckets start Monday;
+names each club's calendar span, fixture density and
+weekday load.  The double-duty board also profiles rest
+gaps between each official's duties, cross-competition
+breaches named separately.  Week buckets start Monday;
 a week over the cap is overloaded, at the cap is at-cap, and a
 multi-competition week under the cap is busy.  Risk weights a
 cross-competition rest breach at three, a same-competition
@@ -658,7 +661,7 @@ sanctions offence by offence: fine spread in basis points of
 the published tariff, ban and points spread across divisions,
 plus per-division deviation, an offence-by-division matrix,
 fine collection per offence, division sanction severity
-load, and a season tariff summary.
+load, offence severity, and a season tariff summary.
 Stored offences outside the published tariff are counted as
 unpriced cases rather than priced at an invented rate; a
 division is read from the team, else the fixture, else named
