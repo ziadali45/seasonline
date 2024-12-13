@@ -683,3 +683,68 @@ def renewal_risk_lines(sponsors: Sequence[tuple[str, int, int, str]], *, as_of: 
     renewal_rank = {"at_risk": 0, "watch": 1, "settled": 2}
     return tuple(sorted(renewal_lines, key=lambda row: (
         renewal_rank[row.renewal_verdict], row.renewal_days_left, row.renewal_sponsor)))
+
+
+class PackageCoverageLine(NamedTuple):
+    """Billing and cash coverage of one sponsor package."""
+
+    coverage_sponsor: str
+    coverage_package_cents: int
+    coverage_invoiced_basis_points: int
+    coverage_paid_basis_points: int
+    coverage_unbilled_cents: int
+    coverage_unpaid_cents: int
+    coverage_verdict: str
+
+
+def package_coverage_lines(
+        sponsors: Sequence[tuple[str, int, int, int]]
+        ) -> tuple[PackageCoverageLine, ...]:
+    """How far billing and cash have covered each package.
+
+    Each sponsor is ``(name, package, invoiced, paid)``.
+    Unbilled and unpaid are signed, never clamped: invoicing
+    beyond the package names a negative unbilled balance.
+    The verdict is ``over_billed`` past the package,
+    ``fully_covered`` when paid in full, ``billing_lagging``
+    under half invoiced, ``cash_lagging`` when invoiced ahead
+    of cash by a quarter of the package, and ``progressing``
+    otherwise.  Rows sort worst verdict first, then sponsor.
+    """
+    _recognition_bad(not sponsors, "coverage_sponsors_empty",
+                     "at least one sponsor is required")
+    coverage_lines: list[PackageCoverageLine] = []
+    for coverage_name, coverage_package, coverage_invoiced, \
+            coverage_paid in sponsors:
+        _recognition_bad(not coverage_name.strip(),
+                         "coverage_sponsor_blank",
+                         "sponsor must be named")
+        _recognition_bad(coverage_package <= 0, "coverage_package",
+                         "package must be positive")
+        _recognition_bad(min(coverage_invoiced, coverage_paid) < 0,
+                         "coverage_amount_negative",
+                         "coverage amounts must not be negative")
+        coverage_invoiced_bp = basis_points_of(coverage_invoiced,
+                                               coverage_package)
+        coverage_paid_bp = basis_points_of(coverage_paid,
+                                           coverage_package)
+        coverage_verdict = (
+            "over_billed" if coverage_invoiced > coverage_package
+            else "fully_covered" if coverage_paid >= coverage_package
+            else "billing_lagging" if coverage_invoiced_bp < 5_000
+            else "cash_lagging"
+            if coverage_invoiced_bp - coverage_paid_bp > 2_500
+            else "progressing")
+        coverage_lines.append(PackageCoverageLine(
+            coverage_sponsor=coverage_name,
+            coverage_package_cents=coverage_package,
+            coverage_invoiced_basis_points=coverage_invoiced_bp,
+            coverage_paid_basis_points=coverage_paid_bp,
+            coverage_unbilled_cents=coverage_package - coverage_invoiced,
+            coverage_unpaid_cents=coverage_package - coverage_paid,
+            coverage_verdict=coverage_verdict))
+    coverage_rank = {"over_billed": 0, "billing_lagging": 1,
+                     "cash_lagging": 2, "progressing": 3,
+                     "fully_covered": 4}
+    return tuple(sorted(coverage_lines, key=lambda row: (
+        coverage_rank[row.coverage_verdict], row.coverage_sponsor)))
