@@ -385,3 +385,32 @@ def test_recognition_board_renewal_risk_exact(repo, setup) -> None:
              renewal_row["unpaid_basis_points"], renewal_row["verdict"])
             for renewal_row in renewal_board["renewal_risk"]] == [
         ("Acme", 90_000, 0, 15, 10_000, "at_risk")]
+
+
+def test_package_coverage_lines_exact() -> None:
+    from seasonline.sponsor_recognition import package_coverage_lines
+
+    coverage_lines = package_coverage_lines((
+        ("Acme", 90_000, 95_000, 95_000),
+        ("Beta", 90_000, 30_000, 30_000),
+        ("Gamma", 90_000, 80_000, 20_000),
+        ("Delta", 90_000, 60_000, 50_000),
+        ("Epsilon", 90_000, 90_000, 90_000),
+    ))
+    assert [(coverage_row.coverage_sponsor,
+             coverage_row.coverage_package_cents,
+             coverage_row.coverage_invoiced_basis_points,
+             coverage_row.coverage_paid_basis_points,
+             coverage_row.coverage_unbilled_cents,
+             coverage_row.coverage_unpaid_cents,
+             coverage_row.coverage_verdict) for coverage_row in
+            coverage_lines] == [
+        ("Acme", 90_000, 10_555, 10_555, -5_000, -5_000, "over_billed"),
+        ("Beta", 90_000, 3_333, 3_333, 60_000, 60_000, "billing_lagging"),
+        ("Gamma", 90_000, 8_888, 2_222, 10_000, 70_000, "cash_lagging"),
+        ("Delta", 90_000, 6_666, 5_555, 30_000, 40_000, "progressing"),
+        ("Epsilon", 90_000, 10_000, 10_000, 0, 0, "fully_covered")]
+    with refused("coverage_sponsors_empty", InputError):
+        package_coverage_lines(())
+    with refused("coverage_amount_negative", InputError):
+        package_coverage_lines((("Acme", 100, -1, 0),))
