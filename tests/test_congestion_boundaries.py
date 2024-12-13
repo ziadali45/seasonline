@@ -180,53 +180,40 @@ def test_span_renewal_severity_boundaries() -> None:
     from seasonline.sponsor_recognition import renewal_risk_lines
     from seasonline.tariff_consistency import division_severity_lines
 
-    span_balanced = club_span_lines((
-        _slot(3, "Premier", 7),
+    span_balanced = club_span_lines((_slot(3, "Premier", 7),
         _slot(3, "Premier", 20)))
-    assert (span_balanced[0].span_days,
-            span_balanced[0].span_density_basis_points,
+    assert (span_balanced[0].span_days, span_balanced[0].span_density_basis_points,
             span_balanced[0].span_verdict) == (14, 3_333, "balanced")
     renewal_today = renewal_risk_lines(
         (("Acme", 10_000, 10_000, "2026-11-14"),), as_of="2026-11-14")
-    assert (renewal_today[0].renewal_days_left,
-            renewal_today[0].renewal_verdict) == (0, "settled")
-    renewal_edge = renewal_risk_lines(
-        (("Beta", 10_000, 4_999, "2026-12-14"),), as_of="2026-11-14")
-    assert (renewal_edge[0].renewal_days_left,
-            renewal_edge[0].renewal_unpaid_basis_points,
+    assert (renewal_today[0].renewal_days_left, renewal_today[0].renewal_verdict) == (0, "settled")
+    renewal_edge = renewal_risk_lines((("Beta", 10_000, 4_999, "2026-12-14"),), as_of="2026-11-14")
+    assert (renewal_edge[0].renewal_days_left, renewal_edge[0].renewal_unpaid_basis_points,
             renewal_edge[0].renewal_verdict) == (30, 5_001, "at_risk")
-    renewal_outside = renewal_risk_lines(
-        (("Gamma", 10_000, 0, "2027-01-14"),), as_of="2026-11-14")
+    renewal_outside = renewal_risk_lines((("Gamma", 10_000, 0, "2027-01-14"),), as_of="2026-11-14")
     assert renewal_outside == ()
     severity_edge = division_severity_lines((DecidedSanction(
         decided_case_id=21, decided_offence="dissent",
         decided_division="Premier", decided_fine_cents=2_500,
         decided_matches_banned=4, decided_points_deducted=0),))
-    assert (severity_edge[0].severity_index,
-            severity_edge[0].severity_verdict) == (50, "heavy")
+    assert (severity_edge[0].severity_index, severity_edge[0].severity_verdict) == (50, "heavy")
 
 
 def test_weekday_and_offence_severity_boundaries() -> None:
     from seasonline.congestion_calendar import weekday_load_lines
     from seasonline.tariff_consistency import offence_severity_lines
 
-    weekday_peak = weekday_load_lines((
-        _slot(4, "Premier", 5), _slot(5, "Premier", 5),
+    weekday_peak = weekday_load_lines((_slot(4, "Premier", 5), _slot(5, "Premier", 5),
         _slot(6, "Cup", 5)))
-    assert [(weekday_row.weekday_name, weekday_row.weekday_fixtures,
-             weekday_row.weekday_clubs,
-             weekday_row.weekday_share_basis_points,
-             weekday_row.weekday_verdict) for weekday_row in
+    assert [(weekday_row.weekday_name, weekday_row.weekday_fixtures, weekday_row.weekday_clubs,
+             weekday_row.weekday_share_basis_points, weekday_row.weekday_verdict) for weekday_row in
             weekday_peak] == [("Saturday", 3, 3, 10_000, "peak")]
-    weekday_quiet = weekday_load_lines(tuple(
-        _slot(weekday_team, "Premier", 5 + weekday_team % 2)
+    weekday_quiet = weekday_load_lines(tuple(_slot(weekday_team, "Premier", 5 + weekday_team % 2)
         for weekday_team in range(1, 21)))
     assert weekday_quiet[0].weekday_verdict == "peak"
-    offencesev_soft = offence_severity_lines(
-        (_case(31, "Premier", 1_000),))
+    offencesev_soft = offence_severity_lines((_case(31, "Premier", 1_000),))
     assert (offencesev_soft[0].offencesev_mean_deviation_basis_points,
             offencesev_soft[0].offencesev_verdict) == (4_000, "softening")
-    offencesev_edge = offence_severity_lines(
-        (_case(32, "Premier", 3_125),))
+    offencesev_edge = offence_severity_lines((_case(32, "Premier", 3_125),))
     assert (offencesev_edge[0].offencesev_mean_deviation_basis_points,
             offencesev_edge[0].offencesev_verdict) == (12_500, "steady")

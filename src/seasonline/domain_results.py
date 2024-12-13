@@ -24,22 +24,18 @@ def _require_scores(home_score: int, away_score: int) -> None:
 
 def _set_fixture_score(repo: Repository, fixture_id: int, home_score: int,
                        away_score: int, at: str) -> None:
-    repo.set_derived("fixture", fixture_id,
-                     {"home_score": home_score, "away_score": away_score},
+    repo.set_derived("fixture", fixture_id, {"home_score": home_score, "away_score": away_score},
                      at=at)
 
 
 def _state_for(result: Row, on: str, field: str = "as_of") -> ConfirmationState:
     """Confirmation state for a stored result at an ISO date."""
-    return confirmation_state(
-        str(result["status"]),
-        parse_date(str(result["recorded_on"]), field="recorded_on"),
-        parse_date(on, field=field))
+    return confirmation_state(str(result["status"]),
+        parse_date(str(result["recorded_on"]), field="recorded_on"), parse_date(on, field=field))
 
 
 @atomic("record_result")
-def record_result(
-    repo: Repository, fixture_id: int, *, home_score: int, away_score: int,
+def record_result(repo: Repository, fixture_id: int, *, home_score: int, away_score: int,
     recorded_on: str, actor: str, at: str, attendance: int | None = None,
     home_half_score: int | None = None, away_half_score: int | None = None,
     notes: str = "",) -> Row:
@@ -56,8 +52,7 @@ def record_result(
     domain_season.require_phase(repo, int(result_division["season_id"]),
                                 domain_season.PLAYING_PHASES)
     if recorded_on < str(fixture["scheduled_on"]):
-        raise RefusalError("result_before_fixture",
-                           "result recorded before the fixture date")
+        raise RefusalError("result_before_fixture", "result recorded before the fixture date")
     recorded_result = repo.create("result", {"fixture_id": fixture_id, "home_score": home_score,
             "away_score": away_score, "home_half_score": home_half_score,
             "away_half_score": away_half_score, "attendance": attendance,
@@ -69,24 +64,20 @@ def record_result(
 
 
 @atomic("record_event")
-def record_event(
-    repo: Repository, fixture_id: int, *, team_id: int, event_type: str, minute: int,
+def record_event(repo: Repository, fixture_id: int, *, team_id: int, event_type: str, minute: int,
     actor: str, at: str, player_id: int | None = None, detail: str = "",) -> Row:
-    fixture = repo.fixture_in_status(fixture_id,
-                                 ("scheduled", "confirmed", "played"),
+    fixture = repo.fixture_in_status(fixture_id, ("scheduled", "confirmed", "played"),
                                  "fixture_no_events")
     if team_id not in Repository.fixture_team_ids(fixture):
         raise RefusalError("event_team", "event team is not playing this fixture")
     if player_id is not None:
         registered = repo.store.query_one(
             "SELECT id FROM registrations WHERE player_id = ? AND team_id = ?"
-            " AND status = 'approved'",
-            (player_id, team_id),
+            " AND status = 'approved'", (player_id, team_id),
         )
         if registered is None:
             raise RefusalError("event_player_unregistered",
-                "player has no approved registration with that team",
-            )
+                "player has no approved registration with that team",)
     return repo.create("match-event",
         {"fixture_id": fixture_id, "team_id": team_id, "player_id": player_id,
             "event_type": event_type, "minute": minute, "detail": detail or None,},
@@ -112,21 +103,17 @@ def void_result(repo: Repository, result_id: int, *, actor: str, at: str, reason
     if voided_result["status"] == "void":
         raise RefusalError("result_already_void", "result is already void")
     fixture_id = int(voided_result["fixture_id"])
-    updated = repo.domain_transition("result", result_id, "void", actor, at, reason=reason
-    )
+    updated = repo.domain_transition("result", result_id, "void", actor, at, reason=reason)
     # Replay is a domain transition like any other: audited, with the
     # derived score cleared in the same transaction.
-    repo.set_derived("fixture", fixture_id,
-        {"home_score": None, "away_score": None}, at=at,
+    repo.set_derived("fixture", fixture_id, {"home_score": None, "away_score": None}, at=at,
     )
-    repo.domain_transition("fixture", fixture_id, "scheduled", actor, at, reason=reason
-    )
+    repo.domain_transition("fixture", fixture_id, "scheduled", actor, at, reason=reason)
     return updated
 
 
 @atomic("forfeit_fixture", reason=True)
-def forfeit_fixture(
-    repo: Repository, fixture_id: int, *, forfeiting_team_id: int,
+def forfeit_fixture(repo: Repository, fixture_id: int, *, forfeiting_team_id: int,
     recorded_on: str, actor: str, at: str, reason: str,) -> Row:
     parse_date(recorded_on, field="recorded_on")
     fixture = repo.fixture_in_status(fixture_id, ("scheduled", "confirmed"),
@@ -143,10 +130,8 @@ def forfeit_fixture(
     away_score = int(season["forfeit_away_score"] if home_forfeits
                      else season["forfeit_home_score"])
     forfeit_result = repo.create("result", {"fixture_id": fixture_id, "home_score": home_score,
-            "away_score": away_score, "recorded_on": recorded_on,
-            "notes": f"forfeit: {reason}",},
-        actor=actor, at=at, status="verified",
-    )
+            "away_score": away_score, "recorded_on": recorded_on, "notes": f"forfeit: {reason}",},
+        actor=actor, at=at, status="verified",)
     _set_fixture_score(repo, fixture_id, home_score, away_score, at)
     repo.domain_transition("fixture", fixture_id, "forfeited", actor, at, reason=reason)
     return forfeit_result
@@ -154,8 +139,7 @@ def forfeit_fixture(
 
 @atomic("abandon_fixture", reason=True)
 def abandon_fixture(repo: Repository, fixture_id: int, *, actor: str, at: str, reason: str) -> Row:
-    return repo.transition_from("fixture", fixture_id,
-                                ("scheduled", "confirmed"),
+    return repo.transition_from("fixture", fixture_id, ("scheduled", "confirmed"),
                                 "fixture_not_abandonable", "abandoned", actor, at, reason=reason)
 
 
@@ -166,17 +150,13 @@ def result_confirmation(repo: Repository, result_id: int, *, as_of: str) -> dict
     return {"result_id": result_id, "fixture_id": confirmed_result["fixture_id"],
             "status": state.status, "state": state.state,
             "recorded_on": confirmed_result["recorded_on"], "as_of": as_of,
-            "confirm_by": state.confirm_by.isoformat(),
-            "dispute_by": state.dispute_by.isoformat(),
-            "can_confirm": state.can_confirm,
-            "can_dispute": state.can_dispute,
-            "can_correct": state.can_correct,
-            "days_since_recorded": state.days_since_recorded}
+            "confirm_by": state.confirm_by.isoformat(), "dispute_by": state.dispute_by.isoformat(),
+            "can_confirm": state.can_confirm, "can_dispute": state.can_dispute,
+            "can_correct": state.can_correct, "days_since_recorded": state.days_since_recorded}
 
 
 @atomic("correct_result", reason=True)
-def correct_result(
-    repo: Repository, result_id: int, *, home_score: int, away_score: int,
+def correct_result(repo: Repository, result_id: int, *, home_score: int, away_score: int,
     corrected_on: str, actor: str, at: str, reason: str) -> Row:
     """Correct a score inside the dispute window, with a reason.
 
@@ -202,11 +182,9 @@ def correct_result(
                 "half-time score exceeds the corrected full-time score")
     note = f"corrected {corrected_on}: {reason.strip()}"
     notes = f"{corrected_result['notes']}; {note}" if corrected_result["notes"] else note
-    repo.update("result", result_id,
-                {"home_score": home_score, "away_score": away_score,
+    repo.update("result", result_id, {"home_score": home_score, "away_score": away_score,
                  "notes": notes}, actor=actor, at=at)
-    _set_fixture_score(repo, int(corrected_result["fixture_id"]), home_score,
-                       away_score, at)
+    _set_fixture_score(repo, int(corrected_result["fixture_id"]), home_score, away_score, at)
     if corrected_result["status"] == "verified":
         return repo.domain_transition("result", result_id, "disputed", actor, at, reason=reason)
     return repo.get("result", result_id)
