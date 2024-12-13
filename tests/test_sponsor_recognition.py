@@ -353,41 +353,30 @@ def test_recognition_board_deferred_and_forecast(repo, setup) -> None:
 def test_renewal_risk_lines_exact() -> None:
     from seasonline.sponsor_recognition import renewal_risk_lines
 
-    renewal_lines = renewal_risk_lines((
-        ("Acme", 90_000, 30_000, "2026-11-29"),
-        ("Beta", 60_000, 60_000, "2026-11-20"),
-        ("Gamma", 50_000, 45_000, "2026-12-31"),
-        ("Delta", 40_000, 0, "2026-09-30"),
-        ("Epsilon", 40_000, 0, "2027-06-30"),
+    renewal_lines = renewal_risk_lines((("Acme", 90_000, 30_000, "2026-11-29"),
+        ("Beta", 60_000, 60_000, "2026-11-20"), ("Gamma", 50_000, 45_000, "2026-12-31"),
+        ("Delta", 40_000, 0, "2026-09-30"), ("Epsilon", 40_000, 0, "2027-06-30"),
     ), as_of="2026-11-14")
-    assert [(renewal_row.renewal_sponsor,
-             renewal_row.renewal_package_cents,
-             renewal_row.renewal_paid_cents,
-             renewal_row.renewal_days_left,
+    assert [(renewal_row.renewal_sponsor, renewal_row.renewal_package_cents,
+             renewal_row.renewal_paid_cents, renewal_row.renewal_days_left,
              renewal_row.renewal_unpaid_basis_points,
              renewal_row.renewal_verdict) for renewal_row in
-            renewal_lines] == [
-        ("Acme", 90_000, 30_000, 15, 6_666, "at_risk"),
-        ("Gamma", 50_000, 45_000, 47, 1_000, "watch"),
-        ("Beta", 60_000, 60_000, 6, 0, "settled")]
+            renewal_lines] == [("Acme", 90_000, 30_000, 15, 6_666, "at_risk"),
+        ("Gamma", 50_000, 45_000, 47, 1_000, "watch"), ("Beta", 60_000, 60_000, 6, 0, "settled")]
     with refused("renewal_horizon", InputError):
-        renewal_risk_lines((("Acme", 1, 0, "2026-11-29"),),
-                           as_of="2026-11-14", horizon_days=0)
+        renewal_risk_lines((("Acme", 1, 0, "2026-11-29"),), as_of="2026-11-14", horizon_days=0)
     with refused("renewal_paid", InputError):
-        renewal_risk_lines((("Acme", 100, 101, "2026-11-29"),),
-                           as_of="2026-11-14")
+        renewal_risk_lines((("Acme", 100, 101, "2026-11-29"),), as_of="2026-11-14")
 
 
 def test_recognition_board_renewal_risk_exact(repo, setup) -> None:
     from seasonline.sponsorship_adapters import sponsor_recognition_board
     from tests.factories import ACTOR, AT
 
-    repo.create("sponsor", {
-        "name": "Acme", "package_name": "official",
+    repo.create("sponsor", {"name": "Acme", "package_name": "official",
         "amount_cents": 90_000, "starts_on": "2026-09-01",
         "ends_on": "2026-11-29"}, actor=ACTOR, at=AT, status="active")
-    repo.create("sponsor", {
-        "name": "Beta", "package_name": "partner",
+    repo.create("sponsor", {"name": "Beta", "package_name": "partner",
         "amount_cents": 60_000, "starts_on": "2026-09-01",
         "ends_on": "2027-05-31"}, actor=ACTOR, at=AT, status="active")
     renewal_board = sponsor_recognition_board(repo, as_of="2026-11-14")

@@ -386,26 +386,19 @@ def tariff_summary(cases: Sequence[DecidedSanction], *,
     tariffsummary_offences = offence_consistency_lines(
         cases, spread_tolerance_bp=spread_tolerance_bp)
     tariffsummary_divisions = division_tariff_lines(cases)
-    tariffsummary_worst = max(
-        tariffsummary_offences,
-        key=lambda row: (row.consistency_fine_spread_basis_points,
-                         tuple(-ord(char)
+    tariffsummary_worst = max(tariffsummary_offences,
+        key=lambda row: (row.consistency_fine_spread_basis_points, tuple(-ord(char)
                                for char in row.consistency_offence)))
-    tariffsummary_inconsistent = sum(
-        1 for row in tariffsummary_offences
+    tariffsummary_inconsistent = sum(1 for row in tariffsummary_offences
         if row.consistency_verdict == "inconsistent")
-    tariffsummary_harsh = sum(
-        1 for row in tariffsummary_divisions
+    tariffsummary_harsh = sum(1 for row in tariffsummary_divisions
         if row.division_verdict == "harsh")
-    tariffsummary_lenient = sum(
-        1 for row in tariffsummary_divisions
+    tariffsummary_lenient = sum(1 for row in tariffsummary_divisions
         if row.division_verdict == "lenient")
-    tariffsummary_verdict = (
-        "inconsistent" if tariffsummary_inconsistent
+    tariffsummary_verdict = ("inconsistent" if tariffsummary_inconsistent
         else "skewed" if tariffsummary_harsh or tariffsummary_lenient
         else "consistent")
-    return TariffSummary(
-        tariffsummary_cases=sum(row.consistency_cases
+    return TariffSummary(tariffsummary_cases=sum(row.consistency_cases
                                 for row in tariffsummary_offences),
         tariffsummary_offences=len(tariffsummary_offences),
         tariffsummary_divisions=len(tariffsummary_divisions),
@@ -431,8 +424,7 @@ class FineCollectionLine(NamedTuple):
     collection_verdict: str
 
 
-def fine_collection_lines(
-        fines: Sequence[tuple[str, int, int, int]]
+def fine_collection_lines(fines: Sequence[tuple[str, int, int, int]]
         ) -> tuple[FineCollectionLine, ...]:
     """Fine collection per offence from (offence, imposed, paid, waived).
 
@@ -445,42 +437,33 @@ def fine_collection_lines(
     ``arrears`` below that.  Rows sort worst verdict, then
     largest outstanding.
     """
-    _tariff_bad(not fines, "collection_fines_empty",
-                "at least one fine record is required")
+    _tariff_bad(not fines, "collection_fines_empty", "at least one fine record is required")
     collection_lines: list[FineCollectionLine] = []
     for collection_offence in sorted({_canonical(fine[0]) for fine in fines}):
         collection_mine = [fine for fine in fines
                            if _canonical(fine[0]) == collection_offence]
         tariff_for(collection_offence)  # unknown offence refuses
         _tariff_bad(any(min(fine[1], fine[2], fine[3]) < 0
-                        for fine in collection_mine),
-                    "collection_amount_negative",
+                        for fine in collection_mine), "collection_amount_negative",
                     "fine amounts must not be negative")
         collection_imposed = sum(fine[1] for fine in collection_mine)
         collection_paid = sum(fine[2] for fine in collection_mine)
         collection_waived = sum(fine[3] for fine in collection_mine)
         collection_outstanding = (collection_imposed - collection_paid
                                   - collection_waived)
-        collection_share = basis_points_of(collection_paid,
-                                           collection_imposed)
-        collection_verdict = (
-            "over_collected" if collection_outstanding < 0
+        collection_share = basis_points_of(collection_paid, collection_imposed)
+        collection_verdict = ("over_collected" if collection_outstanding < 0
             else "settled" if collection_outstanding == 0
             else "collecting" if collection_share >= 5_000
             else "arrears")
-        collection_lines.append(FineCollectionLine(
-            collection_offence=collection_offence,
-            collection_cases=len(collection_mine),
-            collection_imposed_cents=collection_imposed,
-            collection_paid_cents=collection_paid,
-            collection_waived_cents=collection_waived,
+        collection_lines.append(FineCollectionLine(collection_offence=collection_offence,
+            collection_cases=len(collection_mine), collection_imposed_cents=collection_imposed,
+            collection_paid_cents=collection_paid, collection_waived_cents=collection_waived,
             collection_outstanding_cents=collection_outstanding,
             collection_collected_basis_points=collection_share,
             collection_verdict=collection_verdict))
-    collection_rank = {"over_collected": 0, "arrears": 1,
-                       "collecting": 2, "settled": 3}
-    return tuple(sorted(collection_lines, key=lambda row: (
-        collection_rank[row.collection_verdict],
+    collection_rank = {"over_collected": 0, "arrears": 1, "collecting": 2, "settled": 3}
+    return tuple(sorted(collection_lines, key=lambda row: (collection_rank[row.collection_verdict],
         -row.collection_outstanding_cents, row.collection_offence)))
 
 
@@ -497,8 +480,7 @@ class DivisionSeverityLine(NamedTuple):
     severity_verdict: str
 
 
-def division_severity_lines(
-        cases: Sequence[DecidedSanction]) -> tuple[DivisionSeverityLine, ...]:
+def division_severity_lines(cases: Sequence[DecidedSanction]) -> tuple[DivisionSeverityLine, ...]:
     """Sanction load per division, heaviest first.
 
     The severity index weights each case by its fine deviation
@@ -511,36 +493,27 @@ def division_severity_lines(
     """
     severity_checked = _checked_decided(cases)
     severity_lines: list[DivisionSeverityLine] = []
-    for severity_division in sorted(
-            {case.decided_division for case in severity_checked}):
+    for severity_division in sorted({case.decided_division for case in severity_checked}):
         severity_mine = [case for case in severity_checked
                          if case.decided_division == severity_division]
-        severity_deviations = [
-            basis_points_of(case.decided_fine_cents,
+        severity_deviations = [basis_points_of(case.decided_fine_cents,
                             tariff_for(case.decided_offence).fine_cents)
             for case in severity_mine]
-        severity_index = sum(
-            deviation // 1_000 + 10 * case.decided_matches_banned
+        severity_index = sum(deviation // 1_000 + 10 * case.decided_matches_banned
             + 25 * case.decided_points_deducted
-            for deviation, case in zip(severity_deviations,
-                                       severity_mine, strict=True))
+            for deviation, case in zip(severity_deviations, severity_mine, strict=True))
         severity_per_case = severity_index // len(severity_mine)
         severity_verdict = ("heavy" if severity_per_case >= 50
                             else "light" if severity_per_case < 15
                             else "standard")
-        severity_lines.append(DivisionSeverityLine(
-            severity_division=severity_division,
-            severity_cases=len(severity_mine),
-            severity_fines_cents=sum(
-                case.decided_fine_cents for case in severity_mine),
-            severity_ban_matches=sum(
+        severity_lines.append(DivisionSeverityLine(severity_division=severity_division,
+            severity_cases=len(severity_mine), severity_fines_cents=sum(
+                case.decided_fine_cents for case in severity_mine), severity_ban_matches=sum(
                 case.decided_matches_banned for case in severity_mine),
-            severity_points_deducted=sum(
-                case.decided_points_deducted for case in severity_mine),
+            severity_points_deducted=sum(case.decided_points_deducted for case in severity_mine),
             severity_mean_deviation_basis_points=(
                 sum(severity_deviations) // len(severity_deviations)),
-            severity_index=severity_index,
-            severity_verdict=severity_verdict))
+            severity_index=severity_index, severity_verdict=severity_verdict))
     return tuple(sorted(severity_lines, key=lambda row: (
         -row.severity_index, row.severity_division)))
 
@@ -558,8 +531,7 @@ class OffenceSeverityLine(NamedTuple):
     offencesev_verdict: str
 
 
-def offence_severity_lines(
-        cases: Sequence[DecidedSanction]) -> tuple[OffenceSeverityLine, ...]:
+def offence_severity_lines(cases: Sequence[DecidedSanction]) -> tuple[OffenceSeverityLine, ...]:
     """Sanction load per offence, most cases first.
 
     Mean deviation is fine over tariff in basis points.  The
@@ -571,27 +543,20 @@ def offence_severity_lines(
     """
     offencesev_checked = _checked_decided(cases)
     offencesev_lines: list[OffenceSeverityLine] = []
-    for offencesev_offence in sorted(
-            {_canonical(case.decided_offence)
+    for offencesev_offence in sorted({_canonical(case.decided_offence)
              for case in offencesev_checked}):
-        offencesev_mine = [
-            case for case in offencesev_checked
+        offencesev_mine = [case for case in offencesev_checked
             if _canonical(case.decided_offence) == offencesev_offence]
         offencesev_tariff = tariff_for(offencesev_offence).fine_cents
-        offencesev_mean = sum(
-            basis_points_of(case.decided_fine_cents, offencesev_tariff)
+        offencesev_mean = sum(basis_points_of(case.decided_fine_cents, offencesev_tariff)
             for case in offencesev_mine) // len(offencesev_mine)
         offencesev_verdict = ("escalating" if offencesev_mean > 12_500
                               else "softening" if offencesev_mean < 7_500
                               else "steady")
-        offencesev_lines.append(OffenceSeverityLine(
-            offencesev_offence=offencesev_offence,
-            offencesev_cases=len(offencesev_mine),
-            offencesev_divisions=tuple(sorted(
-                {case.decided_division for case in offencesev_mine})),
-            offencesev_fines_cents=sum(
-                case.decided_fine_cents for case in offencesev_mine),
-            offencesev_ban_matches=sum(
+        offencesev_lines.append(OffenceSeverityLine(offencesev_offence=offencesev_offence,
+            offencesev_cases=len(offencesev_mine), offencesev_divisions=tuple(sorted(
+                {case.decided_division for case in offencesev_mine})), offencesev_fines_cents=sum(
+                case.decided_fine_cents for case in offencesev_mine), offencesev_ban_matches=sum(
                 case.decided_matches_banned for case in offencesev_mine),
             offencesev_points_deducted=sum(
                 case.decided_points_deducted for case in offencesev_mine),

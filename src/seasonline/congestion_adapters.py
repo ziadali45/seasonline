@@ -87,19 +87,14 @@ def season_weekly_load(repo: Repository, season_id: int, *, as_of: str,
                        "first_on": row.span_first_on.isoformat(),
                        "last_on": row.span_last_on.isoformat(),
                        "days": row.span_days, "fixtures": row.span_fixtures,
-                       "competitions": list(row.span_competitions),
-                       "density_basis_points":
+                       "competitions": list(row.span_competitions), "density_basis_points":
                            row.span_density_basis_points,
-                       "longest_gap_days": row.span_longest_gap_days,
-                       "verdict": row.span_verdict}
+                       "longest_gap_days": row.span_longest_gap_days, "verdict": row.span_verdict}
                       for row in club_span_lines(load_slots)],
-            "weekdays": [{"weekday": row.weekday_name,
-                          "fixtures": row.weekday_fixtures,
+            "weekdays": [{"weekday": row.weekday_name, "fixtures": row.weekday_fixtures,
                           "clubs": row.weekday_clubs,
-                          "competitions": list(row.weekday_competitions),
-                          "share_basis_points":
-                              row.weekday_share_basis_points,
-                          "verdict": row.weekday_verdict}
+                          "competitions": list(row.weekday_competitions), "share_basis_points":
+                              row.weekday_share_basis_points, "verdict": row.weekday_verdict}
                          for row in weekday_load_lines(load_slots)]}
 
 
@@ -164,15 +159,12 @@ def season_congestion_risk(repo: Repository, season_id: int, *, as_of: str,
                            "mean_basis_points": row.gap_mean_basis_points,
                            "verdict": row.gap_verdict}
                           for row in rest_gap_lines(risk_slots, min_rest_days=min_rest_days)],
-            "competition_pairs": [{
-                "from_competition": row.pair_from_competition,
-                "to_competition": row.pair_to_competition,
-                "gaps": row.pair_gaps,
+            "competition_pairs": [{"from_competition": row.pair_from_competition,
+                "to_competition": row.pair_to_competition, "gaps": row.pair_gaps,
                 "minimum_gap_days": row.pair_minimum_gap_days,
                 "mean_gap_basis_points": row.pair_mean_gap_basis_points,
                 "breaches": row.pair_breaches, "verdict": row.pair_verdict}
-                for row in competition_pair_lines(
-                    risk_slots, min_rest_days=min_rest_days)],
+                for row in competition_pair_lines(risk_slots, min_rest_days=min_rest_days)],
             "postponement_candidates": [{"club": risk_names[row.candidate_team_id],
                 "competition": row.candidate_competition, "on": row.candidate_on.isoformat(),
                 "relief": row.candidate_relief, "breaches_removed": row.candidate_breaches_removed,
@@ -263,15 +255,11 @@ def season_official_double_duty(repo: Repository, season_id: int, *,
                       for row in role_load_lines(duty_slots)],
             "rest": [{"official": duty_names[row.restline_official_id],
                       "duties": row.restline_duties,
-                      "minimum_gap_days": row.restline_minimum_gap_days,
-                      "mean_gap_basis_points":
-                          row.restline_mean_gap_basis_points,
-                      "breaches": row.restline_breaches,
+                      "minimum_gap_days": row.restline_minimum_gap_days, "mean_gap_basis_points":
+                          row.restline_mean_gap_basis_points, "breaches": row.restline_breaches,
                       "cross_competition_breaches":
-                          row.restline_cross_competition_breaches,
-                      "verdict": row.restline_verdict}
-                     for row in official_rest_lines(
-                         duty_slots, min_rest_days=min_rest_days)]}
+                          row.restline_cross_competition_breaches, "verdict": row.restline_verdict}
+                     for row in official_rest_lines(duty_slots, min_rest_days=min_rest_days)]}
 
 def _duty_summary_row(slots: list, names: dict[int, str], *, min_rest_days: int,
                       max_per_week: int) -> dict[str, object]:
