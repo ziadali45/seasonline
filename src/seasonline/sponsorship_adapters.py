@@ -161,8 +161,29 @@ def sponsor_recognition_board(repo: Repository, *, as_of: str,
             "cash_forecast": _cash_forecast_rows(recognition_rows, recognition_day),
             "deferred_summary": _deferred_summary_row(recognition_rows, recognition_day),
             "renewal_risk": _renewal_risk_rows(recognition_rows,
-                                               recognition_day)}
+                                               recognition_day),
+            "coverage": _coverage_rows(recognition_rows)}
 
+
+
+def _coverage_rows(rows: list[dict[str, object]]) -> list[dict[str, object]]:
+    """Billing and cash coverage per priced sponsor package."""
+    from seasonline.sponsor_recognition import package_coverage_lines
+
+    priced = [row for row in rows if row["package_cents"]]
+    if not priced:
+        return []
+    return [{"sponsor": row.coverage_sponsor,
+             "package_cents": row.coverage_package_cents,
+             "invoiced_basis_points": row.coverage_invoiced_basis_points,
+             "paid_basis_points": row.coverage_paid_basis_points,
+             "unbilled_cents": row.coverage_unbilled_cents,
+             "unpaid_cents": row.coverage_unpaid_cents,
+             "verdict": row.coverage_verdict}
+            for row in package_coverage_lines(
+                [(str(row["sponsor"]), int(str(row["package_cents"])),
+                  int(str(row["invoiced_cents"])),
+                  int(str(row["paid_cents"]))) for row in priced])]
 
 
 def _renewal_risk_rows(rows: list[dict[str, object]],
