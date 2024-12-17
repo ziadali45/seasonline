@@ -414,3 +414,33 @@ def test_package_coverage_lines_exact() -> None:
         package_coverage_lines(())
     with refused("coverage_amount_negative", InputError):
         package_coverage_lines((("Acme", 100, -1, 0),))
+
+
+def test_recognition_board_coverage_exact(repo, setup) -> None:
+    from seasonline.sponsorship_adapters import sponsor_recognition_board
+    from tests.factories import (
+        ACTOR,
+        AT,
+        add_invoice_line,
+        create_invoice,
+        issue_invoice,
+    )
+
+    coverage_sponsor = repo.create("sponsor", {
+        "name": "Acme", "package_name": "official",
+        "amount_cents": 90_000, "starts_on": "2026-09-01",
+        "ends_on": "2026-11-29"}, actor=ACTOR, at=AT, status="active")
+    coverage_invoice = create_invoice(
+        repo, setup, description="Acme instalment",
+        sponsor_id=int(coverage_sponsor["id"]), due_on="2026-09-15")
+    add_invoice_line(repo, coverage_invoice, description="Rights",
+                     quantity=1, unit_cents=45_000)
+    issue_invoice(repo, coverage_invoice, as_of="2026-09-01")
+    coverage_board = sponsor_recognition_board(repo, as_of="2026-10-15")
+    assert [(coverage_row["sponsor"], coverage_row["package_cents"],
+             coverage_row["invoiced_basis_points"],
+             coverage_row["paid_basis_points"],
+             coverage_row["unbilled_cents"],
+             coverage_row["unpaid_cents"], coverage_row["verdict"])
+            for coverage_row in coverage_board["coverage"]] == [
+        ("Acme", 90_000, 5_000, 0, 45_000, 90_000, "cash_lagging")]
