@@ -677,7 +677,9 @@ deferred remainder, a monthly recognition schedule whose last
 month takes the exact remainder, instalment billing against
 recognition, a cash forecast, and a deferred summary naming
 next month's release, plus renewal risk for packages
-expiring inside sixty days.  Recognition clamps elapsed days to the
+expiring inside sixty days, and package billing
+and cash coverage with signed unbilled and unpaid
+balances.  Recognition clamps elapsed days to the
 package window; a reversed window refuses rather than
 recognising a negative share.  `sponsor exceptions` lists
 over-invoiced, overpaid, uninvoiced-expired and
