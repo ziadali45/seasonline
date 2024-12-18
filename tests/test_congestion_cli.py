@@ -78,3 +78,27 @@ def test_weekly_and_risk_board_sections_present(
             "total_cents"} <= set(section_ageing)
     assert section_ageing["concentration"]["verdict"] in (
         "concentrated", "spread", "clear")
+
+
+def test_weekly_board_weekdays_on_seeded_demo(
+        demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
+    weekday_weekly = _payload(
+        capsys, demo_db, "season", "weekly-load",
+        "--season-id", "1", "--as-of", "2026-09-01")
+    assert weekday_weekly["weekdays"]
+    assert sum(weekday_row["fixtures"]
+               for weekday_row in weekday_weekly["weekdays"]) == sum(
+        week_row["total"] for week_row in weekday_weekly["weeks"])
+    for weekday_row in weekday_weekly["weekdays"]:
+        assert weekday_row["weekday"] in (
+            "Monday", "Tuesday", "Wednesday", "Thursday", "Friday",
+            "Saturday", "Sunday")
+        assert weekday_row["verdict"] in ("peak", "standard", "quiet")
+        assert weekday_row["clubs"] >= 1
+    weekday_risk = _payload(
+        capsys, demo_db, "season", "congestion-risk",
+        "--season-id", "1", "--as-of", "2026-09-01")
+    assert weekday_risk["competition_pairs"]
+    for pair_row in weekday_risk["competition_pairs"]:
+        assert pair_row["gaps"] >= 1
+        assert pair_row["verdict"] in ("squeezed", "tight", "clear")
