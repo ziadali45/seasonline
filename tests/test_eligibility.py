@@ -33,8 +33,7 @@ def test_registration_outside_window_refused_with_reasons(repo: Repository, setu
     reasons = eligibility_reasons(repo, player, setup["teams"][0], "2026-06-01")
     assert reasons == ["registration opens 2026-07-01"]
     with refused("registration_ineligible", message="closed 2026-09-30"):
-        register_pending(repo, player, setup["teams"][0],
-                         registered_on="2026-10-01")
+        register_pending(repo, player, setup["teams"][0], registered_on="2026-10-01")
 
 
 def test_age_band_uses_season_start(repo: Repository, setup: dict) -> None:
@@ -52,8 +51,7 @@ def test_double_registration_and_shirt_clash(repo: Repository, setup: dict,
     assert reasons == ["already registered with Alpha this season"]
     other = make_player(repo, "Ben Other")
     with refused("shirt_taken"):
-        register_pending(repo, other, alpha, registered_on="2026-08-20",
-                         shirt_number=9)
+        register_pending(repo, other, alpha, registered_on="2026-08-20", shirt_number=9)
 
 
 def test_roster_maximum_enforced(repo: Repository, setup: dict, alpha: dict) -> None:
@@ -72,8 +70,7 @@ def test_youth_consent_required_to_approve(repo: Repository, setup: dict) -> Non
     repo.update("division", int(setup["division"]["id"]), {"min_age": 10, "max_age": 16},
                 actor=ACTOR, at=AT)
     young = make_player(repo, "Young One", date_of_birth="2012-05-01")
-    registration = register_pending(repo, young, setup["teams"][0],
-                                    consent_recorded=False)
+    registration = register_pending(repo, young, setup["teams"][0], consent_recorded=False)
     with refused("consent_missing"):
         decide_registration(repo, registration, approve=True)
 
@@ -81,8 +78,7 @@ def test_youth_consent_required_to_approve(repo: Repository, setup: dict) -> Non
 def test_reject_and_release_paths(repo: Repository, setup: dict, alpha: dict) -> None:
     first = make_player(repo, "First Choice")
     registration = register_pending(repo, first, alpha)
-    rejected = decide_registration(repo, registration, approve=False,
-                                   reason="incomplete paperwork")
+    rejected = decide_registration(repo, registration, approve=False, reason="incomplete paperwork")
     assert rejected["status"] == "rejected"
     second = make_player(repo, "Second Choice")
     approved = register_approved(repo, int(second["id"]), int(alpha["id"]))
@@ -93,8 +89,7 @@ def test_reject_and_release_paths(repo: Repository, setup: dict, alpha: dict) ->
 
 def test_suspended_player_cannot_register(repo: Repository, setup: dict) -> None:
     player = make_player(repo, "Banned Player")
-    repo.create("suspension", {
-        "player_id": player["id"], "starts_on": "2026-08-01",
+    repo.create("suspension", {"player_id": player["id"], "starts_on": "2026-08-01",
         "ends_on": "2026-09-01", "matches_banned": 2, "reason": "violent conduct",
     }, actor=ACTOR, at=AT, status="active")
     reasons = eligibility_reasons(repo, player, setup["teams"][0], "2026-08-15")
@@ -112,8 +107,7 @@ def test_squad_ages_and_shirt_order(repo: Repository, setup: dict, alpha: dict) 
     # Season starts 2026-09-05: older turns 26 that day, younger still 17.
     assert [(row["full_name"], row["shirt_number"],
              row["age_at_season_start"]) for row in squad] == [
-        ("Younger Player", 7, 17), ("Older Player", 10, 26),
-    ]
+        ("Younger Player", 7, 17), ("Older Player", 10, 26),]
     status = roster_status(repo, setup, alpha)
     assert status["approved"] == 2 and status["pending"] == 1
     assert status["meets_minimum"] is True
@@ -135,14 +129,12 @@ def test_eligibility_findings_carry_stable_codes(repo, setup, alpha, player) -> 
 
     repo.update("division", int(setup["division"]["id"]),
                 {"min_age": 30, "max_age": 40}, actor=ACTOR, at=AT)
-    young = make_player(repo, "Coded Youngster", date_of_birth="2012-05-01",
-                        status="retired")
+    young = make_player(repo, "Coded Youngster", date_of_birth="2012-05-01", status="retired")
     findings = eligibility_findings(repo, young, alpha, "2026-06-01")
     assert [(finding["code"], finding["message"]) for finding in findings] == [
         ("player_status", "player is retired"),
         ("registration_not_open", "registration opens 2026-07-01"),
-        ("age_below_minimum", "age 14 below division minimum 30"),
-    ]
+        ("age_below_minimum", "age 14 below division minimum 30"),]
     assert all(finding["player_id"] == young["id"] for finding in findings)
     reasons = eligibility_reasons(repo, young, alpha, "2026-06-01")
     assert reasons == [finding["message"] for finding in findings]

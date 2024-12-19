@@ -160,8 +160,7 @@ def sponsor_recognition_board(repo: Repository, *, as_of: str,
                 for row in recognition_sponsors),
             "cash_forecast": _cash_forecast_rows(recognition_rows, recognition_day),
             "deferred_summary": _deferred_summary_row(recognition_rows, recognition_day),
-            "renewal_risk": _renewal_risk_rows(recognition_rows,
-                                               recognition_day),
+            "renewal_risk": _renewal_risk_rows(recognition_rows, recognition_day),
             "coverage": _coverage_rows(recognition_rows)}
 
 
@@ -173,37 +172,28 @@ def _coverage_rows(rows: list[dict[str, object]]) -> list[dict[str, object]]:
     priced = [row for row in rows if row["package_cents"]]
     if not priced:
         return []
-    return [{"sponsor": row.coverage_sponsor,
-             "package_cents": row.coverage_package_cents,
+    return [{"sponsor": row.coverage_sponsor, "package_cents": row.coverage_package_cents,
              "invoiced_basis_points": row.coverage_invoiced_basis_points,
              "paid_basis_points": row.coverage_paid_basis_points,
              "unbilled_cents": row.coverage_unbilled_cents,
-             "unpaid_cents": row.coverage_unpaid_cents,
-             "verdict": row.coverage_verdict}
+             "unpaid_cents": row.coverage_unpaid_cents, "verdict": row.coverage_verdict}
             for row in package_coverage_lines(
                 [(str(row["sponsor"]), int(str(row["package_cents"])),
-                  int(str(row["invoiced_cents"])),
-                  int(str(row["paid_cents"]))) for row in priced])]
+                  int(str(row["invoiced_cents"])), int(str(row["paid_cents"]))) for row in priced])]
 
 
-def _renewal_risk_rows(rows: list[dict[str, object]],
-                       as_of: str) -> list[dict[str, object]]:
+def _renewal_risk_rows(rows: list[dict[str, object]], as_of: str) -> list[dict[str, object]]:
     """Renewal exposure for dated packages expiring soon."""
     from seasonline.sponsor_recognition import renewal_risk_lines
 
     dated = [row for row in rows if row["package_cents"] and row["ends_on"]]
     if not dated:
         return []
-    return [{"sponsor": row.renewal_sponsor,
-             "package_cents": row.renewal_package_cents,
-             "paid_cents": row.renewal_paid_cents,
-             "days_left": row.renewal_days_left,
-             "unpaid_basis_points": row.renewal_unpaid_basis_points,
-             "verdict": row.renewal_verdict}
-            for row in renewal_risk_lines(
-                [(str(row["sponsor"]), int(str(row["package_cents"])),
-                  min(int(str(row["paid_cents"])),
-                      int(str(row["package_cents"]))),
+    return [{"sponsor": row.renewal_sponsor, "package_cents": row.renewal_package_cents,
+             "paid_cents": row.renewal_paid_cents, "days_left": row.renewal_days_left,
+             "unpaid_basis_points": row.renewal_unpaid_basis_points, "verdict": row.renewal_verdict}
+            for row in renewal_risk_lines([(str(row["sponsor"]), int(str(row["package_cents"])),
+                  min(int(str(row["paid_cents"])), int(str(row["package_cents"]))),
                   str(row["ends_on"])) for row in dated], as_of=as_of)]
 
 
