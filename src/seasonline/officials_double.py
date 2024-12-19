@@ -184,27 +184,21 @@ def duty_summary(duties: Sequence[DutySlot], *, min_rest_days: int = 1,
     """
     dutysummary_lines = double_duty_lines(
         duties, min_rest_days=min_rest_days, max_per_week=max_per_week)
-    dutysummary_overloaded = sum(
-        1 for row in dutysummary_lines
+    dutysummary_overloaded = sum(1 for row in dutysummary_lines
         if row.double_verdict == "overloaded")
-    dutysummary_stretched = sum(
-        1 for row in dutysummary_lines
+    dutysummary_stretched = sum(1 for row in dutysummary_lines
         if row.double_verdict == "stretched")
     dutysummary_cross = sum(row.double_cross_competition_days
                             for row in dutysummary_lines)
-    dutysummary_verdict = (
-        "overloaded" if dutysummary_overloaded
+    dutysummary_verdict = ("overloaded" if dutysummary_overloaded
         else "stretched" if dutysummary_stretched or dutysummary_cross
         else "clear")
-    return DutySummary(
-        dutysummary_officials=len(dutysummary_lines),
+    return DutySummary(dutysummary_officials=len(dutysummary_lines),
         dutysummary_duties=sum(row.double_duties
-                               for row in dutysummary_lines),
-        dutysummary_competitions=tuple(sorted(
+                               for row in dutysummary_lines), dutysummary_competitions=tuple(sorted(
             {competition for row in dutysummary_lines
              for competition in row.double_competitions})),
-        dutysummary_overloaded=dutysummary_overloaded,
-        dutysummary_stretched=dutysummary_stretched,
+        dutysummary_overloaded=dutysummary_overloaded, dutysummary_stretched=dutysummary_stretched,
         dutysummary_same_day=sum(row.double_same_day
                                  for row in dutysummary_lines),
         dutysummary_cross_days=dutysummary_cross,
@@ -247,16 +241,11 @@ def role_load_lines(duties: Sequence[DutySlot]) -> tuple[RoleLoadLine, ...]:
                          if slot.duty_role == roleload_role]
         roleload_days: dict[tuple[int, date], int] = {}
         for roleload_slot in roleload_mine:
-            roleload_key = (roleload_slot.duty_official_id,
-                            roleload_slot.duty_on)
-            roleload_days[roleload_key] = roleload_days.get(
-                roleload_key, 0) + 1
-        roleload_share = basis_points_of(len(roleload_mine),
-                                         len(roleload_ordered))
-        roleload_competitions = tuple(sorted(
-            {slot.duty_competition for slot in roleload_mine}))
-        roleload_verdict = (
-            "concentrated" if roleload_share > 5_000
+            roleload_key = (roleload_slot.duty_official_id, roleload_slot.duty_on)
+            roleload_days[roleload_key] = roleload_days.get(roleload_key, 0) + 1
+        roleload_share = basis_points_of(len(roleload_mine), len(roleload_ordered))
+        roleload_competitions = tuple(sorted({slot.duty_competition for slot in roleload_mine}))
+        roleload_verdict = ("concentrated" if roleload_share > 5_000
             else "shared" if len(roleload_competitions) > 1 else "narrow")
         roleload_lines.append(RoleLoadLine(
             roleload_role=roleload_role, roleload_duties=len(roleload_mine),
@@ -264,8 +253,7 @@ def role_load_lines(duties: Sequence[DutySlot]) -> tuple[RoleLoadLine, ...]:
                                     for slot in roleload_mine}),
             roleload_competitions=roleload_competitions,
             roleload_same_day=sum(1 for count in roleload_days.values()
-                                  if count > 1),
-            roleload_share_basis_points=roleload_share,
+                                  if count > 1), roleload_share_basis_points=roleload_share,
             roleload_verdict=roleload_verdict))
     return tuple(sorted(roleload_lines, key=lambda row: (
         -row.roleload_share_basis_points, row.roleload_role)))
@@ -283,8 +271,7 @@ class OfficialRestLine(NamedTuple):
     restline_verdict: str
 
 
-def official_rest_lines(duties: Sequence[DutySlot], *,
-                        min_rest_days: int = 2
+def official_rest_lines(duties: Sequence[DutySlot], *, min_rest_days: int = 2
                         ) -> tuple[OfficialRestLine, ...]:
     """How much rest each official actually gets between duties.
 
@@ -305,30 +292,25 @@ def official_rest_lines(duties: Sequence[DutySlot], *,
               "minimum rest must lie in 0..14 days")
     restline_ordered = _checked_duties(duties)
     restline_lines: list[OfficialRestLine] = []
-    for restline_official_id in sorted(
-            {slot.duty_official_id for slot in restline_ordered}):
+    for restline_official_id in sorted({slot.duty_official_id for slot in restline_ordered}):
         restline_mine = [slot for slot in restline_ordered
                          if slot.duty_official_id == restline_official_id]
         restline_gaps = [(later.duty_on - earlier.duty_on).days
                          for earlier, later in pairwise(restline_mine)]
         restline_breaches = sum(1 for gap in restline_gaps
                                 if gap <= min_rest_days)
-        restline_cross = sum(
-            1 for earlier, later in pairwise(restline_mine)
+        restline_cross = sum(1 for earlier, later in pairwise(restline_mine)
             if (later.duty_on - earlier.duty_on).days <= min_rest_days
             and earlier.duty_competition != later.duty_competition)
         restline_verdict = ("squeezed" if restline_cross
                             else "tight" if restline_breaches
                             else "rested")
-        restline_lines.append(OfficialRestLine(
-            restline_official_id=restline_official_id,
+        restline_lines.append(OfficialRestLine(restline_official_id=restline_official_id,
             restline_duties=len(restline_mine),
             restline_minimum_gap_days=min(restline_gaps, default=0),
             restline_mean_gap_basis_points=basis_points_of(
                 sum(restline_gaps), len(restline_gaps) * 7)
-            if restline_gaps else 0,
-            restline_breaches=restline_breaches,
-            restline_cross_competition_breaches=restline_cross,
-            restline_verdict=restline_verdict))
+            if restline_gaps else 0, restline_breaches=restline_breaches,
+            restline_cross_competition_breaches=restline_cross, restline_verdict=restline_verdict))
     return tuple(sorted(restline_lines, key=lambda row: (
         -row.restline_breaches, row.restline_official_id)))

@@ -656,8 +656,7 @@ class WeekdayLoadLine(NamedTuple):
     weekday_verdict: str
 
 
-def weekday_load_lines(slots: Sequence[CupFixtureSlot]
-                       ) -> tuple[WeekdayLoadLine, ...]:
+def weekday_load_lines(slots: Sequence[CupFixtureSlot]) -> tuple[WeekdayLoadLine, ...]:
     """Which weekdays carry the combined calendar.
 
     Share is basis points of every judged fixture.  The
@@ -669,28 +668,21 @@ def weekday_load_lines(slots: Sequence[CupFixtureSlot]
     largest share first, then weekday order Monday to Sunday.
     """
     weekday_ordered = _checked_slots(slots)
-    weekday_names = ("Monday", "Tuesday", "Wednesday", "Thursday",
-                     "Friday", "Saturday", "Sunday")
+    weekday_names = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
     weekday_lines: list[WeekdayLoadLine] = []
     for weekday_index, weekday_name in enumerate(weekday_names):
         weekday_mine = [slot for slot in weekday_ordered
                         if slot.slot_on.weekday() == weekday_index]
         if not weekday_mine:
             continue  # no fixtures that weekday: no line to judge
-        weekday_share = basis_points_of(len(weekday_mine),
-                                        len(weekday_ordered))
+        weekday_share = basis_points_of(len(weekday_mine), len(weekday_ordered))
         weekday_verdict = ("peak" if weekday_share > 3_333
                            else "quiet" if weekday_share < 1_000
                            else "standard")
-        weekday_lines.append(WeekdayLoadLine(
-            weekday_name=weekday_name,
-            weekday_fixtures=len(weekday_mine),
-            weekday_clubs=len({slot.slot_team_id
-                               for slot in weekday_mine}),
-            weekday_competitions=tuple(sorted(
+        weekday_lines.append(WeekdayLoadLine(weekday_name=weekday_name,
+            weekday_fixtures=len(weekday_mine), weekday_clubs=len({slot.slot_team_id
+                               for slot in weekday_mine}), weekday_competitions=tuple(sorted(
                 {slot.slot_competition for slot in weekday_mine})),
-            weekday_share_basis_points=weekday_share,
-            weekday_verdict=weekday_verdict))
-    return tuple(sorted(weekday_lines, key=lambda row: (
-        -row.weekday_share_basis_points,
+            weekday_share_basis_points=weekday_share, weekday_verdict=weekday_verdict))
+    return tuple(sorted(weekday_lines, key=lambda row: (-row.weekday_share_basis_points,
         weekday_names.index(row.weekday_name))))
