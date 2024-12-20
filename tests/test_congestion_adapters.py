@@ -188,3 +188,26 @@ def test_double_duty_rest_profile_exact(repo: Repository) -> None:
              rest_row["cross_competition_breaches"], rest_row["verdict"])
             for rest_row in rest_board["rest"]] == [
         ("Rita Referee", 2, 1, 1_428, 1, 1, "squeezed")]
+
+
+def test_weekly_board_months_and_weekdays_exact(repo: Repository) -> None:
+    monthload_setup = _combined_setup(repo)
+    monthload_season_id = int(monthload_setup["season"]["id"])
+    monthload_board = season_weekly_load(
+        repo, monthload_season_id, as_of="2026-09-01")
+    assert [(monthload_row["month_start"], monthload_row["fixtures"],
+             monthload_row["clubs"], monthload_row["competitions"],
+             monthload_row["share_basis_points"],
+             monthload_row["busiest_club_fixtures"],
+             monthload_row["verdict"])
+            for monthload_row in monthload_board["months"]] == [
+        ("2026-09-01", 10, 2, ["Cup", "Playoffs", "Premier"],
+         10_000, 5, "peak")]
+    assert [(weekday_row["weekday"], weekday_row["fixtures"],
+             weekday_row["clubs"], weekday_row["competitions"],
+             weekday_row["share_basis_points"], weekday_row["verdict"])
+            for weekday_row in monthload_board["weekdays"]] == [
+        ("Saturday", 4, 2, ["Premier"], 4_000, "peak"),
+        ("Monday", 2, 2, ["Premier"], 2_000, "standard"),
+        ("Wednesday", 2, 2, ["Cup"], 2_000, "standard"),
+        ("Sunday", 2, 2, ["Playoffs"], 2_000, "standard")]
