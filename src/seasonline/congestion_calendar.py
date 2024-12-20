@@ -686,3 +686,58 @@ def weekday_load_lines(slots: Sequence[CupFixtureSlot]) -> tuple[WeekdayLoadLine
             weekday_share_basis_points=weekday_share, weekday_verdict=weekday_verdict))
     return tuple(sorted(weekday_lines, key=lambda row: (-row.weekday_share_basis_points,
         weekday_names.index(row.weekday_name))))
+
+
+class MonthLoadLine(NamedTuple):
+    """Fixture load falling in one calendar month."""
+
+    monthload_start: date
+    monthload_fixtures: int
+    monthload_clubs: int
+    monthload_competitions: tuple[str, ...]
+    monthload_share_basis_points: int
+    monthload_busiest_club_fixtures: int
+    monthload_verdict: str
+
+
+def month_load_lines(slots: Sequence[CupFixtureSlot]
+                     ) -> tuple[MonthLoadLine, ...]:
+    """Which months carry the combined calendar.
+
+    Share is basis points of every judged fixture.  The
+    verdict is ``peak`` over a third of fixtures, ``quiet``
+    under a tenth, and ``standard`` between.  The busiest
+    club count names the worst single-club month inside the
+    total, so a month heavy only because many clubs play
+    reads apart from a month crushing one club.  Rows sort
+    chronologically; a calendar reads in time order.
+    """
+    monthload_ordered = _checked_slots(slots)
+    monthload_months = sorted({date(slot.slot_on.year, slot.slot_on.month, 1)
+                               for slot in monthload_ordered})
+    monthload_lines: list[MonthLoadLine] = []
+    for monthload_start in monthload_months:
+        monthload_mine = [slot for slot in monthload_ordered
+                          if slot.slot_on.year == monthload_start.year
+                          and slot.slot_on.month == monthload_start.month]
+        monthload_share = basis_points_of(len(monthload_mine),
+                                          len(monthload_ordered))
+        monthload_verdict = ("peak" if monthload_share > 3_333
+                             else "quiet" if monthload_share < 1_000
+                             else "standard")
+        monthload_per_club = [
+            sum(1 for slot in monthload_mine
+                if slot.slot_team_id == monthload_team_id)
+            for monthload_team_id in
+            {slot.slot_team_id for slot in monthload_mine}]
+        monthload_lines.append(MonthLoadLine(
+            monthload_start=monthload_start,
+            monthload_fixtures=len(monthload_mine),
+            monthload_clubs=len({slot.slot_team_id
+                                 for slot in monthload_mine}),
+            monthload_competitions=tuple(sorted(
+                {slot.slot_competition for slot in monthload_mine})),
+            monthload_share_basis_points=monthload_share,
+            monthload_busiest_club_fixtures=max(monthload_per_club),
+            monthload_verdict=monthload_verdict))
+    return tuple(monthload_lines)
