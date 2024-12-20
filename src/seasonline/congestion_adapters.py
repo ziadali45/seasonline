@@ -19,6 +19,7 @@ from seasonline.congestion_calendar import (
     congestion_streak_lines,
     congestion_summary,
     load_share_basis_points,
+    month_load_lines,
     postponement_candidates,
     rest_gap_lines,
     venue_clash_lines,
@@ -95,7 +96,17 @@ def season_weekly_load(repo: Repository, season_id: int, *, as_of: str,
                           "clubs": row.weekday_clubs,
                           "competitions": list(row.weekday_competitions), "share_basis_points":
                               row.weekday_share_basis_points, "verdict": row.weekday_verdict}
-                         for row in weekday_load_lines(load_slots)]}
+                         for row in weekday_load_lines(load_slots)],
+            "months": [{"month_start": row.monthload_start.isoformat(),
+                        "fixtures": row.monthload_fixtures,
+                        "clubs": row.monthload_clubs,
+                        "competitions": list(row.monthload_competitions),
+                        "share_basis_points":
+                            row.monthload_share_basis_points,
+                        "busiest_club_fixtures":
+                            row.monthload_busiest_club_fixtures,
+                        "verdict": row.monthload_verdict}
+                       for row in month_load_lines(load_slots)]}
 
 
 def _venue_rows(repo: Repository, season_id: int, *, as_of: str) -> list[dict[str, object]]:
