@@ -643,7 +643,7 @@ relief, competition-pair spacing, and a season summary verdict.
 The double-duty board adds weekly duty load, role load across
 competitions, and a duty summary.  The weekly board also
 names each club's calendar span, fixture density and
-weekday load.  The double-duty board also profiles rest
+weekday and monthly load.  The double-duty board also profiles rest
 gaps between each official's duties, cross-competition
 breaches named separately.  Week buckets start Monday;
 a week over the cap is overloaded, at the cap is at-cap, and a
