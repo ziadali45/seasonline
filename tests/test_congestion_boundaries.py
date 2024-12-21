@@ -217,3 +217,23 @@ def test_weekday_and_offence_severity_boundaries() -> None:
     offencesev_edge = offence_severity_lines((_case(32, "Premier", 3_125),))
     assert (offencesev_edge[0].offencesev_mean_deviation_basis_points,
             offencesev_edge[0].offencesev_verdict) == (12_500, "steady")
+
+
+def test_month_and_coverage_boundaries() -> None:
+    from seasonline.congestion_calendar import month_load_lines
+    from seasonline.sponsor_recognition import package_coverage_lines
+
+    monthload_slots = [_slot(monthload_team, "Premier", 5)
+                       for monthload_team in range(1, 11)]
+    monthload_slots.append(_slot(11, "Cup", 5))
+    monthload_quiet = month_load_lines(monthload_slots)
+    assert monthload_quiet[0].monthload_verdict == "peak"
+    coverage_edge = package_coverage_lines(
+        (("Acme", 10_000, 5_000, 2_500),))
+    assert (coverage_edge[0].coverage_invoiced_basis_points,
+            coverage_edge[0].coverage_paid_basis_points,
+            coverage_edge[0].coverage_verdict) == (
+        5_000, 2_500, "progressing")
+    coverage_cash = package_coverage_lines(
+        (("Beta", 10_000, 5_001, 2_500),))
+    assert coverage_cash[0].coverage_verdict == "cash_lagging"
