@@ -193,7 +193,7 @@ def test_postponement_candidates_exact() -> None:
 
 
 def test_competition_pair_lines_exact() -> None:
-    from seasonline.congestion_calendar import competition_pair_lines
+    from seasonline.congestion_spans import competition_pair_lines
 
     lines = competition_pair_lines(SLOTS)
     assert [(row.pair_from_competition, row.pair_to_competition,
@@ -210,7 +210,7 @@ def test_competition_pair_lines_exact() -> None:
 
 
 def test_club_span_lines_exact() -> None:
-    from seasonline.congestion_calendar import club_span_lines
+    from seasonline.congestion_spans import club_span_lines
 
     span_lines = club_span_lines(SLOTS)
     assert [(span_row.span_team_id, span_row.span_first_on.isoformat(),
@@ -235,7 +235,7 @@ def test_club_span_lines_exact() -> None:
 
 
 def test_weekday_load_lines_exact() -> None:
-    from seasonline.congestion_calendar import weekday_load_lines
+    from seasonline.congestion_spans import weekday_load_lines
 
     weekday_lines = weekday_load_lines(SLOTS)
     assert [(weekday_row.weekday_name, weekday_row.weekday_fixtures,
@@ -252,7 +252,7 @@ def test_weekday_load_lines_exact() -> None:
 
 
 def test_month_load_lines_exact() -> None:
-    from seasonline.congestion_calendar import month_load_lines
+    from seasonline.congestion_spans import month_load_lines
 
     monthload_lines = month_load_lines(SLOTS)
     assert [(monthload_row.monthload_start.isoformat(),

@@ -12,20 +12,22 @@ from __future__ import annotations
 
 from seasonline.competition_adapters import _season_club_slots
 from seasonline.congestion_calendar import (
-    club_span_lines,
     competition_mix_lines,
-    competition_pair_lines,
     congestion_risk_lines,
     congestion_streak_lines,
     congestion_summary,
     load_share_basis_points,
-    month_load_lines,
     postponement_candidates,
     rest_gap_lines,
     venue_clash_lines,
-    weekday_load_lines,
     weekly_load_board,
     weekly_load_summaries,
+)
+from seasonline.congestion_spans import (
+    club_span_lines,
+    competition_pair_lines,
+    month_load_lines,
+    weekday_load_lines,
 )
 from seasonline.errors import RefusalError
 from seasonline.officials_double import (
