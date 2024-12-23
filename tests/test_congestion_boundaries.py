@@ -136,10 +136,8 @@ def test_ageing_concentration_edges() -> None:
 def test_summary_and_forecast_boundaries() -> None:
     from seasonline.congestion_calendar import congestion_summary
     from seasonline.officials_double import duty_summary
-    from seasonline.sponsor_recognition import (
-        instalment_alignment,
-        sponsor_cash_forecast,
-    )
+    from seasonline.sponsor_forecast import sponsor_cash_forecast
+    from seasonline.sponsor_recognition import instalment_alignment
     from seasonline.tariff_consistency import tariff_summary
 
     stretched = congestion_summary((_slot(1, "Premier", 7), _slot(1, "Cup", 9)))
@@ -176,9 +174,9 @@ def test_venue_and_party_boundaries() -> None:
 
 
 def test_span_renewal_severity_boundaries() -> None:
-    from seasonline.congestion_calendar import club_span_lines
-    from seasonline.sponsor_recognition import renewal_risk_lines
-    from seasonline.tariff_consistency import division_severity_lines
+    from seasonline.congestion_spans import club_span_lines
+    from seasonline.sponsor_forecast import renewal_risk_lines
+    from seasonline.tariff_severity import division_severity_lines
 
     span_balanced = club_span_lines((_slot(3, "Premier", 7),
         _slot(3, "Premier", 20)))
@@ -200,8 +198,8 @@ def test_span_renewal_severity_boundaries() -> None:
 
 
 def test_weekday_and_offence_severity_boundaries() -> None:
-    from seasonline.congestion_calendar import weekday_load_lines
-    from seasonline.tariff_consistency import offence_severity_lines
+    from seasonline.congestion_spans import weekday_load_lines
+    from seasonline.tariff_severity import offence_severity_lines
 
     weekday_peak = weekday_load_lines((_slot(4, "Premier", 5), _slot(5, "Premier", 5),
         _slot(6, "Cup", 5)))
@@ -220,8 +218,8 @@ def test_weekday_and_offence_severity_boundaries() -> None:
 
 
 def test_month_and_coverage_boundaries() -> None:
-    from seasonline.congestion_calendar import month_load_lines
-    from seasonline.sponsor_recognition import package_coverage_lines
+    from seasonline.congestion_spans import month_load_lines
+    from seasonline.sponsor_forecast import package_coverage_lines
 
     monthload_slots = [_slot(monthload_team, "Premier", 5)
                        for monthload_team in range(1, 11)]
