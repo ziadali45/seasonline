@@ -167,7 +167,7 @@ def sponsor_recognition_board(repo: Repository, *, as_of: str,
 
 def _coverage_rows(rows: list[dict[str, object]]) -> list[dict[str, object]]:
     """Billing and cash coverage per priced sponsor package."""
-    from seasonline.sponsor_recognition import package_coverage_lines
+    from seasonline.sponsor_forecast import package_coverage_lines
 
     priced = [row for row in rows if row["package_cents"]]
     if not priced:
@@ -184,7 +184,7 @@ def _coverage_rows(rows: list[dict[str, object]]) -> list[dict[str, object]]:
 
 def _renewal_risk_rows(rows: list[dict[str, object]], as_of: str) -> list[dict[str, object]]:
     """Renewal exposure for dated packages expiring soon."""
-    from seasonline.sponsor_recognition import renewal_risk_lines
+    from seasonline.sponsor_forecast import renewal_risk_lines
 
     dated = [row for row in rows if row["package_cents"] and row["ends_on"]]
     if not dated:
@@ -199,7 +199,7 @@ def _renewal_risk_rows(rows: list[dict[str, object]], as_of: str) -> list[dict[s
 
 def _deferred_summary_row(rows: list[dict[str, object]], as_of: str) -> dict[str, object] | None:
     """Deferred revenue summary; None when no dated package exists."""
-    from seasonline.sponsor_recognition import deferred_summary
+    from seasonline.sponsor_forecast import deferred_summary
 
     dated = [row for row in rows if row["package_cents"]
              and row["starts_on"] and row["ends_on"]]
@@ -223,7 +223,7 @@ def _cash_forecast_rows(rows: list[dict[str, object]], as_of: str) -> list[dict[
     forecast engine; overpaid sponsors cap at the package so
     the forecast never expects negative cash.
     """
-    from seasonline.sponsor_recognition import sponsor_cash_forecast
+    from seasonline.sponsor_forecast import sponsor_cash_forecast
 
     dated = [row for row in rows if row["package_cents"]
              and row["starts_on"] and row["ends_on"]]

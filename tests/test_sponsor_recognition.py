@@ -276,7 +276,7 @@ def test_instalment_alignment_exact() -> None:
 
 
 def test_sponsor_cash_forecast_exact() -> None:
-    from seasonline.sponsor_recognition import sponsor_cash_forecast
+    from seasonline.sponsor_forecast import sponsor_cash_forecast
 
     lines = sponsor_cash_forecast((("Acme", 90_000, 45_000, "2026-09-01", "2026-11-29", 2),
         ("Beta", 60_000, 60_000, "2026-09-01", "2026-11-29", 2),
@@ -300,7 +300,7 @@ def test_sponsor_cash_forecast_exact() -> None:
 
 
 def test_deferred_summary_exact() -> None:
-    from seasonline.sponsor_recognition import deferred_summary
+    from seasonline.sponsor_forecast import deferred_summary
 
     summary = deferred_summary((("Acme", 90_000, "2026-09-01", "2026-11-29"),
         ("Beta", 30_000, "2026-12-01", "2027-02-28"),), as_of="2026-10-15")
@@ -351,7 +351,7 @@ def test_recognition_board_deferred_and_forecast(repo, setup) -> None:
 
 
 def test_renewal_risk_lines_exact() -> None:
-    from seasonline.sponsor_recognition import renewal_risk_lines
+    from seasonline.sponsor_forecast import renewal_risk_lines
 
     renewal_lines = renewal_risk_lines((("Acme", 90_000, 30_000, "2026-11-29"),
         ("Beta", 60_000, 60_000, "2026-11-20"), ("Gamma", 50_000, 45_000, "2026-12-31"),
@@ -388,7 +388,7 @@ def test_recognition_board_renewal_risk_exact(repo, setup) -> None:
 
 
 def test_package_coverage_lines_exact() -> None:
-    from seasonline.sponsor_recognition import package_coverage_lines
+    from seasonline.sponsor_forecast import package_coverage_lines
 
     coverage_lines = package_coverage_lines((("Acme", 90_000, 95_000, 95_000),
         ("Beta", 90_000, 30_000, 30_000), ("Gamma", 90_000, 80_000, 20_000),
