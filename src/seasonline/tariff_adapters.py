@@ -22,13 +22,15 @@ from seasonline.tariff_consistency import (
     DecidedSanction,
     appeal_deviation_lines,
     division_appeal_lines,
-    division_severity_lines,
     division_tariff_lines,
     fine_collection_lines,
     offence_consistency_lines,
     offence_division_matrix,
-    offence_severity_lines,
     tariff_summary,
+)
+from seasonline.tariff_severity import (
+    division_severity_lines,
+    offence_severity_lines,
 )
 
 

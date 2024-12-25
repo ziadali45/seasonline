@@ -186,7 +186,7 @@ def test_fine_collection_lines_exact() -> None:
 
 
 def test_division_severity_lines_exact() -> None:
-    from seasonline.tariff_consistency import division_severity_lines
+    from seasonline.tariff_severity import division_severity_lines
 
     severity_lines = division_severity_lines(CASES)
     assert [(severity_row.severity_division, severity_row.severity_cases,
@@ -209,7 +209,7 @@ def test_division_severity_lines_exact() -> None:
 
 
 def test_offence_severity_lines_exact() -> None:
-    from seasonline.tariff_consistency import offence_severity_lines
+    from seasonline.tariff_severity import offence_severity_lines
 
     offencesev_lines = offence_severity_lines(CASES)
     assert [(offencesev_row.offencesev_offence,
