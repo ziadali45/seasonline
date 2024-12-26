@@ -164,7 +164,6 @@ def sponsor_recognition_board(repo: Repository, *, as_of: str,
             "coverage": _coverage_rows(recognition_rows)}
 
 
-
 def _coverage_rows(rows: list[dict[str, object]]) -> list[dict[str, object]]:
     """Billing and cash coverage per priced sponsor package."""
     from seasonline.sponsor_forecast import package_coverage_lines
