@@ -6,7 +6,7 @@ from seasonline.cli_registry import all_verbs
 from seasonline.repository import Repository
 from seasonline.specs import entity
 from seasonline.store import MIGRATIONS, Store
-from tests.factories import ACTOR, AT, refused
+from tests.factories import ACTOR, AT, catalogue_commands, refused
 from tests.factories import registered_squad as _squad
 
 
@@ -34,7 +34,7 @@ def test_team_sheet_generic_verbs_exist_once() -> None:
         "team-sheet add", "team-sheet list", "team-sheet lock",
         "team-sheet show", "team-sheet submit", "team-sheet transition",
         "team-sheet update", "team-sheet withdraw"]
-    assert len(names) == len(set(names)) == 436  # sheets verb census
+    assert len(names) == len(set(names)) == catalogue_commands()
 
 
 def test_migration_six_creates_team_sheets_on_old_database(tmp_path: Path) -> None:
