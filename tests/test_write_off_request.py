@@ -6,7 +6,7 @@ from seasonline.cli_registry import all_verbs
 from seasonline.repository import Repository
 from seasonline.specs import entity
 from seasonline.store import MIGRATIONS, Store
-from tests.factories import ACTOR, AT, issued_invoice, refused
+from tests.factories import ACTOR, AT, catalogue_commands, issued_invoice, refused
 
 
 def test_write_off_spec_declares_approval_shape() -> None:
@@ -30,7 +30,7 @@ def test_write_off_generic_verbs_exist_once() -> None:
                          "write-off-request show",
                          "write-off-request transition",
                          "write-off-request update"]
-    assert len(names) == len(set(names)) == 436  # write-off verb census
+    assert len(names) == len(set(names)) == catalogue_commands()
 
 
 def test_migration_eight_creates_write_off_table(tmp_path: Path) -> None:

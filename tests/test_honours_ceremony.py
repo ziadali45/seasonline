@@ -6,7 +6,7 @@ from seasonline.cli_registry import all_verbs
 from seasonline.repository import Repository
 from seasonline.specs import entity
 from seasonline.store import MIGRATIONS, Store
-from tests.factories import ACTOR, AT, refused
+from tests.factories import ACTOR, AT, catalogue_commands, refused
 
 
 def _complete_bracket(repo: Repository, setup: dict, name: str) -> dict:
@@ -35,7 +35,7 @@ def test_ceremony_generic_verbs_exist_once() -> None:
                       if name.startswith("honours-ceremony ")]
     assert sorted(ceremony_verbs) == ["honours-ceremony add", "honours-ceremony list",
         "honours-ceremony show", "honours-ceremony transition", "honours-ceremony update"]
-    assert len(verb_names) == len(set(verb_names)) == 436  # honours verb census
+    assert len(verb_names) == len(set(verb_names)) == catalogue_commands()
 
 
 def test_migration_seven_creates_ceremonies_table(tmp_path: Path) -> None:

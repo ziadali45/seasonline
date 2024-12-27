@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from seasonline.cli_registry import all_verbs
+from tests.factories import catalogue_commands
 from tests.factories import cli_json as _payload
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -205,8 +206,8 @@ def test_loan_safeguarding_verbs_documented() -> None:
     _assert_documented(LOAN_SAFEGUARDING_VERBS, loan_readme, loan_operations)
     for documented_verb in LOAN_SAFEGUARDING_VERBS:
         assert f"seasonline {documented_verb}`" in loan_commands, documented_verb
-    assert "436 commands" in loan_readme
-    assert "436 commands" in loan_commands
+    assert f"{catalogue_commands()} commands" in loan_readme
+    assert f"{catalogue_commands()} commands" in loan_commands
 
 
 def test_loan_boards_on_seeded_demo(demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
@@ -239,7 +240,7 @@ def test_safeguarding_queues_on_seeded_demo(
 
 def test_documented_catalogue_counts_match_registry() -> None:
     registry_names = [verb.name for verb in all_verbs()]
-    assert len(registry_names) == 436
-    assert len(set(registry_names)) == 436
+    assert len(registry_names) == catalogue_commands()
+    assert len(set(registry_names)) == catalogue_commands()
     for loan_verb_name in LOAN_SAFEGUARDING_VERBS:
         assert registry_names.count(loan_verb_name) == 1
