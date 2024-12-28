@@ -12,9 +12,11 @@ audit runs over a live bracket or a proposed one.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _audit_bad
+from seasonline.money import basis_points_of
 
 AUDIT_ROUNDS = ("round-of-64", "round-of-32", "round-of-16", "quarter-final",
                 "semi-final", "final", "third-place")
@@ -87,3 +89,63 @@ def _audit_slot_findings(fact: SlotFact) -> list[str]:
     if fact.fact_status == "scheduled" and len(audit_sides) < 2:
         audit_found.append(f"scheduled_without_both_sides:{audit_label}")
     return audit_found
+
+
+def audit_progression(facts: Sequence[SlotFact]) -> ProgressionAudit:
+    """Audit one bracket's slots for impossible progression.
+
+    Beyond per-slot agreement, three cross-slot rules apply: no team
+    plays twice in one round, no later round is decided while an
+    earlier round still has a pending slot that feeds it (third-place
+    is judged after the semi-finals, not the final), and the final
+    has at most one slot.  Completion is decided-plus-bye slots as
+    floored basis points of all slots; an empty bracket refuses,
+    because auditing nothing would report a sound nothing.
+    """
+    _audit_bad(not facts, "audit_empty", "a progression audit needs slots")
+    for audit_fact in facts:
+        _audit_check_fact(audit_fact)
+    audit_seen_slots = [(fact.fact_round, fact.fact_slot) for fact in facts]
+    _audit_bad(len(set(audit_seen_slots)) != len(audit_seen_slots),
+               "audit_duplicate_slot", "each round slot is audited once")
+    audit_findings: list[str] = []
+    for audit_ordered in sorted(facts, key=lambda f: (AUDIT_ROUNDS.index(f.fact_round),
+                                                      f.fact_slot)):
+        audit_findings.extend(_audit_slot_findings(audit_ordered))
+    for audit_round in AUDIT_ROUNDS:
+        audit_round_teams = [side for fact in facts if fact.fact_round == audit_round
+                             for side in (fact.fact_home_team, fact.fact_away_team)
+                             if side is not None]
+        for audit_team in sorted(set(audit_round_teams)):
+            if audit_round_teams.count(audit_team) > 1:
+                audit_findings.append(
+                    f"team_twice_in_round:{audit_round}:{audit_team}")
+    audit_pending_rounds = {fact.fact_round for fact in facts
+                            if fact.fact_status in ("seeded", "scheduled")}
+    audit_decided_rounds = {fact.fact_round for fact in facts
+                            if fact.fact_status == "decided"}
+    for audit_index, audit_round in enumerate(AUDIT_ROUNDS):
+        if audit_round not in audit_decided_rounds:
+            continue
+        audit_feeders = AUDIT_ROUNDS[:audit_index]
+        if audit_round == "third-place":
+            audit_feeders = tuple(r for r in audit_feeders if r != "final")
+        for audit_feeder in audit_feeders:
+            if audit_feeder in audit_pending_rounds:
+                audit_findings.append(
+                    f"decided_before_feeder:{audit_round}_before_{audit_feeder}")
+    audit_finals = [fact for fact in facts if fact.fact_round == "final"]
+    if len(audit_finals) > 1:
+        audit_findings.append(f"multiple_finals:{len(audit_finals)}")
+    audit_decided_count = sum(1 for fact in facts
+                              if fact.fact_status in ("decided", "bye"))
+    audit_champion = next((fact.fact_winner for fact in audit_finals
+                           if fact.fact_status == "decided"), None)
+    return ProgressionAudit(
+        audit_findings=tuple(audit_findings), audit_slots=len(facts),
+        audit_decided=audit_decided_count,
+        audit_pending=len(facts) - audit_decided_count
+        - sum(1 for fact in facts if fact.fact_status == "empty"),
+        audit_byes=sum(1 for fact in facts if fact.fact_status == "bye"),
+        audit_completion_bp=basis_points_of(audit_decided_count, len(facts)),
+        audit_champion=audit_champion, audit_sound=not audit_findings)
