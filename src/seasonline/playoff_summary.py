@@ -21,8 +21,7 @@ def bracket_summary(repo: Repository, bracket_id: int) -> dict[str, object]:
     bracket, _division = bracket_and_division(repo, bracket_id)
     slots = repo.store.query(
         "SELECT s.round_name, s.slot_number, s.status, s.fixture_id," + BRACKET_SLOT_TEAMS +
-        " WHERE s.bracket_id = ? ORDER BY s.round_name, s.slot_number",
-        (bracket_id,))
+        " WHERE s.bracket_id = ? ORDER BY s.round_name, s.slot_number", (bracket_id,))
     entrants: set[str] = set()
     eliminated: set[str] = set()
     champion: str | None = None
@@ -31,8 +30,7 @@ def bracket_summary(repo: Repository, bracket_id: int) -> dict[str, object]:
     rounds: dict[str, dict[str, int]] = {}
     for slot in slots:
         round_name = str(slot["round_name"])
-        tally = rounds.setdefault(
-            round_name, {"slots": 0, "decided": 0, "byes": 0, "pending": 0})
+        tally = rounds.setdefault( round_name, {"slots": 0, "decided": 0, "byes": 0, "pending": 0})
         tally["slots"] += 1
         sides = [name for name in (slot["home_team"], slot["away_team"])
                  if name is not None]
@@ -48,23 +46,17 @@ def bracket_summary(repo: Repository, bracket_id: int) -> dict[str, object]:
                 third_place = slot["winner"]
         if slot["status"] in ("seeded", "scheduled"):
             tally["pending"] += 1
-            pending.append({
-                "round_name": round_name,
-                "slot_number": slot["slot_number"],
-                "home_team": slot["home_team"],
-                "away_team": slot["away_team"],
-                "fixture_id": slot["fixture_id"]})
+            pending.append({ "round_name": round_name,
+                "slot_number": slot["slot_number"], "home_team": slot["home_team"],
+                "away_team": slot["away_team"], "fixture_id": slot["fixture_id"]})
     alive = sorted(entrants - eliminated)
     ordered_rounds = [{"round_name": name, **rounds[name]}
                       for name in _ROUND_ORDER if name in rounds]
     return {"bracket_id": bracket_id, "name": bracket["name"],
-            "status": bracket["status"], "seeds": bracket["seeds"],
-            "legs": bracket["legs"],
+            "status": bracket["status"], "seeds": bracket["seeds"], "legs": bracket["legs"],
             "away_goals_rule": bool(bracket["away_goals_rule"]),
             "entrants": sorted(entrants), "alive": alive,
             "eliminated": sorted(eliminated), "champion": champion,
-            "third_place": third_place, "pending": pending,
-            "rounds": ordered_rounds,
-            "slots_total": bracket["slots_total"],
-            "slots_decided": sum(tally["decided"]
+            "third_place": third_place, "pending": pending, "rounds": ordered_rounds,
+            "slots_total": bracket["slots_total"], "slots_decided": sum(tally["decided"]
                                  for tally in rounds.values())}

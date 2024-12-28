@@ -13,8 +13,7 @@ from tests.factories import (
 
 
 def test_summary_tracks_progression_to_champion(repo: Repository) -> None:
-    setup, bracket, semis = seeded_playoff(repo, name="Summary Cup",
-                                           third_place=True)
+    setup, bracket, semis = seeded_playoff(repo, name="Summary Cup", third_place=True)
     opening = bracket_summary(repo, bracket)
     assert opening["alive"] == ["Alpha", "Beta", "Delta", "Gamma"]
     assert opening["eliminated"] == [] and opening["champion"] is None
@@ -24,8 +23,7 @@ def test_summary_tracks_progression_to_champion(repo: Repository) -> None:
     midway = bracket_summary(repo, bracket)
     assert midway["alive"] == ["Alpha", "Beta"]
     assert midway["eliminated"] == ["Delta", "Gamma"]
-    assert [row["round_name"] for row in midway["pending"]] == [
-        "final", "third-place"]
+    assert [row["round_name"] for row in midway["pending"]] == [ "final", "third-place"]
     slot_winner(repo, final, setup["teams"][0])
     done = bracket_summary(repo, bracket)
     assert done["champion"] == "Alpha" and done["third_place"] is None
@@ -44,8 +42,7 @@ def test_summary_counts_byes_without_eliminating(repo: Repository) -> None:
 
 
 def test_summary_of_completed_bracket(repo: Repository) -> None:
-    _setup, bracket = complete_playoff(repo, name="Done Cup",
-                                       winner_index=1)
+    _setup, bracket = complete_playoff(repo, name="Done Cup", winner_index=1)
     view = bracket_summary(repo, bracket)
     assert view["status"] == "complete" and view["champion"] == "Beta"
     assert view["pending"] == [] and view["alive"] == ["Beta"]

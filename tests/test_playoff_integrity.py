@@ -1,6 +1,8 @@
 """Bracket progression audit: impossible stored progression is named."""
 
-from seasonline.playoff_integrity import SlotFact
+from seasonline.errors import InputError
+from seasonline.playoff_integrity import SlotFact, audit_progression
+from tests.factories import assert_refusals
 
 
 def _sound_bracket() -> tuple[SlotFact, ...]:
@@ -15,3 +17,70 @@ def test_slot_fact_defaults_are_undecided() -> None:
     fact = SlotFact("final", 1, "empty")
     assert fact.fact_home_team is None and fact.fact_winner is None
     assert _sound_bracket()[2].fact_winner == "Alpha"
+
+
+def test_sound_progression_reports_champion_and_completion() -> None:
+    audit = audit_progression(_sound_bracket())
+    assert audit.audit_sound is True and audit.audit_findings == ()
+    assert audit.audit_champion == "Alpha"
+    assert (audit.audit_slots, audit.audit_decided, audit.audit_pending) == (4, 3, 1)
+    assert audit.audit_completion_bp == 7500 and audit.audit_byes == 0
+
+
+def test_winner_who_never_played_the_slot_is_named() -> None:
+    facts = (SlotFact("final", 1, "decided", "Alpha", "Beta", "Gamma"),)
+    audit = audit_progression(facts)
+    assert audit.audit_findings == ("winner_not_playing:final:1:Gamma",)
+    assert audit.audit_sound is False and audit.audit_champion == "Gamma"
+
+
+def test_decided_before_feeder_and_team_twice_in_round() -> None:
+    facts = (
+        SlotFact("semi-final", 1, "seeded", "Alpha", "Delta"),
+        SlotFact("semi-final", 2, "seeded", "Alpha", "Gamma"),
+        SlotFact("final", 1, "decided", "Alpha", "Beta", "Alpha"),
+    )
+    audit = audit_progression(facts)
+    assert "team_twice_in_round:semi-final:Alpha" in audit.audit_findings
+    assert "decided_before_feeder:final_before_semi-final" in audit.audit_findings
+
+
+def test_bye_and_premature_winner_findings() -> None:
+    facts = (
+        SlotFact("quarter-final", 1, "bye", "Alpha", "Beta", "Beta"),
+        SlotFact("quarter-final", 2, "seeded", "Gamma", "Delta", "Gamma"),
+        SlotFact("quarter-final", 3, "scheduled", "Echo"),
+        SlotFact("quarter-final", 4, "decided", "Foxtrot", "Golf"),
+    )
+    audit = audit_progression(facts)
+    assert audit.audit_findings == (
+        "bye_side_count:quarter-final:1:2", "bye_winner_mismatch:quarter-final:1",
+        "winner_before_decision:quarter-final:2",
+        "scheduled_without_both_sides:quarter-final:3",
+        "decided_without_winner:quarter-final:4")
+    assert audit.audit_byes == 1 and audit.audit_completion_bp == 5000
+
+
+def test_same_team_both_sides_and_multiple_finals() -> None:
+    facts = (SlotFact("final", 1, "decided", "Alpha", "Alpha", "Alpha"),
+             SlotFact("final", 2, "seeded", "Beta", "Gamma"))
+    audit = audit_progression(facts)
+    assert "same_team_both_sides:final:1:Alpha" in audit.audit_findings
+    assert "multiple_finals:2" in audit.audit_findings
+
+
+def test_audit_refusals_are_typed() -> None:
+    assert_refusals((
+        ("audit_empty", lambda: audit_progression(())),
+        ("audit_round", lambda: audit_progression(
+            (SlotFact("play-in", 1, "seeded", "A", "B"),))),
+        ("audit_status", lambda: audit_progression(
+            (SlotFact("final", 1, "played", "A", "B"),))),
+        ("audit_slot", lambda: audit_progression(
+            (SlotFact("final", 0, "seeded", "A", "B"),))),
+        ("audit_seed", lambda: audit_progression(
+            (SlotFact("final", 1, "seeded", "A", "B", None, 65),))),
+        ("audit_duplicate_slot", lambda: audit_progression(
+            (SlotFact("final", 1, "seeded", "A", "B"),
+             SlotFact("final", 1, "seeded", "C", "D")))),
+    ), InputError)
