@@ -9,6 +9,7 @@ consolation slot's winner, each None until actually decided.
 from __future__ import annotations
 
 from seasonline.domain_playoffs import bracket_and_division
+from seasonline.playoff_integrity import SlotFact, audit_progression
 from seasonline.repository import Repository
 from seasonline.sql_shapes import BRACKET_SLOT_TEAMS
 
@@ -60,3 +61,46 @@ def bracket_summary(repo: Repository, bracket_id: int) -> dict[str, object]:
             "third_place": third_place, "pending": pending, "rounds": ordered_rounds,
             "slots_total": bracket["slots_total"], "slots_decided": sum(tally["decided"]
                                  for tally in rounds.values())}
+
+
+def bracket_progression_audit(repo: Repository, bracket_id: int) -> dict[str, object]:
+    """Integrity audit of one stored bracket's progression.
+
+    Reads every slot with its seeds and team names and hands the
+    facts to the pure audit: a winner who never played the slot, a
+    team twice in a round, or a final decided before its semi-finals
+    are named findings, while a sound bracket reports its champion
+    and completion.  The bracket's own status is reported beside
+    the audit so a ``complete`` bracket with findings stands out.
+    """
+    audit_bracket, audit_division = bracket_and_division(repo, bracket_id)
+    audit_rows = repo.store.query(
+        "SELECT s.round_name, s.slot_number, s.status, s.home_seed, s.away_seed,"
+        + BRACKET_SLOT_TEAMS + " WHERE s.bracket_id = ?"
+        " ORDER BY s.slot_number, s.round_name", (bracket_id,))
+    audit_facts = tuple(SlotFact(
+        fact_round=str(audit_row["round_name"]),
+        fact_slot=int(str(audit_row["slot_number"])),
+        fact_status=str(audit_row["status"]),
+        fact_home_team=(str(audit_row["home_team"])
+                        if audit_row["home_team"] is not None else None),
+        fact_away_team=(str(audit_row["away_team"])
+                        if audit_row["away_team"] is not None else None),
+        fact_winner=(str(audit_row["winner"])
+                     if audit_row["winner"] is not None else None),
+        fact_home_seed=(int(str(audit_row["home_seed"]))
+                        if audit_row["home_seed"] is not None else None),
+        fact_away_seed=(int(str(audit_row["away_seed"]))
+                        if audit_row["away_seed"] is not None else None))
+        for audit_row in audit_rows)
+    audit_verdict = audit_progression(audit_facts)
+    return {"bracket_id": bracket_id, "name": audit_bracket["name"],
+            "division": audit_division["name"], "status": audit_bracket["status"],
+            "sound": audit_verdict.audit_sound,
+            "findings": list(audit_verdict.audit_findings),
+            "slots": audit_verdict.audit_slots,
+            "decided": audit_verdict.audit_decided,
+            "pending": audit_verdict.audit_pending,
+            "byes": audit_verdict.audit_byes,
+            "completion_basis_points": audit_verdict.audit_completion_bp,
+            "champion": audit_verdict.audit_champion}
