@@ -9,7 +9,12 @@ consolation slot's winner, each None until actually decided.
 from __future__ import annotations
 
 from seasonline.domain_playoffs import bracket_and_division
-from seasonline.playoff_integrity import SlotFact, audit_progression
+from seasonline.playoff_integrity import (
+    SlotFact,
+    TieRecord,
+    aggregate_board,
+    audit_progression,
+)
 from seasonline.repository import Repository
 from seasonline.sql_shapes import BRACKET_SLOT_TEAMS
 
@@ -78,10 +83,8 @@ def bracket_progression_audit(repo: Repository, bracket_id: int) -> dict[str, ob
         "SELECT s.round_name, s.slot_number, s.status, s.home_seed, s.away_seed,"
         + BRACKET_SLOT_TEAMS + " WHERE s.bracket_id = ?"
         " ORDER BY s.slot_number, s.round_name", (bracket_id,))
-    audit_facts = tuple(SlotFact(
-        fact_round=str(audit_row["round_name"]),
-        fact_slot=int(str(audit_row["slot_number"])),
-        fact_status=str(audit_row["status"]),
+    audit_facts = tuple(SlotFact( fact_round=str(audit_row["round_name"]),
+        fact_slot=int(str(audit_row["slot_number"])), fact_status=str(audit_row["status"]),
         fact_home_team=(str(audit_row["home_team"])
                         if audit_row["home_team"] is not None else None),
         fact_away_team=(str(audit_row["away_team"])
@@ -96,11 +99,55 @@ def bracket_progression_audit(repo: Repository, bracket_id: int) -> dict[str, ob
     audit_verdict = audit_progression(audit_facts)
     return {"bracket_id": bracket_id, "name": audit_bracket["name"],
             "division": audit_division["name"], "status": audit_bracket["status"],
-            "sound": audit_verdict.audit_sound,
-            "findings": list(audit_verdict.audit_findings),
-            "slots": audit_verdict.audit_slots,
-            "decided": audit_verdict.audit_decided,
-            "pending": audit_verdict.audit_pending,
-            "byes": audit_verdict.audit_byes,
+            "sound": audit_verdict.audit_sound, "findings": list(audit_verdict.audit_findings),
+            "slots": audit_verdict.audit_slots, "decided": audit_verdict.audit_decided,
+            "pending": audit_verdict.audit_pending, "byes": audit_verdict.audit_byes,
             "completion_basis_points": audit_verdict.audit_completion_bp,
             "champion": audit_verdict.audit_champion}
+
+
+def bracket_aggregate_board(repo: Repository, bracket_id: int) -> dict[str, object]:
+    """Verify decided slots against their fixture scores.
+
+    A decided slot linked to a played fixture is checked through
+    the aggregate ladder with the fixture's score as the leg; a
+    decided slot with no fixture (recorded by the tie or winner
+    verb, whose scores are not stored on the slot) is listed as
+    unverifiable rather than assumed sound, and a fixture without
+    a score is named too.  The board is sound only when every
+    verifiable tie agrees and nothing is left unverifiable.
+    """
+    board_bracket, _board_division = bracket_and_division(repo, bracket_id)
+    board_rows = repo.store.query( "SELECT s.round_name, s.slot_number, s.status, s.fixture_id,"
+        " f.home_score, f.away_score, f.status AS fixture_status,"
+        + BRACKET_SLOT_TEAMS
+        + " LEFT JOIN fixtures f ON f.id = s.fixture_id"
+        " WHERE s.bracket_id = ? AND s.status = 'decided'"
+        " ORDER BY s.slot_number, s.round_name", (bracket_id,))
+    board_records: list[TieRecord] = []
+    board_unverifiable: list[str] = []
+    for board_row in board_rows:
+        board_label = f"{board_row['round_name']}:{board_row['slot_number']}"
+        if board_row["fixture_id"] is None:
+            board_unverifiable.append(f"no_fixture:{board_label}")
+        elif board_row["home_score"] is None or board_row["away_score"] is None:
+            board_unverifiable.append(f"fixture_without_score:{board_label}")
+        else:
+            board_records.append(TieRecord( tie_round=str(board_row["round_name"]),
+                tie_slot=int(str(board_row["slot_number"])), tie_team_a=str(board_row["home_team"]),
+                tie_team_b=str(board_row["away_team"]),
+                tie_legs=((int(str(board_row["home_score"])), int(str(board_row["away_score"]))),),
+                tie_recorded_winner=(str(board_row["winner"])
+                                     if board_row["winner"] is not None else None)))
+    board_verdict = aggregate_board( tuple(board_records),
+        away_goals_rule=bool(board_bracket["away_goals_rule"]))
+    return {"bracket_id": bracket_id, "name": board_bracket["name"], "legs": board_bracket["legs"],
+            "away_goals_rule": bool(board_bracket["away_goals_rule"]),
+            "decided_slots": len(board_rows), "ties": board_verdict.board_ties,
+            "verified": board_verdict.board_verified,
+            "contradicted": board_verdict.board_contradicted,
+            "undecided": board_verdict.board_undecided,
+            "unrecorded": board_verdict.board_unrecorded, "unverifiable": board_unverifiable,
+            "findings": list(board_verdict.board_findings),
+            "decided_by": dict(board_verdict.board_decided_by),
+            "sound": board_verdict.board_sound and not board_unverifiable}

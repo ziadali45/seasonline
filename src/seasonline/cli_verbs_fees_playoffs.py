@@ -141,6 +141,8 @@ FEES_PLAYOFF_VERBS: tuple[Verb, ...] = (
     D("bracket summary", "Summarize bracket progression", args=BRACKET_ONLY),
     D("bracket progression-audit", "Audit bracket progression integrity",
          args=BRACKET_ONLY),
+    D("bracket aggregate-board", "Verify decided slots against fixture scores",
+         args=BRACKET_ONLY),
     S("bracket honours", "Hold the honours ceremony, allocate trophy awards",
          args=BRACKET_HELD),  # ceremony write
     S("ceremony schedule", "Schedule a ceremony for a decided bracket", args=BRACKET_HELD),
