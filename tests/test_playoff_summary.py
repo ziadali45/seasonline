@@ -46,3 +46,24 @@ def test_summary_of_completed_bracket(repo: Repository) -> None:
     view = bracket_summary(repo, bracket)
     assert view["status"] == "complete" and view["champion"] == "Beta"
     assert view["pending"] == [] and view["alive"] == ["Beta"]
+
+
+def test_progression_audit_board_on_live_bracket(repo: Repository) -> None:
+    from seasonline.playoff_summary import bracket_progression_audit
+
+    _setup, bracket = complete_playoff(repo, name="Audit Cup", winner_index=0)
+    board = bracket_progression_audit(repo, int(bracket["id"]))
+    assert board["sound"] is True and board["findings"] == []
+    assert board["champion"] == "Alpha" and board["status"] == "complete"
+    assert board["completion_basis_points"] == 10000
+    assert board["pending"] == 0 and board["slots"] == board["decided"]
+
+
+def test_progression_audit_board_mid_bracket(repo: Repository) -> None:
+    from seasonline.playoff_summary import bracket_progression_audit
+
+    _setup, bracket, _semis = seeded_playoff(repo, name="Mid Audit Cup")
+    board = bracket_progression_audit(repo, int(bracket["id"]))
+    assert board["sound"] is True and board["champion"] is None
+    assert board["pending"] == 2 and board["decided"] == 0
+    assert board["completion_basis_points"] == 0

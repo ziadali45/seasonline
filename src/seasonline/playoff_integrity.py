@@ -17,6 +17,7 @@ from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _audit_bad
 from seasonline.money import basis_points_of
+from seasonline.playoff_aggregate import Leg, aggregate_outcome
 
 AUDIT_ROUNDS = ("round-of-64", "round-of-32", "round-of-16", "quarter-final",
                 "semi-final", "final", "third-place")
@@ -149,3 +150,75 @@ def audit_progression(facts: Sequence[SlotFact]) -> ProgressionAudit:
         audit_byes=sum(1 for fact in facts if fact.fact_status == "bye"),
         audit_completion_bp=basis_points_of(audit_decided_count, len(facts)),
         audit_champion=audit_champion, audit_sound=not audit_findings)
+
+
+class TieRecord(NamedTuple):
+    """One recorded tie: leg scores as (home, away) per leg, plus winner."""
+
+    tie_round: str
+    tie_slot: int
+    tie_team_a: str
+    tie_team_b: str
+    tie_legs: tuple[tuple[int, int], ...]
+    tie_recorded_winner: str | None = None
+    tie_extra_time: tuple[int, int] | None = None
+    tie_penalties: tuple[int, int] | None = None
+
+
+class TieVerification(NamedTuple):
+    """Ladder verdict beside the recorded winner, findings named."""
+
+    verify_round: str
+    verify_slot: int
+    verify_ladder_winner: str | None
+    verify_recorded_winner: str | None
+    verify_decided_by: str
+    verify_aggregate: tuple[int, int]
+    verify_away_goals: tuple[int, int]
+    verify_findings: tuple[str, ...]
+
+
+def verify_tie_record(record: TieRecord, *, away_goals_rule: bool) -> TieVerification:
+    """Verify a recorded tie winner against the aggregate ladder.
+
+    Legs are recorded home-first per leg with venues alternating
+    from team A, matching how slot ties are stored.  The ladder
+    itself refuses impossible inputs (a shootout after an aggregate
+    decision, tied penalties); this layer adds the recording checks:
+    a winner recorded for an undecided tie, no winner for a decided
+    one, or a winner the ladder contradicts.
+    """
+    _audit_bad(record.tie_round not in AUDIT_ROUNDS, "tie_round",
+               f"unknown bracket round {record.tie_round!r}")
+    _audit_bad(not 1 <= record.tie_slot <= 64, "tie_slot",
+               "tie slot must lie in 1..64")
+    _audit_bad(not 1 <= len(record.tie_legs) <= 2, "tie_legs",
+               "a tie record carries one or two legs")
+    tie_legs = tuple(
+        Leg(home_team=record.tie_team_a if tie_index == 0 else record.tie_team_b,
+            away_team=record.tie_team_b if tie_index == 0 else record.tie_team_a,
+            home_goals=tie_leg[0], away_goals=tie_leg[1])
+        for tie_index, tie_leg in enumerate(record.tie_legs))
+    tie_outcome = aggregate_outcome(
+        record.tie_team_a, record.tie_team_b, tie_legs,
+        away_goals_rule=away_goals_rule, extra_time=record.tie_extra_time,
+        penalties=record.tie_penalties)
+    tie_label = f"{record.tie_round}:{record.tie_slot}"
+    tie_findings: list[str] = []
+    if tie_outcome.winner is None and record.tie_recorded_winner is not None:
+        tie_findings.append(f"winner_recorded_for_undecided_tie:{tie_label}")
+    if tie_outcome.winner is not None and record.tie_recorded_winner is None:
+        tie_findings.append(f"decided_tie_without_recorded_winner:{tie_label}")
+    if tie_outcome.winner is not None and record.tie_recorded_winner is not None \
+            and tie_outcome.winner != record.tie_recorded_winner:
+        tie_findings.append(
+            f"recorded_winner_contradicts_ladder:{tie_label}:"
+            f"{record.tie_recorded_winner}!={tie_outcome.winner}")
+    return TieVerification(
+        verify_round=record.tie_round, verify_slot=record.tie_slot,
+        verify_ladder_winner=tie_outcome.winner,
+        verify_recorded_winner=record.tie_recorded_winner,
+        verify_decided_by=tie_outcome.decided_by,
+        verify_aggregate=(tie_outcome.team_a_goals, tie_outcome.team_b_goals),
+        verify_away_goals=(tie_outcome.away_goals_a, tie_outcome.away_goals_b),
+        verify_findings=tuple(tie_findings))

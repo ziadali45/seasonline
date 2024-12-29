@@ -84,3 +84,29 @@ def test_audit_refusals_are_typed() -> None:
             (SlotFact("final", 1, "seeded", "A", "B"),
              SlotFact("final", 1, "seeded", "C", "D")))),
     ), InputError)
+
+
+def test_verify_tie_record_agrees_with_ladder() -> None:
+    from seasonline.playoff_integrity import TieRecord, verify_tie_record
+
+    record = TieRecord("semi-final", 1, "Alpha", "Beta", ((2, 0), (1, 1)), "Alpha")
+    verdict = verify_tie_record(record, away_goals_rule=True)
+    assert verdict.verify_ladder_winner == "Alpha"
+    assert verdict.verify_decided_by == "aggregate"
+    assert verdict.verify_aggregate == (3, 1)
+    assert verdict.verify_away_goals == (1, 0)
+    assert verdict.verify_findings == ()
+
+
+def test_verify_tie_record_names_contradictions() -> None:
+    from seasonline.playoff_integrity import TieRecord, verify_tie_record
+
+    wrong = TieRecord("final", 1, "Alpha", "Beta", ((0, 1),), "Alpha")
+    assert verify_tie_record(wrong, away_goals_rule=False).verify_findings == (
+        "recorded_winner_contradicts_ladder:final:1:Alpha!=Beta",)
+    undecided = TieRecord("final", 1, "Alpha", "Beta", ((1, 1),), "Alpha")
+    assert verify_tie_record(undecided, away_goals_rule=False).verify_findings == (
+        "winner_recorded_for_undecided_tie:final:1",)
+    unrecorded = TieRecord("final", 1, "Alpha", "Beta", ((2, 1),))
+    assert verify_tie_record(unrecorded, away_goals_rule=False).verify_findings == (
+        "decided_tie_without_recorded_winner:final:1",)
