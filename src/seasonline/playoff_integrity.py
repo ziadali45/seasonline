@@ -56,8 +56,7 @@ def _audit_check_fact(fact: SlotFact) -> None:
                f"unknown bracket round {fact.fact_round!r}")
     _audit_bad(fact.fact_status not in AUDIT_STATUSES, "audit_status",
                f"unknown slot status {fact.fact_status!r}")
-    _audit_bad(not 1 <= fact.fact_slot <= 64, "audit_slot",
-               "slot number must lie in 1..64")
+    _audit_bad(not 1 <= fact.fact_slot <= 64, "audit_slot", "slot number must lie in 1..64")
     for audit_seed in (fact.fact_home_seed, fact.fact_away_seed):
         _audit_bad(audit_seed is not None and not 1 <= audit_seed <= 64,
                    "audit_seed", "slot seeds must lie in 1..64")
@@ -119,8 +118,7 @@ def audit_progression(facts: Sequence[SlotFact]) -> ProgressionAudit:
                              if side is not None]
         for audit_team in sorted(set(audit_round_teams)):
             if audit_round_teams.count(audit_team) > 1:
-                audit_findings.append(
-                    f"team_twice_in_round:{audit_round}:{audit_team}")
+                audit_findings.append( f"team_twice_in_round:{audit_round}:{audit_team}")
     audit_pending_rounds = {fact.fact_round for fact in facts
                             if fact.fact_status in ("seeded", "scheduled")}
     audit_decided_rounds = {fact.fact_round for fact in facts
@@ -133,8 +131,7 @@ def audit_progression(facts: Sequence[SlotFact]) -> ProgressionAudit:
             audit_feeders = tuple(r for r in audit_feeders if r != "final")
         for audit_feeder in audit_feeders:
             if audit_feeder in audit_pending_rounds:
-                audit_findings.append(
-                    f"decided_before_feeder:{audit_round}_before_{audit_feeder}")
+                audit_findings.append( f"decided_before_feeder:{audit_round}_before_{audit_feeder}")
     audit_finals = [fact for fact in facts if fact.fact_round == "final"]
     if len(audit_finals) > 1:
         audit_findings.append(f"multiple_finals:{len(audit_finals)}")
@@ -142,10 +139,8 @@ def audit_progression(facts: Sequence[SlotFact]) -> ProgressionAudit:
                               if fact.fact_status in ("decided", "bye"))
     audit_champion = next((fact.fact_winner for fact in audit_finals
                            if fact.fact_status == "decided"), None)
-    return ProgressionAudit(
-        audit_findings=tuple(audit_findings), audit_slots=len(facts),
-        audit_decided=audit_decided_count,
-        audit_pending=len(facts) - audit_decided_count
+    return ProgressionAudit( audit_findings=tuple(audit_findings), audit_slots=len(facts),
+        audit_decided=audit_decided_count, audit_pending=len(facts) - audit_decided_count
         - sum(1 for fact in facts if fact.fact_status == "empty"),
         audit_byes=sum(1 for fact in facts if fact.fact_status == "bye"),
         audit_completion_bp=basis_points_of(audit_decided_count, len(facts)),
@@ -190,17 +185,14 @@ def verify_tie_record(record: TieRecord, *, away_goals_rule: bool) -> TieVerific
     """
     _audit_bad(record.tie_round not in AUDIT_ROUNDS, "tie_round",
                f"unknown bracket round {record.tie_round!r}")
-    _audit_bad(not 1 <= record.tie_slot <= 64, "tie_slot",
-               "tie slot must lie in 1..64")
+    _audit_bad(not 1 <= record.tie_slot <= 64, "tie_slot", "tie slot must lie in 1..64")
     _audit_bad(not 1 <= len(record.tie_legs) <= 2, "tie_legs",
                "a tie record carries one or two legs")
-    tie_legs = tuple(
-        Leg(home_team=record.tie_team_a if tie_index == 0 else record.tie_team_b,
+    tie_legs = tuple( Leg(home_team=record.tie_team_a if tie_index == 0 else record.tie_team_b,
             away_team=record.tie_team_b if tie_index == 0 else record.tie_team_a,
             home_goals=tie_leg[0], away_goals=tie_leg[1])
         for tie_index, tie_leg in enumerate(record.tie_legs))
-    tie_outcome = aggregate_outcome(
-        record.tie_team_a, record.tie_team_b, tie_legs,
+    tie_outcome = aggregate_outcome( record.tie_team_a, record.tie_team_b, tie_legs,
         away_goals_rule=away_goals_rule, extra_time=record.tie_extra_time,
         penalties=record.tie_penalties)
     tie_label = f"{record.tie_round}:{record.tie_slot}"
@@ -211,14 +203,59 @@ def verify_tie_record(record: TieRecord, *, away_goals_rule: bool) -> TieVerific
         tie_findings.append(f"decided_tie_without_recorded_winner:{tie_label}")
     if tie_outcome.winner is not None and record.tie_recorded_winner is not None \
             and tie_outcome.winner != record.tie_recorded_winner:
-        tie_findings.append(
-            f"recorded_winner_contradicts_ladder:{tie_label}:"
+        tie_findings.append( f"recorded_winner_contradicts_ladder:{tie_label}:"
             f"{record.tie_recorded_winner}!={tie_outcome.winner}")
-    return TieVerification(
-        verify_round=record.tie_round, verify_slot=record.tie_slot,
-        verify_ladder_winner=tie_outcome.winner,
-        verify_recorded_winner=record.tie_recorded_winner,
+    return TieVerification( verify_round=record.tie_round, verify_slot=record.tie_slot,
+        verify_ladder_winner=tie_outcome.winner, verify_recorded_winner=record.tie_recorded_winner,
         verify_decided_by=tie_outcome.decided_by,
         verify_aggregate=(tie_outcome.team_a_goals, tie_outcome.team_b_goals),
         verify_away_goals=(tie_outcome.away_goals_a, tie_outcome.away_goals_b),
         verify_findings=tuple(tie_findings))
+
+
+class AggregateBoard(NamedTuple):
+    """Verification roll-up over every recorded tie of a bracket."""
+
+    board_ties: int
+    board_verified: int
+    board_contradicted: int
+    board_undecided: int
+    board_unrecorded: int
+    board_findings: tuple[str, ...]
+    board_decided_by: tuple[tuple[str, int], ...]
+    board_sound: bool
+
+
+def aggregate_board(records: Sequence[TieRecord], *,
+                    away_goals_rule: bool) -> AggregateBoard:
+    """Verify a bracket's recorded ties as one board.
+
+    Each tie is judged by ``verify_tie_record``; the board counts
+    verified, contradicted, undecided-with-winner and
+    decided-without-winner ties separately because each needs a
+    different operator action, and tallies how the ladder decided
+    the sound ties (aggregate, away goals, extra time, penalties).
+    An empty board is sound with zero ties -- a bracket with no
+    decided slot has nothing to contradict yet.
+    """
+    board_verdicts = [verify_tie_record(board_record, away_goals_rule=away_goals_rule)
+                      for board_record in records]
+    board_findings = tuple(board_finding for board_verdict in board_verdicts
+                           for board_finding in board_verdict.verify_findings)
+    board_by_step: dict[str, int] = {}
+    for board_verdict in board_verdicts:
+        if not board_verdict.verify_findings \
+                and board_verdict.verify_ladder_winner is not None:
+            board_by_step[board_verdict.verify_decided_by] = \
+                board_by_step.get(board_verdict.verify_decided_by, 0) + 1
+    return AggregateBoard( board_ties=len(board_verdicts),
+        board_verified=sum(1 for board_v in board_verdicts
+                           if not board_v.verify_findings
+                           and board_v.verify_ladder_winner is not None),
+        board_contradicted=sum(1 for board_f in board_findings
+                               if board_f.startswith("recorded_winner_")),
+        board_undecided=sum(1 for board_f in board_findings
+                            if board_f.startswith("winner_recorded_")),
+        board_unrecorded=sum(1 for board_f in board_findings
+                             if board_f.startswith("decided_tie_")), board_findings=board_findings,
+        board_decided_by=tuple(sorted(board_by_step.items())), board_sound=not board_findings)

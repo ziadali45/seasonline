@@ -67,3 +67,14 @@ def test_progression_audit_board_mid_bracket(repo: Repository) -> None:
     assert board["sound"] is True and board["champion"] is None
     assert board["pending"] == 2 and board["decided"] == 0
     assert board["completion_basis_points"] == 0
+
+
+def test_aggregate_board_lists_unverifiable_decided_slots(repo: Repository) -> None:
+    from seasonline.playoff_summary import bracket_aggregate_board
+
+    _setup, bracket = complete_playoff(repo, name="Board Cup", winner_index=0)
+    board = bracket_aggregate_board(repo, int(bracket["id"]))
+    assert board["decided_slots"] == 3 and board["ties"] == 0
+    assert board["verified"] == 0 and board["sound"] is False
+    assert len(board["unverifiable"]) == 3
+    assert all(entry.startswith("no_fixture:") for entry in board["unverifiable"])

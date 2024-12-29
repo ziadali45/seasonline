@@ -115,6 +115,7 @@ OPERATIONS_BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("bracket_award", playoff_awards.record_champion_award),
     ("bracket_summary", playoff_summary.bracket_summary),
     ("bracket_progression_audit", playoff_summary.bracket_progression_audit),
+    ("bracket_aggregate_board", playoff_summary.bracket_aggregate_board),
     ("bracket_honours", playoff_ceremony.record_ceremony),
     ("ceremony_schedule", playoff_ceremony.schedule_ceremony),
     ("ceremony_hold", playoff_ceremony.hold_ceremony),
