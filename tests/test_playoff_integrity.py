@@ -106,13 +106,33 @@ def test_aggregate_board_counts_each_failure_kind() -> None:
     records = ( TieRecord("semi-final", 1, "Alpha", "Beta", ((2, 0), (0, 1)), "Alpha"),
         TieRecord("semi-final", 2, "Gamma", "Delta", ((1, 0), (0, 2)), "Delta"),
         TieRecord("final", 1, "Alpha", "Gamma", ((1, 1),), "Alpha"),
-        TieRecord("third-place", 1, "Beta", "Delta", ((3, 1),)),
-    )
+        TieRecord("third-place", 1, "Beta", "Delta", ((3, 1),)), )
     board = aggregate_board(records, away_goals_rule=True)
     assert (board.board_ties, board.board_verified) == (4, 1)
-    assert (board.board_contradicted, board.board_undecided,
-            board.board_unrecorded) == (1, 1, 1)
+    assert (board.board_contradicted, board.board_undecided, board.board_unrecorded) == (1, 1, 1)
     assert board.board_decided_by == (("aggregate", 1),)
     assert board.board_sound is False and len(board.board_findings) == 3
     empty = aggregate_board((), away_goals_rule=False)
     assert empty.board_sound is True and empty.board_ties == 0
+
+
+def test_champion_path_traces_upset_route() -> None:
+    from seasonline.playoff_integrity import champion_path
+
+    facts = ( SlotFact("quarter-final", 1, "bye", "Alpha", None, "Alpha", 1, None),
+        SlotFact("semi-final", 1, "decided", "Alpha", "Delta", "Delta", 1, 4),
+        SlotFact("semi-final", 2, "decided", "Beta", "Gamma", "Beta", 2, 3),
+        SlotFact("final", 1, "decided", "Delta", "Beta", "Delta", 4, 2), )
+    path = champion_path(facts, "Delta")
+    assert [step.step_outcome for step in path.path_steps] == ["win", "win"]
+    assert path.path_wins == 2 and path.path_byes == 0
+    assert path.path_upsets == 2 and path.path_hardest_opponent == "Alpha"
+    assert path.path_steps[0].step_seed_gap == -3
+    assert path.path_findings == ()
+    alpha = champion_path(facts, "Alpha")
+    assert alpha.path_byes == 1 and alpha.path_wins == 0
+    assert "champion_lost:semi-final:1" in alpha.path_findings
+    assert "final_winner_is_not_champion:Alpha" in alpha.path_findings
+    ghost = champion_path(facts, "Echo")
+    assert ghost.path_steps == ()
+    assert "champion_not_in_bracket:Echo" in ghost.path_findings

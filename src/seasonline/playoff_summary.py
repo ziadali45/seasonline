@@ -9,11 +9,13 @@ consolation slot's winner, each None until actually decided.
 from __future__ import annotations
 
 from seasonline.domain_playoffs import bracket_and_division
+from seasonline.errors import RefusalError
 from seasonline.playoff_integrity import (
     SlotFact,
     TieRecord,
     aggregate_board,
     audit_progression,
+    champion_path,
 )
 from seasonline.repository import Repository
 from seasonline.sql_shapes import BRACKET_SLOT_TEAMS
@@ -151,3 +153,50 @@ def bracket_aggregate_board(repo: Repository, bracket_id: int) -> dict[str, obje
             "findings": list(board_verdict.board_findings),
             "decided_by": dict(board_verdict.board_decided_by),
             "sound": board_verdict.board_sound and not board_unverifiable}
+
+
+def bracket_champion_path(repo: Repository, bracket_id: int) -> dict[str, object]:
+    """The decided final winner's route, round by round.
+
+    Refuses while the final is undecided -- there is no champion
+    whose path could be traced, and naming a favourite as champion
+    would invent the result.  Once decided, the pure path trace
+    reports opponents, seed gaps, upsets and the hardest opponent
+    beaten, with any inconsistency in the stored route as findings.
+    """
+    path_bracket, _path_division = bracket_and_division(repo, bracket_id)
+    path_rows = repo.store.query(
+        "SELECT s.round_name, s.slot_number, s.status, s.home_seed, s.away_seed,"
+        + BRACKET_SLOT_TEAMS + " WHERE s.bracket_id = ?"
+        " ORDER BY s.slot_number, s.round_name", (bracket_id,))
+    path_facts = tuple(SlotFact( fact_round=str(path_row["round_name"]),
+        fact_slot=int(str(path_row["slot_number"])), fact_status=str(path_row["status"]),
+        fact_home_team=(str(path_row["home_team"])
+                        if path_row["home_team"] is not None else None),
+        fact_away_team=(str(path_row["away_team"])
+                        if path_row["away_team"] is not None else None),
+        fact_winner=(str(path_row["winner"])
+                     if path_row["winner"] is not None else None),
+        fact_home_seed=(int(str(path_row["home_seed"]))
+                        if path_row["home_seed"] is not None else None),
+        fact_away_seed=(int(str(path_row["away_seed"]))
+                        if path_row["away_seed"] is not None else None))
+        for path_row in path_rows)
+    path_champion = next((fact.fact_winner for fact in path_facts
+                          if fact.fact_round == "final"
+                          and fact.fact_status == "decided"), None)
+    if path_champion is None:
+        raise RefusalError("champion_undecided",
+                           "the final is not decided; no champion path exists")
+    path_verdict = champion_path(path_facts, path_champion)
+    return {"bracket_id": bracket_id, "name": path_bracket["name"],
+            "champion": path_verdict.path_champion,
+            "wins": path_verdict.path_wins, "byes": path_verdict.path_byes,
+            "upsets": path_verdict.path_upsets,
+            "hardest_opponent": path_verdict.path_hardest_opponent,
+            "findings": list(path_verdict.path_findings),
+            "steps": [{"round_name": step.step_round, "slot_number": step.step_slot,
+                       "opponent": step.step_opponent, "champion_seed": step.step_champion_seed,
+                       "opponent_seed": step.step_opponent_seed, "seed_gap": step.step_seed_gap,
+                       "outcome": step.step_outcome}
+                      for step in path_verdict.path_steps]}
