@@ -259,3 +259,94 @@ def aggregate_board(records: Sequence[TieRecord], *,
         board_unrecorded=sum(1 for board_f in board_findings
                              if board_f.startswith("decided_tie_")), board_findings=board_findings,
         board_decided_by=tuple(sorted(board_by_step.items())), board_sound=not board_findings)
+
+
+class ChampionStep(NamedTuple):
+    """One round of the champion's route: opponent, seeds, outcome."""
+
+    step_round: str
+    step_slot: int
+    step_opponent: str | None
+    step_champion_seed: int | None
+    step_opponent_seed: int | None
+    step_seed_gap: int | None
+    step_outcome: str
+
+
+class ChampionPath(NamedTuple):
+    """The champion's full route with upset and bye tallies."""
+
+    path_champion: str
+    path_steps: tuple[ChampionStep, ...]
+    path_wins: int
+    path_byes: int
+    path_upsets: int
+    path_hardest_opponent: str | None
+    path_findings: tuple[str, ...]
+
+
+def champion_path(facts: Sequence[SlotFact], champion: str) -> ChampionPath:
+    """Trace one team's route through a bracket it is said to have won.
+
+    Steps are the slots the champion played, opening round first,
+    third-place excluded (the champion never plays it).  A step is
+    a bye, a win, or -- a finding -- a loss or an undecided slot on
+    the supposed champion's route.  An upset is a win over a better
+    (lower-numbered) seed; the hardest opponent is the best seed
+    beaten.  A champion who never appears, or who did not win the
+    final, is named in findings rather than traced as fact.
+    """
+    _audit_bad(not champion.strip(), "path_champion", "champion must be named")
+    for path_fact in facts:
+        _audit_check_fact(path_fact)
+    path_name = champion.strip()
+    path_played = [fact for fact in facts if fact.fact_round != "third-place"
+                   and path_name in (fact.fact_home_team, fact.fact_away_team)]
+    path_played.sort(key=lambda fact: (AUDIT_ROUNDS.index(fact.fact_round), fact.fact_slot))
+    path_steps: list[ChampionStep] = []
+    path_findings: list[str] = []
+    if not path_played:
+        path_findings.append(f"champion_not_in_bracket:{path_name}")
+    for path_fact in path_played:
+        path_is_home = path_fact.fact_home_team == path_name
+        path_opponent = (path_fact.fact_away_team if path_is_home
+                         else path_fact.fact_home_team)
+        path_own_seed = (path_fact.fact_home_seed if path_is_home
+                         else path_fact.fact_away_seed)
+        path_opp_seed = (path_fact.fact_away_seed if path_is_home
+                         else path_fact.fact_home_seed)
+        if path_fact.fact_status == "bye":
+            path_outcome = "bye"
+        elif path_fact.fact_status == "decided" \
+                and path_fact.fact_winner == path_name:
+            path_outcome = "win"
+        elif path_fact.fact_status == "decided":
+            path_outcome = "loss"
+            path_findings.append( f"champion_lost:{path_fact.fact_round}:{path_fact.fact_slot}")
+        else:
+            path_outcome = "pending"
+            path_findings.append(
+                f"champion_route_pending:{path_fact.fact_round}:{path_fact.fact_slot}")
+        path_steps.append(ChampionStep(
+            step_round=path_fact.fact_round, step_slot=path_fact.fact_slot,
+            step_opponent=path_opponent, step_champion_seed=path_own_seed,
+            step_opponent_seed=path_opp_seed, step_seed_gap=(path_opp_seed - path_own_seed
+                           if path_own_seed is not None
+                           and path_opp_seed is not None else None), step_outcome=path_outcome))
+    path_final = next((fact for fact in facts if fact.fact_round == "final"), None)
+    if path_final is None:
+        path_findings.append("no_final_slot")
+    elif path_final.fact_winner != path_name:
+        path_findings.append(f"final_winner_is_not_champion:{path_name}")
+    path_beaten = [step for step in path_steps if step.step_outcome == "win"
+                   and step.step_opponent_seed is not None]
+    path_hardest = min(path_beaten, key=lambda step: step.step_opponent_seed or 99, default=None)
+    return ChampionPath( path_champion=path_name, path_steps=tuple(path_steps),
+        path_wins=sum(1 for step in path_steps if step.step_outcome == "win"),
+        path_byes=sum(1 for step in path_steps if step.step_outcome == "bye"),
+        path_upsets=sum(1 for step in path_steps if step.step_outcome == "win"
+                        and step.step_seed_gap is not None
+                        and step.step_seed_gap < 0),
+        path_hardest_opponent=(path_hardest.step_opponent
+                               if path_hardest is not None else None),
+        path_findings=tuple(path_findings))

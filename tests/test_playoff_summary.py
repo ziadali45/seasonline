@@ -78,3 +78,18 @@ def test_aggregate_board_lists_unverifiable_decided_slots(repo: Repository) -> N
     assert board["verified"] == 0 and board["sound"] is False
     assert len(board["unverifiable"]) == 3
     assert all(entry.startswith("no_fixture:") for entry in board["unverifiable"])
+
+
+def test_champion_path_board_and_undecided_refusal(repo: Repository) -> None:
+    from seasonline.errors import RefusalError
+    from seasonline.playoff_summary import bracket_champion_path
+    from tests.factories import refused
+
+    _setup, bracket = complete_playoff(repo, name="Path Cup", winner_index=0)
+    board = bracket_champion_path(repo, int(bracket["id"]))
+    assert board["champion"] == "Alpha" and board["wins"] == 2
+    assert [step["round_name"] for step in board["steps"]] == [ "semi-final", "final"]
+    assert board["findings"] == []
+    _setup2, open_bracket, _semis = seeded_playoff(repo, name="Open Path Cup")
+    with refused("champion_undecided", RefusalError):
+        bracket_champion_path(repo, int(open_bracket["id"]))
