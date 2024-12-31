@@ -16,9 +16,11 @@ from seasonline.playoff_integrity import (
     aggregate_board,
     audit_progression,
     champion_path,
+    cup_completion,
 )
 from seasonline.repository import Repository
-from seasonline.sql_shapes import BRACKET_SLOT_TEAMS
+from seasonline.sql_shapes import BRACKET_DIVISION_JOIN, BRACKET_SLOT_TEAMS
+from seasonline.timeutil import as_of_date
 
 _ROUND_ORDER = ("round-of-64", "round-of-32", "round-of-16",
                 "quarter-final", "semi-final", "final", "third-place")
@@ -200,3 +202,55 @@ def bracket_champion_path(repo: Repository, bracket_id: int) -> dict[str, object
                        "opponent_seed": step.step_opponent_seed, "seed_gap": step.step_seed_gap,
                        "outcome": step.step_outcome}
                       for step in path_verdict.path_steps]}
+
+
+def season_cup_completion(repo: Repository, *, season_id: int,
+                          as_of: str) -> dict[str, object]:
+    """Completion integrity of every cup bracket in a season.
+
+    Brackets are read through their divisions, slots grouped per
+    bracket in one query, and the pure cup verdict judges stored
+    status against decided slots, champions and progression
+    findings.  A season with no brackets reports zero cups and
+    ``all_complete`` false -- nothing entered is not everything done.
+    """
+    cup_season = repo.get("season", season_id)
+    cup_day = as_of_date(as_of)
+    cup_bracket_rows = repo.store.query( "SELECT b.id, b.name, b.status, d.name AS division"
+        " FROM playoff_brackets b" + BRACKET_DIVISION_JOIN
+        + " WHERE d.season_id = ? ORDER BY b.name, b.id", (season_id,))
+    cup_slot_rows = repo.store.query( "SELECT s.bracket_id, s.round_name, s.slot_number, s.status,"
+        " s.home_seed, s.away_seed," + BRACKET_SLOT_TEAMS
+        + " JOIN playoff_brackets b ON b.id = s.bracket_id"
+        " JOIN divisions d ON d.id = b.division_id"
+        " WHERE d.season_id = ? ORDER BY s.bracket_id, s.slot_number", (season_id,))
+    cup_facts_by_bracket: dict[int, list[SlotFact]] = {}
+    for cup_row in cup_slot_rows:
+        cup_facts_by_bracket.setdefault(int(str(cup_row["bracket_id"])), []).append(
+            SlotFact(fact_round=str(cup_row["round_name"]),
+                     fact_slot=int(str(cup_row["slot_number"])), fact_status=str(cup_row["status"]),
+                     fact_home_team=(str(cup_row["home_team"])
+                                     if cup_row["home_team"] is not None else None),
+                     fact_away_team=(str(cup_row["away_team"])
+                                     if cup_row["away_team"] is not None else None),
+                     fact_winner=(str(cup_row["winner"])
+                                  if cup_row["winner"] is not None else None),
+                     fact_home_seed=(int(str(cup_row["home_seed"]))
+                                     if cup_row["home_seed"] is not None else None),
+                     fact_away_seed=(int(str(cup_row["away_seed"]))
+                                     if cup_row["away_seed"] is not None else None)))
+    cup_verdict = cup_completion(tuple( (str(cup_bracket["name"]), str(cup_bracket["status"]),
+         tuple(cup_facts_by_bracket.get(int(str(cup_bracket["id"])), ())))
+        for cup_bracket in cup_bracket_rows))
+    return {"season_id": season_id, "season": cup_season["name"],
+            "as_of": cup_day.isoformat(), "brackets": len(cup_bracket_rows),
+            "complete": cup_verdict.cup_complete, "in_progress": cup_verdict.cup_in_progress,
+            "not_started": cup_verdict.cup_not_started,
+            "all_complete": cup_verdict.cup_all_complete,
+            "blockers": list(cup_verdict.cup_blockers), "cups": [{"name": standing.standing_name,
+                      "status": standing.standing_status, "slots": standing.standing_slots,
+                      "decided": standing.standing_decided,
+                      "completion_basis_points": standing.standing_completion_bp,
+                      "champion": standing.standing_champion,
+                      "findings": list(standing.standing_findings)}
+                     for standing in cup_verdict.cup_brackets]}

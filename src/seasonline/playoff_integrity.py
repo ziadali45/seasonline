@@ -350,3 +350,82 @@ def champion_path(facts: Sequence[SlotFact], champion: str) -> ChampionPath:
         path_hardest_opponent=(path_hardest.step_opponent
                                if path_hardest is not None else None),
         path_findings=tuple(path_findings))
+
+
+class BracketStanding(NamedTuple):
+    """One bracket's completion standing inside a season of cups."""
+
+    standing_name: str
+    standing_status: str
+    standing_slots: int
+    standing_decided: int
+    standing_completion_bp: int
+    standing_champion: str | None
+    standing_findings: tuple[str, ...]
+
+
+class CupCompletion(NamedTuple):
+    """Season-wide cup completion: every bracket, blockers named."""
+
+    cup_brackets: tuple[BracketStanding, ...]
+    cup_complete: int
+    cup_in_progress: int
+    cup_not_started: int
+    cup_blockers: tuple[str, ...]
+    cup_all_complete: bool
+
+
+def cup_completion(brackets: Sequence[tuple[str, str, Sequence[SlotFact]]],
+                   ) -> CupCompletion:
+    """Judge completion integrity across a season's cup brackets.
+
+    A bracket counts complete only when its stored status says so,
+    every slot is decided or a bye, a champion exists, and the
+    progression audit is sound -- a ``complete`` status over pending
+    slots is a blocker, not a completion.  Draft brackets with no
+    decided slot are not started; anything between is in progress.
+    Duplicate bracket names refuse, because blockers name brackets.
+    """
+    cup_names = [cup_name for cup_name, _status, _facts in brackets]
+    _audit_bad(len(set(cup_names)) != len(cup_names), "cup_duplicate_name",
+               "cup brackets are named once each")
+    cup_standings: list[BracketStanding] = []
+    cup_blockers: list[str] = []
+    for cup_name, cup_status, cup_facts in brackets:
+        _audit_bad(not cup_name.strip(), "cup_name", "cup bracket must be named")
+        if cup_facts:
+            cup_audit = audit_progression(cup_facts)
+            cup_decided, cup_slots = cup_audit.audit_decided, cup_audit.audit_slots
+            cup_bp, cup_champion = cup_audit.audit_completion_bp, cup_audit.audit_champion
+            cup_findings = cup_audit.audit_findings
+        else:
+            cup_decided = cup_slots = cup_bp = 0
+            cup_champion, cup_findings = None, ()
+        cup_standings.append(BracketStanding( standing_name=cup_name, standing_status=cup_status,
+            standing_slots=cup_slots, standing_decided=cup_decided,
+            standing_completion_bp=cup_bp, standing_champion=cup_champion,
+            standing_findings=cup_findings))
+        if cup_status == "complete" and cup_decided < cup_slots:
+            cup_blockers.append(
+                f"complete_with_pending_slots:{cup_name}:{cup_slots - cup_decided}")
+        if cup_status == "complete" and cup_champion is None:
+            cup_blockers.append(f"complete_without_champion:{cup_name}")
+        if cup_findings:
+            cup_blockers.append(f"progression_findings:{cup_name}:{len(cup_findings)}")
+        if cup_status not in ("complete", "archived") and cup_slots \
+                and cup_decided == cup_slots and cup_champion is not None:
+            cup_blockers.append(f"decided_but_not_complete:{cup_name}:{cup_status}")
+    cup_complete_count = sum(1 for standing in cup_standings
+                             if standing.standing_status == "complete"
+                             and standing.standing_decided == standing.standing_slots
+                             and standing.standing_champion is not None
+                             and not standing.standing_findings)
+    cup_not_started_count = sum(1 for standing in cup_standings
+                                if not standing.standing_decided
+                                and (not standing.standing_slots
+                                     or standing.standing_status == "draft"))
+    return CupCompletion( cup_brackets=tuple(cup_standings), cup_complete=cup_complete_count,
+        cup_in_progress=len(cup_standings) - cup_complete_count - cup_not_started_count,
+        cup_not_started=cup_not_started_count, cup_blockers=tuple(cup_blockers),
+        cup_all_complete=bool(cup_standings)
+        and cup_complete_count == len(cup_standings) and not cup_blockers)

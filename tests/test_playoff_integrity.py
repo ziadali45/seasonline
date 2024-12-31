@@ -136,3 +136,20 @@ def test_champion_path_traces_upset_route() -> None:
     ghost = champion_path(facts, "Echo")
     assert ghost.path_steps == ()
     assert "champion_not_in_bracket:Echo" in ghost.path_findings
+
+
+def test_cup_completion_judges_status_against_slots() -> None:
+    from seasonline.playoff_integrity import cup_completion
+
+    done = (SlotFact("final", 1, "decided", "Alpha", "Beta", "Alpha"),)
+    pending = (SlotFact("final", 1, "seeded", "Gamma", "Delta"),)
+    verdict = cup_completion((("Main Cup", "complete", done), ("Reserve Cup", "complete", pending),
+                              ("Youth Cup", "draft", ())))
+    assert verdict.cup_complete == 1 and verdict.cup_not_started == 1
+    assert verdict.cup_all_complete is False
+    assert "complete_with_pending_slots:Reserve Cup:1" in verdict.cup_blockers
+    assert "complete_without_champion:Reserve Cup" in verdict.cup_blockers
+    clean = cup_completion((("Main Cup", "complete", done),))
+    assert clean.cup_all_complete is True and clean.cup_blockers == ()
+    stale = cup_completion((("Main Cup", "active", done),))
+    assert stale.cup_blockers == ("decided_but_not_complete:Main Cup:active",)

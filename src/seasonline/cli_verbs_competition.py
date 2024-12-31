@@ -113,6 +113,7 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
     D("season cup-calendar", "Cup readiness: congestion, entry, draw",
          args=(*SEASON_AS_OF, A("cup_competition", default="Cup"),
                A("group_count", "int", default=4), A("min_registered_players", "int", default=11))),
+    D("season cup-completion", "Cup bracket completion integrity", args=SEASON_AS_OF),
     D("season youth-pathway", "Age-band pathway at the birthday cutoff",
          args=(*SEASON_AS_OF, A("min_age", "int", default=12),
                A("max_age", "int", default=13), A("cutoff_on", "date"),
