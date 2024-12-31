@@ -93,3 +93,14 @@ def test_champion_path_board_and_undecided_refusal(repo: Repository) -> None:
     _setup2, open_bracket, _semis = seeded_playoff(repo, name="Open Path Cup")
     with refused("champion_undecided", RefusalError):
         bracket_champion_path(repo, int(open_bracket["id"]))
+
+
+def test_season_cup_completion_board(repo: Repository) -> None:
+    from seasonline.playoff_summary import season_cup_completion
+
+    setup, _bracket = complete_playoff(repo, name="Season Cup", winner_index=0)
+    board = season_cup_completion( repo, season_id=int(setup["season"]["id"]), as_of="2026-11-01")
+    assert board["brackets"] == 1 and board["complete"] == 1
+    assert board["all_complete"] is True and board["blockers"] == []
+    assert board["cups"][0]["champion"] == "Alpha"
+    assert board["cups"][0]["status"] == "complete"
