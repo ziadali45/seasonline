@@ -72,6 +72,24 @@ def bracket_summary(repo: Repository, bracket_id: int) -> dict[str, object]:
                                  for tally in rounds.values())}
 
 
+def _slot_fact(row: dict[str, object]) -> SlotFact:
+    """One stored slot row as an audit fact; optional fields stay None."""
+    def _text(key: str) -> str | None:
+        return str(row[key]) if row[key] is not None else None
+
+    def _seed(key: str) -> int | None:
+        return int(str(row[key])) if row[key] is not None else None
+
+    return SlotFact(fact_round=str(row["round_name"]),
+                    fact_slot=int(str(row["slot_number"])),
+                    fact_status=str(row["status"]),
+                    fact_home_team=_text("home_team"),
+                    fact_away_team=_text("away_team"),
+                    fact_winner=_text("winner"),
+                    fact_home_seed=_seed("home_seed"),
+                    fact_away_seed=_seed("away_seed"))
+
+
 def bracket_progression_audit(repo: Repository, bracket_id: int) -> dict[str, object]:
     """Integrity audit of one stored bracket's progression.
 
@@ -87,19 +105,7 @@ def bracket_progression_audit(repo: Repository, bracket_id: int) -> dict[str, ob
         "SELECT s.round_name, s.slot_number, s.status, s.home_seed, s.away_seed,"
         + BRACKET_SLOT_TEAMS + " WHERE s.bracket_id = ?"
         " ORDER BY s.slot_number, s.round_name", (bracket_id,))
-    audit_facts = tuple(SlotFact( fact_round=str(audit_row["round_name"]),
-        fact_slot=int(str(audit_row["slot_number"])), fact_status=str(audit_row["status"]),
-        fact_home_team=(str(audit_row["home_team"])
-                        if audit_row["home_team"] is not None else None),
-        fact_away_team=(str(audit_row["away_team"])
-                        if audit_row["away_team"] is not None else None),
-        fact_winner=(str(audit_row["winner"])
-                     if audit_row["winner"] is not None else None),
-        fact_home_seed=(int(str(audit_row["home_seed"]))
-                        if audit_row["home_seed"] is not None else None),
-        fact_away_seed=(int(str(audit_row["away_seed"]))
-                        if audit_row["away_seed"] is not None else None))
-        for audit_row in audit_rows)
+    audit_facts = tuple(_slot_fact(audit_row) for audit_row in audit_rows)
     audit_verdict = audit_progression(audit_facts)
     return {"bracket_id": bracket_id, "name": audit_bracket["name"],
             "division": audit_division["name"], "status": audit_bracket["status"],
@@ -171,19 +177,7 @@ def bracket_champion_path(repo: Repository, bracket_id: int) -> dict[str, object
         "SELECT s.round_name, s.slot_number, s.status, s.home_seed, s.away_seed,"
         + BRACKET_SLOT_TEAMS + " WHERE s.bracket_id = ?"
         " ORDER BY s.slot_number, s.round_name", (bracket_id,))
-    path_facts = tuple(SlotFact( fact_round=str(path_row["round_name"]),
-        fact_slot=int(str(path_row["slot_number"])), fact_status=str(path_row["status"]),
-        fact_home_team=(str(path_row["home_team"])
-                        if path_row["home_team"] is not None else None),
-        fact_away_team=(str(path_row["away_team"])
-                        if path_row["away_team"] is not None else None),
-        fact_winner=(str(path_row["winner"])
-                     if path_row["winner"] is not None else None),
-        fact_home_seed=(int(str(path_row["home_seed"]))
-                        if path_row["home_seed"] is not None else None),
-        fact_away_seed=(int(str(path_row["away_seed"]))
-                        if path_row["away_seed"] is not None else None))
-        for path_row in path_rows)
+    path_facts = tuple(_slot_fact(path_row) for path_row in path_rows)
     path_champion = next((fact.fact_winner for fact in path_facts
                           if fact.fact_round == "final"
                           and fact.fact_status == "decided"), None)
@@ -227,18 +221,7 @@ def season_cup_completion(repo: Repository, *, season_id: int,
     cup_facts_by_bracket: dict[int, list[SlotFact]] = {}
     for cup_row in cup_slot_rows:
         cup_facts_by_bracket.setdefault(int(str(cup_row["bracket_id"])), []).append(
-            SlotFact(fact_round=str(cup_row["round_name"]),
-                     fact_slot=int(str(cup_row["slot_number"])), fact_status=str(cup_row["status"]),
-                     fact_home_team=(str(cup_row["home_team"])
-                                     if cup_row["home_team"] is not None else None),
-                     fact_away_team=(str(cup_row["away_team"])
-                                     if cup_row["away_team"] is not None else None),
-                     fact_winner=(str(cup_row["winner"])
-                                  if cup_row["winner"] is not None else None),
-                     fact_home_seed=(int(str(cup_row["home_seed"]))
-                                     if cup_row["home_seed"] is not None else None),
-                     fact_away_seed=(int(str(cup_row["away_seed"]))
-                                     if cup_row["away_seed"] is not None else None)))
+            _slot_fact(cup_row))
     cup_verdict = cup_completion(tuple( (str(cup_bracket["name"]), str(cup_bracket["status"]),
          tuple(cup_facts_by_bracket.get(int(str(cup_bracket["id"])), ())))
         for cup_bracket in cup_bracket_rows))
