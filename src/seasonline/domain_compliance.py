@@ -49,15 +49,12 @@ def refresh_documents(
     if warn_days < 0:
         raise InputError("warn_days", "warning window must not be negative")
     counts = {"expiring": 0, "expired": 0, "valid": 0, "unchanged": 0}
-    documents = repo.store.query(
-        "SELECT id, status, expires_on FROM documents"
+    documents = repo.store.query( "SELECT id, status, expires_on FROM documents"
         " WHERE status != 'superseded' AND expires_on IS NOT NULL"
-        " ORDER BY id"
-    )
+        " ORDER BY id" )
     for document in documents:
         target = document_status_on(
-            str(document["expires_on"]), as_of=sweep_on, warn_days=warn_days
-        )
+            str(document["expires_on"]), as_of=sweep_on, warn_days=warn_days )
         if target == document["status"]:
             counts["unchanged"] += 1
         if target != document["status"]:
@@ -75,38 +72,28 @@ def record_clearance(
     cleared = parse_date(cleared_on, field="cleared_on")
     expires = parse_date(expires_on, field="expires_on")
     if expires <= cleared:
-        raise InputError("clearance_window", "clearance must expire after it is issued"
-        )
+        raise InputError("clearance_window", "clearance must expire after it is issued" )
     if clearance_type == "restricted" and not restrictions.strip():
         raise InputError("clearance_restrictions",
-            "a restricted clearance must state its restrictions",
-        )
+            "a restricted clearance must state its restrictions", )
     repo.get("player", player_id)
-    previous = repo.list_rows(
-        "medical-clearance", status="valid",
-        filters={"player_id": player_id},
-    )
+    previous = repo.list_rows( "medical-clearance", status="valid",
+        filters={"player_id": player_id}, )
     for old in previous:
         repo.domain_transition("medical-clearance", int(old["id"]), "expired", actor, at,
-            reason="superseded by new clearance",
-        )
-    return repo.create("medical-clearance",
-        {"player_id": player_id, "cleared_on": cleared_on,
+            reason="superseded by new clearance", )
+    return repo.create("medical-clearance", {"player_id": player_id, "cleared_on": cleared_on,
             "expires_on": expires_on, "provider": provider or None,
-            "clearance_type": clearance_type,
-            "restrictions": restrictions or None,},
-        actor=actor, at=at, status="valid",
-    )
+            "clearance_type": clearance_type, "restrictions": restrictions or None,},
+        actor=actor, at=at, status="valid", )
 
 
 def clearance_on(repo: Repository, player_id: int, *, on: str) -> Row | None:
     """The valid clearance covering ``on``, if any."""
     covering_day = parse_date(on, field="on").isoformat()
-    return repo.store.query_one(
-        "SELECT * FROM medical_clearances WHERE player_id = ?"
+    return repo.store.query_one( "SELECT * FROM medical_clearances WHERE player_id = ?"
         " AND status = 'valid' AND cleared_on <= ? AND expires_on >= ?"
-        " ORDER BY cleared_on DESC LIMIT 1",
-        (player_id, covering_day, covering_day),
+        " ORDER BY cleared_on DESC LIMIT 1", (player_id, covering_day, covering_day),
     )
 
 
@@ -116,12 +103,9 @@ def players_without_clearance(
     covering_on = parse_date(as_of, field="as_of").isoformat()
     return repo.store.query("SELECT p.id AS player_id, p.full_name, t.name AS team"
         " FROM registrations r"
-        + REGISTRATION_PLAYER_NAME_JOIN + REGISTRATION_TEAM_JOIN +
-        APPROVED_SEASON_REGISTRATIONS +
-        " AND " + COVERING_CLEARANCE_EXISTS +
-        " ORDER BY t.name, p.full_name",
-        (season_id, covering_on, covering_on),
-    )
+        + REGISTRATION_PLAYER_NAME_JOIN + REGISTRATION_TEAM_JOIN + APPROVED_SEASON_REGISTRATIONS +
+        " AND " + COVERING_CLEARANCE_EXISTS + " ORDER BY t.name, p.full_name",
+        (season_id, covering_on, covering_on), )
 
 
 @atomic("revoke_clearance")
@@ -132,5 +116,4 @@ def revoke_clearance(
     clearance = repo.get("medical-clearance", clearance_id)
     require_status(clearance, ("valid",), "clearance_not_valid", "clearance")
     return repo.domain_transition("medical-clearance", clearance_id, "revoked", actor, at,
-        reason=reason,
-    )
+        reason=reason, )

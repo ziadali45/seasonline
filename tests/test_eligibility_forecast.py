@@ -144,3 +144,42 @@ def test_homegrown_quota_board_ranks_shortfalls() -> None:
         ("quota_squad", lambda: homegrown_quota_board(
             (HomegrownFact("Alpha", -1, 0),))),
     ), InputError)
+
+
+def test_season_homegrown_board_counts_history_years(repo: Repository) -> None:
+    from seasonline.eligibility_forecast import season_homegrown_board
+    from tests.factories import league_setup, make_player, register_for
+
+    setup = league_setup(repo)
+    player = make_player(repo, "Homegrown Ana")
+    register_for(repo, player, setup["teams"][0])
+    board = season_homegrown_board(
+        repo, season_id=int(setup["season"]["id"]), as_of="2026-09-01",
+        required_years=1, quota_minimum=1)
+    assert board["teams"] == 2 and board["compliant_teams"] == 1
+    alpha = next(line for line in board["lines"] if line["team"] == "Alpha")
+    assert alpha["squad"] == 1 and alpha["homegrown"] == 1
+    assert alpha["compliant"] is True
+    beta = next(line for line in board["lines"] if line["team"] == "Beta")
+    assert beta["squad"] == 0 and beta["shortfall"] == 1
+
+
+def test_squad_age_profile_exact_values() -> None:
+    from seasonline.eligibility_forecast import squad_age_profile
+
+    profile = squad_age_profile([18, 19, 24, 24, 31, 35], min_squad=6)
+    assert profile.profile_players == 6
+    assert profile.profile_mean_age_bp == 2516
+    assert profile.profile_median_age == 24
+    assert profile.profile_youth_share_bp == 3333
+    assert profile.profile_veteran_share_bp == 3333
+    assert profile.profile_age_span == 17
+    assert profile.profile_blockers == ()
+    thin = squad_age_profile([20, 22])
+    assert thin.profile_blockers == ("squad_below_minimum:2/11",)
+    assert squad_age_profile([]).profile_median_age is None
+    assert_refusals((
+        ("profile_age", lambda: squad_age_profile([3])),
+        ("profile_age_order", lambda: squad_age_profile(
+            [20], youth_max_age=30, veteran_min_age=30)),
+    ), InputError)
