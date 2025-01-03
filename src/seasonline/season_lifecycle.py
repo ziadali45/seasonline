@@ -16,14 +16,11 @@ from datetime import date
 
 from seasonline.errors import InputError, collect_blockers
 
-PHASES = ("setup", "registration", "fixtures", "play", "playoffs",
-          "awards", "complete", "archive")
+PHASES = ("setup", "registration", "fixtures", "play", "playoffs", "awards", "complete", "archive")
 
-STATUS_OF_PHASE = {
-    "setup": "draft", "registration": "registration", "fixtures": "fixtures",
+STATUS_OF_PHASE = { "setup": "draft", "registration": "registration", "fixtures": "fixtures",
     "play": "active", "playoffs": "playoffs", "awards": "awards",
-    "complete": "complete", "archive": "archived",
-}
+    "complete": "complete", "archive": "archived", }
 PHASE_OF_STATUS = {status: phase for phase, status in STATUS_OF_PHASE.items()}
 
 # Phases from which a season that never ran may be archived directly.
@@ -133,14 +130,12 @@ class SeasonDates:
 
 def _archive_blockers(facts: SeasonFacts) -> list[str]:
     """Archive refuses while discipline, money or play is still open."""
-    archive_checks = (
-        (facts.open_cases, "open_discipline_cases"),
+    archive_checks = ( (facts.open_cases, "open_discipline_cases"),
         (facts.open_balance_cents, "unsettled_fees_cents"),
         (facts.active_suspensions, "active_suspensions"),
         (facts.unsettled_fixtures, "unsettled_fixtures"),
         (facts.pending_registrations, "pending_registrations"),
-        (facts.awards_open, "undecided_awards"),
-        (facts.brackets_open, "open_brackets"),
+        (facts.awards_open, "undecided_awards"), (facts.brackets_open, "open_brackets"),
     )
     return [f"{code}:{count}" for count, code in archive_checks if count > 0]
 
@@ -153,39 +148,28 @@ def blockers_for(target: str, facts: SeasonFacts, dates: SeasonDates,
     failing fast, so an operator sees the whole list in one refusal.
     """
     phase_index(target)
-    checks: dict[str, tuple[tuple[bool, str], ...]] = {
-        "registration": (
+    checks: dict[str, tuple[tuple[bool, str], ...]] = { "registration": (
             (dates.registration_opens_on > dates.registration_closes_on,
-             "registration_window_inverted"),
-            (as_of > dates.registration_closes_on,
+             "registration_window_inverted"), (as_of > dates.registration_closes_on,
              f"registration_already_closed:{dates.registration_closes_on}"),
-            (facts.divisions == 0, "no_divisions")),
-        "fixtures": (
-            (facts.divisions == 0, "no_divisions"),
-            (bool(facts.short_divisions),
+            (facts.divisions == 0, "no_divisions")), "fixtures": (
+            (facts.divisions == 0, "no_divisions"), (bool(facts.short_divisions),
              f"divisions_short_of_teams:{facts.short_divisions}"),
             (bool(facts.pending_registrations),
-             f"pending_registrations:{facts.pending_registrations}")),
-        "play": (
+             f"pending_registrations:{facts.pending_registrations}")), "play": (
             (facts.fixtures_total == 0, "no_fixtures_published"),
             (bool(facts.divisions_without_fixtures),
              f"divisions_without_fixtures:{facts.divisions_without_fixtures}"),
             (bool(facts.fixtures_without_venue),
              f"fixtures_without_venue:{facts.fixtures_without_venue}"),
-            (as_of < dates.starts_on, f"season_not_started:{dates.starts_on}")),
-        "playoffs": (
-            (bool(facts.unsettled_fixtures),
-             f"unsettled_fixtures:{facts.unsettled_fixtures}"),
+            (as_of < dates.starts_on, f"season_not_started:{dates.starts_on}")), "playoffs": (
+            (bool(facts.unsettled_fixtures), f"unsettled_fixtures:{facts.unsettled_fixtures}"),
             (facts.brackets_total == 0, "no_bracket_declared"),
-            (facts.played_fixtures == 0, "no_fixtures_played")),
-        "awards": (
-            (bool(facts.unsettled_fixtures),
-             f"unsettled_fixtures:{facts.unsettled_fixtures}"),
-            (bool(facts.brackets_open), f"open_brackets:{facts.brackets_open}")),
-        "complete": (
+            (facts.played_fixtures == 0, "no_fixtures_played")), "awards": (
+            (bool(facts.unsettled_fixtures), f"unsettled_fixtures:{facts.unsettled_fixtures}"),
+            (bool(facts.brackets_open), f"open_brackets:{facts.brackets_open}")), "complete": (
             (bool(facts.awards_open), f"undecided_awards:{facts.awards_open}"),
-            (bool(facts.open_cases),
-             f"open_discipline_cases:{facts.open_cases}")),
+            (bool(facts.open_cases), f"open_discipline_cases:{facts.open_cases}")),
     }
     if target == "archive":
         return tuple(_archive_blockers(facts))
