@@ -36,8 +36,7 @@ def venue_gate_blockers(repo: Repository, venue_id: int, pitch: int,
         return [f"venue {venue_id} does not exist"]
     opens = venue["opens_at"]
     closes = venue["closes_at"]
-    return collect_blockers((
-        (venue["status"] != "active", f"venue is {venue['status']}"),
+    return collect_blockers(( (venue["status"] != "active", f"venue is {venue['status']}"),
         (pitch > int(venue["pitches"]),
          f"venue has {venue['pitches']} pitches, pitch {pitch} does not exist"),
         (bool(opens) and start < minutes_of(parse_time(str(opens))),
@@ -57,33 +56,25 @@ def booking_conflicts(
         "SELECT id, starts_at, ends_at, purpose FROM venue_bookings"
         " WHERE venue_id = ? AND pitch = ? AND booked_on = ?"
         " AND status = 'confirmed' AND id != ? ORDER BY starts_at",
-        (venue_id, pitch, booked_on, exclude_booking_id or -1),
-    )
+        (venue_id, pitch, booked_on, exclude_booking_id or -1), )
     for other in conflicting_bookings:
-        other_start, other_end = _window(
-            str(other["starts_at"]), str(other["ends_at"])
+        other_start, other_end = _window( str(other["starts_at"]), str(other["ends_at"])
         )
         if overlaps(start, end, other_start, other_end):
-            booking_blockers.append(
-                f"pitch {pitch} booked {other['starts_at']}-{other['ends_at']}"
-                f" for {other['purpose'] or 'an event'}"
-            )
-    fixtures = repo.store.query(
-        "SELECT f.id, f.kickoff_at, d.match_minutes, d.turnaround_minutes,"
+            booking_blockers.append( f"pitch {pitch} booked {other['starts_at']}-{other['ends_at']}"
+                f" for {other['purpose'] or 'an event'}" )
+    fixtures = repo.store.query( "SELECT f.id, f.kickoff_at, d.match_minutes, d.turnaround_minutes,"
         " h.name AS home_team, a.name AS away_team FROM fixtures f"
         + FIXTURE_DIVISION_JOIN + FIXTURE_TEAMS_JOIN +
         " WHERE f.venue_id = ? AND f.pitch = ? AND f.scheduled_on = ?"
-        " AND " + live_fixture_clause() +
-        " ORDER BY f.kickoff_at",
-        (venue_id, pitch, booked_on),
-    )
+        " AND " + live_fixture_clause() + " ORDER BY f.kickoff_at",
+        (venue_id, pitch, booked_on), )
     for booked_fixture in fixtures:
         kickoff, fixture_end = occupancy_window(
             str(booked_fixture["kickoff_at"]), int(booked_fixture["match_minutes"]),
             int(booked_fixture["turnaround_minutes"]))
         if overlaps(start, end, kickoff, fixture_end):
-            booking_blockers.append(
-                f"pitch {pitch} hosts {booked_fixture['home_team']} v"
+            booking_blockers.append( f"pitch {pitch} hosts {booked_fixture['home_team']} v"
                 f" {booked_fixture['away_team']} at {booked_fixture['kickoff_at']}"
             )
     return booking_blockers

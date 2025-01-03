@@ -250,3 +250,110 @@ def _age_at(born: date, on: date) -> int:
     if (on.month, on.day) < (born.month, born.day):
         transition_years -= 1
     return transition_years
+
+
+def division_age_transition(repo: Repository, division_id: int, *,
+                            as_of: str, next_on: str) -> dict[str, object]:
+    """Age-band transitions for a division's approved players.
+
+    The division's declared ``max_age`` judges ageing out at
+    ``next_on``; without one, nobody ages out by rule and the
+    matrix alone is reported.  Players are the division's approved
+    registrations, the same population the census counts, so the
+    two views reconcile player for player.
+    """
+    transition_division = repo.get("division", division_id)
+    transition_rows = repo.store.query(
+        "SELECT p.full_name AS player, p.date_of_birth, t.name AS team"
+        " FROM registrations r JOIN players p ON p.id = r.player_id"
+        " JOIN teams t ON t.id = r.team_id"
+        " WHERE t.division_id = ? AND r.status = 'approved'"
+        " ORDER BY p.full_name, p.id", (division_id,))
+    transition_verdict = age_band_transitions(tuple(
+        TransitionFact(transition_player=str(transition_row["player"]),
+                       transition_team=str(transition_row["team"]),
+                       transition_born=str(transition_row["date_of_birth"]))
+        for transition_row in transition_rows),
+        as_of=as_of, next_on=next_on,
+        max_age=(int(str(transition_division["max_age"]))
+                 if transition_division["max_age"] is not None else None))
+    return {"division_id": division_id, "division": transition_division["name"],
+            "as_of": transition_verdict.transition_from,
+            "next_on": transition_verdict.transition_to,
+            "players": len(transition_rows),
+            "moved": transition_verdict.transition_moved,
+            "ageing_out": list(transition_verdict.transition_ageing_out),
+            "entering_senior": transition_verdict.transition_entering_senior,
+            "blockers": list(transition_verdict.transition_blockers),
+            "matrix": [{"from_band": transition_from_band,
+                        "to_band": transition_to_band,
+                        "players": transition_count}
+                       for transition_from_band, transition_to_band,
+                       transition_count in transition_verdict.transition_matrix]}
+
+
+class HomegrownFact(NamedTuple):
+    """One team's squad size and homegrown count for quota judging."""
+
+    quota_team: str
+    quota_squad: int
+    quota_homegrown: int
+
+
+class HomegrownLine(NamedTuple):
+    """One team's quota position: shortfall and homegrown share."""
+
+    line_team: str
+    line_squad: int
+    line_homegrown: int
+    line_shortfall: int
+    line_share_bp: int
+    line_compliant: bool
+
+
+class HomegrownBoard(NamedTuple):
+    """League homegrown quota compliance, worst shortfall first."""
+
+    quota_lines: tuple[HomegrownLine, ...]
+    quota_minimum: int
+    quota_compliant_teams: int
+    quota_total_shortfall: int
+    quota_blockers: tuple[str, ...]
+
+
+def homegrown_quota_board(facts: Sequence[HomegrownFact], *,
+                          quota_minimum: int = 8) -> HomegrownBoard:
+    """Judge every team's homegrown count against the quota minimum.
+
+    A team with a squad smaller than the minimum cannot comply by
+    recruitment alone at current size, so its shortfall is still
+    counted in full -- the board names what registration must fix,
+    not what is convenient.  Homegrown above squad size refuses:
+    the count cannot exceed the squad it is drawn from.
+    """
+    _forecast_bad(not 0 <= quota_minimum <= 40, "quota_minimum",
+                  "homegrown quota minimum must lie in 0..40")
+    quota_lines: list[HomegrownLine] = []
+    for quota_fact in facts:
+        _forecast_bad(not quota_fact.quota_team.strip(), "quota_team",
+                      "quota fact must name a team")
+        _forecast_bad(quota_fact.quota_squad < 0, "quota_squad",
+                      "squad size must not be negative")
+        _forecast_bad(not 0 <= quota_fact.quota_homegrown <= quota_fact.quota_squad,
+                      "quota_homegrown", "homegrown count lies within the squad")
+        quota_shortfall = max(quota_minimum - quota_fact.quota_homegrown, 0)
+        quota_lines.append(HomegrownLine(
+            line_team=quota_fact.quota_team, line_squad=quota_fact.quota_squad,
+            line_homegrown=quota_fact.quota_homegrown,
+            line_shortfall=quota_shortfall,
+            line_share_bp=basis_points_of(quota_fact.quota_homegrown,
+                                          quota_fact.quota_squad),
+            line_compliant=quota_shortfall == 0))
+    quota_lines.sort(key=lambda line: (-line.line_shortfall, line.line_team))
+    quota_total_shortfall = sum(line.line_shortfall for line in quota_lines)
+    return HomegrownBoard(
+        quota_lines=tuple(quota_lines), quota_minimum=quota_minimum,
+        quota_compliant_teams=sum(1 for line in quota_lines if line.line_compliant),
+        quota_total_shortfall=quota_total_shortfall,
+        quota_blockers=((f"homegrown_shortfall:{quota_total_shortfall}",)
+                        if quota_total_shortfall else ()))

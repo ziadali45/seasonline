@@ -106,3 +106,41 @@ def test_age_band_transition_refusals() -> None:
             (TransitionFact("Ana", "Alpha", "2027-01-01"),),
             as_of="2026-09-01", next_on="2027-09-01")),
     ), InputError)
+
+
+def test_division_age_transition_board(repo: Repository) -> None:
+    from seasonline.eligibility_forecast import division_age_transition
+    from tests.factories import league_setup, make_player, register_for
+
+    setup = league_setup(repo)
+    player = make_player(repo, "Transition Ana", date_of_birth="2010-09-02")
+    register_for(repo, player, setup["teams"][0])
+    board = division_age_transition(
+        repo, int(setup["division"]["id"]), as_of="2026-09-01",
+        next_on="2027-09-01")
+    assert board["players"] == 1 and board["moved"] == 1
+    assert board["matrix"] == [{"from_band": "under_16",
+                                "to_band": "age_16_17", "players": 1}]
+
+
+def test_homegrown_quota_board_ranks_shortfalls() -> None:
+    from seasonline.eligibility_forecast import HomegrownFact, homegrown_quota_board
+
+    board = homegrown_quota_board((
+        HomegrownFact("Alpha", 20, 9), HomegrownFact("Beta", 18, 5),
+        HomegrownFact("Gamma", 12, 8), HomegrownFact("Delta", 0, 0)),
+        quota_minimum=8)
+    assert [line.line_team for line in board.quota_lines] == [
+        "Delta", "Beta", "Alpha", "Gamma"]
+    assert board.quota_compliant_teams == 2
+    assert board.quota_total_shortfall == 11
+    assert board.quota_blockers == ("homegrown_shortfall:11",)
+    beta = next(line for line in board.quota_lines if line.line_team == "Beta")
+    assert beta.line_share_bp == 2777 and beta.line_compliant is False
+    assert_refusals((
+        ("quota_minimum", lambda: homegrown_quota_board((), quota_minimum=41)),
+        ("quota_homegrown", lambda: homegrown_quota_board(
+            (HomegrownFact("Alpha", 5, 6),))),
+        ("quota_squad", lambda: homegrown_quota_board(
+            (HomegrownFact("Alpha", -1, 0),))),
+    ), InputError)

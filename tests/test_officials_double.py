@@ -13,14 +13,10 @@ def _duty(official: int, competition: str, on: date,
                     duty_on=on, duty_role=role)
 
 
-DUTIES = (
-    _duty(1, "Premier", date(2026, 9, 12)),
-    _duty(1, "Cup", date(2026, 9, 12), "assistant-1"),
-    _duty(1, "Premier", date(2026, 9, 19)),
-    _duty(2, "Premier", date(2026, 9, 12)),
-    _duty(2, "Premier", date(2026, 9, 13)),
-    _duty(3, "Cup", date(2026, 9, 12)),
-    _duty(3, "Cup", date(2026, 9, 26)),
+DUTIES = ( _duty(1, "Premier", date(2026, 9, 12)),
+    _duty(1, "Cup", date(2026, 9, 12), "assistant-1"), _duty(1, "Premier", date(2026, 9, 19)),
+    _duty(2, "Premier", date(2026, 9, 12)), _duty(2, "Premier", date(2026, 9, 13)),
+    _duty(3, "Cup", date(2026, 9, 12)), _duty(3, "Cup", date(2026, 9, 26)),
 )
 
 
@@ -69,12 +65,9 @@ def test_duty_week_lines_exact() -> None:
     assert [(row.dutyweek_official_id, row.dutyweek_week_start.isoformat(),
              row.dutyweek_duties, row.dutyweek_competitions,
              row.dutyweek_same_day, row.dutyweek_verdict)
-            for row in lines] == [
-        (1, "2026-09-07", 2, ("Cup", "Premier"), 1, "busy"),
-        (2, "2026-09-07", 2, ("Premier",), 0, "clear"),
-        (3, "2026-09-07", 1, ("Cup",), 0, "clear"),
-        (1, "2026-09-14", 1, ("Premier",), 0, "clear"),
-        (3, "2026-09-21", 1, ("Cup",), 0, "clear")]
+            for row in lines] == [ (1, "2026-09-07", 2, ("Cup", "Premier"), 1, "busy"),
+        (2, "2026-09-07", 2, ("Premier",), 0, "clear"), (3, "2026-09-07", 1, ("Cup",), 0, "clear"),
+        (1, "2026-09-14", 1, ("Premier",), 0, "clear"), (3, "2026-09-21", 1, ("Cup",), 0, "clear")]
     capped = duty_week_lines(DUTIES, max_per_week=2)
     assert capped[0].dutyweek_verdict == "at_cap"
     overloaded = duty_week_lines(DUTIES, max_per_week=1)
@@ -90,10 +83,8 @@ def test_duty_summary_exact() -> None:
     assert (summary.dutysummary_officials, summary.dutysummary_duties,
             summary.dutysummary_competitions, summary.dutysummary_overloaded,
             summary.dutysummary_stretched, summary.dutysummary_same_day,
-            summary.dutysummary_cross_days,
-            summary.dutysummary_rest_breaches,
-            summary.dutysummary_worst_official_id,
-            summary.dutysummary_verdict) == (
+            summary.dutysummary_cross_days, summary.dutysummary_rest_breaches,
+            summary.dutysummary_worst_official_id, summary.dutysummary_verdict) == (
         3, 7, ("Cup", "Premier"), 1, 1, 1, 1, 2, 1, "overloaded")
 
 
@@ -113,19 +104,13 @@ def test_official_rest_lines_exact() -> None:
     from seasonline.officials_double import official_rest_lines
 
     restline_lines = official_rest_lines(DUTIES)
-    assert [(restline_row.restline_official_id,
-             restline_row.restline_duties,
-             restline_row.restline_minimum_gap_days,
-             restline_row.restline_mean_gap_basis_points,
-             restline_row.restline_breaches,
-             restline_row.restline_cross_competition_breaches,
+    assert [(restline_row.restline_official_id, restline_row.restline_duties,
+             restline_row.restline_minimum_gap_days, restline_row.restline_mean_gap_basis_points,
+             restline_row.restline_breaches, restline_row.restline_cross_competition_breaches,
              restline_row.restline_verdict) for restline_row in
-            restline_lines] == [
-        (1, 3, 0, 5_000, 1, 1, "squeezed"),
-        (2, 2, 1, 1_428, 1, 0, "tight"),
-        (3, 2, 14, 20_000, 0, 0, "rested")]
-    restline_single = official_rest_lines(
-        (_duty(9, "Premier", date(2026, 10, 3)),))
+            restline_lines] == [ (1, 3, 0, 5_000, 1, 1, "squeezed"),
+        (2, 2, 1, 1_428, 1, 0, "tight"), (3, 2, 14, 20_000, 0, 0, "rested")]
+    restline_single = official_rest_lines( (_duty(9, "Premier", date(2026, 10, 3)),))
     assert (restline_single[0].restline_minimum_gap_days,
             restline_single[0].restline_mean_gap_basis_points,
             restline_single[0].restline_verdict) == (0, 0, "rested")
