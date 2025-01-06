@@ -21,13 +21,13 @@ DUTIES = ( _duty(1, "Premier", date(2026, 9, 12)),
 
 
 def test_double_duty_verdicts_exact() -> None:
-    lines = double_duty_lines(DUTIES)
-    assert [(row.double_official_id, row.double_duties,
-             row.double_competitions, row.double_same_day,
-             row.double_cross_competition_days, row.double_rest_breaches,
-             row.double_busiest_week.isoformat(),
-             row.double_busiest_week_duties, row.double_verdict)
-            for row in lines] == [
+    double_lines = double_duty_lines(DUTIES)
+    assert [(double_row.double_official_id, double_row.double_duties,
+             double_row.double_competitions, double_row.double_same_day,
+             double_row.double_cross_competition_days, double_row.double_rest_breaches,
+             double_row.double_busiest_week.isoformat(),
+             double_row.double_busiest_week_duties, double_row.double_verdict)
+            for double_row in double_lines] == [
         (1, 3, ("Cup", "Premier"), 1, 1, 1, "2026-09-07", 2, "overloaded"),
         (2, 2, ("Premier",), 0, 0, 1, "2026-09-07", 2, "stretched"),
         (3, 2, ("Cup",), 0, 0, 0, "2026-09-07", 1, "clear")]
@@ -61,11 +61,11 @@ def test_double_duty_refusals() -> None:
 def test_duty_week_lines_exact() -> None:
     from seasonline.officials_double import duty_week_lines
 
-    lines = duty_week_lines(DUTIES)
-    assert [(row.dutyweek_official_id, row.dutyweek_week_start.isoformat(),
-             row.dutyweek_duties, row.dutyweek_competitions,
-             row.dutyweek_same_day, row.dutyweek_verdict)
-            for row in lines] == [ (1, "2026-09-07", 2, ("Cup", "Premier"), 1, "busy"),
+    duty_lines = duty_week_lines(DUTIES)
+    assert [(duty_row.dutyweek_official_id, duty_row.dutyweek_week_start.isoformat(),
+             duty_row.dutyweek_duties, duty_row.dutyweek_competitions,
+             duty_row.dutyweek_same_day, duty_row.dutyweek_verdict)
+            for duty_row in duty_lines] == [ (1, "2026-09-07", 2, ("Cup", "Premier"), 1, "busy"),
         (2, "2026-09-07", 2, ("Premier",), 0, "clear"), (3, "2026-09-07", 1, ("Cup",), 0, "clear"),
         (1, "2026-09-14", 1, ("Premier",), 0, "clear"), (3, "2026-09-21", 1, ("Cup",), 0, "clear")]
     capped = duty_week_lines(DUTIES, max_per_week=2)
@@ -91,11 +91,11 @@ def test_duty_summary_exact() -> None:
 def test_role_load_lines_exact() -> None:
     from seasonline.officials_double import role_load_lines
 
-    lines = role_load_lines(DUTIES)
-    assert [(row.roleload_role, row.roleload_duties,
-             row.roleload_officials, row.roleload_competitions,
-             row.roleload_same_day, row.roleload_share_basis_points,
-             row.roleload_verdict) for row in lines] == [
+    role_lines = role_load_lines(DUTIES)
+    assert [(role_row.roleload_role, role_row.roleload_duties,
+             role_row.roleload_officials, role_row.roleload_competitions,
+             role_row.roleload_same_day, role_row.roleload_share_basis_points,
+             role_row.roleload_verdict) for role_row in role_lines] == [
         ("referee", 6, 3, ("Cup", "Premier"), 0, 8_571, "concentrated"),
         ("assistant-1", 1, 1, ("Cup",), 0, 1_428, "narrow")]
 
