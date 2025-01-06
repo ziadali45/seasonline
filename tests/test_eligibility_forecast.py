@@ -20,16 +20,16 @@ FACTS = (
 
 
 def test_expiry_forecast_buckets_and_risk() -> None:
-    forecast = registration_expiry_forecast(FACTS, as_of="2026-09-01")
-    assert dict(forecast.forecast_buckets) == {
+    expiry_forecast = registration_expiry_forecast(FACTS, as_of="2026-09-01")
+    assert dict(expiry_forecast.forecast_buckets) == {
         "already_expired": 1, "within_30_days": 1, "within_90_days": 1,
         "within_180_days": 1, "later": 1, "no_expiry_recorded": 1}
-    assert forecast.forecast_total == 6
-    assert forecast.forecast_expiring_90 == 3
-    assert forecast.forecast_share_90_bp == 5000
-    assert forecast.forecast_earliest == "2026-08-15"
-    assert forecast.forecast_teams_at_risk == (("Alpha", 2), ("Beta", 1))
-    assert forecast.forecast_blockers == (
+    assert expiry_forecast.forecast_total == 6
+    assert expiry_forecast.forecast_expiring_90 == 3
+    assert expiry_forecast.forecast_share_90_bp == 5000
+    assert expiry_forecast.forecast_earliest == "2026-08-15"
+    assert expiry_forecast.forecast_teams_at_risk == (("Alpha", 2), ("Beta", 1))
+    assert expiry_forecast.forecast_blockers == (
         "approved_but_expired:1", "expiry_not_recorded:1")
 
 
@@ -61,37 +61,37 @@ def test_season_registration_expiry_board(repo: Repository) -> None:
     from seasonline.eligibility_forecast import season_registration_expiry
     from tests.factories import league_setup, make_player, register_for
 
-    setup = league_setup(repo)
-    player = make_player(repo, "Expiry Ana")
-    registration = register_for(repo, player, setup["teams"][0])
-    repo.update("registration", int(registration["id"]),
+    season_setup = league_setup(repo)
+    season_player = make_player(repo, "Expiry Ana")
+    season_registration = register_for(repo, season_player, season_setup["teams"][0])
+    repo.update("registration", int(season_registration["id"]),
                 {"eligible_until": "2026-09-20"}, actor="secretary",
                 at="2026-08-01T09:00:00Z")
-    board = season_registration_expiry(
-        repo, season_id=int(setup["season"]["id"]), as_of="2026-09-01")
-    assert board["total"] == 1
-    assert board["buckets"]["within_30_days"] == 1
-    assert board["season"] == setup["season"]["name"]
-    assert sum(board["buckets"].values()) == board["total"]
+    season_board = season_registration_expiry(
+        repo, season_id=int(season_setup["season"]["id"]), as_of="2026-09-01")
+    assert season_board["total"] == 1
+    assert season_board["buckets"]["within_30_days"] == 1
+    assert season_board["season"] == season_setup["season"]["name"]
+    assert sum(season_board["buckets"].values()) == season_board["total"]
 
 
 def test_age_band_transitions_project_next_season() -> None:
     from seasonline.eligibility_forecast import TransitionFact, age_band_transitions
 
-    facts = (
+    age_facts = (
         TransitionFact("Ana", "Alpha", "2010-09-02"),
         TransitionFact("Ben", "Alpha", "2008-09-02"),
         TransitionFact("Cid", "Beta", "2001-09-02"),
         TransitionFact("Dee", "Beta", "2005-12-01"),
     )
-    verdict = age_band_transitions(facts, as_of="2026-09-01",
+    age_verdict = age_band_transitions(age_facts, as_of="2026-09-01",
                                    next_on="2027-09-01", max_age=20)
-    assert verdict.transition_moved == 4
-    assert verdict.transition_ageing_out == ("Cid", "Dee")
-    assert verdict.transition_entering_senior == 1
-    assert verdict.transition_blockers == ("ageing_out:2",)
-    assert ("under_16", "age_16_17", 1) in verdict.transition_matrix
-    assert ("age_21_24", "age_25_plus", 1) in verdict.transition_matrix
+    assert age_verdict.transition_moved == 4
+    assert age_verdict.transition_ageing_out == ("Cid", "Dee")
+    assert age_verdict.transition_entering_senior == 1
+    assert age_verdict.transition_blockers == ("ageing_out:2",)
+    assert ("under_16", "age_16_17", 1) in age_verdict.transition_matrix
+    assert ("age_21_24", "age_25_plus", 1) in age_verdict.transition_matrix
 
 
 def test_age_band_transition_refusals() -> None:
@@ -112,30 +112,31 @@ def test_division_age_transition_board(repo: Repository) -> None:
     from seasonline.eligibility_forecast import division_age_transition
     from tests.factories import league_setup, make_player, register_for
 
-    setup = league_setup(repo)
-    player = make_player(repo, "Transition Ana", date_of_birth="2010-09-02")
-    register_for(repo, player, setup["teams"][0])
-    board = division_age_transition(
-        repo, int(setup["division"]["id"]), as_of="2026-09-01",
+    division_setup = league_setup(repo)
+    division_player = make_player(repo, "Transition Ana", date_of_birth="2010-09-02")
+    register_for(repo, division_player, division_setup["teams"][0])
+    division_board = division_age_transition(
+        repo, int(division_setup["division"]["id"]), as_of="2026-09-01",
         next_on="2027-09-01")
-    assert board["players"] == 1 and board["moved"] == 1
-    assert board["matrix"] == [{"from_band": "under_16",
+    assert division_board["players"] == 1 and division_board["moved"] == 1
+    assert division_board["matrix"] == [{"from_band": "under_16",
                                 "to_band": "age_16_17", "players": 1}]
 
 
 def test_homegrown_quota_board_ranks_shortfalls() -> None:
     from seasonline.eligibility_forecast import HomegrownFact, homegrown_quota_board
 
-    board = homegrown_quota_board((
+    homegrown_board = homegrown_quota_board((
         HomegrownFact("Alpha", 20, 9), HomegrownFact("Beta", 18, 5),
         HomegrownFact("Gamma", 12, 8), HomegrownFact("Delta", 0, 0)),
         quota_minimum=8)
-    assert [line.line_team for line in board.quota_lines] == [
+    assert [homegrown_line.line_team for homegrown_line in homegrown_board.quota_lines] == [
         "Delta", "Beta", "Alpha", "Gamma"]
-    assert board.quota_compliant_teams == 2
-    assert board.quota_total_shortfall == 11
-    assert board.quota_blockers == ("homegrown_shortfall:11",)
-    beta = next(line for line in board.quota_lines if line.line_team == "Beta")
+    assert homegrown_board.quota_compliant_teams == 2
+    assert homegrown_board.quota_total_shortfall == 11
+    assert homegrown_board.quota_blockers == ("homegrown_shortfall:11",)
+    beta = next(homegrown_line for homegrown_line in homegrown_board.quota_lines
+                if homegrown_line.line_team == "Beta")
     assert beta.line_share_bp == 2777 and beta.line_compliant is False
     assert_refusals((
         ("quota_minimum", lambda: homegrown_quota_board((), quota_minimum=41)),
@@ -150,31 +151,33 @@ def test_season_homegrown_board_counts_history_years(repo: Repository) -> None:
     from seasonline.eligibility_forecast import season_homegrown_board
     from tests.factories import league_setup, make_player, register_for
 
-    setup = league_setup(repo)
-    player = make_player(repo, "Homegrown Ana")
-    register_for(repo, player, setup["teams"][0])
-    board = season_homegrown_board(
-        repo, season_id=int(setup["season"]["id"]), as_of="2026-09-01",
+    season_setup = league_setup(repo)
+    season_player = make_player(repo, "Homegrown Ana")
+    register_for(repo, season_player, season_setup["teams"][0])
+    season_board = season_homegrown_board(
+        repo, season_id=int(season_setup["season"]["id"]), as_of="2026-09-01",
         required_years=1, quota_minimum=1)
-    assert board["teams"] == 2 and board["compliant_teams"] == 1
-    alpha = next(line for line in board["lines"] if line["team"] == "Alpha")
+    assert season_board["teams"] == 2 and season_board["compliant_teams"] == 1
+    alpha = next(season_line for season_line in season_board["lines"]
+                 if season_line["team"] == "Alpha")
     assert alpha["squad"] == 1 and alpha["homegrown"] == 1
     assert alpha["compliant"] is True
-    beta = next(line for line in board["lines"] if line["team"] == "Beta")
+    beta = next(season_line for season_line in season_board["lines"]
+                if season_line["team"] == "Beta")
     assert beta["squad"] == 0 and beta["shortfall"] == 1
 
 
 def test_squad_age_profile_exact_values() -> None:
     from seasonline.eligibility_forecast import squad_age_profile
 
-    profile = squad_age_profile([18, 19, 24, 24, 31, 35], min_squad=6)
-    assert profile.profile_players == 6
-    assert profile.profile_mean_age_bp == 2516
-    assert profile.profile_median_age == 24
-    assert profile.profile_youth_share_bp == 3333
-    assert profile.profile_veteran_share_bp == 3333
-    assert profile.profile_age_span == 17
-    assert profile.profile_blockers == ()
+    squad_profile = squad_age_profile([18, 19, 24, 24, 31, 35], min_squad=6)
+    assert squad_profile.profile_players == 6
+    assert squad_profile.profile_mean_age_bp == 2516
+    assert squad_profile.profile_median_age == 24
+    assert squad_profile.profile_youth_share_bp == 3333
+    assert squad_profile.profile_veteran_share_bp == 3333
+    assert squad_profile.profile_age_span == 17
+    assert squad_profile.profile_blockers == ()
     thin = squad_age_profile([20, 22])
     assert thin.profile_blockers == ("squad_below_minimum:2/11",)
     assert squad_age_profile([]).profile_median_age is None
