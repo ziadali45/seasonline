@@ -41,8 +41,8 @@ def test_appearance_bonus_blocks_and_cap(per_block, block, appearances, cap, exp
     assert appearance_bonus_due(per_block, block, appearances, cap) == expected
 
 def test_sell_on_profit_basis_floors_to_the_cent():
-    result = sell_on_amount(400000, 650001, 2000)
-    assert (result.basis_cents, result.due_cents, result.net_resale_cents) == \
+    sell_result = sell_on_amount(400000, 650001, 2000)
+    assert (sell_result.basis_cents, sell_result.due_cents, sell_result.net_resale_cents) == \
         (250001, 50000, 600001)
 
 def test_sell_on_fee_basis_and_loss_cases():
@@ -110,12 +110,12 @@ def test_training_compensation_age_boundaries():
     assert (youngest.youth_cents, youngest.senior_cents, youngest.total_cents) == (5000, 0, 5000)
 
 def test_deadline_day_queue_ready_then_fewest_missing_gates():
-    queue = deadline_day_queue([
+    deadline_queue = deadline_day_queue([
         ("ready-late", 30, True, True, True), ("ready-early", 600, True, True, True),
         ("one-missing-early", 900, False, True, True), ("one-missing-late", 10, True, False, True),
         ("two-missing", 800, False, True, False), ("three-missing", 1000, False, False, False),
         ("ready-tie-b", 600, True, True, True)])
-    assert [(e.deal_id, e.position, e.status, e.missing_gates) for e in queue] == [
+    assert [(e.deal_id, e.position, e.status, e.missing_gates) for e in deadline_queue] == [
         ("ready-early", 1, "ready", ()), ("ready-tie-b", 2, "ready", ()),
         ("ready-late", 3, "ready", ()), ("one-missing-early", 4, "blocked", ("medical",)),
         ("one-missing-late", 5, "blocked", ("clearance",)),
@@ -289,7 +289,7 @@ def test_transfer_terms_adapters_over_stored_rows(repo, setup) -> None:
         actor=ACTOR, at=AT, status="completed")  # stored fee
     package = transfer_package_board(repo, int(transfer["id"]), instalment_count=2,
         first_due="2026-09-01", appearance_bonus_cap_cents=5000)
-    assert [row["cents"] for row in package["instalments"]] == [50001, 50000]
+    assert [transfer_row["cents"] for transfer_row in package["instalments"]] == [50001, 50000]
     assert package["maximum_cents"] == 105_001
     terms_fixture = make_fixture(repo, setup)
     repo.create("team-sheet", {"fixture_id": terms_fixture["id"], "team_id": terms_alpha["id"],
@@ -310,8 +310,8 @@ def test_transfer_deadline_extension_verb(repo, setup) -> None:
     from seasonline.transfer_adapters import transfer_deadline_extension
     from tests.factories import make_registered_player, request_transfer
 
-    player = make_registered_player(repo, "Deadline Deal", setup["teams"][0])
-    transfer = request_transfer(repo, player, setup["teams"][1])
+    transfer_player = make_registered_player(repo, "Deadline Deal", setup["teams"][0])
+    transfer = request_transfer(repo, transfer_player, setup["teams"][1])
     verdict = transfer_deadline_extension(repo, int(transfer["id"]), submitted_on="2026-10-02",
         deal_sheet_on="2026-09-30", extension_days=2)
     assert verdict["status"] == "extension_granted"
