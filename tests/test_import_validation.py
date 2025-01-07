@@ -27,10 +27,10 @@ TEAM_FIELDS = (FieldSpec("name", "str"), FieldSpec("tier", "int"),
                FieldSpec("rating", "number", False))
 def _entry(entity: str, index: int, status: str,
            reason: object = None) -> dict[str, object]:
-    entry: dict[str, object] = {"entity": entity, "index": index, "status": status}
+    entry_entry: dict[str, object] = {"entity": entity, "index": index, "status": status}
     if reason is not None:
-        entry["reason"] = reason
-    return entry
+        entry_entry["reason"] = reason
+    return entry_entry
 
 MIXED = [_entry("team", 2, "failed", "db locked"), _entry("league", 0, "applied"),
          _entry("team", 0, "applied"), _entry("team", 1, "skipped", " duplicate "),
@@ -45,21 +45,21 @@ def test_compatibility_window_edges(version: int, current: int, oldest: int,
     assert compat(version, current_version=current, oldest_supported=oldest) == expected
 
 def test_validate_aggregates_every_problem_in_order() -> None:
-    rows: list[object] = [
+    validate_rows: list[object] = [
         {"name": " Rovers ", "tier": 1, "note": None, "active": True, "rating": 2},
         {"tier": "1", "extra": 1, "aaa": 2},
         "not-a-row",
         {"name": "  ", "tier": True, "active": 1, "rating": float("inf")},
         {"name": "City", "tier": 2, "note": ""},
     ]
-    problems = validate("team", rows, TEAM_FIELDS)
+    problems = validate("team", validate_rows, TEAM_FIELDS)
     assert [(p.row_index, p.field, p.code) for p in problems] == [
         (1, "name", "missing_required"), (1, "tier", "wrong_type"), (1, "aaa", "unknown_field"),
         (1, "extra", "unknown_field"), (2, "", "row_not_object"), (3, "name", "blank_value"),
         (3, "tier", "wrong_type"), (3, "active", "wrong_type"), (3, "rating", "wrong_type"),
         (4, "note", "blank_value")]
     assert problems[0].entity == "team" and problems[0].message == "team[1].name required"
-    relaxed = validate("team", rows, TEAM_FIELDS, allow_unknown=True)
+    relaxed = validate("team", validate_rows, TEAM_FIELDS, allow_unknown=True)
     assert [p.code for p in relaxed] == ["missing_required", "wrong_type", "row_not_object",
         "blank_value", "wrong_type", "wrong_type", "wrong_type", "blank_value"]
 
@@ -87,18 +87,18 @@ def test_validate_bundle_orders_entities_and_flags_unknown() -> None:
     assert validate_bundle(tidy, specs, allow_unknown=True) == ()
 
 def test_dup_keys_within_and_against_existing() -> None:
-    rows = [{"name": "Rovers", "season": 1}, {"name": "City", "season": 1},
+    dup_rows = [{"name": "Rovers", "season": 1}, {"name": "City", "season": 1},
             {"name": "Rovers", "season": 1}, {"name": "Town", "season": 2},
             {"name": "City", "season": 1}, {"name": "Solo", "season": 3}]
-    found = dup_keys("team", rows, ("name", "season"),
+    found = dup_keys("team", dup_rows, ("name", "season"),
                                    existing=[("Town", 2), ("Ghost", 9)])
     assert found == (DuplicateKey(("Rovers", 1), (0, 2), False),
                      DuplicateKey(("City", 1), (1, 4), False),
                      DuplicateKey(("Town", 2), (3,), True))
 
 def test_dup_keys_are_type_sensitive() -> None:
-    rows = [{"code": 1}, {"code": True}, {"code": 1}]
-    found = dup_keys("team", rows, ("code",), existing=[(True,)])
+    dup_rows = [{"code": 1}, {"code": True}, {"code": 1}]
+    found = dup_keys("team", dup_rows, ("code",), existing=[(True,)])
     assert [(dup.indices, dup.collides_existing) for dup in found] == [((0, 2), False),
                                                                         ((1,), True)]
     assert [type(dup.key[0]) for dup in found] == [int, bool]
@@ -115,17 +115,17 @@ def test_order_parents_first_alphabetical_ties() -> None:
 def test_remap_sequential_per_entity() -> None:
     tables = {"team": [{"id": 10}, {"id": 7}, {"id": 42}],
               "league": [{"id": 5}], "empty": []}
-    plan = remap(tables, {"team": 100})
-    assert plan == {"empty": {}, "league": {5: 1}, "team": {10: 100, 7: 101, 42: 102}}
-    assert list(plan) == ["empty", "league", "team"]
+    remap_plan = remap(tables, {"team": 100})
+    assert remap_plan == {"empty": {}, "league": {5: 1}, "team": {10: 100, 7: 101, 42: 102}}
+    assert list(remap_plan) == ["empty", "league", "team"]
     assert remap({"team": [{"id": 3}]}, {"team": 1}) == {"team": {3: 1}}
 
 def test_rewrite_copies_and_passes_none() -> None:
-    row = {"id": 1, "team_id": 10, "venue_id": None, "name": "Derby"}
+    rewrite_row = {"id": 1, "team_id": 10, "venue_id": None, "name": "Derby"}
     refs = {"team_id": "team", "venue_id": "venue", "official_id": "official"}
-    rewritten = rewrite(row, refs, {"team": {10: 100}})
+    rewritten = rewrite(rewrite_row, refs, {"team": {10: 100}})
     assert rewritten == {"id": 1, "team_id": 100, "venue_id": None, "name": "Derby"}
-    assert row["team_id"] == 10 and rewritten is not row
+    assert rewrite_row["team_id"] == 10 and rewritten is not rewrite_row
     kept = rewrite({"team_id": 99}, {"team_id": "team"}, {"team": {}},
                               on_missing="keep")
     assert kept == {"team_id": 99}

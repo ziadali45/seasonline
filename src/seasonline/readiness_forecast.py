@@ -225,3 +225,89 @@ def official_grade_coverage(facts: Sequence[OfficialFact], *,
         coverage_shortfall=coverage_shortfall,
         coverage_blockers=((f"official_grade_shortfall:{coverage_shortfall}",)
                            if coverage_shortfall else ()))
+
+
+def division_official_coverage(repo: Repository, division_id: int, *,
+                               as_of: str, fixtures_per_week: int = 1,
+                               crew_per_fixture: int = 1) -> dict[str, object]:
+    """Official grade coverage for one division at its tier.
+
+    Supply is every active official in the league register -- the
+    pool appointments actually draw from -- judged against the
+    level this division's tier demands.  A top-tier division with
+    two level-8 officials and four fixtures a week is short, and
+    the board says by how many, not merely that cover is thin.
+    """
+    coverage_division = repo.get("division", division_id)
+    parse_date(as_of, field="as_of")
+    coverage_rows = repo.store.query(
+        "SELECT full_name, role, qualification_level, status FROM officials"
+        " ORDER BY qualification_level DESC, full_name, id")
+    coverage_verdict = official_grade_coverage(tuple(
+        OfficialFact(grade_name=str(coverage_row["full_name"]),
+                     grade_role=str(coverage_row["role"]),
+                     grade_level=int(str(coverage_row["qualification_level"])),
+                     grade_status=str(coverage_row["status"]))
+        for coverage_row in coverage_rows),
+        division_tier=int(str(coverage_division["tier"])),
+        fixtures_per_week=fixtures_per_week, crew_per_fixture=crew_per_fixture)
+    return {"division_id": division_id, "division": coverage_division["name"],
+            "tier": coverage_verdict.coverage_tier, "as_of": as_of,
+            "required_level": coverage_verdict.coverage_required_level,
+            "eligible_officials": coverage_verdict.coverage_eligible,
+            "by_level": {str(level): count for level, count
+                         in coverage_verdict.coverage_by_level},
+            "fixtures_per_week": fixtures_per_week,
+            "crew_per_fixture": crew_per_fixture,
+            "shortfall": coverage_verdict.coverage_shortfall,
+            "blockers": list(coverage_verdict.coverage_blockers)}
+
+
+class VenueReadiness(NamedTuple):
+    """One venue's readiness: certification, status, capacity."""
+
+    venue_ready: bool
+    venue_level: str
+    venue_blockers: tuple[str, ...]
+    venue_capacity: int
+    venue_pitches: int
+
+
+def venue_readiness(*, status: str, capacity: int | None, pitches: int,
+                    surface: str | None, floodlights: bool,
+                    division_tier: int,
+                    cert_expired: int = 0) -> VenueReadiness:
+    """Judge one venue's readiness to host a division tier.
+
+    Certification level is derived from stored facts through the
+    venue ladder (floodlight lux is not stored, so floodlights
+    count at the level-B threshold when present and zero when
+    absent -- stated here rather than invented per venue).  A
+    venue in maintenance or closed never hosts; expired
+    certification documents block however good the pitch is.
+    """
+    from seasonline.venue_certification import VenueFacts, certify_venue
+
+    _ready_bad(status not in ("active", "maintenance", "closed", "archived"),
+               "venue_status", f"unknown venue status {status!r}")
+    _ready_bad(capacity is not None and capacity < 0, "venue_capacity",
+               "venue capacity must not be negative")
+    _ready_bad(cert_expired < 0, "venue_cert_expired",
+               "expired certificate count must not be negative")
+    venue_surface = surface if surface in ("grass", "hybrid", "artificial",
+                                           "hard") else "grass"
+    venue_cert = certify_venue(VenueFacts(
+        facts_capacity=capacity or 0,
+        facts_floodlight_lux=200 if floodlights else 0,
+        facts_surface=venue_surface, facts_pitches=pitches))
+    venue_floor = {"A": 1, "B": 2, "C": 4, "D": 6, "E": 8}[venue_cert.certified_level]
+    venue_blockers = tuple(blocker for blocker in (
+        f"venue_status:{status}" if status != "active" else "",
+        f"certification_level:{venue_cert.certified_level}_hosts_tier_"
+        f"{venue_floor}_and_below" if division_tier < venue_floor else "",
+        f"certification_expired:{cert_expired}" if cert_expired else "",
+        "capacity_not_recorded" if capacity is None else "") if blocker)
+    return VenueReadiness(
+        venue_ready=not venue_blockers, venue_level=venue_cert.certified_level,
+        venue_blockers=venue_blockers, venue_capacity=capacity or 0,
+        venue_pitches=pitches)

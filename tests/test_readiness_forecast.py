@@ -94,3 +94,42 @@ def test_official_grade_coverage_by_tier() -> None:
         ("coverage_crew", lambda: official_grade_coverage(
             (), division_tier=1, crew_per_fixture=0)),
     ), InputError)
+
+
+def test_division_official_coverage_board(repo: Repository) -> None:
+    from seasonline.readiness_forecast import division_official_coverage
+    from tests.factories import league_setup, make_official
+
+    coverage_setup = league_setup(repo)
+    make_official(repo, "Senior Ref", qualification_level=9)
+    make_official(repo, "Junior Ref", qualification_level=3)
+    coverage_board = division_official_coverage(
+        repo, int(coverage_setup["division"]["id"]), as_of="2026-09-01",
+        fixtures_per_week=2)
+    assert coverage_board["tier"] == 1
+    assert coverage_board["required_level"] == 8
+    assert coverage_board["eligible_officials"] == 1
+    assert coverage_board["shortfall"] == 1
+    assert coverage_board["by_level"] == {"9": 1}
+
+
+def test_venue_readiness_judges_status_level_and_paperwork() -> None:
+    from seasonline.readiness_forecast import venue_readiness
+
+    ready_verdict = venue_readiness(
+        status="active", capacity=6000, pitches=2, surface="grass",
+        floodlights=True, division_tier=4)
+    assert ready_verdict.venue_ready is True
+    assert ready_verdict.venue_level == "C"
+    closed_verdict = venue_readiness(
+        status="maintenance", capacity=6000, pitches=2, surface="grass",
+        floodlights=True, division_tier=4, cert_expired=1)
+    assert closed_verdict.venue_ready is False
+    assert closed_verdict.venue_blockers == (
+        "venue_status:maintenance", "certification_expired:1")
+    small_verdict = venue_readiness(
+        status="active", capacity=None, pitches=1, surface=None,
+        floodlights=False, division_tier=1)
+    assert "capacity_not_recorded" in small_verdict.venue_blockers
+    assert any(blocker.startswith("certification_level:")
+               for blocker in small_verdict.venue_blockers)
