@@ -15,11 +15,11 @@ WINDOW = {"starts_on": "2026-09-01", "ends_on": "2026-11-29"}  # 90 days
 
 def test_recognition_exact_legs() -> None:
     # 45 of 90 days elapsed: half the 900_00 package recognised.
-    row = sponsor_recognition(90_000, 45_000, 45_000, as_of="2026-10-15", **WINDOW)
-    assert (row.recognition_recognised_cents,
-            row.recognition_deferred_cents, row.recognition_elapsed_days,
-            row.recognition_total_days, row.recognition_invoiced_gap_cents,
-            row.recognition_paid_gap_cents, row.recognition_verdict) == (
+    recognition_row = sponsor_recognition(90_000, 45_000, 45_000, as_of="2026-10-15", **WINDOW)
+    assert (recognition_row.recognition_recognised_cents,
+            recognition_row.recognition_deferred_cents, recognition_row.recognition_elapsed_days,
+            recognition_row.recognition_total_days, recognition_row.recognition_invoiced_gap_cents,
+            recognition_row.recognition_paid_gap_cents, recognition_row.recognition_verdict) == (
         45_000, 45_000, 45, 90, 0, 0, "on_track")
     before = sponsor_recognition(90_000, 0, 0, as_of="2026-08-01", **WINDOW)
     assert (before.recognition_elapsed_days, before.recognition_recognised_cents) == (0, 0)
@@ -121,11 +121,12 @@ def test_recognition_exceptions_ageing_boards(repo, setup) -> None:
                              sponsor_id=int(sponsor["id"]), due_on="2026-09-15")
     add_invoice_line(repo, invoice, description="Rights", quantity=1, unit_cents=45_000)
     issue_invoice(repo, invoice, as_of="2026-09-01")
-    board = sponsor_recognition_board(repo, as_of="2026-10-15")
-    assert board["unrecognised"] == ["Undated"]
-    assert (board["recognised_cents"], board["deferred_cents"]) == (45_000, 45_000)
-    assert board["sponsors"][0]["verdict"] == "cash_behind"
-    schedule = board["sponsors"][0]["schedule"]
+    recognition_board = sponsor_recognition_board(repo, as_of="2026-10-15")
+    assert recognition_board["unrecognised"] == ["Undated"]
+    assert (recognition_board["recognised_cents"],
+            recognition_board["deferred_cents"]) == (45_000, 45_000)
+    assert recognition_board["sponsors"][0]["verdict"] == "cash_behind"
+    schedule = recognition_board["sponsors"][0]["schedule"]
     assert [(row["month_start"], row["recognised_cents"],
              row["cumulative_cents"]) for row in schedule] == [
         ("2026-09-01", 30_000, 30_000), ("2026-10-01", 31_000, 61_000),
@@ -152,16 +153,17 @@ def test_recognition_schedule_exact_months() -> None:
     )
 
     # 90_000 over 90 days: Sep 30d, Oct 31d, Nov 29d.
-    lines = recognition_schedule(90_000, **WINDOW)
-    assert [(row.month_start.isoformat(), row.month_days_covered,
-             row.month_recognised_cents, row.month_cumulative_cents,
-             row.month_cumulative_basis_points) for row in lines] == [
+    recognition_lines = recognition_schedule(90_000, **WINDOW)
+    assert [(recognition_row.month_start.isoformat(), recognition_row.month_days_covered,
+             recognition_row.month_recognised_cents, recognition_row.month_cumulative_cents,
+             recognition_row.month_cumulative_basis_points)
+             for recognition_row in recognition_lines] == [
         ("2026-09-01", 30, 30_000, 30_000, 3_333), ("2026-10-01", 31, 31_000, 61_000, 6_777),
         ("2026-11-01", 29, 29_000, 90_000, 10_000)]
     # Odd cents: floors per month, last month takes the remainder.
     odd = recognition_schedule(100_001, starts_on="2026-09-15", ends_on="2026-11-14")
-    assert sum(row.month_recognised_cents for row in odd) == 100_001
-    assert [row.month_days_covered for row in odd] == [16, 31, 14]
+    assert sum(recognition_row.month_recognised_cents for recognition_row in odd) == 100_001
+    assert [recognition_row.month_days_covered for recognition_row in odd] == [16, 31, 14]
     assert deferred_at_month_end(90_000, as_of="2026-08-15", **WINDOW) == 90_000
     assert deferred_at_month_end(90_000, as_of="2026-10-20", **WINDOW) == 29_000
     assert deferred_at_month_end(90_000, as_of="2027-02-01", **WINDOW) == 0
@@ -190,11 +192,11 @@ def test_ageing_bucket_boundaries_exact() -> None:
     balances = tuple(OpenBalance("team_fee", date(2026, 11, 14)
                     - timedelta(days=overdue), 100 * (index + 1))
         for index, overdue in enumerate((0, 1, 30, 31, 60, 61, 90, 91)))
-    line = arrears_ageing_by_fee_type(balances, as_of="2026-11-14")[0]
-    assert (line.ageing_current_cents, line.ageing_1_30_cents,
-            line.ageing_31_60_cents, line.ageing_61_90_cents,
-            line.ageing_over_90_cents, line.ageing_total_cents,
-            line.ageing_verdict) == (100, 500, 900, 1_300, 800, 3_600, "critical")
+    ageing_line = arrears_ageing_by_fee_type(balances, as_of="2026-11-14")[0]
+    assert (ageing_line.ageing_current_cents, ageing_line.ageing_1_30_cents,
+            ageing_line.ageing_31_60_cents, ageing_line.ageing_61_90_cents,
+            ageing_line.ageing_over_90_cents, ageing_line.ageing_total_cents,
+            ageing_line.ageing_verdict) == (100, 500, 900, 1_300, 800, 3_600, "critical")
 
 
 def test_exception_kinds_and_ageing_concentration() -> None:
@@ -209,9 +211,9 @@ def test_exception_kinds_and_ageing_concentration() -> None:
         ("Beta", 90_000, 45_000, 50_000, "2026-09-01", "2026-11-29"),
         ("Gamma", 90_000, 45_000, 0, "2026-09-01", "2026-11-29"),), as_of="2026-10-15")
     kinds = exception_kind_lines(exceptions)
-    assert [(row.kind_name, row.kind_count, row.kind_amount_cents,
-             row.kind_share_basis_points, row.kind_sponsors)
-            for row in kinds] == [("recognised_unpaid", 1, 45_000, 8_181, ("Gamma",)),
+    assert [(exception_row.kind_name, exception_row.kind_count, exception_row.kind_amount_cents,
+             exception_row.kind_share_basis_points, exception_row.kind_sponsors)
+            for exception_row in kinds] == [("recognised_unpaid", 1, 45_000, 8_181, ("Gamma",)),
         ("over_invoiced", 1, 5_000, 909, ("Acme",)), ("overpaid", 1, 5_000, 909, ("Beta",))]
     ageing = arrears_ageing_by_fee_type((OpenBalance("sponsor", date(2026, 9, 15), 30_000),
         OpenBalance("team_fee", date(2026, 12, 1), 10_000),), as_of="2026-11-14")
@@ -237,11 +239,11 @@ def test_ageing_by_party_exact() -> None:
         PartyBalance("Acme", "sponsor", date(2026, 12, 1), 10_000),
         PartyBalance("Alpha", "team_fee", date(2026, 11, 1), 5_000),
         PartyBalance("Beta", "team_fee", date(2026, 12, 15), 7_500),), as_of="2026-11-14")
-    assert [(row.partyageing_name, row.partyageing_invoices,
-             row.partyageing_fee_types, row.partyageing_current_cents,
-             row.partyageing_overdue_cents, row.partyageing_oldest_days,
-             row.partyageing_total_cents, row.partyageing_verdict)
-            for row in lines] == [
+    assert [(ageing_row.partyageing_name, ageing_row.partyageing_invoices,
+             ageing_row.partyageing_fee_types, ageing_row.partyageing_current_cents,
+             ageing_row.partyageing_overdue_cents, ageing_row.partyageing_oldest_days,
+             ageing_row.partyageing_total_cents, ageing_row.partyageing_verdict)
+            for ageing_row in lines] == [
         ("Acme", 2, ("sponsor",), 10_000, 40_000, 105, 50_000, "critical"),
         ("Alpha", 1, ("team_fee",), 0, 5_000, 13, 5_000, "watch"),
         ("Beta", 1, ("team_fee",), 7_500, 0, 0, 7_500, "clear")]
@@ -259,10 +261,10 @@ def test_instalment_alignment_exact() -> None:
     from seasonline.sponsor_recognition import instalment_alignment
 
     lines = instalment_alignment(90_000, (45_000, 45_000), ("2026-09-01", "2026-11-29"), **WINDOW)
-    assert [(row.alignment_number, row.alignment_due_on.isoformat(),
-             row.alignment_billed_cumulative_cents,
-             row.alignment_recognised_cents, row.alignment_gap_cents,
-             row.alignment_verdict) for row in lines] == [
+    assert [(instalment_row.alignment_number, instalment_row.alignment_due_on.isoformat(),
+             instalment_row.alignment_billed_cumulative_cents,
+             instalment_row.alignment_recognised_cents, instalment_row.alignment_gap_cents,
+             instalment_row.alignment_verdict) for instalment_row in lines] == [
         (1, "2026-09-01", 45_000, 1_000, 44_000, "ahead"),
         (2, "2026-11-29", 90_000, 90_000, 0, "aligned")]
     behind = instalment_alignment(90_000, (10_000, 80_000), ("2026-10-15", "2026-11-29"), **WINDOW)
@@ -278,13 +280,13 @@ def test_instalment_alignment_exact() -> None:
 def test_sponsor_cash_forecast_exact() -> None:
     from seasonline.sponsor_forecast import sponsor_cash_forecast
 
-    lines = sponsor_cash_forecast((("Acme", 90_000, 45_000, "2026-09-01", "2026-11-29", 2),
+    sponsor_lines = sponsor_cash_forecast((("Acme", 90_000, 45_000, "2026-09-01", "2026-11-29", 2),
         ("Beta", 60_000, 60_000, "2026-09-01", "2026-11-29", 2),
         ("Gamma", 30_000, 0, "2026-12-01", "2027-02-28", 3),
     ), as_of="2026-10-15", horizon_months=4)
-    assert [(row.forecast_month_start.isoformat(), row.forecast_due_cents,
-             row.forecast_overdue_cents, row.forecast_cumulative_cents,
-             row.forecast_sponsors) for row in lines] == [
+    assert [(sponsor_row.forecast_month_start.isoformat(), sponsor_row.forecast_due_cents,
+             sponsor_row.forecast_overdue_cents, sponsor_row.forecast_cumulative_cents,
+             sponsor_row.forecast_sponsors) for sponsor_row in sponsor_lines] == [
         ("2026-10-01", 45_000, 45_000, 45_000, ("Acme",)), ("2026-11-01", 0, 0, 45_000, ()),
         ("2026-12-01", 10_000, 0, 55_000, ("Gamma",)),
         ("2027-01-01", 10_000, 0, 65_000, ("Gamma",))]
