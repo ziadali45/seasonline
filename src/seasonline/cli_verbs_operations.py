@@ -67,6 +67,8 @@ OPERATIONS_VERBS: tuple[Verb, ...] = (
     D("booking cancel", "Cancel a requested or confirmed booking", args=BOOKING_REASON),
     S("document refresh", "Sweep document expiry statuses at a date",
          args=(req("as_of", "date"), A("warn_days", "int", default=30))),
+    D("document certification-forecast", "Certification expiry forecast",
+         args=(*AS_OF, A("owner_type"))),
     D("clearance record", "Record a medical clearance (supersedes current)",
          args=(req("player_id", "int"), req("cleared_on", "date"),
                req("expires_on", "date"), A("provider"),

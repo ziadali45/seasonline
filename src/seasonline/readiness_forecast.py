@@ -16,6 +16,7 @@ from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _ready_bad
 from seasonline.money import basis_points_of
+from seasonline.repository import Repository
 from seasonline.timeutil import parse_date
 
 CERT_OWNERS = ("venue", "official", "league", "team", "player")
@@ -77,8 +78,7 @@ def certification_expiry_forecast(facts: Sequence[CertFact], *,
     cert_future_dates: list[str] = []
     cert_live_total = 0
     for cert_fact in facts:
-        _ready_bad(cert_fact.cert_owner_type not in CERT_OWNERS,
-                   "cert_owner_type",
+        _ready_bad(cert_fact.cert_owner_type not in CERT_OWNERS, "cert_owner_type",
                    f"certification owner must be one of {CERT_OWNERS}")
         _ready_bad(not cert_fact.cert_owner.strip(), "cert_owner",
                    "certification fact must name its owner")
@@ -94,24 +94,134 @@ def certification_expiry_forecast(facts: Sequence[CertFact], *,
         cert_days = (cert_expires - cert_day).days
         cert_counts[_cert_bucket(cert_days)] += 1
         if cert_days < 0:
-            cert_expired_names.append(
-                f"{cert_fact.cert_owner_type}:{cert_fact.cert_owner}:"
+            cert_expired_names.append( f"{cert_fact.cert_owner_type}:{cert_fact.cert_owner}:"
                 f"{cert_fact.cert_kind}:{-cert_days}d_overdue")
         else:
             cert_future_dates.append(cert_expires.isoformat())
     cert_expiring_90 = sum(cert_counts[bucket] for bucket in
                            ("expired", "within_30_days", "within_90_days"))
-    return CertForecast(
-        cert_buckets=tuple((bucket, cert_counts[bucket])
-                           for bucket in CERT_BUCKETS),
-        cert_total=cert_live_total,
-        cert_expired=tuple(sorted(cert_expired_names)),
-        cert_expiring_90=cert_expiring_90,
+    return CertForecast( cert_buckets=tuple((bucket, cert_counts[bucket])
+                           for bucket in CERT_BUCKETS), cert_total=cert_live_total,
+        cert_expired=tuple(sorted(cert_expired_names)), cert_expiring_90=cert_expiring_90,
         cert_share_90_bp=basis_points_of(cert_expiring_90, cert_live_total),
-        cert_next_expiry=min(cert_future_dates) if cert_future_dates else None,
-        cert_blockers=tuple(
-            blocker for blocker in (
-                f"certification_expired:{len(cert_expired_names)}"
-                if cert_expired_names else "",
-                f"certification_no_expiry:{cert_counts['no_expiry']}"
+        cert_next_expiry=min(cert_future_dates) if cert_future_dates else None, cert_blockers=tuple(
+            blocker for blocker in ( f"certification_expired:{len(cert_expired_names)}"
+                if cert_expired_names else "", f"certification_no_expiry:{cert_counts['no_expiry']}"
                 if cert_counts["no_expiry"] else "") if blocker))
+
+
+def certification_forecast_board(repo: Repository, *, as_of: str,
+                                 owner_type: str | None = None, ) -> dict[str, object]:
+    """Certification expiry forecast over stored documents.
+
+    Owner names resolve per owner type in one query per type --
+    venues and officials by name, other owners by id label -- so
+    an expired licence names whose it is.  ``owner_type`` narrows
+    the board to one owner kind; an unknown kind refuses through
+    the pure forecast's own validation by way of a probe fact is
+    avoided: the filter is checked here against the same tuple.
+    """
+    _ready_bad(owner_type is not None and owner_type not in CERT_OWNERS, "cert_owner_type",
+               f"certification owner must be one of {CERT_OWNERS}")
+    cert_rows = repo.store.query( "SELECT owner_type, owner_id, document_type, expires_on, status"
+        " FROM documents WHERE status IN ('valid', 'expiring')"
+        " ORDER BY expires_on, owner_type, owner_id")
+    cert_venue_names = {int(str(row["id"])): str(row["name"]) for row in
+                        repo.store.query("SELECT id, name FROM venues")}
+    cert_official_names = {int(str(row["id"])): str(row["full_name"]) for row in
+                           repo.store.query("SELECT id, full_name FROM officials")}
+    cert_facts = []
+    for cert_row in cert_rows:
+        cert_kind_owner = str(cert_row["owner_type"])
+        if owner_type is not None and cert_kind_owner != owner_type:
+            continue
+        cert_owner_id = int(str(cert_row["owner_id"]))
+        if cert_kind_owner == "venue":
+            cert_owner_name = cert_venue_names.get(cert_owner_id, f"venue:{cert_owner_id}")
+        elif cert_kind_owner == "official":
+            cert_owner_name = cert_official_names.get( cert_owner_id, f"official:{cert_owner_id}")
+        else:
+            cert_owner_name = f"{cert_kind_owner}:{cert_owner_id}"
+        cert_facts.append(CertFact( cert_owner_type=cert_kind_owner, cert_owner=cert_owner_name,
+            cert_kind=str(cert_row["document_type"]), cert_expires_on=(str(cert_row["expires_on"])
+                             if cert_row["expires_on"] is not None else None),
+            cert_status=str(cert_row["status"])))
+    cert_verdict = certification_expiry_forecast(tuple(cert_facts), as_of=as_of)
+    return {"as_of": as_of, "owner_type": owner_type, "total": cert_verdict.cert_total,
+            "buckets": dict(cert_verdict.cert_buckets), "expired": list(cert_verdict.cert_expired),
+            "expiring_within_90_days": cert_verdict.cert_expiring_90,
+            "share_within_90_basis_points": cert_verdict.cert_share_90_bp,
+            "next_expiry": cert_verdict.cert_next_expiry,
+            "blockers": list(cert_verdict.cert_blockers)}
+
+
+class OfficialFact(NamedTuple):
+    """One official's grade and availability for coverage judging."""
+
+    grade_name: str
+    grade_role: str
+    grade_level: int
+    grade_status: str = "active"
+
+
+class GradeCoverage(NamedTuple):
+    """Official grade coverage against a division tier's floor."""
+
+    coverage_tier: int
+    coverage_required_level: int
+    coverage_eligible: int
+    coverage_by_level: tuple[tuple[int, int], ...]
+    coverage_shortfall: int
+    coverage_blockers: tuple[str, ...]
+
+
+def required_official_level(division_tier: int) -> int:
+    """Minimum qualification level a division tier demands.
+
+    Tier 1 (top) demands level 8 officials, easing one level per
+    tier to a floor of level 1 at tier 8 and below -- a junior
+    division still needs a qualified official, never none.
+    """
+    _ready_bad(not 1 <= division_tier <= 20, "coverage_tier",
+               "division tier must lie in 1..20")
+    return max(9 - division_tier, 1)
+
+
+def official_grade_coverage(facts: Sequence[OfficialFact], *,
+                            division_tier: int,
+                            fixtures_per_week: int = 1,
+                            crew_per_fixture: int = 1) -> GradeCoverage:
+    """Judge whether enough qualified officials cover a division.
+
+    Demand is fixtures times crew; supply is active officials at
+    or above the tier's required level.  Unavailable, suspended
+    and retired officials never count, however senior -- coverage
+    on paper that cannot take a fixture is not coverage.  The
+    by-level tally counts eligible officials only, best first.
+    """
+    coverage_required = required_official_level(division_tier)
+    _ready_bad(not 1 <= fixtures_per_week <= 100, "coverage_fixtures",
+               "fixtures per week must lie in 1..100")
+    _ready_bad(not 1 <= crew_per_fixture <= 10, "coverage_crew",
+               "crew per fixture must lie in 1..10")
+    coverage_by_level: dict[int, int] = {}
+    for coverage_fact in facts:
+        _ready_bad(not coverage_fact.grade_name.strip(), "grade_name",
+                   "official fact must name the official")
+        _ready_bad(not 1 <= coverage_fact.grade_level <= 10, "grade_level",
+                   "qualification level must lie in 1..10")
+        if coverage_fact.grade_status != "active":
+            continue
+        if coverage_fact.grade_level >= coverage_required:
+            coverage_by_level[coverage_fact.grade_level] = \
+                coverage_by_level.get(coverage_fact.grade_level, 0) + 1
+    coverage_eligible = sum(coverage_by_level.values())
+    coverage_demand = fixtures_per_week * crew_per_fixture
+    coverage_shortfall = max(coverage_demand - coverage_eligible, 0)
+    return GradeCoverage(
+        coverage_tier=division_tier, coverage_required_level=coverage_required,
+        coverage_eligible=coverage_eligible,
+        coverage_by_level=tuple(sorted(coverage_by_level.items(), reverse=True)),
+        coverage_shortfall=coverage_shortfall,
+        coverage_blockers=((f"official_grade_shortfall:{coverage_shortfall}",)
+                           if coverage_shortfall else ()))

@@ -2,16 +2,15 @@
 
 from seasonline.errors import InputError
 from seasonline.readiness_forecast import CertFact, certification_expiry_forecast
+from seasonline.repository import Repository
 from tests.factories import assert_refusals
 
-CERT_FACTS = (
-    CertFact("venue", "Arena", "insurance", "2026-08-01"),
+CERT_FACTS = ( CertFact("venue", "Arena", "insurance", "2026-08-01"),
     CertFact("venue", "Arena", "licence", "2026-09-20"),
     CertFact("official", "Ref One", "licence", "2026-11-15"),
     CertFact("official", "Ref Two", "licence", "2027-06-01"),
     CertFact("venue", "Dome", "insurance", None),
-    CertFact("venue", "Dome", "insurance", "2025-01-01", "superseded"),
-)
+    CertFact("venue", "Dome", "insurance", "2025-01-01", "superseded"), )
 
 
 def test_certification_forecast_buckets_and_blockers() -> None:
@@ -24,8 +23,7 @@ def test_certification_forecast_buckets_and_blockers() -> None:
     assert cert_verdict.cert_expiring_90 == 3
     assert cert_verdict.cert_share_90_bp == 6000
     assert cert_verdict.cert_next_expiry == "2026-09-20"
-    assert cert_verdict.cert_blockers == (
-        "certification_expired:1", "certification_no_expiry:1")
+    assert cert_verdict.cert_blockers == ( "certification_expired:1", "certification_no_expiry:1")
 
 
 def test_certification_forecast_empty_is_clean() -> None:
@@ -42,4 +40,57 @@ def test_certification_forecast_refusals() -> None:
             (CertFact("venue", " ", "licence", None),), as_of="2026-09-01")),
         ("cert_kind", lambda: certification_expiry_forecast(
             (CertFact("venue", "Arena", "", None),), as_of="2026-09-01")),
+    ), InputError)
+
+
+def test_certification_forecast_board_over_documents(repo: Repository) -> None:
+    from seasonline.readiness_forecast import certification_forecast_board
+    from tests.factories import ACTOR, AT, league_setup
+
+    cert_setup = league_setup(repo)
+    repo.create("document", {"owner_type": "venue",
+                             "owner_id": int(cert_setup["venue"]["id"]),
+                             "title": "Arena insurance",
+                             "document_type": "insurance",
+                             "expires_on": "2026-08-01"},
+                actor=ACTOR, at=AT, status="valid")
+    cert_board = certification_forecast_board(repo, as_of="2026-09-01")
+    assert cert_board["total"] == 1
+    assert cert_board["buckets"]["expired"] == 1
+    assert cert_board["blockers"] == ["certification_expired:1"]
+    cert_filtered = certification_forecast_board(
+        repo, as_of="2026-09-01", owner_type="official")
+    assert cert_filtered["total"] == 0
+
+
+def test_official_grade_coverage_by_tier() -> None:
+    from seasonline.readiness_forecast import (
+        OfficialFact,
+        official_grade_coverage,
+        required_official_level,
+    )
+
+    assert [required_official_level(tier) for tier in (1, 2, 8, 12)] == [8, 7, 1, 1]
+    grade_facts = (
+        OfficialFact("Ref One", "referee", 9),
+        OfficialFact("Ref Two", "referee", 8),
+        OfficialFact("Ref Three", "assistant", 6),
+        OfficialFact("Ref Four", "referee", 10, "suspended"),
+    )
+    grade_verdict = official_grade_coverage(
+        grade_facts, division_tier=1, fixtures_per_week=2, crew_per_fixture=2)
+    assert grade_verdict.coverage_required_level == 8
+    assert grade_verdict.coverage_eligible == 2
+    assert grade_verdict.coverage_by_level == ((9, 1), (8, 1))
+    assert grade_verdict.coverage_shortfall == 2
+    assert grade_verdict.coverage_blockers == ("official_grade_shortfall:2",)
+    grade_lower = official_grade_coverage(grade_facts, division_tier=6)
+    assert grade_lower.coverage_eligible == 3
+    assert grade_lower.coverage_blockers == ()
+    assert_refusals((
+        ("coverage_tier", lambda: required_official_level(0)),
+        ("grade_level", lambda: official_grade_coverage(
+            (OfficialFact("Ref", "referee", 11),), division_tier=1)),
+        ("coverage_crew", lambda: official_grade_coverage(
+            (), division_tier=1, crew_per_fixture=0)),
     ), InputError)
