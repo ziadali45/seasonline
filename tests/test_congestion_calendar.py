@@ -24,19 +24,19 @@ SLOTS = (_slot(1, "Premier", date(2026, 9, 7)), _slot(1, "Cup", date(2026, 9, 9)
 
 
 def test_weekly_board_buckets_kinds_and_verdicts() -> None:
-    board = weekly_load_board(SLOTS)
-    assert [(row.load_team_id, row.load_week_start.isoformat(),
-             row.load_league, row.load_cup, row.load_playoff,
-             row.load_total, row.load_verdict) for row in board] == [
+    weekly_board = weekly_load_board(SLOTS)
+    assert [(weekly_row.load_team_id, weekly_row.load_week_start.isoformat(),
+             weekly_row.load_league, weekly_row.load_cup, weekly_row.load_playoff,
+             weekly_row.load_total, weekly_row.load_verdict) for weekly_row in weekly_board] == [
         (1, "2026-09-07", 2, 1, 1, 4, "overloaded"), (2, "2026-09-07", 2, 0, 0, 2, "busy"),
         (1, "2026-09-14", 1, 0, 0, 1, "clear")]
-    assert board[0].load_competitions == ("Cup", "Playoffs", "Premier")
-    assert board[1].load_competitions == ("Championship", "Premier")
+    assert weekly_board[0].load_competitions == ("Cup", "Playoffs", "Premier")
+    assert weekly_board[1].load_competitions == ("Championship", "Premier")
 
 
 def test_weekly_board_at_cap_and_custom_names() -> None:
-    board = weekly_load_board(SLOTS, max_per_week=4)
-    assert board[0].load_verdict == "at_cap"
+    weekly_board = weekly_load_board(SLOTS, max_per_week=4)
+    assert weekly_board[0].load_verdict == "at_cap"
     renamed = weekly_load_board((_slot(3, "League Cup", date(2026, 9, 7)),
          _slot(3, "Finals", date(2026, 9, 8))),
         cup_competition="League Cup", playoff_competition="Finals")
@@ -76,7 +76,7 @@ def test_weekly_board_refusals() -> None:
 def test_congestion_risk_scores_breaches_and_overload() -> None:
     from seasonline.congestion_calendar import congestion_risk_lines
 
-    lines = congestion_risk_lines(SLOTS)
+    congestion_lines = congestion_risk_lines(SLOTS)
     # Club 1: gaps 2 (cross, shortfall 1), 3, 1 (cross, shortfall 2),
     # 6 -- two cross breaches, one overloaded week: 6+4+2 = 12.
     # Club 2: Premier to Championship is cross-division, gap 2
@@ -84,7 +84,7 @@ def test_congestion_risk_scores_breaches_and_overload() -> None:
     assert [(row.risk_team_id, row.risk_score, row.risk_rest_breaches,
              row.risk_cross_breaches, row.risk_overloaded_weeks,
              row.risk_busiest_total, row.risk_worst_shortfall_days,
-             row.risk_verdict) for row in lines] == [(1, 12, 2, 2, 1, 4, 2, "postpone"),
+             row.risk_verdict) for row in congestion_lines] == [(1, 12, 2, 2, 1, 4, 2, "postpone"),
         (2, 4, 1, 1, 0, 2, 1, "watch")]
     calm = congestion_risk_lines((_slot(4, "Premier", date(2026, 9, 7)),
          _slot(4, "Premier", date(2026, 9, 14))))
@@ -96,20 +96,20 @@ def test_congestion_risk_scores_breaches_and_overload() -> None:
 def test_congestion_streaks_exact() -> None:
     from seasonline.congestion_calendar import congestion_streak_lines
 
-    slots = (_slot(1, "Premier", date(2026, 9, 7)),
+    congestion_slots = (_slot(1, "Premier", date(2026, 9, 7)),
         _slot(1, "Cup", date(2026, 9, 9)), _slot(1, "Premier", date(2026, 9, 14)),
         _slot(1, "Cup", date(2026, 9, 16)), _slot(1, "Premier", date(2026, 9, 21)),
         _slot(1, "Playoffs", date(2026, 9, 23)), _slot(1, "Premier", date(2026, 10, 5)),
         _slot(2, "Premier", date(2026, 9, 7)),)
-    lines = congestion_streak_lines(slots)
+    lines = congestion_streak_lines(congestion_slots)
     assert [(row.streak_team_id, row.streak_longest_loaded_weeks,
              row.streak_starts_on.isoformat() if row.streak_starts_on else None,
              row.streak_loaded_weeks, row.streak_verdict)
             for row in lines] == [(1, 3, "2026-09-07", 3, "sustained"), (2, 0, None, 0, "clear")]
-    watched = congestion_streak_lines(slots, streak_limit=4)
+    watched = congestion_streak_lines(congestion_slots, streak_limit=4)
     assert watched[0].streak_verdict == "clear"  # 3 < limit, not watch=2
     with refused("load_streak_limit", InputError):
-        congestion_streak_lines(slots, streak_limit=0)
+        congestion_streak_lines(congestion_slots, streak_limit=0)
 
 
 def test_competition_mix_and_rest_gaps_exact() -> None:
@@ -180,7 +180,7 @@ def test_postponement_candidates_exact() -> None:
     candidates = postponement_candidates(SLOTS)
     assert candidates
     assert candidates[0].candidate_relief >= candidates[-1].candidate_relief
-    assert all(row.candidate_relief > 0 for row in candidates)
+    assert all(postponement_row.candidate_relief > 0 for postponement_row in candidates)
     top = candidates[0]
     assert (top.candidate_team_id, top.candidate_week_total) == (1, 4)
     calm = postponement_candidates((_slot(1, "Premier", date(2026, 9, 7)),
@@ -195,11 +195,11 @@ def test_postponement_candidates_exact() -> None:
 def test_competition_pair_lines_exact() -> None:
     from seasonline.congestion_spans import competition_pair_lines
 
-    lines = competition_pair_lines(SLOTS)
-    assert [(row.pair_from_competition, row.pair_to_competition,
-             row.pair_gaps, row.pair_minimum_gap_days,
-             row.pair_mean_gap_basis_points, row.pair_breaches,
-             row.pair_verdict) for row in lines] == [
+    competition_lines = competition_pair_lines(SLOTS)
+    assert [(competition_row.pair_from_competition, competition_row.pair_to_competition,
+             competition_row.pair_gaps, competition_row.pair_minimum_gap_days,
+             competition_row.pair_mean_gap_basis_points, competition_row.pair_breaches,
+             competition_row.pair_verdict) for competition_row in competition_lines] == [
         ("Premier", "Playoffs", 1, 1, 1_428, 1, "squeezed"),
         ("Premier", "Championship", 1, 2, 2_857, 1, "squeezed"),
         ("Premier", "Cup", 1, 2, 2_857, 1, "squeezed"),

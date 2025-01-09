@@ -133,3 +133,31 @@ def test_venue_readiness_judges_status_level_and_paperwork() -> None:
     assert "capacity_not_recorded" in small_verdict.venue_blockers
     assert any(blocker.startswith("certification_level:")
                for blocker in small_verdict.venue_blockers)
+
+
+def test_venue_readiness_board_and_rollup(repo: Repository) -> None:
+    from seasonline.readiness_forecast import (
+        division_venue_rollup,
+        venue_readiness,
+        venue_readiness_board,
+    )
+    from tests.factories import league_setup
+
+    venue_setup = league_setup(repo)
+    venue_board = venue_readiness_board(
+        repo, int(venue_setup["venue"]["id"]), as_of="2026-09-01",
+        division_tier=8)
+    assert venue_board["venue"] == venue_setup["venue"]["name"]
+    assert venue_board["expired_certificates"] == 0
+    rollup_verdict = division_venue_rollup((
+        ("Arena", venue_readiness(status="active", capacity=6000, pitches=2,
+                                  surface="grass", floodlights=True,
+                                  division_tier=4)),
+        ("Dome", venue_readiness(status="closed", capacity=9000, pitches=3,
+                                 surface="grass", floodlights=True,
+                                 division_tier=4))))
+    assert rollup_verdict.rollup_ready == 1
+    assert rollup_verdict.rollup_blocked == ("Dome",)
+    assert rollup_verdict.rollup_total_capacity == 6000
+    assert rollup_verdict.rollup_blockers == ()
+    assert division_venue_rollup(()).rollup_blockers == ("no_venues_recorded",)
