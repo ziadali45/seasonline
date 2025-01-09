@@ -311,3 +311,75 @@ def venue_readiness(*, status: str, capacity: int | None, pitches: int,
         venue_ready=not venue_blockers, venue_level=venue_cert.certified_level,
         venue_blockers=venue_blockers, venue_capacity=capacity or 0,
         venue_pitches=pitches)
+
+
+def venue_readiness_board(repo: Repository, venue_id: int, *,
+                          as_of: str, division_tier: int = 1,
+                          ) -> dict[str, object]:
+    """Readiness of one stored venue, paperwork included.
+
+    Expired certification documents are counted from the venue's
+    own document rows at ``as_of`` -- a valid-status document past
+    its expiry blocks exactly as the forecast board names it.
+    """
+    venue_row = repo.get("venue", venue_id)
+    venue_day = parse_date(as_of, field="as_of")
+    venue_expired = repo.store.scalar_int(
+        "SELECT COUNT(*) FROM documents WHERE owner_type = 'venue'"
+        " AND owner_id = ? AND status IN ('valid', 'expiring')"
+        " AND expires_on IS NOT NULL AND expires_on < ?",
+        (venue_id, venue_day.isoformat()))
+    venue_verdict = venue_readiness(
+        status=str(venue_row["status"]),
+        capacity=(int(str(venue_row["capacity"]))
+                  if venue_row["capacity"] is not None else None),
+        pitches=int(str(venue_row["pitches"])),
+        surface=(str(venue_row["surface"])
+                 if venue_row["surface"] is not None else None),
+        floodlights=bool(venue_row["floodlights"]),
+        division_tier=division_tier, cert_expired=venue_expired)
+    return {"venue_id": venue_id, "venue": venue_row["name"],
+            "as_of": venue_day.isoformat(), "division_tier": division_tier,
+            "ready": venue_verdict.venue_ready, "level": venue_verdict.venue_level,
+            "capacity": venue_verdict.venue_capacity,
+            "pitches": venue_verdict.venue_pitches,
+            "expired_certificates": venue_expired,
+            "blockers": list(venue_verdict.venue_blockers)}
+
+
+class DivisionVenueRollup(NamedTuple):
+    """Venue readiness across the grounds a division actually uses."""
+
+    rollup_venues: int
+    rollup_ready: int
+    rollup_blocked: tuple[str, ...]
+    rollup_total_capacity: int
+    rollup_total_pitches: int
+    rollup_blockers: tuple[str, ...]
+
+
+def division_venue_rollup(venues: Sequence[tuple[str, VenueReadiness]],
+                          ) -> DivisionVenueRollup:
+    """Roll venue readiness up for one division's grounds.
+
+    A division with no ready venue blocks outright -- fixtures
+    have nowhere lawful to go -- while some ready venues with
+    others blocked is reported without blocking, because the
+    schedule can route around a closed ground.
+    """
+    rollup_blocked = tuple(sorted(
+        rollup_name for rollup_name, rollup_verdict in venues
+        if not rollup_verdict.venue_ready))
+    rollup_ready_count = len(venues) - len(rollup_blocked)
+    return DivisionVenueRollup(
+        rollup_venues=len(venues), rollup_ready=rollup_ready_count,
+        rollup_blocked=rollup_blocked,
+        rollup_total_capacity=sum(verdict.venue_capacity
+                                  for _name, verdict in venues
+                                  if verdict.venue_ready),
+        rollup_total_pitches=sum(verdict.venue_pitches
+                                 for _name, verdict in venues
+                                 if verdict.venue_ready),
+        rollup_blockers=(("no_ready_venue",) if venues
+                         and rollup_ready_count == 0 else ())
+        + (("no_venues_recorded",) if not venues else ()))
