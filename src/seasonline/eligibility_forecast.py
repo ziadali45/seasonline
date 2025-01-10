@@ -19,7 +19,7 @@ from seasonline.eligibility_census import AGE_BANDS
 from seasonline.errors import refuse_input_if as _forecast_bad
 from seasonline.money import basis_points_of
 from seasonline.repository import Repository
-from seasonline.timeutil import parse_date
+from seasonline.timeutil import expiry_bucket, parse_date
 
 EXPIRY_BUCKETS = ("already_expired", "within_30_days", "within_90_days",
                   "within_180_days", "later", "no_expiry_recorded")
@@ -43,21 +43,6 @@ class ExpiryForecast(NamedTuple):
     forecast_earliest: str | None
     forecast_teams_at_risk: tuple[tuple[str, int], ...]
     forecast_blockers: tuple[str, ...]
-
-
-def _expiry_bucket(days_left: int | None) -> str:
-    """Bucket name for days until expiry; None means unrecorded."""
-    if days_left is None:
-        return "no_expiry_recorded"
-    if days_left < 0:
-        return "already_expired"
-    if days_left <= 30:
-        return "within_30_days"
-    if days_left <= 90:
-        return "within_90_days"
-    if days_left <= 180:
-        return "within_180_days"
-    return "later"
 
 
 def registration_expiry_forecast(facts: Sequence[ExpiryFact], *,
@@ -88,7 +73,10 @@ def registration_expiry_forecast(facts: Sequence[ExpiryFact], *,
                                     field="eligible_until")
         forecast_dates.append(forecast_until)
         forecast_days = (forecast_until - forecast_day).days
-        forecast_counts[_expiry_bucket(forecast_days)] += 1
+        forecast_bucket = expiry_bucket(
+            forecast_days, expired_label="already_expired",
+            none_label="no_expiry_recorded")
+        forecast_counts[forecast_bucket] += 1
         if forecast_days <= 90:
             forecast_risk[forecast_fact.expiry_team] = \
                 forecast_risk.get(forecast_fact.expiry_team, 0) + 1

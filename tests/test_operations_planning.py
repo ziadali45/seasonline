@@ -65,20 +65,20 @@ def test_kit_book_value_straight_line(cost, salvage, life, used, expected):
     assert kit_book_value_cents(cost, salvage, life, used) == expected
 
 def test_kit_replacement_forecast_bands_and_order():
-    items = [("boots", 4, 5, 90), ("shirts", 0, 4, 100), ("balls", 2, 6, 25),
+    kit_items = [("boots", 4, 5, 90), ("shirts", 0, 4, 100), ("balls", 2, 6, 25),
              ("bibs", 1, 3, 0), ("cones", 0, 10, 76), ("nets", 3, 3, 80),
              ("flags", 0, 9, 51), ("poles", 0, 9, 50)]
-    forecast = kit_replacement_forecast(items)
-    assert [(f.item_id, f.seasons_until_replacement, f.urgency) for f in forecast] == [
+    kit_forecast = kit_replacement_forecast(kit_items)
+    assert [(f.item_id, f.seasons_until_replacement, f.urgency) for f in kit_forecast] == [
         ("bibs", 0, "immediate"), ("nets", 0, "immediate"), ("balls", 1, "next_season"),
         ("boots", 1, "next_season"), ("poles", 2, "plan"), ("flags", 3, "monitor"),
         ("cones", 4, "monitor"), ("shirts", 4, "monitor")]
     assert kit_replacement_forecast([]) == ()
 
 def test_allocate_kit_largest_remainder_with_reserve():
-    plan = allocate_kit(10, {"alpha": 5, "beta": 3, "gamma": 2}, reserve_units=1)
-    assert plan.allocations == (("alpha", 5, 4), ("beta", 3, 3), ("gamma", 2, 2))
-    assert (plan.reserve_held, plan.unallocated) == (1, 0)
+    allocate_plan = allocate_kit(10, {"alpha": 5, "beta": 3, "gamma": 2}, reserve_units=1)
+    assert allocate_plan.allocations == (("alpha", 5, 4), ("beta", 3, 3), ("gamma", 2, 2))
+    assert (allocate_plan.reserve_held, allocate_plan.unallocated) == (1, 0)
 
 def test_allocate_kit_surplus_and_remainder_tie_breaks():
     surplus = allocate_kit(20, {"alpha": 5, "beta": 3}, reserve_units=2)
@@ -118,8 +118,8 @@ def test_deduplicate_audience_first_segment_wins():
         ((("x", "a"), ("y", "a")), 1, (("a", 2), ("b", 0)))
 
 def test_send_window_spacing_pushes_out_of_quiet_hours():
-    plan = send_window_plan(dt(2026, 9, 1, 20, tzinfo=UTC), 3, min_gap_hours=4)
-    assert plan == (dt(2026, 9, 1, 20, tzinfo=UTC), dt(2026, 9, 2, 7, tzinfo=UTC),
+    send_plan = send_window_plan(dt(2026, 9, 1, 20, tzinfo=UTC), 3, min_gap_hours=4)
+    assert send_plan == (dt(2026, 9, 1, 20, tzinfo=UTC), dt(2026, 9, 2, 7, tzinfo=UTC),
                     dt(2026, 9, 2, 11, tzinfo=UTC))
 
 def test_send_window_quiet_boundaries():

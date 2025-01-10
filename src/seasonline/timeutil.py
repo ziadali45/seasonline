@@ -149,3 +149,24 @@ def occupancy_window(kickoff: str, match_minutes: int,
     """
     start = minutes_of(parse_time(kickoff, field="kickoff_at"))
     return start, start + match_minutes + turnaround_minutes
+
+
+def expiry_bucket(days_left: int | None, *, expired_label: str,
+                  none_label: str) -> str:
+    """Shared expiry bucketing: 30/90/180-day horizons, caller labels.
+
+    Registration and certification forecasts bucket identically;
+    only the words for already-expired and unrecorded differ, so
+    the horizons live here once and cannot drift apart.
+    """
+    if days_left is None:
+        return none_label
+    if days_left < 0:
+        return expired_label
+    if days_left <= 30:
+        return "within_30_days"
+    if days_left <= 90:
+        return "within_90_days"
+    if days_left <= 180:
+        return "within_180_days"
+    return "later"
