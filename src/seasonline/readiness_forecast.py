@@ -17,7 +17,7 @@ from typing import NamedTuple
 from seasonline.errors import refuse_input_if as _ready_bad
 from seasonline.money import basis_points_of
 from seasonline.repository import Repository
-from seasonline.timeutil import parse_date
+from seasonline.timeutil import expiry_bucket, parse_date
 
 CERT_OWNERS = ("venue", "official", "league", "team", "player")
 CERT_BUCKETS = ("expired", "within_30_days", "within_90_days",
@@ -44,21 +44,6 @@ class CertForecast(NamedTuple):
     cert_share_90_bp: int
     cert_next_expiry: str | None
     cert_blockers: tuple[str, ...]
-
-
-def _cert_bucket(days_left: int | None) -> str:
-    """Bucket name for days until a certificate expires."""
-    if days_left is None:
-        return "no_expiry"
-    if days_left < 0:
-        return "expired"
-    if days_left <= 30:
-        return "within_30_days"
-    if days_left <= 90:
-        return "within_90_days"
-    if days_left <= 180:
-        return "within_180_days"
-    return "later"
 
 
 def certification_expiry_forecast(facts: Sequence[CertFact], *,
@@ -92,7 +77,7 @@ def certification_expiry_forecast(facts: Sequence[CertFact], *,
             continue
         cert_expires = parse_date(cert_fact.cert_expires_on, field="expires_on")
         cert_days = (cert_expires - cert_day).days
-        cert_counts[_cert_bucket(cert_days)] += 1
+        cert_counts[expiry_bucket(cert_days, expired_label="expired", none_label="no_expiry")] += 1
         if cert_days < 0:
             cert_expired_names.append( f"{cert_fact.cert_owner_type}:{cert_fact.cert_owner}:"
                 f"{cert_fact.cert_kind}:{-cert_days}d_overdue")
