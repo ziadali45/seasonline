@@ -45,3 +45,53 @@ def test_closeout_refusals() -> None:
             SectionFact("fees", (), 5, 4), SectionFact("discipline"),
             SectionFact("archive"), SectionFact("honours")))),
     ), InputError)
+
+
+def test_discipline_closeout_blocks_open_work() -> None:
+    from seasonline.season_closeout import DisciplineFact, discipline_closeout
+
+    discipline_cases = (
+        DisciplineFact("reported", "2026-09-01"),
+        DisciplineFact("appealed", "2026-08-15"),
+        DisciplineFact("decided", "2026-08-01", 2500),
+        DisciplineFact("dismissed", "2026-08-02"),
+    )
+    discipline_verdict = discipline_closeout(
+        discipline_cases, active_suspensions=1, pending_appeals=1,
+        as_of="2026-10-01")
+    assert discipline_verdict.discipline_open_cases == 2
+    assert discipline_verdict.discipline_appealed_cases == 1
+    assert discipline_verdict.discipline_oldest_open_days == 47
+    assert discipline_verdict.discipline_unpaid_fines_cents == 2500
+    assert discipline_verdict.discipline_fact.section_blockers == (
+        "open_discipline_cases:2", "active_suspensions:1",
+        "pending_appeals:1", "unpaid_fines_cents:2500")
+    assert discipline_verdict.discipline_fact.section_open_items == 4
+    assert discipline_verdict.discipline_fact.section_total_items == 6
+    discipline_clean = discipline_closeout(
+        (DisciplineFact("decided", "2026-08-01"),),
+        active_suspensions=0, pending_appeals=0, as_of="2026-10-01")
+    assert discipline_clean.discipline_fact.section_blockers == ()
+
+
+def test_honours_closeout_blocks_unheld_ceremonies() -> None:
+    from seasonline.season_closeout import honours_closeout
+
+    honours_verdict = honours_closeout(
+        brackets_total=2, brackets_complete=2, ceremonies_held=1,
+        awards_open=3, awards_total=5)
+    assert honours_verdict.honours_fact.section_blockers == (
+        "ceremonies_not_held:1", "awards_open:3")
+    assert honours_verdict.honours_fact.section_open_items == 4
+    honours_clean = honours_closeout(
+        brackets_total=1, brackets_complete=1, ceremonies_held=1,
+        awards_open=0, awards_total=2)
+    assert honours_clean.honours_fact.section_blockers == ()
+    assert honours_closeout(brackets_total=0, brackets_complete=0,
+                            ceremonies_held=0, awards_open=0,
+                            awards_total=0).honours_fact.section_open_items == 0
+    assert_refusals((
+        ("honours_counts_order", lambda: honours_closeout(
+            brackets_total=1, brackets_complete=2, ceremonies_held=0,
+            awards_open=0, awards_total=0)),
+    ), InputError)
