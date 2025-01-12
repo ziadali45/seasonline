@@ -72,6 +72,8 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
          args=(*SEASON_AS_OF, A("target"), A("reason"))),
     D("season timeline", "Audited phase history of a season", args=SEASON_ONLY),
     D("season fees", "Season fees closeout blockers", args=SEASON_AS_OF),
+    D("season closeout-readiness", "Composite season closeout readiness",
+         args=SEASON_AS_OF),
     D("season pace", "Division completion pace against season clock",
          args=(*SEASON_AS_OF, A("tolerance_fixtures", "int", default=1))),
     D("division forecast", "Division finish projection and season slack",

@@ -1,6 +1,7 @@
 """Season closeout composite: score never hides a blocker."""
 
 from seasonline.errors import InputError
+from seasonline.repository import Repository
 from seasonline.season_closeout import SectionFact, closeout_composite
 from tests.factories import assert_refusals
 
@@ -21,7 +22,7 @@ def test_closeout_ready_when_every_section_clear() -> None:
     assert closeout_verdict.closeout_score_bp == 10000
     assert closeout_verdict.closeout_blockers == ()
     assert closeout_verdict.closeout_next_section is None
-    assert [row[0] for row in closeout_verdict.closeout_sections] == [
+    assert [closeout_row[0] for closeout_row in closeout_verdict.closeout_sections] == [
         "fees", "discipline", "archive", "honours"]
 
 
@@ -95,3 +96,33 @@ def test_honours_closeout_blocks_unheld_ceremonies() -> None:
             brackets_total=1, brackets_complete=2, ceremonies_held=0,
             awards_open=0, awards_total=0)),
     ), InputError)
+
+
+def test_archive_closeout_blocks_live_state() -> None:
+    from seasonline.season_closeout import archive_closeout
+
+    archive_verdict = archive_closeout(
+        fixtures_total=20, fixtures_unsettled=2, results_unverified=1,
+        registrations_pending=3)
+    assert archive_verdict.archive_fact.section_blockers == (
+        "fixtures_unsettled:2", "results_unverified:1",
+        "registrations_pending:3")
+    assert archive_verdict.archive_fact.section_open_items == 6
+    assert archive_closeout(fixtures_total=20, fixtures_unsettled=0,
+                            results_unverified=0, registrations_pending=0
+                            ).archive_fact.section_blockers == ()
+
+
+def test_season_closeout_readiness_board(repo: Repository) -> None:
+    from seasonline.season_closeout import season_closeout_readiness
+    from tests.factories import league_setup
+
+    closeout_setup = league_setup(repo)
+    closeout_board = season_closeout_readiness(
+        repo, season_id=int(closeout_setup["season"]["id"]),
+        as_of="2026-09-01")
+    assert closeout_board["season"] == closeout_setup["season"]["name"]
+    assert [season_row["section"] for season_row in closeout_board["sections"]] == [
+        "fees", "discipline", "archive", "honours"]
+    assert closeout_board["discipline"]["open_cases"] == 0
+    assert closeout_board["honours"]["brackets"] == 0
