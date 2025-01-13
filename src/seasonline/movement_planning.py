@@ -86,7 +86,7 @@ def movement_plan(table: Sequence[MovementTeam], *, promotion_places: int,
     ``complete`` rides along so a mid-season preview can never be
     mistaken for the final movement.
     """
-    ordered = _checked_table(table)
+    movement_ordered = _checked_table(table)
     _move_bad(promotion_places < 0, "movement_promotion_places",
               "promotion places must not be negative")
     _move_bad(relegation_places < 0, "movement_relegation_places",
@@ -96,33 +96,33 @@ def movement_plan(table: Sequence[MovementTeam], *, promotion_places: int,
     _move_bad(playoff_places == 1, "movement_playoff_single",
               "a promotion playoff needs at least two slots")
     moving = promotion_places + playoff_places + relegation_places
-    _move_bad(moving >= len(ordered), "movement_places_cover_table",
-              f"{moving} moving places cover all {len(ordered)} teams")
-    lines: list[MovementLine] = []
-    for team in ordered:
-        position = team.movement_position
-        fate, reason = "stays", "mid_table"
+    _move_bad(moving >= len(movement_ordered), "movement_places_cover_table",
+              f"{moving} moving places cover all {len(movement_ordered)} teams")
+    movement_lines: list[MovementLine] = []
+    for movement_team in movement_ordered:
+        position = movement_team.movement_position
+        fate, movement_reason = "stays", "mid_table"
         if position <= promotion_places:
-            fate, reason = "promoted", f"top_{promotion_places}"
+            fate, movement_reason = "promoted", f"top_{promotion_places}"
         elif position <= promotion_places + playoff_places:
             fate = "promotion_playoff"
-            reason = f"playoff_slot_{position - promotion_places}"
-        elif position > len(ordered) - relegation_places:
-            fate, reason = "relegated", f"bottom_{relegation_places}"
-        lines.append(MovementLine(fate_team_id=team.movement_team_id,
-                                  fate_name=team.movement_name,
+            movement_reason = f"playoff_slot_{position - promotion_places}"
+        elif position > len(movement_ordered) - relegation_places:
+            fate, movement_reason = "relegated", f"bottom_{relegation_places}"
+        movement_lines.append(MovementLine(fate_team_id=movement_team.movement_team_id,
+                                  fate_name=movement_team.movement_name,
                                   fate_position=position, fate=fate,
-                                  fate_reason=reason))
+                                  fate_reason=movement_reason))
     return MovementPlan(
-        plan_lines=tuple(lines),
-        plan_promoted_ids=tuple(line.fate_team_id for line in lines
-                                if line.fate == "promoted"),
-        plan_playoff_ids=tuple(line.fate_team_id for line in lines
-                               if line.fate == "promotion_playoff"),
-        plan_relegated_ids=tuple(line.fate_team_id for line in lines
-                                 if line.fate == "relegated"),
-        plan_staying_ids=tuple(line.fate_team_id for line in lines
-                               if line.fate == "stays"),
+        plan_lines=tuple(movement_lines),
+        plan_promoted_ids=tuple(movement_line.fate_team_id for movement_line in movement_lines
+                                if movement_line.fate == "promoted"),
+        plan_playoff_ids=tuple(movement_line.fate_team_id for movement_line in movement_lines
+                               if movement_line.fate == "promotion_playoff"),
+        plan_relegated_ids=tuple(movement_line.fate_team_id for movement_line in movement_lines
+                                 if movement_line.fate == "relegated"),
+        plan_staying_ids=tuple(movement_line.fate_team_id for movement_line in movement_lines
+                               if movement_line.fate == "stays"),
         plan_complete=complete)
 
 
@@ -180,17 +180,17 @@ def reprieve_plan(table: Sequence[MovementTeam], *, promotion_places: int,
                  if team_id not in withdrawn and team_id not in reprieved]
     reprieve_lines: list[MovementLine] = []
     for line in base.plan_lines:
-        fate, reason = line.fate, line.fate_reason
+        fate, reprieve_reason = line.fate, line.fate_reason
         if line.fate_team_id in withdrawn:
-            fate, reason = "withdrawn", "withdrew"
+            fate, reprieve_reason = "withdrawn", "withdrew"
         elif line.fate_team_id in reprieved:
-            fate, reason = "stays", "reprieved"
+            fate, reprieve_reason = "stays", "reprieved"
         elif line.fate_team_id in promoted and fate != "promoted":
-            fate, reason = "promoted", "promotion_passed_down"
+            fate, reprieve_reason = "promoted", "promotion_passed_down"
         reprieve_lines.append(MovementLine(fate_team_id=line.fate_team_id,
                                   fate_name=line.fate_name,
                                   fate_position=line.fate_position,
-                                  fate=fate, fate_reason=reason))
+                                  fate=fate, fate_reason=reprieve_reason))
     return ReprievePlan(
         reprieve_lines=tuple(reprieve_lines),
         reprieve_withdrawn_ids=tuple(team.movement_team_id for team in reprieve_ordered
