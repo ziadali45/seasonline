@@ -29,9 +29,9 @@ def test_parse_player_ids_refuses_non_ids(bad: str) -> None:
 
 
 def test_format_player_ids_round_trips() -> None:
-    for ids in [(5,), (9, 10, 11), tuple(range(201, 212))]:
-        assert parse_player_ids(format_player_ids(ids),
-                                field="substitutes") == ids
+    for format_ids in [(5,), (9, 10, 11), tuple(range(201, 212))]:
+        assert parse_player_ids(format_player_ids(format_ids),
+                                field="substitutes") == format_ids
     assert format_player_ids(()) == ""
 
 
@@ -104,11 +104,11 @@ def _facts(player_id: int, **overrides) -> object:
 def test_lineup_all_clear_at_kickoff() -> None:
     from seasonline.matchday_sheets import lineup_eligibility
 
-    verdict = lineup_eligibility((_facts(1), _facts(2), _facts(3)),
+    lineup_verdict = lineup_eligibility((_facts(1), _facts(2), _facts(3)),
                                  "2026-09-05")
-    assert verdict.ok is True
-    assert verdict.eligible_ids == (1, 2, 3)
-    assert verdict.blockers == ()
+    assert lineup_verdict.ok is True
+    assert lineup_verdict.eligible_ids == (1, 2, 3)
+    assert lineup_verdict.blockers == ()
 
 
 @pytest.mark.parametrize(("overrides", "code"), [
@@ -122,10 +122,10 @@ def test_lineup_all_clear_at_kickoff() -> None:
 def test_lineup_blocker_per_defect(overrides, code: str) -> None:
     from seasonline.matchday_sheets import lineup_eligibility
 
-    verdict = lineup_eligibility((_facts(7, **overrides),), "2026-09-05")
-    assert verdict.ok is False
-    assert verdict.eligible_ids == ()
-    assert verdict.codes_for(7) == (code,)
+    lineup_verdict = lineup_eligibility((_facts(7, **overrides),), "2026-09-05")
+    assert lineup_verdict.ok is False
+    assert lineup_verdict.eligible_ids == ()
+    assert lineup_verdict.codes_for(7) == (code,)
 
 
 def test_lineup_window_ends_are_inclusive() -> None:
@@ -133,8 +133,8 @@ def test_lineup_window_ends_are_inclusive() -> None:
 
     opening = _facts(11, eligible_from="2026-09-05")
     closing = _facts(12, eligible_until="2026-09-05")
-    verdict = lineup_eligibility((opening, closing), "2026-09-05")
-    assert verdict.eligible_ids == (11, 12)
+    lineup_verdict = lineup_eligibility((opening, closing), "2026-09-05")
+    assert lineup_verdict.eligible_ids == (11, 12)
 
 
 def test_lineup_accumulates_every_blocker_in_order() -> None:
@@ -142,9 +142,9 @@ def test_lineup_accumulates_every_blocker_in_order() -> None:
 
     banned = _facts(21, suspended_on=True, clearance_valid=False)
     pending = _facts(22, registration_status="pending")
-    verdict = lineup_eligibility((banned, _facts(23), pending), "2026-09-05")
-    assert verdict.eligible_ids == (23,)
-    assert verdict.blockers == (
+    lineup_verdict = lineup_eligibility((banned, _facts(23), pending), "2026-09-05")
+    assert lineup_verdict.eligible_ids == (23,)
+    assert lineup_verdict.blockers == (
         (21, "suspended_on_fixture_date"), (21, "clearance_not_valid"),
         (22, "registration_not_approved:pending"))
 

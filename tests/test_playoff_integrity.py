@@ -155,3 +155,47 @@ def test_cup_completion_judges_status_against_slots() -> None:
     assert clean.cup_all_complete is True and clean.cup_blockers == ()
     stale = cup_completion((("Main Cup", "active", done),))
     assert stale.cup_blockers == ("decided_but_not_complete:Main Cup:active",)
+
+
+def test_seeding_audit_matches_fold_plan() -> None:
+    from seasonline.playoff_integrity import audit_seeding
+
+    seeding_facts = (
+        SlotFact("semi-final", 1, "bye", "Alpha", None, "Alpha", 1, None),
+        SlotFact("semi-final", 2, "seeded", "Beta", "Gamma", None, 2, 3),
+        SlotFact("final", 1, "seeded", "Alpha", None),
+    )
+    seeding_verdict = audit_seeding(seeding_facts, entrants=3)
+    assert seeding_verdict.seeding_sound is True
+    assert seeding_verdict.seeding_bracket_size == 4
+    assert seeding_verdict.seeding_byes == 1
+    seeding_swapped = (
+        SlotFact("semi-final", 1, "seeded", "Alpha", "Delta", None, 1, 4),
+        SlotFact("semi-final", 2, "seeded", "Gamma", "Beta", None, 3, 2),
+    )
+    seeding_bad = audit_seeding(seeding_swapped, entrants=4)
+    assert seeding_bad.seeding_sound is False
+    assert any(finding.startswith("home_seed_mismatch:semi-final:2")
+               for finding in seeding_bad.seeding_findings)
+
+
+def test_advancement_audit_checks_next_slot_placement() -> None:
+    from seasonline.playoff_integrity import audit_advancement
+
+    advance_facts = (
+        SlotFact("semi-final", 1, "decided", "Alpha", "Delta", "Alpha"),
+        SlotFact("semi-final", 2, "decided", "Beta", "Gamma", "Gamma"),
+        SlotFact("final", 1, "seeded", "Alpha", "Beta"),
+    )
+    assert audit_advancement(advance_facts) == (
+        "winner_not_advanced:semi-final:2:Gamma->final:1",)
+    advance_sound = (
+        SlotFact("semi-final", 1, "bye", "Alpha", None, "Alpha"),
+        SlotFact("semi-final", 2, "decided", "Beta", "Gamma", "Beta"),
+        SlotFact("final", 1, "seeded", "Alpha", "Beta"),
+    )
+    assert audit_advancement(advance_sound) == ()
+    advance_missing = (
+        SlotFact("semi-final", 1, "decided", "Alpha", "Delta", "Alpha"),)
+    assert audit_advancement(advance_missing) == (
+        "next_slot_missing:semi-final:1",)

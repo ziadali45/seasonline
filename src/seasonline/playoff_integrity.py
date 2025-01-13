@@ -429,3 +429,108 @@ def cup_completion(brackets: Sequence[tuple[str, str, Sequence[SlotFact]]],
         cup_not_started=cup_not_started_count, cup_blockers=tuple(cup_blockers),
         cup_all_complete=bool(cup_standings)
         and cup_complete_count == len(cup_standings) and not cup_blockers)
+
+
+class SeedingAudit(NamedTuple):
+    """Seeding integrity: fold pairings, byes and seed coverage."""
+
+    seeding_entrants: int
+    seeding_bracket_size: int
+    seeding_byes: int
+    seeding_findings: tuple[str, ...]
+    seeding_sound: bool
+
+
+def audit_seeding(facts: Sequence[SlotFact], *, entrants: int) -> SeedingAudit:
+    """Audit opening-round seeding against the fold plan.
+
+    The opening round is the largest round present.  Its slots
+    must carry exactly the fold pairings for ``entrants``: seed
+    ``s`` meets ``size + 1 - s``, byes land on the highest seeds,
+    and every seed 1..entrants appears once.  A swapped pairing
+    or a bye handed to a low seed is named slot by slot, because
+    seeding fairness is decided before a ball is kicked.
+    """
+    from seasonline.playoff_bracket import field_plan, first_round_pairings
+
+    seeding_plan = field_plan(entrants)
+    seeding_opening = seeding_plan.rounds[0]
+    seeding_slots = sorted((fact for fact in facts
+                            if fact.fact_round == seeding_opening),
+                           key=lambda fact: fact.fact_slot)
+    seeding_findings: list[str] = []
+    seeding_expected = first_round_pairings(entrants)
+    if len(seeding_slots) != len(seeding_expected):
+        seeding_findings.append(
+            f"opening_slot_count:{len(seeding_slots)}/{len(seeding_expected)}")
+    seeding_seen: list[int] = []
+    for seeding_fact, seeding_pairing in zip(seeding_slots, seeding_expected, strict=False):
+        seeding_label = f"{seeding_opening}:{seeding_fact.fact_slot}"
+        if seeding_fact.fact_home_seed != seeding_pairing.home_seed:
+            seeding_findings.append(
+                f"home_seed_mismatch:{seeding_label}:"
+                f"{seeding_fact.fact_home_seed}!={seeding_pairing.home_seed}")
+        if seeding_fact.fact_away_seed != seeding_pairing.away_seed:
+            seeding_findings.append(
+                f"away_seed_mismatch:{seeding_label}:"
+                f"{seeding_fact.fact_away_seed}!={seeding_pairing.away_seed}")
+        seeding_seen.extend(seed for seed in (seeding_fact.fact_home_seed,
+                                              seeding_fact.fact_away_seed)
+                            if seed is not None)
+        if seeding_pairing.away_seed is None \
+                and seeding_fact.fact_status not in ("bye", "decided"):
+            seeding_findings.append(f"bye_not_recorded:{seeding_label}")
+    seeding_missing = sorted(set(range(1, entrants + 1)) - set(seeding_seen))
+    if seeding_missing:
+        seeding_findings.append(
+            "seeds_missing:" + ",".join(str(seed) for seed in seeding_missing))
+    seeding_duplicated = sorted(seed for seed in set(seeding_seen)
+                                if seeding_seen.count(seed) > 1)
+    if seeding_duplicated:
+        seeding_findings.append(
+            "seeds_duplicated:"
+            + ",".join(str(seed) for seed in seeding_duplicated))
+    return SeedingAudit(
+        seeding_entrants=entrants, seeding_bracket_size=seeding_plan.bracket_size,
+        seeding_byes=seeding_plan.byes,
+        seeding_findings=tuple(seeding_findings),
+        seeding_sound=not seeding_findings)
+
+
+def audit_advancement(facts: Sequence[SlotFact]) -> tuple[str, ...]:
+    """Verify decided winners were placed into the next round.
+
+    Slot ``n`` of a round feeds slot ``(n + 1) // 2`` of the next,
+    home side for odd ``n`` and away for even -- the same mapping
+    advancement writes.  A decided winner missing from that side,
+    or a different team sitting there, is named.  Bye recipients
+    advance identically.  Third-place and final winners advance
+    nowhere and are not judged here.
+    """
+    advance_by_key = {(fact.fact_round, fact.fact_slot): fact for fact in facts}
+    advance_findings: list[str] = []
+    for advance_fact in facts:
+        if advance_fact.fact_status not in ("decided", "bye"):
+            continue
+        advance_winner = advance_fact.fact_winner or advance_fact.fact_home_team
+        if advance_winner is None or advance_fact.fact_round in (
+                "final", "third-place"):
+            continue
+        advance_index = AUDIT_ROUNDS.index(advance_fact.fact_round)
+        advance_next_round = AUDIT_ROUNDS[advance_index + 1]
+        if advance_next_round == "third-place":
+            continue
+        advance_target = advance_by_key.get(
+            (advance_next_round, (advance_fact.fact_slot + 1) // 2))
+        advance_label = f"{advance_fact.fact_round}:{advance_fact.fact_slot}"
+        if advance_target is None:
+            advance_findings.append(f"next_slot_missing:{advance_label}")
+            continue
+        advance_placed = (advance_target.fact_home_team
+                          if advance_fact.fact_slot % 2 == 1
+                          else advance_target.fact_away_team)
+        if advance_placed != advance_winner:
+            advance_findings.append(
+                f"winner_not_advanced:{advance_label}:{advance_winner}"
+                f"->{advance_next_round}:{advance_target.fact_slot}")
+    return tuple(advance_findings)
