@@ -368,3 +368,73 @@ def division_venue_rollup(venues: Sequence[tuple[str, VenueReadiness]],
         rollup_blockers=(("no_ready_venue",) if venues
                          and rollup_ready_count == 0 else ())
         + (("no_venues_recorded",) if not venues else ()))
+
+
+def official_expiry_forecast(repo: Repository, *, as_of: str,
+                             ) -> dict[str, object]:
+    """Licence expiry forecast for officials, grade beside expiry.
+
+    Officials with no licence document at all are named -- the
+    forecast over documents alone would miss them, and an
+    unlicensed official is the first readiness failure.  Expired
+    licences block by name through the shared forecast.
+    """
+    expiry_board = certification_forecast_board(
+        repo, as_of=as_of, owner_type="official")
+    expiry_officials = repo.store.query(
+        "SELECT o.full_name, o.qualification_level FROM officials o"
+        " WHERE o.status = 'active' AND NOT EXISTS ("
+        " SELECT 1 FROM documents d WHERE d.owner_type = 'official'"
+        " AND d.owner_id = o.id AND d.status IN ('valid', 'expiring'))"
+        " ORDER BY o.full_name, o.id")
+    expiry_unlicensed = [str(row["full_name"]) for row in expiry_officials]
+    expiry_board_blockers = expiry_board["blockers"]
+    expiry_blockers = (list(expiry_board_blockers)
+                       if isinstance(expiry_board_blockers, list) else [])
+    if expiry_unlicensed:
+        expiry_blockers.append(
+            f"officials_without_licence:{len(expiry_unlicensed)}")
+    return {**expiry_board, "unlicensed_officials": expiry_unlicensed,
+            "blockers": expiry_blockers}
+
+
+def division_venue_rollup_board(repo: Repository, division_id: int, *,
+                                as_of: str) -> dict[str, object]:
+    """Venue readiness rollup over a division's home grounds.
+
+    Grounds are the distinct home venues of the division's teams;
+    each is judged at the division's tier with its expired
+    paperwork counted, then rolled up: no ready venue blocks,
+    some ready venues route the schedule around the rest.
+    """
+    rollup_division = repo.get("division", division_id)
+    rollup_venue_rows = repo.store.query(
+        "SELECT DISTINCT v.id, v.name FROM venues v"
+        " JOIN teams t ON t.home_venue_id = v.id"
+        " WHERE t.division_id = ? ORDER BY v.name, v.id", (division_id,))
+    rollup_venues = []
+    for rollup_row in rollup_venue_rows:
+        rollup_board = venue_readiness_board(
+            repo, int(str(rollup_row["id"])), as_of=as_of,
+            division_tier=int(str(rollup_division["tier"])))
+        rollup_venues.append((str(rollup_row["name"]), VenueReadiness(
+            venue_ready=bool(rollup_board["ready"]),
+            venue_level=str(rollup_board["level"]),
+            venue_blockers=tuple(
+                str(blocker) for blocker in rollup_board["blockers"]
+                if isinstance(rollup_board["blockers"], list)),
+            venue_capacity=int(str(rollup_board["capacity"])),
+            venue_pitches=int(str(rollup_board["pitches"])))))
+    rollup_verdict = division_venue_rollup(tuple(rollup_venues))
+    return {"division_id": division_id, "division": rollup_division["name"],
+            "tier": rollup_division["tier"], "as_of": as_of,
+            "venues": rollup_verdict.rollup_venues,
+            "ready_venues": rollup_verdict.rollup_ready,
+            "blocked_venues": list(rollup_verdict.rollup_blocked),
+            "ready_capacity": rollup_verdict.rollup_total_capacity,
+            "ready_pitches": rollup_verdict.rollup_total_pitches,
+            "blockers": list(rollup_verdict.rollup_blockers),
+            "grounds": [{"venue": name, "ready": verdict.venue_ready,
+                         "level": verdict.venue_level,
+                         "blockers": list(verdict.venue_blockers)}
+                        for name, verdict in rollup_venues]}

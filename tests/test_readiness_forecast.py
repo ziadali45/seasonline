@@ -161,3 +161,21 @@ def test_venue_readiness_board_and_rollup(repo: Repository) -> None:
     assert rollup_verdict.rollup_total_capacity == 6000
     assert rollup_verdict.rollup_blockers == ()
     assert division_venue_rollup(()).rollup_blockers == ("no_venues_recorded",)
+
+
+def test_official_expiry_and_division_venue_rollup(repo: Repository) -> None:
+    from seasonline.readiness_forecast import (
+        division_venue_rollup_board,
+        official_expiry_forecast,
+    )
+    from tests.factories import league_setup, make_official
+
+    expiry_setup = league_setup(repo)
+    make_official(repo, "Unlicensed Ref", qualification_level=5)
+    expiry_board = official_expiry_forecast(repo, as_of="2026-09-01")
+    assert expiry_board["unlicensed_officials"] == ["Unlicensed Ref"]
+    assert "officials_without_licence:1" in expiry_board["blockers"]
+    rollup_board = division_venue_rollup_board(
+        repo, int(expiry_setup["division"]["id"]), as_of="2026-09-01")
+    assert rollup_board["division"] == expiry_setup["division"]["name"]
+    assert rollup_board["venues"] == len(rollup_board["grounds"])

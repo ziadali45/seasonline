@@ -142,6 +142,8 @@ OPERATIONS_BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("division_official_coverage",
      readiness_forecast.division_official_coverage),
     ("venue_readiness", readiness_forecast.venue_readiness_board),
+    ("official_expiry_forecast", readiness_forecast.official_expiry_forecast),
+    ("division_venue_rollup", readiness_forecast.division_venue_rollup_board),
     ("clearance_record", domain_compliance.record_clearance),
     ("clearance_missing", domain_compliance.players_without_clearance),
     ("clearance_expiry_sweep", clearance_followthrough.expire_clearances),
