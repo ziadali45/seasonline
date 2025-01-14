@@ -186,3 +186,20 @@ def test_squad_age_profile_exact_values() -> None:
         ("profile_age_order", lambda: squad_age_profile(
             [20], youth_max_age=30, veteran_min_age=30)),
     ), InputError)
+
+
+def test_division_census_followthrough_board(repo: Repository) -> None:
+    from seasonline.eligibility_forecast import division_census_followthrough
+    from tests.factories import league_setup, make_player, register_for
+
+    follow_setup = league_setup(repo)
+    follow_player = make_player(repo, "Follow Ana", date_of_birth="2010-09-02")
+    register_for(repo, follow_player, follow_setup["teams"][0])
+    follow_board = division_census_followthrough(
+        repo, int(follow_setup["division"]["id"]), as_of="2026-09-01",
+        next_on="2027-09-01")
+    assert follow_board["players"] == 1
+    assert follow_board["transition"]["moved"] == 1
+    assert follow_board["profile"]["median_age"] == 15
+    assert any(blocker.startswith("expiry:")
+               for blocker in follow_board["blockers"])

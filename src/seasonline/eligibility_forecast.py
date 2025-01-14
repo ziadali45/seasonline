@@ -475,3 +475,74 @@ def squad_age_profile(ages: Sequence[int], *, youth_max_age: int = 20,
                           if profile_count else None),
         profile_blockers=((f"squad_below_minimum:{profile_count}/{min_squad}",)
                           if profile_count < min_squad else ()))
+
+
+def division_census_followthrough(repo: Repository, division_id: int, *,
+                                  as_of: str, next_on: str,
+                                  ) -> dict[str, object]:
+    """Census follow-through: profile, transitions and expiry together.
+
+    One reading of a division's approved players answering the
+    three questions the census raises: what shape is the squad
+    age profile, who moves band or ages out by ``next_on``, and
+    whose registration expires inside ninety days.  Blockers from
+    every view are gathered, prefixed by view, in one list.
+    """
+    from seasonline.eligibility_census import division_census
+
+    follow_census = division_census(repo, division_id, as_of=as_of)
+    follow_transition = division_age_transition(
+        repo, division_id, as_of=as_of, next_on=next_on)
+    follow_rows = repo.store.query(
+        "SELECT p.full_name AS player, p.date_of_birth, t.name AS team,"
+        " r.eligible_until FROM registrations r"
+        " JOIN players p ON p.id = r.player_id"
+        " JOIN teams t ON t.id = r.team_id"
+        " WHERE t.division_id = ? AND r.status = 'approved'"
+        " ORDER BY p.full_name, p.id", (division_id,))
+    follow_day = parse_date(as_of, field="as_of")
+    follow_ages = [_age_at(parse_date(str(row["date_of_birth"]),
+                                      field="date_of_birth"), follow_day)
+                   for row in follow_rows]
+    follow_profile = squad_age_profile(follow_ages)
+    follow_expiry = registration_expiry_forecast(tuple(
+        ExpiryFact(expiry_player=str(row["player"]),
+                   expiry_team=str(row["team"]),
+                   expiry_until=(str(row["eligible_until"])
+                                 if row["eligible_until"] is not None else None))
+        for row in follow_rows), as_of=as_of)
+    def _follow_blockers(board: dict[str, object], prefix: str) -> list[str]:
+        board_blockers = board["blockers"]
+        return [f"{prefix}:{blocker}" for blocker in board_blockers] \
+            if isinstance(board_blockers, list) else []
+
+    follow_blockers = (
+        _follow_blockers(follow_census, "census")
+        + _follow_blockers(follow_transition, "transition")
+        + [f"profile:{blocker}" for blocker in follow_profile.profile_blockers]
+        + [f"expiry:{blocker}" for blocker in follow_expiry.forecast_blockers])
+    return {"division_id": division_id, "division": follow_census["division"],
+            "as_of": as_of, "next_on": next_on,
+            "players": follow_census["player_total"],
+            "bands": follow_census["bands"],
+            "outside_band_count": follow_census["outside_band_count"],
+            "profile": {"mean_age_basis_points": follow_profile.profile_mean_age_bp,
+                        "median_age": follow_profile.profile_median_age,
+                        "youth_share_basis_points":
+                            follow_profile.profile_youth_share_bp,
+                        "veteran_share_basis_points":
+                            follow_profile.profile_veteran_share_bp,
+                        "age_span": follow_profile.profile_age_span},
+            "transition": {"moved": follow_transition["moved"],
+                           "ageing_out": follow_transition["ageing_out"],
+                           "entering_senior":
+                               follow_transition["entering_senior"],
+                           "matrix": follow_transition["matrix"]},
+            "expiry": {"buckets": dict(follow_expiry.forecast_buckets),
+                       "expiring_within_90_days":
+                           follow_expiry.forecast_expiring_90,
+                       "teams_at_risk": [
+                           {"team": team, "expiring": count}
+                           for team, count
+                           in follow_expiry.forecast_teams_at_risk]},
+            "blockers": follow_blockers}

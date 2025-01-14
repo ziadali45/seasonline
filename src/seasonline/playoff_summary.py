@@ -14,7 +14,9 @@ from seasonline.playoff_integrity import (
     SlotFact,
     TieRecord,
     aggregate_board,
+    audit_advancement,
     audit_progression,
+    audit_seeding,
     champion_path,
     cup_completion,
 )
@@ -107,9 +109,18 @@ def bracket_progression_audit(repo: Repository, bracket_id: int) -> dict[str, ob
         " ORDER BY s.slot_number, s.round_name", (bracket_id,))
     audit_facts = tuple(_slot_fact(audit_row) for audit_row in audit_rows)
     audit_verdict = audit_progression(audit_facts)
+    audit_seeding_verdict = audit_seeding(
+        audit_facts, entrants=int(str(audit_bracket["seeds"])))
+    audit_advancement_findings = audit_advancement(audit_facts)
+    audit_all_findings = (list(audit_verdict.audit_findings)
+                          + list(audit_seeding_verdict.seeding_findings)
+                          + list(audit_advancement_findings))
     return {"bracket_id": bracket_id, "name": audit_bracket["name"],
             "division": audit_division["name"], "status": audit_bracket["status"],
-            "sound": audit_verdict.audit_sound, "findings": list(audit_verdict.audit_findings),
+            "sound": not audit_all_findings, "findings": audit_all_findings,
+            "progression_findings": list(audit_verdict.audit_findings),
+            "seeding_findings": list(audit_seeding_verdict.seeding_findings),
+            "advancement_findings": list(audit_advancement_findings),
             "slots": audit_verdict.audit_slots, "decided": audit_verdict.audit_decided,
             "pending": audit_verdict.audit_pending, "byes": audit_verdict.audit_byes,
             "completion_basis_points": audit_verdict.audit_completion_bp,

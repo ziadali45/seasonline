@@ -64,15 +64,15 @@ def test_next_season_seeding_exact_movements() -> None:
     finals = [FinalTableLine(f"T{tier}-{pos}", f"Div{tier}", tier, pos, 50 - pos)
               for tier in (1, 2) for pos in range(1, 7)]
     seeds = next_season_seeding(finals, promotion_places=2, relegation_places=2, tier_count=2)
-    by_team = {line.seed_team: line for line in seeds}
+    by_team = {next_line.seed_team: next_line for next_line in seeds}
     assert by_team["T2-1"].seed_movement == "promoted"
     assert by_team["T2-1"].seed_to_tier == 1
     assert by_team["T1-6"].seed_movement == "relegated"
     assert by_team["T1-6"].seed_to_tier == 2
     assert by_team["T1-1"].seed_movement == "stayed"
     assert by_team["T2-6"].seed_movement == "stayed"  # bottom tier
-    tier_one = [line for line in seeds if line.seed_to_tier == 1]
-    assert [line.seed_number for line in tier_one] == [1, 2, 3, 4, 5, 6]
+    tier_one = [next_line for next_line in seeds if next_line.seed_to_tier == 1]
+    assert [next_line.seed_number for next_line in tier_one] == [1, 2, 3, 4, 5, 6]
     assert tier_one[0].seed_team == "T1-1"
     seeding_cases = [("seeding_finals_empty", lambda: next_season_seeding([])),
         ("seeding_positions_gap", lambda: next_season_seeding(
@@ -87,12 +87,12 @@ def test_rollover_and_seeding_verbs_over_stored_rows(repo, setup) -> None:
     )
     from tests.factories import make_fixture, record_result
 
-    fixture = make_fixture(repo, setup)
-    record_result(repo, fixture, 2, 0)
+    rollover_fixture = make_fixture(repo, setup)
+    record_result(repo, rollover_fixture, 2, 0)
     season_rollover_season_id = int(setup["season"]["id"])
-    plan = season_rollover(repo, season_rollover_season_id, as_of="2027-06-01")
-    assert plan["ready"] is True
-    assert plan["archive_rows"] >= 2
+    rollover_plan = season_rollover(repo, season_rollover_season_id, as_of="2027-06-01")
+    assert rollover_plan["ready"] is True
+    assert rollover_plan["archive_rows"] >= 2
     seeding = season_seeding(repo, season_rollover_season_id, as_of="2027-06-01")
     assert seeding["seeds"][0]["team"] == "Alpha"
     assert seeding["seeds"][0]["movement"] == "stayed"
@@ -108,19 +108,19 @@ def test_archive_audit_complete_and_tampered(repo, setup, tmp_path) -> None:
     season_rollover_season_id = int(setup["season"]["id"])
     archive = tmp_path / "season.json"
     season_bundle.write_season_bundle(repo, season_rollover_season_id, archive, exported_at=AT)
-    audit = season_archive_audit(repo, season_rollover_season_id, archive)
-    assert audit["complete"] is True
-    assert audit["completeness_basis_points"] == 10000
-    assert audit["problem_entities"] == []
-    assert audit["expected_rows"] == audit["archived_rows"] > 0
-    bundle = json.loads(archive.read_text(encoding="utf-8"))
-    bundle["tables"]["team"].pop()
-    bundle["tables"]["league"].append(dict(bundle["tables"]["league"][0], id=9999))
-    archive.write_text(json.dumps(bundle), encoding="utf-8")
+    archive_audit = season_archive_audit(repo, season_rollover_season_id, archive)
+    assert archive_audit["complete"] is True
+    assert archive_audit["completeness_basis_points"] == 10000
+    assert archive_audit["problem_entities"] == []
+    assert archive_audit["expected_rows"] == archive_audit["archived_rows"] > 0
+    archive_bundle = json.loads(archive.read_text(encoding="utf-8"))
+    archive_bundle["tables"]["team"].pop()
+    archive_bundle["tables"]["league"].append(dict(archive_bundle["tables"]["league"][0], id=9999))
+    archive.write_text(json.dumps(archive_bundle), encoding="utf-8")
     tampered = season_archive_audit(repo, season_rollover_season_id, archive)
     assert tampered["complete"] is False
     assert tampered["problem_entities"] == ["league", "team"]
-    by_entity = {row["entity"]: row for row in tampered["entities"]}
+    by_entity = {archive_row["entity"]: archive_row for archive_row in tampered["entities"]}
     assert by_entity["team"]["missing"] == 1
     assert by_entity["team"]["status"] == "missing_rows"
     assert by_entity["league"]["extra"] == 1
@@ -148,8 +148,8 @@ def test_handover_readiness_composes_legs(repo, setup, tmp_path) -> None:
     )
     from tests.factories import AT, make_fixture, record_result
 
-    fixture = make_fixture(repo, setup)
-    record_result(repo, fixture, 2, 0)
+    handover_fixture = make_fixture(repo, setup)
+    record_result(repo, handover_fixture, 2, 0)
     season_rollover_season_id = int(setup["season"]["id"])
     early = season_handover_readiness(repo, season_rollover_season_id, as_of="2027-05-01")
     assert early["ready"] is False
@@ -178,9 +178,9 @@ def test_archive_compare_names_closer(repo, setup, tmp_path) -> None:
     left = tmp_path / "left.json"
     right = tmp_path / "right.json"
     season_bundle.write_season_bundle(repo, season_rollover_season_id, left, exported_at=AT)
-    bundle = json.loads(left.read_text(encoding="utf-8"))
-    bundle["tables"]["team"].pop()
-    right.write_text(json.dumps(bundle), encoding="utf-8")
+    archive_bundle = json.loads(left.read_text(encoding="utf-8"))
+    archive_bundle["tables"]["team"].pop()
+    right.write_text(json.dumps(archive_bundle), encoding="utf-8")
     board = season_archive_compare(repo, season_rollover_season_id, left=str(left),
         right=str(right))
     assert board["closer"] == "left"
