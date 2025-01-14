@@ -165,6 +165,8 @@ OPERATIONS_VERBS: tuple[Verb, ...] = (
     D("division census", "Age census of approved division players", args=DIVISION_AS_OF),
     D("division age-transition", "Age-band transitions into next season",
          args=(*DIVISION_AS_OF, req("next_on", "date"))),
+    D("division census-followthrough", "Census profile, transition and expiry",
+         args=(*DIVISION_AS_OF, req("next_on", "date"))),
     D("team workload", "Fixture congestion board for one team",
          args=(*TEAM_AS_OF, A("window_days", "int", default=14))),
     D("player suspension-scope", "Suspension scope and matches served detail", args=PLAYER_ON),

@@ -119,6 +119,8 @@ BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
      eligibility_forecast.season_registration_expiry),
     ("division_age_transition", eligibility_forecast.division_age_transition),
     ("season_homegrown_board", eligibility_forecast.season_homegrown_board),
+    ("division_census_followthrough",
+     eligibility_forecast.division_census_followthrough),
     ("team_workload", matchday_scoring.team_workload),
     ("fixture_schedule", domain_scheduling.schedule_fixture),
     ("division_round_robin", domain_calendar.generate_round_robin),
