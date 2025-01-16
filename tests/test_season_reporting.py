@@ -66,18 +66,18 @@ def test_season_pace_input_refusals() -> None:
 def test_season_pace_monotone_in_completion_property() -> None:
     pace_rng = random.Random(20261226)
     for _pace_trial in range(200):
-        total = pace_rng.randint(0, 60)
-        completed = pace_rng.randint(0, total) if total else 0
+        season_total = pace_rng.randint(0, 60)
+        completed = pace_rng.randint(0, season_total) if season_total else 0
         as_of = START + timedelta(days=pace_rng.randint(-10, 120))
         base = assess_season_pace(starts_on=START, ends_on=END, as_of=as_of,
-                                  divisions=(_counts(1, total, completed),))
+                                  divisions=(_counts(1, season_total, completed),))
         line = base.lines[0]
-        assert line.completed_fixtures + line.remaining_fixtures == total
+        assert line.completed_fixtures + line.remaining_fixtures == season_total
         assert 0 <= line.completion_basis_points <= 10000
         assert (line.state == "behind") == (1 in base.behind_division_ids)
-        if completed < total:
+        if completed < season_total:
             more = assess_season_pace(starts_on=START, ends_on=END, as_of=as_of,
-                divisions=(_counts(1, total, completed + 1),))
+                divisions=(_counts(1, season_total, completed + 1),))
             assert more.lines[0].delta_fixtures == line.delta_fixtures + 1
             assert more.lines[0].completion_basis_points >= (line.completion_basis_points)
 
@@ -93,17 +93,17 @@ def test_season_pace_domain_board_counts_live_fixtures(repo, setup) -> None:
     postpone_fixture(repo, postponed, "waterlogged pitch")
     cancelled = make_fixture(repo, setup, round_number=4, scheduled_on="2026-09-26")
     cancel_fixture(repo, cancelled, "venue withdrawn")  # leaves pace total
-    board = season_pace(repo, int(setup["season"]["id"]), as_of="2026-09-05")
-    assert board["season"] == setup["season"]["name"]
-    assert board["as_of"] == "2026-09-05"
-    assert (board["total_fixtures"], board["completed_fixtures"]) == (3, 1)
-    division_line = board["divisions"][0]
+    season_board = season_pace(repo, int(setup["season"]["id"]), as_of="2026-09-05")
+    assert season_board["season"] == setup["season"]["name"]
+    assert season_board["as_of"] == "2026-09-05"
+    assert (season_board["total_fixtures"], season_board["completed_fixtures"]) == (3, 1)
+    division_line = season_board["divisions"][0]
     assert division_line["division_id"] == int(setup["division"]["id"])
     assert division_line["postponed_fixtures"] == 1
     assert division_line["remaining_fixtures"] == 2
     assert division_line["state"] == "on_pace"  # delta 1 within tolerance
-    assert board["behind_division_ids"] == []
-    assert board["blockers"] == []
+    assert season_board["behind_division_ids"] == []
+    assert season_board["blockers"] == []
 
 
 def test_season_pace_domain_refuses_unknown_season(repo) -> None:
@@ -175,33 +175,33 @@ def test_division_forecast_domain_board(repo, setup) -> None:
 
     make_fixture(repo, setup)  # round one on the calendar
     make_fixture(repo, setup, round_number=2, scheduled_on="2026-09-12")  # round two
-    board = division_forecast(repo, int(setup["division"]["id"]), as_of="2026-09-01")
-    assert board["division"] == setup["division"]["name"]
-    assert (board["remaining_fixtures"], board["remaining_rounds"]) == (2, 2)
-    assert board["last_scheduled_on"] == "2026-09-12"
-    assert board["projected_finish_on"] == "2026-09-19"
-    assert board["state"] == "fits"
-    assert board["blockers"] == []  # forecast fits the season
+    division_board = division_forecast(repo, int(setup["division"]["id"]), as_of="2026-09-01")
+    assert division_board["division"] == setup["division"]["name"]
+    assert (division_board["remaining_fixtures"], division_board["remaining_rounds"]) == (2, 2)
+    assert division_board["last_scheduled_on"] == "2026-09-12"
+    assert division_board["projected_finish_on"] == "2026-09-19"
+    assert division_board["state"] == "fits"
+    assert division_board["blockers"] == []  # forecast fits the season
 
 
 def test_season_milestones_exact_states() -> None:
     from seasonline.season_milestones import SeasonMilestone, assess_season_milestones
 
-    board = assess_season_milestones(as_of=date(2026, 9, 20), warn_days=14, milestones=(
+    season_board = assess_season_milestones(as_of=date(2026, 9, 20), warn_days=14, milestones=(
             SeasonMilestone("registration_close", date(2026, 9, 30), 18, 20),
             SeasonMilestone("fixtures_complete", date(2026, 12, 12), 40, 100),
             SeasonMilestone("playoffs_seeded", date(2026, 9, 10), 1, 2),
             SeasonMilestone("honours_held", None, 0, 1),
             SeasonMilestone("awards_open", date(2026, 9, 1), 3, 3)))
     assert [(line.milestone_name, line.milestone_state, line.days_until_due)
-            for line in board.milestone_lines] == [("registration_close", "due_soon", 10),
+            for line in season_board.milestone_lines] == [("registration_close", "due_soon", 10),
                 ("fixtures_complete", "upcoming", 83), ("playoffs_seeded", "overdue", -10),
                 ("honours_held", "unscheduled", None), ("awards_open", "done", -19)]
-    assert board.milestone_lines[0].completion_basis_points == 9000
-    assert board.overdue_names == ("playoffs_seeded",)
-    assert board.due_soon_names == ("registration_close",)
-    assert board.done_names == ("awards_open",)
-    assert board.blockers == ("milestone_overdue:playoffs_seeded",)
+    assert season_board.milestone_lines[0].completion_basis_points == 9000
+    assert season_board.overdue_names == ("playoffs_seeded",)
+    assert season_board.due_soon_names == ("registration_close",)
+    assert season_board.done_names == ("awards_open",)
+    assert season_board.blockers == ("milestone_overdue:playoffs_seeded",)
 
 
 def test_season_milestones_refusals_and_property() -> None:
@@ -217,16 +217,16 @@ def test_season_milestones_refusals_and_property() -> None:
     assert_refusals(milestone_cases, InputError)
     milestone_rng = random.Random(20261228)
     for _milestone_trial in range(150):
-        total = milestone_rng.randint(0, 30)
-        done_count = milestone_rng.randint(0, total) if total else 0
+        season_total = milestone_rng.randint(0, 30)
+        done_count = milestone_rng.randint(0, season_total) if season_total else 0
         due = date(2026, 9, 20) + timedelta(days=milestone_rng.randint(-30, 60))
         judged = assess_season_milestones(as_of=date(2026, 9, 20), warn_days=14,
-            milestones=(SeasonMilestone("probe", due, done_count, total),))
-        line = judged.milestone_lines[0]
-        assert 0 <= line.completion_basis_points <= 10000  # milestone share
-        assert (line.milestone_state == "done") == (done_count >= total)
-        assert (line.milestone_state == "overdue") == (
-            done_count < total and due < date(2026, 9, 20))
+            milestones=(SeasonMilestone("probe", due, done_count, season_total),))
+        season_line = judged.milestone_lines[0]
+        assert 0 <= season_line.completion_basis_points <= 10000  # milestone share
+        assert (season_line.milestone_state == "done") == (done_count >= season_total)
+        assert (season_line.milestone_state == "overdue") == (
+            done_count < season_total and due < date(2026, 9, 20))
 
 
 def test_season_milestones_domain_board(repo, setup) -> None:
@@ -234,12 +234,12 @@ def test_season_milestones_domain_board(repo, setup) -> None:
     from tests.factories import make_fixture
 
     make_fixture(repo, setup)  # one fixture for the milestone board
-    board = season_milestones(repo, int(setup["season"]["id"]),
+    season_board = season_milestones(repo, int(setup["season"]["id"]),
                               as_of="2026-09-01")  # before the first fixture
-    assert board["season"] == setup["season"]["name"]  # milestone board
-    assert board["first_fixture_on"] == "2026-09-05"
-    states = {row["name"]: row["state"] for row in board["milestones"]}
+    assert season_board["season"] == setup["season"]["name"]  # milestone board
+    assert season_board["first_fixture_on"] == "2026-09-05"
+    states = {season_row["name"]: season_row["state"] for season_row in season_board["milestones"]}
     assert states["fixtures_complete"] == "due_soon"
     assert states["playoffs_seeded"] == "done"  # no brackets to seed yet
     assert states["honours_held"] == "done"  # no ceremonies scheduled yet
-    assert board["overdue"] == []
+    assert season_board["overdue"] == []

@@ -126,3 +126,36 @@ def test_season_closeout_readiness_board(repo: Repository) -> None:
         "fees", "discipline", "archive", "honours"]
     assert closeout_board["discipline"]["open_cases"] == 0
     assert closeout_board["honours"]["brackets"] == 0
+
+
+def test_closeout_trend_directions() -> None:
+    from seasonline.season_closeout import closeout_trend
+
+    trend_before = closeout_composite(_sections(
+        fees_blockers=("unsettled_fees_cents:500",), discipline_open=2))
+    trend_after = closeout_composite(_sections(discipline_open=2))
+    trend_verdict = closeout_trend(trend_before, trend_after)
+    assert trend_verdict.trend_direction == "improving"
+    assert trend_verdict.trend_blockers_cleared == (
+        "fees:unsettled_fees_cents:500",)
+    assert trend_verdict.trend_sections_cleared == ("fees",)
+    assert trend_verdict.trend_score_delta_bp > 0
+    trend_ready = closeout_trend(trend_after, closeout_composite(_sections()))
+    assert trend_ready.trend_direction == "ready"
+    trend_stalled = closeout_trend(trend_after, trend_after)
+    assert trend_stalled.trend_direction == "stalled"
+
+
+def test_fees_closeout_section_exact_cents() -> None:
+    from seasonline.season_closeout import fees_closeout_section
+
+    fees_verdict = fees_closeout_section(
+        open_balance_cents=12500, overdue_cents=5000, draft_invoices=2,
+        open_invoices=3, total_invoices=20)
+    assert fees_verdict.fees_fact.section_blockers == (
+        "unsettled_fees_cents:12500", "overdue_fees_cents:5000",
+        "draft_invoices:2")
+    assert fees_verdict.fees_fact.section_open_items == 5
+    assert fees_closeout_section(
+        open_balance_cents=0, overdue_cents=0, draft_invoices=0,
+        open_invoices=0, total_invoices=20).fees_fact.section_blockers == ()
