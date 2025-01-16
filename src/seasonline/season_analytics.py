@@ -14,8 +14,8 @@ from seasonline.store import Row
 
 
 def _aggregate(repo: Repository, sql: str, params: tuple[object, ...]) -> Row:
-    row = repo.store.query_one(sql, params)
-    return row if row is not None else {}
+    aggregate_row = repo.store.query_one(sql, params)
+    return aggregate_row if aggregate_row is not None else {}
 
 
 def _basis_points(numerator: int, denominator: int) -> int:
@@ -26,7 +26,7 @@ def _basis_points(numerator: int, denominator: int) -> int:
 
 def team_season_summary(repo: Repository, team_id: int, *, season_id: int) -> dict[str, object]:
     """Playing, discipline, squad and money picture for one team-season."""
-    team = repo.get("team", team_id)
+    team_team = repo.get("team", team_id)
     _division_season = repo.get("season", season_id)
     playing = _aggregate(repo, """
         SELECT COUNT(*) AS played,
@@ -59,7 +59,7 @@ def team_season_summary(repo: Repository, team_id: int, *, season_id: int) -> di
         JOIN divisions d ON d.id = f.division_id
         WHERE e.team_id = ? AND d.season_id = ? AND e.status != 'void'""",
         (team_id, team_id, team_id, team_id, season_id))
-    squad = _aggregate(repo, """
+    team_squad = _aggregate(repo, """
         SELECT SUM(status = 'approved') AS approved, SUM(status = 'pending') AS pending,
           SUM(status = 'approved' AND fee_waived) AS fee_waived,
           COUNT(DISTINCT shirt_number) AS shirt_numbers_used
@@ -77,7 +77,7 @@ def team_season_summary(repo: Repository, team_id: int, *, season_id: int) -> di
     drawn = int(playing.get("drawn") or 0)
     billed = int(money.get("billed_cents") or 0)
     settled = int(money.get("paid_cents") or 0) + int(money.get("credited_cents") or 0)
-    return {"team_id": team_id, "team": team["name"], "season_id": season_id,
+    return {"team_id": team_id, "team": team_team["name"], "season_id": season_id,
         "played": played, "won": won, "drawn": drawn, "lost": played - won - drawn,
         "scored": int(playing.get("scored") or 0), "conceded": int(playing.get("conceded") or 0),
         "clean_sheets": int(playing.get("clean_sheets") or 0),
@@ -89,9 +89,9 @@ def team_season_summary(repo: Repository, team_id: int, *, season_id: int) -> di
         "discipline_cases": int(discipline.get("cases") or 0),
         "fines_cents": int(discipline.get("fines_cents") or 0),
         "points_deducted": int(discipline.get("points_deducted") or 0),
-        "squad_approved": int(squad.get("approved") or 0),
-        "squad_pending": int(squad.get("pending") or 0),
-        "squad_fee_waived": int(squad.get("fee_waived") or 0),
+        "squad_approved": int(team_squad.get("approved") or 0),
+        "squad_pending": int(team_squad.get("pending") or 0),
+        "squad_fee_waived": int(team_squad.get("fee_waived") or 0),
         "invoices": int(money.get("invoices") or 0), "billed_cents": billed,
         "paid_cents": int(money.get("paid_cents") or 0),
         "credited_cents": int(money.get("credited_cents") or 0),

@@ -374,3 +374,94 @@ def season_closeout_readiness(repo: Repository, *, season_id: int,
                             closeout_honours.honours_brackets_complete,
                         "ceremonies_held": closeout_honours.honours_ceremonies_held,
                         "awards_open": closeout_honours.honours_awards_open}}
+
+
+class CloseoutTrend(NamedTuple):
+    """Movement between two closeout readings."""
+
+    trend_score_delta_bp: int
+    trend_blockers_cleared: tuple[str, ...]
+    trend_blockers_new: tuple[str, ...]
+    trend_sections_cleared: tuple[str, ...]
+    trend_direction: str
+
+
+def closeout_trend(before: CloseoutVerdict,
+                   after: CloseoutVerdict) -> CloseoutTrend:
+    """Compare two closeout verdicts: what cleared, what appeared.
+
+    Direction is ``ready`` when the later verdict is ready,
+    ``improving`` when blockers fell without new ones, ``mixed``
+    when some cleared and others appeared, ``stalled`` when the
+    blocker set is unchanged, and ``regressing`` when new
+    blockers outnumber cleared ones.  Score delta alone never
+    decides direction -- a higher score with a new blocker is
+    mixed, not improving.
+    """
+    trend_before = set(before.closeout_blockers)
+    trend_after = set(after.closeout_blockers)
+    trend_cleared = tuple(sorted(trend_before - trend_after))
+    trend_new = tuple(sorted(trend_after - trend_before))
+    trend_sections_cleared = tuple(
+        name for (name, clear_before, _open_before), (_name, clear_after, _open_after)
+        in zip(before.closeout_sections, after.closeout_sections, strict=True)
+        if clear_after and not clear_before)
+    if after.closeout_ready:
+        trend_direction = "ready"
+    elif trend_cleared and not trend_new:
+        trend_direction = "improving"
+    elif trend_cleared and trend_new:
+        trend_direction = "mixed"
+    elif trend_new:
+        trend_direction = "regressing"
+    else:
+        trend_direction = "stalled"
+    return CloseoutTrend(
+        trend_score_delta_bp=after.closeout_score_bp - before.closeout_score_bp,
+        trend_blockers_cleared=trend_cleared, trend_blockers_new=trend_new,
+        trend_sections_cleared=trend_sections_cleared,
+        trend_direction=trend_direction)
+
+
+class FeesSection(NamedTuple):
+    """Fees closeout detail: balance, ageing and draft invoices."""
+
+    fees_open_balance_cents: int
+    fees_overdue_cents: int
+    fees_draft_invoices: int
+    fees_fact: SectionFact
+
+
+def fees_closeout_section(*, open_balance_cents: int, overdue_cents: int,
+                          draft_invoices: int, open_invoices: int,
+                          total_invoices: int) -> FeesSection:
+    """Judge the fees section from exact cent figures.
+
+    Overdue money blocks separately from merely open money: an
+    invoice not yet due is a receivable, an overdue one is a
+    debt.  Draft invoices block because unbilled fees cannot be
+    collected after archive.  All figures are exact cents, never
+    rounded to a presentable number.
+    """
+    _close_bad(min(open_balance_cents, overdue_cents, draft_invoices,
+                   open_invoices, total_invoices) < 0,
+               "fees_counts", "fees figures must not be negative")
+    _close_bad(overdue_cents > open_balance_cents
+               or open_invoices > total_invoices,
+               "fees_counts_order",
+               "fees part figures lie within their totals")
+    fees_blockers = tuple(blocker for blocker in (
+        f"unsettled_fees_cents:{open_balance_cents}"
+        if open_balance_cents else "",
+        f"overdue_fees_cents:{overdue_cents}" if overdue_cents else "",
+        f"draft_invoices:{draft_invoices}" if draft_invoices else "")
+        if blocker)
+    return FeesSection(
+        fees_open_balance_cents=open_balance_cents,
+        fees_overdue_cents=overdue_cents,
+        fees_draft_invoices=draft_invoices,
+        fees_fact=SectionFact(
+            section_name="fees", section_blockers=fees_blockers,
+            section_open_items=open_invoices + draft_invoices,
+            section_total_items=max(total_invoices, open_invoices
+                                    + draft_invoices)))
