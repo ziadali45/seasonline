@@ -102,8 +102,8 @@ def test_sanction_preview_repeat_escalation_and_plea(repo: Repository,
 
 
 def test_sanction_preview_unmapped_offence(repo: Repository, alpha: dict) -> None:
-    player = make_player(repo, "Second Yellow")
-    case = make_case(repo, player, alpha, offence="second-yellow")
+    sanction_player = make_player(repo, "Second Yellow")
+    case = make_case(repo, sanction_player, alpha, offence="second-yellow")
     preview = discipline_views.case_sanction_preview(repo, int(case["id"]))
     assert (preview["tariff_available"], preview["tariff_code"],
             preview["domain_default_ban"], preview["base_tariff"],
@@ -150,8 +150,8 @@ def test_card_accumulation_preview_apply_idempotent(repo: Repository,
 def test_appeal_window_deadline_and_late_lodge(repo: Repository, alpha: dict) -> None:
     from tests.factories import refused
 
-    player = make_player(repo, "Appealing Player")
-    case = make_case(repo, player, alpha, offence="violent-conduct")
+    appeal_player = make_player(repo, "Appealing Player")
+    case = make_case(repo, appeal_player, alpha, offence="violent-conduct")
     decide_case(repo, case, decided_on="2026-09-11", matches_banned=3,
                 fine_cents=15000, points_deducted=2)
     # Decided Friday 2026-09-11; five working days -> Friday 2026-09-18.
@@ -199,10 +199,10 @@ def test_hearing_board_notice_conflicts_and_charge_refusal(repo: Repository,
     other_player = make_player(repo, "Short Notice")
     third_case = make_case(repo, other_player, beta, offence="spitting", reported_on="2026-09-08")
     charge_case(repo, third_case)
-    board = discipline_process.case_hearing_board(repo, on="2026-09-10")
-    assert (board["hearing_count"], board["ready_count"],
-            board["conflicted_subjects"]) == (2, 1, [])
-    by_offence = {row["offence"]: row for row in board["hearings"]}
+    hearing_board = discipline_process.case_hearing_board(repo, on="2026-09-10")
+    assert (hearing_board["hearing_count"], hearing_board["ready_count"],
+            hearing_board["conflicted_subjects"]) == (2, 1, [])
+    by_offence = {hearing_row["offence"]: hearing_row for hearing_row in hearing_board["hearings"]}
     assert (by_offence["dissent"]["notice_days"], by_offence["dissent"]["ready"]) == (9, True)
     assert by_offence["spitting"]["issues"] == ["notice_short:2<7"]
     empty = discipline_process.case_hearing_board(repo, on="2026-09-12")
