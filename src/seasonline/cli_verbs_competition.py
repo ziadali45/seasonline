@@ -57,6 +57,8 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
          args=(*PLAYER_TEAM, req("on", "date"))),
     D("team squad", "Approved squad with ages at season start", args=TEAM_SEASON),
     D("team roster-status", "Roster counts against division limits", args=TEAM_SEASON),
+    D("team squad-depth", "Position depth and registration window risk",
+         args=(*TEAM_SEASON, req("as_of", "date"))),
     D("fixture schedule", "Schedule a fixture with conflict checks",
          args=(*DIVISION_TEAMS, req("round_number", "int"),
                req("scheduled_on", "date"), req("kickoff_at", "time"), *VENUE_REST_TAIL)),

@@ -6,6 +6,7 @@ from seasonline.eligibility_depth import (
     squad_position_depth,
 )
 from seasonline.errors import InputError
+from seasonline.repository import Repository
 from tests.factories import assert_refusals
 
 
@@ -51,4 +52,39 @@ def test_registration_window_risk_against_season_dates() -> None:
         ("window_order", lambda: registration_window_risk(
             (), registration_closes_on="2027-06-01",
             season_ends_on="2027-05-31")),
+    ), InputError)
+
+
+def test_team_squad_depth_board(repo: Repository) -> None:
+    from seasonline.eligibility_depth import team_squad_depth
+    from tests.factories import league_setup, make_player, register_for
+
+    depth_setup = league_setup(repo)
+    depth_keeper = make_player(repo, "Depth Keeper", position="goalkeeper")
+    register_for(repo, depth_keeper, depth_setup["teams"][0])
+    depth_board = team_squad_depth(
+        repo, int(depth_setup["teams"][0]["id"]),
+        season_id=int(depth_setup["season"]["id"]), as_of="2026-09-01")
+    assert depth_board["squad"] == 1
+    assert depth_board["counts"]["goalkeeper"] == 1
+    assert "goalkeeper" in depth_board["thin_groups"]
+    assert depth_board["team"] == "Alpha"
+
+
+def test_availability_depth_exact_counts() -> None:
+    from seasonline.eligibility_depth import availability_depth
+
+    availability_verdict = availability_depth(
+        squad=18, suspended=2, no_clearance=3)
+    assert availability_verdict.availability_available == 13
+    assert availability_verdict.availability_share_bp == 7222
+    assert availability_verdict.availability_blockers == (
+        "suspended_players:2", "players_without_clearance:3")
+    availability_thin = availability_depth(squad=12, suspended=2,
+                                           no_clearance=0)
+    assert availability_thin.availability_blockers[0] == (
+        "available_below_minimum:10/11")
+    assert_refusals((
+        ("availability_order", lambda: availability_depth(
+            squad=5, suspended=4, no_clearance=2)),
     ), InputError)

@@ -15,6 +15,7 @@ from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _depth_bad
 from seasonline.money import basis_points_of
+from seasonline.repository import Repository
 from seasonline.timeutil import parse_date
 
 POSITION_GROUPS = ("goalkeeper", "defender", "midfielder", "forward",
@@ -128,3 +129,87 @@ def registration_window_risk(expiries: Sequence[str | None], *,
             if window_before_end else "",
             f"expiring_before_registration_close:{window_before_close}"
             if window_before_close else "") if blocker))
+
+
+def team_squad_depth(repo: Repository, team_id: int, *, season_id: int,
+                     as_of: str) -> dict[str, object]:
+    """Position depth and window risk for one team's squad.
+
+    Positions read from player rows, expiries from registrations,
+    season dates from the season row -- the board joins the three
+    facts a registration decision actually needs.  A team with no
+    approved squad reports zero depth with every group thin,
+    rather than refusing: the emptiness is the finding.
+    """
+    depth_team = repo.get("team", team_id)
+    depth_season = repo.get("season", season_id)
+    parse_date(as_of, field="as_of")
+    depth_rows = repo.store.query(
+        "SELECT p.position, r.eligible_until FROM registrations r"
+        " JOIN players p ON p.id = r.player_id"
+        " WHERE r.team_id = ? AND r.season_id = ? AND r.status = 'approved'"
+        " ORDER BY p.full_name, p.id", (team_id, season_id))
+    depth_verdict = squad_position_depth(tuple(
+        str(row["position"]) if row["position"] is not None else None
+        for row in depth_rows))
+    depth_window = registration_window_risk(tuple(
+        str(row["eligible_until"]) if row["eligible_until"] is not None else None
+        for row in depth_rows),
+        registration_closes_on=str(depth_season["registration_closes_on"]),
+        season_ends_on=str(depth_season["ends_on"]))
+    return {"team_id": team_id, "team": depth_team["name"],
+            "season_id": season_id, "season": depth_season["name"],
+            "as_of": as_of, "squad": depth_verdict.depth_total,
+            "counts": dict(depth_verdict.depth_counts),
+            "thin_groups": list(depth_verdict.depth_thin_groups),
+            "window": {
+                "expiring_before_season_end":
+                    depth_window.window_expiring_before_end,
+                "expiring_before_registration_close":
+                    depth_window.window_expiring_before_close,
+                "share_before_end_basis_points":
+                    depth_window.window_share_before_end_bp},
+            "blockers": list(depth_verdict.depth_blockers)
+            + list(depth_window.window_blockers)}
+
+
+class AvailabilityDepth(NamedTuple):
+    """Available cover after suspensions and clearance lapses."""
+
+    availability_squad: int
+    availability_available: int
+    availability_suspended: int
+    availability_no_clearance: int
+    availability_share_bp: int
+    availability_blockers: tuple[str, ...]
+
+
+def availability_depth(*, squad: int, suspended: int, no_clearance: int,
+                       min_available: int = 11) -> AvailabilityDepth:
+    """Judge how much of a squad is actually available to play.
+
+    Suspended and clearance-lapsed players may overlap; the
+    caller counts each player once in ``suspended`` first, so
+    available is squad minus both without double subtraction.
+    Below ``min_available`` the team cannot field a side with
+    cover, and the board blocks in exact player counts.
+    """
+    _depth_bad(min(squad, suspended, no_clearance) < 0,
+               "availability_counts", "availability counts must not be negative")
+    _depth_bad(suspended + no_clearance > squad,
+               "availability_order",
+               "unavailable players lie within the squad")
+    _depth_bad(not 1 <= min_available <= 30, "availability_minimum",
+               "minimum available must lie in 1..30")
+    availability_available = squad - suspended - no_clearance
+    return AvailabilityDepth(
+        availability_squad=squad, availability_available=availability_available,
+        availability_suspended=suspended,
+        availability_no_clearance=no_clearance,
+        availability_share_bp=basis_points_of(availability_available, squad),
+        availability_blockers=tuple(blocker for blocker in (
+            f"available_below_minimum:{availability_available}/{min_available}"
+            if availability_available < min_available else "",
+            f"suspended_players:{suspended}" if suspended else "",
+            f"players_without_clearance:{no_clearance}"
+            if no_clearance else "") if blocker))
