@@ -11,15 +11,15 @@ def test_closure_check_serious_missing_items(repo) -> None:
     from seasonline.safeguarding_adapters import incident_closure_check
 
     incident = _incident(repo)
-    board = incident_closure_check(repo, int(incident["id"]), as_of="2026-09-20",
+    closure_board = incident_closure_check(repo, int(incident["id"]), as_of="2026-09-20",
         category="physical_harm", actions_complete=True, review_held=True, reporter_informed=True)
-    assert board["effective_severity"] == "high"
-    assert board["days_open"] == 19
-    assert board["minimum_days"] == 14
-    assert board["ready"] is False
-    assert board["missing"] == ["referral_made", "risk_assessed", "support_plan"]
+    assert closure_board["effective_severity"] == "high"
+    assert closure_board["days_open"] == 19
+    assert closure_board["minimum_days"] == 14
+    assert closure_board["ready"] is False
+    assert closure_board["missing"] == ["referral_made", "risk_assessed", "support_plan"]
     # subject_informed is not required for physical harm
-    assert "subject_informed" not in board["required"]
+    assert "subject_informed" not in closure_board["required"]
 
 
 def test_closure_check_ready_and_early(repo) -> None:
@@ -48,15 +48,15 @@ def test_referral_escalation_climbs_on_silence_and_deadline(repo) -> None:
     )
 
     incident = _incident(repo)  # serious, occurred 2026-09-01
-    board = incident_referral_escalation(repo, int(incident["id"]), as_of="2026-09-20")
-    assert board["effective_severity"] == "high"
-    assert board["days_waiting"] == 19
-    assert board["missed_deadline"] is True
-    assert board["from_rung"] == "club_welfare_officer"
-    assert board["moved"] is True
-    assert "deadline_missed" in board["reasons"]
-    assert any(reason.startswith("silence_over_limit")
-               for reason in board["reasons"])
+    referral_board = incident_referral_escalation(repo, int(incident["id"]), as_of="2026-09-20")
+    assert referral_board["effective_severity"] == "high"
+    assert referral_board["days_waiting"] == 19
+    assert referral_board["missed_deadline"] is True
+    assert referral_board["from_rung"] == "club_welfare_officer"
+    assert referral_board["moved"] is True
+    assert "deadline_missed" in referral_board["reasons"]
+    assert any(referral_reason.startswith("silence_over_limit")
+               for referral_reason in referral_board["reasons"])
 
 
 def test_referral_escalation_danger_and_closed(repo) -> None:
@@ -83,12 +83,12 @@ def test_closure_queue_orders_serious_first(repo) -> None:
     minor = _incident(repo, severity="minor", status="reported")
     serious = _incident(repo)
     _incident(repo, status="closed")
-    board = incident_closure_queue(repo, as_of="2026-09-20")
-    assert board["open_incidents"] == 2
-    assert [line["incident_id"] for line in board["queue"]] == [
+    closure_board = incident_closure_queue(repo, as_of="2026-09-20")
+    assert closure_board["open_incidents"] == 2
+    assert [closure_line["incident_id"] for closure_line in closure_board["queue"]] == [
         int(serious["id"]), int(minor["id"])]
-    assert board["ready"] == []
-    assert board["queue"][0]["missing"]
+    assert closure_board["ready"] == []
+    assert closure_board["queue"][0]["missing"]
     empty = incident_closure_queue(repo, as_of="2026-08-01")
     assert empty["open_incidents"] == 0
     assert empty["queue"] == []
@@ -99,14 +99,14 @@ def test_escalation_queue_climbing_first(repo) -> None:
 
     minor = _incident(repo, severity="minor", status="reported")
     serious = _incident(repo)
-    board = incident_escalation_queue(repo, as_of="2026-09-20")
-    assert board["open_incidents"] == 2
-    assert board["queue"][0]["incident_id"] == int(serious["id"])
-    assert board["queue"][0]["moved"] is True
-    assert int(serious["id"]) in board["climbing"]
-    assert board["queue"][1]["incident_id"] == int(minor["id"])
+    escalation_board = incident_escalation_queue(repo, as_of="2026-09-20")
+    assert escalation_board["open_incidents"] == 2
+    assert escalation_board["queue"][0]["incident_id"] == int(serious["id"])
+    assert escalation_board["queue"][0]["moved"] is True
+    assert int(serious["id"]) in escalation_board["climbing"]
+    assert escalation_board["queue"][1]["incident_id"] == int(minor["id"])
     # Same reporter: each incident sees the other as earlier.
-    assert board["queue"][0]["repeat_concern"] is True
+    assert escalation_board["queue"][0]["repeat_concern"] is True
 
 
 def test_closure_check_category_floor_raises_minor(repo) -> None:

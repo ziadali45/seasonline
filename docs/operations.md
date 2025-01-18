@@ -864,3 +864,24 @@ invented defaults:
 - `communication trail` replays a communication's audit sequence and
   actor chain, recounts its audience against the send-time snapshot
   to flag recipient drift, and flags scheduled sends left overdue.
+
+
+## Completion integrity and closeout readiness
+
+`bracket progression-audit --bracket-id N` names impossible stored
+progression, seeding mismatches against the fold plan and winners
+not advanced into the next round. `bracket aggregate-board`
+verifies decided slots against fixture scores; decided slots with
+no fixture are listed unverifiable, never assumed sound. `season
+cup-completion --season-id N --as-of D` rolls a season's cup
+brackets into one completion verdict, and `season
+closeout-readiness --season-id N --as-of D` judges fees,
+discipline, archive and honours together: ready only with zero
+blockers, with the readiness score and next section to clear.
+Eligibility follow-through (`season registration-expiry`,
+`division age-transition`, `season homegrown-board`, `division
+census-followthrough`, `team squad-depth`) and readiness boards
+(`document certification-forecast`, `official expiry-forecast`,
+`division official-coverage`, `venue readiness`, `division
+venue-rollup`) forecast expiry, transitions, quotas, paperwork
+and cover before they bite.
