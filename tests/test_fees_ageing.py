@@ -12,8 +12,8 @@ def test_ageing_buckets_and_stages(repo: Repository) -> None:
     issued_invoice(repo, ageing_setup, 4000, "2026-09-01")
     issued_invoice(repo, ageing_setup, 8000, "2027-01-10")
     outcome = fees_ageing.fees_ageing(repo, as_of="2027-01-01")
-    buckets = {row["label"]: row["cents"]
-               for row in outcome["ageing"]["buckets"]}
+    buckets = {ageing_row["label"]: ageing_row["cents"]
+               for ageing_row in outcome["ageing"]["buckets"]}
     assert buckets == {"current": 8000, "days_1_30": 1000,
                        "days_31_60": 2000, "days_61_90": 0,
                        "over_90": 4000}

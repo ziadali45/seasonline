@@ -22,25 +22,25 @@ def fees_ageing(
     escalation = escalation_report(repo, as_of=as_of)
     raw_invoices = escalation["invoices"]
     invoices: list[dict[str, object]] = (
-        [row for row in raw_invoices if isinstance(row, dict)]
+        [fees_row for fees_row in raw_invoices if isinstance(fees_row, dict)]
         if isinstance(raw_invoices, list) else [])
     if team_id is not None:
         team_name = repo.get("team", team_id)["name"]
-        invoices = [row for row in invoices
-                    if row["team_name"] == team_name]
+        invoices = [fees_row for fees_row in invoices
+                    if fees_row["team_name"] == team_name]
     if season_id is not None:
         season_invoice_ids = {
-            int(row["id"]) for row in repo.store.query(
+            int(fees_row["id"]) for fees_row in repo.store.query(
                 "SELECT id FROM invoices WHERE season_id = ?", (season_id,))}
-        invoices = [row for row in invoices
-                    if int(str(row["invoice_id"])) in season_invoice_ids]
+        invoices = [fees_row for fees_row in invoices
+                    if int(str(fees_row["invoice_id"])) in season_invoice_ids]
     stages: dict[str, dict[str, int]] = {}
-    for row in invoices:
-        stage_name = str(row["stage"])
+    for fees_row in invoices:
+        stage_name = str(fees_row["stage"])
         tally = stages.setdefault(
             stage_name, {"invoices": 0, "balance_cents": 0})
         tally["invoices"] += 1
-        tally["balance_cents"] += int(str(row["balance_cents"]))
+        tally["balance_cents"] += int(str(fees_row["balance_cents"]))
     return {"as_of": as_of, "team_id": team_id, "season_id": season_id,
             "ageing": ageing, "stages": stages,
             "open_balance_cents": ageing["total_cents"],
