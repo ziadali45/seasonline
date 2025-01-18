@@ -1,0 +1,49 @@
+"""Cup group hand-off and round order integrity."""
+
+from seasonline.cup_progression import (
+    QualifierFact,
+    audit_group_handoff,
+    cup_order_findings,
+    cup_round_order,
+)
+from seasonline.errors import InputError
+from tests.factories import assert_refusals
+
+QUALIFIERS = (
+    QualifierFact("A", 1, "Alpha"), QualifierFact("A", 2, "Beta"),
+    QualifierFact("B", 1, "Gamma"), QualifierFact("B", 2, "Delta"),
+)
+
+
+def test_group_handoff_sound_when_field_matches() -> None:
+    handoff_verdict = audit_group_handoff(
+        QUALIFIERS, ("Alpha", "Beta", "Gamma", "Delta"))
+    assert handoff_verdict.handoff_sound is True
+    assert handoff_verdict.handoff_qualifiers == 4
+
+
+def test_group_handoff_names_every_mismatch() -> None:
+    handoff_bad = audit_group_handoff(
+        (*QUALIFIERS, QualifierFact("C", 1, "Alpha")),
+        ("Alpha", "Beta", "Gamma", "Echo"))
+    assert handoff_bad.handoff_sound is False
+    assert "group_places:C:1" in handoff_bad.handoff_findings
+    assert "team_qualified_twice:Alpha" in handoff_bad.handoff_findings
+    assert "qualifier_not_seeded:Delta" in handoff_bad.handoff_findings
+    assert "seeded_without_qualifying:Echo" in handoff_bad.handoff_findings
+
+
+def test_cup_round_order_and_findings() -> None:
+    cup_rounds = (("groups", 12, 12), ("quarter-final", 4, 2),
+                  ("semi-final", 2, 0))
+    cup_rows = cup_round_order(cup_rounds)
+    assert [row.round_completion_bp for row in cup_rows] == [10000, 5000, 0]
+    assert cup_order_findings(cup_rounds) == ()
+    cup_early = (("groups", 12, 10), ("quarter-final", 4, 1))
+    assert cup_order_findings(cup_early) == (
+        "round_started_before_groups_complete:quarter-final",)
+    assert_refusals((
+        ("handoff_per_group", lambda: audit_group_handoff(
+            (), (), qualifiers_per_group=0)),
+        ("cup_round_counts", lambda: cup_round_order((("final", 1, 2),))),
+    ), InputError)
