@@ -324,6 +324,24 @@ active allocations, invoice credited equals applied credit notes --
 and names pending write-offs and any drift as blockers beside the
 unsettled-fees figure behind the archive gate.
 
+Completion integrity is audited, not assumed. `bracket
+progression-audit` judges stored slots for impossible progression,
+seeding against the fold plan and winners actually advanced;
+`bracket aggregate-board` verifies decided slots against fixture
+scores and names the unverifiable ones; `bracket champion-path`
+traces the champion's route with upsets and hardest opponent;
+`season cup-completion` rolls every cup bracket in a season into
+one verdict. Eligibility follow-through forecasts what the census
+implies: `season registration-expiry`, `division age-transition`,
+`season homegrown-board`, `division census-followthrough` and
+`team squad-depth`. Readiness boards forecast paperwork and cover:
+`document certification-forecast`, `official expiry-forecast`,
+`division official-coverage`, `venue readiness` and `division
+venue-rollup`. `season closeout-readiness` then judges fees,
+discipline, archive and honours together -- ready only with zero
+blockers, score showing progress, next section naming where to
+start.
+
 ## Safeguarding, rollover and records
 
 Concern triage judges category before reported severity: sexual

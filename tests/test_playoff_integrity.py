@@ -199,3 +199,12 @@ def test_advancement_audit_checks_next_slot_placement() -> None:
         SlotFact("semi-final", 1, "decided", "Alpha", "Delta", "Alpha"),)
     assert audit_advancement(advance_missing) == (
         "next_slot_missing:semi-final:1",)
+
+
+def test_progression_audit_decided_without_sides_and_bye_winner() -> None:
+    audit_facts = (
+        SlotFact("semi-final", 1, "decided", "Alpha", None, "Alpha"),
+        SlotFact("semi-final", 2, "bye", "Beta", None, "Beta"),
+    )
+    audit_verdict = audit_progression(audit_facts)
+    assert "decided_without_both_sides:semi-final:1" in audit_verdict.audit_findings

@@ -244,3 +244,27 @@ def test_documented_catalogue_counts_match_registry() -> None:
     assert len(set(registry_names)) == catalogue_commands()
     for loan_verb_name in LOAN_SAFEGUARDING_VERBS:
         assert registry_names.count(loan_verb_name) == 1
+
+
+def test_completion_integrity_verbs_on_seeded_demo(
+        demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
+    expiry_payload = _payload(capsys, demo_db, "season", "registration-expiry",
+                              "--season-id", "1", "--as-of", "2026-09-01")
+    assert sum(expiry_payload["buckets"].values()) == expiry_payload["total"]
+    homegrown_payload = _payload(capsys, demo_db, "season", "homegrown-board",
+                                 "--season-id", "1", "--as-of", "2026-09-01")
+    assert homegrown_payload["teams"] == len(homegrown_payload["lines"])
+    closeout_payload = _payload(capsys, demo_db, "season", "closeout-readiness",
+                                "--season-id", "1", "--as-of", "2026-09-01")
+    assert [row["section"] for row in closeout_payload["sections"]] == [
+        "fees", "discipline", "archive", "honours"]
+    cert_payload = _payload(capsys, demo_db, "document",
+                            "certification-forecast", "--as-of", "2026-09-01")
+    assert sum(cert_payload["buckets"].values()) == cert_payload["total"]
+    coverage_payload = _payload(capsys, demo_db, "division",
+                                "official-coverage", "--division-id", "1",
+                                "--as-of", "2026-09-01")
+    assert coverage_payload["required_level"] >= 1
+    cup_payload = _payload(capsys, demo_db, "season", "cup-completion",
+                           "--season-id", "1", "--as-of", "2026-09-01")
+    assert cup_payload["brackets"] == len(cup_payload["cups"])

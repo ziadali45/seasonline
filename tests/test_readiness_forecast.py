@@ -179,3 +179,25 @@ def test_official_expiry_and_division_venue_rollup(repo: Repository) -> None:
         repo, int(expiry_setup["division"]["id"]), as_of="2026-09-01")
     assert rollup_board["division"] == expiry_setup["division"]["name"]
     assert rollup_board["venues"] == len(rollup_board["grounds"])
+
+
+def test_division_readiness_combines_venue_and_officials() -> None:
+    from seasonline.readiness_forecast import (
+        DivisionVenueRollup,
+        GradeCoverage,
+        division_readiness,
+    )
+
+    readiness_verdict = division_readiness(
+        DivisionVenueRollup(2, 1, ("Dome",), 6000, 2, ()),
+        GradeCoverage(1, 8, 2, ((9, 2),), 2,
+                      ("official_grade_shortfall:2",)))
+    assert readiness_verdict.division_ready is False
+    assert readiness_verdict.division_blockers == (
+        "official:official_grade_shortfall:2",)
+    assert readiness_verdict.division_score_bp == 5000
+    readiness_clean = division_readiness(
+        DivisionVenueRollup(1, 1, (), 6000, 2, ()),
+        GradeCoverage(4, 5, 4, ((6, 4),), 0, ()))
+    assert readiness_clean.division_ready is True
+    assert readiness_clean.division_score_bp == 10000

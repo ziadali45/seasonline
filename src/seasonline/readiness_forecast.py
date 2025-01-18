@@ -438,3 +438,34 @@ def division_venue_rollup_board(repo: Repository, division_id: int, *,
                          "level": verdict.venue_level,
                          "blockers": list(verdict.venue_blockers)}
                         for name, verdict in rollup_venues]}
+
+
+class DivisionReadiness(NamedTuple):
+    """Venue and official readiness judged together for a division."""
+
+    division_ready: bool
+    division_score_bp: int
+    division_blockers: tuple[str, ...]
+
+
+def division_readiness(venue_rollup: DivisionVenueRollup,
+                       coverage: GradeCoverage) -> DivisionReadiness:
+    """Combine venue rollup and official coverage into one verdict.
+
+    Score is ready venues plus eligible officials as basis points
+    of venues plus demand, capped at full marks; readiness needs
+    both sides clear -- a ready ground with no qualified official
+    hosts nothing, and qualified officials with no ready ground
+    officiate nothing.
+    """
+    division_blockers = tuple(
+        [f"venue:{blocker}" for blocker in venue_rollup.rollup_blockers]
+        + [f"official:{blocker}" for blocker in coverage.coverage_blockers])
+    division_demand = coverage.coverage_eligible + coverage.coverage_shortfall
+    division_numerator = venue_rollup.rollup_ready + coverage.coverage_eligible
+    division_denominator = venue_rollup.rollup_venues + division_demand
+    return DivisionReadiness(
+        division_ready=not division_blockers,
+        division_score_bp=min(
+            basis_points_of(division_numerator, division_denominator), 10000),
+        division_blockers=division_blockers)

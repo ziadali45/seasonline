@@ -221,3 +221,16 @@ through `sql_shapes.ClauseBuilder`, which pairs each clause with its
 bound values at construction; identifiers are allowlisted from specs,
 values are always bound, and id lists travel as `json_each` through
 `json_ids`, never interpolated.
+
+
+Completion integrity and closeout follow the pure/adapter split:
+`playoff_integrity.py` audits progression, seeding, advancement,
+aggregate records and champion paths over slot facts;
+`cup_progression.py` judges group-to-knockout hand-off and round
+order; `eligibility_forecast.py` and `eligibility_depth.py`
+forecast expiry, age transitions, homegrown quotas and squad
+depth; `readiness_forecast.py` forecasts certification expiry,
+official grade coverage and venue readiness; `season_closeout.py`
+composes fees, discipline, archive and honours sections into one
+readiness verdict. Adapters read stored rows into plain facts;
+the pure verdicts never touch the database.
