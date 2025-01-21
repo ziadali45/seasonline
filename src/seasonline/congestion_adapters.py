@@ -29,6 +29,7 @@ from seasonline.congestion_spans import (
     month_load_lines,
     weekday_load_lines,
 )
+from seasonline.cup_planning import CupFixtureSlot
 from seasonline.errors import RefusalError
 from seasonline.officials_double import (
     DutySlot,
@@ -190,7 +191,8 @@ def season_congestion_risk(repo: Repository, season_id: int, *, as_of: str,
                                     playoff_competition=playoff_competition)}
 
 
-def _summary_row(slots: list, names: dict[int, str], *, min_rest_days: int, max_per_week: int,
+def _summary_row(slots: list[CupFixtureSlot], names: dict[int, str], *,
+                 min_rest_days: int, max_per_week: int,
                  cup_competition: str, playoff_competition: str) -> dict[str, object]:
     """Season congestion summary as a plain board row."""
     summary = congestion_summary(slots, min_rest_days=min_rest_days, max_per_week=max_per_week,
@@ -274,7 +276,7 @@ def season_official_double_duty(repo: Repository, season_id: int, *,
                           row.restline_cross_competition_breaches, "verdict": row.restline_verdict}
                      for row in official_rest_lines(duty_slots, min_rest_days=min_rest_days)]}
 
-def _duty_summary_row(slots: list, names: dict[int, str], *, min_rest_days: int,
+def _duty_summary_row(slots: list[DutySlot], names: dict[int, str], *, min_rest_days: int,
                       max_per_week: int) -> dict[str, object]:
     """Official duty summary as a plain board row."""
     summary = duty_summary(slots, min_rest_days=min_rest_days, max_per_week=max_per_week)

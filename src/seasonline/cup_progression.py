@@ -125,3 +125,34 @@ def cup_order_findings(rounds: Sequence[tuple[str, int, int]],
         if cup_played < cup_fixtures and cup_incomplete is None:
             cup_incomplete = cup_name
     return tuple(cup_findings)
+
+
+class CompletionForecast(NamedTuple):
+    """Remaining work to complete a bracket, by round."""
+
+    forecast_remaining_slots: int
+    forecast_remaining_by_round: tuple[tuple[str, int], ...]
+    forecast_next_round: str | None
+    forecast_blockers: tuple[str, ...]
+
+
+def bracket_completion_forecast(
+        rounds: Sequence[tuple[str, int, int]]) -> CompletionForecast:
+    """Forecast remaining bracket work from per-round completion.
+
+    Rounds are (name, slots, decided) in playing order.  The next
+    round needing work is the first incomplete one; later rounds
+    with decided slots while an earlier round is incomplete block
+    as out of order, matching the cup order audit.
+    """
+    forecast_rows = cup_round_order(rounds)
+    forecast_remaining = tuple(
+        (row.round_name, row.round_fixtures - row.round_played)
+        for row in forecast_rows if row.round_played < row.round_fixtures)
+    return CompletionForecast(
+        forecast_remaining_slots=sum(count for _name, count
+                                     in forecast_remaining),
+        forecast_remaining_by_round=forecast_remaining,
+        forecast_next_round=(forecast_remaining[0][0]
+                             if forecast_remaining else None),
+        forecast_blockers=cup_order_findings(rounds))

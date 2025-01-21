@@ -213,3 +213,53 @@ def availability_depth(*, squad: int, suspended: int, no_clearance: int,
             f"suspended_players:{suspended}" if suspended else "",
             f"players_without_clearance:{no_clearance}"
             if no_clearance else "") if blocker))
+
+
+class PathwayForecast(NamedTuple):
+    """Homegrown pathway forecast: who qualifies next season."""
+
+    pathway_qualifying_next: tuple[str, ...]
+    pathway_two_years_short: int
+    pathway_projected_homegrown: int
+    pathway_blockers: tuple[str, ...]
+
+
+def homegrown_pathway_forecast(
+        histories: Sequence[tuple[str, int, int]], *,
+        required_years: int = 3, quota_minimum: int = 8) -> PathwayForecast:
+    """Forecast homegrown qualification one season ahead.
+
+    Histories are (player, club years, association years).  A
+    player one year short on either history qualifies next season
+    if they stay registered; the projection counts current
+    homegrown plus those, against the quota.  A projected
+    shortfall blocks now, while recruitment can still fix it.
+    """
+    _depth_bad(not 1 <= required_years <= 8, "pathway_required_years",
+               "required training years must lie in 1..8")
+    _depth_bad(not 0 <= quota_minimum <= 40, "pathway_quota",
+               "homegrown quota minimum must lie in 0..40")
+    pathway_next: list[str] = []
+    pathway_two_short = 0
+    pathway_current = 0
+    for pathway_name, pathway_club, pathway_assoc in histories:
+        _depth_bad(not pathway_name.strip(), "pathway_player",
+                   "pathway history must name a player")
+        _depth_bad(not 0 <= pathway_club <= 12
+                   or not 0 <= pathway_assoc <= 12,
+                   "pathway_years", "training years must lie in 0..12")
+        pathway_best = max(pathway_club, pathway_assoc)
+        if pathway_best >= required_years:
+            pathway_current += 1
+        elif pathway_best == required_years - 1:
+            pathway_next.append(pathway_name)
+        elif pathway_best == required_years - 2:
+            pathway_two_short += 1
+    pathway_projected = pathway_current + len(pathway_next)
+    pathway_shortfall = max(quota_minimum - pathway_projected, 0)
+    return PathwayForecast(
+        pathway_qualifying_next=tuple(sorted(pathway_next)),
+        pathway_two_years_short=pathway_two_short,
+        pathway_projected_homegrown=pathway_projected,
+        pathway_blockers=((f"projected_homegrown_shortfall:{pathway_shortfall}",)
+                          if pathway_shortfall else ()))

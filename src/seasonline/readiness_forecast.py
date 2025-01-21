@@ -417,12 +417,15 @@ def division_venue_rollup_board(repo: Repository, division_id: int, *,
         rollup_board = venue_readiness_board(
             repo, int(str(rollup_row["id"])), as_of=as_of,
             division_tier=int(str(rollup_division["tier"])))
+        rollup_board_blockers = rollup_board["blockers"]
+        rollup_blockers_list = (list(rollup_board_blockers)
+                                if isinstance(rollup_board_blockers, list)
+                                else [])
         rollup_venues.append((str(rollup_row["name"]), VenueReadiness(
             venue_ready=bool(rollup_board["ready"]),
             venue_level=str(rollup_board["level"]),
             venue_blockers=tuple(
-                str(blocker) for blocker in rollup_board["blockers"]
-                if isinstance(rollup_board["blockers"], list)),
+                str(blocker) for blocker in rollup_blockers_list),
             venue_capacity=int(str(rollup_board["capacity"])),
             venue_pitches=int(str(rollup_board["pitches"])))))
     rollup_verdict = division_venue_rollup(tuple(rollup_venues))
