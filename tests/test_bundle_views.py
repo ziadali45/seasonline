@@ -38,10 +38,10 @@ def test_validate_clean_demo_bundle(repo: Repository, bundle: dict) -> None:
 
 
 def test_validate_aggregates_row_problems(repo: Repository, bundle: dict) -> None:
-    team = bundle["tables"]["team"][0]
-    team["status"] = "flying"
-    team["mystery"] = 1
-    bundle["tables"]["team"].append(dict(team))
+    validate_team = bundle["tables"]["team"][0]
+    validate_team["status"] = "flying"
+    validate_team["mystery"] = 1
+    bundle["tables"]["team"].append(dict(validate_team))
     bundle["tables"]["fixture"][0]["home_team_id"] = 4242
     bundle["tables"]["league"][0]["sport"] = "quidditch"
     report = _validate(repo, bundle)
@@ -65,9 +65,9 @@ def test_validate_refuses_structural_defects(repo: Repository) -> None:
 
 
 def test_validate_file_uses_live_ids(repo: Repository, tmp_path, demo: dict) -> None:
-    path = tmp_path / "bundle.json"
-    portability.write_bundle(repo, path, exported_at=AT)
-    report = bundle_views.validate_bundle_file(repo, path)
+    validate_path = tmp_path / "bundle.json"
+    portability.write_bundle(repo, validate_path, exported_at=AT)
+    report = bundle_views.validate_bundle_file(repo, validate_path)
     assert report["ok"] is True
     assert bundle_views.live_ids(repo)["team"] == {1, 2, 3, 4}
 
@@ -86,15 +86,15 @@ def test_plan_orders_parents_before_children(repo: Repository, bundle: dict) -> 
 
 def test_plan_predicts_partial_from_problems(repo: Repository, bundle: dict) -> None:
     bundle["tables"]["team"][0]["status"] = "flying"
-    plan = _plan(repo, bundle)
-    assert plan["ok"] is False and plan["partial_predicted"] is True
-    assert plan["problem_count"] >= 1
+    plan_plan = _plan(repo, bundle)
+    assert plan_plan["ok"] is False and plan_plan["partial_predicted"] is True
+    assert plan_plan["problem_count"] >= 1
 
 
 def test_manifest_digest_and_histograms(repo: Repository, tmp_path, demo: dict) -> None:
-    path = tmp_path / "manifest.json"
-    written = portability.write_bundle(repo, path, exported_at=AT)
-    manifest = bundle_views.manifest_bundle_file(path)
+    manifest_path = tmp_path / "manifest.json"
+    written = portability.write_bundle(repo, manifest_path, exported_at=AT)
+    manifest = bundle_views.manifest_bundle_file(manifest_path)
     assert manifest["digest"] == written["digest"]
     assert manifest["bytes"] == written["bytes"] and manifest["mode"] == "0o600"
     assert manifest["entities"]["team"]["rows"] == 4
@@ -121,11 +121,11 @@ def test_export_page_walks_filtered_rows(repo: Repository, demo: dict) -> None:
     assert rest["next_offset"] is None
     played = bundle_views.export_page(repo, entity="fixture", status="played")
     assert played["total"] == 2
-    assert all(row["status"] == "played" for row in played["rows"])
+    assert all(export_row["status"] == "played" for export_row in played["rows"])
     by_name = bundle_views.export_page(repo, entity="team", order_by="name",
                                        descending=True)
-    names = [row["name"] for row in by_name["rows"]]
-    assert names == sorted(names, reverse=True)
+    export_names = [export_row["name"] for export_row in by_name["rows"]]
+    assert export_names == sorted(export_names, reverse=True)
 
 
 def test_export_page_refuses_bad_paging(repo: Repository, demo: dict) -> None:
@@ -198,8 +198,8 @@ def test_retry_bundle_carries_only_failed_rows(repo: Repository, bundle: dict) -
     assert outcome["partial"] is True
     extracted = bundle_views.retry_bundle(bundle, outcome["retry"])
     assert extracted["retry_rows"] == outcome["failed_rows"]
-    assert [row["id"] for row in extracted["tables"]["team"]] == [99]
-    assert [row["id"] for row in extracted["tables"]["league"]] == [1]
+    assert [retry_row["id"] for retry_row in extracted["tables"]["team"]] == [99]
+    assert [retry_row["id"] for retry_row in extracted["tables"]["league"]] == [1]
     assert len(extracted["retry_of"]) == 64
 
 

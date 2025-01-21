@@ -35,10 +35,10 @@ def test_bracket_field_plan_edges() -> None:
 def test_third_place_winner_does_not_crown(repo: Repository) -> None:
     _setup, bracket = complete_playoff(repo, name="Consolation Cup",
                                        third_place=True)
-    summary = bracket_summary(repo, bracket)
-    assert summary["champion"] == "Alpha"
-    assert summary["third_place"] is None
-    assert summary["slots_total"] == 4
+    third_summary = bracket_summary(repo, bracket)
+    assert third_summary["champion"] == "Alpha"
+    assert third_summary["third_place"] is None
+    assert third_summary["slots_total"] == 4
 
 
 def test_weekly_plan_status(repo: Repository) -> None:
@@ -46,13 +46,13 @@ def test_weekly_plan_status(repo: Repository) -> None:
     weekly_invoice = issued_invoice(repo, weekly_setup, 3000, "2026-09-01")
     team_payment(repo, weekly_setup, 1000,
                  invoice_id=int(weekly_invoice["id"]))
-    status = fees_plans.plan_status(
+    weekly_status = fees_plans.plan_status(
         repo, int(weekly_invoice["id"]), count=3, first_due="2026-09-01",
         as_of="2026-09-09", cadence="weekly")
-    assert [row["due_on"] for row in status["instalments"]] == [
+    assert [weekly_row["due_on"] for weekly_row in weekly_status["instalments"]] == [
         "2026-09-01", "2026-09-08", "2026-09-15"]
-    assert status["missed_count"] == 1
-    assert status["catch_up_cents"] == 1000
+    assert weekly_status["missed_count"] == 1
+    assert weekly_status["catch_up_cents"] == 1000
 
 
 def test_player_waterfall_and_ageing_season_filter(repo: Repository) -> None:
