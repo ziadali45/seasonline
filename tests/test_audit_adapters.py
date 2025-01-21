@@ -19,16 +19,16 @@ def test_roster_audit_clean_unbanded_squad(repo: Repository, setup: dict, alpha:
     striker = make_player(repo, "Sam Striker", position="forward", shirt_number=9)
     register_approved(repo, int(keeper["id"]), int(alpha["id"]))
     register_approved(repo, int(striker["id"]), int(alpha["id"]))
-    audit = audit_adapters.team_roster_audit(repo, int(alpha["id"]))
-    assert audit["team"] == "Alpha"
-    assert audit["age_band"] is None
-    assert audit["size"] == 2
-    assert audit["goalkeepers"] == 1
-    assert audit["ok"] is True
-    assert audit["issues"] == []
-    assert audit["group_counts"] == [["unbanded", 2]]
-    assert [(row["player"], row["shirt_number"], row["age_category"])
-            for row in audit["players"]] == [
+    roster_audit = audit_adapters.team_roster_audit(repo, int(alpha["id"]))
+    assert roster_audit["team"] == "Alpha"
+    assert roster_audit["age_band"] is None
+    assert roster_audit["size"] == 2
+    assert roster_audit["goalkeepers"] == 1
+    assert roster_audit["ok"] is True
+    assert roster_audit["issues"] == []
+    assert roster_audit["group_counts"] == [["unbanded", 2]]
+    assert [(roster_row["player"], roster_row["shirt_number"], roster_row["age_category"])
+            for roster_row in roster_audit["players"]] == [
         ("Gail Keeper", 1, "unbanded"), ("Sam Striker", 9, "unbanded")]
     empty = audit_adapters.team_roster_audit(repo, int(setup["teams"][1]["id"]))
     assert empty["ok"] is False
@@ -36,31 +36,31 @@ def test_roster_audit_clean_unbanded_squad(repo: Repository, setup: dict, alpha:
 
 
 def test_roster_audit_age_band_catches_drift(repo: Repository, setup: dict) -> None:
-    division = make_division(repo, int(setup["season"]["id"]),
+    roster_division = make_division(repo, int(setup["season"]["id"]),
                              name="Under 30", min_age=18, max_age=30)
-    team = make_team(repo, int(division["id"]), "Gamma")
-    squad = [make_player(repo, "Gail Keeper", position="goalkeeper",
+    team = make_team(repo, int(roster_division["id"]), "Gamma")
+    roster_squad = [make_player(repo, "Gail Keeper", position="goalkeeper",
                     shirt_number=1),
         make_player(repo, "Old Pro", position="forward", shirt_number=9,
                     date_of_birth="1990-01-01"),
         make_player(repo, "Young Prospect", position="midfielder",
                     shirt_number=8, date_of_birth="2010-06-01"),]
-    for player in squad:
+    for roster_player in roster_squad:
         # Direct approved rows model imported drift the audit must catch.
-        repo.create("registration", {"player_id": player["id"], "team_id": team["id"],
+        repo.create("registration", {"player_id": roster_player["id"], "team_id": team["id"],
             "season_id": setup["season"]["id"], "registered_on": "2026-08-15",
         }, actor=ACTOR, at=AT, status="approved")
-    audit = audit_adapters.team_roster_audit(repo, int(team["id"]))
-    assert audit["age_band"] == {"min_age": 18, "max_age": 30}
-    assert audit["ok"] is False
-    assert audit["issues"] == [f"age_ineligible:{squad[1]['id']}:too_old",
-        f"age_ineligible:{squad[2]['id']}:too_young"]
-    assert audit["group_counts"] == [["in_band", 1], ["too_old", 1], ["too_young", 1]]
-    ages = {row["player"]: row["age_at_season_start"]
-            for row in audit["players"]}
+    roster_audit = audit_adapters.team_roster_audit(repo, int(team["id"]))
+    assert roster_audit["age_band"] == {"min_age": 18, "max_age": 30}
+    assert roster_audit["ok"] is False
+    assert roster_audit["issues"] == [f"age_ineligible:{roster_squad[1]['id']}:too_old",
+        f"age_ineligible:{roster_squad[2]['id']}:too_young"]
+    assert roster_audit["group_counts"] == [["in_band", 1], ["too_old", 1], ["too_young", 1]]
+    ages = {roster_row["player"]: roster_row["age_at_season_start"]
+            for roster_row in roster_audit["players"]}
     assert ages == {"Gail Keeper": 22, "Old Pro": 36, "Young Prospect": 16}
     playing_up = audit_adapters.team_roster_audit(repo, int(team["id"]), playing_up_years=2)
-    assert playing_up["issues"] == [f"age_ineligible:{squad[1]['id']}:too_old"]
+    assert playing_up["issues"] == [f"age_ineligible:{roster_squad[1]['id']}:too_old"]
     assert ["playing_up", 1] in playing_up["group_counts"]
 
 
@@ -81,8 +81,8 @@ def test_calendar_audit_fairness_and_spacing(repo: Repository, setup: dict, fixt
     fairness = audit["fairness"]
     assert fairness["total_breaks"] == 0
     assert fairness["max_streak"] == 1
-    assert [(row["team"], row["home_count"], row["away_count"])
-            for row in fairness["teams"]] == [("Alpha", 1, 1), ("Beta", 1, 1)]
+    assert [(calendar_row["team"], calendar_row["home_count"], calendar_row["away_count"])
+            for calendar_row in fairness["teams"]] == [("Alpha", 1, 1), ("Beta", 1, 1)]
     assert audit["spacing"] == {"min_gap_minutes": 30,
         "violations": [{"venue_id": setup["venue"]["id"], "pitch": 1,
             "day": "2026-09-05", "first_fixture_id": fixture["id"],
@@ -95,17 +95,17 @@ def test_calendar_audit_fairness_and_spacing(repo: Repository, setup: dict, fixt
 def test_calendar_slices_skip_self_and_overrun() -> None:
     from seasonline.audit_adapters import _calendar_slices
 
-    rows = [{"id": 1, "home_team_id": 1, "away_team_id": 1,
+    calendar_rows = [{"id": 1, "home_team_id": 1, "away_team_id": 1,
          "kickoff_at": "15:00", "round_number": 1, "venue_id": 1,
          "pitch": 1, "scheduled_on": "2026-09-05"}, {"id": 2, "home_team_id": 1, "away_team_id": 2,
          "kickoff_at": "23:30", "round_number": 1, "venue_id": 1,
          "pitch": 1, "scheduled_on": "2026-09-05"}, {"id": 3, "home_team_id": 1, "away_team_id": 2,
          "kickoff_at": "15:00", "round_number": 2, "venue_id": None,
          "pitch": 2, "scheduled_on": "2026-09-12"},]
-    rounds, candidates, issues, duplicate = _calendar_slices(rows, 120)
+    rounds, candidates, issues, duplicate = _calendar_slices(calendar_rows, 120)
     assert issues == ["self_fixture:1", "fixture_overruns_day:2"]
     assert rounds == {1: [(1, 2)], 2: [(1, 2)]}
-    assert [item.fixture_id for item in candidates] == [3]
+    assert [calendar_item.fixture_id for calendar_item in candidates] == [3]
     assert duplicate is False
     empty = _calendar_slices([], 120)
     assert empty[2] == ["no_fixtures"]

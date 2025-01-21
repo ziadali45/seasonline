@@ -47,7 +47,7 @@ def _season_fixture_rows(repo: Repository, season_id: int, *, as_of: str) -> lis
     congestion already suffered is part of the load judged.
     """
     repo.get("season", season_id)
-    from_day = parse_date(as_of, field="as_of").isoformat()
+    season_from_day = parse_date(as_of, field="as_of").isoformat()
     return repo.store.query("SELECT f.id AS fixture_id, f.scheduled_on,"
         " d.name AS competition,"
         " h.id AS home_id, h.name AS home_name, h.club_name AS home_club,"
@@ -55,7 +55,7 @@ def _season_fixture_rows(repo: Repository, season_id: int, *, as_of: str) -> lis
         + FIXTURES_WITH_DIVISION + FIXTURE_TEAMS_JOIN
         + " WHERE d.season_id = ? AND f.scheduled_on >= ?"
         " AND f.status IN ('scheduled','confirmed','postponed',"
-        " 'played','forfeited') ORDER BY f.scheduled_on, f.id", (season_id, from_day))
+        " 'played','forfeited') ORDER BY f.scheduled_on, f.id", (season_id, season_from_day))
 
 
 def season_cup_displacement(repo: Repository, season_id: int, *,
@@ -71,43 +71,43 @@ def season_cup_displacement(repo: Repository, season_id: int, *,
     fixture order so the cascade cannot double-book a club.
     A season with no league fixtures from ``as_of`` refuses.
     """
-    displacement_rows = _season_fixture_rows(repo, season_id, as_of=as_of)
+    season_displacement_rows = _season_fixture_rows(repo, season_id, as_of=as_of)
     club_ids: dict[str, int] = {}
     club_names: dict[int, str] = {}
 
     def club_key(row: Row, side: str) -> int:
-        club = str(row[f"{side}_club"] or row[f"{side}_name"])
+        season_club = str(row[f"{side}_club"] or row[f"{side}_name"])
         team_id = int(row[f"{side}_id"])
-        club_ids[club] = min(club_ids.get(club, team_id), team_id)
-        club_names[club_ids[club]] = club
-        return club_ids[club]
+        club_ids[season_club] = min(club_ids.get(season_club, team_id), team_id)
+        club_names[club_ids[season_club]] = season_club
+        return club_ids[season_club]
 
-    displacement_slots: list[CupFixtureSlot] = []
-    displacement_fixtures: list[LeagueFixture] = []
+    season_displacement_slots: list[CupFixtureSlot] = []
+    season_displacement_fixtures: list[LeagueFixture] = []
     fixture_divisions: dict[int, str] = {}
-    seen_slots: set[tuple[int, str, str]] = set()
-    for row in displacement_rows:
-        competition = (cup_competition
+    season_seen_slots: set[tuple[int, str, str]] = set()
+    for row in season_displacement_rows:
+        season_competition = (cup_competition
                        if str(row["competition"]) == cup_competition
                        else "league")
         home_key, away_key = club_key(row, "home"), club_key(row, "away")
-        for team_key in (home_key, away_key):
-            slot_key = (team_key, competition, str(row["scheduled_on"]))
-            if slot_key not in seen_slots:
-                seen_slots.add(slot_key)
-                displacement_slots.append(CupFixtureSlot(
-                    slot_team_id=team_key, slot_competition=competition,
+        for season_team_key in (home_key, away_key):
+            season_slot_key = (season_team_key, season_competition, str(row["scheduled_on"]))
+            if season_slot_key not in season_seen_slots:
+                season_seen_slots.add(season_slot_key)
+                season_displacement_slots.append(CupFixtureSlot(
+                    slot_team_id=season_team_key, slot_competition=season_competition,
                     slot_on=parse_date(str(row["scheduled_on"]), field="scheduled_on")))
-        if competition == "league":
+        if season_competition == "league":
             fixture_divisions[int(row["fixture_id"])] = str(
                 row["competition"])
-            displacement_fixtures.append(LeagueFixture(
+            season_displacement_fixtures.append(LeagueFixture(
                 fixture_id=int(row["fixture_id"]), home_team_id=home_key, away_team_id=away_key,
                 fixture_on=parse_date(str(row["scheduled_on"]), field="scheduled_on")))
-    if not displacement_fixtures:
+    if not season_displacement_fixtures:
         raise RefusalError("displacement_no_league_fixtures",
             f"season {season_id} has no league fixtures from {as_of}")
-    displacement_plan = rebooking_plan(displacement_fixtures, displacement_slots,
+    displacement_plan = rebooking_plan(season_displacement_fixtures, season_displacement_slots,
                           cup_competition=cup_competition, min_gap_days=min_gap_days,
                           horizon_days=horizon_days)
     displacement_lines = _displacement_lines(displacement_plan, club_names, fixture_divisions)
@@ -150,8 +150,8 @@ def _displacement_summary(lines: list[dict[str, object]]
         if line["status"] != "stands":
             summary["displaced"] = int(str(summary["displaced"])) + 1
         if line["status"] in ("rebooked", "no_slot"):
-            key = str(line["status"])
-            summary[key] = int(str(summary[key])) + 1
+            displacement_key = str(line["status"])
+            summary[displacement_key] = int(str(summary[displacement_key])) + 1
         summary["worst_delay_days"] = max(
             int(str(summary["worst_delay_days"])), int(str(line["delay_days"])))
     return {"league_fixtures": len(lines), "displaced": sum(1 for line in lines
@@ -159,7 +159,7 @@ def _displacement_summary(lines: list[dict[str, object]]
                         if line["status"] == "rebooked"), "no_slot": sum(1 for line in lines
                        if line["status"] == "no_slot"), "worst_delay_days": max(
             (int(str(line["delay_days"])) for line in lines), default=0),
-        "divisions": [divisions[name] for name in sorted(divisions)]}
+        "divisions": [divisions[displacement_name] for displacement_name in sorted(divisions)]}
 
 
 def _season_club_slots(repo: Repository, season_id: int, *,
@@ -172,25 +172,25 @@ def _season_club_slots(repo: Repository, season_id: int, *,
     Clubs key on the smallest team id they field in the season, so
     engine rows name one stable id per club.
     """
-    club_fixture_rows = _season_fixture_rows(repo, season_id, as_of=as_of)
+    season_club_fixture_rows = _season_fixture_rows(repo, season_id, as_of=as_of)
     club_ids: dict[str, int] = {}
-    club_names: dict[int, str] = {}
-    slots: list[CupFixtureSlot] = []
-    seen: set[tuple[int, str, str]] = set()
-    for row in club_fixture_rows:
-        for side in ("home", "away"):
-            club = str(row[f"{side}_club"] or row[f"{side}_name"])
-            team_id = int(row[f"{side}_id"])
-            club_ids[club] = min(club_ids.get(club, team_id), team_id)
-            club_names[club_ids[club]] = club
-            key = (club_ids[club], str(row["competition"]), str(row["scheduled_on"]))
-            if key in seen:
+    season_club_names: dict[int, str] = {}
+    season_slots: list[CupFixtureSlot] = []
+    season_seen: set[tuple[int, str, str]] = set()
+    for row in season_club_fixture_rows:
+        for season_side in ("home", "away"):
+            season_club = str(row[f"{season_side}_club"] or row[f"{season_side}_name"])
+            team_id = int(row[f"{season_side}_id"])
+            club_ids[season_club] = min(club_ids.get(season_club, team_id), team_id)
+            season_club_names[club_ids[season_club]] = season_club
+            key = (club_ids[season_club], str(row["competition"]), str(row["scheduled_on"]))
+            if key in season_seen:
                 continue  # same club, competition and date: one slot
-            seen.add(key)
-            slots.append(CupFixtureSlot(
-                slot_team_id=club_ids[club], slot_competition=str(row["competition"]),
+            season_seen.add(key)
+            season_slots.append(CupFixtureSlot(
+                slot_team_id=club_ids[season_club], slot_competition=str(row["competition"]),
                 slot_on=parse_date(str(row["scheduled_on"]), field="scheduled_on")))
-    return slots, club_names
+    return season_slots, season_club_names
 
 
 def season_congestion(repo: Repository, season_id: int, *, as_of: str,
@@ -205,19 +205,19 @@ def season_congestion(repo: Repository, season_id: int, *, as_of: str,
     ``cup_competition``.  A season with no fixtures from ``as_of``
     refuses rather than reporting an empty board as clear.
     """
-    slots, club_names = _season_club_slots(repo, season_id, as_of=as_of)
-    if not slots:
+    season_slots, club_names = _season_club_slots(repo, season_id, as_of=as_of)
+    if not season_slots:
         raise RefusalError("congestion_no_fixtures",
                            f"season {season_id} has no fixtures from {as_of}")
-    profile = congestion_profile(slots, window_days=window_days, max_fixtures=max_fixtures,
+    profile = congestion_profile(season_slots, window_days=window_days, max_fixtures=max_fixtures,
                                  cup_competition=cup_competition)
-    summaries = {row.summary_team_id: row
-                 for row in rest_summaries(slots, min_rest_days=min_rest_days)}
-    league_name = league_competition or next(
-        (slot.slot_competition for slot in slots
-         if slot.slot_competition != cup_competition), cup_competition)
-    squeezed = {row.displacement_team_id: row for row in displacement_lines(
-        slots, cup_competition=cup_competition, league_competition=league_name,
+    season_summaries = {row.summary_team_id: row
+                 for row in rest_summaries(season_slots, min_rest_days=min_rest_days)}
+    season_league_name = league_competition or next(
+        (season_slot.slot_competition for season_slot in season_slots
+         if season_slot.slot_competition != cup_competition), cup_competition)
+    season_squeezed = {row.displacement_team_id: row for row in displacement_lines(
+        season_slots, cup_competition=cup_competition, league_competition=season_league_name,
         min_gap_days=min_rest_days + 1)}
     clubs = [{
         "club": club_names[line.congested_team_id], "fixtures": line.congested_total,
@@ -227,10 +227,10 @@ def season_congestion(repo: Repository, season_id: int, *, as_of: str,
         "busiest_competitions": list(line.busiest_window_competitions),
         "windows_over_limit": line.windows_over_limit,
         "congestion_basis_points": line.congestion_basis_points, "verdict": line.congestion_verdict,
-        "minimum_gap_days": summaries[line.congested_team_id]
+        "minimum_gap_days": season_summaries[line.congested_team_id]
         .summary_minimum_gap_days,
-        "rest_violations": summaries[line.congested_team_id].summary_violations,
-        "displaced_league_fixtures": squeezed[line.congested_team_id]
+        "rest_violations": season_summaries[line.congested_team_id].summary_violations,
+        "displaced_league_fixtures": season_squeezed[line.congested_team_id]
         .displacement_squeezed,} for line in profile]
     violations = [{
         "club": club_names[row.rest_team_id], "previous_on": row.rest_previous_on.isoformat(),
@@ -238,11 +238,11 @@ def season_congestion(repo: Repository, season_id: int, *, as_of: str,
         "next_on": row.rest_next_on.isoformat(), "next_competition": row.rest_next_competition,
         "gap_days": row.rest_gap_days, "shortfall_days": row.rest_shortfall_days,
         "cross_competition": row.rest_cross_competition,
-    } for row in rest_violations(slots, min_rest_days=min_rest_days)]
+    } for row in rest_violations(season_slots, min_rest_days=min_rest_days)]
     return {"season_id": season_id, "as_of": as_of,
             "window_days": window_days, "max_fixtures": max_fixtures,
             "min_rest_days": min_rest_days, "cup_competition": cup_competition,
-            "league_competition": league_name, "clubs_overloaded": sum(1 for club in clubs
+            "league_competition": season_league_name, "clubs_overloaded": sum(1 for club in clubs
                                     if club["verdict"] == "overloaded"),
             "rest_violation_count": len(violations), "clubs": clubs, "violations": violations}
 
@@ -277,19 +277,19 @@ def season_cup_calendar(repo: Repository, season_id: int, *, as_of: str,
     squad_gate = {"min_registered_players": min_registered_players}
     congestion = season_congestion(repo, season_id, as_of=as_of,
                                    cup_competition=cup_competition)  # calendar congestion
-    entry = season_cup_entry(repo, season_id, as_of=as_of, **squad_gate)
+    season_entry = season_cup_entry(repo, season_id, as_of=as_of, **squad_gate)
     pots = season_cup_pots(repo, season_id, as_of=as_of, **squad_gate)
     groups = season_cup_groups(repo, season_id, as_of=as_of, group_count=group_count, **squad_gate)
-    calendar_blockers = [f"{label}:{count}" for label, count in (
+    season_calendar_blockers = [f"{season_label}:{season_count}" for season_label, season_count in (
         ("clubs_overloaded", congestion["clubs_overloaded"]),
         ("rest_violations", congestion["rest_violation_count"]),
-        ("entrants_refused", entry["refused"])) if count]
+        ("entrants_refused", season_entry["refused"])) if season_count]
     return {"season_id": int(season_id), "as_of": as_of,  # calendar
             "cup_competition": cup_competition,  # judged cup division
-            "ready": not calendar_blockers, "blockers": calendar_blockers,
-            "eligible": entry["eligible"], "refused": entry["refused"],
+            "ready": not season_calendar_blockers, "blockers": season_calendar_blockers,
+            "eligible": season_entry["eligible"], "refused": season_entry["refused"],
             "clubs_overloaded": congestion["clubs_overloaded"],
             "rest_violation_count": congestion["rest_violation_count"],
             "bracket_size": pots["bracket_size"],
             "group_spread_basis_points": groups["spread_basis_points"],
-            "congestion": congestion, "entry": entry, "pots": pots, "groups": groups}
+            "congestion": congestion, "entry": season_entry, "pots": pots, "groups": groups}
