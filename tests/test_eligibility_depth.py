@@ -88,3 +88,17 @@ def test_availability_depth_exact_counts() -> None:
         ("availability_order", lambda: availability_depth(
             squad=5, suspended=4, no_clearance=2)),
     ), InputError)
+
+
+def test_homegrown_pathway_forecast_projects_next_season() -> None:
+    from seasonline.eligibility_depth import homegrown_pathway_forecast
+
+    pathway_verdict = homegrown_pathway_forecast(
+        (("Ana", 3, 3), ("Ben", 2, 1), ("Cid", 0, 2), ("Dee", 1, 0),
+         ("Eli", 0, 0)),
+        required_years=3, quota_minimum=4)
+    assert pathway_verdict.pathway_qualifying_next == ("Ben", "Cid")
+    assert pathway_verdict.pathway_two_years_short == 1
+    assert pathway_verdict.pathway_projected_homegrown == 3
+    assert pathway_verdict.pathway_blockers == (
+        "projected_homegrown_shortfall:1",)

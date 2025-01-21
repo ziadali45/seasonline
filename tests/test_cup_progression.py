@@ -47,3 +47,17 @@ def test_cup_round_order_and_findings() -> None:
             (), (), qualifiers_per_group=0)),
         ("cup_round_counts", lambda: cup_round_order((("final", 1, 2),))),
     ), InputError)
+
+
+def test_bracket_completion_forecast_remaining_work() -> None:
+    from seasonline.cup_progression import bracket_completion_forecast
+
+    forecast_verdict = bracket_completion_forecast(
+        (("semi-final", 2, 1), ("final", 1, 0), ("third-place", 1, 0)))
+    assert forecast_verdict.forecast_remaining_slots == 3
+    assert forecast_verdict.forecast_next_round == "semi-final"
+    assert forecast_verdict.forecast_remaining_by_round == (
+        ("semi-final", 1), ("final", 1), ("third-place", 1))
+    forecast_done = bracket_completion_forecast((("final", 1, 1),))
+    assert forecast_done.forecast_remaining_slots == 0
+    assert forecast_done.forecast_next_round is None

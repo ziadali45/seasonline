@@ -23,10 +23,12 @@ from seasonline.domain_standings import (
 from seasonline.errors import InputError, RefusalError
 from seasonline.repository import Repository
 from seasonline.sql_shapes import CASE_TEAM_JOIN
+from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
 
-def _forfeit_lines(counted: list, names: dict[int, str], *, forfeit_home: int, forfeit_away: int,
+def _forfeit_lines(counted: list[Row], names: dict[int, str], *,
+                   forfeit_home: int, forfeit_away: int,
                    scoring: Any) -> list[dict[str, object]]:
     """Forfeited counted results judged against the season score.
 
