@@ -156,3 +156,21 @@ def bracket_completion_forecast(
         forecast_next_round=(forecast_remaining[0][0]
                              if forecast_remaining else None),
         forecast_blockers=cup_order_findings(rounds))
+
+
+def cup_completion_summary(
+        rounds: Sequence[tuple[str, int, int]]) -> dict[str, object]:
+    """One-row cup completion summary for boards and reports."""
+    summary_forecast = bracket_completion_forecast(rounds)
+    summary_rows = cup_round_order(rounds)
+    summary_total = sum(row.round_fixtures for row in summary_rows)
+    summary_played = sum(row.round_played for row in summary_rows)
+    from seasonline.money import basis_points_of
+
+    return {"rounds": len(summary_rows), "fixtures": summary_total,
+            "played": summary_played,
+            "completion_basis_points": basis_points_of(summary_played,
+                                                       summary_total),
+            "remaining_slots": summary_forecast.forecast_remaining_slots,
+            "next_round": summary_forecast.forecast_next_round,
+            "blockers": list(summary_forecast.forecast_blockers)}

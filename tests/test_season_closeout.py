@@ -38,14 +38,12 @@ def test_closeout_score_shows_progress_but_blocker_decides() -> None:
 
 
 def test_closeout_refusals() -> None:
-    assert_refusals((
-        ("closeout_sections", lambda: closeout_composite(
+    assert_refusals((("closeout_sections", lambda: closeout_composite(
             (SectionFact("fees"), SectionFact("archive"),
              SectionFact("honours")))),
         ("closeout_items", lambda: closeout_composite((
             SectionFact("fees", (), 5, 4), SectionFact("discipline"),
-            SectionFact("archive"), SectionFact("honours")))),
-    ), InputError)
+            SectionFact("archive"), SectionFact("honours")))), ), InputError)
 
 
 def test_discipline_closeout_blocks_open_work() -> None:
@@ -91,11 +89,9 @@ def test_honours_closeout_blocks_unheld_ceremonies() -> None:
     assert honours_closeout(brackets_total=0, brackets_complete=0,
                             ceremonies_held=0, awards_open=0,
                             awards_total=0).honours_fact.section_open_items == 0
-    assert_refusals((
-        ("honours_counts_order", lambda: honours_closeout(
+    assert_refusals((("honours_counts_order", lambda: honours_closeout(
             brackets_total=1, brackets_complete=2, ceremonies_held=0,
-            awards_open=0, awards_total=0)),
-    ), InputError)
+            awards_open=0, awards_total=0)), ), InputError)
 
 
 def test_archive_closeout_blocks_live_state() -> None:

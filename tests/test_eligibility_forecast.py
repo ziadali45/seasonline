@@ -48,13 +48,11 @@ def test_age_band_of_matches_census_bands() -> None:
 
 
 def test_expiry_forecast_refusals() -> None:
-    assert_refusals((
-        ("expiry_player", lambda: registration_expiry_forecast(
+    assert_refusals((("expiry_player", lambda: registration_expiry_forecast(
             (ExpiryFact(" ", "Alpha", None),), as_of="2026-09-01")),
         ("expiry_team", lambda: registration_expiry_forecast(
             (ExpiryFact("Ana", "", None),), as_of="2026-09-01")),
-        ("forecast_age", lambda: age_band_of(-1)),
-    ), InputError)
+        ("forecast_age", lambda: age_band_of(-1)), ), InputError)
 
 
 def test_season_registration_expiry_board(repo: Repository) -> None:
@@ -97,15 +95,13 @@ def test_age_band_transitions_project_next_season() -> None:
 def test_age_band_transition_refusals() -> None:
     from seasonline.eligibility_forecast import TransitionFact, age_band_transitions
 
-    assert_refusals((
-        ("transition_order", lambda: age_band_transitions(
+    assert_refusals((("transition_order", lambda: age_band_transitions(
             (), as_of="2027-09-01", next_on="2026-09-01")),
         ("transition_max_age", lambda: age_band_transitions(
             (), as_of="2026-09-01", next_on="2027-09-01", max_age=3)),
         ("transition_born", lambda: age_band_transitions(
             (TransitionFact("Ana", "Alpha", "2027-01-01"),),
-            as_of="2026-09-01", next_on="2027-09-01")),
-    ), InputError)
+            as_of="2026-09-01", next_on="2027-09-01")), ), InputError)
 
 
 def test_division_age_transition_board(repo: Repository) -> None:
@@ -138,13 +134,11 @@ def test_homegrown_quota_board_ranks_shortfalls() -> None:
     beta = next(homegrown_line for homegrown_line in homegrown_board.quota_lines
                 if homegrown_line.line_team == "Beta")
     assert beta.line_share_bp == 2777 and beta.line_compliant is False
-    assert_refusals((
-        ("quota_minimum", lambda: homegrown_quota_board((), quota_minimum=41)),
+    assert_refusals((("quota_minimum", lambda: homegrown_quota_board((), quota_minimum=41)),
         ("quota_homegrown", lambda: homegrown_quota_board(
             (HomegrownFact("Alpha", 5, 6),))),
         ("quota_squad", lambda: homegrown_quota_board(
-            (HomegrownFact("Alpha", -1, 0),))),
-    ), InputError)
+            (HomegrownFact("Alpha", -1, 0),))), ), InputError)
 
 
 def test_season_homegrown_board_counts_history_years(repo: Repository) -> None:
@@ -181,11 +175,9 @@ def test_squad_age_profile_exact_values() -> None:
     thin = squad_age_profile([20, 22])
     assert thin.profile_blockers == ("squad_below_minimum:2/11",)
     assert squad_age_profile([]).profile_median_age is None
-    assert_refusals((
-        ("profile_age", lambda: squad_age_profile([3])),
+    assert_refusals((("profile_age", lambda: squad_age_profile([3])),
         ("profile_age_order", lambda: squad_age_profile(
-            [20], youth_max_age=30, veteran_min_age=30)),
-    ), InputError)
+            [20], youth_max_age=30, veteran_min_age=30)), ), InputError)
 
 
 def test_division_census_followthrough_board(repo: Repository) -> None:

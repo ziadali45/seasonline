@@ -33,14 +33,12 @@ def test_certification_forecast_empty_is_clean() -> None:
 
 
 def test_certification_forecast_refusals() -> None:
-    assert_refusals((
-        ("cert_owner_type", lambda: certification_expiry_forecast(
+    assert_refusals((("cert_owner_type", lambda: certification_expiry_forecast(
             (CertFact("club", "Arena", "licence", None),), as_of="2026-09-01")),
         ("cert_owner", lambda: certification_expiry_forecast(
             (CertFact("venue", " ", "licence", None),), as_of="2026-09-01")),
         ("cert_kind", lambda: certification_expiry_forecast(
-            (CertFact("venue", "Arena", "", None),), as_of="2026-09-01")),
-    ), InputError)
+            (CertFact("venue", "Arena", "", None),), as_of="2026-09-01")), ), InputError)
 
 
 def test_certification_forecast_board_over_documents(repo: Repository) -> None:
@@ -87,13 +85,11 @@ def test_official_grade_coverage_by_tier() -> None:
     grade_lower = official_grade_coverage(grade_facts, division_tier=6)
     assert grade_lower.coverage_eligible == 3
     assert grade_lower.coverage_blockers == ()
-    assert_refusals((
-        ("coverage_tier", lambda: required_official_level(0)),
+    assert_refusals((("coverage_tier", lambda: required_official_level(0)),
         ("grade_level", lambda: official_grade_coverage(
             (OfficialFact("Ref", "referee", 11),), division_tier=1)),
         ("coverage_crew", lambda: official_grade_coverage(
-            (), division_tier=1, crew_per_fixture=0)),
-    ), InputError)
+            (), division_tier=1, crew_per_fixture=0)), ), InputError)
 
 
 def test_division_official_coverage_board(repo: Repository) -> None:

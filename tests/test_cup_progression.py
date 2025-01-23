@@ -60,3 +60,13 @@ def test_bracket_completion_forecast_remaining_work() -> None:
     forecast_done = bracket_completion_forecast((("final", 1, 1),))
     assert forecast_done.forecast_remaining_slots == 0
     assert forecast_done.forecast_next_round is None
+
+
+def test_cup_completion_summary_row() -> None:
+    from seasonline.cup_progression import cup_completion_summary
+
+    summary_row = cup_completion_summary(
+        (("groups", 12, 12), ("final", 1, 0)))
+    assert summary_row["fixtures"] == 13 and summary_row["played"] == 12
+    assert summary_row["completion_basis_points"] == 9230
+    assert summary_row["next_round"] == "final"
