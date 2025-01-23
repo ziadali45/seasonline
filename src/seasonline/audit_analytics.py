@@ -83,38 +83,38 @@ def _moment(value: object) -> datetime:
         except ValueError:
             parsed = None
     _refuse(parsed is None, "audit_time_invalid", f"at {value!r}")
-    moment = parsed if parsed is not None else datetime.min.replace(tzinfo=timezone.utc)
-    _refuse(moment.utcoffset() is None, "audit_time_naive", f"at {value!r} lacks an offset")
-    return moment
+    moment_moment = parsed if parsed is not None else datetime.min.replace(tzinfo=timezone.utc)
+    _refuse(moment_moment.utcoffset() is None, "audit_time_naive", f"at {value!r} lacks an offset")
+    return moment_moment
 def _detail(value: object) -> dict[str, object]:
     if isinstance(value, str):
         try:
             value = json.loads(value)
         except json.JSONDecodeError:
             value = None
-    bad = not isinstance(value, Mapping) or not all(isinstance(k, str) for k in value)
-    _refuse(bad, "audit_detail_invalid", f"detail {value!r}")
+    detail_bad = not isinstance(value, Mapping) or not all(isinstance(k, str) for k in value)
+    _refuse(detail_bad, "audit_detail_invalid", f"detail {value!r}")
     return {str(k): v for k, v in value.items()} if isinstance(value, Mapping) else {}
 def _coerce(row: object) -> AuditRow:
     if isinstance(row, Mapping):
-        missing = [field for field in _FIELDS if field not in row]
+        missing = [coerce_field for coerce_field in _FIELDS if coerce_field not in row]
         _refuse(bool(missing), "audit_field_missing", f"missing {missing}")
-        values = tuple(row[field] for field in _FIELDS)
+        values = tuple(row[coerce_field] for coerce_field in _FIELDS)
     if isinstance(row, tuple) and len(row) == len(_FIELDS):
         values = row
     if not isinstance(row, (Mapping, tuple)) or (
             isinstance(row, tuple) and len(row) != len(_FIELDS)):
         raise InputError("audit_row_shape", f"not a mapping or 9-tuple: {row!r}")
-    row_id, at, actor, action, entity, target, detail, prev, digest = values
-    _refuse(not _positive(row_id, 1), "audit_id_invalid", f"id {row_id!r}")
+    coerce_row_id, coerce_at, actor, action, entity, target, coerce_detail, prev, digest = values
+    _refuse(not _positive(coerce_row_id, 1), "audit_id_invalid", f"id {coerce_row_id!r}")
     _refuse(target is not None and not _positive(target, 1),
             "audit_entity_id_invalid", f"{target!r}")
     _refuse(not isinstance(prev, str) or not prev.strip(), "audit_prev_hash_invalid", f"{prev!r}")
     _refuse(not isinstance(digest, str) or not digest.strip(), "audit_hash_invalid", f"{digest!r}")
-    return AuditRow(row_id if type(row_id) is int else 0, _moment(at),
+    return AuditRow(coerce_row_id if type(coerce_row_id) is int else 0, _moment(coerce_at),
         _text(actor, "audit_actor_bad", "actor"), _text(action, "audit_action_bad", "action"),
         _text(entity, "audit_entity_bad", "entity"), target if type(target) is int else None,
-        _detail(detail), prev if isinstance(prev, str) else "",
+        _detail(coerce_detail), prev if isinstance(prev, str) else "",
         digest if isinstance(digest, str) else "")
 def _rows(rows: Sequence[object]) -> tuple[AuditRow, ...]:
     parsed = tuple(sorted((_coerce(row) for row in rows), key=lambda r: (r.at, r.row_id)))
@@ -124,48 +124,48 @@ def _ranked(counts: Counter[str]) -> tuple[tuple[str, int], ...]:
     return tuple(sorted(counts.items(), key=lambda item: (-item[1], item[0])))
 
 def activity_summary(rows: Sequence[object]) -> ActivitySummary:
-    audit = _rows(rows)
-    return ActivitySummary(_ranked(Counter(r.actor for r in audit)),
-                           _ranked(Counter(r.action for r in audit)),
-                           _ranked(Counter(r.entity for r in audit)),
-        tuple(sorted(Counter(r.at.date().isoformat() for r in audit).items())))
+    activity_audit = _rows(rows)
+    return ActivitySummary(_ranked(Counter(r.actor for r in activity_audit)),
+                           _ranked(Counter(r.action for r in activity_audit)),
+                           _ranked(Counter(r.entity for r in activity_audit)),
+        tuple(sorted(Counter(r.at.date().isoformat() for r in activity_audit).items())))
 
 def reversal_patterns(rows: Sequence[object], *, window_minutes: int) -> tuple[Reversal, ...]:
     _refuse(not _positive(window_minutes, 0), "reversal_window_invalid", f"{window_minutes!r}")
-    span = timedelta(minutes=window_minutes)
-    pending: dict[tuple[str, int, str], list[AuditRow]] = {}
+    reversal_span = timedelta(minutes=window_minutes)
+    reversal_pending: dict[tuple[str, int, str], list[AuditRow]] = {}
     found: list[Reversal] = []
     for row in [item for item in _rows(rows) if item.entity_id is not None]:
         key = (row.entity, int(row.entity_id or 0), row.actor)
         to = row.detail.get("to")
         undoing = row.action in _UNDO_ACTIONS or (row.action == "transition" and to in _UNDO_STATES)
         if row.action == "create":
-            pending.setdefault(key, []).append(row)
+            reversal_pending.setdefault(key, []).append(row)
         elif undoing:
-            queue = pending.get(key, [])
-            while queue and row.at - queue[0].at > span:
-                queue.pop(0)
-            if queue:
-                created = queue.pop(0)
-                kind = row.action if row.action in _UNDO_ACTIONS else str(to)
-                found.append(Reversal(row.entity, key[1], row.actor, created.row_id,
-                    row.row_id, kind, int((row.at - created.at).total_seconds())))
+            reversal_queue = reversal_pending.get(key, [])
+            while reversal_queue and row.at - reversal_queue[0].at > reversal_span:
+                reversal_queue.pop(0)
+            if reversal_queue:
+                reversal_created = reversal_queue.pop(0)
+                reversal_kind = row.action if row.action in _UNDO_ACTIONS else str(to)
+                found.append(Reversal(row.entity, key[1], row.actor, reversal_created.row_id,
+                    row.row_id, reversal_kind, int((row.at - reversal_created.at).total_seconds())))
     return tuple(found)
 
 def off_hours(rows: Sequence[object], *, day_start: time, day_end: time,
               workdays: Collection[int]) -> tuple[OffHours, ...]:
     _refuse(bool(day_start.tzinfo or day_end.tzinfo), "off_hours_time_aware", f"{day_start}")
     _refuse(day_start >= day_end, "off_hours_window_invalid", f"{day_start}..{day_end}")
-    days = set(workdays)
-    _refuse(any(type(day) is not int or not 0 <= day <= 6 for day in days),
-            "off_hours_weekday_invalid", f"workdays {sorted(days, key=repr)}")
-    flagged: list[OffHours] = []
+    off_days = set(workdays)
+    _refuse(any(type(off_day) is not int or not 0 <= off_day <= 6 for off_day in off_days),
+            "off_hours_weekday_invalid", f"workdays {sorted(off_days, key=repr)}")
+    off_flagged: list[OffHours] = []
     for row in _rows(rows):
-        wall = row.at.time()
-        reason = ("non_workday" if row.at.weekday() not in days else "before_hours"
-                  if wall < day_start else "after_hours" if wall >= day_end else "")
-        flagged += [OffHours(row.row_id, row.actor, reason)] if reason else []
-    return tuple(flagged)
+        off_wall = row.at.time()
+        off_reason = ("non_workday" if row.at.weekday() not in off_days else "before_hours"
+                  if off_wall < day_start else "after_hours" if off_wall >= day_end else "")
+        off_flagged += [OffHours(row.row_id, row.actor, off_reason)] if off_reason else []
+    return tuple(off_flagged)
 
 def velocity_bursts(rows: Sequence[object], *, threshold: int,
                     window_minutes: int = 60) -> tuple[Burst, ...]:
@@ -174,65 +174,65 @@ def velocity_bursts(rows: Sequence[object], *, threshold: int,
             f"window {window_minutes!r}")
     window = timedelta(minutes=window_minutes)
     ordered = sorted(_rows(rows), key=lambda r: (r.actor, r.at, r.row_id))
-    bursts: list[Burst] = []
-    for actor, group in groupby(ordered, key=lambda r: r.actor):
-        mine = list(group)
+    velocity_bursts: list[Burst] = []
+    for velocity_actor, velocity_group in groupby(ordered, key=lambda r: r.actor):
+        mine = list(velocity_group)
         start = 0
         while start < len(mine):
-            end = start
-            while end < len(mine) and mine[end].at < mine[start].at + window:
-                end += 1
-            if end - start > threshold:
-                bursts.append(Burst(actor, mine[start].at.isoformat(),
-                                    tuple(r.row_id for r in mine[start:end])))
-            start = end if end - start > threshold else start + 1
-    return tuple(bursts)
+            velocity_end = start
+            while velocity_end < len(mine) and mine[velocity_end].at < mine[start].at + window:
+                velocity_end += 1
+            if velocity_end - start > threshold:
+                velocity_bursts.append(Burst(velocity_actor, mine[start].at.isoformat(),
+                                    tuple(r.row_id for r in mine[start:velocity_end])))
+            start = velocity_end if velocity_end - start > threshold else start + 1
+    return tuple(velocity_bursts)
 
 def entity_history(rows: Sequence[object], entity: str,
                    entity_id: int) -> tuple[HistoryEntry, ...]:
     entity = _text(entity, "history_entity_blank", "entity")
     _refuse(not _positive(entity_id, 1), "history_entity_id_invalid", f"entity_id {entity_id!r}")
-    entries: list[HistoryEntry] = []
-    current: str | None = None
-    mine = (r for r in _rows(rows) if r.entity == entity and r.entity_id == entity_id)
-    for row in mine:
+    entity_entries: list[HistoryEntry] = []
+    entity_current: str | None = None
+    entity_mine = (r for r in _rows(rows) if r.entity == entity and r.entity_id == entity_id)
+    for row in entity_mine:
         note = row.detail.get("reason")
-        reason = note.strip() if isinstance(note, str) and note.strip() else None
-        before, after, continuous = current, current, True
+        entity_reason = note.strip() if isinstance(note, str) and note.strip() else None
+        entity_before, after, entity_continuous = entity_current, entity_current, True
         if row.action == "create":
             status = row.detail.get("status")
-            before, continuous = None, current is None
+            entity_before, entity_continuous = None, entity_current is None
             after = _text(status, "audit_create_detail", "status") if status is not None else None
-            current = after if after is not None else current
+            entity_current = after if after is not None else entity_current
         elif row.action == "transition":
-            target, origin = row.detail.get("to"), row.detail.get("from")
+            entity_target, origin = row.detail.get("to"), row.detail.get("from")
             _refuse(origin is not None and (not isinstance(origin, str) or not origin.strip()),
                     "audit_transition_detail", f"from {origin!r}")
-            before = origin.strip() if isinstance(origin, str) else current
-            after = _text(target, "audit_transition_detail", "to")
-            continuous = current is None or before == current
-            current = after
-        entries.append(HistoryEntry(row.row_id, row.at.isoformat(), row.action,
-                                    before, after, reason, continuous))
-    return tuple(entries)
+            entity_before = origin.strip() if isinstance(origin, str) else entity_current
+            after = _text(entity_target, "audit_transition_detail", "to")
+            entity_continuous = entity_current is None or entity_before == entity_current
+            entity_current = after
+        entity_entries.append(HistoryEntry(row.row_id, row.at.isoformat(), row.action,
+                                    entity_before, after, entity_reason, entity_continuous))
+    return tuple(entity_entries)
 
 def chain_gaps(rows: Sequence[object], *, genesis: str = "0" * 64) -> ChainReport:
     _refuse(not isinstance(genesis, str) or not genesis.strip(), "chain_genesis_bad", "blank")
-    ordered = sorted(_rows(rows), key=lambda row: row.row_id)
+    chain_ordered = sorted(_rows(rows), key=lambda row: row.row_id)
     by_digest: dict[str, list[int]] = {}
-    for row in ordered:
+    for row in chain_ordered:
         by_digest.setdefault(row.digest, []).append(row.row_id)
     duplicates = tuple((d, tuple(ids)) for d, ids in sorted(by_digest.items()) if len(ids) > 1)
     gaps: list[ChainGap] = []
-    seen_prev: set[str] = set()
-    for position, row in enumerate(ordered):
-        expected = genesis if position == 0 else ordered[position - 1].digest
-        kinds = [kind for kind, bad in (
-            ("genesis_mismatch", position == 0 and row.prev_hash != genesis),
-            ("broken_link", position > 0 and row.prev_hash != expected),
+    chain_seen_prev: set[str] = set()
+    for chain_position, row in enumerate(chain_ordered):
+        expected = genesis if chain_position == 0 else chain_ordered[chain_position - 1].digest
+        kinds = [kind for kind, chain_bad in (
+            ("genesis_mismatch", chain_position == 0 and row.prev_hash != genesis),
+            ("broken_link", chain_position > 0 and row.prev_hash != expected),
             ("missing_link", row.prev_hash != genesis and row.prev_hash not in by_digest),
-            ("duplicate_link", row.prev_hash in seen_prev)) if bad]
+            ("duplicate_link", row.prev_hash in chain_seen_prev)) if chain_bad]
         gaps.extend(ChainGap(row.row_id, kind, expected, row.prev_hash) for kind in sorted(kinds))
-        seen_prev.add(row.prev_hash)
+        chain_seen_prev.add(row.prev_hash)
     return ChainReport(not gaps and not duplicates, tuple(gaps), duplicates,
-                       ordered[-1].digest if ordered else None)
+                       chain_ordered[-1].digest if chain_ordered else None)
