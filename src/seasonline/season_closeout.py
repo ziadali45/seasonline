@@ -246,8 +246,7 @@ def archive_closeout(*, fixtures_total: int, fixtures_unsettled: int,
             + registrations_pending))
 
 
-def season_closeout_readiness(repo: Repository, *, season_id: int,
-                              as_of: str) -> dict[str, object]:
+def season_closeout_readiness(repo: Repository, *, season_id: int, as_of: str) -> dict[str, object]:
     """Composite closeout readiness for one season, all sections.
 
     Fees blockers come from the fees closeout board itself, so the
@@ -272,30 +271,21 @@ def season_closeout_readiness(repo: Repository, *, season_id: int,
     closeout_case_rows = repo.store.query(
         "SELECT c.status, c.reported_on, c.fine_cents FROM discipline_cases c"
         " LEFT JOIN fixtures f ON f.id = c.fixture_id"
-        " LEFT JOIN divisions fd ON fd.id = f.division_id"
-        " LEFT JOIN teams t ON t.id = c.team_id"
+        " LEFT JOIN divisions fd ON fd.id = f.division_id" " LEFT JOIN teams t ON t.id = c.team_id"
         " LEFT JOIN divisions td ON td.id = t.division_id"
-        " WHERE fd.season_id = ? OR td.season_id = ?",
-        (season_id, season_id))
+        " WHERE fd.season_id = ? OR td.season_id = ?", (season_id, season_id))
     closeout_suspensions = repo.store.scalar_int(
-        "SELECT COUNT(*) FROM suspensions s"
-        " JOIN discipline_cases c ON c.id = s.case_id"
+        "SELECT COUNT(*) FROM suspensions s" " JOIN discipline_cases c ON c.id = s.case_id"
         " LEFT JOIN fixtures f ON f.id = c.fixture_id"
-        " LEFT JOIN divisions fd ON fd.id = f.division_id"
-        " LEFT JOIN teams t ON t.id = c.team_id"
-        " LEFT JOIN divisions td ON td.id = t.division_id"
-        " WHERE s.status = 'active'"
-        " AND (fd.season_id = ? OR td.season_id = ?)",
-        (season_id, season_id))
+        " LEFT JOIN divisions fd ON fd.id = f.division_id" " LEFT JOIN teams t ON t.id = c.team_id"
+        " LEFT JOIN divisions td ON td.id = t.division_id" " WHERE s.status = 'active'"
+        " AND (fd.season_id = ? OR td.season_id = ?)", (season_id, season_id))
     closeout_appeals = repo.store.scalar_int(
-        "SELECT COUNT(*) FROM appeals a"
-        " JOIN discipline_cases c ON c.id = a.case_id"
+        "SELECT COUNT(*) FROM appeals a" " JOIN discipline_cases c ON c.id = a.case_id"
         " LEFT JOIN fixtures f ON f.id = c.fixture_id"
-        " LEFT JOIN divisions fd ON fd.id = f.division_id"
-        " LEFT JOIN teams t ON t.id = c.team_id"
+        " LEFT JOIN divisions fd ON fd.id = f.division_id" " LEFT JOIN teams t ON t.id = c.team_id"
         " LEFT JOIN divisions td ON td.id = t.division_id"
-        " WHERE a.status IN ('lodged', 'hearing')"
-        " AND (fd.season_id = ? OR td.season_id = ?)",
+        " WHERE a.status IN ('lodged', 'hearing')" " AND (fd.season_id = ? OR td.season_id = ?)",
         (season_id, season_id))
     closeout_discipline = discipline_closeout(tuple(
         DisciplineFact(discipline_status=str(case_row["status"]),
@@ -305,8 +295,7 @@ def season_closeout_readiness(repo: Repository, *, season_id: int,
         active_suspensions=closeout_suspensions,
         pending_appeals=closeout_appeals, as_of=as_of)
     closeout_counts = repo.store.query_one(
-        "SELECT"
-        " (SELECT COUNT(*) FROM fixtures f JOIN divisions d"
+        "SELECT" " (SELECT COUNT(*) FROM fixtures f JOIN divisions d"
         "   ON d.id = f.division_id WHERE d.season_id = ?) AS fixtures_total,"
         " (SELECT COUNT(*) FROM fixtures f JOIN divisions d"
         "   ON d.id = f.division_id WHERE d.season_id = ?"
@@ -315,8 +304,7 @@ def season_closeout_readiness(repo: Repository, *, season_id: int,
         " (SELECT COUNT(*) FROM results r JOIN fixtures f"
         "   ON f.id = r.fixture_id JOIN divisions d ON d.id = f.division_id"
         "   WHERE d.season_id = ? AND r.status IN ('recorded', 'disputed'))"
-        "   AS results_unverified,"
-        " (SELECT COUNT(*) FROM registrations WHERE season_id = ?"
+        "   AS results_unverified," " (SELECT COUNT(*) FROM registrations WHERE season_id = ?"
         "   AND status = 'pending') AS registrations_pending,"
         " (SELECT COUNT(*) FROM playoff_brackets b JOIN divisions d"
         "   ON d.id = b.division_id WHERE d.season_id = ?) AS brackets_total,"
@@ -465,3 +453,17 @@ def fees_closeout_section(*, open_balance_cents: int, overdue_cents: int,
             section_open_items=open_invoices + draft_invoices,
             section_total_items=max(total_invoices, open_invoices
                                     + draft_invoices)))
+
+
+def closeout_trend_summary(before: CloseoutVerdict,
+                           after: CloseoutVerdict) -> dict[str, object]:
+    """One-row closeout trend for boards and reports."""
+    trend_verdict = closeout_trend(before, after)
+    return {"direction": trend_verdict.trend_direction,
+            "score_delta_basis_points": trend_verdict.trend_score_delta_bp,
+            "blockers_before": len(before.closeout_blockers),
+            "blockers_after": len(after.closeout_blockers),
+            "blockers_cleared": list(trend_verdict.trend_blockers_cleared),
+            "blockers_new": list(trend_verdict.trend_blockers_new),
+            "sections_cleared": list(trend_verdict.trend_sections_cleared),
+            "ready": after.closeout_ready}

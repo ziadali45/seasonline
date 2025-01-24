@@ -167,13 +167,11 @@ def required_official_level(division_tier: int) -> int:
     tier to a floor of level 1 at tier 8 and below -- a junior
     division still needs a qualified official, never none.
     """
-    _ready_bad(not 1 <= division_tier <= 20, "coverage_tier",
-               "division tier must lie in 1..20")
+    _ready_bad(not 1 <= division_tier <= 20, "coverage_tier", "division tier must lie in 1..20")
     return max(9 - division_tier, 1)
 
 
-def official_grade_coverage(facts: Sequence[OfficialFact], *,
-                            division_tier: int,
+def official_grade_coverage(facts: Sequence[OfficialFact], *, division_tier: int,
                             fixtures_per_week: int = 1,
                             crew_per_fixture: int = 1) -> GradeCoverage:
     """Judge whether enough qualified officials cover a division.
@@ -259,8 +257,7 @@ class VenueReadiness(NamedTuple):
 
 
 def venue_readiness(*, status: str, capacity: int | None, pitches: int,
-                    surface: str | None, floodlights: bool,
-                    division_tier: int,
+                    surface: str | None, floodlights: bool, division_tier: int,
                     cert_expired: int = 0) -> VenueReadiness:
     """Judge one venue's readiness to host a division tier.
 
@@ -299,8 +296,7 @@ def venue_readiness(*, status: str, capacity: int | None, pitches: int,
 
 
 def venue_readiness_board(repo: Repository, venue_id: int, *,
-                          as_of: str, division_tier: int = 1,
-                          ) -> dict[str, object]:
+                          as_of: str, division_tier: int = 1, ) -> dict[str, object]:
     """Readiness of one stored venue, paperwork included.
 
     Expired certification documents are counted from the venue's
@@ -359,19 +355,16 @@ def division_venue_rollup(venues: Sequence[tuple[str, VenueReadiness]],
     return DivisionVenueRollup(
         rollup_venues=len(venues), rollup_ready=rollup_ready_count,
         rollup_blocked=rollup_blocked,
-        rollup_total_capacity=sum(verdict.venue_capacity
-                                  for _name, verdict in venues
+        rollup_total_capacity=sum(verdict.venue_capacity for _name, verdict in venues
                                   if verdict.venue_ready),
-        rollup_total_pitches=sum(verdict.venue_pitches
-                                 for _name, verdict in venues
+        rollup_total_pitches=sum(verdict.venue_pitches for _name, verdict in venues
                                  if verdict.venue_ready),
         rollup_blockers=(("no_ready_venue",) if venues
                          and rollup_ready_count == 0 else ())
         + (("no_venues_recorded",) if not venues else ()))
 
 
-def official_expiry_forecast(repo: Repository, *, as_of: str,
-                             ) -> dict[str, object]:
+def official_expiry_forecast(repo: Repository, *, as_of: str, ) -> dict[str, object]:
     """Licence expiry forecast for officials, grade beside expiry.
 
     Officials with no licence document at all are named -- the
@@ -392,8 +385,7 @@ def official_expiry_forecast(repo: Repository, *, as_of: str,
     expiry_blockers = (list(expiry_board_blockers)
                        if isinstance(expiry_board_blockers, list) else [])
     if expiry_unlicensed:
-        expiry_blockers.append(
-            f"officials_without_licence:{len(expiry_unlicensed)}")
+        expiry_blockers.append( f"officials_without_licence:{len(expiry_unlicensed)}")
     return {**expiry_board, "unlicensed_officials": expiry_unlicensed,
             "blockers": expiry_blockers}
 

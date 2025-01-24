@@ -83,8 +83,7 @@ def registration_expiry_forecast(facts: Sequence[ExpiryFact], *,
     forecast_expiring_90 = sum(forecast_counts[bucket] for bucket in
                                ("already_expired", "within_30_days",
                                 "within_90_days"))
-    forecast_blockers = tuple(
-        blocker for blocker in (
+    forecast_blockers = tuple( blocker for blocker in (
             f"approved_but_expired:{forecast_counts['already_expired']}"
             if forecast_counts["already_expired"] else "",
             f"expiry_not_recorded:{forecast_counts['no_expiry_recorded']}"
@@ -130,8 +129,7 @@ def season_registration_expiry(repo: Repository, *, season_id: int,
     expiry_rows = repo.store.query(
         "SELECT p.full_name AS player, t.name AS team, r.eligible_until"
         " FROM registrations r JOIN players p ON p.id = r.player_id"
-        " JOIN teams t ON t.id = r.team_id"
-        " WHERE r.season_id = ? AND r.status = 'approved'"
+        " JOIN teams t ON t.id = r.team_id" " WHERE r.season_id = ? AND r.status = 'approved'"
         " ORDER BY r.eligible_until, p.full_name", (season_id,))
     expiry_verdict = registration_expiry_forecast(tuple(
         ExpiryFact(expiry_player=str(expiry_row["player"]),
@@ -222,8 +220,7 @@ def age_band_transitions(facts: Sequence[TransitionFact], *, as_of: str,
         transition_from=transition_day.isoformat(),
         transition_to=transition_next.isoformat(),
         transition_matrix=transition_matrix,
-        transition_moved=sum(transition_count
-                             for transition_from_band, transition_to_band,
+        transition_moved=sum(transition_count for transition_from_band, transition_to_band,
                              transition_count in transition_matrix
                              if transition_from_band != transition_to_band),
         transition_ageing_out=tuple(sorted(transition_out)),
@@ -254,8 +251,7 @@ def division_age_transition(repo: Repository, division_id: int, *,
     transition_rows = repo.store.query(
         "SELECT p.full_name AS player, p.date_of_birth, t.name AS team"
         " FROM registrations r JOIN players p ON p.id = r.player_id"
-        " JOIN teams t ON t.id = r.team_id"
-        " WHERE t.division_id = ? AND r.status = 'approved'"
+        " JOIN teams t ON t.id = r.team_id" " WHERE t.division_id = ? AND r.status = 'approved'"
         " ORDER BY p.full_name, p.id", (division_id,))
     transition_verdict = age_band_transitions(tuple(
         TransitionFact(transition_player=str(transition_row["player"]),
@@ -275,8 +271,7 @@ def division_age_transition(repo: Repository, division_id: int, *,
             "blockers": list(transition_verdict.transition_blockers),
             "matrix": [{"from_band": transition_from_band,
                         "to_band": transition_to_band,
-                        "players": transition_count}
-                       for transition_from_band, transition_to_band,
+                        "players": transition_count} for transition_from_band, transition_to_band,
                        transition_count in transition_verdict.transition_matrix]}
 
 
@@ -347,8 +342,7 @@ def homegrown_quota_board(facts: Sequence[HomegrownFact], *,
                         if quota_total_shortfall else ()))
 
 
-def season_homegrown_board(repo: Repository, *, season_id: int, as_of: str,
-                           required_years: int = 3,
+def season_homegrown_board(repo: Repository, *, season_id: int, as_of: str, required_years: int = 3,
                            quota_minimum: int = 8) -> dict[str, object]:
     """Homegrown quota compliance for every team in a season.
 
@@ -390,8 +384,7 @@ def season_homegrown_board(repo: Repository, *, season_id: int, as_of: str,
         quota_club = str(quota_history["club_name"] or quota_history["team_name"])
         quota_years.setdefault((quota_player, quota_club), set()).add(
             int(str(quota_history["season_id"])))
-        quota_assoc_years.setdefault(quota_player, set()).add(
-            int(str(quota_history["season_id"])))
+        quota_assoc_years.setdefault(quota_player, set()).add( int(str(quota_history["season_id"])))
     quota_facts = []
     for quota_team in quota_team_rows:
         quota_team_id = int(str(quota_team["id"]))
@@ -463,23 +456,18 @@ def squad_age_profile(ages: Sequence[int], *, youth_max_age: int = 20,
         profile_players=profile_count,
         profile_mean_age_bp=(sum(profile_ages) * 100 // profile_count
                              if profile_count else 0),
-        profile_median_age=(profile_ages[(profile_count - 1) // 2]
-                            if profile_count else None),
+        profile_median_age=(profile_ages[(profile_count - 1) // 2] if profile_count else None),
         profile_youth_share_bp=basis_points_of(
-            sum(1 for age in profile_ages if age <= youth_max_age),
-            profile_count),
+            sum(1 for age in profile_ages if age <= youth_max_age), profile_count),
         profile_veteran_share_bp=basis_points_of(
-            sum(1 for age in profile_ages if age >= veteran_min_age),
-            profile_count),
-        profile_age_span=(profile_ages[-1] - profile_ages[0]
-                          if profile_count else None),
+            sum(1 for age in profile_ages if age >= veteran_min_age), profile_count),
+        profile_age_span=(profile_ages[-1] - profile_ages[0] if profile_count else None),
         profile_blockers=((f"squad_below_minimum:{profile_count}/{min_squad}",)
                           if profile_count < min_squad else ()))
 
 
 def division_census_followthrough(repo: Repository, division_id: int, *,
-                                  as_of: str, next_on: str,
-                                  ) -> dict[str, object]:
+                                  as_of: str, next_on: str, ) -> dict[str, object]:
     """Census follow-through: profile, transitions and expiry together.
 
     One reading of a division's approved players answering the
@@ -495,10 +483,8 @@ def division_census_followthrough(repo: Repository, division_id: int, *,
         repo, division_id, as_of=as_of, next_on=next_on)
     follow_rows = repo.store.query(
         "SELECT p.full_name AS player, p.date_of_birth, t.name AS team,"
-        " r.eligible_until FROM registrations r"
-        " JOIN players p ON p.id = r.player_id"
-        " JOIN teams t ON t.id = r.team_id"
-        " WHERE t.division_id = ? AND r.status = 'approved'"
+        " r.eligible_until FROM registrations r" " JOIN players p ON p.id = r.player_id"
+        " JOIN teams t ON t.id = r.team_id" " WHERE t.division_id = ? AND r.status = 'approved'"
         " ORDER BY p.full_name, p.id", (division_id,))
     follow_day = parse_date(as_of, field="as_of")
     follow_ages = [_age_at(parse_date(str(row["date_of_birth"]),
