@@ -121,8 +121,7 @@ def _venue_rows(repo: Repository, season_id: int, *, as_of: str) -> list[dict[st
     venue_day = parse_date(as_of, field="as_of").isoformat()
     venue_rows = repo.store.query("SELECT v.name AS venue, d.name AS competition, f.scheduled_on"
         " FROM fixtures f JOIN divisions d ON d.id = f.division_id"
-        " JOIN venues v ON v.id = f.venue_id"
-        " WHERE d.season_id = ? AND f.scheduled_on >= ?"
+        " JOIN venues v ON v.id = f.venue_id" " WHERE d.season_id = ? AND f.scheduled_on >= ?"
         " AND f.status IN ('scheduled', 'confirmed', 'postponed',"
         " 'played', 'forfeited') ORDER BY f.scheduled_on, f.id", (season_id, venue_day))
     if not venue_rows:
@@ -220,12 +219,9 @@ def season_official_double_duty(repo: Repository, season_id: int, *,
     repo.get("season", season_id)
     duty_from = parse_date(as_of, field="as_of").isoformat()
     duty_rows = repo.store.query("SELECT a.official_id, a.assignment_role, o.full_name,"
-        " f.scheduled_on, d.name AS competition"
-        " FROM official_assignments a"
-        " JOIN officials o ON o.id = a.official_id"
-        " JOIN fixtures f ON f.id = a.fixture_id"
-        " JOIN divisions d ON d.id = f.division_id"
-        " WHERE d.season_id = ? AND f.scheduled_on >= ?"
+        " f.scheduled_on, d.name AS competition" " FROM official_assignments a"
+        " JOIN officials o ON o.id = a.official_id" " JOIN fixtures f ON f.id = a.fixture_id"
+        " JOIN divisions d ON d.id = f.division_id" " WHERE d.season_id = ? AND f.scheduled_on >= ?"
         " AND a.status IN ('confirmed', 'completed')"
         " ORDER BY a.official_id, f.scheduled_on, a.id", (season_id, duty_from))
     if not duty_rows:

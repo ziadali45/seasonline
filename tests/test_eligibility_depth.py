@@ -102,3 +102,15 @@ def test_homegrown_pathway_forecast_projects_next_season() -> None:
     assert pathway_verdict.pathway_projected_homegrown == 3
     assert pathway_verdict.pathway_blockers == (
         "projected_homegrown_shortfall:1",)
+
+
+def test_registration_risk_summary_names_blocked_squads() -> None:
+    from seasonline.eligibility_depth import registration_risk_summary
+
+    risk_summary = registration_risk_summary(
+        (("Alpha", ("2026-08-01", "2027-06-01")),
+         ("Beta", ("2027-06-01", None))),
+        registration_closes_on="2026-09-01", season_ends_on="2027-05-01")
+    assert risk_summary["expiring_before_close"] == 1
+    assert risk_summary["expiring_before_end"] == 1
+    assert risk_summary["blocked_squads"] == ["Alpha"]

@@ -263,3 +263,36 @@ def homegrown_pathway_forecast(
         pathway_projected_homegrown=pathway_projected,
         pathway_blockers=((f"projected_homegrown_shortfall:{pathway_shortfall}",)
                           if pathway_shortfall else ()))
+
+
+def registration_risk_summary(
+        squads: Sequence[tuple[str, Sequence[str | None]]], *,
+        registration_closes_on: str,
+        season_ends_on: str) -> dict[str, object]:
+    """One-row window-risk summary across named squads.
+
+    Each squad is judged by the same window-risk engine; the
+    summary totals expiries before close and before season end
+    and names squads carrying either blocker, so a division
+    board cannot hide one squad's run-in exposure in an average.
+    """
+    summary_rows = tuple(
+        (squad_name, registration_window_risk(
+            squad_expiries, registration_closes_on=registration_closes_on,
+            season_ends_on=season_ends_on))
+        for squad_name, squad_expiries in squads)
+    summary_before_close = sum(row.window_expiring_before_close
+                               for _name, row in summary_rows)
+    summary_before_end = sum(row.window_expiring_before_end
+                             for _name, row in summary_rows)
+    summary_blocked = tuple(sorted(
+        squad_name for squad_name, row in summary_rows
+        if row.window_blockers))
+    return {"registration_closes_on": registration_closes_on,
+            "season_ends_on": season_ends_on,
+            "squads": len(summary_rows),
+            "expiring_before_close": summary_before_close,
+            "expiring_before_end": summary_before_end,
+            "blocked_squads": list(summary_blocked),
+            "blockers": [f"squad_window_risk:{name}"
+                         for name in summary_blocked]}

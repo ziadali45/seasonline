@@ -155,3 +155,15 @@ def test_fees_closeout_section_exact_cents() -> None:
     assert fees_closeout_section(
         open_balance_cents=0, overdue_cents=0, draft_invoices=0,
         open_invoices=0, total_invoices=20).fees_fact.section_blockers == ()
+
+
+def test_closeout_trend_summary_row() -> None:
+    from seasonline.season_closeout import closeout_trend_summary
+
+    trend_before = closeout_composite(_sections(fees_blockers=("a:1", "b:2")))
+    trend_after = closeout_composite(_sections())
+    trend_row = closeout_trend_summary(trend_before, trend_after)
+    assert trend_row["direction"] == "ready"
+    assert trend_row["blockers_before"] == 2
+    assert trend_row["blockers_after"] == 0
+    assert trend_row["ready"] is True
