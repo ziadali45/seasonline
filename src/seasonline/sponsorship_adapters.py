@@ -73,10 +73,8 @@ def sponsor_board(repo: Repository, *, as_of: str) -> SponsorBoard:
                 deal_ends_on=str(sponsor_row["ends_on"])))
         if not (sponsor_row["starts_on"] and sponsor_row["ends_on"]):
             undated_names.append(str(sponsor_row["name"]))
-    board_totals = {"package_cents": sum(int(row["amount_cents"] or 0)
-                             for row in sponsor_rows),
-        "invoiced_cents": sum(int(row["invoiced_cents"] or 0)
-                              for row in sponsor_rows),
+    board_totals = {"package_cents": sum(int(row["amount_cents"] or 0) for row in sponsor_rows),
+        "invoiced_cents": sum(int(row["invoiced_cents"] or 0) for row in sponsor_rows),
         "paid_cents": sum(paid_by_sponsor.get(int(row["id"]), 0)
                           for row in sponsor_rows)}
     return {"as_of": board_day, "sponsors": board_sponsors,
@@ -200,8 +198,7 @@ def _deferred_summary_row(rows: list[dict[str, object]], as_of: str) -> dict[str
     """Deferred revenue summary; None when no dated package exists."""
     from seasonline.sponsor_forecast import deferred_summary
 
-    dated = [row for row in rows if row["package_cents"]
-             and row["starts_on"] and row["ends_on"]]
+    dated = [row for row in rows if row["package_cents"] and row["starts_on"] and row["ends_on"]]
     if not dated:
         return None
     summary = deferred_summary([(str(row["sponsor"]), int(str(row["package_cents"])),
@@ -224,8 +221,7 @@ def _cash_forecast_rows(rows: list[dict[str, object]], as_of: str) -> list[dict[
     """
     from seasonline.sponsor_forecast import sponsor_cash_forecast
 
-    dated = [row for row in rows if row["package_cents"]
-             and row["starts_on"] and row["ends_on"]]
+    dated = [row for row in rows if row["package_cents"] and row["starts_on"] and row["ends_on"]]
     if not dated:
         return []
     return [{"month_start": row.forecast_month_start.isoformat(),
@@ -307,12 +303,10 @@ def fees_ageing_by_type(repo: Repository, *, as_of: str) -> dict[str, object]:
         " WHEN fs.applies_to IS NOT NULL THEN fs.applies_to || '_fee'"
         " WHEN i.team_id IS NOT NULL THEN 'team_fee'"
         " WHEN i.player_id IS NOT NULL THEN 'player_fee'"
-        " ELSE 'other' END AS fee_type"
-        " FROM invoices i"
+        " ELSE 'other' END AS fee_type" " FROM invoices i"
         " LEFT JOIN fee_schedules fs ON fs.id = i.fee_schedule_id"
         " LEFT JOIN sponsors sp ON sp.id = i.sponsor_id"
-        " LEFT JOIN teams t ON t.id = i.team_id"
-        " LEFT JOIN players p ON p.id = i.player_id"
+        " LEFT JOIN teams t ON t.id = i.team_id" " LEFT JOIN players p ON p.id = i.player_id"
         " WHERE i.status IN ('issued', 'part-paid', 'overdue')"
         " AND i.balance_cents > 0 ORDER BY i.due_on, i.id", ())
     if not ageing_rows:

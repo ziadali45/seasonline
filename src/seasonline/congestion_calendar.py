@@ -87,8 +87,7 @@ def weekly_load_board(slots: Sequence[CupFixtureSlot], *, cup_competition: str =
     load_lines: list[WeeklyLoadLine] = []
     for (load_team, load_monday), load_week in load_buckets.items():
         load_kinds = [_load_kind(slot.slot_competition, cup_competition=cup_competition,
-                                 playoff_competition=playoff_competition)
-                      for slot in load_week]
+                                 playoff_competition=playoff_competition) for slot in load_week]
         load_total = len(load_week)
         load_span = len({slot.slot_competition for slot in load_week})
         load_verdict = ("overloaded" if load_total > max_per_week
@@ -122,8 +121,7 @@ def weekly_load_summaries(slots: Sequence[CupFixtureSlot], *, cup_competition: s
                        if row.load_team_id == weekly_team]
         weekly_busiest = max(weekly_mine, key=lambda row: (
             row.load_total, -row.load_week_start.toordinal()))
-        weekly_over = sum(1 for row in weekly_mine
-                          if row.load_verdict == "overloaded")
+        weekly_over = sum(1 for row in weekly_mine if row.load_verdict == "overloaded")
         weekly_multi = sum(1 for row in weekly_mine
                            if len(row.load_competitions) > 1)
         weekly_verdict = ("overloaded" if weekly_over
@@ -302,8 +300,7 @@ def competition_mix_lines(slots: Sequence[CupFixtureSlot], *, cup_competition: s
         mix_mine = [slot for slot in mix_ordered
                     if slot.slot_team_id == mix_team]
         mix_kinds = [_load_kind(slot.slot_competition, cup_competition=cup_competition,
-                                playoff_competition=playoff_competition)
-                     for slot in mix_mine]
+                                playoff_competition=playoff_competition) for slot in mix_mine]
         mix_total = len(mix_mine)
         mix_cup_bp = basis_points_of(mix_kinds.count("cup"), mix_total)
         mix_playoff_bp = basis_points_of(mix_kinds.count("playoff"), mix_total)
@@ -355,8 +352,7 @@ def rest_gap_lines(slots: Sequence[CupFixtureSlot], *,
         gap_gaps = [(later.slot_on - earlier.slot_on).days
                     for earlier, later in pairwise(gap_mine)]
         gap_verdict = ("single" if not gap_gaps
-                       else "tight" if min(gap_gaps) <= min_rest_days
-                       else "clear")
+                       else "tight" if min(gap_gaps) <= min_rest_days else "clear")
         gap_lines.append(RestGapLine(gap_team_id=gap_team, gap_fixtures=len(gap_mine),
             gap_same_day=gap_gaps.count(0), gap_one_day=gap_gaps.count(1),
             gap_two_days=gap_gaps.count(2), gap_three_plus=sum(1 for gap in gap_gaps if gap >= 3),
@@ -407,8 +403,7 @@ def congestion_summary(slots: Sequence[CupFixtureSlot], *,
     summary_at_risk = sum(1 for row in summary_risk
                           if row.risk_verdict == "postpone")
     summary_verdict = ("congested" if summary_at_risk
-        else "stretched" if summary_overloaded_weeks or summary_cross
-        else "clear")
+        else "stretched" if summary_overloaded_weeks or summary_cross else "clear")
     return CongestionSummary(summary_clubs=len({row.load_team_id for row in summary_board}),
         summary_fixtures=sum(row.load_total for row in summary_board),
         summary_competitions=tuple(sorted({competition for row in summary_board

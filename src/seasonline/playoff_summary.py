@@ -248,3 +248,39 @@ def season_cup_completion(repo: Repository, *, season_id: int,
                       "champion": standing.standing_champion,
                       "findings": list(standing.standing_findings)}
                      for standing in cup_verdict.cup_brackets]}
+
+
+def _summary_str_list(value: object) -> list[str]:
+    """String list from a board row, empty for anything else."""
+    if isinstance(value, list):
+        return [str(item) for item in value]
+    return []
+
+
+def bracket_integrity_summary(repo: Repository,
+                              bracket_id: int) -> dict[str, object]:
+    """One-row integrity verdict over progression and aggregates.
+
+    Combines the progression audit and aggregate board for one
+    bracket; the champion is named only when the audit found one.
+    Sound requires both boards sound -- a bracket can progress
+    cleanly while a recorded winner contradicts its fixture score,
+    and either failure blocks honours sign-off.
+    """
+    summary_audit = bracket_progression_audit(repo, bracket_id)
+    summary_aggregate = bracket_aggregate_board(repo, bracket_id)
+    summary_findings = (_summary_str_list(summary_audit["findings"])
+                        + _summary_str_list(summary_aggregate["findings"])
+                        + _summary_str_list(summary_aggregate["unverifiable"]))
+    return {"bracket_id": bracket_id, "name": summary_audit["name"],
+            "status": summary_audit["status"],
+            "sound": bool(summary_audit["sound"])
+            and bool(summary_aggregate["sound"]),
+            "champion": summary_audit["champion"],
+            "slots": summary_audit["slots"],
+            "decided": summary_audit["decided"],
+            "completion_basis_points":
+                summary_audit["completion_basis_points"],
+            "verified_ties": summary_aggregate["verified"],
+            "contradicted_ties": summary_aggregate["contradicted"],
+            "findings": summary_findings}
