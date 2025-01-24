@@ -197,3 +197,20 @@ def test_division_readiness_combines_venue_and_officials() -> None:
         GradeCoverage(4, 5, 4, ((6, 4),), 0, ()))
     assert readiness_clean.division_ready is True
     assert readiness_clean.division_score_bp == 10000
+
+
+def test_division_readiness_summary_row() -> None:
+    from seasonline.readiness_forecast import (
+        DivisionVenueRollup,
+        GradeCoverage,
+        division_readiness_summary,
+    )
+
+    readiness_row = division_readiness_summary(
+        DivisionVenueRollup(2, 2, (), 9000, 4, ()),
+        GradeCoverage(2, 7, 3, ((8, 3),), 1,
+                      ("official_shortfall:1",)))
+    assert readiness_row["ready"] is False
+    assert readiness_row["venues_ready"] == 2
+    assert readiness_row["officials_shortfall"] == 1
+    assert readiness_row["blockers"] == ["official:official_shortfall:1"]

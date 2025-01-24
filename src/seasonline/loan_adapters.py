@@ -42,8 +42,7 @@ def _loan_entries(repo: Repository, team_id: int, season_id: int) -> list[LoanEn
         " ft.name AS from_name, tt.name AS to_name,"
         " ft.division_id AS from_division, tt.division_id AS to_division"
         " FROM transfers tr JOIN players p ON p.id = tr.player_id"
-        " JOIN teams ft ON ft.id = tr.from_team_id"
-        " JOIN teams tt ON tt.id = tr.to_team_id"
+        " JOIN teams ft ON ft.id = tr.from_team_id" " JOIN teams tt ON tt.id = tr.to_team_id"
         " WHERE tr.season_id = ? AND tr.reason = 'loan'"
         " AND tr.status IN ('approved', 'completed')"
         " AND (tr.from_team_id = ? OR tr.to_team_id = ?)"
@@ -392,10 +391,8 @@ def season_recall_queue(repo: Repository, season_id: int, *, as_of: str,
     queue_loans = repo.store.query("SELECT tr.id, tr.player_id, tr.from_team_id, tr.to_team_id,"
         " p.full_name AS player, ft.name AS parent_team,"
         " tt.name AS borrowing_team FROM transfers tr"
-        " JOIN players p ON p.id = tr.player_id"
-        " JOIN teams ft ON ft.id = tr.from_team_id"
-        " JOIN teams tt ON tt.id = tr.to_team_id"
-        " WHERE tr.season_id = ? AND tr.reason = 'loan'"
+        " JOIN players p ON p.id = tr.player_id" " JOIN teams ft ON ft.id = tr.from_team_id"
+        " JOIN teams tt ON tt.id = tr.to_team_id" " WHERE tr.season_id = ? AND tr.reason = 'loan'"
         " AND tr.status IN ('approved', 'completed') ORDER BY tr.id", (season_id,))
     queue_appearance_rows = repo.store.query("SELECT e.player_id, e.team_id,"
         " COUNT(DISTINCT e.fixture_id) AS appearances"
@@ -424,8 +421,7 @@ def season_recall_queue(repo: Repository, season_id: int, *, as_of: str,
 def _approved_squad(repo: Repository, team_id: int, season_id: int) -> list[Row]:
     """Approved registrations for a team-season with positions."""
     return repo.store.query("SELECT p.id, p.full_name, p.position FROM registrations r"
-        " JOIN players p ON p.id = r.player_id"
-        " WHERE r.team_id = ? AND r.season_id = ?"
+        " JOIN players p ON p.id = r.player_id" " WHERE r.team_id = ? AND r.season_id = ?"
         " AND r.status = 'approved' ORDER BY p.full_name", (team_id, season_id))
 
 

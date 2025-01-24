@@ -108,3 +108,23 @@ def test_season_cup_completion_board(repo: Repository) -> None:
     assert season_board["all_complete"] is True and season_board["blockers"] == []
     assert season_board["cups"][0]["champion"] == "Alpha"
     assert season_board["cups"][0]["status"] == "complete"
+
+
+def test_bracket_integrity_summary_combines_boards(
+        repo: Repository) -> None:
+    from seasonline.playoff_summary import bracket_integrity_summary
+
+    integrity_setup, integrity_bracket, integrity_semis = seeded_playoff(
+        repo, name="Integrity Cup")
+    integrity_open = bracket_integrity_summary(repo, int(integrity_bracket["id"]))
+    assert integrity_open["champion"] is None
+    assert integrity_open["decided"] == 0
+    slot_winner(repo, integrity_semis[0], integrity_setup["teams"][0])
+    integrity_final = slot_winner(
+        repo, integrity_semis[1], integrity_setup["teams"][1])["advanced_to"]
+    slot_winner(repo, integrity_final, integrity_setup["teams"][0])
+    integrity_done = bracket_integrity_summary(repo, int(integrity_bracket["id"]))
+    assert integrity_done["champion"] == "Alpha"
+    assert integrity_done["completion_basis_points"] == 10000
+    assert integrity_done["sound"] is False  # no fixture scores stored
+    assert integrity_done["findings"]

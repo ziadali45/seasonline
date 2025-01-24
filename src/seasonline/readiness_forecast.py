@@ -464,3 +464,18 @@ def division_readiness(venue_rollup: DivisionVenueRollup,
         division_score_bp=min(
             basis_points_of(division_numerator, division_denominator), 10000),
         division_blockers=division_blockers)
+
+
+def division_readiness_summary(
+        venue_rollup: DivisionVenueRollup,
+        coverage: GradeCoverage) -> dict[str, object]:
+    """One-row division readiness verdict for boards."""
+    readiness_verdict = division_readiness(venue_rollup, coverage)
+    return {"ready": readiness_verdict.division_ready,
+            "score_basis_points": readiness_verdict.division_score_bp,
+            "venues": venue_rollup.rollup_venues,
+            "venues_ready": venue_rollup.rollup_ready,
+            "officials_eligible": coverage.coverage_eligible,
+            "officials_shortfall": coverage.coverage_shortfall,
+            "required_level": coverage.coverage_required_level,
+            "blockers": list(readiness_verdict.division_blockers)}
