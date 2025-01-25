@@ -70,3 +70,16 @@ def test_cup_completion_summary_row() -> None:
     assert summary_row["fixtures"] == 13 and summary_row["played"] == 12
     assert summary_row["completion_basis_points"] == 9230
     assert summary_row["next_round"] == "final"
+
+
+def test_group_handoff_summary_row() -> None:
+    from seasonline.cup_progression import QualifierFact, group_handoff_summary
+
+    handoff_row = group_handoff_summary(
+        (QualifierFact("A", 1, "Alpha"), QualifierFact("A", 2, "Beta"),
+         QualifierFact("B", 1, "Gamma"), QualifierFact("B", 2, "Delta")),
+        ("Alpha", "Beta", "Gamma", "Epsilon"))
+    assert handoff_row["groups"] == ["A", "B"]
+    assert handoff_row["sound"] is False
+    assert "qualifier_not_seeded:Delta" in handoff_row["findings"]
+    assert "seeded_without_qualifying:Epsilon" in handoff_row["findings"]

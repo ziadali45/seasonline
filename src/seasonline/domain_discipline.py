@@ -57,16 +57,16 @@ def charge_case(repo: Repository, case_id: int, *, actor: str, at: str,
     charged_case = repo.get("discipline-case", case_id)
     require_status(charged_case, ("reported",), "case_not_reported", "case")
     if hearing_on:
-        hearing_clash = repo.store.query_one(
+        charge_hearing_clash = repo.store.query_one(
             "SELECT id FROM discipline_cases WHERE hearing_on = ? AND id != ?"
             " AND status IN ('charged','hearing')"
             " AND ((? IS NOT NULL AND player_id = ?)"
             "      OR (? IS NOT NULL AND team_id = ?)) LIMIT 1",
             (hearing_on, case_id, charged_case["player_id"],
              charged_case["player_id"], charged_case["team_id"], charged_case["team_id"]))
-        if hearing_clash is not None:
+        if charge_hearing_clash is not None:
             raise RefusalError("hearing_conflict", f"subject already has a hearing on {hearing_on} "
-                f"(case {hearing_clash['id']})")
+                f"(case {charge_hearing_clash['id']})")
         repo.update("discipline-case", case_id, {"hearing_on": hearing_on}, actor=actor, at=at)
     return repo.domain_transition("discipline-case", case_id, "charged", actor, at)
 
@@ -90,26 +90,26 @@ def decide_case(repo: Repository, case_id: int, *, actor: str, at: str, decided_
     repo.update("discipline-case", case_id,
         {"fine_cents": fine_cents, "points_deducted": points_deducted,
          "decision_notes": notes or None}, actor=actor, at=at,)
-    decided = repo.domain_transition("discipline-case", case_id, "decided", actor, at)
+    decide_decided = repo.domain_transition("discipline-case", case_id, "decided", actor, at)
     suspension = None
-    case_reason = f"{decided_case['offence']} case {case_id}"
+    decide_case_reason = f"{decided_case['offence']} case {case_id}"
     if ban:
         suspension = repo.create("suspension",
             {"player_id": int(decided_case["player_id"]), "case_id": case_id,
                 "starts_on": decided_on, "matches_banned": ban,
-                "reason": case_reason,}, actor=actor, at=at, status="active",)
+                "reason": decide_case_reason,}, actor=actor, at=at, status="active",)
     fine = None
     if fine_cents:
         fine = repo.create("fine",
             {"team_id": decided_case["team_id"], "player_id": decided_case["player_id"],
                 "case_id": case_id, "imposed_on": decided_on, "amount_cents": fine_cents,
-                "reason": case_reason,}, actor=actor, at=at, status="imposed",
+                "reason": decide_case_reason,}, actor=actor, at=at, status="imposed",
         )
-    return {"case": decided, "suspension": suspension, "fine": fine, "matches_banned": ban}
+    return {"case": decide_decided, "suspension": suspension, "fine": fine, "matches_banned": ban}
 
 
 @atomic("dismiss_case", reason=True)
 def dismiss_case(repo: Repository, case_id: int, *, actor: str, at: str, reason: str) -> Row:
-    dismissed_case = repo.get("discipline-case", case_id)
-    refuse_status(dismissed_case, ("decided", "dismissed"), "case_closed", "case")
+    dismiss_dismissed_case = repo.get("discipline-case", case_id)
+    refuse_status(dismiss_dismissed_case, ("decided", "dismissed"), "case_closed", "case")
     return repo.domain_transition("discipline-case", case_id, "dismissed", actor, at, reason=reason)

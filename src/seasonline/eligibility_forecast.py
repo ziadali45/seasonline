@@ -532,3 +532,22 @@ def division_census_followthrough(repo: Repository, division_id: int, *,
                            for team, count
                            in follow_expiry.forecast_teams_at_risk]},
             "blockers": follow_blockers}
+
+
+def squad_age_profile_summary(ages: Sequence[int], *,
+                              youth_max_age: int = 20,
+                              veteran_min_age: int = 30,
+                              min_squad: int = 11) -> dict[str, object]:
+    """One-row squad age profile for boards and reports."""
+    profile_verdict = squad_age_profile(
+        ages, youth_max_age=youth_max_age,
+        veteran_min_age=veteran_min_age, min_squad=min_squad)
+    return {"players": profile_verdict.profile_players,
+            "mean_age_basis_points": profile_verdict.profile_mean_age_bp,
+            "median_age": profile_verdict.profile_median_age,
+            "youth_share_basis_points":
+                profile_verdict.profile_youth_share_bp,
+            "veteran_share_basis_points":
+                profile_verdict.profile_veteran_share_bp,
+            "age_span": profile_verdict.profile_age_span,
+            "blockers": list(profile_verdict.profile_blockers)}

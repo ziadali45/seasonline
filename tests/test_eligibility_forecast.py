@@ -195,3 +195,14 @@ def test_division_census_followthrough_board(repo: Repository) -> None:
     assert follow_board["profile"]["median_age"] == 15
     assert any(blocker.startswith("expiry:")
                for blocker in follow_board["blockers"])
+
+
+def test_squad_age_profile_summary_row() -> None:
+    from seasonline.eligibility_forecast import squad_age_profile_summary
+
+    profile_row = squad_age_profile_summary(
+        (18, 20, 24, 26, 31), min_squad=5)
+    assert profile_row["players"] == 5
+    assert profile_row["median_age"] == 24
+    assert profile_row["age_span"] == 13
+    assert profile_row["blockers"] == []
