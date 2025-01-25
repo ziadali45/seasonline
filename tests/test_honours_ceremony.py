@@ -61,8 +61,7 @@ def test_ceremony_unique_per_bracket(repo: Repository, setup: dict) -> None:
 
 def test_ceremony_transition_is_domain_managed(repo: Repository, setup: dict) -> None:
     bracket = _complete_bracket(repo, setup, "Shield")
-    ceremony = repo.create("honours-ceremony",
-        {"season_id": int(setup["season"]["id"]),
+    ceremony = repo.create("honours-ceremony", {"season_id": int(setup["season"]["id"]),
          "bracket_id": int(bracket["id"]), "held_on": "2027-05-31"},
         actor=ACTOR, at=AT, status="scheduled")
     with refused("domain_managed_transition", message="honours-ceremony"):

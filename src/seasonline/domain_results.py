@@ -45,11 +45,11 @@ def record_result(repo: Repository, fixture_id: int, *, home_score: int, away_sc
         raise InputError("half_score", "half-time score cannot exceed full-time score")
     if away_half_score is not None and away_half_score > away_score:
         raise InputError("half_score", "half-time score cannot exceed full-time score")
-    fixture, result_division = repo.fixture_and_division(fixture_id)
+    fixture, record_result_division = repo.fixture_and_division(fixture_id)
     if fixture["status"] not in ("scheduled", "confirmed"):
         raise RefusalError("fixture_not_playable",
                            f"fixture is {fixture['status']}, result cannot be recorded")
-    domain_season.require_phase(repo, int(result_division["season_id"]),
+    domain_season.require_phase(repo, int(record_result_division["season_id"]),
                                 domain_season.PLAYING_PHASES)
     if recorded_on < str(fixture["scheduled_on"]):
         raise RefusalError("result_before_fixture", "result recorded before the fixture date")
@@ -71,11 +71,11 @@ def record_event(repo: Repository, fixture_id: int, *, team_id: int, event_type:
     if team_id not in Repository.fixture_team_ids(fixture):
         raise RefusalError("event_team", "event team is not playing this fixture")
     if player_id is not None:
-        registered = repo.store.query_one(
+        record_registered = repo.store.query_one(
             "SELECT id FROM registrations WHERE player_id = ? AND team_id = ?"
             " AND status = 'approved'", (player_id, team_id),
         )
-        if registered is None:
+        if record_registered is None:
             raise RefusalError("event_player_unregistered",
                 "player has no approved registration with that team",)
     return repo.create("match-event",
@@ -99,36 +99,36 @@ def dispute_result(repo: Repository, result_id: int, *, actor: str, at: str, rea
 @atomic("void_result", reason=True)
 def void_result(repo: Repository, result_id: int, *, actor: str, at: str, reason: str) -> Row:
     """Void a voided_result and return the fixture to scheduled for replay."""
-    voided_result = repo.get("result", result_id)
-    if voided_result["status"] == "void":
+    void_voided_result = repo.get("result", result_id)
+    if void_voided_result["status"] == "void":
         raise RefusalError("result_already_void", "result is already void")
-    fixture_id = int(voided_result["fixture_id"])
-    updated = repo.domain_transition("result", result_id, "void", actor, at, reason=reason)
+    void_fixture_id = int(void_voided_result["fixture_id"])
+    void_updated = repo.domain_transition("result", result_id, "void", actor, at, reason=reason)
     # Replay is a domain transition like any other: audited, with the
     # derived score cleared in the same transaction.
-    repo.set_derived("fixture", fixture_id, {"home_score": None, "away_score": None}, at=at,
+    repo.set_derived("fixture", void_fixture_id, {"home_score": None, "away_score": None}, at=at,
     )
-    repo.domain_transition("fixture", fixture_id, "scheduled", actor, at, reason=reason)
-    return updated
+    repo.domain_transition("fixture", void_fixture_id, "scheduled", actor, at, reason=reason)
+    return void_updated
 
 
 @atomic("forfeit_fixture", reason=True)
 def forfeit_fixture(repo: Repository, fixture_id: int, *, forfeiting_team_id: int,
     recorded_on: str, actor: str, at: str, reason: str,) -> Row:
     parse_date(recorded_on, field="recorded_on")
-    fixture = repo.fixture_in_status(fixture_id, ("scheduled", "confirmed"),
+    forfeit_fixture = repo.fixture_in_status(fixture_id, ("scheduled", "confirmed"),
                                  "fixture_not_forfeitable")
     domain_season.require_phase(
-        repo, int(repo.get("division", int(fixture["division_id"]))["season_id"]),
+        repo, int(repo.get("division", int(forfeit_fixture["division_id"]))["season_id"]),
         domain_season.PLAYING_PHASES)
-    if forfeiting_team_id not in Repository.fixture_team_ids(fixture):
+    if forfeiting_team_id not in Repository.fixture_team_ids(forfeit_fixture):
         raise RefusalError("forfeit_team", "forfeiting team is not in this fixture")
-    season = repo.fixture_season(int(fixture["id"]))
-    home_forfeits = forfeiting_team_id == fixture["home_team_id"]
-    home_score = int(season["forfeit_home_score"] if home_forfeits
-                     else season["forfeit_away_score"])
-    away_score = int(season["forfeit_away_score"] if home_forfeits
-                     else season["forfeit_home_score"])
+    forfeit_season = repo.fixture_season(int(forfeit_fixture["id"]))
+    forfeit_home_forfeits = forfeiting_team_id == forfeit_fixture["home_team_id"]
+    home_score = int(forfeit_season["forfeit_home_score"] if forfeit_home_forfeits
+                     else forfeit_season["forfeit_away_score"])
+    away_score = int(forfeit_season["forfeit_away_score"] if forfeit_home_forfeits
+                     else forfeit_season["forfeit_home_score"])
     forfeit_result = repo.create("result", {"fixture_id": fixture_id, "home_score": home_score,
             "away_score": away_score, "recorded_on": recorded_on, "notes": f"forfeit: {reason}",},
         actor=actor, at=at, status="verified",)
@@ -145,11 +145,11 @@ def abandon_fixture(repo: Repository, fixture_id: int, *, actor: str, at: str, r
 
 def result_confirmation(repo: Repository, result_id: int, *, as_of: str) -> dict[str, object]:
     """Confirmation workflow state for one confirmed_result at ``as_of``."""
-    confirmed_result = repo.get("result", result_id)
-    state = _state_for(confirmed_result, as_of)
-    return {"result_id": result_id, "fixture_id": confirmed_result["fixture_id"],
+    result_confirmed_result = repo.get("result", result_id)
+    state = _state_for(result_confirmed_result, as_of)
+    return {"result_id": result_id, "fixture_id": result_confirmed_result["fixture_id"],
             "status": state.status, "state": state.state,
-            "recorded_on": confirmed_result["recorded_on"], "as_of": as_of,
+            "recorded_on": result_confirmed_result["recorded_on"], "as_of": as_of,
             "confirm_by": state.confirm_by.isoformat(), "dispute_by": state.dispute_by.isoformat(),
             "can_confirm": state.can_confirm, "can_dispute": state.can_dispute,
             "can_correct": state.can_correct, "days_since_recorded": state.days_since_recorded}
@@ -175,9 +175,9 @@ def correct_result(repo: Repository, result_id: int, *, home_score: int, away_sc
                                     int(corrected_result["away_score"])):
         raise RefusalError("result_correction_unchanged",
                            "corrected score equals the recorded score")
-    for half, full in ((corrected_result["home_half_score"], home_score),
+    for correct_half, correct_full in ((corrected_result["home_half_score"], home_score),
                        (corrected_result["away_half_score"], away_score)):
-        if half is not None and int(half) > full:
+        if correct_half is not None and int(correct_half) > correct_full:
             raise RefusalError("half_score_exceeds_corrected",
                 "half-time score exceeds the corrected full-time score")
     note = f"corrected {corrected_on}: {reason.strip()}"

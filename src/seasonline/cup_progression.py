@@ -174,3 +174,18 @@ def cup_completion_summary(
             "remaining_slots": summary_forecast.forecast_remaining_slots,
             "next_round": summary_forecast.forecast_next_round,
             "blockers": list(summary_forecast.forecast_blockers)}
+
+
+def group_handoff_summary(qualifiers: Sequence[QualifierFact],
+                          seeded_teams: Sequence[str], *,
+                          qualifiers_per_group: int = 2) -> dict[str, object]:
+    """One-row group-to-knockout hand-off verdict for boards."""
+    handoff_verdict = audit_group_handoff(
+        qualifiers, seeded_teams,
+        qualifiers_per_group=qualifiers_per_group)
+    handoff_groups = sorted({fact.qualifier_group for fact in qualifiers})
+    return {"groups": handoff_groups,
+            "qualifiers": handoff_verdict.handoff_qualifiers,
+            "seeded": handoff_verdict.handoff_seeded,
+            "sound": handoff_verdict.handoff_sound,
+            "findings": list(handoff_verdict.handoff_findings)}
