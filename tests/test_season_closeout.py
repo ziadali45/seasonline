@@ -167,3 +167,13 @@ def test_closeout_trend_summary_row() -> None:
     assert trend_row["blockers_before"] == 2
     assert trend_row["blockers_after"] == 0
     assert trend_row["ready"] is True
+
+
+def test_closeout_section_summary_row() -> None:
+    from seasonline.season_closeout import closeout_section_summary
+
+    section_row = closeout_section_summary(
+        SectionFact("fees", ("unsettled:500",), 1, 4))
+    assert section_row["clear"] is False
+    assert section_row["clear_basis_points"] == 7500
+    assert section_row["blockers"] == ["unsettled:500"]

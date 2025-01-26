@@ -114,3 +114,20 @@ def test_registration_risk_summary_names_blocked_squads() -> None:
     assert risk_summary["expiring_before_close"] == 1
     assert risk_summary["expiring_before_end"] == 1
     assert risk_summary["blocked_squads"] == ["Alpha"]
+
+
+def test_availability_and_pathway_summaries() -> None:
+    from seasonline.eligibility_depth import (
+        availability_summary,
+        pathway_summary,
+    )
+
+    availability_row = availability_summary(
+        squad=18, suspended=2, no_clearance=1)
+    assert availability_row["available"] == 15
+    assert availability_row["blockers"] == [
+        "suspended_players:2", "players_without_clearance:1"]
+    pathway_row = pathway_summary(
+        (("Ana", 3, 3), ("Ben", 2, 2)), quota_minimum=2)
+    assert pathway_row["qualifying_next_season"] == ["Ben"]
+    assert pathway_row["projected_homegrown"] == 2

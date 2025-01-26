@@ -479,3 +479,14 @@ def division_readiness_summary(
             "officials_shortfall": coverage.coverage_shortfall,
             "required_level": coverage.coverage_required_level,
             "blockers": list(readiness_verdict.division_blockers)}
+
+
+def certification_forecast_summary(
+        facts: Sequence[CertFact], *, as_of: str) -> dict[str, object]:
+    """One-row certification expiry forecast for boards."""
+    cert_verdict = certification_expiry_forecast(facts, as_of=as_of)
+    return {"as_of": as_of, "documents": cert_verdict.cert_total,
+            "buckets": dict(cert_verdict.cert_buckets),
+            "expiring_within_90_days": cert_verdict.cert_expiring_90,
+            "next_expiry": cert_verdict.cert_next_expiry,
+            "blockers": list(cert_verdict.cert_blockers)}

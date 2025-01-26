@@ -214,3 +214,12 @@ def test_division_readiness_summary_row() -> None:
     assert readiness_row["venues_ready"] == 2
     assert readiness_row["officials_shortfall"] == 1
     assert readiness_row["blockers"] == ["official:official_shortfall:1"]
+
+
+def test_certification_forecast_summary_row() -> None:
+    from seasonline.readiness_forecast import certification_forecast_summary
+
+    cert_row = certification_forecast_summary(CERT_FACTS, as_of="2026-09-01")
+    assert cert_row["documents"] == 5
+    assert cert_row["next_expiry"] == "2026-09-20"
+    assert cert_row["expiring_within_90_days"] == 3
