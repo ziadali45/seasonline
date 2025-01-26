@@ -296,3 +296,35 @@ def registration_risk_summary(
             "blocked_squads": list(summary_blocked),
             "blockers": [f"squad_window_risk:{name}"
                          for name in summary_blocked]}
+
+
+def availability_summary(*, squad: int, suspended: int,
+                         no_clearance: int,
+                         min_available: int = 11) -> dict[str, object]:
+    """One-row availability verdict for boards and reports."""
+    availability_verdict = availability_depth(
+        squad=squad, suspended=suspended, no_clearance=no_clearance,
+        min_available=min_available)
+    return {"squad": availability_verdict.availability_squad,
+            "available": availability_verdict.availability_available,
+            "suspended": availability_verdict.availability_suspended,
+            "no_clearance": availability_verdict.availability_no_clearance,
+            "available_share_basis_points":
+                availability_verdict.availability_share_bp,
+            "blockers": list(availability_verdict.availability_blockers)}
+
+
+def pathway_summary(histories: Sequence[tuple[str, int, int]], *,
+                    required_years: int = 3,
+                    quota_minimum: int = 8) -> dict[str, object]:
+    """One-row homegrown pathway forecast for boards."""
+    pathway_verdict = homegrown_pathway_forecast(
+        histories, required_years=required_years,
+        quota_minimum=quota_minimum)
+    return {"qualifying_next_season":
+                list(pathway_verdict.pathway_qualifying_next),
+            "two_years_short": pathway_verdict.pathway_two_years_short,
+            "projected_homegrown":
+                pathway_verdict.pathway_projected_homegrown,
+            "quota_minimum": quota_minimum,
+            "blockers": list(pathway_verdict.pathway_blockers)}

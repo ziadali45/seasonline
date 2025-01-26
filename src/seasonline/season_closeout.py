@@ -467,3 +467,18 @@ def closeout_trend_summary(before: CloseoutVerdict,
             "blockers_new": list(trend_verdict.trend_blockers_new),
             "sections_cleared": list(trend_verdict.trend_sections_cleared),
             "ready": after.closeout_ready}
+
+
+def closeout_section_summary(section: SectionFact) -> dict[str, object]:
+    """One-row closeout section verdict for boards."""
+    from seasonline.money import basis_points_of
+
+    section_open = section.section_open_items
+    return {"section": section.section_name,
+            "open_items": section_open,
+            "total_items": section.section_total_items,
+            "clear_basis_points": basis_points_of(
+                section.section_total_items - section_open,
+                section.section_total_items),
+            "blockers": list(section.section_blockers),
+            "clear": not section.section_blockers and section_open == 0}
