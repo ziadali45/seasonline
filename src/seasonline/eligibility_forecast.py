@@ -551,3 +551,31 @@ def squad_age_profile_summary(ages: Sequence[int], *,
                 profile_verdict.profile_veteran_share_bp,
             "age_span": profile_verdict.profile_age_span,
             "blockers": list(profile_verdict.profile_blockers)}
+
+
+def expiry_forecast_summary(facts: Sequence[ExpiryFact], *,
+                            as_of: str) -> dict[str, object]:
+    """One-row registration expiry forecast for boards."""
+    expiry_verdict = registration_expiry_forecast(facts, as_of=as_of)
+    return {"as_of": as_of, "registrations": expiry_verdict.forecast_total,
+            "buckets": dict(expiry_verdict.forecast_buckets),
+            "expiring_within_90_days": expiry_verdict.forecast_expiring_90,
+            "share_within_90_basis_points":
+                expiry_verdict.forecast_share_90_bp,
+            "earliest_expiry": expiry_verdict.forecast_earliest,
+            "teams_at_risk": [{"team": team, "expiring": count} for team, count
+                              in expiry_verdict.forecast_teams_at_risk],
+            "blockers": list(expiry_verdict.forecast_blockers)}
+
+
+def homegrown_board_summary(facts: Sequence[HomegrownFact], *,
+                            quota_minimum: int = 8) -> dict[str, object]:
+    """One-row homegrown quota verdict for boards."""
+    quota_verdict = homegrown_quota_board(facts, quota_minimum=quota_minimum)
+    return {"quota_minimum": quota_verdict.quota_minimum,
+            "teams": len(quota_verdict.quota_lines),
+            "compliant_teams": quota_verdict.quota_compliant_teams,
+            "total_shortfall": quota_verdict.quota_total_shortfall,
+            "worst_team": (quota_verdict.quota_lines[0].line_team
+                           if quota_verdict.quota_lines else None),
+            "blockers": list(quota_verdict.quota_blockers)}

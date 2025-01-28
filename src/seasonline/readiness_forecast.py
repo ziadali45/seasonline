@@ -490,3 +490,21 @@ def certification_forecast_summary(
             "expiring_within_90_days": cert_verdict.cert_expiring_90,
             "next_expiry": cert_verdict.cert_next_expiry,
             "blockers": list(cert_verdict.cert_blockers)}
+
+
+def official_coverage_summary(facts: Sequence[OfficialFact], *,
+                              division_tier: int,
+                              fixtures_per_week: int = 1,
+                              crew_per_fixture: int = 1) -> dict[str, object]:
+    """One-row official grade coverage verdict for boards."""
+    coverage_verdict = official_grade_coverage(
+        facts, division_tier=division_tier,
+        fixtures_per_week=fixtures_per_week,
+        crew_per_fixture=crew_per_fixture)
+    return {"division_tier": coverage_verdict.coverage_tier,
+            "required_level": coverage_verdict.coverage_required_level,
+            "eligible_officials": coverage_verdict.coverage_eligible,
+            "demand": fixtures_per_week * crew_per_fixture,
+            "shortfall": coverage_verdict.coverage_shortfall,
+            "by_level": dict(coverage_verdict.coverage_by_level),
+            "blockers": list(coverage_verdict.coverage_blockers)}
