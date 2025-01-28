@@ -206,3 +206,20 @@ def test_squad_age_profile_summary_row() -> None:
     assert profile_row["median_age"] == 24
     assert profile_row["age_span"] == 13
     assert profile_row["blockers"] == []
+
+
+def test_expiry_and_homegrown_summaries() -> None:
+    from seasonline.eligibility_forecast import (
+        HomegrownFact,
+        expiry_forecast_summary,
+        homegrown_board_summary,
+    )
+
+    expiry_row = expiry_forecast_summary(FACTS, as_of="2026-09-01")
+    assert expiry_row["registrations"] == len(FACTS)
+    assert expiry_row["earliest_expiry"] == "2026-08-15"
+    quota_row = homegrown_board_summary(
+        (HomegrownFact("Alpha", 20, 9), HomegrownFact("Beta", 18, 5)))
+    assert quota_row["compliant_teams"] == 1
+    assert quota_row["total_shortfall"] == 3
+    assert quota_row["worst_team"] == "Beta"

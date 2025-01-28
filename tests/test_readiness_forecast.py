@@ -223,3 +223,20 @@ def test_certification_forecast_summary_row() -> None:
     assert cert_row["documents"] == 5
     assert cert_row["next_expiry"] == "2026-09-20"
     assert cert_row["expiring_within_90_days"] == 3
+
+
+def test_official_coverage_summary_row() -> None:
+    from seasonline.readiness_forecast import (
+        OfficialFact,
+        official_coverage_summary,
+    )
+
+    coverage_row = official_coverage_summary(
+        (OfficialFact("Ref A", "referee", 9),
+         OfficialFact("Ref B", "referee", 8),
+         OfficialFact("Ref C", "assistant", 8),
+         OfficialFact("Ref D", "referee", 3)),
+        division_tier=1, fixtures_per_week=4)
+    assert coverage_row["required_level"] == 8
+    assert coverage_row["eligible_officials"] == 3
+    assert coverage_row["shortfall"] == 1
