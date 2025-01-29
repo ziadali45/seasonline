@@ -240,3 +240,25 @@ def test_official_coverage_summary_row() -> None:
     assert coverage_row["required_level"] == 8
     assert coverage_row["eligible_officials"] == 3
     assert coverage_row["shortfall"] == 1
+
+
+def test_venue_summaries() -> None:
+    from seasonline.readiness_forecast import (
+        venue_readiness,
+        venue_readiness_summary,
+        venue_rollup_summary,
+    )
+
+    venue_row = venue_readiness_summary(
+        status="active", capacity=6000, pitches=2, surface="grass",
+        floodlights=True, division_tier=4)
+    assert venue_row["ready"] is True and venue_row["level"] == "C"
+    rollup_row = venue_rollup_summary((
+        ("Arena", venue_readiness(status="active", capacity=6000, pitches=2,
+                                  surface="grass", floodlights=True,
+                                  division_tier=4)),
+        ("Dome", venue_readiness(status="closed", capacity=9000, pitches=3,
+                                 surface="grass", floodlights=True,
+                                 division_tier=4))))
+    assert rollup_row["ready"] == 1 and rollup_row["blocked"] == ["Dome"]
+    assert rollup_row["total_capacity"] == 6000

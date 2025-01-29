@@ -83,3 +83,29 @@ def test_group_handoff_summary_row() -> None:
     assert handoff_row["sound"] is False
     assert "qualifier_not_seeded:Delta" in handoff_row["findings"]
     assert "seeded_without_qualifying:Epsilon" in handoff_row["findings"]
+
+
+def test_playoff_integrity_summaries() -> None:
+    from seasonline.cup_progression import (
+        aggregate_summary,
+        champion_path_summary,
+        progression_summary,
+    )
+    from seasonline.playoff_integrity import SlotFact, TieRecord
+
+    summary_facts = (
+        SlotFact("semi-final", 1, "decided", "Alpha", "Delta", "Alpha", 1, 4),
+        SlotFact("semi-final", 2, "decided", "Beta", "Gamma", "Beta", 2, 3),
+        SlotFact("final", 1, "decided", "Alpha", "Beta", "Alpha", 1, 2))
+    progression_row = progression_summary(summary_facts)
+    assert progression_row["champion"] == "Alpha"
+    assert progression_row["sound"] is True
+    aggregate_row = aggregate_summary((
+        TieRecord("semi-final", 1, "Alpha", "Delta", ((2, 0), (1, 1)), "Alpha"),
+        TieRecord("semi-final", 2, "Beta", "Gamma", ((0, 1), (2, 0)), "Beta")))
+    assert aggregate_row["verified"] == 1
+    assert aggregate_row["contradicted"] == 1
+    path_row = champion_path_summary(summary_facts, "Alpha")
+    assert path_row["wins"] == 2 and path_row["upsets"] == 0
+    assert [step["opponent"] for step in path_row["steps"]] == [
+        "Delta", "Beta"]

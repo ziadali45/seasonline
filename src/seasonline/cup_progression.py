@@ -14,6 +14,13 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _cup_bad
+from seasonline.playoff_integrity import (
+    SlotFact,
+    TieRecord,
+    aggregate_board,
+    audit_progression,
+    champion_path,
+)
 
 
 class QualifierFact(NamedTuple):
@@ -189,3 +196,48 @@ def group_handoff_summary(qualifiers: Sequence[QualifierFact],
             "seeded": handoff_verdict.handoff_seeded,
             "sound": handoff_verdict.handoff_sound,
             "findings": list(handoff_verdict.handoff_findings)}
+
+
+def progression_summary(facts: Sequence[SlotFact]) -> dict[str, object]:
+    """One-row bracket progression audit verdict for boards."""
+    progression_verdict = audit_progression(facts)
+    return {"slots": progression_verdict.audit_slots,
+            "decided": progression_verdict.audit_decided,
+            "pending": progression_verdict.audit_pending,
+            "byes": progression_verdict.audit_byes,
+            "completion_basis_points":
+                progression_verdict.audit_completion_bp,
+            "champion": progression_verdict.audit_champion,
+            "sound": progression_verdict.audit_sound,
+            "findings": list(progression_verdict.audit_findings)}
+
+
+def aggregate_summary(records: Sequence[TieRecord], *,
+                      away_goals_rule: bool = False) -> dict[str, object]:
+    """One-row two-legged aggregate verification verdict."""
+    aggregate_verdict = aggregate_board(
+        records, away_goals_rule=away_goals_rule)
+    return {"ties": aggregate_verdict.board_ties,
+            "verified": aggregate_verdict.board_verified,
+            "contradicted": aggregate_verdict.board_contradicted,
+            "undecided": aggregate_verdict.board_undecided,
+            "unrecorded": aggregate_verdict.board_unrecorded,
+            "decided_by": dict(aggregate_verdict.board_decided_by),
+            "sound": aggregate_verdict.board_sound,
+            "findings": list(aggregate_verdict.board_findings)}
+
+
+def champion_path_summary(facts: Sequence[SlotFact],
+                          champion: str) -> dict[str, object]:
+    """One-row champion path verdict for boards."""
+    path_verdict = champion_path(facts, champion)
+    return {"champion": path_verdict.path_champion,
+            "wins": path_verdict.path_wins,
+            "byes": path_verdict.path_byes,
+            "upsets": path_verdict.path_upsets,
+            "hardest_opponent": path_verdict.path_hardest_opponent,
+            "steps": [{"round_name": step.step_round,
+                       "opponent": step.step_opponent,
+                       "outcome": step.step_outcome}
+                      for step in path_verdict.path_steps],
+            "findings": list(path_verdict.path_findings)}

@@ -508,3 +508,32 @@ def official_coverage_summary(facts: Sequence[OfficialFact], *,
             "shortfall": coverage_verdict.coverage_shortfall,
             "by_level": dict(coverage_verdict.coverage_by_level),
             "blockers": list(coverage_verdict.coverage_blockers)}
+
+
+def venue_readiness_summary(*, status: str, capacity: int | None,
+                            pitches: int, surface: str | None,
+                            floodlights: bool, division_tier: int,
+                            cert_expired: int = 0) -> dict[str, object]:
+    """One-row venue readiness verdict for boards."""
+    venue_verdict = venue_readiness(
+        status=status, capacity=capacity, pitches=pitches,
+        surface=surface, floodlights=floodlights,
+        division_tier=division_tier, cert_expired=cert_expired)
+    return {"ready": venue_verdict.venue_ready,
+            "level": venue_verdict.venue_level,
+            "capacity": venue_verdict.venue_capacity,
+            "pitches": venue_verdict.venue_pitches,
+            "division_tier": division_tier,
+            "blockers": list(venue_verdict.venue_blockers)}
+
+
+def venue_rollup_summary(
+        venues: Sequence[tuple[str, VenueReadiness]]) -> dict[str, object]:
+    """One-row division venue rollup verdict for boards."""
+    rollup_verdict = division_venue_rollup(venues)
+    return {"venues": rollup_verdict.rollup_venues,
+            "ready": rollup_verdict.rollup_ready,
+            "blocked": list(rollup_verdict.rollup_blocked),
+            "total_capacity": rollup_verdict.rollup_total_capacity,
+            "total_pitches": rollup_verdict.rollup_total_pitches,
+            "blockers": list(rollup_verdict.rollup_blockers)}
