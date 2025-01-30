@@ -579,3 +579,22 @@ def homegrown_board_summary(facts: Sequence[HomegrownFact], *,
             "worst_team": (quota_verdict.quota_lines[0].line_team
                            if quota_verdict.quota_lines else None),
             "blockers": list(quota_verdict.quota_blockers)}
+
+
+def age_transition_summary(facts: Sequence[TransitionFact], *,
+                           as_of: str, next_on: str,
+                           max_age: int | None = None) -> dict[str, object]:
+    """One-row age-band transition verdict for boards."""
+    transition_verdict = age_band_transitions(
+        facts, as_of=as_of, next_on=next_on, max_age=max_age)
+    return {"as_of": transition_verdict.transition_from,
+            "next_on": transition_verdict.transition_to,
+            "players": len(facts),
+            "moved": transition_verdict.transition_moved,
+            "ageing_out": list(transition_verdict.transition_ageing_out),
+            "entering_senior": transition_verdict.transition_entering_senior,
+            "matrix": [{"from_band": from_band, "to_band": to_band,
+                        "players": count}
+                       for from_band, to_band, count
+                       in transition_verdict.transition_matrix],
+            "blockers": list(transition_verdict.transition_blockers)}

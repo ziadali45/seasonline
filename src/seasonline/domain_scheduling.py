@@ -44,7 +44,7 @@ def fixture_conflicts(repo: Repository, *, division_id: int, home_team_id: int, 
     schedule and reschedule inherit the refusal without repeating it.
     """
     conflict_division = repo.get("division", division_id)
-    conflict_day = parse_date(scheduled_on, field="scheduled_on")
+    fixture_conflict_day = parse_date(scheduled_on, field="scheduled_on")
     start, end = occupancy_window(kickoff_at, int(conflict_division["match_minutes"]),
                                   int(conflict_division["turnaround_minutes"]))
     fixture_blockers: list[str] = []
@@ -55,19 +55,19 @@ def fixture_conflicts(repo: Repository, *, division_id: int, home_team_id: int, 
         fixture_blockers.append("a team cannot play itself")
     if venue_id is not None:
         fixture_blockers.extend(_venue_blockers(repo, venue_id, pitch, scheduled_on, start, end))
-    teams, team_blockers = _team_blockers(repo, division_id, home_team_id, away_team_id)
+    fixture_teams, team_blockers = _team_blockers(repo, division_id, home_team_id, away_team_id)
     fixture_blockers.extend(team_blockers)
     fixture_blockers.extend(_same_day_blockers(
-        repo, teams=teams, home_team_id=home_team_id, away_team_id=away_team_id,
+        repo, teams=fixture_teams, home_team_id=home_team_id, away_team_id=away_team_id,
         venue_id=venue_id, pitch=pitch, scheduled_on=scheduled_on,
         start=start, end=end, exclude_fixture_id=exclude_fixture_id))
     if min_rest_hours or not allow_double_header:
         fixture_blockers.extend(_rest_blockers(
-            repo, conflict_division, (home_team_id, away_team_id), conflict_day, start, end,
+            repo, conflict_division, (home_team_id, away_team_id), fixture_conflict_day, start, end,
             exclude_fixture_id, min_rest_hours, allow_double_header))
     fixture_blockers.extend(_rest_day_blockers(
-        repo, division=conflict_division, teams=teams, home_team_id=home_team_id,
-        away_team_id=away_team_id, scheduled_on=scheduled_on, day=conflict_day,
+        repo, division=conflict_division, teams=fixture_teams, home_team_id=home_team_id,
+        away_team_id=away_team_id, scheduled_on=scheduled_on, day=fixture_conflict_day,
         exclude_fixture_id=exclude_fixture_id))
     return fixture_blockers
 
@@ -107,11 +107,11 @@ def reschedule_fixture(repo: Repository, fixture_id: int, *, scheduled_on: str, 
     moved_fixture = repo.fixture_in_status(fixture_id, ("scheduled", "confirmed", "postponed"),
         "fixture_not_reschedulable")
     new_venue = venue_id if venue_id is not None else moved_fixture["venue_id"]
-    new_pitch = pitch if pitch is not None else int(moved_fixture["pitch"])
+    reschedule_new_pitch = pitch if pitch is not None else int(moved_fixture["pitch"])
     reschedule_conflicts = fixture_conflicts(repo, division_id=int(moved_fixture["division_id"]),
         home_team_id=int(moved_fixture["home_team_id"]),
         away_team_id=int(moved_fixture["away_team_id"]),
-        venue_id=new_venue, pitch=new_pitch, scheduled_on=scheduled_on,
+        venue_id=new_venue, pitch=reschedule_new_pitch, scheduled_on=scheduled_on,
         kickoff_at=kickoff_at, exclude_fixture_id=fixture_id, min_rest_hours=min_rest_hours,
         allow_double_header=allow_double_header,)
     reschedule_conflicts.extend(_official_move_blockers(
@@ -119,7 +119,7 @@ def reschedule_fixture(repo: Repository, fixture_id: int, *, scheduled_on: str, 
     if reschedule_conflicts:
         raise RefusalError("fixture_conflict", "; ".join(reschedule_conflicts))
     repo.update("fixture", fixture_id, {"scheduled_on": scheduled_on, "kickoff_at": kickoff_at,
-                 "venue_id": new_venue, "pitch": new_pitch}, actor=actor, at=at)
+                 "venue_id": new_venue, "pitch": reschedule_new_pitch}, actor=actor, at=at)
     if moved_fixture["status"] == "postponed":
         return repo.domain_transition("fixture", fixture_id, "scheduled", actor, at)
     return repo.get("fixture", fixture_id)

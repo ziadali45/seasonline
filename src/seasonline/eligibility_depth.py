@@ -328,3 +328,14 @@ def pathway_summary(histories: Sequence[tuple[str, int, int]], *,
                 pathway_verdict.pathway_projected_homegrown,
             "quota_minimum": quota_minimum,
             "blockers": list(pathway_verdict.pathway_blockers)}
+
+
+def position_depth_summary(
+        positions: Sequence[str | None], *,
+        minimums: dict[str, int] | None = None) -> dict[str, object]:
+    """One-row squad position depth verdict for boards."""
+    depth_verdict = squad_position_depth(positions, minimums=minimums)
+    return {"players": depth_verdict.depth_total,
+            "counts": dict(depth_verdict.depth_counts),
+            "thin_groups": list(depth_verdict.depth_thin_groups),
+            "blockers": list(depth_verdict.depth_blockers)}

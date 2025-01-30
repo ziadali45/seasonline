@@ -223,3 +223,17 @@ def test_expiry_and_homegrown_summaries() -> None:
     assert quota_row["compliant_teams"] == 1
     assert quota_row["total_shortfall"] == 3
     assert quota_row["worst_team"] == "Beta"
+
+
+def test_age_transition_summary_row() -> None:
+    from seasonline.eligibility_forecast import (
+        TransitionFact,
+        age_transition_summary,
+    )
+
+    transition_row = age_transition_summary(
+        (TransitionFact("Ana", "Alpha", "2010-09-02"),
+         TransitionFact("Ben", "Alpha", "2008-09-02")),
+        as_of="2026-09-01", next_on="2027-09-01")
+    assert transition_row["players"] == 2
+    assert transition_row["moved"] >= 1
