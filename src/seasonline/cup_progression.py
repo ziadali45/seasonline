@@ -18,8 +18,11 @@ from seasonline.playoff_integrity import (
     SlotFact,
     TieRecord,
     aggregate_board,
+    audit_advancement,
     audit_progression,
+    audit_seeding,
     champion_path,
+    cup_completion,
 )
 
 
@@ -241,3 +244,38 @@ def champion_path_summary(facts: Sequence[SlotFact],
                        "outcome": step.step_outcome}
                       for step in path_verdict.path_steps],
             "findings": list(path_verdict.path_findings)}
+
+
+def seeding_summary(facts: Sequence[SlotFact], *,
+                    entrants: int) -> dict[str, object]:
+    """One-row seeding integrity verdict for boards."""
+    seeding_verdict = audit_seeding(facts, entrants=entrants)
+    return {"entrants": seeding_verdict.seeding_entrants,
+            "bracket_size": seeding_verdict.seeding_bracket_size,
+            "byes": seeding_verdict.seeding_byes,
+            "sound": seeding_verdict.seeding_sound,
+            "findings": list(seeding_verdict.seeding_findings)}
+
+
+def advancement_summary(facts: Sequence[SlotFact]) -> dict[str, object]:
+    """One-row advancement integrity verdict for boards."""
+    advancement_findings = audit_advancement(facts)
+    return {"slots": len(facts),
+            "sound": not advancement_findings,
+            "findings": list(advancement_findings)}
+
+
+def cup_completion_row(
+        brackets: Sequence[tuple[str, str, Sequence[SlotFact]]],
+) -> dict[str, object]:
+    """One-row season cup completion verdict for boards."""
+    completion_verdict = cup_completion(brackets)
+    return {"brackets": len(completion_verdict.cup_brackets),
+            "complete": completion_verdict.cup_complete,
+            "in_progress": completion_verdict.cup_in_progress,
+            "not_started": completion_verdict.cup_not_started,
+            "all_complete": completion_verdict.cup_all_complete,
+            "champions": [standing.standing_champion
+                          for standing in completion_verdict.cup_brackets
+                          if standing.standing_champion],
+            "blockers": list(completion_verdict.cup_blockers)}

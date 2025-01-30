@@ -109,3 +109,26 @@ def test_playoff_integrity_summaries() -> None:
     assert path_row["wins"] == 2 and path_row["upsets"] == 0
     assert [step["opponent"] for step in path_row["steps"]] == [
         "Delta", "Beta"]
+
+
+def test_seeding_advancement_completion_summaries() -> None:
+    from seasonline.cup_progression import (
+        advancement_summary,
+        cup_completion_row,
+        seeding_summary,
+    )
+    from seasonline.playoff_integrity import SlotFact
+
+    summary_facts = (
+        SlotFact("semi-final", 1, "decided", "Alpha", "Delta", "Alpha", 1, 4),
+        SlotFact("semi-final", 2, "decided", "Beta", "Gamma", "Beta", 2, 3),
+        SlotFact("final", 1, "decided", "Alpha", "Beta", "Alpha", 1, 2))
+    seeding_row = seeding_summary(summary_facts, entrants=4)
+    assert seeding_row["bracket_size"] == 4 and seeding_row["byes"] == 0
+    advancement_row = advancement_summary(summary_facts)
+    assert advancement_row["slots"] == 3
+    completion_row = cup_completion_row(
+        (("League Cup", "complete", summary_facts),))
+    assert completion_row["complete"] == 1
+    assert completion_row["champions"] == ["Alpha"]
+    assert completion_row["all_complete"] is True

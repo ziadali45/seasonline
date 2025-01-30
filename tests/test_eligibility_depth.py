@@ -131,3 +131,13 @@ def test_availability_and_pathway_summaries() -> None:
         (("Ana", 3, 3), ("Ben", 2, 2)), quota_minimum=2)
     assert pathway_row["qualifying_next_season"] == ["Ben"]
     assert pathway_row["projected_homegrown"] == 2
+
+
+def test_position_depth_summary_row() -> None:
+    from seasonline.eligibility_depth import position_depth_summary
+
+    depth_row = position_depth_summary(
+        ("goalkeeper", "goalkeeper", "defender", None))
+    assert depth_row["players"] == 4
+    assert depth_row["counts"]["goalkeeper"] == 2
+    assert "defender" in depth_row["thin_groups"]
