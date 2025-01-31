@@ -105,7 +105,7 @@ def test_homegrown_pathway_forecast_projects_next_season() -> None:
 
 
 def test_registration_risk_summary_names_blocked_squads() -> None:
-    from seasonline.eligibility_depth import registration_risk_summary
+    from seasonline.eligibility_summaries import registration_risk_summary
 
     risk_summary = registration_risk_summary(
         (("Alpha", ("2026-08-01", "2027-06-01")),
@@ -117,7 +117,7 @@ def test_registration_risk_summary_names_blocked_squads() -> None:
 
 
 def test_availability_and_pathway_summaries() -> None:
-    from seasonline.eligibility_depth import (
+    from seasonline.eligibility_summaries import (
         availability_summary,
         pathway_summary,
     )
@@ -134,7 +134,7 @@ def test_availability_and_pathway_summaries() -> None:
 
 
 def test_position_depth_summary_row() -> None:
-    from seasonline.eligibility_depth import position_depth_summary
+    from seasonline.eligibility_summaries import position_depth_summary
 
     depth_row = position_depth_summary(
         ("goalkeeper", "goalkeeper", "defender", None))
