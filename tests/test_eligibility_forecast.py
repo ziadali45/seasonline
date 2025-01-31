@@ -235,3 +235,18 @@ def test_age_transition_summary_row() -> None:
         as_of="2026-09-01", next_on="2027-09-01")
     assert transition_row["players"] == 2
     assert transition_row["moved"] >= 1
+
+
+def test_census_followthrough_summary_row(repo: Repository) -> None:
+    from seasonline.eligibility_summaries import census_followthrough_summary
+    from tests.factories import league_setup, make_player, register_for
+
+    census_setup = league_setup(repo)
+    census_player = make_player(repo, "Census Ana",
+                                date_of_birth="2010-09-02")
+    register_for(repo, census_player, census_setup["teams"][0])
+    census_row = census_followthrough_summary(
+        repo, int(census_setup["division"]["id"]), as_of="2026-09-01",
+        next_on="2027-09-01")
+    assert census_row["players"] == 1
+    assert census_row["median_age"] == 15

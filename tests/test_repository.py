@@ -7,7 +7,7 @@ def test_create_get_list_round_trip(repo: Repository, league: dict) -> None:
     assert league["status"] == "active"
     assert repo.get("league", int(league["id"]))["code"] == league["code"]
     assert repo.count("league") == 1
-    assert [row["code"] for row in repo.list_rows("league")] == [league["code"]]
+    assert [test_row["code"] for test_row in repo.list_rows("league")] == [league["code"]]
 
 
 def test_unknown_and_derived_fields_refused(repo: Repository, setup: dict, alpha: dict) -> None:
@@ -31,32 +31,32 @@ def test_required_choice_range_and_ref_validation(repo: Repository) -> None:
 
 
 def test_unique_violation_is_typed(repo: Repository) -> None:
-    first = make_league(repo)
+    test_first = make_league(repo)
     with refused("unique_violation"):
-        make_league(repo, name="Other", code=first["code"])
+        make_league(repo, name="Other", code=test_first["code"])
 
 
 def test_transition_lifecycle_and_domain_managed(repo: Repository, league: dict) -> None:
-    updated = repo.transition("league", int(league["id"]), "suspended", actor=ACTOR, at=AT)
-    assert updated["status"] == "suspended"
+    test_updated = repo.transition("league", int(league["id"]), "suspended", actor=ACTOR, at=AT)
+    assert test_updated["status"] == "suspended"
     with refused("transition_same"):
         repo.transition("league", int(league["id"]), "suspended", actor=ACTOR, at=AT)
-    setup = league_setup(repo, ("Gamma", "Delta"))
-    division = setup["division"]
-    fixture = repo.create("fixture", {
-        "division_id": division["id"], "home_team_id": setup["teams"][0]["id"],
-        "away_team_id": setup["teams"][1]["id"], "round_number": 1,
+    test_setup = league_setup(repo, ("Gamma", "Delta"))
+    test_division = test_setup["division"]
+    test_fixture = repo.create("fixture", {
+        "division_id": test_division["id"], "home_team_id": test_setup["teams"][0]["id"],
+        "away_team_id": test_setup["teams"][1]["id"], "round_number": 1,
         "scheduled_on": "2026-09-05", "kickoff_at": "15:00",
     }, actor=ACTOR, at=AT, status="scheduled")
     with refused("domain_managed_transition"):
-        repo.transition("fixture", int(fixture["id"]), "played", actor=ACTOR, at=AT)
+        repo.transition("fixture", int(test_fixture["id"]), "played", actor=ACTOR, at=AT)
 
 
 def test_list_filters_allowlisted(repo: Repository, setup3: dict) -> None:
-    division_id = int(setup3["division"]["id"])
-    rows = repo.list_rows("team", filters={"division_id": division_id,
+    test_division_id = int(setup3["division"]["id"])
+    test_rows = repo.list_rows("team", filters={"division_id": test_division_id,
                                            "name__gt": "Alpha"}, order_by="name")
-    assert [row["name"] for row in rows] == ["Beta", "Gamma"]
+    assert [test_row["name"] for test_row in test_rows] == ["Beta", "Gamma"]
     with refused("filter_unknown", InputError):
         repo.list_rows("team", filters={"name; DROP TABLE teams": "x"})
     with refused("order_unknown", InputError):
@@ -64,20 +64,20 @@ def test_list_filters_allowlisted(repo: Repository, setup3: dict) -> None:
 
 
 def test_get_many_batches(repo: Repository, setup3: dict) -> None:
-    ids = [int(team["id"]) for team in setup3["teams"]]
-    found = repo.get_many("team", ids)
-    assert sorted(found) == sorted(ids)
+    test_ids = [int(test_team["id"]) for test_team in setup3["teams"]]
+    test_found = repo.get_many("team", test_ids)
+    assert sorted(test_found) == sorted(test_ids)
     assert repo.get_many("team", []) == {}
 
 
 def test_mutations_are_audited(repo: Repository, league: dict) -> None:
     repo.update("league", int(league["id"]), {"country": "Exampleland"}, actor=ACTOR, at=AT)
-    rows = repo.store.query("SELECT action, actor FROM audit_log ORDER BY id")
-    assert [(row["action"], row["actor"]) for row in rows] == [
+    test_rows = repo.store.query("SELECT action, actor FROM audit_log ORDER BY id")
+    assert [(test_row["action"], test_row["actor"]) for test_row in test_rows] == [
         ("create", ACTOR), ("update", ACTOR),
     ]
-    ok, count, _ = repo.store.verify_audit_chain()
-    assert ok and count == 2
+    test_ok, test_count, _ = repo.store.verify_audit_chain()
+    assert test_ok and test_count == 2
 
 
 def test_update_missing_row_refused(repo: Repository) -> None:
@@ -86,11 +86,11 @@ def test_update_missing_row_refused(repo: Repository) -> None:
 
 
 def test_team_defaults_applied(repo: Repository, setup: dict) -> None:
-    division = setup["division"]
-    assert division["match_minutes"] == 90
-    team = make_team(repo, int(division["id"]), "Echo")
-    assert team["status"] == "active"
-    assert team["registered_players"] is None
+    test_division = setup["division"]
+    assert test_division["match_minutes"] == 90
+    test_team = make_team(repo, int(test_division["id"]), "Echo")
+    assert test_team["status"] == "active"
+    assert test_team["registered_players"] is None
 
 
 def test_transition_same_and_invalid_refused(repo: Repository, setup: dict, alpha: dict) -> None:
@@ -104,20 +104,20 @@ def test_domain_managed_transition_refused_generically(repo: Repository, setup: 
     fixture: dict,) -> None:
     with refused("domain_managed_transition"):
         repo.transition("fixture", int(fixture["id"]), "played", actor=ACTOR, at=AT)
-    moved = repo.domain_transition("fixture", int(fixture["id"]), "confirmed", ACTOR, AT
+    test_moved = repo.domain_transition("fixture", int(fixture["id"]), "confirmed", ACTOR, AT
     )
-    assert moved["status"] == "confirmed"
+    assert test_moved["status"] == "confirmed"
 
 
 def test_list_filters_order_and_limit(repo: Repository) -> None:
-    setup = league_setup(repo, ("Charlie", "Alpha", "Bravo"))
-    rows = repo.list_rows(
-        "team", filters={"division_id": int(setup["division"]["id"])},
+    test_setup = league_setup(repo, ("Charlie", "Alpha", "Bravo"))
+    test_rows = repo.list_rows(
+        "team", filters={"division_id": int(test_setup["division"]["id"])},
         order_by="name",
     )
-    assert [row["name"] for row in rows] == ["Alpha", "Bravo", "Charlie"]
-    limited = repo.list_rows("team", order_by="name", limit=2)
-    assert [row["name"] for row in limited] == ["Alpha", "Bravo"]
+    assert [test_row["name"] for test_row in test_rows] == ["Alpha", "Bravo", "Charlie"]
+    test_limited = repo.list_rows("team", order_by="name", limit=2)
+    assert [test_row["name"] for test_row in test_limited] == ["Alpha", "Bravo"]
     with refused("filter_unknown", InputError):
         repo.list_rows("team", filters={"bogus": 1})
     with refused("order_unknown", InputError):
@@ -128,8 +128,8 @@ def test_list_filters_order_and_limit(repo: Repository) -> None:
 
 
 def test_find_by_id_and_missing(repo: Repository, setup: dict, alpha: dict) -> None:
-    found = repo.find("team", int(alpha["id"]))
-    assert found is not None and found["name"] == "Alpha"
+    test_found = repo.find("team", int(alpha["id"]))
+    assert test_found is not None and test_found["name"] == "Alpha"
     assert repo.find("team", 4242) is None
     with refused("not_found"):
         repo.get("team", 4242)
