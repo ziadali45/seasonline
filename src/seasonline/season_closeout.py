@@ -482,3 +482,17 @@ def closeout_section_summary(section: SectionFact) -> dict[str, object]:
                 section.section_total_items),
             "blockers": list(section.section_blockers),
             "clear": not section.section_blockers and section_open == 0}
+
+
+def closeout_composite_summary(
+        sections: Sequence[SectionFact]) -> dict[str, object]:
+    """One-row season closeout readiness verdict for boards."""
+    composite_verdict = closeout_composite(sections)
+    return {"ready": composite_verdict.closeout_ready,
+            "score_basis_points": composite_verdict.closeout_score_bp,
+            "next_section": composite_verdict.closeout_next_section,
+            "blockers": list(composite_verdict.closeout_blockers),
+            "sections": [{"section": name, "clear": clear,
+                          "open_items": open_items}
+                         for name, clear, open_items
+                         in composite_verdict.closeout_sections]}
