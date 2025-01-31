@@ -21,10 +21,12 @@ from seasonline.eligibility_forecast import (
     HomegrownFact,
     TransitionFact,
     age_band_transitions,
+    division_census_followthrough,
     homegrown_quota_board,
     registration_expiry_forecast,
     squad_age_profile,
 )
+from seasonline.repository import Repository
 
 
 def squad_age_profile_summary(ages: Sequence[int], *,
@@ -167,3 +169,25 @@ def position_depth_summary(
             "counts": dict(depth_verdict.depth_counts),
             "thin_groups": list(depth_verdict.depth_thin_groups),
             "blockers": list(depth_verdict.depth_blockers)}
+
+
+def census_followthrough_summary(repo: Repository, division_id: int, *,
+                                 as_of: str,
+                                 next_on: str) -> dict[str, object]:
+    """One-row census follow-through verdict for boards."""
+    census_board = division_census_followthrough(
+        repo, division_id, as_of=as_of, next_on=next_on)
+    census_profile = census_board["profile"]
+    census_transition = census_board["transition"]
+    census_expiry = census_board["expiry"]
+    return {"division_id": division_id,
+            "division": census_board["division"],
+            "players": census_board["players"],
+            "median_age": (census_profile["median_age"]
+                           if isinstance(census_profile, dict) else None),
+            "moved": (census_transition["moved"]
+                      if isinstance(census_transition, dict) else None),
+            "expiring_within_90_days": (
+                census_expiry["expiring_within_90_days"]
+                if isinstance(census_expiry, dict) else None),
+            "blockers": census_board["blockers"]}

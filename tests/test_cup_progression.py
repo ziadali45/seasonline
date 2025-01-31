@@ -63,7 +63,7 @@ def test_bracket_completion_forecast_remaining_work() -> None:
 
 
 def test_cup_completion_summary_row() -> None:
-    from seasonline.cup_progression import cup_completion_summary
+    from seasonline.cup_summaries import cup_completion_summary
 
     summary_row = cup_completion_summary(
         (("groups", 12, 12), ("final", 1, 0)))
@@ -73,7 +73,8 @@ def test_cup_completion_summary_row() -> None:
 
 
 def test_group_handoff_summary_row() -> None:
-    from seasonline.cup_progression import QualifierFact, group_handoff_summary
+    from seasonline.cup_progression import QualifierFact
+    from seasonline.cup_summaries import group_handoff_summary
 
     handoff_row = group_handoff_summary(
         (QualifierFact("A", 1, "Alpha"), QualifierFact("A", 2, "Beta"),
@@ -86,7 +87,7 @@ def test_group_handoff_summary_row() -> None:
 
 
 def test_playoff_integrity_summaries() -> None:
-    from seasonline.cup_progression import (
+    from seasonline.cup_summaries import (
         aggregate_summary,
         champion_path_summary,
         progression_summary,
@@ -112,7 +113,7 @@ def test_playoff_integrity_summaries() -> None:
 
 
 def test_seeding_advancement_completion_summaries() -> None:
-    from seasonline.cup_progression import (
+    from seasonline.cup_summaries import (
         advancement_summary,
         cup_completion_row,
         seeding_summary,
@@ -132,3 +133,14 @@ def test_seeding_advancement_completion_summaries() -> None:
     assert completion_row["complete"] == 1
     assert completion_row["champions"] == ["Alpha"]
     assert completion_row["all_complete"] is True
+
+
+def test_tie_verification_summary_row() -> None:
+    from seasonline.cup_summaries import tie_verification_summary
+    from seasonline.playoff_integrity import TieRecord
+
+    tie_row = tie_verification_summary(
+        TieRecord("final", 1, "Alpha", "Beta", ((2, 1), (0, 0)), "Alpha"))
+    assert tie_row["ladder_winner"] == "Alpha"
+    assert tie_row["aggregate"] == [2, 1]
+    assert tie_row["findings"] == []
