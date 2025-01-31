@@ -177,3 +177,45 @@ def test_closeout_section_summary_row() -> None:
     assert section_row["clear"] is False
     assert section_row["clear_basis_points"] == 7500
     assert section_row["blockers"] == ["unsettled:500"]
+
+
+def test_closeout_composite_summary_row() -> None:
+    from seasonline.season_closeout import closeout_composite_summary
+
+    composite_row = closeout_composite_summary(
+        _sections(fees_blockers=("unsettled_fees_cents:500",)))
+    assert composite_row["ready"] is False
+    assert composite_row["next_section"] == "fees"
+    assert composite_row["sections"][0] == {
+        "section": "fees", "clear": False, "open_items": 1}
+
+
+def test_closeout_section_summaries() -> None:
+    from seasonline.closeout_summaries import (
+        archive_summary,
+        discipline_summary,
+        fees_summary,
+        honours_summary,
+    )
+    from seasonline.season_closeout import DisciplineFact
+
+    fees_row = fees_summary(open_balance_cents=1500, overdue_cents=500,
+                            draft_invoices=1, open_invoices=2,
+                            total_invoices=10)
+    assert fees_row["open_balance_cents"] == 1500
+    assert "overdue_fees_cents:500" in fees_row["blockers"]
+    discipline_row = discipline_summary(
+        (DisciplineFact("reported", "2026-08-20", 0),
+         DisciplineFact("decided", "2026-08-01", 2500)),
+        active_suspensions=1, pending_appeals=0, as_of="2026-09-01")
+    assert discipline_row["open_cases"] == 1
+    assert discipline_row["unpaid_fines_cents"] == 2500
+    honours_row = honours_summary(brackets_total=2, brackets_complete=2,
+                                  ceremonies_held=1, awards_open=0,
+                                  awards_total=3)
+    assert honours_row["blockers"] == ["ceremonies_not_held:1"]
+    archive_row = archive_summary(fixtures_total=20, fixtures_unsettled=0,
+                                  results_unverified=2,
+                                  registrations_pending=1)
+    assert archive_row["blockers"] == [
+        "results_unverified:2", "registrations_pending:1"]

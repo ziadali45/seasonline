@@ -263,8 +263,7 @@ def division_age_transition(repo: Repository, division_id: int, *,
                  if transition_division["max_age"] is not None else None))
     return {"division_id": division_id, "division": transition_division["name"],
             "as_of": transition_verdict.transition_from,
-            "next_on": transition_verdict.transition_to,
-            "players": len(transition_rows),
+            "next_on": transition_verdict.transition_to, "players": len(transition_rows),
             "moved": transition_verdict.transition_moved,
             "ageing_out": list(transition_verdict.transition_ageing_out),
             "entering_senior": transition_verdict.transition_entering_senior,
@@ -398,11 +397,9 @@ def season_homegrown_board(repo: Repository, *, season_id: int, as_of: str, requ
         quota_facts.append(HomegrownFact(
             quota_team=str(quota_team["name"]), quota_squad=len(quota_squad),
             quota_homegrown=quota_homegrown))
-    quota_verdict = homegrown_quota_board(tuple(quota_facts),
-                                          quota_minimum=quota_minimum)
+    quota_verdict = homegrown_quota_board(tuple(quota_facts), quota_minimum=quota_minimum)
     return {"season_id": season_id, "season": quota_season["name"],
-            "as_of": as_of, "required_years": required_years,
-            "quota_minimum": quota_minimum,
+            "as_of": as_of, "required_years": required_years, "quota_minimum": quota_minimum,
             "teams": len(quota_verdict.quota_lines),
             "compliant_teams": quota_verdict.quota_compliant_teams,
             "total_shortfall": quota_verdict.quota_total_shortfall,
@@ -427,8 +424,7 @@ class SquadAgeProfile(NamedTuple):
     profile_blockers: tuple[str, ...]
 
 
-def squad_age_profile(ages: Sequence[int], *, youth_max_age: int = 20,
-                      veteran_min_age: int = 30,
+def squad_age_profile(ages: Sequence[int], *, youth_max_age: int = 20, veteran_min_age: int = 30,
                       min_squad: int = 11) -> SquadAgeProfile:
     """Profile a squad's ages without hiding a thin squad.
 
@@ -513,10 +509,8 @@ def division_census_followthrough(repo: Repository, division_id: int, *,
             "bands": follow_census["bands"],
             "outside_band_count": follow_census["outside_band_count"],
             "profile": {"mean_age_basis_points": follow_profile.profile_mean_age_bp,
-                        "median_age": follow_profile.profile_median_age,
-                        "youth_share_basis_points":
-                            follow_profile.profile_youth_share_bp,
-                        "veteran_share_basis_points":
+                        "median_age": follow_profile.profile_median_age, "youth_share_basis_points":
+                            follow_profile.profile_youth_share_bp, "veteran_share_basis_points":
                             follow_profile.profile_veteran_share_bp,
                         "age_span": follow_profile.profile_age_span},
             "transition": {"moved": follow_transition["moved"],
