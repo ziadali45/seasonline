@@ -198,7 +198,7 @@ def test_division_census_followthrough_board(repo: Repository) -> None:
 
 
 def test_squad_age_profile_summary_row() -> None:
-    from seasonline.eligibility_forecast import squad_age_profile_summary
+    from seasonline.eligibility_summaries import squad_age_profile_summary
 
     profile_row = squad_age_profile_summary(
         (18, 20, 24, 26, 31), min_squad=5)
@@ -209,8 +209,8 @@ def test_squad_age_profile_summary_row() -> None:
 
 
 def test_expiry_and_homegrown_summaries() -> None:
-    from seasonline.eligibility_forecast import (
-        HomegrownFact,
+    from seasonline.eligibility_forecast import HomegrownFact
+    from seasonline.eligibility_summaries import (
         expiry_forecast_summary,
         homegrown_board_summary,
     )
@@ -226,10 +226,8 @@ def test_expiry_and_homegrown_summaries() -> None:
 
 
 def test_age_transition_summary_row() -> None:
-    from seasonline.eligibility_forecast import (
-        TransitionFact,
-        age_transition_summary,
-    )
+    from seasonline.eligibility_forecast import TransitionFact
+    from seasonline.eligibility_summaries import age_transition_summary
 
     transition_row = age_transition_summary(
         (TransitionFact("Ana", "Alpha", "2010-09-02"),

@@ -203,8 +203,8 @@ def test_division_readiness_summary_row() -> None:
     from seasonline.readiness_forecast import (
         DivisionVenueRollup,
         GradeCoverage,
-        division_readiness_summary,
     )
+    from seasonline.readiness_summaries import division_readiness_summary
 
     readiness_row = division_readiness_summary(
         DivisionVenueRollup(2, 2, (), 9000, 4, ()),
@@ -217,7 +217,7 @@ def test_division_readiness_summary_row() -> None:
 
 
 def test_certification_forecast_summary_row() -> None:
-    from seasonline.readiness_forecast import certification_forecast_summary
+    from seasonline.readiness_summaries import certification_forecast_summary
 
     cert_row = certification_forecast_summary(CERT_FACTS, as_of="2026-09-01")
     assert cert_row["documents"] == 5
@@ -226,10 +226,8 @@ def test_certification_forecast_summary_row() -> None:
 
 
 def test_official_coverage_summary_row() -> None:
-    from seasonline.readiness_forecast import (
-        OfficialFact,
-        official_coverage_summary,
-    )
+    from seasonline.readiness_forecast import OfficialFact
+    from seasonline.readiness_summaries import official_coverage_summary
 
     coverage_row = official_coverage_summary(
         (OfficialFact("Ref A", "referee", 9),
@@ -243,8 +241,8 @@ def test_official_coverage_summary_row() -> None:
 
 
 def test_venue_summaries() -> None:
-    from seasonline.readiness_forecast import (
-        venue_readiness,
+    from seasonline.readiness_forecast import venue_readiness
+    from seasonline.readiness_summaries import (
         venue_readiness_summary,
         venue_rollup_summary,
     )
@@ -253,12 +251,13 @@ def test_venue_summaries() -> None:
         status="active", capacity=6000, pitches=2, surface="grass",
         floodlights=True, division_tier=4)
     assert venue_row["ready"] is True and venue_row["level"] == "C"
+    dome_verdict = venue_readiness(
+        status="closed", capacity=9000, pitches=3, surface="grass",
+        floodlights=True, division_tier=4)
     rollup_row = venue_rollup_summary((
         ("Arena", venue_readiness(status="active", capacity=6000, pitches=2,
                                   surface="grass", floodlights=True,
                                   division_tier=4)),
-        ("Dome", venue_readiness(status="closed", capacity=9000, pitches=3,
-                                 surface="grass", floodlights=True,
-                                 division_tier=4))))
+        ("Dome", dome_verdict)))
     assert rollup_row["ready"] == 1 and rollup_row["blocked"] == ["Dome"]
     assert rollup_row["total_capacity"] == 6000
