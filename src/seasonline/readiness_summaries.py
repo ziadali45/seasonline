@@ -16,11 +16,14 @@ from seasonline.readiness_forecast import (
     OfficialFact,
     VenueReadiness,
     certification_expiry_forecast,
+    division_official_coverage,
     division_readiness,
     division_venue_rollup,
+    division_venue_rollup_board,
     official_grade_coverage,
     venue_readiness,
 )
+from seasonline.repository import Repository
 
 
 def division_readiness_summary(
@@ -94,3 +97,45 @@ def venue_rollup_summary(
             "total_capacity": rollup_verdict.rollup_total_capacity,
             "total_pitches": rollup_verdict.rollup_total_pitches,
             "blockers": list(rollup_verdict.rollup_blockers)}
+
+
+def division_readiness_board(repo: Repository, division_id: int, *,
+                             as_of: str, fixtures_per_week: int = 1,
+                             crew_per_fixture: int = 1,
+) -> dict[str, object]:
+    """Combined venue and official readiness for one division.
+
+    The venue rollup and official coverage boards are read as
+    stored, then judged together: a division is ready only when
+    a ground can host it and qualified officials can cover it.
+    Blockers keep their board prefix so the failing side is named.
+    """
+    readiness_venues = division_venue_rollup_board(
+        repo, division_id, as_of=as_of)
+    readiness_officials = division_official_coverage(
+        repo, division_id, as_of=as_of,
+        fixtures_per_week=fixtures_per_week,
+        crew_per_fixture=crew_per_fixture)
+    readiness_blockers = (
+        [f"venue:{blocker}" for blocker in _readiness_str_list(
+            readiness_venues["blockers"])]
+        + [f"official:{blocker}" for blocker in _readiness_str_list(
+            readiness_officials["blockers"])])
+    return {"division_id": division_id,
+            "division": readiness_venues["division"],
+            "tier": readiness_venues["tier"], "as_of": as_of,
+            "ready": not readiness_blockers,
+            "venues": readiness_venues["venues"],
+            "ready_venues": readiness_venues["ready_venues"],
+            "blocked_venues": readiness_venues["blocked_venues"],
+            "required_level": readiness_officials["required_level"],
+            "eligible_officials": readiness_officials["eligible_officials"],
+            "official_shortfall": readiness_officials["shortfall"],
+            "blockers": readiness_blockers}
+
+
+def _readiness_str_list(value: object) -> list[str]:
+    """String list from a board row, empty for anything else."""
+    if isinstance(value, list):
+        return [str(item) for item in value]
+    return []

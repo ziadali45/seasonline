@@ -24,6 +24,8 @@ from seasonline.eligibility_forecast import (
     division_census_followthrough,
     homegrown_quota_board,
     registration_expiry_forecast,
+    season_homegrown_board,
+    season_registration_expiry,
     squad_age_profile,
 )
 from seasonline.repository import Repository
@@ -191,3 +193,31 @@ def census_followthrough_summary(repo: Repository, division_id: int, *,
                 census_expiry["expiring_within_90_days"]
                 if isinstance(census_expiry, dict) else None),
             "blockers": census_board["blockers"]}
+
+
+def season_expiry_summary(repo: Repository, *, season_id: int,
+                          as_of: str) -> dict[str, object]:
+    """One-row season registration expiry verdict for boards."""
+    season_board = season_registration_expiry(
+        repo, season_id=season_id, as_of=as_of)
+    return {"season_id": season_id, "season": season_board["season"],
+            "as_of": as_of, "total": season_board["total"],
+            "expiring_within_90_days":
+                season_board["expiring_within_90_days"],
+            "earliest_expiry": season_board["earliest_expiry"],
+            "teams_at_risk": season_board["teams_at_risk"],
+            "blockers": season_board["blockers"]}
+
+
+def season_homegrown_summary(repo: Repository, *, season_id: int,
+                             as_of: str, required_years: int = 3,
+                             quota_minimum: int = 8) -> dict[str, object]:
+    """One-row season homegrown quota verdict for boards."""
+    homegrown_board = season_homegrown_board(
+        repo, season_id=season_id, as_of=as_of,
+        required_years=required_years, quota_minimum=quota_minimum)
+    return {"season_id": season_id, "season": homegrown_board["season"],
+            "as_of": as_of, "quota_minimum": quota_minimum,
+            "compliant_teams": homegrown_board["compliant_teams"],
+            "total_shortfall": homegrown_board["total_shortfall"],
+            "blockers": homegrown_board["blockers"]}

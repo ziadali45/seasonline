@@ -261,3 +261,17 @@ def test_venue_summaries() -> None:
         ("Dome", dome_verdict)))
     assert rollup_row["ready"] == 1 and rollup_row["blocked"] == ["Dome"]
     assert rollup_row["total_capacity"] == 6000
+
+
+def test_division_readiness_board_combines_sides(
+        repo: Repository) -> None:
+    from seasonline.readiness_summaries import division_readiness_board
+    from tests.factories import league_setup, make_official
+
+    readiness_setup = league_setup(repo)
+    make_official(repo, "Ready Ref", qualification_level=9)
+    readiness_board = division_readiness_board(
+        repo, int(readiness_setup["division"]["id"]), as_of="2026-09-01")
+    assert readiness_board["division"] == readiness_setup["division"]["name"]
+    assert readiness_board["eligible_officials"] >= 1
+    assert isinstance(readiness_board["ready"], bool)
