@@ -24,10 +24,10 @@ from tests.factories import (
 
 
 def _case(repo: Repository, offence: str = "violent-conduct") -> tuple[dict, dict]:
-    setup = league_setup(repo)
-    player = make_player(repo, "Hot Head")
-    case = make_case(repo, player, setup["teams"][0], offence=offence)
-    return setup, case | {"player_id": player["id"]}
+    case_setup = league_setup(repo)
+    case_player = make_player(repo, "Hot Head")
+    case_case = make_case(repo, case_player, case_setup["teams"][0], offence=offence)
+    return case_setup, case_case | {"player_id": case_player["id"]}
 
 
 def test_report_needs_subject(repo: Repository) -> None:
@@ -36,101 +36,101 @@ def test_report_needs_subject(repo: Repository) -> None:
 
 
 def test_decide_applies_default_ban_and_fine(repo: Repository) -> None:
-    _setup, case = _case(repo)
-    charge_case(repo, case)
-    outcome = decide_case(repo, case, fine_cents=5000)
-    assert outcome["matches_banned"] == 3  # violent-conduct default
-    suspension = outcome["suspension"]
-    assert suspension is not None and suspension["status"] == "active"
-    assert suspension["starts_on"] == "2026-09-10"
-    fine = outcome["fine"]
-    assert fine is not None and fine["amount_cents"] == 5000
-    assert fine["status"] == "imposed"
-    banned = player_banned_on(repo, int(case["player_id"]), "2026-09-12")
-    assert banned is not None and banned["matches_banned"] == 3
-    assert player_banned_on(repo, int(case["player_id"]), "2026-09-01") is None
+    _setup, test_case = _case(repo)
+    charge_case(repo, test_case)
+    test_outcome = decide_case(repo, test_case, fine_cents=5000)
+    assert test_outcome["matches_banned"] == 3  # violent-conduct default
+    test_suspension = test_outcome["suspension"]
+    assert test_suspension is not None and test_suspension["status"] == "active"
+    assert test_suspension["starts_on"] == "2026-09-10"
+    test_fine = test_outcome["fine"]
+    assert test_fine is not None and test_fine["amount_cents"] == 5000
+    assert test_fine["status"] == "imposed"
+    test_banned = player_banned_on(repo, int(test_case["player_id"]), "2026-09-12")
+    assert test_banned is not None and test_banned["matches_banned"] == 3
+    assert player_banned_on(repo, int(test_case["player_id"]), "2026-09-01") is None
 
 
 def test_decide_explicit_ban_and_deduction(repo: Repository) -> None:
-    setup, case = _case(repo, offence="ineligible-player")
-    outcome = decide_case(repo, case, matches_banned=0, points_deducted=3)
-    assert outcome["suspension"] is None
-    decided = stored_row(repo, "discipline-case", case)
-    assert decided["points_deducted"] == 3
-    assert decided["team_id"] == setup["teams"][0]["id"]
+    test_setup, test_case = _case(repo, offence="ineligible-player")
+    test_outcome = decide_case(repo, test_case, matches_banned=0, points_deducted=3)
+    assert test_outcome["suspension"] is None
+    test_decided = stored_row(repo, "discipline-case", test_case)
+    assert test_decided["points_deducted"] == 3
+    assert test_decided["team_id"] == test_setup["teams"][0]["id"]
 
 
 def test_dismiss_and_closed_case_refusals(repo: Repository) -> None:
-    _setup, case = _case(repo, offence="dissent")
-    dismissed = dismiss_case(repo, case, "mistaken identity")
-    assert dismissed["status"] == "dismissed"
+    _setup, test_case = _case(repo, offence="dissent")
+    test_dismissed = dismiss_case(repo, test_case, "mistaken identity")
+    assert test_dismissed["status"] == "dismissed"
     with refused("case_not_decidable"):
-        decide_case(repo, case)
+        decide_case(repo, test_case)
 
 
 def _decided_with_sanctions(repo: Repository) -> dict:
-    _setup, case = _case(repo)
-    decide_case(repo, case, fine_cents=5000, points_deducted=2)
-    return case
+    _setup, decided_case = _case(repo)
+    decide_case(repo, decided_case, fine_cents=5000, points_deducted=2)
+    return decided_case
 
 
 def test_appeal_upheld_lifts_and_waives(repo: Repository) -> None:
-    case = _decided_with_sanctions(repo)
-    appeal = lodge_appeal(repo, case, fee_cents=1000)
+    test_case = _decided_with_sanctions(repo)
+    test_appeal = lodge_appeal(repo, test_case, fee_cents=1000)
     with refused("appeal_needs_decision"):
-        lodge_appeal(repo, case, lodged_on="2026-09-13",
+        lodge_appeal(repo, test_case, lodged_on="2026-09-13",
                      grounds="second appeal")
-    outcome = decide_appeal(repo, appeal, uphold=True)
-    assert outcome["suspensions_lifted"] == 1
-    assert outcome["fines_waived"] == 1
-    after_appeal = stored_row(repo, "discipline-case", case)
-    assert after_appeal["points_deducted"] == 0
-    assert player_banned_on(repo, int(case["player_id"]), "2026-09-12") is None
+    test_outcome = decide_appeal(repo, test_appeal, uphold=True)
+    assert test_outcome["suspensions_lifted"] == 1
+    assert test_outcome["fines_waived"] == 1
+    test_after_appeal = stored_row(repo, "discipline-case", test_case)
+    assert test_after_appeal["points_deducted"] == 0
+    assert player_banned_on(repo, int(test_case["player_id"]), "2026-09-12") is None
 
 
 def test_appeal_rejected_keeps_sanctions(repo: Repository) -> None:
-    case = _decided_with_sanctions(repo)
-    appeal = lodge_appeal(repo, case, grounds="please reconsider")
-    outcome = decide_appeal(repo, appeal, uphold=False)
-    assert outcome["suspensions_lifted"] == 0
-    assert outcome["fines_waived"] == 0
-    assert player_banned_on(repo, int(case["player_id"]), "2026-09-12") is not None
+    test_case = _decided_with_sanctions(repo)
+    test_appeal = lodge_appeal(repo, test_case, grounds="please reconsider")
+    test_outcome = decide_appeal(repo, test_appeal, uphold=False)
+    assert test_outcome["suspensions_lifted"] == 0
+    assert test_outcome["fines_waived"] == 0
+    assert player_banned_on(repo, int(test_case["player_id"]), "2026-09-12") is not None
 
 
 def test_card_totals_weighted(repo: Repository, setup: dict, fixture: dict, alpha: dict) -> None:
 
-    player = make_registered_player(repo, "Hot Head", alpha)
-    for event_type, minute in (("yellow-card", 10), ("yellow-card", 55),
+    test_player = make_registered_player(repo, "Hot Head", alpha)
+    for test_event_type, test_minute in (("yellow-card", 10), ("yellow-card", 55),
                                ("red-card", 56)):
         from tests.factories import record_event
 
-        record_event(repo, fixture, alpha, event_type, minute, player)
-    totals = card_totals(repo, setup)
-    assert len(totals) == 1
-    assert totals[0]["yellows"] == 2 and totals[0]["reds"] == 1
-    assert totals[0]["points"] == 5
+        record_event(repo, fixture, alpha, test_event_type, test_minute, test_player)
+    test_totals = card_totals(repo, setup)
+    assert len(test_totals) == 1
+    assert test_totals[0]["yellows"] == 2 and test_totals[0]["reds"] == 1
+    assert test_totals[0]["points"] == 5
 
 
 def test_refresh_suspensions_marks_served(repo: Repository, setup: dict, alpha: dict) -> None:
 
-    player = make_registered_player(repo, "Hot Head", alpha)
+    test_player = make_registered_player(repo, "Hot Head", alpha)
     from tests.factories import make_suspension
 
-    suspension = make_suspension(repo, player)
-    fixtures = round_robin(repo, setup)
+    test_suspension = make_suspension(repo, test_player)
+    test_fixtures = round_robin(repo, setup)
     # Alpha plays in both fixtures (two-team division, one round only is
     # one fixture; generate a second meeting manually a week later).
-    first = fixtures[0]
-    record_result(repo, first, 1, 0)
-    completed = refresh_suspensions(repo, "2026-09-06")
-    assert completed == 0
-    row = repo.get("suspension", int(suspension["id"]))
-    assert row["matches_served"] == 1 and row["status"] == "active"
-    second = make_fixture(repo, setup, home_team_id=int(setup["teams"][1]["id"]),
+    test_first = test_fixtures[0]
+    record_result(repo, test_first, 1, 0)
+    test_completed = refresh_suspensions(repo, "2026-09-06")
+    assert test_completed == 0
+    test_row = repo.get("suspension", int(test_suspension["id"]))
+    assert test_row["matches_served"] == 1 and test_row["status"] == "active"
+    test_second = make_fixture(repo, setup, home_team_id=int(setup["teams"][1]["id"]),
         away_team_id=int(alpha["id"]), round_number=2,
         scheduled_on="2026-09-12")
-    record_result(repo, second, 0, 2, recorded_on="2026-09-12")
-    completed = refresh_suspensions(repo, "2026-09-13")
-    assert completed == 1
-    row = repo.get("suspension", int(suspension["id"]))
-    assert row["matches_served"] == 2 and row["status"] == "served"
+    record_result(repo, test_second, 0, 2, recorded_on="2026-09-12")
+    test_completed = refresh_suspensions(repo, "2026-09-13")
+    assert test_completed == 1
+    test_row = repo.get("suspension", int(test_suspension["id"]))
+    assert test_row["matches_served"] == 2 and test_row["status"] == "served"

@@ -250,3 +250,25 @@ def test_census_followthrough_summary_row(repo: Repository) -> None:
         next_on="2027-09-01")
     assert census_row["players"] == 1
     assert census_row["median_age"] == 15
+
+
+def test_season_expiry_and_homegrown_summaries(
+        repo: Repository) -> None:
+    from seasonline.eligibility_summaries import (
+        season_expiry_summary,
+        season_homegrown_summary,
+    )
+    from tests.factories import league_setup, make_player, register_for
+
+    season_setup = league_setup(repo)
+    season_player = make_player(repo, "Season Ana",
+                                date_of_birth="2002-01-01")
+    register_for(repo, season_player, season_setup["teams"][0])
+    season_id = int(season_setup["season"]["id"])
+    expiry_row = season_expiry_summary(
+        repo, season_id=season_id, as_of="2026-09-01")
+    assert expiry_row["total"] == 1
+    homegrown_row = season_homegrown_summary(
+        repo, season_id=season_id, as_of="2026-09-01", quota_minimum=1)
+    assert homegrown_row["quota_minimum"] == 1
+    assert isinstance(homegrown_row["total_shortfall"], int)
