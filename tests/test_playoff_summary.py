@@ -128,3 +128,31 @@ def test_bracket_integrity_summary_combines_boards(
     assert integrity_done["completion_basis_points"] == 10000
     assert integrity_done["sound"] is False  # no fixture scores stored
     assert integrity_done["findings"]
+
+
+def test_bracket_board_summaries(repo: Repository) -> None:
+    from seasonline.cup_summaries import (
+        bracket_aggregate_summary,
+        bracket_audit_summary,
+        bracket_champion_summary,
+        season_cup_summary,
+    )
+
+    board_setup, board_bracket, board_semis = seeded_playoff(
+        repo, name="Board Cup")
+    board_id = int(board_bracket["id"])
+    audit_row = bracket_audit_summary(repo, board_id)
+    assert audit_row["decided"] == 0 and audit_row["champion"] is None
+    slot_winner(repo, board_semis[0], board_setup["teams"][0])
+    board_final = slot_winner(
+        repo, board_semis[1], board_setup["teams"][1])["advanced_to"]
+    slot_winner(repo, board_final, board_setup["teams"][0])
+    champion_row = bracket_champion_summary(repo, board_id)
+    assert champion_row["champion"] == "Alpha"
+    assert champion_row["wins"] == 2
+    aggregate_row = bracket_aggregate_summary(repo, board_id)
+    assert aggregate_row["decided_slots"] == 3
+    season_row = season_cup_summary(
+        repo, season_id=int(board_setup["season"]["id"]),
+        as_of="2026-09-01")
+    assert season_row["brackets"] >= 1

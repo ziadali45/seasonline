@@ -219,3 +219,16 @@ def test_closeout_section_summaries() -> None:
                                   registrations_pending=1)
     assert archive_row["blockers"] == [
         "results_unverified:2", "registrations_pending:1"]
+
+
+def test_season_closeout_summary_row(repo: Repository) -> None:
+    from seasonline.closeout_summaries import season_closeout_summary
+    from tests.factories import league_setup
+
+    closeout_setup = league_setup(repo)
+    closeout_row = season_closeout_summary(
+        repo, season_id=int(closeout_setup["season"]["id"]),
+        as_of="2026-09-01")
+    assert closeout_row["season"] == closeout_setup["season"]["name"]
+    assert isinstance(closeout_row["ready"], bool)
+    assert len(closeout_row["sections"]) == 4

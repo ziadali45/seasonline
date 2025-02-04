@@ -9,12 +9,14 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from seasonline.repository import Repository
 from seasonline.season_closeout import (
     DisciplineFact,
     archive_closeout,
     discipline_closeout,
     fees_closeout_section,
     honours_closeout,
+    season_closeout_readiness,
 )
 
 
@@ -86,3 +88,16 @@ def archive_summary(*, fixtures_total: int, fixtures_unsettled: int,
             "registrations_pending":
                 archive_verdict.archive_registrations_pending,
             "blockers": list(archive_verdict.archive_fact.section_blockers)}
+
+
+def season_closeout_summary(repo: Repository, *, season_id: int,
+                            as_of: str) -> dict[str, object]:
+    """One-row season closeout readiness verdict for boards."""
+    closeout_board = season_closeout_readiness(
+        repo, season_id=season_id, as_of=as_of)
+    return {"season_id": season_id, "season": closeout_board["season"],
+            "as_of": as_of, "ready": closeout_board["ready"],
+            "score_basis_points": closeout_board["score_basis_points"],
+            "next_section": closeout_board["next_section"],
+            "sections": closeout_board["sections"],
+            "blockers": closeout_board["blockers"]}
