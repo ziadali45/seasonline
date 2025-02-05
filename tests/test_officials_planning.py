@@ -10,13 +10,13 @@ KICKOFF = _dt.datetime(2027, 3, 6, 15, 0)
 
 
 def _candidate(**overrides):
-    values = {"official_id": 1, "level": 5, "travel_km": 10, "affiliated_team_id": None,
+    candidate_values = {"official_id": 1, "level": 5, "travel_km": 10, "affiliated_team_id": None,
               "familiar_team_ids": frozenset(),
               "availability": ((KICKOFF - _dt.timedelta(hours=2),
                                 KICKOFF + _dt.timedelta(hours=4)),),
               "last_assignment_end": None, "status": "active"}
-    values.update(overrides)
-    return _op.OfficialCandidate(**values)
+    candidate_values.update(overrides)
+    return _op.OfficialCandidate(**candidate_values)
 
 
 def _fixture(**fixture_overrides):
@@ -46,18 +46,18 @@ def test_required_level_by_tier_and_role(tier, role, expected_level):
     (5, 10, _dt.timedelta(hours=23, minutes=59), frozenset(), (56, 30, 20, 6, 0)),
     (5, 10, _dt.timedelta(hours=12), frozenset({2}), (61, 30, 20, 6, 5)),])
 def test_score_assignment_components(level, travel_km, rest, familiar, expected_score):
-    last_end = None if rest is None else KICKOFF - rest
-    result = _op.score_assignment(_candidate(level=level, travel_km=travel_km,
+    test_last_end = None if rest is None else KICKOFF - rest
+    test_result = _op.score_assignment(_candidate(level=level, travel_km=travel_km,
                                          familiar_team_ids=familiar,
-                                         last_assignment_end=last_end), _fixture())
-    assert (result.total, result.level_points, result.travel_points,
-            result.rest_points, result.familiarity_points) == expected_score
-    assert result.official_id == 1
+                                         last_assignment_end=test_last_end), _fixture())
+    assert (test_result.total, test_result.level_points, test_result.travel_points,
+            test_result.rest_points, test_result.familiarity_points) == expected_score
+    assert test_result.official_id == 1
 
 
 def test_assistant_role_needs_lower_level():
-    assistant_score = _op.score_assignment(_candidate(level=4), _fixture(role="assistant"))
-    assert (assistant_score.level_points, assistant_score.total) == (30, 70)
+    test_assistant_score = _op.score_assignment(_candidate(level=4), _fixture(role="assistant"))
+    assert (test_assistant_score.level_points, test_assistant_score.total) == (30, 70)
 
 
 @pytest.mark.parametrize("overrides,reason_code", [
@@ -75,9 +75,9 @@ def test_assistant_role_needs_lower_level():
     ({"status": "suspended", "affiliated_team_id": 1, "level": 1}, "official_not_active"),
     ({"affiliated_team_id": 1, "level": 1}, "affiliated_with_playing_team"),])
 def test_ineligible_official_refusal_reasons(overrides, reason_code):
-    recommendation = _op.recommend_appointments((_candidate(**overrides),), _fixture())
-    assert recommendation.ranked == ()
-    assert recommendation.refused == ((1, reason_code),)
+    test_recommendation = _op.recommend_appointments((_candidate(**overrides),), _fixture())
+    assert test_recommendation.ranked == ()
+    assert test_recommendation.refused == ((1, reason_code),)
     with refused("official_ineligible", _InputError, reason_code):
         _op.score_assignment(_candidate(**overrides), _fixture())
 
@@ -107,30 +107,30 @@ def test_crew_requirements_by_tier(crew_tier, expected_crew):
     (1, ("referee", "assistant", "assistant"), False, 7500,
      (("fourth_official", 1),), ()),])
 def test_crew_completeness_counts(tier, assigned, complete, basis_points, missing, surplus):
-    status = _op.crew_completeness(tier, assigned)
-    assert (status.complete, status.completeness_basis_points,
-            status.missing, status.surplus) == (complete, basis_points, missing, surplus)
-    assert status.required == _op.crew_requirements(tier)
+    test_status = _op.crew_completeness(tier, assigned)
+    assert (test_status.complete, test_status.completeness_basis_points,
+            test_status.missing, test_status.surplus) == (complete, basis_points, missing, surplus)
+    assert test_status.required == _op.crew_requirements(tier)
 
 
 def test_recommendation_ranking_ties_and_refusals():
-    pool = (_candidate(official_id=5, status="suspended"),
+    test_pool = (_candidate(official_id=5, status="suspended"),
             _candidate(official_id=2, level=5, travel_km=10),
             _candidate(official_id=1, level=6, travel_km=14),
             _candidate(official_id=4, level=1),
             _candidate(official_id=3, level=5, travel_km=10))
-    full = _op.recommend_appointments(pool, _fixture())
-    assert tuple(score.official_id for score in full.ranked) == (2, 3, 1)
-    assert tuple(score.total for score in full.ranked) == (70, 70, 70)
-    assert full.refused == ((4, "level_below_required"), (5, "official_not_active"))
-    limited = _op.recommend_appointments(pool, _fixture(), limit=2)
-    assert tuple(score.official_id for score in limited.ranked) == (2, 3)
-    assert limited.refused == full.refused
+    test_full = _op.recommend_appointments(test_pool, _fixture())
+    assert tuple(test_score.official_id for test_score in test_full.ranked) == (2, 3, 1)
+    assert tuple(test_score.total for test_score in test_full.ranked) == (70, 70, 70)
+    assert test_full.refused == ((4, "level_below_required"), (5, "official_not_active"))
+    test_limited = _op.recommend_appointments(test_pool, _fixture(), limit=2)
+    assert tuple(test_score.official_id for test_score in test_limited.ranked) == (2, 3)
+    assert test_limited.refused == test_full.refused
 
 
 def test_recommendation_empty_pool():
-    empty = _op.recommend_appointments((), _fixture())
-    assert (empty.ranked, empty.refused) == ((), ())
+    test_empty = _op.recommend_appointments((), _fixture())
+    assert (test_empty.ranked, test_empty.refused) == ((), ())
 
 
 @pytest.mark.parametrize("minutes_before,urgency_tier,respond,standby", [
@@ -140,8 +140,8 @@ def test_recommendation_empty_pool():
     (1441, "standard", 480, 10000), (4320, "standard", 480, 10000),
     (4321, "routine", 1440, 10000), (10080, "routine", 1440, 10000),])
 def test_replacement_urgency_bands(minutes_before, urgency_tier, respond, standby):
-    withdrawn = KICKOFF - _dt.timedelta(minutes=minutes_before)
-    urgency = _op.replacement_urgency(KICKOFF, withdrawn)
+    test_withdrawn = KICKOFF - _dt.timedelta(minutes=minutes_before)
+    urgency = _op.replacement_urgency(KICKOFF, test_withdrawn)
     assert (urgency.tier, urgency.minutes_to_kickoff, urgency.respond_within_minutes,
             urgency.standby_basis_points) == (urgency_tier, minutes_before, respond, standby)
 

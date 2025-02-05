@@ -15,12 +15,14 @@ from seasonline.eligibility_depth import (
     homegrown_pathway_forecast,
     registration_window_risk,
     squad_position_depth,
+    team_squad_depth,
 )
 from seasonline.eligibility_forecast import (
     ExpiryFact,
     HomegrownFact,
     TransitionFact,
     age_band_transitions,
+    division_age_transition,
     division_census_followthrough,
     homegrown_quota_board,
     registration_expiry_forecast,
@@ -221,3 +223,36 @@ def season_homegrown_summary(repo: Repository, *, season_id: int,
             "compliant_teams": homegrown_board["compliant_teams"],
             "total_shortfall": homegrown_board["total_shortfall"],
             "blockers": homegrown_board["blockers"]}
+
+
+def team_depth_summary(repo: Repository, team_id: int, *,
+                       season_id: int, as_of: str) -> dict[str, object]:
+    """One-row team squad depth verdict for boards."""
+    depth_board = team_squad_depth(
+        repo, team_id, season_id=season_id, as_of=as_of)
+    depth_window = depth_board["window"]
+    return {"team_id": team_id, "team": depth_board["team"],
+            "season_id": season_id, "as_of": as_of,
+            "squad": depth_board["squad"],
+            "counts": depth_board["counts"],
+            "thin_groups": depth_board["thin_groups"],
+            "expiring_before_season_end": (
+                depth_window["expiring_before_season_end"]
+                if isinstance(depth_window, dict) else None),
+            "blockers": depth_board["blockers"]}
+
+
+def division_transition_summary(repo: Repository, division_id: int, *,
+                                as_of: str,
+                                next_on: str) -> dict[str, object]:
+    """One-row division age-transition verdict for boards."""
+    transition_board = division_age_transition(
+        repo, division_id, as_of=as_of, next_on=next_on)
+    return {"division_id": division_id,
+            "division": transition_board["division"],
+            "as_of": as_of, "next_on": next_on,
+            "players": transition_board["players"],
+            "moved": transition_board["moved"],
+            "ageing_out": transition_board["ageing_out"],
+            "entering_senior": transition_board["entering_senior"],
+            "blockers": transition_board["blockers"]}

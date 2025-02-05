@@ -275,3 +275,23 @@ def test_division_readiness_board_combines_sides(
     assert readiness_board["division"] == readiness_setup["division"]["name"]
     assert readiness_board["eligible_officials"] >= 1
     assert isinstance(readiness_board["ready"], bool)
+
+
+def test_readiness_board_summaries(repo: Repository) -> None:
+    from seasonline.readiness_summaries import (
+        certification_board_summary,
+        official_expiry_summary,
+        venue_board_summary,
+    )
+    from tests.factories import league_setup, make_official
+
+    board_setup = league_setup(repo)
+    make_official(repo, "Board Ref", qualification_level=5)
+    cert_row = certification_board_summary(repo, as_of="2026-09-01")
+    assert isinstance(cert_row["total"], int)
+    expiry_row = official_expiry_summary(repo, as_of="2026-09-01")
+    assert "Board Ref" in expiry_row["unlicensed_officials"]
+    venue_row = venue_board_summary(
+        repo, int(board_setup["venue"]["id"]), as_of="2026-09-01",
+        division_tier=8)
+    assert venue_row["venue_id"] == int(board_setup["venue"]["id"])
