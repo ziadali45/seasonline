@@ -16,12 +16,15 @@ from seasonline.readiness_forecast import (
     OfficialFact,
     VenueReadiness,
     certification_expiry_forecast,
+    certification_forecast_board,
     division_official_coverage,
     division_readiness,
     division_venue_rollup,
     division_venue_rollup_board,
+    official_expiry_forecast,
     official_grade_coverage,
     venue_readiness,
+    venue_readiness_board,
 )
 from seasonline.repository import Repository
 
@@ -139,3 +142,41 @@ def _readiness_str_list(value: object) -> list[str]:
     if isinstance(value, list):
         return [str(item) for item in value]
     return []
+
+
+def certification_board_summary(repo: Repository, *, as_of: str,
+                                owner_type: str | None = None,
+) -> dict[str, object]:
+    """One-row stored certification forecast verdict for boards."""
+    cert_board = certification_forecast_board(
+        repo, as_of=as_of, owner_type=owner_type)
+    return {"as_of": as_of, "owner_type": owner_type,
+            "total": cert_board["total"],
+            "expired": cert_board["expired"],
+            "expiring_within_90_days": cert_board["expiring_within_90_days"],
+            "next_expiry": cert_board["next_expiry"],
+            "blockers": cert_board["blockers"]}
+
+
+def official_expiry_summary(repo: Repository, *,
+                            as_of: str) -> dict[str, object]:
+    """One-row official licence expiry verdict for boards."""
+    expiry_board = official_expiry_forecast(repo, as_of=as_of)
+    return {"as_of": as_of, "total": expiry_board["total"],
+            "unlicensed_officials": expiry_board["unlicensed_officials"],
+            "expiring_within_90_days": expiry_board["expiring_within_90_days"],
+            "next_expiry": expiry_board["next_expiry"],
+            "blockers": expiry_board["blockers"]}
+
+
+def venue_board_summary(repo: Repository, venue_id: int, *,
+                        as_of: str,
+                        division_tier: int = 1) -> dict[str, object]:
+    """One-row stored venue readiness verdict for boards."""
+    venue_board = venue_readiness_board(
+        repo, venue_id, as_of=as_of, division_tier=division_tier)
+    return {"venue_id": venue_id,
+            "as_of": as_of, "ready": venue_board["ready"],
+            "level": venue_board["level"],
+            "expired_certificates": venue_board["expired_certificates"],
+            "blockers": venue_board["blockers"]}
