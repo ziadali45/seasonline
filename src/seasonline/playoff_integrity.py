@@ -118,7 +118,7 @@ def audit_progression(facts: Sequence[SlotFact]) -> ProgressionAudit:
                              if side is not None]
         for audit_team in sorted(set(audit_round_teams)):
             if audit_round_teams.count(audit_team) > 1:
-                audit_findings.append( f"team_twice_in_round:{audit_round}:{audit_team}")
+                audit_findings.append(f"team_twice_in_round:{audit_round}:{audit_team}")
     audit_pending_rounds = {fact.fact_round for fact in facts
                             if fact.fact_status in ("seeded", "scheduled")}
     audit_decided_rounds = {fact.fact_round for fact in facts
@@ -131,7 +131,7 @@ def audit_progression(facts: Sequence[SlotFact]) -> ProgressionAudit:
             audit_feeders = tuple(r for r in audit_feeders if r != "final")
         for audit_feeder in audit_feeders:
             if audit_feeder in audit_pending_rounds:
-                audit_findings.append( f"decided_before_feeder:{audit_round}_before_{audit_feeder}")
+                audit_findings.append(f"decided_before_feeder:{audit_round}_before_{audit_feeder}")
     audit_finals = [fact for fact in facts if fact.fact_round == "final"]
     if len(audit_finals) > 1:
         audit_findings.append(f"multiple_finals:{len(audit_finals)}")
@@ -139,7 +139,7 @@ def audit_progression(facts: Sequence[SlotFact]) -> ProgressionAudit:
                               if fact.fact_status in ("decided", "bye"))
     audit_champion = next((fact.fact_winner for fact in audit_finals
                            if fact.fact_status == "decided"), None)
-    return ProgressionAudit( audit_findings=tuple(audit_findings), audit_slots=len(facts),
+    return ProgressionAudit(audit_findings=tuple(audit_findings), audit_slots=len(facts),
         audit_decided=audit_decided_count, audit_pending=len(facts) - audit_decided_count
         - sum(1 for fact in facts if fact.fact_status == "empty"),
         audit_byes=sum(1 for fact in facts if fact.fact_status == "bye"),
@@ -188,11 +188,11 @@ def verify_tie_record(record: TieRecord, *, away_goals_rule: bool) -> TieVerific
     _audit_bad(not 1 <= record.tie_slot <= 64, "tie_slot", "tie slot must lie in 1..64")
     _audit_bad(not 1 <= len(record.tie_legs) <= 2, "tie_legs",
                "a tie record carries one or two legs")
-    tie_legs = tuple( Leg(home_team=record.tie_team_a if tie_index == 0 else record.tie_team_b,
+    tie_legs = tuple(Leg(home_team=record.tie_team_a if tie_index == 0 else record.tie_team_b,
             away_team=record.tie_team_b if tie_index == 0 else record.tie_team_a,
             home_goals=tie_leg[0], away_goals=tie_leg[1])
         for tie_index, tie_leg in enumerate(record.tie_legs))
-    tie_outcome = aggregate_outcome( record.tie_team_a, record.tie_team_b, tie_legs,
+    tie_outcome = aggregate_outcome(record.tie_team_a, record.tie_team_b, tie_legs,
         away_goals_rule=away_goals_rule, extra_time=record.tie_extra_time,
         penalties=record.tie_penalties)
     tie_label = f"{record.tie_round}:{record.tie_slot}"
@@ -203,9 +203,9 @@ def verify_tie_record(record: TieRecord, *, away_goals_rule: bool) -> TieVerific
         tie_findings.append(f"decided_tie_without_recorded_winner:{tie_label}")
     if tie_outcome.winner is not None and record.tie_recorded_winner is not None \
             and tie_outcome.winner != record.tie_recorded_winner:
-        tie_findings.append( f"recorded_winner_contradicts_ladder:{tie_label}:"
+        tie_findings.append(f"recorded_winner_contradicts_ladder:{tie_label}:"
             f"{record.tie_recorded_winner}!={tie_outcome.winner}")
-    return TieVerification( verify_round=record.tie_round, verify_slot=record.tie_slot,
+    return TieVerification(verify_round=record.tie_round, verify_slot=record.tie_slot,
         verify_ladder_winner=tie_outcome.winner, verify_recorded_winner=record.tie_recorded_winner,
         verify_decided_by=tie_outcome.decided_by,
         verify_aggregate=(tie_outcome.team_a_goals, tie_outcome.team_b_goals),
@@ -248,7 +248,7 @@ def aggregate_board(records: Sequence[TieRecord], *,
                 and board_verdict.verify_ladder_winner is not None:
             board_by_step[board_verdict.verify_decided_by] = \
                 board_by_step.get(board_verdict.verify_decided_by, 0) + 1
-    return AggregateBoard( board_ties=len(board_verdicts),
+    return AggregateBoard(board_ties=len(board_verdicts),
         board_verified=sum(1 for board_v in board_verdicts
                            if not board_v.verify_findings
                            and board_v.verify_ladder_winner is not None),
@@ -322,7 +322,7 @@ def champion_path(facts: Sequence[SlotFact], champion: str) -> ChampionPath:
             path_outcome = "win"
         elif path_fact.fact_status == "decided":
             path_outcome = "loss"
-            path_findings.append( f"champion_lost:{path_fact.fact_round}:{path_fact.fact_slot}")
+            path_findings.append(f"champion_lost:{path_fact.fact_round}:{path_fact.fact_slot}")
         else:
             path_outcome = "pending"
             path_findings.append(
@@ -341,7 +341,7 @@ def champion_path(facts: Sequence[SlotFact], champion: str) -> ChampionPath:
     path_beaten = [step for step in path_steps if step.step_outcome == "win"
                    and step.step_opponent_seed is not None]
     path_hardest = min(path_beaten, key=lambda step: step.step_opponent_seed or 99, default=None)
-    return ChampionPath( path_champion=path_name, path_steps=tuple(path_steps),
+    return ChampionPath(path_champion=path_name, path_steps=tuple(path_steps),
         path_wins=sum(1 for step in path_steps if step.step_outcome == "win"),
         path_byes=sum(1 for step in path_steps if step.step_outcome == "bye"),
         path_upsets=sum(1 for step in path_steps if step.step_outcome == "win"
@@ -401,7 +401,7 @@ def cup_completion(brackets: Sequence[tuple[str, str, Sequence[SlotFact]]],
         else:
             cup_decided = cup_slots = cup_bp = 0
             cup_champion, cup_findings = None, ()
-        cup_standings.append(BracketStanding( standing_name=cup_name, standing_status=cup_status,
+        cup_standings.append(BracketStanding(standing_name=cup_name, standing_status=cup_status,
             standing_slots=cup_slots, standing_decided=cup_decided,
             standing_completion_bp=cup_bp, standing_champion=cup_champion,
             standing_findings=cup_findings))
@@ -424,7 +424,7 @@ def cup_completion(brackets: Sequence[tuple[str, str, Sequence[SlotFact]]],
                                 if not standing.standing_decided
                                 and (not standing.standing_slots
                                      or standing.standing_status == "draft"))
-    return CupCompletion( cup_brackets=tuple(cup_standings), cup_complete=cup_complete_count,
+    return CupCompletion(cup_brackets=tuple(cup_standings), cup_complete=cup_complete_count,
         cup_in_progress=len(cup_standings) - cup_complete_count - cup_not_started_count,
         cup_not_started=cup_not_started_count, cup_blockers=tuple(cup_blockers),
         cup_all_complete=bool(cup_standings)

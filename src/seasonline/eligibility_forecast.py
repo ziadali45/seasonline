@@ -83,7 +83,7 @@ def registration_expiry_forecast(facts: Sequence[ExpiryFact], *,
     forecast_expiring_90 = sum(forecast_counts[bucket] for bucket in
                                ("already_expired", "within_30_days",
                                 "within_90_days"))
-    forecast_blockers = tuple( blocker for blocker in (
+    forecast_blockers = tuple(blocker for blocker in (
             f"approved_but_expired:{forecast_counts['already_expired']}"
             if forecast_counts["already_expired"] else "",
             f"expiry_not_recorded:{forecast_counts['no_expiry_recorded']}"
@@ -383,7 +383,7 @@ def season_homegrown_board(repo: Repository, *, season_id: int, as_of: str, requ
         quota_club = str(quota_history["club_name"] or quota_history["team_name"])
         quota_years.setdefault((quota_player, quota_club), set()).add(
             int(str(quota_history["season_id"])))
-        quota_assoc_years.setdefault(quota_player, set()).add( int(str(quota_history["season_id"])))
+        quota_assoc_years.setdefault(quota_player, set()).add(int(str(quota_history["season_id"])))
     quota_facts = []
     for quota_team in quota_team_rows:
         quota_team_id = int(str(quota_team["id"]))
@@ -463,7 +463,7 @@ def squad_age_profile(ages: Sequence[int], *, youth_max_age: int = 20, veteran_m
 
 
 def division_census_followthrough(repo: Repository, division_id: int, *,
-                                  as_of: str, next_on: str, ) -> dict[str, object]:
+                                  as_of: str, next_on: str,) -> dict[str, object]:
     """Census follow-through: profile, transitions and expiry together.
 
     One reading of a division's approved players answering the

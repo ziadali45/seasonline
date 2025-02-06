@@ -55,14 +55,14 @@ def assess_clearance_completion(
     if clearance_type not in COMPLETABLE_TYPES:
         completion_blockers.append(f"clearance_already_full:{clearance_type}")
     if completion_day < cleared_day:
-        completion_blockers.append( f"completed_before_cleared:{completion_day.isoformat()}"
+        completion_blockers.append(f"completed_before_cleared:{completion_day.isoformat()}"
             f"<{cleared_day.isoformat()}")
     if completion_day >= expiry_day:
-        completion_blockers.append( f"completed_at_or_after_expiry:{completion_day.isoformat()}"
+        completion_blockers.append(f"completed_at_or_after_expiry:{completion_day.isoformat()}"
             f">={expiry_day.isoformat()}")
     if not provider.strip():
         completion_blockers.append("provider_required")
-    return ClearanceCompletionVerdict( clearance_type=clearance_type,
+    return ClearanceCompletionVerdict(clearance_type=clearance_type,
         completed_on=completion_day.isoformat(), successor_expires_on=(expiry_day.isoformat()
                               if not completion_blockers else None),
         blockers=tuple(completion_blockers))
@@ -103,7 +103,7 @@ def plan_clearance_expiry(
             expire_ids.append(clearance_id)
         else:
             still_valid.append(clearance_id)
-    return ClearanceExpiryPlan( as_of=sweep_day.isoformat(), expire_ids=tuple(sorted(expire_ids)),
+    return ClearanceExpiryPlan(as_of=sweep_day.isoformat(), expire_ids=tuple(sorted(expire_ids)),
         still_valid_ids=tuple(sorted(still_valid)),
         already_expired_count=expired_count, revoked_count=revoked_count)
 
@@ -121,13 +121,13 @@ def complete_clearance(
     happened.
     """
     clearance = repo.get("medical-clearance", clearance_id)
-    verdict = assess_clearance_completion( status=str(clearance["status"]),
+    verdict = assess_clearance_completion(status=str(clearance["status"]),
         clearance_type=str(clearance["clearance_type"]), cleared_on=str(clearance["cleared_on"]),
         expires_on=str(clearance["expires_on"]), completed_on=completed_on, provider=provider)
     verdict.require_ok("clearance_completion_blocked")
-    repo.domain_transition( "medical-clearance", clearance_id, "expired", actor, at,
+    repo.domain_transition("medical-clearance", clearance_id, "expired", actor, at,
         reason=f"completed to full by {provider.strip()}")
-    successor = repo.create( "medical-clearance",
+    successor = repo.create("medical-clearance",
         {"player_id": int(clearance["player_id"]), "cleared_on": verdict.completed_on,
          "expires_on": verdict.successor_expires_on,
          "provider": provider.strip(), "clearance_type": "full", "restrictions": None},
@@ -146,13 +146,13 @@ def expire_clearances(
     sweep just made ineligible instead of discovering it at sheet
     submission.  A second sweep at the same date expires nothing.
     """
-    stored = repo.store.query( "SELECT id, status, expires_on FROM medical_clearances ORDER BY id")
-    plan = plan_clearance_expiry( [(int(row["id"]), str(row["status"]), str(row["expires_on"]))
+    stored = repo.store.query("SELECT id, status, expires_on FROM medical_clearances ORDER BY id")
+    plan = plan_clearance_expiry([(int(row["id"]), str(row["status"]), str(row["expires_on"]))
          for row in stored], as_of=as_of)
     for expire_id in plan.expire_ids:
-        repo.domain_transition( "medical-clearance", expire_id, "expired", actor, at,
+        repo.domain_transition("medical-clearance", expire_id, "expired", actor, at,
             reason=f"expiry sweep {plan.as_of}")
-    uncovered = repo.store.query( "SELECT DISTINCT p.id AS player_id, p.full_name"
+    uncovered = repo.store.query("SELECT DISTINCT p.id AS player_id, p.full_name"
         " FROM registrations r JOIN players p ON p.id = r.player_id"
         " WHERE r.status = 'approved' AND " + COVERING_CLEARANCE_EXISTS + " ORDER BY p.full_name",
         (plan.as_of, plan.as_of))

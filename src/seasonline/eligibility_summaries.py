@@ -256,3 +256,52 @@ def division_transition_summary(repo: Repository, division_id: int, *,
             "ageing_out": transition_board["ageing_out"],
             "entering_senior": transition_board["entering_senior"],
             "blockers": transition_board["blockers"]}
+
+
+def division_eligibility_summary(repo: Repository, division_id: int, *,
+                                 as_of: str,
+                                 next_on: str) -> dict[str, object]:
+    """Census, transition and expiry judged for one division."""
+    eligibility_board = division_census_followthrough(
+        repo, division_id, as_of=as_of, next_on=next_on)
+    eligibility_blockers = eligibility_board["blockers"]
+    return {"division_id": division_id,
+            "division": eligibility_board["division"],
+            "as_of": as_of, "next_on": next_on,
+            "players": eligibility_board["players"],
+            "bands": eligibility_board["bands"],
+            "outside_band_count": eligibility_board["outside_band_count"],
+            "profile": eligibility_board["profile"],
+            "transition": eligibility_board["transition"],
+            "expiry": eligibility_board["expiry"],
+            "blocker_count": (len(eligibility_blockers)
+                              if isinstance(eligibility_blockers, list)
+                              else 0),
+            "blockers": eligibility_blockers}
+
+
+def season_eligibility_summary(repo: Repository, *, season_id: int,
+                               as_of: str,
+                               quota_minimum: int = 8) -> dict[str, object]:
+    """Expiry and homegrown compliance judged for one season."""
+    season_expiry = season_registration_expiry(
+        repo, season_id=season_id, as_of=as_of)
+    season_quota = season_homegrown_board(
+        repo, season_id=season_id, as_of=as_of,
+        quota_minimum=quota_minimum)
+    return {"season_id": season_id, "season": season_expiry["season"],
+            "as_of": as_of,
+            "registrations": season_expiry["total"],
+            "expiring_within_90_days":
+                season_expiry["expiring_within_90_days"],
+            "compliant_teams": season_quota["compliant_teams"],
+            "homegrown_shortfall": season_quota["total_shortfall"],
+            "blockers": _eligibility_str_list(season_expiry["blockers"])
+            + _eligibility_str_list(season_quota["blockers"])}
+
+
+def _eligibility_str_list(value: object) -> list[str]:
+    """String list from a board row, empty for anything else."""
+    if isinstance(value, list):
+        return [str(item) for item in value]
+    return []

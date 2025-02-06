@@ -149,4 +149,4 @@ def test_outlook_refusal_codes() -> None:
         (lambda: remaining_counts([], [1, 1]), "proj_team_list"),
         (lambda: strength_of_schedule(ROWS, [], 9), "proj_unknown_team"),
         (lambda: strength_of_schedule(ROWS, [(1, 9)], 1), "proj_fixture_unknown"),
-    (lambda: strength_of_schedule(ROWS, [(2, 2)], 1), "proj_self_fixture"), ])
+    (lambda: strength_of_schedule(ROWS, [(2, 2)], 1), "proj_self_fixture"),])

@@ -180,3 +180,37 @@ def venue_board_summary(repo: Repository, venue_id: int, *,
             "level": venue_board["level"],
             "expired_certificates": venue_board["expired_certificates"],
             "blockers": venue_board["blockers"]}
+
+
+def league_readiness_summary(repo: Repository, *,
+                             as_of: str) -> dict[str, object]:
+    """Certification and official readiness judged league-wide."""
+    league_certs = certification_forecast_board(repo, as_of=as_of)
+    league_officials = official_expiry_forecast(repo, as_of=as_of)
+    league_blockers = (_readiness_str_list(league_certs["blockers"])
+                       + _readiness_str_list(league_officials["blockers"]))
+    return {"as_of": as_of,
+            "documents": league_certs["total"],
+            "expired_documents": league_certs["expired"],
+            "expiring_within_90_days":
+                league_certs["expiring_within_90_days"],
+            "next_expiry": league_certs["next_expiry"],
+            "unlicensed_officials": league_officials["unlicensed_officials"],
+            "ready": not league_blockers,
+            "blockers": league_blockers}
+
+
+def division_readiness_blockers(repo: Repository, division_id: int, *,
+                                as_of: str) -> dict[str, object]:
+    """Venue and official blockers for one division, by side."""
+    blockers_board = division_readiness_board(
+        repo, division_id, as_of=as_of)
+    blockers_all = _readiness_str_list(blockers_board["blockers"])
+    return {"division_id": division_id,
+            "division": blockers_board["division"],
+            "as_of": as_of, "ready": blockers_board["ready"],
+            "venue_blockers": [blocker for blocker in blockers_all
+                               if blocker.startswith("venue:")],
+            "official_blockers": [blocker for blocker in blockers_all
+                                  if blocker.startswith("official:")],
+            "blockers": blockers_all}

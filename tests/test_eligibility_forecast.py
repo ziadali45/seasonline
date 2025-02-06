@@ -52,7 +52,7 @@ def test_expiry_forecast_refusals() -> None:
             (ExpiryFact(" ", "Alpha", None),), as_of="2026-09-01")),
         ("expiry_team", lambda: registration_expiry_forecast(
             (ExpiryFact("Ana", "", None),), as_of="2026-09-01")),
-        ("forecast_age", lambda: age_band_of(-1)), ), InputError)
+        ("forecast_age", lambda: age_band_of(-1)),), InputError)
 
 
 def test_season_registration_expiry_board(repo: Repository) -> None:
@@ -101,7 +101,7 @@ def test_age_band_transition_refusals() -> None:
             (), as_of="2026-09-01", next_on="2027-09-01", max_age=3)),
         ("transition_born", lambda: age_band_transitions(
             (TransitionFact("Ana", "Alpha", "2027-01-01"),),
-            as_of="2026-09-01", next_on="2027-09-01")), ), InputError)
+            as_of="2026-09-01", next_on="2027-09-01")),), InputError)
 
 
 def test_division_age_transition_board(repo: Repository) -> None:
@@ -138,7 +138,7 @@ def test_homegrown_quota_board_ranks_shortfalls() -> None:
         ("quota_homegrown", lambda: homegrown_quota_board(
             (HomegrownFact("Alpha", 5, 6),))),
         ("quota_squad", lambda: homegrown_quota_board(
-            (HomegrownFact("Alpha", -1, 0),))), ), InputError)
+            (HomegrownFact("Alpha", -1, 0),))),), InputError)
 
 
 def test_season_homegrown_board_counts_history_years(repo: Repository) -> None:
@@ -177,7 +177,7 @@ def test_squad_age_profile_exact_values() -> None:
     assert squad_age_profile([]).profile_median_age is None
     assert_refusals((("profile_age", lambda: squad_age_profile([3])),
         ("profile_age_order", lambda: squad_age_profile(
-            [20], youth_max_age=30, veteran_min_age=30)), ), InputError)
+            [20], youth_max_age=30, veteran_min_age=30)),), InputError)
 
 
 def test_division_census_followthrough_board(repo: Repository) -> None:
@@ -272,3 +272,26 @@ def test_season_expiry_and_homegrown_summaries(
         repo, season_id=season_id, as_of="2026-09-01", quota_minimum=1)
     assert homegrown_row["quota_minimum"] == 1
     assert isinstance(homegrown_row["total_shortfall"], int)
+
+
+def test_division_and_season_eligibility_summaries(
+        repo: Repository) -> None:
+    from seasonline.eligibility_summaries import (
+        division_eligibility_summary,
+        season_eligibility_summary,
+    )
+    from tests.factories import league_setup, make_player, register_for
+
+    eligibility_setup = league_setup(repo)
+    eligibility_player = make_player(repo, "Eligibility Ana",
+                                     date_of_birth="2010-09-02")
+    register_for(repo, eligibility_player, eligibility_setup["teams"][0])
+    division_row = division_eligibility_summary(
+        repo, int(eligibility_setup["division"]["id"]),
+        as_of="2026-09-01", next_on="2027-09-01")
+    assert division_row["players"] == 1
+    season_row = season_eligibility_summary(
+        repo, season_id=int(eligibility_setup["season"]["id"]),
+        as_of="2026-09-01", quota_minimum=1)
+    assert season_row["registrations"] == 1
+    assert isinstance(season_row["blockers"], list)

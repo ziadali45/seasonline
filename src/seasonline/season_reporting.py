@@ -111,7 +111,7 @@ def assess_season_pace(*, starts_on: date, ends_on: date, as_of: date,
             remaining_fixtures=remaining, expected_completed=expected, delta_fixtures=delta,
             completion_basis_points=basis_points_of(
                 counts.completed_fixtures, counts.total_fixtures), state=state))
-    return SeasonPace( season_days=season_days, elapsed_days=elapsed_days,
+    return SeasonPace(season_days=season_days, elapsed_days=elapsed_days,
         elapsed_basis_points=basis_points_of(elapsed_days, season_days), lines=tuple(lines),
         total_fixtures=sum(line.total_fixtures for line in lines),
         completed_fixtures=sum(line.completed_fixtures for line in lines),
@@ -129,7 +129,7 @@ def season_pace(repo: Repository, season_id: int, *, as_of: str,
     """
     season_row = repo.get("season", season_id)
     reading_day = as_of_date(as_of)
-    division_rows = repo.store.query( "SELECT d.id AS division_id, d.name AS division_name,"
+    division_rows = repo.store.query("SELECT d.id AS division_id, d.name AS division_name,"
         " SUM(f.id IS NOT NULL AND f.status != 'cancelled') AS total_fixtures,"
         " SUM(f.status IN ('played','forfeited')) AS completed_fixtures,"
         " SUM(f.status = 'postponed') AS postponed_fixtures"
@@ -139,14 +139,14 @@ def season_pace(repo: Repository, season_id: int, *, as_of: str,
     assessment = assess_season_pace(
         starts_on=parse_date(str(season_row["starts_on"]), field="starts_on"),
         ends_on=parse_date(str(season_row["ends_on"]), field="ends_on"), as_of=reading_day,
-        divisions=[DivisionFixtureCounts( division_id=int(row["division_id"]),
+        divisions=[DivisionFixtureCounts(division_id=int(row["division_id"]),
             division_name=str(row["division_name"]), total_fixtures=int(row["total_fixtures"] or 0),
             completed_fixtures=int(row["completed_fixtures"] or 0),
             postponed_fixtures=int(row["postponed_fixtures"] or 0))
             for row in division_rows], tolerance_fixtures=tolerance_fixtures)
-    postponed_by_division = { int(row["division_id"]): int(row["postponed_fixtures"] or 0)
+    postponed_by_division = {int(row["division_id"]): int(row["postponed_fixtures"] or 0)
         for row in division_rows}
-    pace_board: dict[str, object] = { "season_id": season_id, "season": season_row["name"],
+    pace_board: dict[str, object] = {"season_id": season_id, "season": season_row["name"],
         "as_of": reading_day.isoformat(), "season_days": assessment.season_days,
         "elapsed_days": assessment.elapsed_days,
         "elapsed_basis_points": assessment.elapsed_basis_points,
@@ -159,7 +159,7 @@ def season_pace(repo: Repository, season_id: int, *, as_of: str,
             "remaining_fixtures": line.remaining_fixtures,
             "expected_completed": line.expected_completed, "delta_fixtures": line.delta_fixtures,
             "completion_basis_points": line.completion_basis_points,
-            "postponed_fixtures": postponed_by_division.get( line.division_id, 0),
+            "postponed_fixtures": postponed_by_division.get(line.division_id, 0),
             "state": line.state} for line in assessment.lines],
     }
     return pace_board

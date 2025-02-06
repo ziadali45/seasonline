@@ -6,10 +6,10 @@ from tests.factories import assert_refusals
 
 
 def _sound_bracket() -> tuple[SlotFact, ...]:
-    return ( SlotFact("semi-final", 1, "decided", "Alpha", "Delta", "Alpha", 1, 4),
+    return (SlotFact("semi-final", 1, "decided", "Alpha", "Delta", "Alpha", 1, 4),
         SlotFact("semi-final", 2, "decided", "Beta", "Gamma", "Beta", 2, 3),
         SlotFact("final", 1, "decided", "Alpha", "Beta", "Alpha", 1, 2),
-        SlotFact("third-place", 1, "seeded", "Delta", "Gamma"), )
+        SlotFact("third-place", 1, "seeded", "Delta", "Gamma"),)
 
 def test_slot_fact_defaults_are_undecided() -> None:
     fact = SlotFact("final", 1, "empty")
@@ -34,19 +34,19 @@ def test_winner_who_never_played_the_slot_is_named() -> None:
 
 
 def test_decided_before_feeder_and_team_twice_in_round() -> None:
-    decided_facts = ( SlotFact("semi-final", 1, "seeded", "Alpha", "Delta"),
+    decided_facts = (SlotFact("semi-final", 1, "seeded", "Alpha", "Delta"),
         SlotFact("semi-final", 2, "seeded", "Alpha", "Gamma"),
-        SlotFact("final", 1, "decided", "Alpha", "Beta", "Alpha"), )
+        SlotFact("final", 1, "decided", "Alpha", "Beta", "Alpha"),)
     decided_audit = audit_progression(decided_facts)
     assert "team_twice_in_round:semi-final:Alpha" in decided_audit.audit_findings
     assert "decided_before_feeder:final_before_semi-final" in decided_audit.audit_findings
 
 
 def test_bye_and_premature_winner_findings() -> None:
-    bye_facts = ( SlotFact("quarter-final", 1, "bye", "Alpha", "Beta", "Beta"),
+    bye_facts = (SlotFact("quarter-final", 1, "bye", "Alpha", "Beta", "Beta"),
         SlotFact("quarter-final", 2, "seeded", "Gamma", "Delta", "Gamma"),
         SlotFact("quarter-final", 3, "scheduled", "Echo"),
-        SlotFact("quarter-final", 4, "decided", "Foxtrot", "Golf"), )
+        SlotFact("quarter-final", 4, "decided", "Foxtrot", "Golf"),)
     bye_audit = audit_progression(bye_facts)
     assert bye_audit.audit_findings == (
         "bye_side_count:quarter-final:1:2", "bye_winner_mismatch:quarter-final:1",
@@ -64,10 +64,10 @@ def test_same_team_both_sides_and_multiple_finals() -> None:
 
 
 def test_audit_refusals_are_typed() -> None:
-    assert_refusals(( ("audit_empty", lambda: audit_progression(())),
-        ("audit_round", lambda: audit_progression( (SlotFact("play-in", 1, "seeded", "A", "B"),))),
-        ("audit_status", lambda: audit_progression( (SlotFact("final", 1, "played", "A", "B"),))),
-        ("audit_slot", lambda: audit_progression( (SlotFact("final", 0, "seeded", "A", "B"),))),
+    assert_refusals((("audit_empty", lambda: audit_progression(())),
+        ("audit_round", lambda: audit_progression((SlotFact("play-in", 1, "seeded", "A", "B"),))),
+        ("audit_status", lambda: audit_progression((SlotFact("final", 1, "played", "A", "B"),))),
+        ("audit_slot", lambda: audit_progression((SlotFact("final", 0, "seeded", "A", "B"),))),
         ("audit_seed", lambda: audit_progression(
             (SlotFact("final", 1, "seeded", "A", "B", None, 65),))),
         ("audit_duplicate_slot", lambda: audit_progression(
@@ -104,10 +104,10 @@ def test_verify_tie_record_names_contradictions() -> None:
 def test_aggregate_board_counts_each_failure_kind() -> None:
     from seasonline.playoff_integrity import TieRecord, aggregate_board
 
-    aggregate_records = ( TieRecord("semi-final", 1, "Alpha", "Beta", ((2, 0), (0, 1)), "Alpha"),
+    aggregate_records = (TieRecord("semi-final", 1, "Alpha", "Beta", ((2, 0), (0, 1)), "Alpha"),
         TieRecord("semi-final", 2, "Gamma", "Delta", ((1, 0), (0, 2)), "Delta"),
         TieRecord("final", 1, "Alpha", "Gamma", ((1, 1),), "Alpha"),
-        TieRecord("third-place", 1, "Beta", "Delta", ((3, 1),)), )
+        TieRecord("third-place", 1, "Beta", "Delta", ((3, 1),)),)
     board = aggregate_board(aggregate_records, away_goals_rule=True)
     assert (board.board_ties, board.board_verified) == (4, 1)
     assert (board.board_contradicted, board.board_undecided, board.board_unrecorded) == (1, 1, 1)
@@ -120,10 +120,10 @@ def test_aggregate_board_counts_each_failure_kind() -> None:
 def test_champion_path_traces_upset_route() -> None:
     from seasonline.playoff_integrity import champion_path
 
-    champion_facts = ( SlotFact("quarter-final", 1, "bye", "Alpha", None, "Alpha", 1, None),
+    champion_facts = (SlotFact("quarter-final", 1, "bye", "Alpha", None, "Alpha", 1, None),
         SlotFact("semi-final", 1, "decided", "Alpha", "Delta", "Delta", 1, 4),
         SlotFact("semi-final", 2, "decided", "Beta", "Gamma", "Beta", 2, 3),
-        SlotFact("final", 1, "decided", "Delta", "Beta", "Delta", 4, 2), )
+        SlotFact("final", 1, "decided", "Delta", "Beta", "Delta", 4, 2),)
     path = champion_path(champion_facts, "Delta")
     assert [step.step_outcome for step in path.path_steps] == ["win", "win"]
     assert path.path_wins == 2 and path.path_byes == 0

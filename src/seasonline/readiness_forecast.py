@@ -79,24 +79,24 @@ def certification_expiry_forecast(facts: Sequence[CertFact], *,
         cert_days = (cert_expires - cert_day).days
         cert_counts[expiry_bucket(cert_days, expired_label="expired", none_label="no_expiry")] += 1
         if cert_days < 0:
-            cert_expired_names.append( f"{cert_fact.cert_owner_type}:{cert_fact.cert_owner}:"
+            cert_expired_names.append(f"{cert_fact.cert_owner_type}:{cert_fact.cert_owner}:"
                 f"{cert_fact.cert_kind}:{-cert_days}d_overdue")
         else:
             cert_future_dates.append(cert_expires.isoformat())
     cert_expiring_90 = sum(cert_counts[bucket] for bucket in
                            ("expired", "within_30_days", "within_90_days"))
-    return CertForecast( cert_buckets=tuple((bucket, cert_counts[bucket])
+    return CertForecast(cert_buckets=tuple((bucket, cert_counts[bucket])
                            for bucket in CERT_BUCKETS), cert_total=cert_live_total,
         cert_expired=tuple(sorted(cert_expired_names)), cert_expiring_90=cert_expiring_90,
         cert_share_90_bp=basis_points_of(cert_expiring_90, cert_live_total),
         cert_next_expiry=min(cert_future_dates) if cert_future_dates else None, cert_blockers=tuple(
-            blocker for blocker in ( f"certification_expired:{len(cert_expired_names)}"
+            blocker for blocker in (f"certification_expired:{len(cert_expired_names)}"
                 if cert_expired_names else "", f"certification_no_expiry:{cert_counts['no_expiry']}"
                 if cert_counts["no_expiry"] else "") if blocker))
 
 
 def certification_forecast_board(repo: Repository, *, as_of: str,
-                                 owner_type: str | None = None, ) -> dict[str, object]:
+                                 owner_type: str | None = None,) -> dict[str, object]:
     """Certification expiry forecast over stored documents.
 
     Owner names resolve per owner type in one query per type --
@@ -108,7 +108,7 @@ def certification_forecast_board(repo: Repository, *, as_of: str,
     """
     _ready_bad(owner_type is not None and owner_type not in CERT_OWNERS, "cert_owner_type",
                f"certification owner must be one of {CERT_OWNERS}")
-    cert_rows = repo.store.query( "SELECT owner_type, owner_id, document_type, expires_on, status"
+    cert_rows = repo.store.query("SELECT owner_type, owner_id, document_type, expires_on, status"
         " FROM documents WHERE status IN ('valid', 'expiring')"
         " ORDER BY expires_on, owner_type, owner_id")
     cert_venue_names = {int(str(row["id"])): str(row["name"]) for row in
@@ -124,10 +124,10 @@ def certification_forecast_board(repo: Repository, *, as_of: str,
         if cert_kind_owner == "venue":
             cert_owner_name = cert_venue_names.get(cert_owner_id, f"venue:{cert_owner_id}")
         elif cert_kind_owner == "official":
-            cert_owner_name = cert_official_names.get( cert_owner_id, f"official:{cert_owner_id}")
+            cert_owner_name = cert_official_names.get(cert_owner_id, f"official:{cert_owner_id}")
         else:
             cert_owner_name = f"{cert_kind_owner}:{cert_owner_id}"
-        cert_facts.append(CertFact( cert_owner_type=cert_kind_owner, cert_owner=cert_owner_name,
+        cert_facts.append(CertFact(cert_owner_type=cert_kind_owner, cert_owner=cert_owner_name,
             cert_kind=str(cert_row["document_type"]), cert_expires_on=(str(cert_row["expires_on"])
                              if cert_row["expires_on"] is not None else None),
             cert_status=str(cert_row["status"])))
@@ -296,7 +296,7 @@ def venue_readiness(*, status: str, capacity: int | None, pitches: int,
 
 
 def venue_readiness_board(repo: Repository, venue_id: int, *,
-                          as_of: str, division_tier: int = 1, ) -> dict[str, object]:
+                          as_of: str, division_tier: int = 1,) -> dict[str, object]:
     """Readiness of one stored venue, paperwork included.
 
     Expired certification documents are counted from the venue's
@@ -364,7 +364,7 @@ def division_venue_rollup(venues: Sequence[tuple[str, VenueReadiness]],
         + (("no_venues_recorded",) if not venues else ()))
 
 
-def official_expiry_forecast(repo: Repository, *, as_of: str, ) -> dict[str, object]:
+def official_expiry_forecast(repo: Repository, *, as_of: str,) -> dict[str, object]:
     """Licence expiry forecast for officials, grade beside expiry.
 
     Officials with no licence document at all are named -- the
@@ -385,7 +385,7 @@ def official_expiry_forecast(repo: Repository, *, as_of: str, ) -> dict[str, obj
     expiry_blockers = (list(expiry_board_blockers)
                        if isinstance(expiry_board_blockers, list) else [])
     if expiry_unlicensed:
-        expiry_blockers.append( f"officials_without_licence:{len(expiry_unlicensed)}")
+        expiry_blockers.append(f"officials_without_licence:{len(expiry_unlicensed)}")
     return {**expiry_board, "unlicensed_officials": expiry_unlicensed,
             "blockers": expiry_blockers}
 

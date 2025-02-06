@@ -22,27 +22,27 @@ from seasonline.specs import all_entities
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src" / "seasonline"
 
-FORBIDDEN_TRACKED = ( re.compile(r"(^|/)(STATE|TODO|PLAN|NOTES|SCRATCH)\.md$"),
+FORBIDDEN_TRACKED = (re.compile(r"(^|/)(STATE|TODO|PLAN|NOTES|SCRATCH)\.md$"),
     re.compile(r"\.env($|\.)"), re.compile(r"\.(log|db|sqlite3?|pyc)$"),
     re.compile(r"(^|/)(\.venv|__pycache__|htmlcov|dist|build)/"), re.compile(r"\.egg-info/"),
 )
 
 
 def test_tracked_tree_hygiene() -> None:
-    tracked = subprocess.run( ["git", "ls-files"], cwd=ROOT, capture_output=True, text=True,
-        check=True, ).stdout.splitlines()
+    tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True,
+        check=True,).stdout.splitlines()
     assert tracked, "git ls-files returned nothing"
-    tracked_offenders = [ tracked_path for tracked_path in tracked
+    tracked_offenders = [tracked_path for tracked_path in tracked
         if tracked_path != ".env.example"
-        and any(pattern.search(tracked_path) for pattern in FORBIDDEN_TRACKED) ]
+        and any(pattern.search(tracked_path) for pattern in FORBIDDEN_TRACKED)]
     assert tracked_offenders == []
 
 
 def test_module_sizes() -> None:
     module_sizes = {}
     for module_path in sorted(SRC.glob("*.py")):
-        nonblank = sum( 1 for module_line in module_path.read_text(encoding="utf-8").splitlines()
-            if module_line.strip() )
+        nonblank = sum(1 for module_line in module_path.read_text(encoding="utf-8").splitlines()
+            if module_line.strip())
         module_sizes[module_path.name] = nonblank
     assert max(module_sizes.values()) <= 500, module_sizes
     module_ordered = sorted(module_sizes.values())
@@ -79,12 +79,12 @@ def test_domain_never_reads_wall_clock() -> None:
 
 def test_readme_catalogue_counts_match_registries() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    match = re.search( r"(\d+) entities, (\d+) reports, (\d+) integrity checks, "
+    match = re.search(r"(\d+) entities, (\d+) reports, (\d+) integrity checks, "
         r"(\d+) commands\.", readme,
     )
     assert match is not None, "canonical catalogue line missing"
     assert tuple(int(readme_group) for readme_group in match.groups()) == (
-        len(all_entities()), len(REPORTS), len(CHECKS), len(all_verbs()), )
+        len(all_entities()), len(REPORTS), len(CHECKS), len(all_verbs()),)
 
 
 READ_CALLS = {"query", "query_one", "scalar", "get", "get_many", "list_rows", "count", "find"}
@@ -115,17 +115,17 @@ def test_no_queries_in_loops() -> None:
             if not isinstance(node, (ast.For, ast.While)):
                 continue
             header = node.iter if isinstance(node, ast.For) else node.test
-            header_calls = { id(sub) for sub in ast.walk(header)
-                if isinstance(sub, ast.Call) }
+            header_calls = {id(sub) for sub in ast.walk(header)
+                if isinstance(sub, ast.Call)}
             for statement in node.body:
                 for sub in ast.walk(statement):
-                    if ( isinstance(sub, ast.Call)
+                    if (isinstance(sub, ast.Call)
                         and isinstance(sub.func, ast.Attribute)
                         and sub.func.attr in READ_CALLS
                         and _is_store_receiver(sub.func.value)
-                        and id(sub) not in header_calls ):
+                        and id(sub) not in header_calls):
                         loop_offenders.append(
-                            f"{no_path.name}:{sub.lineno} {sub.func.attr} in loop" )
+                            f"{no_path.name}:{sub.lineno} {sub.func.attr} in loop")
     assert loop_offenders == []
 
 

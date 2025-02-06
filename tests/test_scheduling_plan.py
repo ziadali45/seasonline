@@ -146,4 +146,4 @@ def test_planning_refusal_codes() -> None:
         (lambda: _rank([SlotCandidate(date(2026, 3, 4), 900, 10, 0)]), "plan_slot_shape"),
         (lambda: _rank([SlotCandidate(date(2026, 3, 4), 1400, 10, 1)]), "plan_slot_shape"),
         (lambda: _rank([SlotCandidate(date(2026, 3, 4), 900, 10, 1)], min_rest_days=-2),
-     "plan_rest_days"), ])
+     "plan_rest_days"),])

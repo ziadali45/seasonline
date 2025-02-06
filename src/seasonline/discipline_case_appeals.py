@@ -30,7 +30,7 @@ def lodge_appeal(
     decided_on: str | None = None, working_days: int = 5,) -> Row:
     lodged = parse_date(lodged_on, field="lodged_on")
     if decided_on is not None:
-        deadline = appeal_deadline( parse_date(decided_on, field="decided_on"), working_days)
+        deadline = appeal_deadline(parse_date(decided_on, field="decided_on"), working_days)
         if lodged > deadline:
             raise RefusalError("appeal_late",
                 f"appeal lodged {lodged_on} after deadline {deadline}")
@@ -42,9 +42,9 @@ def lodge_appeal(
     )
     if open_appeal is not None:
         raise RefusalError("appeal_open", "an appeal is already open for this case")
-    appeal = repo.create( "appeal",
+    appeal = repo.create("appeal",
         {"case_id": case_id, "lodged_on": lodged_on, "grounds": grounds, "fee_cents": fee_cents},
-        actor=actor, at=at, status="lodged", )
+        actor=actor, at=at, status="lodged",)
     repo.domain_transition("discipline-case", case_id, "appealed", actor, at)
     return appeal
 
@@ -58,13 +58,13 @@ def decide_appeal(
     require_status(appeal, ("lodged", "hearing"), "appeal_not_open", "appeal")
     case_id = int(appeal["case_id"])
     repo.update("appeal", appeal_id, {"outcome_notes": notes or None}, actor=actor, at=at)
-    decided = repo.domain_transition( "appeal", appeal_id, "upheld" if uphold else "rejected",
-        actor, at, )
+    decided = repo.domain_transition("appeal", appeal_id, "upheld" if uphold else "rejected",
+        actor, at,)
     lifted = 0
     waived = 0
     if uphold:
         for suspension in repo.list_rows(
-            "suspension", status="active", filters={"case_id": case_id} ):
+            "suspension", status="active", filters={"case_id": case_id}):
             repo.domain_transition("suspension", int(suspension["id"]), "lifted",
                 actor, at, reason="appeal upheld")
             lifted += 1
@@ -80,9 +80,9 @@ def decide_appeal(
 
 def player_banned_on(repo: Repository, player_id: int, *, on: str) -> Row | None:
     banned_day = parse_date(on, field="on").isoformat()
-    return repo.store.query_one( "SELECT * FROM suspensions WHERE player_id = ? AND "
+    return repo.store.query_one("SELECT * FROM suspensions WHERE player_id = ? AND "
         + active_suspension_clause() + " ORDER BY starts_on LIMIT 1",
-        (player_id, banned_day, banned_day), )
+        (player_id, banned_day, banned_day),)
 
 
 @atomic("refresh_suspensions", as_of=True)
@@ -98,7 +98,7 @@ def refresh_suspensions(repo: Repository, *, as_of: str, actor: str, at: str) ->
     """
     served_through = parse_date(as_of, field="as_of").isoformat()
     completed = 0
-    active = repo.store.query( "SELECT s.id, s.player_id, s.starts_on, s.matches_banned,"
+    active = repo.store.query("SELECT s.id, s.player_id, s.starts_on, s.matches_banned,"
         " (SELECT COUNT(*) FROM fixtures f"
         "   JOIN registrations r ON r.team_id IN (f.home_team_id, f.away_team_id)"
         "   WHERE r.player_id = s.player_id AND r.status = 'approved'"

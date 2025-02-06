@@ -55,12 +55,11 @@ def catalogue_commands() -> int:
     import re
     from pathlib import Path as _Path
 
-    readme = (_Path(__file__).resolve().parent.parent / "README.md").read_text( encoding="utf-8")
+    readme = (_Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8")
     match = re.search(r"(\d+) entities, (\d+) reports, (\d+) integrity checks, "
                       r"(\d+) commands\.", readme)
     assert match is not None, "canonical catalogue line missing"
     return int(match.group(4))
-
 
 
 @contextmanager
@@ -241,7 +240,7 @@ def register_approved(
         registered_on=kwargs.pop("registered_on", "2026-08-15"),
         actor=ACTOR, at=AT, consent_recorded=True, **kwargs,)
     return domain_eligibility.decide_registration(
-        repo, int(registration["id"]), approve=True, actor=ACTOR, at=AT )
+        repo, int(registration["id"]), approve=True, actor=ACTOR, at=AT)
 
 
 def register_for(repo: Repository, player: dict[str, Any],
@@ -471,7 +470,7 @@ def resolve_incident(repo: Repository, incident: dict[str, Any], resolution: str
 def report_incident(repo: Repository, fixture: dict[str, Any] | None = None,
                     **overrides: Any) -> dict[str, Any]:
     """Report a serious floodlight incident on the fixture date."""
-    args: dict[str, Any] = { "severity": "serious", "description": "Floodlight failure",
+    args: dict[str, Any] = {"severity": "serious", "description": "Floodlight failure",
         "reported_by": "Match delegate", "occurred_on": "2026-09-05",
         "reported_at": "2026-09-05T16:40:00", "actor": ACTOR, "at": AT}
     fixture_id = int(fixture["id"]) if fixture is not None else None
@@ -496,7 +495,7 @@ def record_clearance(repo: Repository, player: int | dict[str, Any],
     """Record a one-year clearance from 2026-08-01 unless overridden."""
     player_id = player if isinstance(player, int) else int(player["id"])
     return _defaults_call(domain_compliance.record_clearance, repo, {"player_id": player_id,
-                            "cleared_on": "2026-08-01", "expires_on": "2027-08-01", }
+                            "cleared_on": "2026-08-01", "expires_on": "2027-08-01",}
                        , overrides)
 
 
@@ -906,7 +905,7 @@ def record_tie(repo: Repository, slot: dict[str, Any], **scores: int) -> dict[st
 
 def fee_schedule(repo: Repository, setup: dict[str, Any], **overrides: Any) -> dict[str, Any]:
     """Active team fee schedule: 100.01 over 3 instalments, 5% late fee."""
-    payload: dict[str, Any] = { "season_id": setup["season"]["id"], "name": "Team entry",
+    payload: dict[str, Any] = {"season_id": setup["season"]["id"], "name": "Team entry",
         "amount_cents": 10001, "due_days": 14, "instalments": 3, "late_fee_basis_points": 500}
     return repo.create("fee-schedule", {**payload, **overrides},
                        actor=ACTOR, at=AT, status="active")
@@ -929,7 +928,7 @@ def player_fees(repo: Repository, schedule: dict[str, Any],
 def issued_invoice(repo: Repository, setup: dict[str, Any], amount: int,
                    due: str, **overrides: Any) -> dict[str, Any]:
     """Issued Alpha invoice for ``amount`` cents due on ``due``."""
-    args: dict[str, Any] = { "season_id": int(setup["season"]["id"]),
+    args: dict[str, Any] = {"season_id": int(setup["season"]["id"]),
         "team_id": int(setup["teams"][0]["id"]), "issued_on": "2026-08-01",
         "due_on": due, "description": f"Invoice {amount}", "actor": ACTOR, "at": AT}
     invoice = domain_fees.create_invoice(repo, **{**args, **overrides})
@@ -1021,7 +1020,7 @@ def tiered_late_fees(repo: Repository, as_of: str) -> list[dict[str, Any]]:
 def reschedule_invoice_plan(repo: Repository, invoice: dict[str, Any],
                             **overrides: Any) -> dict[str, Any]:
     """Reschedule a 3-instalment plan from 2026-09-01, shared defaults."""
-    args: dict[str, Any] = { "count": 3, "first_due": "2026-09-01", "new_count": 4,
+    args: dict[str, Any] = {"count": 3, "first_due": "2026-09-01", "new_count": 4,
         "new_first_due": "2026-12-01", "as_of": "2026-11-15"}
     return fees_plans.reschedule_plan(repo, int(invoice["id"]), **{**args, **overrides})
 

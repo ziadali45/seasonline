@@ -98,13 +98,13 @@ def allocate_honours(bracket_name: str, bracket_status: str,
         if runner_up is None:
             blockers.append("runner_up_missing")
         if runner_up is not None:
-            placements.append( _placement(bracket_name, 2, final, int(runner_up)))
+            placements.append(_placement(bracket_name, 2, final, int(runner_up)))
     if thirds:
         third = thirds[0]
         if third.status != "decided" or third.winner_team_id is None:
             blockers.append(f"third_place_not_decided:{third.status}")
         if third.status == "decided" and third.winner_team_id is not None:
-            placements.append( _placement(bracket_name, 3, third, int(third.winner_team_id)))
+            placements.append(_placement(bracket_name, 3, third, int(third.winner_team_id)))
     placed = [placement.team_id for placement in placements]
     if len(placed) != len(set(placed)):
         blockers.append("placement_team_repeated")

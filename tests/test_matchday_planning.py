@@ -167,4 +167,4 @@ def test_matchday_planning_refusal_codes() -> None:
      "duplicate_dependency"),
     (lambda: _mp.critical_path((_mp.PlanTask("A", 5, ("B",)),
                                 _mp.PlanTask("B", 5, ("A",))), REPORTED_AT),
-     "task_cycle"), ])
+     "task_cycle"),])

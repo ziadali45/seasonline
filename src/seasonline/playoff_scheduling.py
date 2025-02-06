@@ -46,7 +46,7 @@ def schedule_slot(
         raise RefusalError("slot_return_unexpected", "a one-legged slot takes no return leg date")
     check_slot(scheduled_on, kickoff_at)
     home_id, away_id = int(slot["home_team_id"]), int(slot["away_team_id"])
-    fixture = domain_scheduling.schedule_fixture( repo, division_id=int(bracket["division_id"]),
+    fixture = domain_scheduling.schedule_fixture(repo, division_id=int(bracket["division_id"]),
         home_team_id=home_id, away_team_id=away_id, round_number=_round_number(bracket, slot),
         scheduled_on=scheduled_on, kickoff_at=kickoff_at,
         venue_id=venue_id, pitch=pitch, actor=actor, at=at)
@@ -63,6 +63,6 @@ def schedule_slot(
             repo, fixture_id=int(fixture["id"]), official_id=official_id,
             assignment_role=assignment_role, actor=actor, at=at)
     repo.update("bracket-slot", slot_id, {"fixture_id": int(fixture["id"])}, actor=actor, at=at)
-    scheduled_slot = repo.domain_transition( "bracket-slot", slot_id, "scheduled", actor, at)
+    scheduled_slot = repo.domain_transition("bracket-slot", slot_id, "scheduled", actor, at)
     return {"slot": scheduled_slot, "fixture": fixture,
             "return_fixture": return_fixture, "assignment": assignment}

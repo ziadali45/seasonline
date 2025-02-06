@@ -24,7 +24,7 @@ def test_official_recommendations_rank_and_explain(
         "official_id": senior["id"], "official": "Senior Ref", "total": 74,
         "level_points": 34, "travel_points": 20, "rest_points": 20, "familiarity_points": 0}]
     assert [(row["official"], row["reason"])
-            for row in result["refused"]] == [ ("Junior Ref", "level_below_required"),
+            for row in result["refused"]] == [("Junior Ref", "level_below_required"),
         ("Club Ref", "affiliated_with_playing_team"), ("Banned Ref", "official_not_active"),
         ("Far Ref", "travel_over_max"), ("Mystery Ref", "travel_unknown")]
     assert unknown["id"] == result["refused"][-1]["official_id"]
@@ -41,7 +41,7 @@ def test_official_recommendations_after_assignment(
     result = planning_adapters.official_recommendations(
         repo, int(fixture["id"]), travel_km={int(senior["id"]): 10})
     assert result["ranked"] == []
-    assert result["refused"] == [{ "official_id": senior["id"], "official": "Senior Ref",
+    assert result["refused"] == [{"official_id": senior["id"], "official": "Senior Ref",
         "reason": "already_assigned"}]
     assert result["crew"]["missing"] == [["assistant", 2], ["fourth_official", 1]]
     assert result["crew"]["completeness_basis_points"] == 2500
@@ -56,21 +56,21 @@ def test_official_recommendations_refuse_unknown_role(
 
 def test_arrears_ageing_report_buckets_demo_invoices(repo: Repository, demo: dict) -> None:
     # Four team invoices of 50000, issued 2026-08-20, due 2026-09-19.
-    current = planning_adapters.arrears_ageing_report( repo, as_of="2026-09-19")
+    current = planning_adapters.arrears_ageing_report(repo, as_of="2026-09-19")
     assert current["invoice_count"] == 4
     assert current["oldest_due_on"] == "2026-09-19"
     assert current["total_cents"] == 200000
-    assert current["buckets"][0] == { "label": "current", "cents": 200000, "count": 4}
+    assert current["buckets"][0] == {"label": "current", "cents": 200000, "count": 4}
     aged = planning_adapters.arrears_ageing_report(
         repo, as_of="2026-10-01", season_id=int(demo["season_id"]))
-    assert aged["buckets"][1] == { "label": "days_1_30", "cents": 200000, "count": 4}
+    assert aged["buckets"][1] == {"label": "days_1_30", "cents": 200000, "count": 4}
     assert aged["buckets"][0]["cents"] == 0
-    ancient = planning_adapters.arrears_ageing_report( repo, as_of="2026-12-31",
+    ancient = planning_adapters.arrears_ageing_report(repo, as_of="2026-12-31",
         team_id=int(demo["team_ids"][0]))
     assert ancient["invoice_count"] == 1
-    assert ancient["buckets"][-1] == { "label": "over_90", "cents": 50000, "count": 1}
+    assert ancient["buckets"][-1] == {"label": "over_90", "cents": 50000, "count": 1}
     with refused("not_found"):
-        planning_adapters.arrears_ageing_report( repo, as_of="2026-10-01", team_id=999999)
+        planning_adapters.arrears_ageing_report(repo, as_of="2026-10-01", team_id=999999)
 
 
 def test_expiry_report_merges_documents_and_clearances(repo: Repository, setup: dict,
@@ -91,13 +91,13 @@ def test_expiry_report_merges_documents_and_clearances(repo: Repository, setup: 
     assert report["total"] == 2
     by_label = {bucket["label"]: bucket for bucket in report["buckets"]}
     assert by_label["expired"]["count"] == 0
-    assert by_label["due_within_7_days"]["items"] == [{ "kind": "document", "id": soon["id"],
+    assert by_label["due_within_7_days"]["items"] == [{"kind": "document", "id": soon["id"],
         "expires_on": "2026-09-05", "days_until": 4}]
-    assert by_label["due_within_30_days"]["items"] == [{ "kind": "clearance", "id": clearance["id"],
+    assert by_label["due_within_30_days"]["items"] == [{"kind": "clearance", "id": clearance["id"],
         "expires_on": "2026-09-20", "days_until": 19}]
     assert by_label["later"]["count"] == 0
     with refused("invalid_horizons", exc=InputError):
-        planning_adapters.expiry_report( repo, as_of="2026-09-01", horizons=(30, 7))
+        planning_adapters.expiry_report(repo, as_of="2026-09-01", horizons=(30, 7))
 
 
 def test_candidate_split_refusal_order() -> None:
@@ -108,16 +108,16 @@ def test_candidate_split_refusal_order() -> None:
         _candidate_split,
     )
 
-    picture = _AssignmentPicture( busy=frozenset(), last_end={}, already=frozenset({1}),
+    picture = _AssignmentPicture(busy=frozenset(), last_end={}, already=frozenset({1}),
         crew_roles=(), assessors=0, familiar={})
-    officials = [ {"id": 1, "qualification_level": 5, "max_travel_km": None,
+    officials = [{"id": 1, "qualification_level": 5, "max_travel_km": None,
          "affiliated_team_id": None, "status": "active"},
         {"id": 2, "qualification_level": 5, "max_travel_km": 10,
          "affiliated_team_id": None, "status": "active"},
         {"id": 3, "qualification_level": 5, "max_travel_km": 10,
          "affiliated_team_id": None, "status": "active"},
         {"id": 4, "qualification_level": 5, "max_travel_km": 10,
-         "affiliated_team_id": 7, "status": "active"}, ]
+         "affiliated_team_id": 7, "status": "active"},]
     candidates, refused = _candidate_split(
         officials, picture, {2: 40, 4: 5}, datetime(2026, 9, 5, 15, 0))
     assert refused == [(1, "already_assigned"), (2, "travel_over_max"), (3, "travel_unknown")]

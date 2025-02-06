@@ -45,7 +45,7 @@ def test_cup_round_order_and_findings() -> None:
     assert_refusals((
         ("handoff_per_group", lambda: audit_group_handoff(
             (), (), qualifiers_per_group=0)),
-        ("cup_round_counts", lambda: cup_round_order((("final", 1, 2),))), ), InputError)
+        ("cup_round_counts", lambda: cup_round_order((("final", 1, 2),))),), InputError)
 
 
 def test_bracket_completion_forecast_remaining_work() -> None:

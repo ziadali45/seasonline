@@ -213,7 +213,7 @@ def group_qualification(groups: Mapping[str, Sequence[GroupEntry]], *,
                   for group_name in sorted(ranked)
                   for rank, row in enumerate(ranked[group_name][:top_per_group], start=1)]
     candidates = sorted(((name, ranked[name][top_per_group]) for name in ranked),
-                        key=lambda pair: (_rank_key(pair[1]), pair[0]) ) if best_runners_up else []
+                        key=lambda pair: (_rank_key(pair[1]), pair[0])) if best_runners_up else []
     qualifiers.extend(Qualifier(row.entry_team, group_name, top_per_group + 1,
                                 "best_runner_up", row.points, row.goal_difference)
                       for group_name, row in candidates[:best_runners_up])

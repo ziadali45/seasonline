@@ -79,4 +79,4 @@ def test_officials_fairness_refusal_codes() -> None:
      "invalid_fee_record"),  # negative travel
     (lambda: _of.monthly_statements((_of.FeeRecord(0, _date(2027, 3, 1), 100, 2),)),
      "invalid_fee_record"),  # non-positive official
-    (lambda: _of.monthly_statements((), travel_cents_per_km=-1), "invalid_travel_rate"), ])
+    (lambda: _of.monthly_statements((), travel_cents_per_km=-1), "invalid_travel_rate"),])
