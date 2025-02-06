@@ -96,4 +96,4 @@ def test_audit_refusal_codes() -> None:
         (lambda: travel_burden([fx(1, 1, 4, venue=30)], HOMES, DISTANCES),
          "plan_distance_missing"),
         (lambda: travel_burden([fx(1, 1, 2)], HOMES, {(10, 20): -3}),
-     "plan_distance_negative"), ])
+     "plan_distance_negative"),])

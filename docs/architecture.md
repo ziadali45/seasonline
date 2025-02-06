@@ -232,5 +232,9 @@ forecast expiry, age transitions, homegrown quotas and squad
 depth; `readiness_forecast.py` forecasts certification expiry,
 official grade coverage and venue readiness; `season_closeout.py`
 composes fees, discipline, archive and honours sections into one
-readiness verdict. Adapters read stored rows into plain facts;
-the pure verdicts never touch the database.
+readiness verdict. One-row summary views live in
+`cup_summaries.py`, `eligibility_summaries.py`,
+`readiness_summaries.py` and `closeout_summaries.py`, so boards
+present the numbers the pure engines judged without re-deriving
+them. Adapters read stored rows into plain facts; the pure
+verdicts never touch the database.

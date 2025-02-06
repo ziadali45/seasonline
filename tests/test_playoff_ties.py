@@ -13,7 +13,7 @@ from tests.factories import (
 
 
 def test_away_goals_decide_two_legged_tie(repo: Repository) -> None:
-    setup, _bracket, semis = seeded_playoff( repo, name="Away Cup", legs=2, away_goals=True)
+    setup, _bracket, semis = seeded_playoff(repo, name="Away Cup", legs=2, away_goals=True)
     # Alpha v Delta: 1-1 then 2-2 at Delta, Alpha's two away goals win it.
     outcome = record_tie(repo, semis[0], first_home_goals=1,
                          first_away_goals=1, second_home_goals=2, second_away_goals=2)

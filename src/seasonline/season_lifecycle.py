@@ -18,9 +18,9 @@ from seasonline.errors import InputError, collect_blockers
 
 PHASES = ("setup", "registration", "fixtures", "play", "playoffs", "awards", "complete", "archive")
 
-STATUS_OF_PHASE = { "setup": "draft", "registration": "registration", "fixtures": "fixtures",
+STATUS_OF_PHASE = {"setup": "draft", "registration": "registration", "fixtures": "fixtures",
     "play": "active", "playoffs": "playoffs", "awards": "awards",
-    "complete": "complete", "archive": "archived", }
+    "complete": "complete", "archive": "archived",}
 PHASE_OF_STATUS = {status: phase for phase, status in STATUS_OF_PHASE.items()}
 
 # Phases from which a season that never ran may be archived directly.
@@ -130,7 +130,7 @@ class SeasonDates:
 
 def _archive_blockers(facts: SeasonFacts) -> list[str]:
     """Archive refuses while discipline, money or play is still open."""
-    archive_checks = ( (facts.open_cases, "open_discipline_cases"),
+    archive_checks = ((facts.open_cases, "open_discipline_cases"),
         (facts.open_balance_cents, "unsettled_fees_cents"),
         (facts.active_suspensions, "active_suspensions"),
         (facts.unsettled_fixtures, "unsettled_fixtures"),
@@ -148,7 +148,7 @@ def blockers_for(target: str, facts: SeasonFacts, dates: SeasonDates,
     failing fast, so an operator sees the whole list in one refusal.
     """
     phase_index(target)
-    checks: dict[str, tuple[tuple[bool, str], ...]] = { "registration": (
+    checks: dict[str, tuple[tuple[bool, str], ...]] = {"registration": (
             (dates.registration_opens_on > dates.registration_closes_on,
              "registration_window_inverted"), (as_of > dates.registration_closes_on,
              f"registration_already_closed:{dates.registration_closes_on}"),

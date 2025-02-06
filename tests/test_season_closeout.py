@@ -43,7 +43,7 @@ def test_closeout_refusals() -> None:
              SectionFact("honours")))),
         ("closeout_items", lambda: closeout_composite((
             SectionFact("fees", (), 5, 4), SectionFact("discipline"),
-            SectionFact("archive"), SectionFact("honours")))), ), InputError)
+            SectionFact("archive"), SectionFact("honours")))),), InputError)
 
 
 def test_discipline_closeout_blocks_open_work() -> None:
@@ -91,7 +91,7 @@ def test_honours_closeout_blocks_unheld_ceremonies() -> None:
                             awards_total=0).honours_fact.section_open_items == 0
     assert_refusals((("honours_counts_order", lambda: honours_closeout(
             brackets_total=1, brackets_complete=2, ceremonies_held=0,
-            awards_open=0, awards_total=0)), ), InputError)
+            awards_open=0, awards_total=0)),), InputError)
 
 
 def test_archive_closeout_blocks_live_state() -> None:
@@ -232,3 +232,35 @@ def test_season_closeout_summary_row(repo: Repository) -> None:
     assert closeout_row["season"] == closeout_setup["season"]["name"]
     assert isinstance(closeout_row["ready"], bool)
     assert len(closeout_row["sections"]) == 4
+
+
+def test_closeout_blocker_and_score_summaries(
+        repo: Repository) -> None:
+    from seasonline.closeout_summaries import (
+        closeout_blocker_summary,
+        closeout_score_summary,
+    )
+    from tests.factories import league_setup
+
+    summary_setup = league_setup(repo)
+    summary_season = int(summary_setup["season"]["id"])
+    blocker_row = closeout_blocker_summary(
+        repo, season_id=summary_season, as_of="2026-09-01")
+    assert set(blocker_row["open_by_section"]) == {
+        "fees", "discipline", "archive", "honours"}
+    score_row = closeout_score_summary(
+        repo, season_id=summary_season, as_of="2026-09-01")
+    assert score_row["blocker_count"] == len(blocker_row["blockers"])
+    assert isinstance(score_row["score_basis_points"], int)
+
+
+def test_closeout_ready_summary_row(repo: Repository) -> None:
+    from seasonline.closeout_summaries import closeout_ready_summary
+    from tests.factories import league_setup
+
+    ready_setup = league_setup(repo)
+    ready_row = closeout_ready_summary(
+        repo, season_id=int(ready_setup["season"]["id"]),
+        as_of="2026-09-01")
+    assert isinstance(ready_row["ready"], bool)
+    assert ready_row["season_id"] == int(ready_setup["season"]["id"])

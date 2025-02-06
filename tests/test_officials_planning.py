@@ -171,4 +171,4 @@ def test_officials_planning_refusal_codes() -> None:
     (lambda: _op.recommend_appointments((), _fixture(), limit=0), "invalid_limit"),
     (lambda: _op.recommend_appointments((), _fixture(), limit=-3), "invalid_limit"),
     (lambda: _op.replacement_urgency(KICKOFF, KICKOFF + _dt.timedelta(minutes=1)),
-     "withdrawal_after_kickoff"), ])
+     "withdrawal_after_kickoff"),])

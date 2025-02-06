@@ -46,7 +46,7 @@ def test_migration_eight_creates_write_off_table(tmp_path: Path) -> None:
 
 def test_write_off_transition_is_domain_managed(repo: Repository, setup: dict) -> None:
     invoice = issued_invoice(repo, setup, 10000, "2026-09-01")
-    request = repo.create( "write-off-request",
+    request = repo.create("write-off-request",
         {"invoice_id": int(invoice["id"]), "amount_cents": 4000,
          "reason": "hardship", "requested_by": "treasurer",
          "requested_on": "2026-09-10"},

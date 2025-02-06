@@ -91,7 +91,7 @@ def test_champion_path_board_and_undecided_refusal(repo: Repository) -> None:
     _setup, bracket = complete_playoff(repo, name="Path Cup", winner_index=0)
     champion_board = bracket_champion_path(repo, int(bracket["id"]))
     assert champion_board["champion"] == "Alpha" and champion_board["wins"] == 2
-    assert [step["round_name"] for step in champion_board["steps"]] == [ "semi-final", "final"]
+    assert [step["round_name"] for step in champion_board["steps"]] == ["semi-final", "final"]
     assert champion_board["findings"] == []
     _setup2, open_bracket, _semis = seeded_playoff(repo, name="Open Path Cup")
     with refused("champion_undecided", RefusalError):
@@ -156,3 +156,27 @@ def test_bracket_board_summaries(repo: Repository) -> None:
         repo, season_id=int(board_setup["season"]["id"]),
         as_of="2026-09-01")
     assert season_row["brackets"] >= 1
+
+
+def test_bracket_soundness_summary(repo: Repository) -> None:
+    from seasonline.cup_summaries import bracket_soundness_summary
+
+    _soundness_setup, soundness_bracket, _soundness_semis = seeded_playoff(
+        repo, name="Soundness Cup")
+    soundness_row = bracket_soundness_summary(
+        repo, int(soundness_bracket["id"]))
+    assert soundness_row["name"] == "Soundness Cup"
+    assert isinstance(soundness_row["sound"], bool)
+    assert soundness_row["champion"] is None
+
+
+def test_cup_ready_summary_row(repo: Repository) -> None:
+    from seasonline.cup_summaries import cup_ready_summary
+
+    ready_setup, _ready_bracket, _ready_semis = seeded_playoff(
+        repo, name="Ready Cup")
+    ready_row = cup_ready_summary(
+        repo, season_id=int(ready_setup["season"]["id"]),
+        as_of="2026-09-01")
+    assert ready_row["all_complete"] is False
+    assert ready_row["brackets"] >= 1

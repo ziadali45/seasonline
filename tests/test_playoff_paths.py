@@ -14,7 +14,7 @@ from seasonline.playoff_paths import (
 from tests.factories import assert_refusals
 
 SURVIVORS = [("Wolves", 8), ("Xenial", 1), ("York", 5), ("Zephyr", 3)]
-GROUPS = { "A": [GroupEntry("A1", 7, 5, 9, 2), GroupEntry("A2", 4, 0, 4, 1),
+GROUPS = {"A": [GroupEntry("A1", 7, 5, 9, 2), GroupEntry("A2", 4, 0, 4, 1),
           GroupEntry("A3", 4, 0, 4, 5), GroupEntry("A4", 1, -5, 1, 0)],
     "B": [GroupEntry("B1", 9, 6, 8, 0), GroupEntry("B2", 5, 1, 5, 3),
           GroupEntry("B3", 2, -2, 2, 1), GroupEntry("B4", 0, -5, 0, 9)],

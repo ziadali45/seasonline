@@ -42,7 +42,7 @@ def bracket_summary(repo: Repository, bracket_id: int) -> dict[str, object]:
     rounds: dict[str, dict[str, int]] = {}
     for slot in slots:
         round_name = str(slot["round_name"])
-        tally = rounds.setdefault( round_name, {"slots": 0, "decided": 0, "byes": 0, "pending": 0})
+        tally = rounds.setdefault(round_name, {"slots": 0, "decided": 0, "byes": 0, "pending": 0})
         tally["slots"] += 1
         sides = [name for name in (slot["home_team"], slot["away_team"])
                  if name is not None]
@@ -58,7 +58,7 @@ def bracket_summary(repo: Repository, bracket_id: int) -> dict[str, object]:
                 third_place = slot["winner"]
         if slot["status"] in ("seeded", "scheduled"):
             tally["pending"] += 1
-            pending.append({ "round_name": round_name,
+            pending.append({"round_name": round_name,
                 "slot_number": slot["slot_number"], "home_team": slot["home_team"],
                 "away_team": slot["away_team"], "fixture_id": slot["fixture_id"]})
     alive = sorted(entrants - eliminated)
@@ -139,7 +139,7 @@ def bracket_aggregate_board(repo: Repository, bracket_id: int) -> dict[str, obje
     verifiable tie agrees and nothing is left unverifiable.
     """
     board_bracket, _board_division = bracket_and_division(repo, bracket_id)
-    board_rows = repo.store.query( "SELECT s.round_name, s.slot_number, s.status, s.fixture_id,"
+    board_rows = repo.store.query("SELECT s.round_name, s.slot_number, s.status, s.fixture_id,"
         " f.home_score, f.away_score, f.status AS fixture_status,"
         + BRACKET_SLOT_TEAMS
         + " LEFT JOIN fixtures f ON f.id = s.fixture_id"
@@ -154,13 +154,13 @@ def bracket_aggregate_board(repo: Repository, bracket_id: int) -> dict[str, obje
         elif board_row["home_score"] is None or board_row["away_score"] is None:
             board_unverifiable.append(f"fixture_without_score:{board_label}")
         else:
-            board_records.append(TieRecord( tie_round=str(board_row["round_name"]),
+            board_records.append(TieRecord(tie_round=str(board_row["round_name"]),
                 tie_slot=int(str(board_row["slot_number"])), tie_team_a=str(board_row["home_team"]),
                 tie_team_b=str(board_row["away_team"]),
                 tie_legs=((int(str(board_row["home_score"])), int(str(board_row["away_score"]))),),
                 tie_recorded_winner=(str(board_row["winner"])
                                      if board_row["winner"] is not None else None)))
-    board_verdict = aggregate_board( tuple(board_records),
+    board_verdict = aggregate_board(tuple(board_records),
         away_goals_rule=bool(board_bracket["away_goals_rule"]))
     return {"bracket_id": bracket_id, "name": board_bracket["name"], "legs": board_bracket["legs"],
             "away_goals_rule": bool(board_bracket["away_goals_rule"]),
@@ -221,10 +221,10 @@ def season_cup_completion(repo: Repository, *, season_id: int,
     """
     cup_season = repo.get("season", season_id)
     cup_day = as_of_date(as_of)
-    cup_bracket_rows = repo.store.query( "SELECT b.id, b.name, b.status, d.name AS division"
+    cup_bracket_rows = repo.store.query("SELECT b.id, b.name, b.status, d.name AS division"
         " FROM playoff_brackets b" + BRACKET_DIVISION_JOIN
         + " WHERE d.season_id = ? ORDER BY b.name, b.id", (season_id,))
-    cup_slot_rows = repo.store.query( "SELECT s.bracket_id, s.round_name, s.slot_number, s.status,"
+    cup_slot_rows = repo.store.query("SELECT s.bracket_id, s.round_name, s.slot_number, s.status,"
         " s.home_seed, s.away_seed," + BRACKET_SLOT_TEAMS
         + " JOIN playoff_brackets b ON b.id = s.bracket_id"
         " JOIN divisions d ON d.id = b.division_id"
@@ -233,7 +233,7 @@ def season_cup_completion(repo: Repository, *, season_id: int,
     for cup_row in cup_slot_rows:
         cup_facts_by_bracket.setdefault(int(str(cup_row["bracket_id"])), []).append(
             _slot_fact(cup_row))
-    cup_verdict = cup_completion(tuple( (str(cup_bracket["name"]), str(cup_bracket["status"]),
+    cup_verdict = cup_completion(tuple((str(cup_bracket["name"]), str(cup_bracket["status"]),
          tuple(cup_facts_by_bracket.get(int(str(cup_bracket["id"])), ())))
         for cup_bracket in cup_bracket_rows))
     return {"season_id": season_id, "season": cup_season["name"],

@@ -5,12 +5,12 @@ from seasonline.readiness_forecast import CertFact, certification_expiry_forecas
 from seasonline.repository import Repository
 from tests.factories import assert_refusals
 
-CERT_FACTS = ( CertFact("venue", "Arena", "insurance", "2026-08-01"),
+CERT_FACTS = (CertFact("venue", "Arena", "insurance", "2026-08-01"),
     CertFact("venue", "Arena", "licence", "2026-09-20"),
     CertFact("official", "Ref One", "licence", "2026-11-15"),
     CertFact("official", "Ref Two", "licence", "2027-06-01"),
     CertFact("venue", "Dome", "insurance", None),
-    CertFact("venue", "Dome", "insurance", "2025-01-01", "superseded"), )
+    CertFact("venue", "Dome", "insurance", "2025-01-01", "superseded"),)
 
 
 def test_certification_forecast_buckets_and_blockers() -> None:
@@ -23,7 +23,7 @@ def test_certification_forecast_buckets_and_blockers() -> None:
     assert cert_verdict.cert_expiring_90 == 3
     assert cert_verdict.cert_share_90_bp == 6000
     assert cert_verdict.cert_next_expiry == "2026-09-20"
-    assert cert_verdict.cert_blockers == ( "certification_expired:1", "certification_no_expiry:1")
+    assert cert_verdict.cert_blockers == ("certification_expired:1", "certification_no_expiry:1")
 
 
 def test_certification_forecast_empty_is_clean() -> None:
@@ -38,7 +38,7 @@ def test_certification_forecast_refusals() -> None:
         ("cert_owner", lambda: certification_expiry_forecast(
             (CertFact("venue", " ", "licence", None),), as_of="2026-09-01")),
         ("cert_kind", lambda: certification_expiry_forecast(
-            (CertFact("venue", "Arena", "", None),), as_of="2026-09-01")), ), InputError)
+            (CertFact("venue", "Arena", "", None),), as_of="2026-09-01")),), InputError)
 
 
 def test_certification_forecast_board_over_documents(repo: Repository) -> None:
@@ -89,7 +89,7 @@ def test_official_grade_coverage_by_tier() -> None:
         ("grade_level", lambda: official_grade_coverage(
             (OfficialFact("Ref", "referee", 11),), division_tier=1)),
         ("coverage_crew", lambda: official_grade_coverage(
-            (), division_tier=1, crew_per_fixture=0)), ), InputError)
+            (), division_tier=1, crew_per_fixture=0)),), InputError)
 
 
 def test_division_official_coverage_board(repo: Repository) -> None:
@@ -295,3 +295,22 @@ def test_readiness_board_summaries(repo: Repository) -> None:
         repo, int(board_setup["venue"]["id"]), as_of="2026-09-01",
         division_tier=8)
     assert venue_row["venue_id"] == int(board_setup["venue"]["id"])
+
+
+def test_league_and_division_readiness_summaries(
+        repo: Repository) -> None:
+    from seasonline.readiness_summaries import (
+        division_readiness_blockers,
+        league_readiness_summary,
+    )
+    from tests.factories import league_setup, make_official
+
+    league_setup_row = league_setup(repo)
+    make_official(repo, "League Ref", qualification_level=5)
+    league_row = league_readiness_summary(repo, as_of="2026-09-01")
+    assert "League Ref" in league_row["unlicensed_officials"]
+    assert league_row["ready"] is False
+    blockers_row = division_readiness_blockers(
+        repo, int(league_setup_row["division"]["id"]), as_of="2026-09-01")
+    assert blockers_row["division"] == league_setup_row["division"]["name"]
+    assert isinstance(blockers_row["venue_blockers"], list)

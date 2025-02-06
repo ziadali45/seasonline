@@ -13,7 +13,7 @@ def _duty(official: int, competition: str, on: date,
                     duty_on=on, duty_role=role)
 
 
-DUTIES = ( _duty(1, "Premier", date(2026, 9, 12)),
+DUTIES = (_duty(1, "Premier", date(2026, 9, 12)),
     _duty(1, "Cup", date(2026, 9, 12), "assistant-1"), _duty(1, "Premier", date(2026, 9, 19)),
     _duty(2, "Premier", date(2026, 9, 12)), _duty(2, "Premier", date(2026, 9, 13)),
     _duty(3, "Cup", date(2026, 9, 12)), _duty(3, "Cup", date(2026, 9, 26)),
@@ -65,7 +65,7 @@ def test_duty_week_lines_exact() -> None:
     assert [(duty_row.dutyweek_official_id, duty_row.dutyweek_week_start.isoformat(),
              duty_row.dutyweek_duties, duty_row.dutyweek_competitions,
              duty_row.dutyweek_same_day, duty_row.dutyweek_verdict)
-            for duty_row in duty_lines] == [ (1, "2026-09-07", 2, ("Cup", "Premier"), 1, "busy"),
+            for duty_row in duty_lines] == [(1, "2026-09-07", 2, ("Cup", "Premier"), 1, "busy"),
         (2, "2026-09-07", 2, ("Premier",), 0, "clear"), (3, "2026-09-07", 1, ("Cup",), 0, "clear"),
         (1, "2026-09-14", 1, ("Premier",), 0, "clear"), (3, "2026-09-21", 1, ("Cup",), 0, "clear")]
     capped = duty_week_lines(DUTIES, max_per_week=2)
@@ -108,9 +108,9 @@ def test_official_rest_lines_exact() -> None:
              restline_row.restline_minimum_gap_days, restline_row.restline_mean_gap_basis_points,
              restline_row.restline_breaches, restline_row.restline_cross_competition_breaches,
              restline_row.restline_verdict) for restline_row in
-            restline_lines] == [ (1, 3, 0, 5_000, 1, 1, "squeezed"),
+            restline_lines] == [(1, 3, 0, 5_000, 1, 1, "squeezed"),
         (2, 2, 1, 1_428, 1, 0, "tight"), (3, 2, 14, 20_000, 0, 0, "rested")]
-    restline_single = official_rest_lines( (_duty(9, "Premier", date(2026, 10, 3)),))
+    restline_single = official_rest_lines((_duty(9, "Premier", date(2026, 10, 3)),))
     assert (restline_single[0].restline_minimum_gap_days,
             restline_single[0].restline_mean_gap_basis_points,
             restline_single[0].restline_verdict) == (0, 0, "rested")

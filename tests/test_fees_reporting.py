@@ -154,7 +154,7 @@ def test_due_horizon_refusals_and_property() -> None:
     assert_refusals(horizon_cases, InputError)
     horizon_rng = random.Random(20270102)
     for _horizon_trial in range(150):
-        due_rows = tuple(_invoice(  # horizon property rows
+        due_rows = tuple(_invoice(# horizon property rows
             index + 1, AS_OF + timedelta(days=horizon_rng.randint(-60, 90)),
             horizon_rng.randint(0, 50000))
             for index in range(horizon_rng.randint(0, 12)))

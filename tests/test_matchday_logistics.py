@@ -165,4 +165,4 @@ def test_matchday_logistics_refusal_codes() -> None:
                                      2, AS_OF_MOMENT, 1), "invalid_priority"),
         (lambda: _ml.waitlist_promotions(
             (_ml.WaitlistEntry(1, 11, 2, 0, AS_OF_MOMENT + _span(days=1)),),
-        2, AS_OF_MOMENT, 1), "joined_in_future"), ])
+        2, AS_OF_MOMENT, 1), "joined_in_future"),])

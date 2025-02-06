@@ -216,3 +216,38 @@ def season_cup_summary(repo: Repository, *, season_id: int,
             "not_started": season_board["not_started"],
             "all_complete": season_board["all_complete"],
             "blockers": season_board["blockers"]}
+
+
+def bracket_soundness_summary(repo: Repository,
+                              bracket_id: int) -> dict[str, object]:
+    """Progression and aggregate soundness judged together."""
+    soundness_audit = bracket_progression_audit(repo, bracket_id)
+    soundness_aggregate = bracket_aggregate_board(repo, bracket_id)
+    return {"bracket_id": bracket_id, "name": soundness_audit["name"],
+            "progression_sound": soundness_audit["sound"],
+            "aggregate_sound": soundness_aggregate["sound"],
+            "sound": bool(soundness_audit["sound"])
+            and bool(soundness_aggregate["sound"]),
+            "champion": soundness_audit["champion"],
+            "findings": _cup_str_list(soundness_audit["findings"])
+            + _cup_str_list(soundness_aggregate["findings"])
+            + _cup_str_list(soundness_aggregate["unverifiable"])}
+
+
+def _cup_str_list(value: object) -> list[str]:
+    """String list from a board row, empty for anything else."""
+    if isinstance(value, list):
+        return [str(item) for item in value]
+    return []
+
+
+def cup_ready_summary(repo: Repository, *, season_id: int,
+                      as_of: str) -> dict[str, object]:
+    """All cups complete or not, with blockers named."""
+    ready_board = season_cup_completion(
+        repo, season_id=season_id, as_of=as_of)
+    return {"season_id": season_id, "as_of": as_of,
+            "all_complete": ready_board["all_complete"],
+            "complete": ready_board["complete"],
+            "brackets": ready_board["brackets"],
+            "blockers": ready_board["blockers"]}

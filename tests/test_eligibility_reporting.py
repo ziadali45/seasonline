@@ -17,7 +17,7 @@ def test_expiry_horizon_exact_states() -> None:
         ExpiryFacts(3, "Cara", "registration", date(2027, 5, 29)),
         ExpiryFacts(4, "Dan", "clearance", date(2026, 10, 1))))
     assert [(expiry_line.expiry_player_id, expiry_line.expiry_state, expiry_line.days_remaining)
-            for expiry_line in horizon.expiry_lines] == [ (1, "expired", -1), (4, "expiring", 0),
+            for expiry_line in horizon.expiry_lines] == [(1, "expired", -1), (4, "expiring", 0),
                 (2, "expiring", 19), (3, "current", 240)]
     assert (horizon.expired_count, horizon.expiring_count) == (1, 2)
     assert horizon.current_count == 1
@@ -26,14 +26,14 @@ def test_expiry_horizon_exact_states() -> None:
 
 
 def test_expiry_horizon_refusals_and_property() -> None:
-    expiry_cases = ( ("expiry_warn_days", lambda: assess_expiry_horizon(
+    expiry_cases = (("expiry_warn_days", lambda: assess_expiry_horizon(
             as_of=AS_OF, expiries=(), warn_days=-1)), ("expiry_kind", lambda: assess_expiry_horizon(
-            as_of=AS_OF, expiries=( ExpiryFacts(1, "Alex", "passport", AS_OF),))),
+            as_of=AS_OF, expiries=(ExpiryFacts(1, "Alex", "passport", AS_OF),))),
     )
     assert_refusals(expiry_cases, InputError)
     expiry_rng = random.Random(20270103)
     for _expiry_trial in range(150):
-        expiry_rows = tuple(ExpiryFacts( index + 1, f"Player {index + 1}",
+        expiry_rows = tuple(ExpiryFacts(index + 1, f"Player {index + 1}",
             expiry_rng.choice(("registration", "clearance")),
             AS_OF + timedelta(days=expiry_rng.randint(-90, 300)))
             for index in range(expiry_rng.randint(0, 10)))
@@ -69,7 +69,7 @@ def test_season_expiry_horizon_domain(repo, setup) -> None:
 def test_division_census_exact_bands() -> None:
     from seasonline.eligibility_reporting import assess_division_census
 
-    census = assess_division_census( ages=(14, 16, 17, 19, 22, 22, 30), min_age=16, max_age=24)
+    census = assess_division_census(ages=(14, 16, 17, 19, 22, 22, 30), min_age=16, max_age=24)
     assert [(division_line.age_band, division_line.player_count, division_line.share_basis_points)
             for division_line in census.census_lines] == [
                 ("under_16", 1, 1428), ("age_16_17", 2, 2857),
@@ -83,11 +83,11 @@ def test_division_census_exact_bands() -> None:
 def test_division_census_refusals_and_property() -> None:
     from seasonline.eligibility_reporting import assess_division_census
 
-    census_cases = ( ("census_min_age", lambda: assess_division_census(
+    census_cases = (("census_min_age", lambda: assess_division_census(
             ages=(), min_age=-1)), ("census_max_age", lambda: assess_division_census(
             ages=(), max_age=-1)), ("census_age_band", lambda: assess_division_census(
             ages=(), min_age=20, max_age=18)),
-        ("census_age", lambda: assess_division_census(ages=(-3,))), )
+        ("census_age", lambda: assess_division_census(ages=(-3,))),)
     assert_refusals(census_cases, InputError)
     census_rng = random.Random(20270104)
     for _census_trial in range(150):
@@ -95,7 +95,7 @@ def test_division_census_refusals_and_property() -> None:
                      for _ in range(census_rng.randint(0, 30)))
         judged = assess_division_census(ages=ages, min_age=16, max_age=24)
         assert sum(division_line.player_count for division_line in judged.census_lines) == len(ages)
-        assert judged.outside_band_count == sum( 1 for age in ages if age < 16 or age > 24)
+        assert judged.outside_band_count == sum(1 for age in ages if age < 16 or age > 24)
         assert sum(division_line.share_basis_points
                    for division_line in judged.census_lines) <= 10000
 

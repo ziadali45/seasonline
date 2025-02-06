@@ -68,7 +68,7 @@ def closeout_composite(sections: Sequence[SectionFact]) -> CloseoutVerdict:
                    or closeout_section.section_open_items
                    > closeout_section.section_total_items, "closeout_items",
                    f"{closeout_name} open items lie within its total")
-        closeout_blockers.extend( f"{closeout_name}:{blocker}"
+        closeout_blockers.extend(f"{closeout_name}:{blocker}"
             for blocker in closeout_section.section_blockers)
         if closeout_section.section_open_items \
                 and not closeout_section.section_blockers:
@@ -81,7 +81,7 @@ def closeout_composite(sections: Sequence[SectionFact]) -> CloseoutVerdict:
         closeout_item_total += closeout_section.section_total_items
     closeout_next = next((name for name, clear, _open in closeout_rows
                           if not clear), None)
-    return CloseoutVerdict( closeout_ready=not closeout_blockers,
+    return CloseoutVerdict(closeout_ready=not closeout_blockers,
         closeout_score_bp=basis_points_of(
             closeout_item_total - closeout_open_total, closeout_item_total)
         if closeout_item_total else (10000 if not closeout_blockers else 0),
@@ -143,8 +143,8 @@ def discipline_closeout(cases: Sequence[DisciplineFact], *,
         f"pending_appeals:{pending_appeals}" if pending_appeals else "",
         f"unpaid_fines_cents:{discipline_fines}"
         if discipline_fines else "") if blocker)
-    return DisciplineSection( discipline_open_cases=len(discipline_open),
-        discipline_appealed_cases=sum( 1 for case in cases if case.discipline_status == "appealed"),
+    return DisciplineSection(discipline_open_cases=len(discipline_open),
+        discipline_appealed_cases=sum(1 for case in cases if case.discipline_status == "appealed"),
         discipline_active_suspensions=active_suspensions,
         discipline_pending_appeals=pending_appeals,
         discipline_oldest_open_days=(max(discipline_ages)
@@ -190,7 +190,7 @@ def honours_closeout(*, brackets_total: int, brackets_complete: int,
         f"ceremonies_not_held:{brackets_complete - ceremonies_held}"
         if ceremonies_held < brackets_complete else "",
         f"awards_open:{awards_open}" if awards_open else "") if blocker)
-    return HonoursSection( honours_brackets=brackets_total,
+    return HonoursSection(honours_brackets=brackets_total,
         honours_brackets_complete=brackets_complete, honours_ceremonies_held=ceremonies_held,
         honours_awards_open=awards_open, honours_fact=SectionFact(
             section_name="honours", section_blockers=honours_blockers,
