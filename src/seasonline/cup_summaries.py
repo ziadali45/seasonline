@@ -53,12 +53,10 @@ def cup_completion_summary(
             "blockers": list(summary_forecast.forecast_blockers)}
 
 
-def group_handoff_summary(qualifiers: Sequence[QualifierFact],
-                          seeded_teams: Sequence[str], *,
+def group_handoff_summary(qualifiers: Sequence[QualifierFact], seeded_teams: Sequence[str], *,
                           qualifiers_per_group: int = 2) -> dict[str, object]:
     """One-row group-to-knockout hand-off verdict for boards."""
-    handoff_verdict = audit_group_handoff(
-        qualifiers, seeded_teams,
+    handoff_verdict = audit_group_handoff(qualifiers, seeded_teams,
         qualifiers_per_group=qualifiers_per_group)
     handoff_groups = sorted({fact.qualifier_group for fact in qualifiers})
     return {"groups": handoff_groups,
@@ -74,8 +72,7 @@ def progression_summary(facts: Sequence[SlotFact]) -> dict[str, object]:
     return {"slots": progression_verdict.audit_slots,
             "decided": progression_verdict.audit_decided,
             "pending": progression_verdict.audit_pending,
-            "byes": progression_verdict.audit_byes,
-            "completion_basis_points":
+            "byes": progression_verdict.audit_byes, "completion_basis_points":
                 progression_verdict.audit_completion_bp,
             "champion": progression_verdict.audit_champion,
             "sound": progression_verdict.audit_sound,
@@ -103,12 +100,10 @@ def champion_path_summary(facts: Sequence[SlotFact],
     path_verdict = champion_path(facts, champion)
     return {"champion": path_verdict.path_champion,
             "wins": path_verdict.path_wins,
-            "byes": path_verdict.path_byes,
-            "upsets": path_verdict.path_upsets,
+            "byes": path_verdict.path_byes, "upsets": path_verdict.path_upsets,
             "hardest_opponent": path_verdict.path_hardest_opponent,
             "steps": [{"round_name": step.step_round,
-                       "opponent": step.step_opponent,
-                       "outcome": step.step_outcome}
+                       "opponent": step.step_opponent, "outcome": step.step_outcome}
                       for step in path_verdict.path_steps],
             "findings": list(path_verdict.path_findings)}
 
@@ -133,8 +128,7 @@ def advancement_summary(facts: Sequence[SlotFact]) -> dict[str, object]:
 
 
 def cup_completion_row(
-        brackets: Sequence[tuple[str, str, Sequence[SlotFact]]],
-) -> dict[str, object]:
+        brackets: Sequence[tuple[str, str, Sequence[SlotFact]]],) -> dict[str, object]:
     """One-row season cup completion verdict for boards."""
     completion_verdict = cup_completion(brackets)
     return {"brackets": len(completion_verdict.cup_brackets),
@@ -148,8 +142,7 @@ def cup_completion_row(
             "blockers": list(completion_verdict.cup_blockers)}
 
 def tie_verification_summary(record: TieRecord, *,
-                             away_goals_rule: bool = False,
-) -> dict[str, object]:
+                             away_goals_rule: bool = False,) -> dict[str, object]:
     """One-row two-legged tie verification verdict for boards."""
     tie_verdict = verify_tie_record(record, away_goals_rule=away_goals_rule)
     return {"round_name": tie_verdict.verify_round,
@@ -162,8 +155,7 @@ def tie_verification_summary(record: TieRecord, *,
             "findings": list(tie_verdict.verify_findings)}
 
 
-def bracket_audit_summary(repo: Repository,
-                          bracket_id: int) -> dict[str, object]:
+def bracket_audit_summary(repo: Repository, bracket_id: int) -> dict[str, object]:
     """One-row bracket progression audit verdict for boards."""
     audit_board = bracket_progression_audit(repo, bracket_id)
     return {"bracket_id": bracket_id, "name": audit_board["name"],
@@ -176,12 +168,10 @@ def bracket_audit_summary(repo: Repository,
             "findings": audit_board["findings"]}
 
 
-def bracket_aggregate_summary(repo: Repository,
-                              bracket_id: int) -> dict[str, object]:
+def bracket_aggregate_summary(repo: Repository, bracket_id: int) -> dict[str, object]:
     """One-row bracket aggregate verification verdict."""
     aggregate_board_row = bracket_aggregate_board(repo, bracket_id)
-    return {"bracket_id": bracket_id,
-            "name": aggregate_board_row["name"],
+    return {"bracket_id": bracket_id, "name": aggregate_board_row["name"],
             "sound": aggregate_board_row["sound"],
             "decided_slots": aggregate_board_row["decided_slots"],
             "verified": aggregate_board_row["verified"],
@@ -190,8 +180,7 @@ def bracket_aggregate_summary(repo: Repository,
             "findings": aggregate_board_row["findings"]}
 
 
-def bracket_champion_summary(repo: Repository,
-                             bracket_id: int) -> dict[str, object]:
+def bracket_champion_summary(repo: Repository, bracket_id: int) -> dict[str, object]:
     """One-row champion path verdict; refuses undecided finals."""
     champion_board = bracket_champion_path(repo, bracket_id)
     return {"bracket_id": bracket_id,
@@ -204,11 +193,9 @@ def bracket_champion_summary(repo: Repository,
             "findings": champion_board["findings"]}
 
 
-def season_cup_summary(repo: Repository, *, season_id: int,
-                       as_of: str) -> dict[str, object]:
+def season_cup_summary(repo: Repository, *, season_id: int, as_of: str) -> dict[str, object]:
     """One-row season cup completion verdict for boards."""
-    season_board = season_cup_completion(
-        repo, season_id=season_id, as_of=as_of)
+    season_board = season_cup_completion(repo, season_id=season_id, as_of=as_of)
     return {"season_id": season_id, "season": season_board["season"],
             "as_of": as_of, "brackets": season_board["brackets"],
             "complete": season_board["complete"],
@@ -218,8 +205,7 @@ def season_cup_summary(repo: Repository, *, season_id: int,
             "blockers": season_board["blockers"]}
 
 
-def bracket_soundness_summary(repo: Repository,
-                              bracket_id: int) -> dict[str, object]:
+def bracket_soundness_summary(repo: Repository, bracket_id: int) -> dict[str, object]:
     """Progression and aggregate soundness judged together."""
     soundness_audit = bracket_progression_audit(repo, bracket_id)
     soundness_aggregate = bracket_aggregate_board(repo, bracket_id)
@@ -241,13 +227,10 @@ def _cup_str_list(value: object) -> list[str]:
     return []
 
 
-def cup_ready_summary(repo: Repository, *, season_id: int,
-                      as_of: str) -> dict[str, object]:
+def cup_ready_summary(repo: Repository, *, season_id: int, as_of: str) -> dict[str, object]:
     """All cups complete or not, with blockers named."""
-    ready_board = season_cup_completion(
-        repo, season_id=season_id, as_of=as_of)
-    return {"season_id": season_id, "as_of": as_of,
-            "all_complete": ready_board["all_complete"],
+    ready_board = season_cup_completion(repo, season_id=season_id, as_of=as_of)
+    return {"season_id": season_id, "as_of": as_of, "all_complete": ready_board["all_complete"],
             "complete": ready_board["complete"],
             "brackets": ready_board["brackets"],
             "blockers": ready_board["blockers"]}
