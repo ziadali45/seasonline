@@ -56,13 +56,11 @@ def certification_forecast_summary(
 
 
 def official_coverage_summary(facts: Sequence[OfficialFact], *,
-                              division_tier: int,
-                              fixtures_per_week: int = 1,
+                              division_tier: int, fixtures_per_week: int = 1,
                               crew_per_fixture: int = 1) -> dict[str, object]:
     """One-row official grade coverage verdict for boards."""
     coverage_verdict = official_grade_coverage(
-        facts, division_tier=division_tier,
-        fixtures_per_week=fixtures_per_week,
+        facts, division_tier=division_tier, fixtures_per_week=fixtures_per_week,
         crew_per_fixture=crew_per_fixture)
     return {"division_tier": coverage_verdict.coverage_tier,
             "required_level": coverage_verdict.coverage_required_level,
@@ -78,15 +76,12 @@ def venue_readiness_summary(*, status: str, capacity: int | None,
                             floodlights: bool, division_tier: int,
                             cert_expired: int = 0) -> dict[str, object]:
     """One-row venue readiness verdict for boards."""
-    venue_verdict = venue_readiness(
-        status=status, capacity=capacity, pitches=pitches,
+    venue_verdict = venue_readiness(status=status, capacity=capacity, pitches=pitches,
         surface=surface, floodlights=floodlights,
         division_tier=division_tier, cert_expired=cert_expired)
     return {"ready": venue_verdict.venue_ready,
-            "level": venue_verdict.venue_level,
-            "capacity": venue_verdict.venue_capacity,
-            "pitches": venue_verdict.venue_pitches,
-            "division_tier": division_tier,
+            "level": venue_verdict.venue_level, "capacity": venue_verdict.venue_capacity,
+            "pitches": venue_verdict.venue_pitches, "division_tier": division_tier,
             "blockers": list(venue_verdict.venue_blockers)}
 
 
@@ -103,8 +98,7 @@ def venue_rollup_summary(
 
 
 def division_readiness_board(repo: Repository, division_id: int, *,
-                             as_of: str, fixtures_per_week: int = 1,
-                             crew_per_fixture: int = 1,
+                             as_of: str, fixtures_per_week: int = 1, crew_per_fixture: int = 1,
 ) -> dict[str, object]:
     """Combined venue and official readiness for one division.
 
@@ -113,19 +107,16 @@ def division_readiness_board(repo: Repository, division_id: int, *,
     a ground can host it and qualified officials can cover it.
     Blockers keep their board prefix so the failing side is named.
     """
-    readiness_venues = division_venue_rollup_board(
-        repo, division_id, as_of=as_of)
+    readiness_venues = division_venue_rollup_board(repo, division_id, as_of=as_of)
     readiness_officials = division_official_coverage(
         repo, division_id, as_of=as_of,
-        fixtures_per_week=fixtures_per_week,
-        crew_per_fixture=crew_per_fixture)
+        fixtures_per_week=fixtures_per_week, crew_per_fixture=crew_per_fixture)
     readiness_blockers = (
         [f"venue:{blocker}" for blocker in _readiness_str_list(
             readiness_venues["blockers"])]
         + [f"official:{blocker}" for blocker in _readiness_str_list(
             readiness_officials["blockers"])])
-    return {"division_id": division_id,
-            "division": readiness_venues["division"],
+    return {"division_id": division_id, "division": readiness_venues["division"],
             "tier": readiness_venues["tier"], "as_of": as_of,
             "ready": not readiness_blockers,
             "venues": readiness_venues["venues"],
@@ -145,8 +136,7 @@ def _readiness_str_list(value: object) -> list[str]:
 
 
 def certification_board_summary(repo: Repository, *, as_of: str,
-                                owner_type: str | None = None,
-) -> dict[str, object]:
+                                owner_type: str | None = None,) -> dict[str, object]:
     """One-row stored certification forecast verdict for boards."""
     cert_board = certification_forecast_board(
         repo, as_of=as_of, owner_type=owner_type)
@@ -158,8 +148,7 @@ def certification_board_summary(repo: Repository, *, as_of: str,
             "blockers": cert_board["blockers"]}
 
 
-def official_expiry_summary(repo: Repository, *,
-                            as_of: str) -> dict[str, object]:
+def official_expiry_summary(repo: Repository, *, as_of: str) -> dict[str, object]:
     """One-row official licence expiry verdict for boards."""
     expiry_board = official_expiry_forecast(repo, as_of=as_of)
     return {"as_of": as_of, "total": expiry_board["total"],
@@ -173,8 +162,7 @@ def venue_board_summary(repo: Repository, venue_id: int, *,
                         as_of: str,
                         division_tier: int = 1) -> dict[str, object]:
     """One-row stored venue readiness verdict for boards."""
-    venue_board = venue_readiness_board(
-        repo, venue_id, as_of=as_of, division_tier=division_tier)
+    venue_board = venue_readiness_board(repo, venue_id, as_of=as_of, division_tier=division_tier)
     return {"venue_id": venue_id,
             "as_of": as_of, "ready": venue_board["ready"],
             "level": venue_board["level"],
@@ -182,8 +170,7 @@ def venue_board_summary(repo: Repository, venue_id: int, *,
             "blockers": venue_board["blockers"]}
 
 
-def league_readiness_summary(repo: Repository, *,
-                             as_of: str) -> dict[str, object]:
+def league_readiness_summary(repo: Repository, *, as_of: str) -> dict[str, object]:
     """Certification and official readiness judged league-wide."""
     league_certs = certification_forecast_board(repo, as_of=as_of)
     league_officials = official_expiry_forecast(repo, as_of=as_of)
@@ -191,8 +178,7 @@ def league_readiness_summary(repo: Repository, *,
                        + _readiness_str_list(league_officials["blockers"]))
     return {"as_of": as_of,
             "documents": league_certs["total"],
-            "expired_documents": league_certs["expired"],
-            "expiring_within_90_days":
+            "expired_documents": league_certs["expired"], "expiring_within_90_days":
                 league_certs["expiring_within_90_days"],
             "next_expiry": league_certs["next_expiry"],
             "unlicensed_officials": league_officials["unlicensed_officials"],

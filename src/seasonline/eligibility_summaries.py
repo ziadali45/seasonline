@@ -52,8 +52,7 @@ def squad_age_profile_summary(ages: Sequence[int], *,
             "blockers": list(profile_verdict.profile_blockers)}
 
 
-def expiry_forecast_summary(facts: Sequence[ExpiryFact], *,
-                            as_of: str) -> dict[str, object]:
+def expiry_forecast_summary(facts: Sequence[ExpiryFact], *, as_of: str) -> dict[str, object]:
     """One-row registration expiry forecast for boards."""
     expiry_verdict = registration_expiry_forecast(facts, as_of=as_of)
     return {"as_of": as_of, "registrations": expiry_verdict.forecast_total,
@@ -71,8 +70,7 @@ def homegrown_board_summary(facts: Sequence[HomegrownFact], *,
                             quota_minimum: int = 8) -> dict[str, object]:
     """One-row homegrown quota verdict for boards."""
     quota_verdict = homegrown_quota_board(facts, quota_minimum=quota_minimum)
-    return {"quota_minimum": quota_verdict.quota_minimum,
-            "teams": len(quota_verdict.quota_lines),
+    return {"quota_minimum": quota_verdict.quota_minimum, "teams": len(quota_verdict.quota_lines),
             "compliant_teams": quota_verdict.quota_compliant_teams,
             "total_shortfall": quota_verdict.quota_total_shortfall,
             "worst_team": (quota_verdict.quota_lines[0].line_team
@@ -88,8 +86,7 @@ def age_transition_summary(facts: Sequence[TransitionFact], *,
         facts, as_of=as_of, next_on=next_on, max_age=max_age)
     return {"as_of": transition_verdict.transition_from,
             "next_on": transition_verdict.transition_to,
-            "players": len(facts),
-            "moved": transition_verdict.transition_moved,
+            "players": len(facts), "moved": transition_verdict.transition_moved,
             "ageing_out": list(transition_verdict.transition_ageing_out),
             "entering_senior": transition_verdict.transition_entering_senior,
             "matrix": [{"from_band": from_band, "to_band": to_band,
@@ -100,8 +97,7 @@ def age_transition_summary(facts: Sequence[TransitionFact], *,
 
 
 def registration_risk_summary(
-        squads: Sequence[tuple[str, Sequence[str | None]]], *,
-        registration_closes_on: str,
+        squads: Sequence[tuple[str, Sequence[str | None]]], *, registration_closes_on: str,
         season_ends_on: str) -> dict[str, object]:
     """One-row window-risk summary across named squads.
 
@@ -115,8 +111,7 @@ def registration_risk_summary(
             squad_expiries, registration_closes_on=registration_closes_on,
             season_ends_on=season_ends_on))
         for squad_name, squad_expiries in squads)
-    summary_before_close = sum(row.window_expiring_before_close
-                               for _name, row in summary_rows)
+    summary_before_close = sum(row.window_expiring_before_close for _name, row in summary_rows)
     summary_before_end = sum(row.window_expiring_before_end
                              for _name, row in summary_rows)
     summary_blocked = tuple(sorted(
@@ -148,12 +143,10 @@ def availability_summary(*, squad: int, suspended: int,
             "blockers": list(availability_verdict.availability_blockers)}
 
 
-def pathway_summary(histories: Sequence[tuple[str, int, int]], *,
-                    required_years: int = 3,
+def pathway_summary(histories: Sequence[tuple[str, int, int]], *, required_years: int = 3,
                     quota_minimum: int = 8) -> dict[str, object]:
     """One-row homegrown pathway forecast for boards."""
-    pathway_verdict = homegrown_pathway_forecast(
-        histories, required_years=required_years,
+    pathway_verdict = homegrown_pathway_forecast(histories, required_years=required_years,
         quota_minimum=quota_minimum)
     return {"qualifying_next_season":
                 list(pathway_verdict.pathway_qualifying_next),
@@ -169,23 +162,19 @@ def position_depth_summary(
         minimums: dict[str, int] | None = None) -> dict[str, object]:
     """One-row squad position depth verdict for boards."""
     depth_verdict = squad_position_depth(positions, minimums=minimums)
-    return {"players": depth_verdict.depth_total,
-            "counts": dict(depth_verdict.depth_counts),
+    return {"players": depth_verdict.depth_total, "counts": dict(depth_verdict.depth_counts),
             "thin_groups": list(depth_verdict.depth_thin_groups),
             "blockers": list(depth_verdict.depth_blockers)}
 
 
-def census_followthrough_summary(repo: Repository, division_id: int, *,
-                                 as_of: str,
+def census_followthrough_summary(repo: Repository, division_id: int, *, as_of: str,
                                  next_on: str) -> dict[str, object]:
     """One-row census follow-through verdict for boards."""
-    census_board = division_census_followthrough(
-        repo, division_id, as_of=as_of, next_on=next_on)
+    census_board = division_census_followthrough(repo, division_id, as_of=as_of, next_on=next_on)
     census_profile = census_board["profile"]
     census_transition = census_board["transition"]
     census_expiry = census_board["expiry"]
-    return {"division_id": division_id,
-            "division": census_board["division"],
+    return {"division_id": division_id, "division": census_board["division"],
             "players": census_board["players"],
             "median_age": (census_profile["median_age"]
                            if isinstance(census_profile, dict) else None),
@@ -197,26 +186,21 @@ def census_followthrough_summary(repo: Repository, division_id: int, *,
             "blockers": census_board["blockers"]}
 
 
-def season_expiry_summary(repo: Repository, *, season_id: int,
-                          as_of: str) -> dict[str, object]:
+def season_expiry_summary(repo: Repository, *, season_id: int, as_of: str) -> dict[str, object]:
     """One-row season registration expiry verdict for boards."""
-    season_board = season_registration_expiry(
-        repo, season_id=season_id, as_of=as_of)
+    season_board = season_registration_expiry(repo, season_id=season_id, as_of=as_of)
     return {"season_id": season_id, "season": season_board["season"],
-            "as_of": as_of, "total": season_board["total"],
-            "expiring_within_90_days":
+            "as_of": as_of, "total": season_board["total"], "expiring_within_90_days":
                 season_board["expiring_within_90_days"],
             "earliest_expiry": season_board["earliest_expiry"],
-            "teams_at_risk": season_board["teams_at_risk"],
-            "blockers": season_board["blockers"]}
+            "teams_at_risk": season_board["teams_at_risk"], "blockers": season_board["blockers"]}
 
 
 def season_homegrown_summary(repo: Repository, *, season_id: int,
                              as_of: str, required_years: int = 3,
                              quota_minimum: int = 8) -> dict[str, object]:
     """One-row season homegrown quota verdict for boards."""
-    homegrown_board = season_homegrown_board(
-        repo, season_id=season_id, as_of=as_of,
+    homegrown_board = season_homegrown_board(repo, season_id=season_id, as_of=as_of,
         required_years=required_years, quota_minimum=quota_minimum)
     return {"season_id": season_id, "season": homegrown_board["season"],
             "as_of": as_of, "quota_minimum": quota_minimum,
@@ -228,11 +212,9 @@ def season_homegrown_summary(repo: Repository, *, season_id: int,
 def team_depth_summary(repo: Repository, team_id: int, *,
                        season_id: int, as_of: str) -> dict[str, object]:
     """One-row team squad depth verdict for boards."""
-    depth_board = team_squad_depth(
-        repo, team_id, season_id=season_id, as_of=as_of)
+    depth_board = team_squad_depth(repo, team_id, season_id=season_id, as_of=as_of)
     depth_window = depth_board["window"]
-    return {"team_id": team_id, "team": depth_board["team"],
-            "season_id": season_id, "as_of": as_of,
+    return {"team_id": team_id, "team": depth_board["team"], "season_id": season_id, "as_of": as_of,
             "squad": depth_board["squad"],
             "counts": depth_board["counts"],
             "thin_groups": depth_board["thin_groups"],
@@ -242,33 +224,26 @@ def team_depth_summary(repo: Repository, team_id: int, *,
             "blockers": depth_board["blockers"]}
 
 
-def division_transition_summary(repo: Repository, division_id: int, *,
-                                as_of: str,
+def division_transition_summary(repo: Repository, division_id: int, *, as_of: str,
                                 next_on: str) -> dict[str, object]:
     """One-row division age-transition verdict for boards."""
-    transition_board = division_age_transition(
-        repo, division_id, as_of=as_of, next_on=next_on)
-    return {"division_id": division_id,
-            "division": transition_board["division"],
-            "as_of": as_of, "next_on": next_on,
-            "players": transition_board["players"],
+    transition_board = division_age_transition(repo, division_id, as_of=as_of, next_on=next_on)
+    return {"division_id": division_id, "division": transition_board["division"],
+            "as_of": as_of, "next_on": next_on, "players": transition_board["players"],
             "moved": transition_board["moved"],
             "ageing_out": transition_board["ageing_out"],
             "entering_senior": transition_board["entering_senior"],
             "blockers": transition_board["blockers"]}
 
 
-def division_eligibility_summary(repo: Repository, division_id: int, *,
-                                 as_of: str,
+def division_eligibility_summary(repo: Repository, division_id: int, *, as_of: str,
                                  next_on: str) -> dict[str, object]:
     """Census, transition and expiry judged for one division."""
     eligibility_board = division_census_followthrough(
         repo, division_id, as_of=as_of, next_on=next_on)
     eligibility_blockers = eligibility_board["blockers"]
-    return {"division_id": division_id,
-            "division": eligibility_board["division"],
-            "as_of": as_of, "next_on": next_on,
-            "players": eligibility_board["players"],
+    return {"division_id": division_id, "division": eligibility_board["division"],
+            "as_of": as_of, "next_on": next_on, "players": eligibility_board["players"],
             "bands": eligibility_board["bands"],
             "outside_band_count": eligibility_board["outside_band_count"],
             "profile": eligibility_board["profile"],
@@ -280,19 +255,15 @@ def division_eligibility_summary(repo: Repository, division_id: int, *,
             "blockers": eligibility_blockers}
 
 
-def season_eligibility_summary(repo: Repository, *, season_id: int,
-                               as_of: str,
+def season_eligibility_summary(repo: Repository, *, season_id: int, as_of: str,
                                quota_minimum: int = 8) -> dict[str, object]:
     """Expiry and homegrown compliance judged for one season."""
-    season_expiry = season_registration_expiry(
-        repo, season_id=season_id, as_of=as_of)
+    season_expiry = season_registration_expiry(repo, season_id=season_id, as_of=as_of)
     season_quota = season_homegrown_board(
-        repo, season_id=season_id, as_of=as_of,
-        quota_minimum=quota_minimum)
+        repo, season_id=season_id, as_of=as_of, quota_minimum=quota_minimum)
     return {"season_id": season_id, "season": season_expiry["season"],
             "as_of": as_of,
-            "registrations": season_expiry["total"],
-            "expiring_within_90_days":
+            "registrations": season_expiry["total"], "expiring_within_90_days":
                 season_expiry["expiring_within_90_days"],
             "compliant_teams": season_quota["compliant_teams"],
             "homegrown_shortfall": season_quota["total_shortfall"],
