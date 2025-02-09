@@ -35,6 +35,7 @@ from seasonline.playoff_summary import (
     season_cup_completion,
 )
 from seasonline.repository import Repository
+from seasonline.verdicts import board_str_list
 
 
 def cup_completion_summary(
@@ -215,16 +216,9 @@ def bracket_soundness_summary(repo: Repository, bracket_id: int) -> dict[str, ob
             "sound": bool(soundness_audit["sound"])
             and bool(soundness_aggregate["sound"]),
             "champion": soundness_audit["champion"],
-            "findings": _cup_str_list(soundness_audit["findings"])
-            + _cup_str_list(soundness_aggregate["findings"])
-            + _cup_str_list(soundness_aggregate["unverifiable"])}
-
-
-def _cup_str_list(value: object) -> list[str]:
-    """String list from a board row, empty for anything else."""
-    if isinstance(value, list):
-        return [str(item) for item in value]
-    return []
+            "findings": board_str_list(soundness_audit["findings"])
+            + board_str_list(soundness_aggregate["findings"])
+            + board_str_list(soundness_aggregate["unverifiable"])}
 
 
 def cup_ready_summary(repo: Repository, *, season_id: int, as_of: str) -> dict[str, object]:

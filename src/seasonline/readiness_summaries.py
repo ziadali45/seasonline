@@ -27,6 +27,7 @@ from seasonline.readiness_forecast import (
     venue_readiness_board,
 )
 from seasonline.repository import Repository
+from seasonline.verdicts import board_str_list
 
 
 def division_readiness_summary(
@@ -112,9 +113,9 @@ def division_readiness_board(repo: Repository, division_id: int, *,
         repo, division_id, as_of=as_of,
         fixtures_per_week=fixtures_per_week, crew_per_fixture=crew_per_fixture)
     readiness_blockers = (
-        [f"venue:{blocker}" for blocker in _readiness_str_list(
+        [f"venue:{blocker}" for blocker in board_str_list(
             readiness_venues["blockers"])]
-        + [f"official:{blocker}" for blocker in _readiness_str_list(
+        + [f"official:{blocker}" for blocker in board_str_list(
             readiness_officials["blockers"])])
     return {"division_id": division_id, "division": readiness_venues["division"],
             "tier": readiness_venues["tier"], "as_of": as_of,
@@ -126,13 +127,6 @@ def division_readiness_board(repo: Repository, division_id: int, *,
             "eligible_officials": readiness_officials["eligible_officials"],
             "official_shortfall": readiness_officials["shortfall"],
             "blockers": readiness_blockers}
-
-
-def _readiness_str_list(value: object) -> list[str]:
-    """String list from a board row, empty for anything else."""
-    if isinstance(value, list):
-        return [str(item) for item in value]
-    return []
 
 
 def certification_board_summary(repo: Repository, *, as_of: str,
@@ -174,8 +168,8 @@ def league_readiness_summary(repo: Repository, *, as_of: str) -> dict[str, objec
     """Certification and official readiness judged league-wide."""
     league_certs = certification_forecast_board(repo, as_of=as_of)
     league_officials = official_expiry_forecast(repo, as_of=as_of)
-    league_blockers = (_readiness_str_list(league_certs["blockers"])
-                       + _readiness_str_list(league_officials["blockers"]))
+    league_blockers = (board_str_list(league_certs["blockers"])
+                       + board_str_list(league_officials["blockers"]))
     return {"as_of": as_of,
             "documents": league_certs["total"],
             "expired_documents": league_certs["expired"], "expiring_within_90_days":
@@ -191,7 +185,7 @@ def division_readiness_blockers(repo: Repository, division_id: int, *,
     """Venue and official blockers for one division, by side."""
     blockers_board = division_readiness_board(
         repo, division_id, as_of=as_of)
-    blockers_all = _readiness_str_list(blockers_board["blockers"])
+    blockers_all = board_str_list(blockers_board["blockers"])
     return {"division_id": division_id,
             "division": blockers_board["division"],
             "as_of": as_of, "ready": blockers_board["ready"],
