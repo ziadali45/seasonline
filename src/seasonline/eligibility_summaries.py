@@ -31,6 +31,7 @@ from seasonline.eligibility_forecast import (
     squad_age_profile,
 )
 from seasonline.repository import Repository
+from seasonline.verdicts import board_str_list
 
 
 def squad_age_profile_summary(ages: Sequence[int], *,
@@ -267,12 +268,5 @@ def season_eligibility_summary(repo: Repository, *, season_id: int, as_of: str,
                 season_expiry["expiring_within_90_days"],
             "compliant_teams": season_quota["compliant_teams"],
             "homegrown_shortfall": season_quota["total_shortfall"],
-            "blockers": _eligibility_str_list(season_expiry["blockers"])
-            + _eligibility_str_list(season_quota["blockers"])}
-
-
-def _eligibility_str_list(value: object) -> list[str]:
-    """String list from a board row, empty for anything else."""
-    if isinstance(value, list):
-        return [str(item) for item in value]
-    return []
+            "blockers": board_str_list(season_expiry["blockers"])
+            + board_str_list(season_quota["blockers"])}

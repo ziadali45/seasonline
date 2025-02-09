@@ -23,6 +23,7 @@ from seasonline.playoff_integrity import (
 from seasonline.repository import Repository
 from seasonline.sql_shapes import BRACKET_DIVISION_JOIN, BRACKET_SLOT_TEAMS
 from seasonline.timeutil import as_of_date
+from seasonline.verdicts import board_str_list
 
 _ROUND_ORDER = ("round-of-64", "round-of-32", "round-of-16",
                 "quarter-final", "semi-final", "final", "third-place")
@@ -250,13 +251,6 @@ def season_cup_completion(repo: Repository, *, season_id: int,
                      for standing in cup_verdict.cup_brackets]}
 
 
-def _summary_str_list(value: object) -> list[str]:
-    """String list from a board row, empty for anything else."""
-    if isinstance(value, list):
-        return [str(item) for item in value]
-    return []
-
-
 def bracket_integrity_summary(repo: Repository,
                               bracket_id: int) -> dict[str, object]:
     """One-row integrity verdict over progression and aggregates.
@@ -269,9 +263,9 @@ def bracket_integrity_summary(repo: Repository,
     """
     summary_audit = bracket_progression_audit(repo, bracket_id)
     summary_aggregate = bracket_aggregate_board(repo, bracket_id)
-    summary_findings = (_summary_str_list(summary_audit["findings"])
-                        + _summary_str_list(summary_aggregate["findings"])
-                        + _summary_str_list(summary_aggregate["unverifiable"]))
+    summary_findings = (board_str_list(summary_audit["findings"])
+                        + board_str_list(summary_aggregate["findings"])
+                        + board_str_list(summary_aggregate["unverifiable"]))
     return {"bracket_id": bracket_id, "name": summary_audit["name"],
             "status": summary_audit["status"],
             "sound": bool(summary_audit["sound"])
