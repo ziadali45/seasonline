@@ -238,15 +238,13 @@ def package_coverage_lines(
     for coverage_name, coverage_package, coverage_invoiced, \
             coverage_paid in sponsors:
         _recognition_bad(not coverage_name.strip(),
-                         "coverage_sponsor_blank",
-                         "sponsor must be named")
+                         "coverage_sponsor_blank", "sponsor must be named")
         _recognition_bad(coverage_package <= 0, "coverage_package",
                          "package must be positive")
         _recognition_bad(min(coverage_invoiced, coverage_paid) < 0,
                          "coverage_amount_negative",
                          "coverage amounts must not be negative")
-        coverage_invoiced_bp = basis_points_of(coverage_invoiced,
-                                               coverage_package)
+        coverage_invoiced_bp = basis_points_of(coverage_invoiced, coverage_package)
         coverage_paid_bp = basis_points_of(coverage_paid,
                                            coverage_package)
         coverage_verdict = (
