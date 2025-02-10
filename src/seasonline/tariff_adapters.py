@@ -90,8 +90,7 @@ def season_tariff_consistency(repo: Repository, season_id: int, *, spread_tolera
                 "points_spread": row.consistency_points_spread, "verdict": row.consistency_verdict}
                 for row in consistency_lines], "divisions": [{
                 "division": row.division_name, "cases": row.division_cases,
-                "mean_deviation_basis_points":
-                    row.division_mean_deviation_basis_points,
+                "mean_deviation_basis_points": row.division_mean_deviation_basis_points,
                 "above_tariff": row.division_above_tariff,
                 "below_tariff": row.division_below_tariff, "at_tariff": row.division_at_tariff,
                 "worst_deviation_basis_points":
@@ -109,8 +108,7 @@ def season_tariff_consistency(repo: Repository, season_id: int, *, spread_tolera
                           "fines_cents": row.severity_fines_cents,
                           "ban_matches": row.severity_ban_matches,
                           "points_deducted": row.severity_points_deducted,
-                          "mean_deviation_basis_points":
-                              row.severity_mean_deviation_basis_points,
+                          "mean_deviation_basis_points": row.severity_mean_deviation_basis_points,
                           "index": row.severity_index,
                           "verdict": row.severity_verdict}
                          for row in division_severity_lines(

@@ -54,8 +54,7 @@ def competition_pair_lines(slots: Sequence[CupFixtureSlot], *, min_rest_days: in
     _load_bad(not pair_gaps, "load_pair_empty", "at least one club needs two fixtures")
     pair_lines: list[CompetitionPairLine] = []
     for (pair_from, pair_to), pair_values in pair_gaps.items():
-        pair_breaches = sum(1 for gap in pair_values
-                            if gap <= min_rest_days)
+        pair_breaches = sum(1 for gap in pair_values if gap <= min_rest_days)
         pair_minimum = min(pair_values)
         pair_verdict = ("squeezed" if pair_breaches
                         else "tight" if pair_minimum <= min_rest_days + 1

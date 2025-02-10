@@ -65,8 +65,7 @@ def _audit_check_fact(fact: SlotFact) -> None:
 def _audit_slot_findings(fact: SlotFact) -> list[str]:
     """Findings inside one slot: winner, sides and status agreeing."""
     audit_label = f"{fact.fact_round}:{fact.fact_slot}"
-    audit_sides = [side for side in (fact.fact_home_team, fact.fact_away_team)
-                   if side is not None]
+    audit_sides = [side for side in (fact.fact_home_team, fact.fact_away_team) if side is not None]
     audit_found: list[str] = []
     if len(audit_sides) == 2 and audit_sides[0] == audit_sides[1]:
         audit_found.append(f"same_team_both_sides:{audit_label}:{audit_sides[0]}")
@@ -461,18 +460,15 @@ def audit_seeding(facts: Sequence[SlotFact], *, entrants: int) -> SeedingAudit:
     seeding_findings: list[str] = []
     seeding_expected = first_round_pairings(entrants)
     if len(seeding_slots) != len(seeding_expected):
-        seeding_findings.append(
-            f"opening_slot_count:{len(seeding_slots)}/{len(seeding_expected)}")
+        seeding_findings.append(f"opening_slot_count:{len(seeding_slots)}/{len(seeding_expected)}")
     seeding_seen: list[int] = []
     for seeding_fact, seeding_pairing in zip(seeding_slots, seeding_expected, strict=False):
         seeding_label = f"{seeding_opening}:{seeding_fact.fact_slot}"
         if seeding_fact.fact_home_seed != seeding_pairing.home_seed:
-            seeding_findings.append(
-                f"home_seed_mismatch:{seeding_label}:"
+            seeding_findings.append(f"home_seed_mismatch:{seeding_label}:"
                 f"{seeding_fact.fact_home_seed}!={seeding_pairing.home_seed}")
         if seeding_fact.fact_away_seed != seeding_pairing.away_seed:
-            seeding_findings.append(
-                f"away_seed_mismatch:{seeding_label}:"
+            seeding_findings.append(f"away_seed_mismatch:{seeding_label}:"
                 f"{seeding_fact.fact_away_seed}!={seeding_pairing.away_seed}")
         seeding_seen.extend(seed for seed in (seeding_fact.fact_home_seed,
                                               seeding_fact.fact_away_seed)
@@ -482,8 +478,7 @@ def audit_seeding(facts: Sequence[SlotFact], *, entrants: int) -> SeedingAudit:
             seeding_findings.append(f"bye_not_recorded:{seeding_label}")
     seeding_missing = sorted(set(range(1, entrants + 1)) - set(seeding_seen))
     if seeding_missing:
-        seeding_findings.append(
-            "seeds_missing:" + ",".join(str(seed) for seed in seeding_missing))
+        seeding_findings.append("seeds_missing:" + ",".join(str(seed) for seed in seeding_missing))
     seeding_duplicated = sorted(seed for seed in set(seeding_seen)
                                 if seeding_seen.count(seed) > 1)
     if seeding_duplicated:

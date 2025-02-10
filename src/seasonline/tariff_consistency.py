@@ -225,8 +225,7 @@ def division_tariff_lines(cases: Sequence[DecidedSanction], *, tolerance_bp: int
         division_mine = [case for case in division_cases
                          if case.decided_division == division_name]
         division_deviations = [basis_points_of(case.decided_fine_cents,
-                            tariff_for(case.decided_offence).fine_cents)
-            for case in division_mine]
+                            tariff_for(case.decided_offence).fine_cents) for case in division_mine]
         division_mean = (sum(division_deviations)
                          // len(division_deviations))
         division_above = sum(1 for deviation in division_deviations
@@ -283,8 +282,7 @@ def offence_division_matrix(cases: Sequence[DecidedSanction], *, tolerance_bp: i
                        if _canonical(case.decided_offence) == matrix_offence
                        and case.decided_division == matrix_division]
         matrix_tariff = tariff_for(matrix_offence)
-        matrix_mean_fine = (sum(case.decided_fine_cents
-                                for case in matrix_mine)
+        matrix_mean_fine = (sum(case.decided_fine_cents for case in matrix_mine)
                             // len(matrix_mine))
         matrix_deviation = basis_points_of(matrix_mean_fine, matrix_tariff.fine_cents)
         matrix_verdict = ("above" if matrix_deviation > 10_000 + tolerance_bp

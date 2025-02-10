@@ -126,8 +126,7 @@ def arrears_ageing_by_fee_type(balances: Sequence[OpenBalance], *,
                      "ageing_balance_nonpositive", "open balance must be positive cents")
     ageing_day = parse_date(as_of, field="as_of")
     ageing_lines: list[AgeingLine] = []
-    for ageing_type in sorted({balance.balance_fee_type
-                               for balance in balances}):
+    for ageing_type in sorted({balance.balance_fee_type for balance in balances}):
         ageing_mine = [balance for balance in balances
                        if balance.balance_fee_type == ageing_type]
         ageing_buckets = [0, 0, 0, 0, 0]
