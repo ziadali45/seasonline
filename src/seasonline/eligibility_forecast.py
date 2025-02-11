@@ -475,8 +475,7 @@ def division_census_followthrough(repo: Repository, division_id: int, *,
     from seasonline.eligibility_census import division_census
 
     follow_census = division_census(repo, division_id, as_of=as_of)
-    follow_transition = division_age_transition(
-        repo, division_id, as_of=as_of, next_on=next_on)
+    follow_transition = division_age_transition(repo, division_id, as_of=as_of, next_on=next_on)
     follow_rows = repo.store.query(
         "SELECT p.full_name AS player, p.date_of_birth, t.name AS team,"
         " r.eligible_until FROM registrations r" " JOIN players p ON p.id = r.player_id"

@@ -113,8 +113,7 @@ def cup_round_order(rounds: Sequence[tuple[str, int, int]],
     return tuple(cup_rows)
 
 
-def cup_order_findings(rounds: Sequence[tuple[str, int, int]],
-                       ) -> tuple[str, ...]:
+def cup_order_findings(rounds: Sequence[tuple[str, int, int]],) -> tuple[str, ...]:
     """Out-of-order findings for cup rounds in playing order."""
     cup_findings: list[str] = []
     cup_incomplete: str | None = None

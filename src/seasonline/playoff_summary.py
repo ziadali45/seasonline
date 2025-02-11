@@ -210,8 +210,7 @@ def bracket_champion_path(repo: Repository, bracket_id: int) -> dict[str, object
                       for step in path_verdict.path_steps]}
 
 
-def season_cup_completion(repo: Repository, *, season_id: int,
-                          as_of: str) -> dict[str, object]:
+def season_cup_completion(repo: Repository, *, season_id: int, as_of: str) -> dict[str, object]:
     """Completion integrity of every cup bracket in a season.
 
     Brackets are read through their divisions, slots grouped per
