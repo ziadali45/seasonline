@@ -161,8 +161,7 @@ def team_squad_depth(repo: Repository, team_id: int, *, season_id: int,
             "season_id": season_id, "season": depth_season["name"],
             "as_of": as_of, "squad": depth_verdict.depth_total,
             "counts": dict(depth_verdict.depth_counts),
-            "thin_groups": list(depth_verdict.depth_thin_groups),
-            "window": {
+            "thin_groups": list(depth_verdict.depth_thin_groups), "window": {
                 "expiring_before_season_end":
                     depth_window.window_expiring_before_end,
                 "expiring_before_registration_close":

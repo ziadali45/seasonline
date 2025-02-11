@@ -241,8 +241,7 @@ def division_official_coverage(repo: Repository, division_id: int, *,
             "by_level": {str(level): count for level, count
                          in coverage_verdict.coverage_by_level},
             "fixtures_per_week": fixtures_per_week,
-            "crew_per_fixture": crew_per_fixture,
-            "shortfall": coverage_verdict.coverage_shortfall,
+            "crew_per_fixture": crew_per_fixture, "shortfall": coverage_verdict.coverage_shortfall,
             "blockers": list(coverage_verdict.coverage_blockers)}
 
 
@@ -324,8 +323,7 @@ def venue_readiness_board(repo: Repository, venue_id: int, *,
             "ready": venue_verdict.venue_ready, "level": venue_verdict.venue_level,
             "capacity": venue_verdict.venue_capacity,
             "pitches": venue_verdict.venue_pitches,
-            "expired_certificates": venue_expired,
-            "blockers": list(venue_verdict.venue_blockers)}
+            "expired_certificates": venue_expired, "blockers": list(venue_verdict.venue_blockers)}
 
 
 class DivisionVenueRollup(NamedTuple):
