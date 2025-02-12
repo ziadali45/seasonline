@@ -16,8 +16,7 @@ from seasonline.repository import Repository
 from seasonline.timeutil import parse_date
 
 
-def plan_status(
-    repo: Repository, invoice_id: int, *, count: int, first_due: str,
+def plan_status(repo: Repository, invoice_id: int, *, count: int, first_due: str,
     as_of: str, cadence: str = "monthly") -> dict[str, object]:
     """Instalment-by-instalment status of an invoice payment plan."""
     plan_on = parse_date(as_of, field="as_of")
@@ -44,10 +43,8 @@ def plan_status(
         if owing and paid_here and instalment.due_date > plan_on:
             status = "part-paid"
         instalments.append({
-            "number": instalment.instalment_number,
-            "due_on": instalment.due_date.isoformat(),
-            "amount_cents": instalment.amount_cents,
-            "paid_cents": paid_here, "owing_cents": owing,
+            "number": instalment.instalment_number, "due_on": instalment.due_date.isoformat(),
+            "amount_cents": instalment.amount_cents, "paid_cents": paid_here, "owing_cents": owing,
             "status": status})
     missed = [row for row in instalments if row["status"] == "missed"]
     upcoming = [row for row in instalments if int(str(row["owing_cents"])) > 0]
@@ -88,8 +85,7 @@ def reschedule_plan(
     return {"invoice_id": invoice_id, "as_of": as_of,
             "cadence": cadence, "rescheduled_cents": balance,
             "catch_up_cents": current["catch_up_cents"],
-            "missed_count": current["missed_count"],
-            "instalments": [
+            "missed_count": current["missed_count"], "instalments": [
                 {"number": item.instalment_number,
                  "due_on": item.due_date.isoformat(),
                  "amount_cents": item.amount_cents} for item in fresh],

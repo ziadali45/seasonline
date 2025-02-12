@@ -85,8 +85,7 @@ def communication_trail(repo: Repository, communication_id: int, *,
         audience_count(repo, communication),
         tuple(TrailEntry(int(row["id"]), str(row["at"]), str(row["actor"]),
                          str(row["action"]), str(row["detail"] or ""))
-              for row in communication_audit_rows),
-        as_of=as_of)
+              for row in communication_audit_rows), as_of=as_of)
     return {
         "communication_id": communication_id,
         "subject": communication["subject"], "audience": communication["audience"],

@@ -48,8 +48,7 @@ def _rule(entity: str, table: str, field: str, computed: str) -> DerivedRule:
 RULES: tuple[DerivedRule, ...] = (
     _rule("team", "teams", "registered_players",
           "(SELECT COUNT(*) FROM registrations r WHERE r.team_id = x.id"
-          " AND r.status = 'approved')"),
-    _rule("team", "teams", "points",
+          " AND r.status = 'approved')"), _rule("team", "teams", "points",
           "(SELECT COALESCE(SUM(CASE"
           " WHEN (f.home_team_id = x.id AND r.home_score > r.away_score)"
           "   OR (f.away_team_id = x.id AND r.away_score > r.home_score)"
@@ -127,8 +126,7 @@ RULES: tuple[DerivedRule, ...] = (
           " AND r.status != 'void' ORDER BY r.id DESC LIMIT 1)"),
     _rule("fixture", "fixtures", "away_score",
           "(SELECT r.away_score FROM results r WHERE r.fixture_id = x.id"
-          " AND r.status != 'void' ORDER BY r.id DESC LIMIT 1)"),
-)
+          " AND r.status != 'void' ORDER BY r.id DESC LIMIT 1)"),)
 
 
 def derived_drift(repo: Repository) -> list[dict[str, object]]:

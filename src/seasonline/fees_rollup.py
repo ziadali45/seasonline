@@ -48,8 +48,7 @@ def season_fee_rollup(repo: Repository, *, season_id: int, as_of: str) -> dict[s
     _rollup_season = repo.get("season", season_id)
     player_team = {
         int(row["player_id"]): (int(row["team_id"]), str(row["team_name"]))
-        for row in repo.store.query(
-            "SELECT r.player_id, r.team_id, t.name AS team_name"
+        for row in repo.store.query("SELECT r.player_id, r.team_id, t.name AS team_name"
             " FROM registrations r" + REGISTRATION_TEAM_JOIN
             + APPROVED_SEASON_REGISTRATIONS +
             " ORDER BY r.id", (season_id,))}
@@ -68,8 +67,7 @@ def season_fee_rollup(repo: Repository, *, season_id: int, as_of: str) -> dict[s
             _add(team_totals, row, rollup_day.isoformat())
             team_id = int(row["team_id"])
             names[team_id] = str(row["team_name"])
-            _add(team_buckets.setdefault(team_id, _blank()), row,
-                 rollup_day.isoformat())
+            _add(team_buckets.setdefault(team_id, _blank()), row, rollup_day.isoformat())
         if row["player_id"] is not None:
             _add(player_totals, row, rollup_day.isoformat())
             home = player_team.get(int(row["player_id"]))

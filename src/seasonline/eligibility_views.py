@@ -105,8 +105,7 @@ def team_squad_readiness(repo: Repository, team_id: int, *, as_of: str,
     ready_team, ready_division, ready_season = repo.team_context(team_id)
     squad_season_id = int(ready_season["id"])
     approved = repo.store.query("SELECT p.id AS player_id, p.full_name, p.position,"
-        " r.shirt_number FROM registrations r"
-        + REGISTRATION_PLAYER_NAME_JOIN
+        " r.shirt_number FROM registrations r" + REGISTRATION_PLAYER_NAME_JOIN
         + APPROVED_TEAM_SEASON_REGISTRATIONS
         + " ORDER BY p.full_name, p.id", (team_id, squad_season_id))
     suspended_ids = {int(row["player_id"]) for row in repo.store.query(
@@ -185,8 +184,7 @@ def player_transfer_check(repo: Repository, player_id: int, *, to_team_id: int, 
         "SELECT COUNT(DISTINCT CASE WHEN e.team_id != ? THEN e.fixture_id END)"
         " AS for_other,"
         " COUNT(DISTINCT CASE WHEN e.team_id = ? THEN e.fixture_id END)"
-        " AS for_destination FROM match_events e" + EVENT_FIXTURE_JOIN
-        + FIXTURE_DIVISION_JOIN
+        " AS for_destination FROM match_events e" + EVENT_FIXTURE_JOIN + FIXTURE_DIVISION_JOIN
         + " WHERE e.player_id = ? AND d.season_id = ? AND e.status != 'void'",
         (to_team_id, to_team_id, player_id, transfer_season_id)) or {}
     for_other = int(appearances.get("for_other") or 0)
