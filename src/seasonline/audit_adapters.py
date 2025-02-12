@@ -147,8 +147,7 @@ def _fairness_block(rounds: dict[int, list[tuple[int, int]]], home_venues: dict[
     """
     audit = fairness_audit(
         [rounds[number] for number in sorted(rounds)], home_venues or None)
-    return {
-        "total_breaks": audit.total_breaks, "max_streak": audit.max_streak,
+    return {"total_breaks": audit.total_breaks, "max_streak": audit.max_streak,
         "teams": [{"team_id": team.team_id, "team": names.get(team.team_id),
                    "home_count": team.home_count, "away_count": team.away_count,
                    "longest_home_streak": team.longest_home_streak,
@@ -162,8 +161,7 @@ def _fairness_block(rounds: dict[int, list[tuple[int, int]]], home_venues: dict[
 
 
 def division_calendar_audit(repo: Repository, division_id: int, *,
-                            min_gap_minutes: int | None = None
-                            ) -> dict[str, object]:
+                            min_gap_minutes: int | None = None) -> dict[str, object]:
     """Audit a division calendar for fairness and pitch spacing.
 
     Cancelled and abandoned fixtures are excluded; every other

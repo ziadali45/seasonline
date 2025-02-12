@@ -17,8 +17,7 @@ from seasonline.timeutil import as_of_date
 
 
 def arrears_settlement_plan(repo: Repository, *, count: int, first_due: str,
-                            as_of: str, cadence: str = "monthly",
-                            team_id: int | None = None,
+                            as_of: str, cadence: str = "monthly", team_id: int | None = None,
                             player_id: int | None = None) -> dict[str, object]:
     """Dated instalments clearing one party's overdue open balances."""
     plan_day = as_of_date(as_of)
