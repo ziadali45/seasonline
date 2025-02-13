@@ -160,8 +160,7 @@ def live_ids(repo: Repository) -> dict[str, set[int]]:
 def validate_bundle_file(repo: Repository, path: Path) -> dict[str, Any]:
     """Validate a bundle file against specs and live reference targets."""
     return validate_bundle_data(
-        portability.read_bundle(path),
-        current_schema=repo.store.schema_version(),
+        portability.read_bundle(path), current_schema=repo.store.schema_version(),
         existing_ids=live_ids(repo))
 
 
@@ -218,7 +217,6 @@ def plan_bundle_data(bundle: dict[str, Any], *, current_schema: int,
 def plan_bundle_file(repo: Repository, path: Path) -> dict[str, Any]:
     """Plan a bundle file against the live store's reference targets."""
     return plan_bundle_data(portability.read_bundle(path),
-                            current_schema=repo.store.schema_version(),
-                            existing_ids=live_ids(repo))
+                            current_schema=repo.store.schema_version(), existing_ids=live_ids(repo))
 
 

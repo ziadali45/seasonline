@@ -77,8 +77,7 @@ def division_table_audit(repo: Repository, division_id: int, *, as_of: str) -> d
     the net points standing in the table.
     """
     division, season = division_season(repo, division_id)
-    table = {table_cell(row, "team_id"): row
-             for row in standings(repo, division_id, as_of=as_of)}
+    table = {table_cell(row, "team_id"): row for row in standings(repo, division_id, as_of=as_of)}
     names = {team_id: str(row["team"]) for team_id, row in table.items()}
     case_rows = repo.store.query("SELECT c.id AS case_id, c.team_id, c.offence, c.status,"
         " c.points_deducted, c.reported_on FROM discipline_cases c"

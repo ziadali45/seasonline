@@ -102,8 +102,7 @@ def expiry_report(repo: Repository, *, as_of: str,
             for subject_id in bucket.subject_ids:
                 expires_on = details[(kind, subject_id)]
                 entry[1].append({
-                    "kind": kind, "id": subject_id,
-                    "expires_on": expires_on,
+                    "kind": kind, "id": subject_id, "expires_on": expires_on,
                     "days_until": (parse_date(expires_on,
                                               field="expires_on")
                                    - expiry_assessed_on).days})

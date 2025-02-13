@@ -96,8 +96,7 @@ def team_reserve_callup(repo: Repository, team_id: int, *, season_id: int, as_of
     club_name = _club_key(reserve_team)
     appearance_rows = repo.store.query("SELECT e.player_id, e.team_id, d.max_age,"
         " COUNT(DISTINCT e.fixture_id) AS appearances"
-        " FROM match_events e JOIN fixtures f ON f.id = e.fixture_id"
-        + FIXTURE_DIVISION_JOIN
+        " FROM match_events e JOIN fixtures f ON f.id = e.fixture_id" + FIXTURE_DIVISION_JOIN
         + " JOIN teams t ON t.id = e.team_id"
         " WHERE d.season_id = ? AND e.status != 'void'"
         " AND COALESCE(t.club_name, t.name) = ?"
