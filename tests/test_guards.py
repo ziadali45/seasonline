@@ -257,6 +257,23 @@ def test_no_bottom_of_file_imports_in_src() -> None:
     assert no_offenders == []
 
 
+def test_no_imports_after_all_in_src() -> None:
+    """Imports live in the top block, never stranded below ``__all__``."""
+    stranded: list[str] = []
+    for guard_path in sorted(SRC.glob("*.py")):
+        seen_all = False
+        for guard_node in ast.parse(
+                guard_path.read_text(encoding="utf-8")).body:
+            if isinstance(guard_node, ast.Assign) and any(
+                    isinstance(target, ast.Name) and target.id == "__all__"
+                    for target in guard_node.targets):
+                seen_all = True
+            elif seen_all and isinstance(
+                    guard_node, (ast.Import, ast.ImportFrom)):
+                stranded.append(f"{guard_path.name}:{guard_node.lineno}")
+    assert stranded == []
+
+
 def test_latest_changelog_counts_match_registries() -> None:
     """Changelog counts describe their release; README describes now.
 
