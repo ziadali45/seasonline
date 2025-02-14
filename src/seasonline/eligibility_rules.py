@@ -21,10 +21,10 @@ from seasonline.eligibility_coverage import (
     suspension_status,
 )
 from seasonline.errors import require_input
+from seasonline.timeutil import age_on as _completed_years
 
 __all__ = ["BanInterval", "Clearance", "CoverageReport",
            "SuspensionStatus", "clearance_coverage", "suspension_status"]
-from seasonline.timeutil import age_on as _completed_years
 
 
 @_eligibility_dc(frozen=True, slots=True)

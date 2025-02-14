@@ -25,9 +25,9 @@ from seasonline.standings_table import (
     scoring_of,
 )
 from seasonline.store import Row
+from seasonline.timeutil import parse_date
 
 __all__ = ["DEFAULT_SCORING", "Scoring", "TeamLine", "compute_table", "scoring_of"]
-from seasonline.timeutil import parse_date
 
 
 def division_season(repo: Repository, division_id: int) -> tuple[Row, Row]:
