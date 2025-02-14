@@ -492,7 +492,11 @@ savepoint per row inside a single transaction: a bad row is reported
 with its refusal code and skipped, good rows land, references are
 remapped to the new ids, and the result classifies every bundle row
 as applied or failed with a retry list naming precisely the failed
-(entity, index) pairs. Fix those rows and re-import only them;
+(entity, index) pairs. Derived totals in the bundle are not trusted:
+after the rows land, every reconcilable derived total is recomputed
+from its source rows inside the same transaction and the outcome
+reports `derived_repaired`, so editing a balance into the bundle
+changes nothing. Fix failed rows and re-import only them;
 replaying landed rows is how duplicates happen.
 
 ### Backups: verify read-only, prove the restore

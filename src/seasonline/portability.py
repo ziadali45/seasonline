@@ -4,6 +4,12 @@ Export is a JSON bundle of spec tables (audit log excluded; it is evidence,
 not portable state).  Import runs one savepoint per row inside a single
 transaction: a bad row is reported and skipped, good rows land, and the
 result is partial -- exit 1 territory, never dressed as full success.
+Derived totals in the bundle are never trusted: after the rows land,
+every reconcilable derived total is recomputed from its source rows in
+the same transaction and the repaired count is reported, so a
+hand-edited bundle cannot inject balances.  Snapshot derived fields
+with no source rows (see ``reconciliation.UNRECONCILED``) restore as
+exported, by design.
 Backups are SQLite file copies made through the backup API, chmod 0600,
 verified by opening the copy and checking schema + audit chain before the
 restore is allowed to replace anything.
@@ -19,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from seasonline.errors import InputError, SeasonlineError, StorageError
+from seasonline.reconciliation import repair_derived
 from seasonline.repository import Repository
 from seasonline.specs import all_entities, dependency_order
 from seasonline.specs import entity as lookup
@@ -125,8 +132,10 @@ def import_bundle(
                 count += _import_row(repo, name, index, row, spec, writable, id_map,
                     failures, actor=actor, at=at)
             imported[name] = count
+        repaired = repair_derived(repo, actor=actor, at=at)
     outcome = _classify_import(tables, failures)
-    return {"imported": imported, "failures": failures, "partial": bool(failures), **outcome}
+    return {"imported": imported, "failures": failures, "partial": bool(failures),
+            "derived_repaired": repaired["repaired"], **outcome}
 
 
 def _classify_import(tables: dict[str, Any], failures: list[dict[str, Any]]) -> dict[str, Any]:
