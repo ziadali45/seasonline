@@ -78,7 +78,7 @@ def _rest_blockers(repo: Repository, division: Row, team_ids: tuple[int, int],
             occupancy = int(fixture_row["match_minutes"]) + int(fixture_row["turnaround_minutes"])
             existing.append(TeamFixture(int(fixture_row["id"]), side, other_start,
                                         other_start + occupancy))
-        rest_found.extend(f"team {side}: {reason}" for reason in rest_blockers(
+        rest_found.extend(f"team_rest:{side}:{reason}" for reason in rest_blockers(
             candidate, existing, min_rest_hours=min_rest_hours,
             allow_double_header=allow_double_header))
     return rest_found
@@ -92,11 +92,11 @@ def _team_blockers(repo: Repository, division_id: int,
     for team_id in dict.fromkeys((home_team_id, away_team_id)):
         team = teams.get(team_id)
         if team is None:
-            team_issue_list.append(f"team {team_id} does not exist")
+            team_issue_list.append(f"team_not_found:{team_id}")
         if team is not None and int(team["division_id"]) != division_id:
-            team_issue_list.append(f"{team['name']} is not in this division")
+            team_issue_list.append(f"team_not_in_division:{team_id}")
         if team is not None and team["status"] in ("withdrawn", "archived"):
-            team_issue_list.append(f"{team['name']} is {team['status']}")
+            team_issue_list.append(f"team_not_active:{team_id}:{team['status']}")
     return teams, team_issue_list
 
 
@@ -117,14 +117,13 @@ def _same_day_blockers(repo: Repository, *, teams: dict[int, Row],
         if overlaps(start, end, same_day_start, same_day_end) and \
                 venue_id is not None and other["venue_id"] == venue_id \
                 and other["pitch"] == pitch:
-            same_day_issue_list.append(
-                f"venue pitch {pitch} already booked by fixture {other['id']}")
+            same_day_issue_list.append(f"venue_pitch_booked:{other['id']}")
         shared = ({home_team_id, away_team_id}
                   & {other["home_team_id"], other["away_team_id"]}
                   if overlaps(start, end, same_day_start, same_day_end) else set())
         for team_id in sorted(shared):
-            name = teams[int(team_id)]["name"] if int(team_id) in teams else team_id
-            same_day_issue_list.append(f"{name} already plays fixture {other['id']} at that time")
+            same_day_issue_list.append(
+                f"team_already_plays:{team_id}:fixture:{other['id']}")
     return same_day_issue_list
 
 
@@ -151,6 +150,7 @@ def _rest_day_blockers(repo: Repository, *, division: Row, teams: dict[int, Row]
                    if gap <= rest else set())
         for team_id in dict.fromkeys((home_team_id, away_team_id)):
             if team_id in playing and team_id in teams:
-                rest_day_issue_list.append(f"{teams[team_id]['name']} plays fixture {other['id']}"
-                    f" {gap} day(s) away; division needs {rest} rest day(s)")
+                rest_day_issue_list.append(
+                    f"rest_days_shortfall:{team_id}:fixture:{other['id']}"
+                    f":gap:{gap}:needs:{rest}")
     return rest_day_issue_list

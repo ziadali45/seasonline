@@ -203,12 +203,13 @@ def cascade_rebook(repo: Repository, fixture_id: int, *, horizon_days: int = 14,
             if (neighbour_day == candidate_day
                     and neighbour["venue_id"] == fixture_row["venue_id"]
                     and neighbour["pitch"] == fixture_row["pitch"]):
-                candidate_conflicts.append("venue pitch booked")
+                candidate_conflicts.append(f"venue_pitch_booked:{neighbour['fixture_id']}")
             shared = {int(neighbour["home_team_id"]),
                       int(neighbour["away_team_id"])} & set(team_ids)
             if shared and abs((neighbour_day - candidate_day).days) <= int(
                     division_row["rest_days"] or 0):
-                candidate_conflicts.append("team rest")
+                candidate_conflicts.append(f"rest_days_shortfall:{min(shared)}"
+                    f":fixture:{neighbour['fixture_id']}")
         cascade_candidates.append(RebookCandidate(
             candidate_day.isoformat(), str(fixture_row["kickoff_at"]),
             int(fixture_row["venue_id"] or 0), int(fixture_row["pitch"] or 1),

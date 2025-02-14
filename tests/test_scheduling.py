@@ -59,18 +59,18 @@ def test_venue_and_team_overlap_conflicts(repo: Repository, setup4: dict) -> Non
     make_fixture(repo, setup4)
     gamma, test_delta = setup4["teams"][2], setup4["teams"][3]
     venue_and_conflicts = fixture_conflicts(repo, setup4, gamma, test_delta, kickoff_at="15:30")
-    assert any("venue pitch 1" in test_conflict for test_conflict in venue_and_conflicts)
+    assert any("venue_pitch_booked:" in test_conflict for test_conflict in venue_and_conflicts)
     # Same time, other pitch: clear.
     assert fixture_conflicts(repo, setup4, gamma, test_delta, pitch=2, kickoff_at="15:30") == []
     # Alpha again at an overlapping time on a free pitch: team clash.
     venue_and_conflicts = fixture_conflicts(
         repo, setup4, setup4["teams"][0], gamma, pitch=2, kickoff_at="16:00")
-    assert any("Alpha already plays" in test_conflict for test_conflict in venue_and_conflicts)
+    assert any("team_already_plays:" in test_conflict for test_conflict in venue_and_conflicts)
 
 
 def test_rest_days_rule(repo: Repository, setup3: dict) -> None:
     make_fixture(repo, setup3)  # 2026-09-05, rest_days=2
-    with refused("fixture_conflict", message="rest day"):
+    with refused("fixture_conflict", message="rest_days_shortfall:"):
         make_fixture(repo, setup3, away_team_id=int(setup3["teams"][2]["id"]),
             round_number=2, scheduled_on="2026-09-07",)
     test_ok = make_fixture(repo, setup3, away_team_id=int(setup3["teams"][2]["id"]),
@@ -119,7 +119,7 @@ def test_cancel_fixture_requires_reason_and_state(repo: Repository, setup: dict,
 
 def test_self_play_and_cross_division_conflicts(repo: Repository, setup: dict, alpha: dict) -> None:
     test_self_play_conflicts = fixture_conflicts(repo, setup, alpha, alpha, venue_id=None)
-    assert "a team cannot play itself" in test_self_play_conflicts
+    assert "team_plays_itself" in test_self_play_conflicts
 
 
 def test_generate_double_round_robin(repo: Repository, setup4: dict) -> None:
@@ -158,7 +158,7 @@ def test_venue_blackout_and_opening_window_block_fixture(
     repo.update("venue", venue_blackout_ids["venue"], {"opens_at": "16:00", "closes_at": "16:30"},
                 actor=ACTOR, at=AT)
     early = fixture_conflicts(repo, setup, alpha, beta, pitch=2, scheduled_on="2026-09-19")
-    assert early == ["kickoff before venue opens 16:00", "window ends after venue closes 16:30"]
+    assert early == ["kickoff_before_open:16:00", "window_after_close:16:30"]
 
 
 def test_double_header_and_rest_hours_gate(repo: Repository, setup: dict, fixture: dict) -> None:
@@ -217,9 +217,9 @@ def test_reschedule_plan_and_official_recheck(repo: Repository, setup4: dict) ->
     test_clash = reschedule_plan(repo, fixtures[0], scheduled_on=str(fixtures[2]["scheduled_on"]),
         kickoff_at=str(fixtures[2]["kickoff_at"]), pitch=2)
     assert test_clash["feasible"] is False
-    assert any("already covers fixture" in test_blocker
+    assert any("official_covers_fixture:" in test_blocker
                for test_blocker in test_clash["blockers"])
-    with refused("fixture_conflict", message="already covers fixture"):
+    with refused("fixture_conflict", message="official_covers_fixture:"):
         reschedule_fixture(repo, fixtures[0],
             scheduled_on=str(fixtures[2]["scheduled_on"]),
             kickoff_at=str(fixtures[2]["kickoff_at"]), pitch=2, allow_double_header=True)
@@ -284,8 +284,8 @@ def test_fixture_conflicts_factory_defaults_mirror_make_fixture(
     make_fixture(repo, setup)
     # The identical proposal now clashes with the fixture just made.
     test_clashes = fixture_conflicts(repo, setup, alpha, beta)
-    assert any("venue pitch 1" in test_clash for test_clash in test_clashes)
-    assert any("Alpha already plays" in test_clash for test_clash in test_clashes)
+    assert any("venue_pitch_booked:" in test_clash for test_clash in test_clashes)
+    assert any("team_already_plays:" in test_clash for test_clash in test_clashes)
     # Ids and rows are interchangeable for the two team arguments.
     test_by_id = fixture_conflicts(repo, setup, int(alpha["id"]), int(beta["id"]))
     assert test_by_id == test_clashes
