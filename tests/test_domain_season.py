@@ -113,8 +113,7 @@ def test_scheduling_refused_before_fixtures_phase(repo: Repository) -> None:
         repo, division_id=int(test_division["id"]), home_team_id=int(test_alpha["id"]),
         away_team_id=int(test_beta["id"]), venue_id=None, pitch=1,
         scheduled_on="2026-09-05", kickoff_at="15:00")
-    assert test_conflicts == ["season is in setup; this needs fixtures or play "
-                         "or playoffs"]
+    assert test_conflicts == ["season_phase:setup:needs:fixtures,play,playoffs"]
     assert test_season["status"] == "draft"
 
 
@@ -195,7 +194,7 @@ def test_result_recording_requires_play_phase(
         repo.store.execute("UPDATE seasons SET status = 'fixtures' WHERE id = ?",
                            (test_result_recording_ids["season"],))
     with refused("season_phase_gate",
-                 message="season is in fixtures; this needs play or playoffs"):
+                 message="season_phase:fixtures:needs:play,playoffs"):
         record_result(repo, fixture, 1, 0)
     with refused("season_phase_gate"):
         forfeit_fixture(repo, fixture,

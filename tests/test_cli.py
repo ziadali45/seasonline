@@ -266,8 +266,9 @@ def test_officials_plan_and_eligibility_verbs(
                     "--venue-id", "1", "--on", "2026-09-12", "--kickoff-at", "15:00")
     assert payload["venue_id"] == 1
     assert payload["available"] is False
-    assert payload["blockers"] == [
-        "pitch 1 hosts Southport Athletic v Eastvale Rovers at 15:00"]
+    assert len(payload["blockers"]) == 1
+    assert payload["blockers"][0].startswith("pitch_hosts_fixture:1:")
+    assert payload["blockers"][0].endswith(":15:00")
     timeline = _json(capsys, seeded, "season", "timeline", "--season-id", "1")
     assert timeline["phase"] == "play"
     moves = [event for event in timeline["events"]
@@ -281,7 +282,7 @@ def test_officials_plan_and_eligibility_verbs(
     assert payload["fixture_id"] == 3
     assert payload["feasible"] is False
     assert len(payload["blockers"]) == 2
-    assert all("rest day" in blocker for blocker in payload["blockers"])
+    assert all("rest_days_shortfall:" in blocker for blocker in payload["blockers"])
     assert payload["notify_team_ids"] == [1, 2, 3, 4]
     assert payload["notify_venue_ids"] == [1]
     assert [row["fixture_id"] for row in payload["affected"]] == [5, 6]

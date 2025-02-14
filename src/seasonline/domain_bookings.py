@@ -13,7 +13,6 @@ from seasonline.errors import InputError, RefusalError, collect_blockers, requir
 from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import (
     FIXTURE_DIVISION_JOIN,
-    FIXTURE_TEAMS_JOIN,
     live_fixture_clause,
 )
 from seasonline.store import Row
@@ -33,16 +32,16 @@ def venue_gate_blockers(repo: Repository, venue_id: int, pitch: int,
     """Venue status, pitch existence and opening-window blockers."""
     venue = repo.find("venue", venue_id)
     if venue is None:
-        return [f"venue {venue_id} does not exist"]
+        return [f"venue_not_found:{venue_id}"]
     venue_opens = venue["opens_at"]
     venue_closes = venue["closes_at"]
-    return collect_blockers(((venue["status"] != "active", f"venue is {venue['status']}"),
+    return collect_blockers(((venue["status"] != "active", f"venue_not_active:{venue['status']}"),
         (pitch > int(venue["pitches"]),
-         f"venue has {venue['pitches']} pitches, pitch {pitch} does not exist"),
+         f"venue_pitch_missing:{pitch}/{venue['pitches']}"),
         (bool(venue_opens) and start < minutes_of(parse_time(str(venue_opens))),
-         f"kickoff before venue opens {venue_opens}"),
+         f"kickoff_before_open:{venue_opens}"),
         (bool(venue_closes) and end > minutes_of(parse_time(str(venue_closes))),
-         f"window ends after venue closes {venue_closes}"),))
+         f"window_after_close:{venue_closes}"),))
 
 
 def booking_conflicts(
@@ -61,11 +60,10 @@ def booking_conflicts(
         other_start, booking_other_end = _window(str(other["starts_at"]), str(other["ends_at"])
         )
         if overlaps(booking_start, booking_end, other_start, booking_other_end):
-            booking_blockers.append(f"pitch {pitch} booked {other['starts_at']}-{other['ends_at']}"
-                f" for {other['purpose'] or 'an event'}")
-    fixtures = repo.store.query("SELECT f.id, f.kickoff_at, d.match_minutes, d.turnaround_minutes,"
-        " h.name AS home_team, a.name AS away_team FROM fixtures f"
-        + FIXTURE_DIVISION_JOIN + FIXTURE_TEAMS_JOIN +
+            booking_blockers.append(f"pitch_booked:{pitch}:{other['starts_at']}"
+                f"-{other['ends_at']}:{other['purpose'] or 'event'}")
+    fixtures = repo.store.query("SELECT f.id, f.kickoff_at, d.match_minutes, d.turnaround_minutes"
+        " FROM fixtures f" + FIXTURE_DIVISION_JOIN +
         " WHERE f.venue_id = ? AND f.pitch = ? AND f.scheduled_on = ?"
         " AND " + live_fixture_clause() + " ORDER BY f.kickoff_at",
         (venue_id, pitch, booked_on),)
@@ -74,9 +72,9 @@ def booking_conflicts(
             str(booking_booked_fixture["kickoff_at"]), int(booking_booked_fixture["match_minutes"]),
             int(booking_booked_fixture["turnaround_minutes"]))
         if overlaps(booking_start, booking_end, booking_kickoff, booking_fixture_end):
-            booking_blockers.append(f"pitch {pitch} hosts {booking_booked_fixture['home_team']} v"
-                f" {booking_booked_fixture['away_team']} at {booking_booked_fixture['kickoff_at']}"
-            )
+            booking_blockers.append(
+                f"pitch_hosts_fixture:{pitch}:{booking_booked_fixture['id']}"
+                f":{booking_booked_fixture['kickoff_at']}")
     return booking_blockers
 
 

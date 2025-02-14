@@ -52,7 +52,7 @@ def fixture_conflicts(repo: Repository, *, division_id: int, home_team_id: int, 
     if gate is not None:
         fixture_blockers.append(gate)
     if home_team_id == away_team_id:
-        fixture_blockers.append("a team cannot play itself")
+        fixture_blockers.append("team_plays_itself")
     if venue_id is not None:
         fixture_blockers.extend(_venue_blockers(repo, venue_id, pitch, scheduled_on, start, end))
     fixture_teams, team_blockers = _team_blockers(repo, division_id, home_team_id, away_team_id)
