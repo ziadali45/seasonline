@@ -7,7 +7,7 @@ semantic versioning; the version in `pyproject.toml` and
 ## Unreleased
 
 Emergency-loan, recall, archive and safeguarding boards wired as
-verbs, with cup displacement rebooking (436 commands; 38 entities,
+verbs, with cup displacement rebooking (451 commands; 38 entities,
 23 reports, 20 checks).
 
 - `season tariff-consistency` and `season appeal-deviations`
