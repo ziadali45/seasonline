@@ -4,11 +4,15 @@ All notable changes to Seasonline are recorded here. Versions follow
 semantic versioning; the version in `pyproject.toml` and
 `seasonline.__version__` move together with release tags.
 
-## Unreleased
+## 0.6.0 — 2026-12-26
 
 Emergency-loan, recall, archive and safeguarding boards wired as
-verbs, with cup displacement rebooking (451 commands; 38 entities,
-23 reports, 20 checks).
+verbs, with cup displacement rebooking, fixture congestion and
+tariff-consistency boards, sponsor recognition, playoff integrity,
+eligibility census and venue/official readiness, and a season
+closeout composite (451 commands; 38 entities, 23 reports, 20
+checks). Formatting artifacts cleaned and guarded; bundle import
+recomputes derived totals instead of trusting exported values.
 
 - `season tariff-consistency` and `season appeal-deviations`
   audit decided sanctions across divisions against the published
