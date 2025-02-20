@@ -31,36 +31,29 @@ def inspect_backup(path: Path) -> dict[str, Any]:
     try:
         return _inspect_open(path)
     except sqlite3.Error as exc:
-        raise StorageError("backup_unreadable",
-                           f"backup cannot be read: {exc}") from None
+        raise StorageError("backup_unreadable", f"backup cannot be read: {exc}") from None
 
 
 def _inspect_open(path: Path) -> dict[str, Any]:
     with portability.open_backup_readonly(path) as store:
         inspected_tables = _present_tables(store)
-        expected = {spec.table for spec in all_entities()} | {
-            "audit_log", "schema_meta"}
+        expected = {spec.table for spec in all_entities()} | {"audit_log", "schema_meta"}
         missing = sorted(expected - inspected_tables)
         extra = sorted(inspected_tables - expected - {"sqlite_sequence"})
-        integrity = [str(row["integrity_check"]) for row in store.query(
-            "PRAGMA integrity_check")]
+        integrity = [str(row["integrity_check"]) for row in store.query("PRAGMA integrity_check")]
         fk_violations = store.query("PRAGMA foreign_key_check")
         counts = _table_counts(store, inspected_tables)
         audit_ok, audit_rows, audit_head = (False, 0, "")
         if "audit_log" in inspected_tables:
             audit_ok, audit_rows, audit_head = store.verify_audit_chain()
         schema = store.schema_version() if "schema_meta" in inspected_tables else 0
-    legs = {"audit_chain": audit_ok,
-            "integrity": integrity == ["ok"],
-            "foreign_keys": not fk_violations,
-            "tables_present": not missing,
+    legs = {"audit_chain": audit_ok, "integrity": integrity == ["ok"],
+            "foreign_keys": not fk_violations, "tables_present": not missing,
             "schema_supported": 1 <= schema <= MIGRATIONS[-1][0]}
     return {"path": str(path), "bytes": path.stat().st_size,
-            "mode": oct(path.stat().st_mode & 0o777),
-            "ok": all(legs.values()), "legs": legs,
+            "mode": oct(path.stat().st_mode & 0o777), "ok": all(legs.values()), "legs": legs,
             "failed_legs": sorted(name for name, passed in legs.items()
-                                  if not passed),
-            "schema_version": schema,
+                                  if not passed), "schema_version": schema,
             "audit_ok": audit_ok, "audit_rows": audit_rows,
             "audit_head": audit_head, "integrity": integrity,
             "foreign_key_violations": len(fk_violations),
@@ -95,14 +88,12 @@ def restore_proof(repo: Repository, path: Path) -> dict[str, Any]:
     ancestor = bool(head) and repo.store.scalar_int(
         "SELECT COUNT(*) FROM audit_log WHERE hash = ?", (head,)) > 0
     live_ok, live_rows, live_head = repo.store.verify_audit_chain()
-    return {"path": str(path), "backup_ok": report["ok"],
-            "failed_legs": report["failed_legs"],
+    return {"path": str(path), "backup_ok": report["ok"], "failed_legs": report["failed_legs"],
             "schema_version": report["schema_version"],
             "live_schema_version": repo.store.schema_version(),
             "backup_audit_rows": report["audit_rows"],
             "live_audit_rows": live_rows, "live_audit_ok": live_ok,
-            "backup_head_in_live_chain": ancestor,
-            "same_head": head == live_head,
+            "backup_head_in_live_chain": ancestor, "same_head": head == live_head,
             "would_lose": {name: delta for name, delta in deltas.items()
                            if delta > 0},
             "would_gain": {name: -delta for name, delta in deltas.items()
@@ -118,17 +109,13 @@ def _audit_hashes(path: Path) -> set[str]:
         hashed_tables = _present_tables(store)
         if "audit_log" not in hashed_tables:
             return set()
-        return {str(row["hash"]) for row in store.query(
-            "SELECT hash FROM audit_log")}
+        return {str(row["hash"]) for row in store.query("SELECT hash FROM audit_log")}
 
 
 def _backup_summary(report: dict[str, Any]) -> dict[str, Any]:
-    return {"path": report["path"], "ok": report["ok"],
-            "failed_legs": report["failed_legs"],
-            "schema_version": report["schema_version"],
-            "audit_rows": report["audit_rows"],
-            "audit_head": report["audit_head"],
-            "rows": report["rows"], "bytes": report["bytes"]}
+    return {"path": report["path"], "ok": report["ok"], "failed_legs": report["failed_legs"],
+            "schema_version": report["schema_version"], "audit_rows": report["audit_rows"],
+            "audit_head": report["audit_head"], "rows": report["rows"], "bytes": report["bytes"]}
 
 
 def compare_backups(left: Path, right: Path) -> dict[str, Any]:
@@ -144,8 +131,7 @@ def compare_backups(left: Path, right: Path) -> dict[str, Any]:
     right_report = inspect_backup(right)
     deltas = {name: right_report["entities"].get(name, 0)
               - left_report["entities"].get(name, 0)
-              for name in sorted({*left_report["entities"],
-                                  *right_report["entities"]})}
+              for name in sorted({*left_report["entities"], *right_report["entities"]})}
     left_in_right = bool(left_report["audit_head"]) and \
         left_report["audit_head"] in _audit_hashes(right)
     right_in_left = bool(right_report["audit_head"]) and \
@@ -161,16 +147,12 @@ def compare_backups(left: Path, right: Path) -> dict[str, Any]:
         relationship = "divergent"
     else:
         relationship = "unknown"
-    return {"left": _backup_summary(left_report),
-            "right": _backup_summary(right_report),
+    return {"left": _backup_summary(left_report), "right": _backup_summary(right_report),
             "entity_deltas": {name: delta for name, delta in deltas.items()
-                              if delta},
-            "rows_delta": right_report["rows"] - left_report["rows"],
+                              if delta}, "rows_delta": right_report["rows"] - left_report["rows"],
             "audit_rows_delta": (right_report["audit_rows"]
-                                 - left_report["audit_rows"]),
-            "left_head_in_right": left_in_right,
-            "right_head_in_left": right_in_left,
-            "relationship": relationship,
+                                 - left_report["audit_rows"]), "left_head_in_right": left_in_right,
+            "right_head_in_left": right_in_left, "relationship": relationship,
             "both_ok": left_report["ok"] and right_report["ok"]}
 
 
@@ -194,8 +176,7 @@ def restore_readiness(repo: Repository, path: Path) -> dict[str, Any]:
     if not proof["live_audit_ok"]:
         restore_blockers.append("live_audit_chain_broken")
     return {"path": str(path), "ready": not restore_blockers, "blockers": restore_blockers,
-            "backup_ok": inspection["ok"],
-            "failed_legs": inspection["failed_legs"],
+            "backup_ok": inspection["ok"], "failed_legs": inspection["failed_legs"],
             "same_head": proof["same_head"],
             "backup_head_in_live_chain": proof["backup_head_in_live_chain"],
             "rows_lost": proof["rows_lost"], "rows_gained": proof["rows_gained"],

@@ -25,7 +25,7 @@ from seasonline.timeutil import parse_date
 def decide_award(
     repo: Repository, award_id: int, *, awarded_on: str, actor: str, at: str,
     player_id: int | None = None, team_id: int | None = None,
-    citation: str = "", ) -> Row:
+    citation: str = "",) -> Row:
     parse_date(awarded_on, field="awarded_on")
     decided_award = repo.get("award", award_id)
     require_status(decided_award, ("nominated", "shortlisted"), "award_not_open", "award")
@@ -74,7 +74,7 @@ def issue_kit(repo: Repository, kit_item_id: int, *, quantity: int, actor: str, 
 @atomic("return_kit")
 def return_kit(
     repo: Repository, kit_item_id: int, *, quantity: int,
-    actor: str, at: str, damaged: int = 0, ) -> Row:
+    actor: str, at: str, damaged: int = 0,) -> Row:
     if quantity <= 0 or damaged < 0 or damaged > quantity:
         raise InputError("kit_quantity", "returned quantity positive, damaged within it"
         )
@@ -94,7 +94,7 @@ def return_kit(
 @atomic("resolve_incident")
 def resolve_incident(
     repo: Repository, incident_id: int, *, resolution: str,
-    actor: str, at: str, ) -> Row:
+    actor: str, at: str,) -> Row:
     require_reason(resolution, code="resolution_required")
     incident = repo.get("incident", incident_id)
     require_status(incident, ("reported", "investigating"),

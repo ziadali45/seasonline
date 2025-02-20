@@ -23,8 +23,7 @@ AWARD_PHASES = ("playoffs", "awards")
 
 def champion_of(repo: Repository, bracket_id: int) -> Row | None:
     """Champion team row from the decided final, or None if undecided."""
-    final = repo.store.query_one(
-        "SELECT winner_team_id FROM bracket_slots"
+    final = repo.store.query_one("SELECT winner_team_id FROM bracket_slots"
         " WHERE bracket_id = ? AND round_name = 'final'"
         " AND status = 'decided'", (bracket_id,))
     if final is None or final["winner_team_id"] is None:
@@ -34,24 +33,20 @@ def champion_of(repo: Repository, bracket_id: int) -> Row | None:
 
 def require_award_name_free(repo: Repository, season_id: int, name: str) -> None:
     """Refuse when a season award already carries ``name``."""
-    existing = repo.store.query_one(
-        "SELECT id FROM awards WHERE season_id = ? AND name = ?",
+    existing = repo.store.query_one("SELECT id FROM awards WHERE season_id = ? AND name = ?",
         (season_id, name))
     if existing is not None:
         raise RefusalError("award_exists", f"award {name!r} already exists this season")
 
 
 def allocate_team_award(repo: Repository, season_id: int, *, name: str,
-                        team_id: int, awarded_on: str, actor: str, at: str,
-                        citation: str) -> Row:
+                        team_id: int, awarded_on: str, actor: str, at: str, citation: str) -> Row:
     """Create and decide one team award, refusing a taken name."""
     require_award_name_free(repo, season_id, name)
-    award = repo.create(
-        "award", {"season_id": season_id, "name": name, "category": "team"},
+    award = repo.create("award", {"season_id": season_id, "name": name, "category": "team"},
         actor=actor, at=at, status="nominated")
     return decide_award(repo, int(award["id"]), awarded_on=awarded_on,
-                        actor=actor, at=at, team_id=team_id,
-                        citation=citation)
+                        actor=actor, at=at, team_id=team_id, citation=citation)
 
 
 @atomic("record_champion_award")
@@ -69,10 +64,8 @@ def record_champion_award(
         raise RefusalError("bracket_no_champion", "complete bracket has no final winner")
     season_id = int(division["season_id"])
     require_phase(repo, season_id, AWARD_PHASES)
-    decided = allocate_team_award(
-        repo, season_id, name=name, team_id=int(champion["id"]),
+    decided = allocate_team_award(repo, season_id, name=name, team_id=int(champion["id"]),
         awarded_on=awarded_on, actor=actor, at=at,
         citation=citation or f"{champion_bracket['name']} champion")
     return {"award": decided, "champion_team_id": int(champion["id"]),
-            "champion": champion["name"], "bracket_id": bracket_id,
-            "season_id": season_id}
+            "champion": champion["name"], "bracket_id": bracket_id, "season_id": season_id}

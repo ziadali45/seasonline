@@ -151,8 +151,7 @@ def dry_run_bundle(repo: Repository, bundle: dict[str, Any], *, actor: str,
     return dry_run_outcome
 
 
-def dry_run_bundle_file(repo: Repository, path: Path, *, actor: str,
-                        at: str) -> dict[str, Any]:
+def dry_run_bundle_file(repo: Repository, path: Path, *, actor: str, at: str) -> dict[str, Any]:
     """Dry-run a bundle file against the live store, writing nothing."""
     return dry_run_bundle(repo, portability.read_bundle(path), actor=actor, at=at)
 

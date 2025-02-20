@@ -48,8 +48,7 @@ def _rule(entity: str, table: str, field: str, computed: str) -> DerivedRule:
 RULES: tuple[DerivedRule, ...] = (
     _rule("team", "teams", "registered_players",
           "(SELECT COUNT(*) FROM registrations r WHERE r.team_id = x.id"
-          " AND r.status = 'approved')"),
-    _rule("team", "teams", "points",
+          " AND r.status = 'approved')"), _rule("team", "teams", "points",
           "(SELECT COALESCE(SUM(CASE"
           " WHEN (f.home_team_id = x.id AND r.home_score > r.away_score)"
           "   OR (f.away_team_id = x.id AND r.away_score > r.home_score)"
@@ -127,8 +126,7 @@ RULES: tuple[DerivedRule, ...] = (
           " AND r.status != 'void' ORDER BY r.id DESC LIMIT 1)"),
     _rule("fixture", "fixtures", "away_score",
           "(SELECT r.away_score FROM results r WHERE r.fixture_id = x.id"
-          " AND r.status != 'void' ORDER BY r.id DESC LIMIT 1)"),
-)
+          " AND r.status != 'void' ORDER BY r.id DESC LIMIT 1)"),)
 
 
 def derived_drift(repo: Repository) -> list[dict[str, object]]:
@@ -144,9 +142,9 @@ def derived_drift(repo: Repository) -> list[dict[str, object]]:
             f" '{rule.field}' AS field, x.{rule.field} AS stored,"
             f" {rule.computed} AS computed FROM {rule.table} x"
             f" WHERE x.{rule.field} IS NOT {rule.computed}", ()))
-    rows = repo.store.union_rows(parts)
+    derived_rows = repo.store.union_rows(parts)
     drift: list[dict[str, object]] = []
-    for drift_row in rows:
+    for drift_row in derived_rows:
         stored, computed = drift_row["stored"], drift_row["computed"]
         drift.append({
             "entity": drift_row["entity"], "entity_id": drift_row["entity_id"],
@@ -168,7 +166,7 @@ def drift_summary(repo: Repository) -> dict[str, object]:
 
 
 @atomic("repair_derived")
-def repair_derived(repo: Repository, *, actor: str,at: str) -> dict[str, object]:
+def repair_derived(repo: Repository, *, actor: str, at: str) -> dict[str, object]:
     """Write every recomputed derived total, audited as one action.
 
     Repair is explicit and operator-invoked: drift is reported by
@@ -181,8 +179,8 @@ def repair_derived(repo: Repository, *, actor: str,at: str) -> dict[str, object]
     for repair_row in repaired_rows:
         key = (str(repair_row["entity"]), int(str(repair_row["entity_id"])))
         grouped.setdefault(key, {})[str(repair_row["field"])] = repair_row["computed"]
-    for (entity, entity_id), values in sorted(grouped.items()):
-        repo.set_derived(entity, entity_id, values, at=at)
+    for (entity, entity_id), repair_values in sorted(grouped.items()):
+        repo.set_derived(entity, entity_id, repair_values, at=at)
     if repaired_rows:
         repo.store.audit(
             actor=actor, action="reconcile", entity="derived",

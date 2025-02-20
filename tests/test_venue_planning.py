@@ -11,21 +11,22 @@ def at(day: int, hour: int, minute: int = 0) -> datetime:
     return datetime(2026, 9, day, hour, minute)  # 2026-09-05 is a Saturday
 def test_rotation_longest_first_balances_wear_under_cap() -> None:
     pitches = (vp.PitchState(1, 300, 2), vp.PitchState(2, 0, 0), vp.PitchState(3, 150, 1))
-    plan = vp.assign_fixtures_to_pitches(pitches, (90, 90, 60, 120), 3)
-    assert plan.assignments == ((0, 2), (1, 3), (2, 2), (3, 2))
-    assert plan.resulting_wear == ((1, 300), (2, 270), (3, 240))
-    assert plan.matches_after == ((1, 2), (2, 3), (3, 2))
-    assert plan.wear_imbalance_minutes == 60
+    rotation_plan = vp.assign_fixtures_to_pitches(pitches, (90, 90, 60, 120), 3)
+    assert rotation_plan.assignments == ((0, 2), (1, 3), (2, 2), (3, 2))
+    assert rotation_plan.resulting_wear == ((1, 300), (2, 270), (3, 240))
+    assert rotation_plan.matches_after == ((1, 2), (2, 3), (3, 2))
+    assert rotation_plan.wear_imbalance_minutes == 60
 def test_rotation_ties_pick_lowest_pitch_id_regardless_of_input_order() -> None:
     tied = (vp.PitchState(2, 100, 0), vp.PitchState(1, 100, 0))
-    plan = vp.assign_fixtures_to_pitches(tied, (60, 30), 2)
-    assert plan.assignments == ((0, 1), (1, 2))
-    assert (plan.resulting_wear, plan.wear_imbalance_minutes) == (((1, 160), (2, 130)), 30)
+    rotation_plan = vp.assign_fixtures_to_pitches(tied, (60, 30), 2)
+    assert rotation_plan.assignments == ((0, 1), (1, 2))
+    assert (rotation_plan.resulting_wear,
+            rotation_plan.wear_imbalance_minutes) == (((1, 160), (2, 130)), 30)
 def test_rotation_cap_forces_fixture_onto_worn_pitch() -> None:
     capped = (vp.PitchState(1, 0, 2), vp.PitchState(2, 500, 0))
-    plan = vp.assign_fixtures_to_pitches(capped, (90,), 2)
-    assert plan.assignments == ((0, 2),)
-    assert plan.resulting_wear == ((1, 0), (2, 590))
+    rotation_plan = vp.assign_fixtures_to_pitches(capped, (90,), 2)
+    assert rotation_plan.assignments == ((0, 2),)
+    assert rotation_plan.resulting_wear == ((1, 0), (2, 590))
 def test_rotation_with_no_fixtures_reports_prior_wear_spread() -> None:
     plan = vp.assign_fixtures_to_pitches((vp.PitchState(1, 120, 1), vp.PitchState(2, 45, 0)), (), 3)
     assert plan.assignments == ()
@@ -48,10 +49,10 @@ def test_rotation_single_pitch_absorbs_every_fixture() -> None:
     (12, 2, 5, 299, 300, 11, 3, (True, "available", 12, 3, False)),])
 def test_pitch_rest_status_boundaries(proposed, matches, cap, minutes, threshold,
                                       heavy_on, rest, expected) -> None:
-    verdict = vp.pitch_rest_status(date(2026, 9, proposed), matches, cap, minutes, threshold,
+    pitch_verdict = vp.pitch_rest_status(date(2026, 9, proposed), matches, cap, minutes, threshold,
                                 None if heavy_on is None else date(2026, 9, heavy_on), rest)
-    assert (verdict.allowed, verdict.reason, verdict.earliest_on.day,
-            verdict.matches_remaining, verdict.heavy_week) == expected
+    assert (pitch_verdict.allowed, pitch_verdict.reason, pitch_verdict.earliest_on.day,
+            pitch_verdict.matches_remaining, pitch_verdict.heavy_week) == expected
 @pytest.mark.parametrize("start,minutes,pitches,base,peak,flood,lights,expected", [
     (at(7, 15), 60, 1, 4000, 8000, 0, False, (0, 4, 4000, 0, 0, 0, 4000)),
     (at(7, 16, 30), 60, 1, 4000, 8000, 0, False, (2, 2, 6000, 0, 0, 0, 6000)),
@@ -141,16 +142,16 @@ def test_check_attendance_headroom_at_and_below_cap() -> None:
     (at(12, 7), 60, 0, 0, True, (False, 60, 0, False, False)),])
 def test_fixture_window_verdict_hours_and_dusk(kickoff, match, before, after,
                                                lights, expected) -> None:
-    verdict = vp.fixture_window_verdict(kickoff, match, before, after,
+    fixture_verdict = vp.fixture_window_verdict(kickoff, match, before, after,
                                      time(8), time(22), time(19, 30), lights)
-    assert (verdict.within_opening_hours, verdict.minutes_before_open,
-            verdict.minutes_after_close, verdict.needs_floodlights,
-            verdict.floodlight_shortfall) == expected
+    assert (fixture_verdict.within_opening_hours, fixture_verdict.minutes_before_open,
+            fixture_verdict.minutes_after_close, fixture_verdict.needs_floodlights,
+            fixture_verdict.floodlight_shortfall) == expected
 def test_fixture_window_occupancy_moments_include_turnaround() -> None:
-    verdict = vp.fixture_window_verdict(at(12, 15), 90, 45, 25,
+    fixture_verdict = vp.fixture_window_verdict(at(12, 15), 90, 45, 25,
                                         time(8), time(22), time(19, 30), True)
-    assert verdict.occupied_from == at(12, 14, 15)
-    assert verdict.occupied_until == at(12, 16, 55)
+    assert fixture_verdict.occupied_from == at(12, 14, 15)
+    assert fixture_verdict.occupied_until == at(12, 16, 55)
 
 AP, RS = vp.assign_fixtures_to_pitches, vp.pitch_rest_status
 BP, MC = vp.booking_price, vp.maintenance_conflicts

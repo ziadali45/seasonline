@@ -8,7 +8,7 @@ from seasonline.repository import Repository
 from tests.factories import refused
 
 
-def test_division_form_report_demo( repo: Repository, demo: dict) -> None:
+def test_division_form_report_demo(repo: Repository, demo: dict) -> None:
     report = outlook_adapters.division_form_report(
         repo, int(demo["division_id"]), as_of="2026-09-06")
     assert [(row["position"], row["team"], row["points"], row["form"],
@@ -23,7 +23,7 @@ def test_division_form_report_demo( repo: Repository, demo: dict) -> None:
             repo, int(demo["division_id"]), as_of="2026-09-06", window=0)
 
 
-def test_division_form_report_before_any_result( repo: Repository, setup: dict) -> None:
+def test_division_form_report_before_any_result(repo: Repository, setup: dict) -> None:
     report = outlook_adapters.division_form_report(
         repo, int(setup["division"]["id"]), as_of="2026-09-01", window=3)
     assert [(row["team"], row["form"], row["form_played"],

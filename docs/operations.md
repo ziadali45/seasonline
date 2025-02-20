@@ -84,7 +84,25 @@ date: `division waitlist-order` shows the queue and places free, and
 `waitlist offer` refuses to skip the head of it
 (`waitlist_out_of_order`). Medical clearances are recorded with
 `clearance record`; `clearance missing` lists approved players without
-covering clearance at a date.
+covering clearance at a date. `team emergency-loan
+--team-id N --season-id N --as-of D` judges the emergency
+goalkeeper exception: approved keepers, who is unavailable
+and why, and whether a window is open -- inside a window the
+answer is always sign normally, however thin the cover.
+`season goalkeeper-cover --season-id N --as-of D` reads every
+team's keeper cover on one board, crisis clubs named.
+`team loan-cover` judges caps and keeper cover together:
+an emergency loan is usable only when both legs pass.
+`team emergency-candidates` names surplus fit keepers at
+other clubs in the season, cover after lending stated.
+`transfer recall-impact` states what a recall does to the
+borrower's squad, position group and keeper cover.
+`transfer recall-check --transfer-id N --as-of D` judges a
+loan recall clause: declared clause windows when both dates
+are given, season windows otherwise, appearances counted as
+distinct fixtures with a recorded event for the borrower.
+`season recall-queue` judges every live loan in a season on
+the same basis, active recalls first.
 
 ## Fixtures
 
@@ -474,7 +492,11 @@ savepoint per row inside a single transaction: a bad row is reported
 with its refusal code and skipped, good rows land, references are
 remapped to the new ids, and the result classifies every bundle row
 as applied or failed with a retry list naming precisely the failed
-(entity, index) pairs. Fix those rows and re-import only them;
+(entity, index) pairs. Derived totals in the bundle are not trusted:
+after the rows land, every reconcilable derived total is recomputed
+from its source rows inside the same transaction and the outcome
+reports `derived_repaired`, so editing a balance into the bundle
+changes nothing. Fix failed rows and re-import only them;
 replaying landed rows is how duplicates happen.
 
 ### Backups: verify read-only, prove the restore
@@ -581,6 +603,95 @@ leg exits 1 with the missing and extra ids named.
 (scope claim versus carried tables) and
 `season_bundle.archive_readiness` composes that with the live
 verification into one readiness verdict with named blockers.
+`season archive-audit --season-id N --path FILE` (supervisor)
+judges completeness by count: expected closure rows against
+carried rows per entity, missing and extra named, completeness
+in basis points; an incomplete archive exits 1.
+`season handover-readiness --season-id N --as-of D`
+(supervisor, optional `--path`) composes rollover blockers,
+archive completeness and seeding into one ready verdict;
+without a path the archive leg is named not judged.
+`season archive-compare` (supervisor) judges two archives
+against the live closure and names the closer one with
+every entity count that differs between them.
+
+`incident closure-check --incident-id N --as-of D`
+(supervisor) judges whether one incident may close:
+effective severity under the declared category, minimum
+open days, and every missing checklist item named.
+`incident referral-escalation` (supervisor) judges whether a
+live concern climbs the referral ladder -- silence, a missed
+referral deadline, a repeat reporter, conflict or danger.
+`incident closure-queue` (supervisor) judges every open
+incident on stored facts alone, most serious first.
+`incident escalation-queue` (supervisor) does the same for
+the referral ladder, climbing concerns first.
+
+`season cup-displacement --season-id N --as-of D` names
+league fixtures squeezed by cup ties across every division
+and proposes the earliest clean rebooking date for each,
+proposals reserving their dates so the cascade cannot
+double-book a club; no clean date reports `no_slot`. The
+board rolls displacement up per league division with the
+worst rebooking delay each division absorbs.
+`season weekly-load --season-id N --as-of D` buckets league, cup
+and playoff fixtures per club per Monday-start week with an
+overloaded/at-cap/busy verdict; `season congestion-risk` scores
+postponement risk from cross-competition rest breaches and
+overloaded weeks; `season official-double-duty` judges confirmed
+appointments across divisions for same-day and rest breaches.
+The weekly board also names loaded-week streaks and venue load
+across competitions; the risk board adds competition mix,
+rest-gap distribution, postponement candidates ranked by exact
+relief, competition-pair spacing, and a season summary verdict.
+The double-duty board adds weekly duty load, role load across
+competitions, and a duty summary.  The weekly board also
+names each club's calendar span, fixture density and
+weekday and monthly load.  The double-duty board also profiles rest
+gaps between each official's duties, cross-competition
+breaches named separately.  Week buckets start Monday;
+a week over the cap is overloaded, at the cap is at-cap, and a
+multi-competition week under the cap is busy.  Risk weights a
+cross-competition rest breach at three, a same-competition
+breach at two, and an overloaded week at four, plus the worst
+rest shortfall in days; eight or more is postpone, three or
+more is watch.  Postponement candidates are exact: each
+fixture is removed and the calendar re-judged, so relief
+counts breaches and overloaded weeks actually removed, never
+a model.  Only confirmed or completed appointments count
+toward double duty; offered assignments are not duties.
+`season tariff-consistency --season-id N` audits decided
+sanctions offence by offence: fine spread in basis points of
+the published tariff, ban and points spread across divisions,
+plus per-division deviation, an offence-by-division matrix,
+fine collection per offence, division sanction severity
+load, offence severity, and a season tariff summary.
+Stored offences outside the published tariff are counted as
+unpriced cases rather than priced at an invented rate; a
+division is read from the team, else the fixture, else named
+as no division.  `season appeal-deviations --season-id N`
+tracks each decided appeal against tariff deviation, with
+per-division outcome lines; an upheld appeal waives the
+fine, so its standing fine is zero, while rejected and
+withdrawn appeals leave the fine standing.  Deviation inside
+75 to 125 percent of tariff is within tariff.
+`sponsor recognition --as-of D` reports invoiced, paid and
+recognised (elapsed-coverage) cents per dated package with the
+deferred remainder, a monthly recognition schedule whose last
+month takes the exact remainder, instalment billing against
+recognition, a cash forecast, and a deferred summary naming
+next month's release, plus renewal risk for packages
+expiring inside sixty days, and package billing
+and cash coverage with signed unbilled and unpaid
+balances.  Recognition clamps elapsed days to the
+package window; a reversed window refuses rather than
+recognising a negative share.  `sponsor exceptions` lists
+over-invoiced, overpaid, uninvoiced-expired and
+recognised-unpaid sponsors at exact cents, with exception
+kinds counted; `fees ageing-by-type` ages open balances split
+by sponsor, team, player and official fee types, with arrears
+concentration and per-party ageing.  Ageing buckets are
+current, 1-30, 31-60, 61-90 and over 90 days.
 
 ## Analytics and league health
 
@@ -757,3 +868,24 @@ invented defaults:
 - `communication trail` replays a communication's audit sequence and
   actor chain, recounts its audience against the send-time snapshot
   to flag recipient drift, and flags scheduled sends left overdue.
+
+
+## Completion integrity and closeout readiness
+
+`bracket progression-audit --bracket-id N` names impossible stored
+progression, seeding mismatches against the fold plan and winners
+not advanced into the next round. `bracket aggregate-board`
+verifies decided slots against fixture scores; decided slots with
+no fixture are listed unverifiable, never assumed sound. `season
+cup-completion --season-id N --as-of D` rolls a season's cup
+brackets into one completion verdict, and `season
+closeout-readiness --season-id N --as-of D` judges fees,
+discipline, archive and honours together: ready only with zero
+blockers, with the readiness score and next section to clear.
+Eligibility follow-through (`season registration-expiry`,
+`division age-transition`, `season homegrown-board`, `division
+census-followthrough`, `team squad-depth`) and readiness boards
+(`document certification-forecast`, `official expiry-forecast`,
+`division official-coverage`, `venue readiness`, `division
+venue-rollup`) forecast expiry, transitions, quotas, paperwork
+and cover before they bite.

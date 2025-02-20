@@ -48,11 +48,11 @@ def test_venue_swap_and_pitch_numbering() -> None:
 
 
 def test_odd_team_count_mirrors_with_byes() -> None:
-    rows = plan.mirrored_calendar((1, 2, 3, 4, 5), {}, first_round_on=date(2027, 1, 2),
+    odd_rows = plan.mirrored_calendar((1, 2, 3, 4, 5), {}, first_round_on=date(2027, 1, 2),
                                   kickoff_minutes=600, round_gap_days=14)
-    assert len(rows) == 20
-    assert set(plan.pairing_counts(rows).values()) == {2}
-    assert rows[-1].scheduled_on == date(2027, 5, 8)
+    assert len(odd_rows) == 20
+    assert set(plan.pairing_counts(odd_rows).values()) == {2}
+    assert odd_rows[-1].scheduled_on == date(2027, 5, 8)
 
 
 def test_calendar_input_refusals() -> None:
@@ -69,18 +69,18 @@ def test_calendar_input_refusals() -> None:
 
 @pytest.mark.parametrize("broken", ["leg", "swap", "date"])
 def test_mirror_errors_name_the_defect(broken: str) -> None:
-    rows = list(_calendar())
+    mirror_rows = list(_calendar())
     if broken == "leg":
-        rows = rows[:-1]
+        mirror_rows = mirror_rows[:-1]
     elif broken == "swap":
-        rows[6] = plan.PlannedFixture(4, 2, rows[6].away_team_id,
-                                      rows[6].home_team_id, None, 1,
-                                      rows[6].scheduled_on, 900)
+        mirror_rows[6] = plan.PlannedFixture(4, 2, mirror_rows[6].away_team_id,
+                                      mirror_rows[6].home_team_id, None, 1,
+                                      mirror_rows[6].scheduled_on, 900)
     else:
-        rows[6] = plan.PlannedFixture(4, 2, rows[6].home_team_id,
-                                      rows[6].away_team_id, rows[6].venue_id, 1,
-                                      rows[0].scheduled_on, 900)
-    assert plan.mirror_errors(rows)
+        mirror_rows[6] = plan.PlannedFixture(4, 2, mirror_rows[6].home_team_id,
+                                      mirror_rows[6].away_team_id, mirror_rows[6].venue_id, 1,
+                                      mirror_rows[0].scheduled_on, 900)
+    assert plan.mirror_errors(mirror_rows)
 
 
 BLACKOUTS = (rules.Blackout(101, date(2026, 9, 5), reason="reseeding"),
@@ -137,8 +137,8 @@ def test_required_official_level_table(tier: int, role: str, level: int) -> None
 
 
 def test_official_blockers_accumulate_every_rule() -> None:
-    facts = rules.OfficialFacts(7, "suspended", 2, 11, 3)
-    found = rules.official_blockers(facts, division_tier=1,
+    official_facts = rules.OfficialFacts(7, "suspended", 2, 11, 3)
+    found = rules.official_blockers(official_facts, division_tier=1,
                                    assignment_role="referee",
                                    home_team_id=11, away_team_id=22)
     assert found == ("official_not_active:suspended", "official_grade:2<5",

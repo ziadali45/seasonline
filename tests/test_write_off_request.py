@@ -6,7 +6,7 @@ from seasonline.cli_registry import all_verbs
 from seasonline.repository import Repository
 from seasonline.specs import entity
 from seasonline.store import MIGRATIONS, Store
-from tests.factories import ACTOR, AT, issued_invoice, refused
+from tests.factories import ACTOR, AT, catalogue_commands, issued_invoice, refused
 
 
 def test_write_off_spec_declares_approval_shape() -> None:
@@ -30,7 +30,7 @@ def test_write_off_generic_verbs_exist_once() -> None:
                          "write-off-request show",
                          "write-off-request transition",
                          "write-off-request update"]
-    assert len(names) == len(set(names)) == 413  # write-off verb census
+    assert len(names) == len(set(names)) == catalogue_commands()
 
 
 def test_migration_eight_creates_write_off_table(tmp_path: Path) -> None:
@@ -44,20 +44,19 @@ def test_migration_eight_creates_write_off_table(tmp_path: Path) -> None:
         "decided_by", "decided_on", "decision_notes", "credit_note_id"]
 
 
-def test_write_off_transition_is_domain_managed( repo: Repository, setup: dict) -> None:
+def test_write_off_transition_is_domain_managed(repo: Repository, setup: dict) -> None:
     invoice = issued_invoice(repo, setup, 10000, "2026-09-01")
-    request = repo.create(
-        "write-off-request",
+    request = repo.create("write-off-request",
         {"invoice_id": int(invoice["id"]), "amount_cents": 4000,
          "reason": "hardship", "requested_by": "treasurer",
          "requested_on": "2026-09-10"},
         actor=ACTOR, at=AT, status="requested")
     assert (request["status"], request["amount_cents"]) == ("requested", 4000)
     with refused("domain_managed_transition", message="write-off-request"):
-        repo.transition("write-off-request", int(request["id"]), "approved",actor=ACTOR, at=AT)
+        repo.transition("write-off-request", int(request["id"]), "approved", actor=ACTOR, at=AT)
 
 
-def test_write_off_partial_approval_applies_credit(repo: Repository,setup: dict) -> None:
+def test_write_off_partial_approval_applies_credit(repo: Repository, setup: dict) -> None:
     from tests.factories import write_off_decide, write_off_request
 
     invoice = issued_invoice(repo, setup, 10000, "2026-09-01")
@@ -72,7 +71,7 @@ def test_write_off_partial_approval_applies_credit(repo: Repository,setup: dict)
     assert settled["status"] in ("issued", "overdue", "part-paid")
 
 
-def test_write_off_full_approval_marks_invoice_written_off( repo: Repository, setup: dict) -> None:
+def test_write_off_full_approval_marks_invoice_written_off(repo: Repository, setup: dict) -> None:
     from tests.factories import write_off_decide, write_off_request
 
     invoice = issued_invoice(repo, setup, 7500, "2026-09-01")
@@ -83,7 +82,7 @@ def test_write_off_full_approval_marks_invoice_written_off( repo: Repository, se
     assert outcome["remaining_cents"] == 0
 
 
-def test_write_off_rejection_and_separation(repo: Repository,setup: dict) -> None:
+def test_write_off_rejection_and_separation(repo: Repository, setup: dict) -> None:
     from tests.factories import write_off_decide, write_off_request
 
     invoice = issued_invoice(repo, setup, 9000, "2026-09-01")
@@ -144,10 +143,8 @@ def test_write_off_queue_totals_and_age(repo: Repository, setup: dict) -> None:
 
     first = issued_invoice(repo, setup, 9000, "2026-09-01")
     second = issued_invoice(repo, setup, 5000, "2026-09-01")
-    write_off_request(repo, first, amount_cents=3000,
-                      requested_on="2026-09-10")
-    decided = write_off_request(repo, second, amount_cents=1000,
-                                requested_on="2026-09-12")
+    write_off_request(repo, first, amount_cents=3000, requested_on="2026-09-10")
+    decided = write_off_request(repo, second, amount_cents=1000, requested_on="2026-09-12")
     queue = write_off_queue(repo, as_of="2026-09-20",
                             season_id=int(setup["season"]["id"]))
     assert (queue["pending_count"], queue["pending_cents"]) == (2, 4000)
@@ -166,10 +163,8 @@ def test_write_off_queue_through_cli(repo: Repository, setup: dict,
 
     first_invoice = issued_invoice(repo, setup, 9000, "2026-09-01")
     second_invoice = issued_invoice(repo, setup, 5000, "2026-09-01")
-    write_off_request(repo, first_invoice, amount_cents=3000,
-                      requested_on="2026-09-10")
-    write_off_request(repo, second_invoice, amount_cents=1000,
-                      requested_on="2026-09-12")
+    write_off_request(repo, first_invoice, amount_cents=3000, requested_on="2026-09-10")
+    write_off_request(repo, second_invoice, amount_cents=1000, requested_on="2026-09-12")
     queue_db = str(db_path)
     queue = cli_json(capsys, queue_db, "write-off", "queue", "--as-of", "2026-09-20",
                      "--season-id", str(setup["season"]["id"]))
@@ -190,8 +185,7 @@ def test_write_off_queue_normalizes_padded_as_of(
     from tests.factories import write_off_request
 
     padded_invoice = issued_invoice(repo, setup, 7000, "2026-09-01")
-    write_off_request(repo, padded_invoice, amount_cents=2000,
-                      requested_on="2026-09-10")
+    write_off_request(repo, padded_invoice, amount_cents=2000, requested_on="2026-09-10")
     padded_queue = write_off_queue(repo, as_of=" 2026-09-20 ")
     assert padded_queue["as_of"] == "2026-09-20"
     assert padded_queue["max_age_days"] == 10

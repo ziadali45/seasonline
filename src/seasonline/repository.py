@@ -54,8 +54,7 @@ def atomic(action: str, *, reason: bool = False,
                 require_reason(value if isinstance(value, str) else None)
             if as_of:
                 value = kwargs.get("as_of")
-                parse_date(value if isinstance(value, str) else "",
-                           field="as_of")
+                parse_date(value if isinstance(value, str) else "", field="as_of")
             with repo.store.transaction():
                 return func(*args, **kwargs)
         ATOMIC_ACTIONS[action] = func.__qualname__
@@ -108,8 +107,7 @@ class Repository:
         require_status(row, allowed, code, entity_name)
         return row
 
-    def fixture_in_status(self, fixture_id: int, allowed: tuple[str, ...],
-                          code: str) -> Row:
+    def fixture_in_status(self, fixture_id: int, allowed: tuple[str, ...], code: str) -> Row:
         """Fetch a fixture and refuse unless its status allows the verb."""
         fixture = self.get("fixture", fixture_id)
         require_status(fixture, allowed, code, "fixture")
@@ -133,21 +131,15 @@ class Repository:
         """Batch fetch by id in one query (json_each IN-list, no N+1)."""
         if not row_ids:
             return {}
-        rows = self.store.query(
-            f'SELECT * FROM "{lookup(entity_name).table}"'
-            " WHERE id IN (SELECT value FROM json_each(?))",
-            (json_ids(row_ids),),
+        rows = self.store.query(f'SELECT * FROM "{lookup(entity_name).table}"'
+            " WHERE id IN (SELECT value FROM json_each(?))", (json_ids(row_ids),),
         )
         return {int(row["id"]): row for row in rows}
 
-    def list_rows(
-        self,
-        entity_name: str,
-        *,
-        status: str | None = None,
-        filters: dict[str, Any] | None = None,
-        order_by: str = "id",
-        limit: int | None = None, ) -> list[Row]:
+    def list_rows(self,
+        entity_name: str, *,
+        status: str | None = None, filters: dict[str, Any] | None = None,
+        order_by: str = "id", limit: int | None = None,) -> list[Row]:
         listed_spec = lookup(entity_name)
         listing = ClauseBuilder()
         if status is not None:
@@ -172,14 +164,12 @@ class Repository:
         if status is not None:
             validate_status(counted_spec, status)
         clause = " WHERE status = ?" if status is not None else ""
-        return self.store.scalar_int(
-            f'SELECT COUNT(*) FROM "{counted_spec.table}"{clause}',
+        return self.store.scalar_int(f'SELECT COUNT(*) FROM "{counted_spec.table}"{clause}',
             (status,) if status is not None else ())
 
     # -- writes ---------------------------------------------------------
-    def create(
-        self, entity_name: str, payload: dict[str, Any], *, actor: str, at: str,
-        status: str | None = None, ) -> Row:
+    def create(self, entity_name: str, payload: dict[str, Any], *, actor: str, at: str,
+        status: str | None = None,) -> Row:
         created_spec = lookup(entity_name)
         cleaned = validate_payload(created_spec, payload)
         chosen = validate_status(created_spec, status or created_spec.initial_status)
@@ -191,17 +181,15 @@ class Repository:
             try:
                 row_id = self.store.execute(
                     f'INSERT INTO "{created_spec.table}" ({names}) VALUES ({marks})',
-                    (chosen, at, at, *cleaned.values()),
-                )
+                    (chosen, at, at, *cleaned.values()),)
             except sqlite3.IntegrityError as exc:
                 raise _integrity_refusal(created_spec, exc) from None
             self.store.audit(actor=actor, action="create", entity=entity_name,
                              entity_id=row_id, detail={"status": chosen}, at=at)
             return self.get(entity_name, row_id)
 
-    def update(
-        self, entity_name: str, row_id: int, payload: dict[str, Any],
-        *, actor: str, at: str, ) -> Row:
+    def update(self, entity_name: str, row_id: int, payload: dict[str, Any],
+        *, actor: str, at: str,) -> Row:
         updated_spec = lookup(entity_name)
         cleaned = validate_payload(updated_spec, payload, partial=True)
         if not cleaned:
@@ -213,27 +201,21 @@ class Repository:
             try:
                 self.store.execute(
                     f'UPDATE "{updated_spec.table}" SET {assignments}, updated_at = ? WHERE id = ?',
-                    (*cleaned.values(), at, row_id),
-                )
+                    (*cleaned.values(), at, row_id),)
             except sqlite3.IntegrityError as exc:
                 raise _integrity_refusal(updated_spec, exc) from None
             self.store.audit(actor=actor, action="update", entity=entity_name,
                              entity_id=row_id, detail={"fields": sorted(cleaned)}, at=at)
             return self.get(entity_name, row_id)
 
-    def domain_transition(
-        self, entity_name: str, row_id: int, to_status: str,
-        actor: str, at: str, reason: str = "", ) -> Row:
+    def domain_transition(self, entity_name: str, row_id: int, to_status: str,
+        actor: str, at: str, reason: str = "",) -> Row:
         """Domain-verb transition: the one spelling domain modules use."""
-        return self.transition(
-            entity_name, row_id, to_status,
-            actor=actor, at=at, reason=reason, domain=True,
-        )
+        return self.transition(entity_name, row_id, to_status,
+            actor=actor, at=at, reason=reason, domain=True,)
 
-    def transition_from(
-        self, entity_name: str, row_id: int, allowed: tuple[str, ...],
-        code: str, to_status: str, actor: str, at: str,
-        reason: str = "") -> Row:
+    def transition_from(self, entity_name: str, row_id: int, allowed: tuple[str, ...],
+        code: str, to_status: str, actor: str, at: str, reason: str = "") -> Row:
         """Guarded domain transition in one call.
 
         Refuses with the verb's own ``code`` unless the row currently sits
@@ -242,19 +224,16 @@ class Repository:
         spelled once so the guard cannot be forgotten or reordered.
         """
         self.row_in_status(entity_name, row_id, allowed, code)
-        return self.domain_transition(
-            entity_name, row_id, to_status, actor, at, reason=reason)
+        return self.domain_transition(entity_name, row_id, to_status, actor, at, reason=reason)
 
-    def transition(
-        self, entity_name: str, row_id: int, to_status: str, *, actor: str, at: str,
-        reason: str = "", domain: bool = False, ) -> Row:
+    def transition(self, entity_name: str, row_id: int, to_status: str, *, actor: str, at: str,
+        reason: str = "", domain: bool = False,) -> Row:
         """Move a row through its lifecycle; domain verbs pass ``domain=True``."""
         transition_spec = lookup(entity_name)
         validate_status(transition_spec, to_status)
         if transition_spec.domain_managed and not domain:
             raise RefusalError("domain_managed_transition",
-                f"{entity_name} state is domain-managed; use its domain verbs",
-            )
+                f"{entity_name} state is domain-managed; use its domain verbs",)
         with self.store.transaction():
             row = self.get(entity_name, row_id)
             current = str(row["status"])
@@ -262,14 +241,11 @@ class Repository:
                 raise RefusalError("transition_same", f"{entity_name} is already {to_status}")
             if to_status not in transition_spec.allowed_transitions(current):
                 raise RefusalError("transition_invalid",
-                    f"{entity_name} cannot move {current} -> {to_status}",
-                )
+                    f"{entity_name} cannot move {current} -> {to_status}",)
             self.store.execute(
                 f'UPDATE "{transition_spec.table}" SET status = ?, updated_at = ? WHERE id = ?',
-                (to_status, at, row_id),
-            )
-            self.store.audit(actor=actor, action="transition", entity=entity_name,
-                             entity_id=row_id,
+                (to_status, at, row_id),)
+            self.store.audit(actor=actor, action="transition", entity=entity_name, entity_id=row_id,
                              detail={"from": current, "to": to_status, "reason": reason}, at=at)
             return self.get(entity_name, row_id)
 
@@ -286,8 +262,7 @@ class Repository:
         assignments = ", ".join(f'"{name}" = ?' for name in values)
         self.store.execute(
             f'UPDATE "{derived_spec.table}" SET {assignments}, updated_at = ? WHERE id = ?',
-            (*values.values(), at, row_id),
-        )
+            (*values.values(), at, row_id),)
 
     # -- internals ------------------------------------------------------
     def _check_refs(self, spec: Entity, cleaned: dict[str, Any]) -> None:
@@ -304,8 +279,7 @@ class Repository:
         branches = []
         params: list[Any] = []
         for index, (item, value) in enumerate(checks):
-            branches.append(
-                f'SELECT ? AS idx WHERE EXISTS'
+            branches.append(f'SELECT ? AS idx WHERE EXISTS'
                 f' (SELECT 1 FROM "{lookup(item.ref).table}" WHERE id = ?)')
             params.extend((index, value))
         found = {int(row["idx"]) for row in self.store.query(
@@ -337,8 +311,7 @@ def _filter_column(spec: Entity, name: str) -> tuple[str, str]:
 
 
 def _order_column(spec: Entity, order_by: str) -> str:
-    allowed = {"id", "status", "created_at", "updated_at",
-               *(item.name for item in spec.fields)}
+    allowed = {"id", "status", "created_at", "updated_at", *(item.name for item in spec.fields)}
     if order_by not in allowed:
         raise InputError("order_unknown", f"{spec.name} cannot order by {order_by!r}")
     return order_by

@@ -26,8 +26,7 @@ BOUNDARY_CASES = [
     ("2012-09-06", 13, "too_young", False, "2026-09-06", "2028-09-05"),
     ("2010-09-06", 15, "in_band", True, "2024-09-06", "2026-09-05"),
     ("2010-09-05", 16, "too_old", False, "2024-09-05", "2026-09-04"),
-    ("2012-02-29", 14, "in_band", True, "2026-03-01", "2028-02-28"),
-]
+    ("2012-02-29", 14, "in_band", True, "2026-03-01", "2028-02-28"),]
 
 
 @pytest.mark.parametrize(("born", "age", "category", "eligible", "turns_min", "last_day"),
@@ -38,8 +37,7 @@ def test_age_band_exact_birthday_edges(repo: Repository, setup: dict,
                                        turns_min: str, last_day: str) -> None:
     set_division_fields(repo, setup, min_age=14, max_age=15)
     player = make_player(repo, f"Edge {born}", date_of_birth=born)
-    view = eligibility_views.player_age_band(
-        repo, int(player["id"]), team_id=int(alpha["id"]))
+    view = eligibility_views.player_age_band(repo, int(player["id"]), team_id=int(alpha["id"]))
     assert (view["age_at_season_start"], view["category"],
             view["eligible"]) == (age, category, eligible)
     assert view["turns_min_age_on"] == turns_min
@@ -47,10 +45,9 @@ def test_age_band_exact_birthday_edges(repo: Repository, setup: dict,
     assert view["season_starts_on"] == "2026-09-05"
 
 
-def test_age_band_playing_up_and_unbanded(repo: Repository, setup: dict,alpha: dict) -> None:
+def test_age_band_playing_up_and_unbanded(repo: Repository, setup: dict, alpha: dict) -> None:
     young = make_player(repo, "Nearly Fourteen", date_of_birth="2012-09-06")
-    unbanded = eligibility_views.player_age_band(
-        repo, int(young["id"]), team_id=int(alpha["id"]))
+    unbanded = eligibility_views.player_age_band(repo, int(young["id"]), team_id=int(alpha["id"]))
     assert (unbanded["category"], unbanded["eligible"],
             unbanded["turns_min_age_on"]) == ("unbanded", True, None)
     set_division_fields(repo, setup, min_age=14, max_age=15)
@@ -59,26 +56,19 @@ def test_age_band_playing_up_and_unbanded(repo: Repository, setup: dict,alpha: d
     assert (playing_up["category"], playing_up["eligible"],
             playing_up["shortfall_years"]) == ("playing_up", True, 1)
     with refused("invalid_playing_up", InputError):
-        eligibility_views.player_age_band(
-            repo, int(young["id"]), team_id=int(alpha["id"]),
+        eligibility_views.player_age_band(repo, int(young["id"]), team_id=int(alpha["id"]),
             playing_up_years=4)
 
 
 @pytest.mark.parametrize(("on", "phase", "fee", "until_open", "late"), [
-    ("2026-06-30", "before", 10000, 1, 0),
-    ("2026-07-01", "open", 10000, 0, 0),
-    ("2026-09-30", "open", 10000, 0, 0),
-    ("2026-10-03", "grace", 12500, 0, 3),
-    ("2026-10-07", "grace", 15000, 0, 7),
-    ("2026-10-08", "grace", 20000, 0, 8),
+    ("2026-06-30", "before", 10000, 1, 0), ("2026-07-01", "open", 10000, 0, 0),
+    ("2026-09-30", "open", 10000, 0, 0), ("2026-10-03", "grace", 12500, 0, 3),
+    ("2026-10-07", "grace", 15000, 0, 7), ("2026-10-08", "grace", 20000, 0, 8),
     ("2026-10-15", "closed", None, 0, 15),])
-def test_registration_window_phases_and_fees(repo: Repository, setup: dict,
-                                             on: str, phase: str,
-                                             fee: int | None, until_open: int,
-                                             late: int) -> None:
+def test_registration_window_phases_and_fees(repo: Repository, setup: dict, on: str, phase: str,
+                                             fee: int | None, until_open: int, late: int) -> None:
     view = eligibility_audit.season_registration_window(
-        repo, int(setup["season"]["id"]), on=on, grace_days=14,
-        base_fee_cents=10000)
+        repo, int(setup["season"]["id"]), on=on, grace_days=14, base_fee_cents=10000)
     assert (view["phase"], view["fee_cents"], view["days_until_open"],
             view["days_late"]) == (phase, fee, until_open, late)
     assert (view["opens_on"], view["closes_on"]) == ("2026-07-01", "2026-09-30")
@@ -91,8 +81,7 @@ def test_registration_window_counts_live_rows(repo: Repository, setup: dict,
     register_pending(repo, player, alpha)
     view = eligibility_audit.season_registration_window(
         repo, int(setup["season"]["id"]), on="2026-08-15")
-    assert (view["phase"], view["deadline_status"],
-            view["registrations_pending"],
+    assert (view["phase"], view["deadline_status"], view["registrations_pending"],
             view["registrations_approved"]) == ("open", "open", 1, 0)
     closing = eligibility_audit.season_registration_window(
         repo, int(setup["season"]["id"]), on="2026-09-25")
@@ -100,7 +89,7 @@ def test_registration_window_counts_live_rows(repo: Repository, setup: dict,
     assert closing["days_until_close"] == 5
 
 
-def test_waitlist_order_and_offer_cannot_skip_queue(repo: Repository,setup: dict) -> None:
+def test_waitlist_order_and_offer_cannot_skip_queue(repo: Repository, setup: dict) -> None:
 
     def join(name: str, joined_on: str) -> dict:
         return repo.create("waitlist-entry", {
@@ -110,20 +99,16 @@ def test_waitlist_order_and_offer_cannot_skip_queue(repo: Repository,setup: dict
     second = join("Second Town", "2026-08-05")
     first = join("First Town", "2026-08-01")
     third = join("Third Town", "2026-08-05")
-    view = eligibility_audit.division_waitlist_order(
-        repo, division_id(setup), as_of="2026-08-20",
+    view = eligibility_audit.division_waitlist_order(repo, division_id(setup), as_of="2026-08-20",
         division_capacity=4)
     assert [(row["position"], row["team_name"], row["days_waiting"])
             for row in view["waiting"]] == [
         (1, "First Town", 19), (2, "Second Town", 15), (3, "Third Town", 15)]
-    assert (view["next_to_offer"], view["active_teams"],
-            view["places_free"]) == (first["id"], 2, 2)
+    assert (view["next_to_offer"], view["active_teams"], view["places_free"]) == (first["id"], 2, 2)
     with refused("waitlist_out_of_order", message="First Town joined earlier"):
         offer_waitlist(repo, second, "2026-08-20",)
-    offer_waitlist(repo, first, "2026-08-20",
-        offer_days=7)
-    after = eligibility_audit.division_waitlist_order(
-        repo, division_id(setup), as_of="2026-08-28")
+    offer_waitlist(repo, first, "2026-08-20", offer_days=7)
+    after = eligibility_audit.division_waitlist_order(repo, division_id(setup), as_of="2026-08-28")
     assert after["next_to_offer"] == second["id"]
     assert [(row["team_name"], row["offer_expires_on"],
              row["offer_expired_at_as_of"]) for row in after["offered"]] == [
@@ -132,7 +117,7 @@ def test_waitlist_order_and_offer_cannot_skip_queue(repo: Repository,setup: dict
 
 
 def test_squad_readiness_counts_suspended_and_shortfall(repo: Repository,
-                                                        setup: dict,alpha: dict) -> None:
+                                                        setup: dict, alpha: dict) -> None:
     from tests.factories import register_pending
 
     keeper = make_player(repo, "Safe Hands", position="goalkeeper")
@@ -152,13 +137,11 @@ def test_squad_readiness_counts_suspended_and_shortfall(repo: Repository,
     assert view["blockers"] == [{"code": "matchday_squad_short",
                                  "available": 2, "required": 3, "shortfall": 1}]
     assert [(row["player"], row["available"]) for row in view["players"]] == [
-        ("Banned Winger", False), ("Safe Hands", True),
-        ("Sharp Striker", True)]
+        ("Banned Winger", False), ("Safe Hands", True), ("Sharp Striker", True)]
     ready = eligibility_views.team_squad_readiness(
         repo, int(alpha["id"]), as_of="2026-10-15", squad_size=3)
     assert (ready["available"], ready["ready"], ready["blockers"]) == (3, True, [])
-    assert (view["available_goalkeepers"], view["goalkeeper_cover"],
-            view["squad_shortfall"],
+    assert (view["available_goalkeepers"], view["goalkeeper_cover"], view["squad_shortfall"],
             view["pending_can_fill_shortfall"]) == (1, True, 1, True)
     # Suspending the keeper breaks readiness even with a full squad:
     # three available outfielders still cannot start without one.
@@ -167,10 +150,8 @@ def test_squad_readiness_counts_suspended_and_shortfall(repo: Repository,
     keeperless = eligibility_views.team_squad_readiness(
         repo, int(alpha["id"]), as_of="2026-10-15", squad_size=2)
     assert (keeperless["available"], keeperless["available_goalkeepers"],
-            keeperless["goalkeeper_cover"], keeperless["ready"]) == (
-        2, 0, False, False)
-    assert keeperless["blockers"] == [
-        {"code": "no_available_goalkeeper",
+            keeperless["goalkeeper_cover"], keeperless["ready"]) == (2, 0, False, False)
+    assert keeperless["blockers"] == [{"code": "no_available_goalkeeper",
          "available_goalkeepers": 0, "required": 1}]
     with refused("squad_size_range", InputError):
         eligibility_views.team_squad_readiness(
@@ -178,7 +159,7 @@ def test_squad_readiness_counts_suspended_and_shortfall(repo: Repository,
 
 
 def test_transfer_check_free_agent_and_cup_tied(repo: Repository, setup: dict,
-                                                alpha: dict, beta: dict,fixture: dict) -> None:
+                                                alpha: dict, beta: dict, fixture: dict) -> None:
     from tests.factories import register_approved
 
     free = make_player(repo, "Free Agent")
@@ -192,11 +173,9 @@ def test_transfer_check_free_agent_and_cup_tied(repo: Repository, setup: dict,
 
     record_event(repo, fixture, alpha, "goal", 20, contracted)
     uncertified = eligibility_views.player_transfer_check(
-        repo, int(contracted["id"]), to_team_id=int(beta["id"]),
-        on="2026-08-20")
+        repo, int(contracted["id"]), to_team_id=int(beta["id"]), on="2026-08-20")
     assert (uncertified["eligible"], uncertified["cup_tied"],
-            uncertified["cup_appearances_for_other"],
-            uncertified["reasons"]) == (
+            uncertified["cup_appearances_for_other"], uncertified["reasons"]) == (
         False, True, 1, ["clearance_certificate_missing"])
     certified = eligibility_views.player_transfer_check(
         repo, int(contracted["id"]), to_team_id=int(beta["id"]),
@@ -232,10 +211,8 @@ def test_registration_audit_batch_codes(repo: Repository, setup: dict,
                 {"shirt_number": 9}, actor=ACTOR, at=AT)
     audit = eligibility_audit.division_registration_audit(
         repo, division_id(setup), on="2026-09-15")
-    assert (audit["registrations_checked"], audit["clean"],
-            audit["flagged"]) == (3, 0, 3)
-    assert audit["findings_by_code"] == {
-        "age_above_maximum": 1, "consent_missing": 1,
+    assert (audit["registrations_checked"], audit["clean"], audit["flagged"]) == (3, 0, 3)
+    assert audit["findings_by_code"] == {"age_above_maximum": 1, "consent_missing": 1,
         "player_suspended": 1, "shirt_duplicate": 2}
     by_player = {row["player"]: row["codes"] for row in audit["registrations"]}
     assert by_player["Veteran Player"] == [
@@ -244,10 +221,7 @@ def test_registration_audit_batch_codes(repo: Repository, setup: dict,
     assert by_player["Young Player"] == ["consent_missing"]
     # Per-team roll-up: Alpha carries both shirt duplicates plus the
     # veteran's age and suspension findings; Beta only the consent gap.
-    assert [(item["team"], item["checked"], item["clean"],
-             item["flagged"], item["codes"])
-            for item in audit["team_summaries"]] == [
-        ("Alpha", 2, 0, 2, {"age_above_maximum": 1,
-                            "player_suspended": 1,
-                            "shirt_duplicate": 2}),
+    assert [(item["team"], item["checked"], item["clean"], item["flagged"], item["codes"])
+            for item in audit["team_summaries"]] == [("Alpha", 2, 0, 2, {"age_above_maximum": 1,
+                            "player_suspended": 1, "shirt_duplicate": 2}),
         ("Beta", 1, 0, 1, {"consent_missing": 1})]

@@ -21,9 +21,6 @@ from seasonline.standings_form import (
     strength_of_schedule,
 )
 
-__all__ = ["FormWindow", "MiniLine", "ScheduleStrength",
-           "form_window_points", "head_to_head_order",
-           "remaining_counts", "strength_of_schedule"]
 from seasonline.standings_projection import (
     DEFAULT_SCORING,
     ProjectionRow,
@@ -35,6 +32,10 @@ from seasonline.standings_projection import (
     subject_row,
     top_n_status,
 )
+
+__all__ = ["FormWindow", "MiniLine", "ScheduleStrength",
+           "form_window_points", "head_to_head_order",
+           "remaining_counts", "strength_of_schedule"]
 
 
 @dataclass(frozen=True, slots=True)  # zone verdicts derived from top-N logic

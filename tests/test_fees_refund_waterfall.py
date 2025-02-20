@@ -104,7 +104,7 @@ def test_refund_preview_does_not_unwind(repo, setup) -> None:
     assert over["blockers"] == ["refund_exceeds_available:5501>5500"]
 
 
-def test_party_refund_preview_and_write_through_cli( repo, setup, db_path, capsys) -> None:
+def test_party_refund_preview_and_write_through_cli(repo, setup, db_path, capsys) -> None:
     from tests.factories import cli_fails, cli_json, issued_invoice, team_payment
 
     cli_refund_invoice = issued_invoice(repo, setup, 4000, "2026-09-01")

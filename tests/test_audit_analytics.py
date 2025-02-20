@@ -35,14 +35,14 @@ def _at(hour: int, minute: int = 0, day: int = 7) -> str:
     return f"2026-09-{day:02d}T{hour:02d}:{minute:02d}:00Z"
 
 def test_activity_summary_counts_and_tie_order() -> None:
-    rows = [_row(3, _at(11), action="transition", entity="fixture",
+    activity_rows = [_row(3, _at(11), action="transition", entity="fixture",
                  detail={"from": "scheduled", "to": "played"}),
             _row(1, AT, action="create"), _row(2, _at(10), actor="ben"), _row(4, _at(9, 0, day=8)),
             _row(5, _at(9, 30, day=8), actor="ben", action="create", entity="fixture"),
             _row(6, _at(10, 0, day=8), actor="cy"),
             _row(7, _at(11, 0, day=8), actor="cy", action="create",
                  entity="league", entity_id=1)]
-    assert summary(rows) == (
+    assert summary(activity_rows) == (
         (("ada", 3), ("ben", 2), ("cy", 2)),
         (("create", 3), ("update", 3), ("transition", 1)),
         (("team", 4), ("fixture", 2), ("league", 1)), (("2026-09-07", 3), ("2026-09-08", 4)))
@@ -54,13 +54,13 @@ def test_activity_summary_empty_offset_day_and_actor_strip() -> None:
     assert summary([early]).by_actor == (("ada", 1),)
 
 def test_reversal_window_boundary_actor_and_expiry() -> None:
-    rows = [_row(1, AT, action="create"), _row(2, _at(9, 30), action="transition",
+    reversal_rows = [_row(1, AT, action="create"), _row(2, _at(9, 30), action="transition",
                  detail={"from": "draft", "to": "void"}),
             _row(3, _at(10), action="create", entity="fixture", entity_id=9),
             _row(4, _at(10, 5), actor="ben", action="void",
                  entity="fixture", entity_id=9),
             _row(5, _at(10, 31), action="cancel", entity="fixture", entity_id=9)]
-    assert reversals(rows, window_minutes=30) == (
+    assert reversals(reversal_rows, window_minutes=30) == (
         Reversal("team", 7, "ada", 1, 2, "void", 1800),)
 
 def test_reversal_create_consumed_once_and_expired_create_skipped() -> None:
@@ -86,10 +86,10 @@ def test_reversal_zero_window_and_non_matches() -> None:
     assert reversals(anonymous, window_minutes=30) == ()
 
 def test_off_hours_boundaries_weekend_and_own_offset() -> None:
-    rows = [_row(4, _at(17)), _row(1, _at(10, 0, day=5)), _row(6, "2026-09-08T07:00:00+02:00"),
+    off_rows = [_row(4, _at(17)), _row(1, _at(10, 0, day=5)), _row(6, "2026-09-08T07:00:00+02:00"),
             _row(2, _at(20, 0, day=5)), _row(3, _at(8, 59)), _row(7, AT), _row(8, _at(16, 59)),
             _row(5, _at(12), actor="ben")]
-    flagged = off_hours(rows, day_start=OPEN, day_end=CLOSE, workdays=range(5))
+    flagged = off_hours(off_rows, day_start=OPEN, day_end=CLOSE, workdays=range(5))
     assert flagged == (OffHours(1, "ada", "non_workday"), OffHours(2, "ada", "non_workday"),
                        OffHours(3, "ada", "before_hours"), OffHours(4, "ada", "after_hours"),
                        OffHours(6, "ada", "before_hours"))
@@ -111,14 +111,14 @@ def test_velocity_bursts_actor_order_and_window_end_exclusive() -> None:
         Burst("ben", "2026-09-07T07:00:00+00:00", (7, 8, 9)))
 
 def test_velocity_custom_window_and_threshold_one() -> None:
-    rows = [_row(1, AT), _row(2, _at(9, 29)),
+    velocity_rows = [_row(1, AT), _row(2, _at(9, 29)),
             _row(3, _at(9, 30)), _row(4, _at(9, 59))]
-    found = bursts(rows, threshold=1, window_minutes=30)
+    found = bursts(velocity_rows, threshold=1, window_minutes=30)
     assert [burst.audit_ids for burst in found] == [(1, 2), (3, 4)]
-    assert bursts(rows[:1], threshold=1, window_minutes=30) == ()
+    assert bursts(velocity_rows[:1], threshold=1, window_minutes=30) == ()
 
 def test_entity_history_status_timeline_and_continuity() -> None:
-    rows = [_row(5, _at(9, 30), action="transition",
+    entity_rows = [_row(5, _at(9, 30), action="transition",
                  detail={"from": "pending", "to": "suspended"}),
             _row(2, AT, action="create", detail={"status": "draft"}), _row(3, _at(9, 10)),
             _row(4, _at(9, 20), action="transition",
@@ -128,7 +128,7 @@ def test_entity_history_status_timeline_and_continuity() -> None:
                  detail={"from": "scheduled", "to": "played"}),
             _row(8, _at(9, 5), action="create", entity_id=8,
                  detail={"status": "draft"})]
-    assert history(rows, "team", 7) == (
+    assert history(entity_rows, "team", 7) == (
         HistoryEntry(2, "2026-09-07T09:00:00+00:00", "create", None, "draft", None, True),
         HistoryEntry(3, "2026-09-07T09:10:00+00:00", "update", "draft", "draft", None, True),
         HistoryEntry(4, "2026-09-07T09:20:00+00:00", "transition", "draft", "active",
@@ -139,21 +139,21 @@ def test_entity_history_status_timeline_and_continuity() -> None:
                      None, False))
 
 def test_entity_history_missing_status_from_and_tuple_json_row() -> None:
-    rows = [_row(1, AT, action="create"),
+    entity_rows = [_row(1, AT, action="create"),
             _row(2, _at(9, 10), action="transition", detail={"to": "active"})]
-    entries = history(rows, "team", 7)
-    assert [(e.status_before, e.status_after, e.continuous) for e in entries] == [
+    entity_entries = history(entity_rows, "team", 7)
+    assert [(e.status_before, e.status_after, e.continuous) for e in entity_entries] == [
         (None, None, True), (None, "active", True)]
-    assert history(rows, "fixture", 7) == ()
+    assert history(entity_rows, "fixture", 7) == ()
     tuple_row = (1, datetime(2026, 9, 7, 9, tzinfo=timezone.utc), "ada", "create",
                  "team", 7, '{"status": "draft"}', "p", "h1")
     assert history([tuple_row], "team", 7) == (
         HistoryEntry(1, "2026-09-07T09:00:00+00:00", "create", None, "draft", None, True),)
 
 def test_chain_clean_empty_and_custom_genesis() -> None:
-    rows = [_row(2, _at(10), prev="h1", digest="h2"), _row(1, AT, prev=GENESIS, digest="h1"),
+    chain_rows = [_row(2, _at(10), prev="h1", digest="h2"), _row(1, AT, prev=GENESIS, digest="h1"),
             _row(3, _at(11), prev="h2", digest="h3")]
-    assert chain(rows) == (True, (), (), "h3")
+    assert chain(chain_rows) == (True, (), (), "h3")
     assert chain([]) == (True, (), (), None)
     assert chain([_row(1, AT, prev="gen", digest="a")], genesis="gen") == (
         True, (), (), "a")
@@ -172,9 +172,9 @@ def test_chain_broken_missing_and_genesis_gaps() -> None:
     assert chain(shifted).gaps == (ChainGap(1, "genesis_mismatch", GENESIS, "h2"),)
 
 def test_chain_duplicate_link_and_duplicate_hash() -> None:
-    rows = [_row(1, AT, prev=GENESIS, digest="h1"), _row(2, _at(10), prev="h1", digest="h2"),
+    chain_rows = [_row(1, AT, prev=GENESIS, digest="h1"), _row(2, _at(10), prev="h1", digest="h2"),
             _row(3, _at(11), prev="h1", digest="h2")]
-    assert chain(rows) == (
+    assert chain(chain_rows) == (
         False, (ChainGap(3, "broken_link", "h2", "h1"),
                 ChainGap(3, "duplicate_link", "h2", "h1")),
         (("h2", (2, 3)),), "h2")

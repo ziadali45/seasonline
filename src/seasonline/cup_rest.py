@@ -63,18 +63,13 @@ def rest_violations(slots: Sequence[CupFixtureSlot], *,
             continue  # sorted by team first; a new team starts a new chain
         gap = (later.slot_on - earlier.slot_on).days
         if gap <= min_rest_days:
-            rest_found.append(RestViolation(
-                rest_team_id=earlier.slot_team_id,
+            rest_found.append(RestViolation(rest_team_id=earlier.slot_team_id,
                 rest_previous_on=earlier.slot_on,
-                rest_previous_competition=earlier.slot_competition,
-                rest_next_on=later.slot_on,
-                rest_next_competition=later.slot_competition,
-                rest_gap_days=gap,
-                rest_shortfall_days=min_rest_days + 1 - gap,
-                rest_cross_competition=(
+                rest_previous_competition=earlier.slot_competition, rest_next_on=later.slot_on,
+                rest_next_competition=later.slot_competition, rest_gap_days=gap,
+                rest_shortfall_days=min_rest_days + 1 - gap, rest_cross_competition=(
                     earlier.slot_competition != later.slot_competition)))
-    return tuple(sorted(rest_found, key=lambda row: (-row.rest_shortfall_days,
-                                                row.rest_team_id,
+    return tuple(sorted(rest_found, key=lambda row: (-row.rest_shortfall_days, row.rest_team_id,
                                                 row.rest_previous_on)))
 
 
@@ -94,16 +89,17 @@ def rest_summaries(slots: Sequence[CupFixtureSlot], *,
         gaps = [(later.slot_on - earlier.slot_on).days
                 for earlier, later in pairwise(mine)]
         own = [row for row in violations if row.rest_team_id == summary_id]
-        summaries.append(RestSummary(
-            summary_team_id=summary_id, summary_fixtures=len(mine),
-            summary_minimum_gap_days=min(gaps) if gaps else None,
-            summary_violations=len(own),
+        summaries.append(RestSummary(summary_team_id=summary_id, summary_fixtures=len(mine),
+            summary_minimum_gap_days=min(gaps) if gaps else None, summary_violations=len(own),
             summary_cross_competition_violations=sum(
-                1 for row in own if row.rest_cross_competition),
-            summary_worst_shortfall_days=max(
+                1 for row in own if row.rest_cross_competition), summary_worst_shortfall_days=max(
                 (row.rest_shortfall_days for row in own), default=0)))
-    return tuple(sorted(summaries, key=lambda row: (-row.summary_violations,
-                                                    row.summary_team_id)))
+    return tuple(sorted(summaries, key=lambda row: (-row.summary_violations, row.summary_team_id)))
+
+
+def nearest_day(days: list[date], anchor: date) -> date:
+    """The date nearest ``anchor``; ties break to the earlier date."""
+    return min(days, key=lambda day: (abs((day - anchor).days), day))
 
 
 class DisplacementPair(NamedTuple):
@@ -127,8 +123,7 @@ class DisplacementLine(NamedTuple):
     displacement_verdict: str
 
 
-def cup_displacement(slots: Sequence[CupFixtureSlot], *,
-                     cup_competition: str = "cup",
+def cup_displacement(slots: Sequence[CupFixtureSlot], *, cup_competition: str = "cup",
                      league_competition: str = "league",
                      min_gap_days: int = 3) -> tuple[DisplacementPair, ...]:
     """League fixtures falling inside the cup buffer for their team.
@@ -158,18 +153,13 @@ def cup_displacement(slots: Sequence[CupFixtureSlot], *,
                      <= min_gap_days]
         if not cup_dates:
             continue  # no cup tie inside the buffer; fixture stands
-        nearest = min(cup_dates,
-                      key=lambda day: (abs((day - league_slot.slot_on).days), day))
+        nearest = nearest_day(cup_dates, league_slot.slot_on)
         signed_gap = (nearest - league_slot.slot_on).days
-        pairs.append(DisplacementPair(
-            displaced_team_id=league_slot.slot_team_id,
-            displaced_league_on=league_slot.slot_on,
-            displaced_cup_on=nearest,
-            displaced_gap_days=abs(signed_gap),
-            displaced_side=("same_day" if signed_gap == 0
+        pairs.append(DisplacementPair(displaced_team_id=league_slot.slot_team_id,
+            displaced_league_on=league_slot.slot_on, displaced_cup_on=nearest,
+            displaced_gap_days=abs(signed_gap), displaced_side=("same_day" if signed_gap == 0
                             else "after" if signed_gap > 0 else "before")))
-    return tuple(sorted(pairs, key=lambda row: (row.displaced_gap_days,
-                                                row.displaced_team_id,
+    return tuple(sorted(pairs, key=lambda row: (row.displaced_gap_days, row.displaced_team_id,
                                                 row.displaced_league_on)))
 
 
@@ -184,8 +174,7 @@ def displacement_lines(slots: Sequence[CupFixtureSlot], *, min_gap_days: int = 3
     rather than dividing by an empty calendar.
     """
     pairs = cup_displacement(slots, cup_competition=cup_competition,
-                             league_competition=league_competition,
-                             min_gap_days=min_gap_days)
+                             league_competition=league_competition, min_gap_days=min_gap_days)
     line_ordered = _checked_slots(slots)
     lines: list[DisplacementLine] = []
     for line_team_id in sorted({slot.slot_team_id for slot in line_ordered}):
@@ -199,13 +188,10 @@ def displacement_lines(slots: Sequence[CupFixtureSlot], *, min_gap_days: int = 3
                        if pair.displaced_team_id == line_team_id)
         verdict = ("no_league" if league_total == 0
                    else "displaced" if squeezed else "clear")
-        lines.append(DisplacementLine(
-            displacement_team_id=line_team_id,
-            displacement_league_fixtures=league_total,
-            displacement_cup_fixtures=cup_total,
+        lines.append(DisplacementLine(displacement_team_id=line_team_id,
+            displacement_league_fixtures=league_total, displacement_cup_fixtures=cup_total,
             displacement_squeezed=squeezed,
-            displacement_share_basis_points=basis_points_of(squeezed,
-                                                            league_total),
+            displacement_share_basis_points=basis_points_of(squeezed, league_total),
             displacement_verdict=verdict))
     return tuple(sorted(lines, key=lambda row: (-row.displacement_squeezed,
                                                 row.displacement_team_id)))

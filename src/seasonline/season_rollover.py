@@ -19,19 +19,16 @@ from seasonline.money import basis_points_of
 # Entity -> rollover disposition.  Carry means the row itself
 # continues; reset means a fresh row next season replaces it;
 # archive means the row freezes as history and never edits again.
-ROLLOVER_POLICY: dict[str, str] = {
-    "league": "carry", "venue": "carry", "official": "carry",
+ROLLOVER_POLICY: dict[str, str] = {"league": "carry", "venue": "carry", "official": "carry",
     "player": "carry", "sponsor": "carry", "document": "carry",
     "team": "reset", "division": "reset", "registration": "reset",
     "fee-schedule": "reset", "kit-item": "reset",
     "season": "archive", "fixture": "archive", "result": "archive",
     "match-event": "archive", "team-sheet": "archive",
-    "discipline-case": "archive", "suspension": "archive",
-    "appeal": "archive", "award": "archive",
+    "discipline-case": "archive", "suspension": "archive", "appeal": "archive", "award": "archive",
     "honours-ceremony": "archive", "invoice": "archive",
     "payment": "archive", "incident": "archive",
-    "playoff-bracket": "archive", "bracket-slot": "archive",
-}
+    "playoff-bracket": "archive", "bracket-slot": "archive",}
 
 
 class RolloverCount(NamedTuple):
@@ -75,49 +72,39 @@ def rollover_plan(counts: Sequence[RolloverCount], *, as_of: date,
     Entities outside the policy refuse -- a new entity must be
     classified before its first rollover, not guessed at.
     """
-    _rollover_bad(not counts, "rollover_counts_empty",
-                  "at least one entity count is required")
+    _rollover_bad(not counts, "rollover_counts_empty", "at least one entity count is required")
     _rollover_bad(any(count.rollover_entity not in ROLLOVER_POLICY
                       for count in counts), "rollover_entity_unknown",
                   "every rollover entity needs a policy disposition")
     entities = [count.rollover_entity for count in counts]
-    _rollover_bad(len(set(entities)) != len(entities),
-                  "rollover_entity_duplicate",
+    _rollover_bad(len(set(entities)) != len(entities), "rollover_entity_duplicate",
                   "an entity is counted once on a rollover plan")
     _rollover_bad(any(count.rollover_rows < 0 or count.rollover_open_rows < 0
                       or count.rollover_open_rows > count.rollover_rows
                       for count in counts), "rollover_counts",
                   "open rows must lie within the entity row count")
     total_rows = sum(count.rollover_rows for count in counts)
-    plan_lines = tuple(RolloverLine(
-        line_entity=count.rollover_entity,
-        line_disposition=ROLLOVER_POLICY[count.rollover_entity],
-        line_rows=count.rollover_rows,
+    plan_lines = tuple(RolloverLine(line_entity=count.rollover_entity,
+        line_disposition=ROLLOVER_POLICY[count.rollover_entity], line_rows=count.rollover_rows,
         line_open_rows=count.rollover_open_rows,
         line_share_bp=basis_points_of(count.rollover_rows, total_rows))
         for count in sorted(counts, key=lambda item: item.rollover_entity))
     rollover_blockers: list[str] = []
     if as_of < season_ends_on:
         rollover_blockers.append(f"season_not_ended:{season_ends_on.isoformat()}")
-    blocking_open = {"discipline-case": "open_discipline_cases",
-                     "invoice": "unsettled_invoices",
-                     "fixture": "unplayed_fixtures",
-                     "appeal": "open_appeals",
+    blocking_open = {"discipline-case": "open_discipline_cases", "invoice": "unsettled_invoices",
+                     "fixture": "unplayed_fixtures", "appeal": "open_appeals",
                      "incident": "open_incidents"}
     for count in counts:
         blocker_code = blocking_open.get(count.rollover_entity)
         if blocker_code and count.rollover_open_rows:
             rollover_blockers.append(f"{blocker_code}:{count.rollover_open_rows}")
-    totals = {disposition: sum(
-        line.line_rows for line in plan_lines
+    totals = {disposition: sum(line.line_rows for line in plan_lines
         if line.line_disposition == disposition)
         for disposition in ("carry", "reset", "archive")}
-    return RolloverPlan(
-        plan_lines=plan_lines, plan_carry_rows=totals["carry"],
-        plan_reset_rows=totals["reset"],
-        plan_archive_rows=totals["archive"],
-        plan_blockers=tuple(rollover_blockers),
-        plan_ready=not rollover_blockers)
+    return RolloverPlan(plan_lines=plan_lines, plan_carry_rows=totals["carry"],
+        plan_reset_rows=totals["reset"], plan_archive_rows=totals["archive"],
+        plan_blockers=tuple(rollover_blockers), plan_ready=not rollover_blockers)
 
 
 class ArchiveAuditLine(NamedTuple):
@@ -154,15 +141,12 @@ def archive_completeness(expected: Sequence[RolloverCount],
     """
     _rollover_bad(not expected, "archive_expected_empty",
                   "at least one expected entity count is required")
-    for side_counts, side_name in ((expected, "expected"),
-                                   (archived, "archived")):
+    for side_counts, side_name in ((expected, "expected"), (archived, "archived")):
         side_entities = [count.rollover_entity for count in side_counts]
-        _rollover_bad(len(set(side_entities)) != len(side_entities),
-                      "archive_entity_duplicate",
+        _rollover_bad(len(set(side_entities)) != len(side_entities), "archive_entity_duplicate",
                       f"an entity is counted once on the {side_name} side")
         _rollover_bad(any(count.rollover_rows < 0 for count in side_counts),
-                      "archive_counts_negative",
-                      f"{side_name} row counts must not be negative")
+                      "archive_counts_negative", f"{side_name} row counts must not be negative")
     expected_by = {count.rollover_entity: count.rollover_rows
                    for count in expected}
     archived_by = {count.rollover_entity: count.rollover_rows
@@ -175,8 +159,7 @@ def archive_completeness(expected: Sequence[RolloverCount],
         extra_rows = max(archived_rows - expected_rows, 0)
         status = ("complete" if missing_rows == 0 and extra_rows == 0
                   else "missing_rows" if missing_rows else "extra_rows")
-        audit_lines.append(ArchiveAuditLine(
-            audit_entity=entity_name, audit_expected=expected_rows,
+        audit_lines.append(ArchiveAuditLine(audit_entity=entity_name, audit_expected=expected_rows,
             audit_archived=archived_rows, audit_missing=missing_rows,
             audit_extra=extra_rows, audit_status=status))
     expected_total = sum(expected_by.values())
@@ -184,10 +167,8 @@ def archive_completeness(expected: Sequence[RolloverCount],
                        for line in audit_lines)
     problems = tuple(line.audit_entity for line in audit_lines
                      if line.audit_status != "complete")
-    return ArchiveAudit(
-        audit_lines=tuple(audit_lines),
-        audit_expected_rows=expected_total,
-        audit_archived_rows=sum(archived_by.values()),
+    return ArchiveAudit(audit_lines=tuple(audit_lines),
+        audit_expected_rows=expected_total, audit_archived_rows=sum(archived_by.values()),
         audit_completeness_bp=basis_points_of(matched_rows, expected_total),
         audit_complete=not problems, audit_problem_entities=problems)
 
@@ -212,10 +193,8 @@ class SeedLine(NamedTuple):
     seed_movement: str
 
 
-def next_season_seeding(finals: Sequence[FinalTableLine], *,
-                        promotion_places: int = 2,
-                        relegation_places: int = 2,
-                        tier_count: int = 3) -> tuple[SeedLine, ...]:
+def next_season_seeding(finals: Sequence[FinalTableLine], *, promotion_places: int = 2,
+                        relegation_places: int = 2, tier_count: int = 3) -> tuple[SeedLine, ...]:
     """Seed next season's tiers from final tables, tier by tier.
 
     The top ``promotion_places`` of each tier below the first go
@@ -226,14 +205,12 @@ def next_season_seeding(finals: Sequence[FinalTableLine], *,
     (stayers, then promoted, then relegated) and final position
     within each group, so the fixture draw reads top-down.
     """
-    _rollover_bad(not finals, "seeding_finals_empty",
-                  "at least one final table line is required")
+    _rollover_bad(not finals, "seeding_finals_empty", "at least one final table line is required")
     _rollover_bad(not 0 <= promotion_places <= 10, "seeding_promotion",
                   "promotion places must lie in 0..10")
     _rollover_bad(not 0 <= relegation_places <= 10, "seeding_relegation",
                   "relegation places must lie in 0..10")
-    _rollover_bad(not 1 <= tier_count <= 20, "seeding_tiers",
-                  "tier count must lie in 1..20")
+    _rollover_bad(not 1 <= tier_count <= 20, "seeding_tiers", "tier count must lie in 1..20")
     _rollover_bad(any(not line.final_team.strip()
                       or not line.final_division.strip()
                       for line in finals), "seeding_names",
@@ -252,8 +229,7 @@ def next_season_seeding(finals: Sequence[FinalTableLine], *,
         by_tier.setdefault(final_line.final_tier, []).append(final_line)
     for tier_lines in by_tier.values():
         positions = sorted(line.final_position for line in tier_lines)
-        _rollover_bad(positions != list(range(1, len(tier_lines) + 1)),
-                      "seeding_positions_gap",
+        _rollover_bad(positions != list(range(1, len(tier_lines) + 1)), "seeding_positions_gap",
                       "final positions run 1..n inside each tier")
     movement_rank = {"stayed": 0, "promoted": 1, "relegated": 2}
     placed: list[tuple[int, int, int, FinalTableLine, str]] = []
@@ -268,15 +244,12 @@ def next_season_seeding(finals: Sequence[FinalTableLine], *,
                 movement, destination = "relegated", tier + 1
             placed.append((destination, movement_rank[movement],
                            final_line.final_position, final_line, movement))
-    placed.sort(key=lambda item: (item[0], item[1], item[2],
-                                  item[3].final_team))
+    placed.sort(key=lambda item: (item[0], item[1], item[2], item[3].final_team))
     seed_lines: list[SeedLine] = []
     counters: dict[int, int] = {}
     for destination, _rank, _position, final_line, movement in placed:
         counters[destination] = counters.get(destination, 0) + 1
-        seed_lines.append(SeedLine(
-            seed_team=final_line.final_team,
-            seed_from_division=final_line.final_division,
-            seed_to_tier=destination,
+        seed_lines.append(SeedLine(seed_team=final_line.final_team,
+            seed_from_division=final_line.final_division, seed_to_tier=destination,
             seed_number=counters[destination], seed_movement=movement))
     return tuple(seed_lines)

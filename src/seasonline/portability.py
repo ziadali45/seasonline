@@ -4,6 +4,12 @@ Export is a JSON bundle of spec tables (audit log excluded; it is evidence,
 not portable state).  Import runs one savepoint per row inside a single
 transaction: a bad row is reported and skipped, good rows land, and the
 result is partial -- exit 1 territory, never dressed as full success.
+Derived totals in the bundle are never trusted: after the rows land,
+every reconcilable derived total is recomputed from its source rows in
+the same transaction and the repaired count is reported, so a
+hand-edited bundle cannot inject balances.  Snapshot derived fields
+with no source rows (see ``reconciliation.UNRECONCILED``) restore as
+exported, by design.
 Backups are SQLite file copies made through the backup API, chmod 0600,
 verified by opening the copy and checking schema + audit chain before the
 restore is allowed to replace anything.
@@ -19,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from seasonline.errors import InputError, SeasonlineError, StorageError
+from seasonline.reconciliation import repair_derived
 from seasonline.repository import Repository
 from seasonline.specs import all_entities, dependency_order
 from seasonline.specs import entity as lookup
@@ -29,16 +36,13 @@ BUNDLE_FORMAT = "seasonline-bundle/1"
 
 def all_tables(repo: Repository) -> dict[str, list[dict[str, Any]]]:
     """Every spec table's rows in id order: the one catalogue scan."""
-    return {table_spec.name: repo.store.query(
-        f'SELECT * FROM "{table_spec.table}" ORDER BY id')
+    return {table_spec.name: repo.store.query(f'SELECT * FROM "{table_spec.table}" ORDER BY id')
         for table_spec in all_entities()}
 
 
 def export_bundle(repo: Repository, *, exported_at: str) -> dict[str, Any]:
-    return { "format": BUNDLE_FORMAT,
-        "exported_at": exported_at,
-        "schema_version": repo.store.schema_version(),
-        "tables": all_tables(repo),}
+    return {"format": BUNDLE_FORMAT, "exported_at": exported_at,
+        "schema_version": repo.store.schema_version(), "tables": all_tables(repo),}
 
 
 def bundle_digest(bundle: dict[str, Any]) -> str:
@@ -55,10 +59,8 @@ def bundle_header(bundle: dict[str, Any]) -> dict[str, Any]:
     """Identity block every bundle view reports: format, export moment,
     schema version and digest, spelled once so manifest, retry and
     archive views cannot disagree about which bundle they judged."""
-    return {"format": bundle.get("format"),
-            "exported_at": bundle.get("exported_at"),
-            "schema_version": bundle.get("schema_version"),
-            "digest": bundle_digest(bundle)}
+    return {"format": bundle.get("format"), "exported_at": bundle.get("exported_at"),
+            "schema_version": bundle.get("schema_version"), "digest": bundle_digest(bundle)}
 
 
 def open_backup_readonly(path: Path) -> Store:
@@ -73,8 +75,7 @@ def open_backup_readonly(path: Path) -> Store:
     try:
         return Store.open_readonly(path)
     except sqlite3.Error as exc:
-        raise StorageError("backup_unreadable",
-                           f"backup cannot be opened: {exc}") from None
+        raise StorageError("backup_unreadable", f"backup cannot be opened: {exc}") from None
 
 
 def write_bundle_data(bundle: dict[str, Any], path: Path) -> dict[str, Any]:
@@ -86,8 +87,7 @@ def write_bundle_data(bundle: dict[str, Any], path: Path) -> dict[str, Any]:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(bundle, indent=2, sort_keys=True), encoding="utf-8")
     os.chmod(path, 0o600)
-    return { "path": str(path), "digest": bundle_digest(bundle),
-        "bytes": path.stat().st_size,
+    return {"path": str(path), "digest": bundle_digest(bundle), "bytes": path.stat().st_size,
         "entities": {name: len(rows) for name, rows in bundle["tables"].items()},
         "rows": sum(len(rows) for rows in bundle["tables"].values()),}
 
@@ -129,17 +129,16 @@ def import_bundle(
             writable = {item.name for item in spec.writable_fields()}
             count = 0
             for index, row in enumerate(rows):
-                count += _import_row(
-                    repo, name, index, row, spec, writable, id_map,
+                count += _import_row(repo, name, index, row, spec, writable, id_map,
                     failures, actor=actor, at=at)
             imported[name] = count
+        repaired = repair_derived(repo, actor=actor, at=at)
     outcome = _classify_import(tables, failures)
-    return {"imported": imported, "failures": failures,
-            "partial": bool(failures), **outcome}
+    return {"imported": imported, "failures": failures, "partial": bool(failures),
+            "derived_repaired": repaired["repaired"], **outcome}
 
 
-def _classify_import(tables: dict[str, Any],
-                     failures: list[dict[str, Any]]) -> dict[str, Any]:
+def _classify_import(tables: dict[str, Any], failures: list[dict[str, Any]]) -> dict[str, Any]:
     """Applied/failed classification and the retry set for a partial import.
 
     Every bundle row is accounted exactly once: applied rows landed,
@@ -160,22 +159,17 @@ def _classify_import(tables: dict[str, Any],
                                 "status": "failed" if reason else "applied",
                                 **({"reason": reason} if reason else {})})
     classified = classify_outcomes(entries)
-    return {"applied_rows": len(classified.applied),
-            "failed_rows": len(classified.failed),
-            "complete": classified.complete,
-            "retry": [{"entity": entity, "index": index}
+    return {"applied_rows": len(classified.applied), "failed_rows": len(classified.failed),
+            "complete": classified.complete, "retry": [{"entity": entity, "index": index}
                       for entity, index in retry_set(classified)]}
 
 
-def _import_row(repo: Repository, name: str, index: int,
-                row: object, spec: Any, writable: set[str],
-                id_map: dict[str, dict[int, int]],
-                failures: list[dict[str, Any]], *, actor: str,
+def _import_row(repo: Repository, name: str, index: int, row: object, spec: Any, writable: set[str],
+                id_map: dict[str, dict[int, int]], failures: list[dict[str, Any]], *, actor: str,
                 at: str) -> int:
     """Import one bundle row under its savepoint; 1 landed, 0 failed."""
     if not isinstance(row, dict):
-        failures.append({"entity": name, "index": index,
-                         "error": "row is not an object"})
+        failures.append({"entity": name, "index": index, "error": "row is not an object"})
         return 0
     payload = {key: value for key, value in row.items() if key in writable}
     for item in spec.fields:
@@ -185,8 +179,7 @@ def _import_row(repo: Repository, name: str, index: int,
     status = row.get("status")
     try:
         with repo.store.savepoint(f"import_{name.replace('-', '_')}_{index}"):
-            created = repo.create(
-                name, payload, actor=actor, at=at,
+            created = repo.create(name, payload, actor=actor, at=at,
                 status=str(status) if status else None)
             derived = {item.name: row[item.name]
                        for item in spec.derived_fields() if item.name in row}
@@ -195,8 +188,7 @@ def _import_row(repo: Repository, name: str, index: int,
             if isinstance(row.get("id"), int):
                 id_map.setdefault(name, {})[int(row["id"])] = int(created["id"])
     except SeasonlineError as exc:
-        failures.append({"entity": name, "index": index,
-                         "error": exc.code, "message": exc.message})
+        failures.append({"entity": name, "index": index, "error": exc.code, "message": exc.message})
         return 0
     return 1
 
@@ -223,10 +215,8 @@ def backup_database(store: Store, destination: Path) -> dict[str, Any]:
 def verify_backup(path: Path) -> dict[str, Any]:
     with open_backup_readonly(path) as store:
         ok, rows, head = store.verify_audit_chain()
-        return { "schema_version": store.schema_version(),
-            "audit_ok": ok,
-            "audit_rows": rows,
-            "audit_head": head,}
+        return {"schema_version": store.schema_version(), "audit_ok": ok,
+            "audit_rows": rows, "audit_head": head,}
 
 
 def restore_database(source: Path, destination: Path) -> dict[str, Any]:

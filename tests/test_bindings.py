@@ -15,16 +15,16 @@ from tests.factories import ACTOR, AT
 def test_every_bound_parameter_is_a_declared_flag() -> None:
     verbs = {verb.handler: verb
              for verb in DOMAIN_VERBS + ADMIN_VERBS if verb.handler}
-    for name, func in BOUND.items():
-        flags = {arg.name for arg in verbs[name].args}
+    for every_name, func in BOUND.items():
+        flags = {arg.name for arg in verbs[every_name].args}
         params = [p for p in inspect.signature(func).parameters.values()
                   if p.name not in ("repo", "actor", "at")]
         for param in params:
             flag = ALIASES.get(param.name, param.name)
             assert flag in flags or param.default is not inspect.Parameter.empty, (
-                name, param.name)
+                every_name, param.name)
         covered = {ALIASES.get(p.name, p.name) for p in params}
-        assert flags <= covered, (name, flags - covered)
+        assert flags <= covered, (every_name, flags - covered)
 
 
 def test_bound_handlers_cover_domain_verbs() -> None:
@@ -39,7 +39,8 @@ def test_bound_handlers_cover_domain_verbs() -> None:
                "bundle_manifest", "bundle_plan", "bundle_validate",
                "commands", "export", "health", "import", "init",
                "integrity_proof", "metrics_serve", "restore",
-               "season_export", "season_verify_bundle", "seed_demo"}
+               "season_archive_audit", "season_export",
+               "season_verify_bundle", "seed_demo"}
     declared = {verb.handler for verb in DOMAIN_VERBS + ADMIN_VERBS
                 if verb.handler}
     assert declared == set(BOUND) | special
@@ -57,20 +58,20 @@ def test_bind_alias_defaults_and_falsy_fallback() -> None:
         return seen
 
     handler = bind("fake_probe", fake)
-    result = handler(None, {"fine": 250, "pitch": 0, "warn_days": 0,
+    bind_result = handler(None, {"fine": 250, "pitch": 0, "warn_days": 0,
                                 "approve": 0}, "sec", "2026-09-01T00:00:00Z")
-    assert result == {"fine_cents": 250, "pitch": 1, "warn_days": 0,
+    assert bind_result == {"fine_cents": 250, "pitch": 1, "warn_days": 0,
                       "approve": False, "actor": "sec",
                       "at": "2026-09-01T00:00:00Z"}
     del BOUND["fake_probe"]
 
 
 def test_bound_table_keys_are_unique_and_disjoint_from_special() -> None:
-    table_keys = [name for name, _func in _BOUND_TABLE]
-    assert len(table_keys) == 192  # bound census
+    table_keys = [bound_name for bound_name, _func in _BOUND_TABLE]
+    assert len(table_keys) == 229  # bound census
     assert len(set(table_keys)) == len(table_keys)
     assert not set(table_keys) & set(_SPECIAL_HANDLERS)
-    assert len(_SPECIAL_HANDLERS) == 22
+    assert len(_SPECIAL_HANDLERS) == 23
     assert len(HANDLERS) == len(table_keys) + len(_SPECIAL_HANDLERS)
     assert set(BOUND) == set(table_keys)
 
@@ -94,21 +95,22 @@ def test_special_handlers_keep_result_wrapping_shapes() -> None:
         "bundle_plan", "bundle_validate", "export", "fixture_conflicts",
         "import", "integrity_check", "integrity_proof",
         "integrity_reconcile", "party_refund", "player_banned", "player_eligibility",
-        "report_list", "report_run", "season_export",
+        "report_list", "report_run", "season_archive_audit",
+        "season_export",
         "season_verify_bundle", "suspension_refresh",
     }
     assert set(_SPECIAL_HANDLERS) == expected_special
-    for name in expected_special:
-        assert HANDLERS[name] is _SPECIAL_HANDLERS[name]
+    for special_name in expected_special:
+        assert HANDLERS[special_name] is _SPECIAL_HANDLERS[special_name]
 
 
 def test_bound_handler_dispatches_through_table(repo, setup) -> None:
     handler = HANDLERS["standings"]
     table_args = {"division_id": int(setup["division"]["id"]), "as_of": "2026-09-05"}
-    rows = handler(repo, table_args, ACTOR, AT)
-    assert [row["team"] for row in rows] == ["Alpha", "Beta"]
-    assert [row["points"] for row in rows] == [0, 0]
-    assert [row["played"] for row in rows] == [0, 0]
+    bound_rows = handler(repo, table_args, ACTOR, AT)
+    assert [bound_row["team"] for bound_row in bound_rows] == ["Alpha", "Beta"]
+    assert [bound_row["points"] for bound_row in bound_rows] == [0, 0]
+    assert [bound_row["played"] for bound_row in bound_rows] == [0, 0]
 
 
 def test_bound_handler_injects_actor_and_at(repo, setup) -> None:
@@ -135,7 +137,7 @@ def test_every_handler_key_is_a_declared_verb_handler() -> None:
 
 
 def test_bound_table_covers_each_domain_area() -> None:
-    keys = {name for name, _func in _BOUND_TABLE}
+    keys = {bound_name for bound_name, _func in _BOUND_TABLE}
     for prefix in ("player_", "fixture_", "result_", "case_", "invoice_",
                    "payment_", "official_", "bracket_", "team_sheet_",
                    "season_", "division_", "fees_", "award_", "kit_"):
@@ -148,7 +150,7 @@ def test_bound_table_covers_each_domain_area() -> None:
 
 
 def test_bound_functions_keep_domain_module_identity() -> None:
-    by_key = {name: func for name, func in _BOUND_TABLE}
+    by_key = {bound_name: func for bound_name, func in _BOUND_TABLE}
     assert by_key["standings"].__module__ == "seasonline.domain_standings"
     assert by_key["arrears"].__module__ == "seasonline.domain_payments"
     assert by_key["fees_ageing"].__module__ == "seasonline.fees_ageing"
@@ -162,10 +164,10 @@ def test_bound_functions_keep_domain_module_identity() -> None:
 def test_read_only_bound_handlers_dispatch_on_setup(repo, setup) -> None:
     setup_season_id = int(setup["season"]["id"])
     division_id = int(setup["division"]["id"])
-    squad = HANDLERS["team_squad"](
+    read_squad = HANDLERS["team_squad"](
         repo, {"team_id": int(setup["teams"][0]["id"]),
                "season_id": setup_season_id}, ACTOR, AT)
-    assert squad == []  # no registrations in the bare setup
+    assert read_squad == []  # no registrations in the bare setup
     outcome_args = {"division_id": division_id, "as_of": "2026-09-05"}
     outcomes = HANDLERS["division_outcomes"](repo, outcome_args, ACTOR, AT)
     assert outcomes["division_id"] == division_id

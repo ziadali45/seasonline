@@ -27,7 +27,6 @@ class ImportClassification(NamedTuple):
     partial: bool
 
 
-
 def plan_id_remap(tables: Mapping[str, Sequence[RemapRow]],
                   starts: Mapping[str, int] | None = None) -> dict[str, dict[int, int]]:
     start_at = dict(starts or {})

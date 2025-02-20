@@ -110,7 +110,7 @@ def test_projection_refusal_codes() -> None:
         (lambda: can_finish_above(ROWS[2], ROWS[2], 1), "proj_self_rival"),
         (lambda: top_n_status(ROWS, REMAINING, 1, 0), "proj_top_n_range"),
         (lambda: top_n_status(ROWS, REMAINING, 1, 5), "proj_top_n_range"),
-    (lambda: top_n_status(ROWS, REMAINING, 9, 2), "proj_unknown_team"), ])
+    (lambda: top_n_status(ROWS, REMAINING, 9, 2), "proj_unknown_team"),])
 
 
 def test_rank_bounds_intervals_for_each_side() -> None:

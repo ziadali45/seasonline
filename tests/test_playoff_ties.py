@@ -13,16 +13,13 @@ from tests.factories import (
 
 
 def test_away_goals_decide_two_legged_tie(repo: Repository) -> None:
-    setup, _bracket, semis = seeded_playoff(
-        repo, name="Away Cup", legs=2, away_goals=True)
+    setup, _bracket, semis = seeded_playoff(repo, name="Away Cup", legs=2, away_goals=True)
     # Alpha v Delta: 1-1 then 2-2 at Delta, Alpha's two away goals win it.
     outcome = record_tie(repo, semis[0], first_home_goals=1,
-                         first_away_goals=1, second_home_goals=2,
-                         second_away_goals=2)
+                         first_away_goals=1, second_home_goals=2, second_away_goals=2)
     assert outcome["decided_by"] == "away_goals"
     assert outcome["winner_team_id"] == setup["teams"][0]["id"]
-    assert (outcome["aggregate_home_goals"],
-            outcome["aggregate_away_goals"]) == (3, 3)
+    assert (outcome["aggregate_home_goals"], outcome["aggregate_away_goals"]) == (3, 3)
     assert outcome["advanced_to"]["home_team_id"] == setup["teams"][0]["id"]
 
 
@@ -40,8 +37,7 @@ def test_extra_time_then_penalties_recorded(repo: Repository) -> None:
     outcome = record_tie(repo, semis[1], first_home_goals=0,
                          first_away_goals=0, second_home_goals=1,
                          second_away_goals=1, extra_time_home_goals=1,
-                         extra_time_away_goals=1, penalties_home_goals=4,
-                         penalties_away_goals=2)
+                         extra_time_away_goals=1, penalties_home_goals=4, penalties_away_goals=2)
     assert outcome["decided_by"] == "penalties"
     assert outcome["winner_team_id"] == setup["teams"][1]["id"]
 
@@ -56,5 +52,4 @@ def test_leg_count_mismatch_refuses(repo: Repository) -> None:
         record_tie(repo, one_semi, first_home_goals=2, first_away_goals=0,
                    second_home_goals=1, second_away_goals=1)
     with refused("second_leg_pair", InputError):
-        record_tie(repo, one_semi, first_home_goals=3, first_away_goals=0,
-                   second_home_goals=1)
+        record_tie(repo, one_semi, first_home_goals=3, first_away_goals=0, second_home_goals=1)

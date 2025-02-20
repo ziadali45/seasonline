@@ -19,140 +19,140 @@ from tests.factories import (
 
 
 def test_fifo_allocation_across_invoices(repo: Repository, setup: dict) -> None:
-    early = issued_invoice(repo, setup, 10000, "2026-08-15")
-    late = issued_invoice(repo, setup, 5000, "2026-09-15")
-    outcome = team_payment(repo, setup, 12000)
-    allocations = outcome["allocations"]
-    assert [(a["invoice_id"], a["amount_cents"]) for a in allocations] == [
-        (early["id"], 10000), (late["id"], 2000),
+    test_early = issued_invoice(repo, setup, 10000, "2026-08-15")
+    test_late = issued_invoice(repo, setup, 5000, "2026-09-15")
+    test_outcome = team_payment(repo, setup, 12000)
+    test_allocations = test_outcome["allocations"]
+    assert [(a["invoice_id"], a["amount_cents"]) for a in test_allocations] == [
+        (test_early["id"], 10000), (test_late["id"], 2000),
     ]
-    assert stored_row(repo, "invoice", early)["status"] == "paid"
-    part = stored_row(repo, "invoice", late)
-    assert part["status"] == "part-paid" and part["balance_cents"] == 3000
-    fifo_payment = outcome["payment"]
-    assert fifo_payment["status"] == "allocated"
-    assert fifo_payment["unallocated_cents"] == 0
+    assert stored_row(repo, "invoice", test_early)["status"] == "paid"
+    test_part = stored_row(repo, "invoice", test_late)
+    assert test_part["status"] == "part-paid" and test_part["balance_cents"] == 3000
+    test_fifo_payment = test_outcome["payment"]
+    assert test_fifo_payment["status"] == "allocated"
+    assert test_fifo_payment["unallocated_cents"] == 0
 
 
 def test_overpayment_leaves_unallocated_balance(repo: Repository, setup: dict) -> None:
     issued_invoice(repo, setup, 4000, "2026-08-15")
-    outcome = team_payment(repo, setup, 6000)
-    overpaid_payment = outcome["payment"]
-    assert overpaid_payment["allocated_cents"] == 4000
-    assert overpaid_payment["unallocated_cents"] == 2000
-    assert overpaid_payment["status"] == "part-allocated"
+    test_outcome = team_payment(repo, setup, 6000)
+    test_overpaid_payment = test_outcome["payment"]
+    assert test_overpaid_payment["allocated_cents"] == 4000
+    assert test_overpaid_payment["unallocated_cents"] == 2000
+    assert test_overpaid_payment["status"] == "part-allocated"
 
 
 def test_reverse_payment_restores_balances(repo: Repository, setup: dict) -> None:
     reversed_invoice = issued_invoice(repo, setup, 10000, "2026-08-15")
     outcome = team_payment(repo, setup, 10000, invoice_id=int(reversed_invoice["id"]), team_id=None)
     assert stored_row(repo, "invoice", reversed_invoice)["status"] == "paid"
-    reversed_payment = reverse_payment(
+    test_reversed_payment = reverse_payment(
         repo, outcome["payment"], reason="cheque bounced",
         as_of="2026-08-20")
-    assert reversed_payment["status"] == "reversed"
-    restored = stored_row(repo, "invoice", reversed_invoice)
-    assert restored["balance_cents"] == 10000
-    assert restored["status"] == "overdue"  # due 2026-08-15, as_of later
+    assert test_reversed_payment["status"] == "reversed"
+    test_restored = stored_row(repo, "invoice", reversed_invoice)
+    assert test_restored["balance_cents"] == 10000
+    assert test_restored["status"] == "overdue"  # due 2026-08-15, as_of later
 
 
 def test_void_invoice_with_payments_refused(repo: Repository, setup: dict) -> None:
-    paid_invoice = issued_invoice(repo, setup, 10000, "2026-08-15")
-    team_payment(repo, setup, 5000, invoice_id=int(paid_invoice["id"]),
+    test_paid_invoice = issued_invoice(repo, setup, 10000, "2026-08-15")
+    team_payment(repo, setup, 5000, invoice_id=int(test_paid_invoice["id"]),
                  team_id=None)
     with refused("invoice_has_payments"):
-        void_invoice(repo, paid_invoice, "duplicate")
+        void_invoice(repo, test_paid_invoice, "duplicate")
 
 
 def test_credit_note_capped_at_balance(repo: Repository, setup: dict) -> None:
-    credit_invoice = issued_invoice(repo, setup, 10000, "2026-08-15")
+    test_credit_invoice = issued_invoice(repo, setup, 10000, "2026-08-15")
     with refused("credit_exceeds_balance"):
-        issue_credit_note(repo, credit_invoice, amount_cents=10001,
+        issue_credit_note(repo, test_credit_invoice, amount_cents=10001,
                           issued_on="2026-08-05", reason="goodwill")
-    note = issue_credit_note(repo, credit_invoice, amount_cents=2500,
+    test_note = issue_credit_note(repo, test_credit_invoice, amount_cents=2500,
                              issued_on="2026-08-05",
                              reason="early-bird discount")
-    assert note["status"] == "applied"
-    updated = stored_row(repo, "invoice", credit_invoice)
-    assert updated["balance_cents"] == 7500
-    assert updated["status"] == "part-paid"
+    assert test_note["status"] == "applied"
+    test_updated = stored_row(repo, "invoice", test_credit_invoice)
+    assert test_updated["balance_cents"] == 7500
+    assert test_updated["status"] == "part-paid"
 
 
 def test_late_fees_idempotent_per_month(repo: Repository, setup: dict) -> None:
-    late_schedule = fee_schedule(repo, setup, amount_cents=20000,
+    test_late_schedule = fee_schedule(repo, setup, amount_cents=20000,
                                  instalments=1)
-    invoices = team_fees(repo, late_schedule)
-    assert len(invoices) == 2
-    created = late_fees(repo, "2026-09-01")
-    assert len(created) == 2
-    assert all(line["amount_cents"] == 1000 for line in created)  # 5% of 200.00
-    again = late_fees(repo, "2026-09-20")
-    assert again == []
-    october = late_fees(repo, "2026-10-01")
-    assert len(october) == 2
-    assert all(line["amount_cents"] == 1050 for line in october)  # 5% of 210.00
+    test_invoices = team_fees(repo, test_late_schedule)
+    assert len(test_invoices) == 2
+    test_created = late_fees(repo, "2026-09-01")
+    assert len(test_created) == 2
+    assert all(test_line["amount_cents"] == 1000 for test_line in test_created)  # 5% of 200.00
+    test_again = late_fees(repo, "2026-09-20")
+    assert test_again == []
+    test_october = late_fees(repo, "2026-10-01")
+    assert len(test_october) == 2
+    assert all(test_line["amount_cents"] == 1050 for test_line in test_october)  # 5% of 210.00
 
 
 def test_arrears_exact_days(repo: Repository, setup: dict) -> None:
     issued_invoice(repo, setup, 10000, "2026-08-15")
     issued_invoice(repo, setup, 5000, "2026-09-15")
-    rows = arrears(repo, "2026-09-01")
-    assert len(rows) == 1
-    assert rows[0]["days_overdue"] == 17
-    assert rows[0]["balance_cents"] == 10000
-    assert rows[0]["team_name"] == "Alpha"
+    test_rows = arrears(repo, "2026-09-01")
+    assert len(test_rows) == 1
+    assert test_rows[0]["days_overdue"] == 17
+    assert test_rows[0]["balance_cents"] == 10000
+    assert test_rows[0]["team_name"] == "Alpha"
 
 
 def test_team_statement_reconciles(repo: Repository, setup: dict) -> None:
     issued_invoice(repo, setup, 10000, "2026-08-15")
     issued_invoice(repo, setup, 5000, "2026-09-15")
     team_payment(repo, setup, 12000)
-    statement = team_statement(repo, setup)
-    assert statement["team"] == "Alpha"
-    assert statement["invoices"] == 2
-    assert statement["billed_cents"] == 15000
-    assert statement["paid_cents"] == 12000
-    assert statement["balance_cents"] == 3000
-    assert statement["overdue_cents"] == 3000
-    assert statement["overdue_invoices"] == 1
-    assert statement["unallocated_cents"] == 0
+    test_statement = team_statement(repo, setup)
+    assert test_statement["team"] == "Alpha"
+    assert test_statement["invoices"] == 2
+    assert test_statement["billed_cents"] == 15000
+    assert test_statement["paid_cents"] == 12000
+    assert test_statement["balance_cents"] == 3000
+    assert test_statement["overdue_cents"] == 3000
+    assert test_statement["overdue_invoices"] == 1
+    assert test_statement["unallocated_cents"] == 0
 
 
 def test_named_invoice_allocation_skips_earlier(repo: Repository, setup: dict) -> None:
-    early = issued_invoice(repo, setup, 10000, "2026-08-15")
-    late = issued_invoice(repo, setup, 5000, "2026-09-15")
-    outcome = team_payment(repo, setup, 5000, invoice_id=int(late["id"]),
+    test_early = issued_invoice(repo, setup, 10000, "2026-08-15")
+    test_late = issued_invoice(repo, setup, 5000, "2026-09-15")
+    test_outcome = team_payment(repo, setup, 5000, invoice_id=int(test_late["id"]),
                            team_id=None)
-    assert [a["invoice_id"] for a in outcome["allocations"]] == [late["id"]]
-    assert stored_row(repo, "invoice", late)["status"] == "paid"
-    assert stored_row(repo, "invoice", early)["balance_cents"] == 10000
+    assert [a["invoice_id"] for a in test_outcome["allocations"]] == [test_late["id"]]
+    assert stored_row(repo, "invoice", test_late)["status"] == "paid"
+    assert stored_row(repo, "invoice", test_early)["balance_cents"] == 10000
     # Party is derived from the named invoice.
-    assert outcome["payment"]["team_id"] == setup["teams"][0]["id"]
+    assert test_outcome["payment"]["team_id"] == setup["teams"][0]["id"]
 
 
 def test_allocate_remaining_after_new_invoice(repo: Repository, setup: dict) -> None:
     issued_invoice(repo, setup, 4000, "2026-08-15")
-    outcome = team_payment(repo, setup, 9000)
-    remaining_payment = outcome["payment"]
-    assert remaining_payment["unallocated_cents"] == 5000
-    second = issued_invoice(repo, setup, 6000, "2026-09-15")
-    allocations = allocate_payment(repo, remaining_payment, "2026-08-20")
-    assert [(a["invoice_id"], a["amount_cents"]) for a in allocations] == [
-        (second["id"], 5000)
+    test_outcome = team_payment(repo, setup, 9000)
+    test_remaining_payment = test_outcome["payment"]
+    assert test_remaining_payment["unallocated_cents"] == 5000
+    test_second = issued_invoice(repo, setup, 6000, "2026-09-15")
+    test_allocations = allocate_payment(repo, test_remaining_payment, "2026-08-20")
+    assert [(a["invoice_id"], a["amount_cents"]) for a in test_allocations] == [
+        (test_second["id"], 5000)
     ]
-    refreshed = stored_row(repo, "payment", remaining_payment)
-    assert refreshed["status"] == "allocated"
-    assert refreshed["unallocated_cents"] == 0
+    test_refreshed = stored_row(repo, "payment", test_remaining_payment)
+    assert test_refreshed["status"] == "allocated"
+    assert test_refreshed["unallocated_cents"] == 0
     with refused("payment_fully_allocated"):
-        allocate_payment(repo, remaining_payment, "2026-08-21")
+        allocate_payment(repo, test_remaining_payment, "2026-08-21")
 
 
 def test_void_unpaid_invoice_and_payment_input_refusals(repo: Repository, setup: dict) -> None:
-    invoice = issued_invoice(repo, setup, 7000, "2026-08-15")
-    voided = void_invoice(repo, invoice, "issued in error")
-    assert voided["status"] == "void"
+    test_invoice = issued_invoice(repo, setup, 7000, "2026-08-15")
+    test_voided = void_invoice(repo, test_invoice, "issued in error")
+    assert test_voided["status"] == "void"
     with refused("invoice_closed"):
-        void_invoice(repo, invoice, "again")
+        void_invoice(repo, test_invoice, "again")
 
     with refused("payment_amount", InputError):
         team_payment(repo, setup, 0)

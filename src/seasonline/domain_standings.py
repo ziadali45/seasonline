@@ -25,10 +25,9 @@ from seasonline.standings_table import (
     scoring_of,
 )
 from seasonline.store import Row
-
-__all__ = ["DEFAULT_SCORING", "Scoring", "TeamLine", "compute_table",
-           "scoring_of"]
 from seasonline.timeutil import parse_date
+
+__all__ = ["DEFAULT_SCORING", "Scoring", "TeamLine", "compute_table", "scoring_of"]
 
 
 def division_season(repo: Repository, division_id: int) -> tuple[Row, Row]:
@@ -36,8 +35,7 @@ def division_season(repo: Repository, division_id: int) -> tuple[Row, Row]:
     return repo.division_and_season(division_id)
 
 
-def counted_results(repo: Repository, division_id: int, *,
-                    as_of: str) -> list[Row]:
+def counted_results(repo: Repository, division_id: int, *, as_of: str) -> list[Row]:
     """Results the table counts at ``as_of``, in played order.
 
     One home for the counted-result definition -- non-void results on
@@ -72,8 +70,7 @@ def table_cell(row: dict[str, object], key: str) -> int:
     """
     value = row[key]
     if isinstance(value, bool) or not isinstance(value, int):
-        raise RefusalError("standings_row_type",
-                           f"standings {key} is not an integer: {value!r}")
+        raise RefusalError("standings_row_type", f"standings {key} is not an integer: {value!r}")
     return value
 
 
@@ -111,13 +108,10 @@ def division_teams(repo: Repository, division_id: int) -> list[tuple[int, str]]:
 def standings(repo: Repository, division_id: int, *, as_of: str) -> list[dict[str, object]]:
     """Live table for a division counting verified/recorded results to as_of."""
     division, season = division_season(repo, division_id)
-    table = compute_table(
-        division_teams(repo, division_id),
-        result_tuples(counted_results(repo, division_id, as_of=as_of)),
-        scoring=scoring_of(season),
+    table = compute_table(division_teams(repo, division_id),
+        result_tuples(counted_results(repo, division_id, as_of=as_of)), scoring=scoring_of(season),
         deductions=deduction_totals(repo, division_id),
-        disciplinary=disciplinary_totals(repo, division_id),
-    )
+        disciplinary=disciplinary_totals(repo, division_id),)
     promotion = int(division["promotion_places"])
     relegation = int(division["relegation_places"])
     rows: list[dict[str, object]] = []
@@ -140,8 +134,7 @@ def team_form(repo: Repository, team_id: int, *, as_of: str, limit: int = 5) -> 
         " WHERE (f.home_team_id = ? OR f.away_team_id = ?)"
         " AND r.status != 'void' AND f.scheduled_on <= ?"
         " ORDER BY f.scheduled_on DESC, f.id DESC LIMIT ?",
-        (team_id, team_id, team_id, team_id, team_id, form_through, limit),
-    )
+        (team_id, team_id, team_id, team_id, team_id, form_through, limit),)
 
 
 def season_outcomes(repo: Repository, division_id: int, *, as_of: str) -> dict[str, object]:
@@ -152,24 +145,16 @@ def season_outcomes(repo: Repository, division_id: int, *, as_of: str) -> dict[s
     zones are current positions, not final outcomes.
     """
     table = standings(repo, division_id, as_of=as_of)
-    remaining = repo.store.scalar_int(
-        "SELECT COUNT(*) FROM fixtures WHERE division_id = ?"
-        " AND status IN ('scheduled','confirmed','postponed')",
-        (division_id,),
+    remaining = repo.store.scalar_int("SELECT COUNT(*) FROM fixtures WHERE division_id = ?"
+        " AND status IN ('scheduled','confirmed','postponed')", (division_id,),
     )
-    played = repo.store.scalar_int(
-        "SELECT COUNT(*) FROM fixtures WHERE division_id = ?"
-        " AND status IN ('played','forfeited')",
-        (division_id,),
+    played = repo.store.scalar_int("SELECT COUNT(*) FROM fixtures WHERE division_id = ?"
+        " AND status IN ('played','forfeited')", (division_id,),
     )
-    return { "division_id": division_id,
-        "as_of": as_of,
-        "complete": remaining == 0 and played > 0,
-        "fixtures_played": played,
+    return {"division_id": division_id, "as_of": as_of,
+        "complete": remaining == 0 and played > 0, "fixtures_played": played,
         "fixtures_remaining": remaining,
         "champion": table[0]["team"] if table and remaining == 0 else None,
-        "leader": table[0]["team"] if table else None,
-        "promoted": [row["team"] for row in table
-                     if row["zone"] == "promotion"],
-        "relegated": [row["team"] for row in table
+        "leader": table[0]["team"] if table else None, "promoted": [row["team"] for row in table
+                     if row["zone"] == "promotion"], "relegated": [row["team"] for row in table
                       if row["zone"] == "relegation"],}
