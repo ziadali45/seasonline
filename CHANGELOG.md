@@ -4,6 +4,43 @@ All notable changes to Seasonline are recorded here. Versions follow
 semantic versioning; the version in `pyproject.toml` and
 `seasonline.__version__` move together with release tags.
 
+## 0.6.0 — 2026-12-26
+
+Emergency-loan, recall, archive and safeguarding boards wired as
+verbs, with cup displacement rebooking, fixture congestion and
+tariff-consistency boards, sponsor recognition, playoff integrity,
+eligibility census and venue/official readiness, and a season
+closeout composite (451 commands; 38 entities, 23 reports, 20
+checks). Formatting artifacts cleaned and guarded; bundle import
+recomputes derived totals instead of trusting exported values.
+
+- `season tariff-consistency` and `season appeal-deviations`
+  audit decided sanctions across divisions against the published
+  tariff, with offence-by-division matrix and appeal deviation.
+- `sponsor recognition`, `sponsor exceptions` and
+  `fees ageing-by-type` reconcile invoiced, paid and recognised
+  sponsor revenue and age arrears by fee type and billed party.
+- `season weekly-load`, `season congestion-risk` and
+  `season official-double-duty` judge fixture congestion across
+  league, cup and playoff divisions: weekly load per club,
+  postponement risk, and officials appointed across competitions.
+- `team emergency-loan`, `season goalkeeper-cover`, `team loan-cover`
+  and `team emergency-candidates` judge goalkeeper cover from
+  approved registrations, suspensions and season windows;
+  `transfer recall-check`, `season recall-queue` and
+  `transfer recall-impact` judge recall clauses, queues and the
+  borrowing squad after a recall.
+- `season archive-audit`, `season archive-compare` and
+  `season handover-readiness` judge archive completeness against
+  the live season closure and compose rollover, archive and
+  seeding legs into one handover verdict.
+- `incident closure-check`, `incident referral-escalation`,
+  `incident closure-queue` and `incident escalation-queue` judge
+  closure checklists and referral-ladder escalation over stored
+  incidents; `season cup-displacement` names league fixtures a
+  cup tie displaces across divisions and proposes rebooking
+  dates that reserve cascade slots.
+
 ## 0.5.0 — 2026-12-26
 
 Multi-competition, youth pathway, transfer window, official grading,

@@ -39,7 +39,7 @@ def test_schedule_slot_venue_and_official_conflicts(repo: Repository) -> None:
     busy_ref = make_official(repo, "Busy Semi Ref")
     _schedule(repo, semis[0], venue_id=int(setup["venue"]["id"]),
               official_id=int(busy_ref["id"]))
-    with refused("fixture_conflict", message="already booked"):
+    with refused("fixture_conflict", message="venue_pitch_booked:"):
         _schedule(repo, semis[1], venue_id=int(setup["venue"]["id"]))
     with refused("assignment_conflict", message="already covers"):
         _schedule(repo, semis[1], venue_id=int(setup["venue"]["id"]),

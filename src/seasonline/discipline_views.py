@@ -41,7 +41,7 @@ def _player_team_fixtures(repo: Repository, player_id: int, *,
         (player_id, statuses[0], statuses[1], on))
 
 
-def player_suspension_scope(repo: Repository, player_id: int, *,on: str) -> dict[str, object]:
+def player_suspension_scope(repo: Repository, player_id: int, *, on: str) -> dict[str, object]:
     """Active suspensions with competition scope and serving detail.
 
     A suspension from a case tied to a fixture serves only in that

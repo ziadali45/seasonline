@@ -27,11 +27,10 @@ from seasonline.timeutil import parse_date
 def lodge_appeal(
     repo: Repository, case_id: int, *, lodged_on: str, grounds: str,
     actor: str, at: str, fee_cents: int = 0,
-    decided_on: str | None = None, working_days: int = 5, ) -> Row:
+    decided_on: str | None = None, working_days: int = 5,) -> Row:
     lodged = parse_date(lodged_on, field="lodged_on")
     if decided_on is not None:
-        deadline = appeal_deadline(
-            parse_date(decided_on, field="decided_on"), working_days)
+        deadline = appeal_deadline(parse_date(decided_on, field="decided_on"), working_days)
         if lodged > deadline:
             raise RefusalError("appeal_late",
                 f"appeal lodged {lodged_on} after deadline {deadline}")
@@ -39,17 +38,13 @@ def lodge_appeal(
     appealed_case = repo.get("discipline-case", case_id)
     require_status(appealed_case, ("decided",), "appeal_needs_decision", "case")
     open_appeal = repo.store.query_one(
-        "SELECT id FROM appeals WHERE case_id = ? AND status IN ('lodged','hearing')",
-        (case_id,),
+        "SELECT id FROM appeals WHERE case_id = ? AND status IN ('lodged','hearing')", (case_id,),
     )
     if open_appeal is not None:
         raise RefusalError("appeal_open", "an appeal is already open for this case")
-    appeal = repo.create(
-        "appeal",
-        {"case_id": case_id, "lodged_on": lodged_on, "grounds": grounds,
-         "fee_cents": fee_cents},
-        actor=actor, at=at, status="lodged",
-    )
+    appeal = repo.create("appeal",
+        {"case_id": case_id, "lodged_on": lodged_on, "grounds": grounds, "fee_cents": fee_cents},
+        actor=actor, at=at, status="lodged",)
     repo.domain_transition("discipline-case", case_id, "appealed", actor, at)
     return appeal
 
@@ -57,22 +52,19 @@ def lodge_appeal(
 @atomic("decide_appeal")
 def decide_appeal(
     repo: Repository, appeal_id: int, *, uphold: bool, actor: str, at: str,
-    notes: str = "", ) -> dict[str, object]:
+    notes: str = "",) -> dict[str, object]:
     """Upholding lifts suspensions and waives fines from the case."""
     appeal = repo.get("appeal", appeal_id)
     require_status(appeal, ("lodged", "hearing"), "appeal_not_open", "appeal")
     case_id = int(appeal["case_id"])
     repo.update("appeal", appeal_id, {"outcome_notes": notes or None}, actor=actor, at=at)
-    decided = repo.domain_transition(
-        "appeal", appeal_id, "upheld" if uphold else "rejected",
-        actor, at,
-    )
+    decided = repo.domain_transition("appeal", appeal_id, "upheld" if uphold else "rejected",
+        actor, at,)
     lifted = 0
     waived = 0
     if uphold:
         for suspension in repo.list_rows(
-            "suspension", status="active", filters={"case_id": case_id}
-        ):
+            "suspension", status="active", filters={"case_id": case_id}):
             repo.domain_transition("suspension", int(suspension["id"]), "lifted",
                 actor, at, reason="appeal upheld")
             lifted += 1
@@ -88,11 +80,9 @@ def decide_appeal(
 
 def player_banned_on(repo: Repository, player_id: int, *, on: str) -> Row | None:
     banned_day = parse_date(on, field="on").isoformat()
-    return repo.store.query_one(
-        "SELECT * FROM suspensions WHERE player_id = ? AND "
+    return repo.store.query_one("SELECT * FROM suspensions WHERE player_id = ? AND "
         + active_suspension_clause() + " ORDER BY starts_on LIMIT 1",
-        (player_id, banned_day, banned_day),
-    )
+        (player_id, banned_day, banned_day),)
 
 
 @atomic("refresh_suspensions", as_of=True)
@@ -108,8 +98,7 @@ def refresh_suspensions(repo: Repository, *, as_of: str, actor: str, at: str) ->
     """
     served_through = parse_date(as_of, field="as_of").isoformat()
     completed = 0
-    active = repo.store.query(
-        "SELECT s.id, s.player_id, s.starts_on, s.matches_banned,"
+    active = repo.store.query("SELECT s.id, s.player_id, s.starts_on, s.matches_banned,"
         " (SELECT COUNT(*) FROM fixtures f"
         "   JOIN registrations r ON r.team_id IN (f.home_team_id, f.away_team_id)"
         "   WHERE r.player_id = s.player_id AND r.status = 'approved'"
@@ -117,16 +106,13 @@ def refresh_suspensions(repo: Repository, *, as_of: str, actor: str, at: str) ->
         "   AND (cf.division_id IS NULL OR f.division_id = cf.division_id)"
         "   AND f.scheduled_on >= s.starts_on AND f.scheduled_on <= ?) AS served"
         " FROM suspensions s" + SUSPENSION_CASE_JOINS
-        + " WHERE s.status = 'active'",
-        (served_through,),
+        + " WHERE s.status = 'active'", (served_through,),
     )
     for suspension_row in active:
         served = int(suspension_row["served"] or 0)
-        repo.set_derived("suspension", int(suspension_row["id"]),
-                         {"matches_served": served}, at=at)
+        repo.set_derived("suspension", int(suspension_row["id"]), {"matches_served": served}, at=at)
         if served >= int(suspension_row["matches_banned"]):
-            repo.domain_transition("suspension", int(suspension_row["id"]),
-                                   "served", actor, at)
+            repo.domain_transition("suspension", int(suspension_row["id"]), "served", actor, at)
             completed += 1
     return completed
 
@@ -134,12 +120,10 @@ def refresh_suspensions(repo: Repository, *, as_of: str, actor: str, at: str) ->
 def card_totals(repo: Repository, *, season_id: int) -> list[Row]:
     """Yellow/red counts per player in a season, worst first."""
     return repo.store.query("SELECT p.id AS player_id, p.full_name,"
-        + CARD_TOTALS_COLUMNS +
-        " FROM match_events e"
+        + CARD_TOTALS_COLUMNS + " FROM match_events e"
         + EVENT_PLAYER_JOIN
         + EVENT_FIXTURE_JOIN + FIXTURE_DIVISION_JOIN +
         " WHERE d.season_id = ? AND e.status != 'void'"
         " AND e.event_type IN ('yellow-card','red-card')"
-        " GROUP BY p.id ORDER BY points DESC, p.full_name",
-        (season_id,),
+        " GROUP BY p.id ORDER BY points DESC, p.full_name", (season_id,),
     )

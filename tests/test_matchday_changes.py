@@ -20,15 +20,15 @@ LIMITS = SubstitutionLimits()
     (7, 14, 1, (1,), True),
     (11, 16, 105, (105,), True),])
 def test_legal_change_windows(off, on, minute, windows, consumes) -> None:
-    verdict = validate_change(START, off_id=off, on_id=on, minute=minute,limits=LIMITS)
+    verdict = validate_change(START, off_id=off, on_id=on, minute=minute, limits=LIMITS)
     assert (verdict.ok, verdict.windows_after, verdict.consumes_window) == (
         True, windows, consumes)
     assert verdict.substitutions_after == 1
 
 
 def test_same_minute_changes_share_one_window() -> None:
-    after_one = apply_change(START, off_id=9, on_id=12, minute=70,limits=LIMITS)
-    second = validate_change(after_one, off_id=10, on_id=13, minute=70,limits=LIMITS)
+    after_one = apply_change(START, off_id=9, on_id=12, minute=70, limits=LIMITS)
+    second = validate_change(after_one, off_id=10, on_id=13, minute=70, limits=LIMITS)
     assert (second.ok, second.consumes_window, second.windows_after) == (
         True, False, (70,))
     assert 12 in after_one.on_pitch and 9 not in after_one.on_pitch
@@ -50,7 +50,7 @@ def test_same_minute_changes_share_one_window() -> None:
                  window_minutes=(55, 65, 75), substitutions_made=3),
      9, 12, 80, ("window_limit:4>3",)),])
 def test_change_blockers_exact(state, off, on, minute, blockers) -> None:
-    verdict = validate_change(state, off_id=off, on_id=on, minute=minute,limits=LIMITS)
+    verdict = validate_change(state, off_id=off, on_id=on, minute=minute, limits=LIMITS)
     assert (verdict.ok, verdict.blockers) == (False, blockers)
 
 

@@ -73,8 +73,8 @@ def test_cutoff_window_and_leap_birthdays() -> None:
 
 
 def test_pathway_graduation_past_youth_ceiling() -> None:
-    board = _board(min_age=16, max_age=17, youth_ceiling_age=18)
-    assert {line.line_next_band_max_age for line in board.board_lines} == {None}
+    pathway_board = _board(min_age=16, max_age=17, youth_ceiling_age=18)
+    assert {line.line_next_band_max_age for line in pathway_board.board_lines} == {None}
 
 
 def _judge(players: list[PathwayPlayer]) -> object:
@@ -116,10 +116,10 @@ def test_pathway_property_partition_and_spans() -> None:
         judged = _judge(players)
         assert (judged.board_in_band + judged.board_ages_out_mid_season
                 + judged.board_too_old + judged.board_too_young) == len(players)
-        for line in judged.board_lines:
-            assert 0 <= line.line_days_eligible <= season_days
-            if line.line_category == "in_band":
-                assert line.line_days_eligible == season_days
+        for pathway_line in judged.board_lines:
+            assert 0 <= pathway_line.line_days_eligible <= season_days
+            if pathway_line.line_category == "in_band":
+                assert pathway_line.line_days_eligible == season_days
 
 
 def test_season_youth_pathway_board_over_registrations(repo, setup) -> None:
@@ -132,15 +132,15 @@ def test_season_youth_pathway_board_over_registrations(repo, setup) -> None:
             repo, member.pathway_name,
             date_of_birth=member.pathway_born.isoformat())
         register_for(repo, youth_player, pathway_teams[index % 2])
-    board = season_youth_pathway(
+    season_board = season_youth_pathway(
         repo, int(setup["season"]["id"]), as_of="2026-09-10",
         cutoff_on=CUTOFF.isoformat())
-    assert (board["in_band"], board["ages_out_mid_season"]) == (2, 1)
-    assert (board["too_old"], board["too_young"]) == (1, 1)
-    assert board["eligible_basis_points"] == 6000
-    assert board["earliest_born"] == "2012-09-02"
-    ageing = next(row for row in board["players"]
-                  if row["category"] == "ages_out_mid_season")
+    assert (season_board["in_band"], season_board["ages_out_mid_season"]) == (2, 1)
+    assert (season_board["too_old"], season_board["too_young"]) == (1, 1)
+    assert season_board["eligible_basis_points"] == 6000
+    assert season_board["earliest_born"] == "2012-09-02"
+    ageing = next(season_row for season_row in season_board["players"]
+                  if season_row["category"] == "ages_out_mid_season")
     assert ageing["eligible_until"] == "2026-11-19"
 
 

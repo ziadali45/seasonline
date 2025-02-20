@@ -22,10 +22,8 @@ from seasonline.venue_planning import (
 )
 
 
-def venue_pitch_plan(repo: Repository, venue_id: int, *,
-                     week_start: str,
-                     fixture_minutes: tuple[int, ...],
-                     weekly_cap: int) -> dict[str, object]:
+def venue_pitch_plan(repo: Repository, venue_id: int, *, week_start: str,
+                     fixture_minutes: tuple[int, ...], weekly_cap: int) -> dict[str, object]:
     """Assign proposed fixtures to a venue's pitches by stored wear.
 
     Wear is occupancy minutes (division match plus turnaround) from
@@ -43,8 +41,7 @@ def venue_pitch_plan(repo: Repository, venue_id: int, *,
     pitch_count = int(availability_venue["pitches"])
     pitch_rows = repo.store.query("SELECT f.id, f.pitch, f.scheduled_on, f.status,"
         " d.match_minutes + d.turnaround_minutes AS occupancy"
-        + FIXTURES_WITH_DIVISION +
-        " WHERE f.venue_id = ?"
+        + FIXTURES_WITH_DIVISION + " WHERE f.venue_id = ?"
         " AND f.status IN ('scheduled', 'confirmed', 'played',"
         "                  'forfeited')"
         " ORDER BY f.scheduled_on, f.id", (venue_id,))
@@ -56,26 +53,21 @@ def venue_pitch_plan(repo: Repository, venue_id: int, *,
         if pitch > pitch_count:
             pitch_issues.append(f"pitch_beyond_venue:{row['id']}:{pitch}")
         if pitch <= pitch_count:
-            played_on = parse_date(str(row["scheduled_on"]),
-                                   field="scheduled_on")
+            played_on = parse_date(str(row["scheduled_on"]), field="scheduled_on")
             if row["status"] in ("played", "forfeited") and played_on < start:
                 wear[pitch] += int(row["occupancy"])
             if start <= played_on < week_end:
                 weekly[pitch] += 1
-    plan = assign_fixtures_to_pitches(
-        tuple(PitchState(pitch, wear[pitch], weekly[pitch])
-              for pitch in range(1, pitch_count + 1)),
-        fixture_minutes, weekly_cap)
+    plan = assign_fixtures_to_pitches(tuple(PitchState(pitch, wear[pitch], weekly[pitch])
+              for pitch in range(1, pitch_count + 1)), fixture_minutes, weekly_cap)
     return {"venue_id": venue_id, "venue": availability_venue["name"],
-            "week_start": week_start, "weekly_cap": weekly_cap,
-            "issues": pitch_issues,
+            "week_start": week_start, "weekly_cap": weekly_cap, "issues": pitch_issues,
             "pitches": [{"pitch": pitch, "wear_minutes": wear[pitch],
                          "matches_this_week": weekly[pitch]}
                         for pitch in range(1, pitch_count + 1)],
             "assignments": [{"fixture_index": index, "pitch": pitch,
                              "minutes": fixture_minutes[index]}
-                            for index, pitch in plan.assignments],
-            "resulting_wear": [list(pair)
+                            for index, pitch in plan.assignments], "resulting_wear": [list(pair)
                                for pair in plan.resulting_wear],
             "matches_after": [list(pair) for pair in plan.matches_after],
             "wear_imbalance_minutes": plan.wear_imbalance_minutes}
@@ -83,8 +75,7 @@ def venue_pitch_plan(repo: Repository, venue_id: int, *,
 
 def venue_booking_quote(repo: Repository, venue_id: int, *,
                         starts_on: str, starts_at: str, minutes: int,
-                        pitch_count: int, base_hourly_cents: int,
-                        peak_hourly_cents: int,
+                        pitch_count: int, base_hourly_cents: int, peak_hourly_cents: int,
                         floodlight_hourly_cents: int = 0,
                         floodlights_requested: bool = False) -> dict[str, object]:
     """Price a pitch booking at a stored venue; writes nothing.
@@ -100,28 +91,22 @@ def venue_booking_quote(repo: Repository, venue_id: int, *,
         raise RefusalError("pitch_count_exceeds_venue",
             f"venue has {load_venue['pitches']} pitches, "
             f"quote asks for {pitch_count}")
-    starts = datetime.combine(
-        parse_date(starts_on, field="starts_on"),
+    starts = datetime.combine(parse_date(starts_on, field="starts_on"),
         parse_time(starts_at, field="starts_at"))
-    price = booking_price(
-        starts, minutes, pitch_count, base_hourly_cents,
-        peak_hourly_cents, floodlight_hourly_cents,
-        floodlights_requested=floodlights_requested,
+    price = booking_price(starts, minutes, pitch_count, base_hourly_cents,
+        peak_hourly_cents, floodlight_hourly_cents, floodlights_requested=floodlights_requested,
         floodlights_available=bool(load_venue["floodlights"]))
     return {"venue_id": venue_id, "venue": load_venue["name"],
             "starts_on": starts_on, "starts_at": starts_at,
-            "minutes": minutes, "pitch_count": pitch_count,
-            "peak_blocks": price.peak_blocks,
+            "minutes": minutes, "pitch_count": pitch_count, "peak_blocks": price.peak_blocks,
             "off_peak_blocks": price.off_peak_blocks,
             "pitch_subtotal_cents": price.pitch_subtotal_cents,
             "floodlight_cents": price.floodlight_cents,
             "discount_basis_points": price.discount_basis_points,
-            "discount_cents": price.discount_cents,
-            "total_cents": price.total_cents}
+            "discount_cents": price.discount_cents, "total_cents": price.total_cents}
 
 
-def venue_capacity_plan(repo: Repository, venue_id: int, *,
-                        safety_bp: int, standing_bp: int,
+def venue_capacity_plan(repo: Repository, venue_id: int, *, safety_bp: int, standing_bp: int,
                         buffer_bp: int, away_bp: int,
                         expected_attendance: int | None = None) -> dict[str, object]:
     """Segregation split for a stored venue capacity.
@@ -135,23 +120,16 @@ def venue_capacity_plan(repo: Repository, venue_id: int, *,
     audit_venue = repo.get("venue", venue_id)
     capacity = audit_venue["capacity"]
     if capacity is None:
-        raise RefusalError("capacity_unknown",
-                           f"venue {audit_venue['name']} has no capacity")
-    split = segregation_split(int(capacity), safety_bp, standing_bp,
-                              buffer_bp, away_bp)
+        raise RefusalError("capacity_unknown", f"venue {audit_venue['name']} has no capacity")
+    split = segregation_split(int(capacity), safety_bp, standing_bp, buffer_bp, away_bp)
     headroom = None
     if expected_attendance is not None:
         headroom = check_attendance(expected_attendance, split)
-    return {"venue_id": venue_id, "venue": audit_venue["name"],
-            "capacity": int(capacity),
-            "safe_capacity": split.safe_capacity,
-            "standing_places": split.standing_places,
-            "seated_places": split.seated_places,
-            "buffer_places": split.buffer_places,
-            "sellable_places": split.sellable_places,
-            "home_places": split.home_places,
-            "away_places": split.away_places,
-            "expected_attendance": expected_attendance,
+    return {"venue_id": venue_id, "venue": audit_venue["name"], "capacity": int(capacity),
+            "safe_capacity": split.safe_capacity, "standing_places": split.standing_places,
+            "seated_places": split.seated_places, "buffer_places": split.buffer_places,
+            "sellable_places": split.sellable_places, "home_places": split.home_places,
+            "away_places": split.away_places, "expected_attendance": expected_attendance,
             "headroom": headroom}
 
 
@@ -176,16 +154,12 @@ def venue_certification(repo: Repository, venue_id: int, *, as_of: str,
         raise RefusalError("venue_capacity_unknown",
                            f"venue {certifying_venue['name']} lacks a capacity")
     if not certifying_venue["surface"]:
-        raise RefusalError("surface_unknown",
-                           f"venue {certifying_venue['name']} has no surface")
-    certification = certify_venue(VenueFacts(
-        facts_capacity=int(certifying_venue["capacity"]),
+        raise RefusalError("surface_unknown", f"venue {certifying_venue['name']} has no surface")
+    certification = certify_venue(VenueFacts(facts_capacity=int(certifying_venue["capacity"]),
         facts_floodlight_lux=floodlight_lux,
         facts_surface=str(certifying_venue["surface"]).strip().lower(),
-        facts_pitches=int(certifying_venue["pitches"]),
-        facts_changing_rooms=changing_rooms))
-    hosting = hosting_verdict(
-        certification, division_tier=division_tier, safety_bp=safety_bp,
+        facts_pitches=int(certifying_venue["pitches"]), facts_changing_rooms=changing_rooms))
+    hosting = hosting_verdict(certification, division_tier=division_tier, safety_bp=safety_bp,
         expected_attendance=expected_attendance)
     return {"venue_id": venue_id, "venue": certifying_venue["name"],
             "as_of": certification_day.isoformat(), "division_tier": division_tier,

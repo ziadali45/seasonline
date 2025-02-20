@@ -19,13 +19,11 @@ def bundle(repo: Repository, demo: dict) -> dict:
 
 
 def _plan(repo: Repository, bundle: dict) -> dict:
-    return bundle_views.plan_bundle_data(
-        bundle, current_schema=repo.store.schema_version())
+    return bundle_views.plan_bundle_data(bundle, current_schema=repo.store.schema_version())
 
 
 def _validate(repo: Repository, bundle: dict) -> dict:
-    return bundle_views.validate_bundle_data(
-        bundle, current_schema=repo.store.schema_version())
+    return bundle_views.validate_bundle_data(bundle, current_schema=repo.store.schema_version())
 
 
 def _codes(report: dict) -> list[str]:
@@ -40,10 +38,10 @@ def test_validate_clean_demo_bundle(repo: Repository, bundle: dict) -> None:
 
 
 def test_validate_aggregates_row_problems(repo: Repository, bundle: dict) -> None:
-    team = bundle["tables"]["team"][0]
-    team["status"] = "flying"
-    team["mystery"] = 1
-    bundle["tables"]["team"].append(dict(team))
+    validate_team = bundle["tables"]["team"][0]
+    validate_team["status"] = "flying"
+    validate_team["mystery"] = 1
+    bundle["tables"]["team"].append(dict(validate_team))
     bundle["tables"]["fixture"][0]["home_team_id"] = 4242
     bundle["tables"]["league"][0]["sport"] = "quidditch"
     report = _validate(repo, bundle)
@@ -67,9 +65,9 @@ def test_validate_refuses_structural_defects(repo: Repository) -> None:
 
 
 def test_validate_file_uses_live_ids(repo: Repository, tmp_path, demo: dict) -> None:
-    path = tmp_path / "bundle.json"
-    portability.write_bundle(repo, path, exported_at=AT)
-    report = bundle_views.validate_bundle_file(repo, path)
+    validate_path = tmp_path / "bundle.json"
+    portability.write_bundle(repo, validate_path, exported_at=AT)
+    report = bundle_views.validate_bundle_file(repo, validate_path)
     assert report["ok"] is True
     assert bundle_views.live_ids(repo)["team"] == {1, 2, 3, 4}
 
@@ -88,15 +86,15 @@ def test_plan_orders_parents_before_children(repo: Repository, bundle: dict) -> 
 
 def test_plan_predicts_partial_from_problems(repo: Repository, bundle: dict) -> None:
     bundle["tables"]["team"][0]["status"] = "flying"
-    plan = _plan(repo, bundle)
-    assert plan["ok"] is False and plan["partial_predicted"] is True
-    assert plan["problem_count"] >= 1
+    plan_plan = _plan(repo, bundle)
+    assert plan_plan["ok"] is False and plan_plan["partial_predicted"] is True
+    assert plan_plan["problem_count"] >= 1
 
 
 def test_manifest_digest_and_histograms(repo: Repository, tmp_path, demo: dict) -> None:
-    path = tmp_path / "manifest.json"
-    written = portability.write_bundle(repo, path, exported_at=AT)
-    manifest = bundle_views.manifest_bundle_file(path)
+    manifest_path = tmp_path / "manifest.json"
+    written = portability.write_bundle(repo, manifest_path, exported_at=AT)
+    manifest = bundle_views.manifest_bundle_file(manifest_path)
     assert manifest["digest"] == written["digest"]
     assert manifest["bytes"] == written["bytes"] and manifest["mode"] == "0o600"
     assert manifest["entities"]["team"]["rows"] == 4
@@ -123,11 +121,11 @@ def test_export_page_walks_filtered_rows(repo: Repository, demo: dict) -> None:
     assert rest["next_offset"] is None
     played = bundle_views.export_page(repo, entity="fixture", status="played")
     assert played["total"] == 2
-    assert all(row["status"] == "played" for row in played["rows"])
+    assert all(export_row["status"] == "played" for export_row in played["rows"])
     by_name = bundle_views.export_page(repo, entity="team", order_by="name",
                                        descending=True)
-    names = [row["name"] for row in by_name["rows"]]
-    assert names == sorted(names, reverse=True)
+    export_names = [export_row["name"] for export_row in by_name["rows"]]
+    assert export_names == sorted(export_names, reverse=True)
 
 
 def test_export_page_refuses_bad_paging(repo: Repository, demo: dict) -> None:
@@ -142,7 +140,7 @@ def test_export_page_refuses_bad_paging(repo: Repository, demo: dict) -> None:
             bundle_views.export_page(repo, **kwargs)
 
 
-def test_dry_run_rolls_back_everything(repo: Repository, tmp_path,bundle: dict) -> None:
+def test_dry_run_rolls_back_everything(repo: Repository, tmp_path, bundle: dict) -> None:
     from seasonline.store import Store
 
     audit_before = repo.store.scalar_int("SELECT COUNT(*) FROM audit_log")
@@ -158,8 +156,7 @@ def test_dry_run_rolls_back_everything(repo: Repository, tmp_path,bundle: dict) 
 
 
 def test_dry_run_partial_names_retry_rows(repo: Repository, bundle: dict) -> None:
-    bundle["tables"]["team"].append({
-        "id": 99, "division_id": 4242, "name": "Ghost Town",
+    bundle["tables"]["team"].append({"id": 99, "division_id": 4242, "name": "Ghost Town",
         "short_name": "GHO", "status": "active"})
     outcome = bundle_views.dry_run_bundle(repo, bundle, actor="sec", at=AT)
     assert outcome["partial"] is True and outcome["rolled_back"] is True
@@ -177,7 +174,7 @@ def test_compare_identical_bundles(repo: Repository, bundle: dict) -> None:
     assert compared["totals"] == {"added": 0, "removed": 0, "changed": 0}
 
 
-def test_compare_names_added_removed_changed(repo: Repository,bundle: dict) -> None:
+def test_compare_names_added_removed_changed(repo: Repository, bundle: dict) -> None:
     import copy
 
     other = copy.deepcopy(bundle)
@@ -193,7 +190,7 @@ def test_compare_names_added_removed_changed(repo: Repository,bundle: dict) -> N
     assert compared["totals"] == {"added": 1, "removed": 1, "changed": 1}
 
 
-def test_retry_bundle_carries_only_failed_rows(repo: Repository,bundle: dict) -> None:
+def test_retry_bundle_carries_only_failed_rows(repo: Repository, bundle: dict) -> None:
     bundle["tables"]["team"].append(
         {**bundle["tables"]["team"][0], "id": 99, "name": "Copycats",
          "short_name": "COP", "division_id": 9999})
@@ -201,8 +198,8 @@ def test_retry_bundle_carries_only_failed_rows(repo: Repository,bundle: dict) ->
     assert outcome["partial"] is True
     extracted = bundle_views.retry_bundle(bundle, outcome["retry"])
     assert extracted["retry_rows"] == outcome["failed_rows"]
-    assert [row["id"] for row in extracted["tables"]["team"]] == [99]
-    assert [row["id"] for row in extracted["tables"]["league"]] == [1]
+    assert [retry_row["id"] for retry_row in extracted["tables"]["team"]] == [99]
+    assert [retry_row["id"] for retry_row in extracted["tables"]["league"]] == [1]
     assert len(extracted["retry_of"]) == 64
 
 
@@ -215,9 +212,7 @@ def test_retry_bundle_refuses_unknown_entries(bundle: dict) -> None:
         bundle_views.retry_bundle(bundle, [{"entity": "team", "index": "0"}])
 
 
-def test_import_readiness_ready_into_empty_store(repo: Repository,
-                                                 bundle: dict,
-                                                 tmp_path) -> None:
+def test_import_readiness_ready_into_empty_store(repo: Repository, bundle: dict, tmp_path) -> None:
     from seasonline.store import Store
 
     target = tmp_path / "ready.json"
@@ -232,8 +227,7 @@ def test_import_readiness_ready_into_empty_store(repo: Repository,
     assert len(import_ready["digest"]) == 64
 
 
-def test_import_readiness_blocked_by_live_collisions(repo: Repository,
-                                                     bundle: dict,
+def test_import_readiness_blocked_by_live_collisions(repo: Repository, bundle: dict,
                                                      tmp_path) -> None:
     target = tmp_path / "colliding.json"
     portability.write_bundle_data(bundle, target)

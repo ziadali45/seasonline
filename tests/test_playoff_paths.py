@@ -1,7 +1,6 @@
 """Exact-value tests for seeding, bracket paths and group qualification."""
 
 
-
 from seasonline.playoff_paths import (
     GroupEntry,
     Qualifier,
@@ -15,8 +14,7 @@ from seasonline.playoff_paths import (
 from tests.factories import assert_refusals
 
 SURVIVORS = [("Wolves", 8), ("Xenial", 1), ("York", 5), ("Zephyr", 3)]
-GROUPS = {
-    "A": [GroupEntry("A1", 7, 5, 9, 2), GroupEntry("A2", 4, 0, 4, 1),
+GROUPS = {"A": [GroupEntry("A1", 7, 5, 9, 2), GroupEntry("A2", 4, 0, 4, 1),
           GroupEntry("A3", 4, 0, 4, 5), GroupEntry("A4", 1, -5, 1, 0)],
     "B": [GroupEntry("B1", 9, 6, 8, 0), GroupEntry("B2", 5, 1, 5, 3),
           GroupEntry("B3", 2, -2, 2, 1), GroupEntry("B4", 0, -5, 0, 9)],
@@ -84,8 +82,7 @@ def test_group_qualification_with_best_runners_up() -> None:
     # A2 edges A3 on disciplinary points (1 vs 5) with all else level;
     # C3 (goal difference +1) and A3 (0) take the runner-up places.
     qualified = group_qualification(GROUPS, top_per_group=2, best_runners_up=2)
-    assert [q.qualifier_team for q in qualified] == ["A1", "A2", "B1", "B2",
-                                                     "C1", "C2", "C3", "A3"]
+    assert [q.qualifier_team for q in qualified] == ["A1", "A2", "B1", "B2", "C1", "C2", "C3", "A3"]
     assert qualified[-2] == Qualifier("C3", "C", 3, "best_runner_up", 4, 1)
     assert qualified[-1].route == "best_runner_up"
     assert all(q.route == "group" for q in qualified[:6])
@@ -128,8 +125,7 @@ def test_paths_refusal_codes() -> None:
         ("placement_teams", lambda: placement_pairings([("A", 1, "semi"), ("A", 2, "semi")])),
         ("groups_empty", lambda: group_qualification({}, top_per_group=1, best_runners_up=0)),
         ("groups_top", lambda: group_qualification(GROUPS, top_per_group=0, best_runners_up=0)),
-        ("groups_runners", lambda: group_qualification(GROUPS, top_per_group=2,
-                                                        best_runners_up=4)),
+        ("groups_runners", lambda: group_qualification(GROUPS, top_per_group=2, best_runners_up=4)),
         ("group_too_small", lambda: group_qualification(
             {"A": [GroupEntry("A1", 3, 1, 2, 0)]}, top_per_group=1, best_runners_up=1)),
         ("group_team_twice", lambda: group_qualification(
@@ -138,4 +134,4 @@ def test_paths_refusal_codes() -> None:
         ("group_row_negative", lambda: group_qualification(
             {"A": [GroupEntry("Neg", -1, 0, 0, 0)]}, top_per_group=1, best_runners_up=0)),
         ("team_blank", lambda: group_qualification(
-        {"A": [GroupEntry(" ", 3, 1, 2, 0)]}, top_per_group=1, best_runners_up=0)) ])
+        {"A": [GroupEntry(" ", 3, 1, 2, 0)]}, top_per_group=1, best_runners_up=0))])

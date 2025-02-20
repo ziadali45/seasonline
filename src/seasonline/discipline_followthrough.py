@@ -136,8 +136,7 @@ def assess_serving_ledger(
 
 
 def suspension_serving(
-        repo: Repository, suspension_id: int, *,
-        as_of: str) -> dict[str, object]:
+        repo: Repository, suspension_id: int, *, as_of: str) -> dict[str, object]:
     """Serving ledger for one suspension at ``as_of``.
 
     Scope follows the case: a suspension from a case tied to a
@@ -161,8 +160,7 @@ def suspension_serving(
     player_id = int(suspension_row["player_id"])
     team_rows = repo.store.query(
         "SELECT DISTINCT team_id FROM registrations"
-        " WHERE player_id = ? AND status = 'approved' ORDER BY team_id",
-        (player_id,))
+        " WHERE player_id = ? AND status = 'approved' ORDER BY team_id", (player_id,))
     team_ids = [int(row["team_id"]) for row in team_rows]
     serving_fixtures: list[Row] = []
     if team_ids:
@@ -170,8 +168,7 @@ def suspension_serving(
             "SELECT f.id AS fixture_id, f.division_id, f.scheduled_on, f.status"
             " FROM fixtures f WHERE (" + json_in("f.home_team_id")
             + " OR " + json_in("f.away_team_id") + ")"
-            " ORDER BY f.scheduled_on, f.id",
-            (json_ids(team_ids), json_ids(team_ids)))
+            " ORDER BY f.scheduled_on, f.id", (json_ids(team_ids), json_ids(team_ids)))
     scope_value = suspension_row["scope_division_id"]
     ledger = assess_serving_ledger(
         matches_banned=int(suspension_row["matches_banned"]),
@@ -180,11 +177,9 @@ def suspension_serving(
         fixtures=[ServingFixture(int(row["fixture_id"]),
                                  int(row["division_id"]),
                                  str(row["scheduled_on"]), str(row["status"]))
-                  for row in serving_fixtures],
-        as_of=as_of)
+                  for row in serving_fixtures], as_of=as_of)
     stored_served = int(suspension_row["matches_served"] or 0)
-    return {
-        "suspension_id": suspension_id, "player_id": player_id,
+    return {"suspension_id": suspension_id, "player_id": player_id,
         "status": suspension_row["status"], "as_of": as_of,
         "starts_on": suspension_row["starts_on"],
         "scope_division_id": ledger.scope_division_id,

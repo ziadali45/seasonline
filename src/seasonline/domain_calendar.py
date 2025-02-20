@@ -43,67 +43,56 @@ def generate_round_robin(
     """
     if round_gap_days < 1:
         raise InputError("round_gap", "round gap must be at least one day")
-    first = parse_date(first_round_on, field="first_round_on")
+    generate_first = parse_date(first_round_on, field="first_round_on")
     repo.get("division", division_id)
-    teams = _active_teams(repo, division_id)
-    planned = (_mirrored_rows(teams, first, kickoff_at, round_gap_days)
+    generate_teams = _active_teams(repo, division_id)
+    generate_planned = (_mirrored_rows(generate_teams, generate_first, kickoff_at, round_gap_days)
                if mirror_venues else
-               _plain_rows(teams, first, kickoff_at, round_gap_days,
+               _plain_rows(generate_teams, generate_first, kickoff_at, round_gap_days,
                            double=double, venue_id=venue_id))
-    created_fixtures: list[Row] = []
-    for row in planned:
-        created_fixtures.append(schedule_fixture(
-            repo, division_id=division_id,
+    generate_created_fixtures: list[Row] = []
+    for row in generate_planned:
+        generate_created_fixtures.append(schedule_fixture(repo, division_id=division_id,
             home_team_id=row.home_team_id, away_team_id=row.away_team_id,
-            round_number=row.round_number,
-            scheduled_on=row.scheduled_on.isoformat(),
-            kickoff_at=kickoff_at, actor=actor, at=at,
-            venue_id=row.venue_id, pitch=row.pitch,
-            min_rest_hours=min_rest_hours,
-            allow_double_header=allow_double_header))
-    return created_fixtures
+            round_number=row.round_number, scheduled_on=row.scheduled_on.isoformat(),
+            kickoff_at=kickoff_at, actor=actor, at=at, venue_id=row.venue_id, pitch=row.pitch,
+            min_rest_hours=min_rest_hours, allow_double_header=allow_double_header))
+    return generate_created_fixtures
 
 
 def _active_teams(repo: Repository, division_id: int) -> list[Row]:
     """Active division teams in name order; a calendar needs at least two."""
-    teams = repo.list_rows("team", status="active",
+    active_teams = repo.list_rows("team", status="active",
                            filters={"division_id": division_id}, order_by="name")
-    if len(teams) < 2:
-        raise RefusalError("round_robin_teams",
-                           "division needs at least two active teams")
-    return teams
+    if len(active_teams) < 2:
+        raise RefusalError("round_robin_teams", "division needs at least two active teams")
+    return active_teams
 
 
 def _plain_rows(teams: list[Row], first: date, kickoff_at: str,
                 round_gap_days: int, *, double: bool,
                 venue_id: int | None) -> tuple[PlannedFixture, ...]:
     """Single-venue plan rows: pitches numbered within each round."""
-    kickoff = minutes_of(parse_time(kickoff_at, field="kickoff_at"))
-    rounds = round_robin_rounds([int(team["id"]) for team in teams],
-                                double=double)
-    half = len(rounds) // 2 if double else len(rounds)
-    return tuple(
-        PlannedFixture(index + 1, 1 if index < half else 2, home, away,
-                       venue_id, pitch if venue_id else 1,
-                       first + timedelta(days=index * round_gap_days), kickoff)
-        for index, pairs in enumerate(rounds)
-        for pitch, (home, away) in enumerate(pairs, start=1))
+    plain_kickoff = minutes_of(parse_time(kickoff_at, field="kickoff_at"))
+    plain_rounds = round_robin_rounds([int(team["id"]) for team in teams], double=double)
+    plain_half = len(plain_rounds) // 2 if double else len(plain_rounds)
+    return tuple(PlannedFixture(index + 1, 1 if index < plain_half else 2, plain_home, plain_away,
+                       venue_id, plain_pitch if venue_id else 1,
+                       first + timedelta(days=index * round_gap_days), plain_kickoff)
+        for index, plain_pairs in enumerate(plain_rounds)
+        for plain_pitch, (plain_home, plain_away) in enumerate(plain_pairs, start=1))
 
 
 def _mirrored_rows(teams: list[Row], first: date, kickoff_at: str,
                    round_gap_days: int) -> tuple[PlannedFixture, ...]:
     """Mirrored plan rows for stored teams and their home venues."""
-    kickoff = parse_time(kickoff_at, field="kickoff_at")
-    return mirrored_calendar(
-        [int(team["id"]) for team in teams],
-        {int(team["id"]): team["home_venue_id"] for team in teams},
-        first_round_on=first,
-        kickoff_minutes=minutes_of(kickoff),
-        round_gap_days=round_gap_days)
+    mirrored_kickoff = parse_time(kickoff_at, field="kickoff_at")
+    return mirrored_calendar([int(team["id"]) for team in teams],
+        {int(team["id"]): team["home_venue_id"] for team in teams}, first_round_on=first,
+        kickoff_minutes=minutes_of(mirrored_kickoff), round_gap_days=round_gap_days)
 
 
-def calendar_plan(repo: Repository, *, division_id: int, first_round_on: str,
-                  kickoff_at: str,
+def calendar_plan(repo: Repository, *, division_id: int, first_round_on: str, kickoff_at: str,
                   round_gap_days: int = 7) -> dict[str, object]:
     """Preview the mirrored calendar without writing any fixture.
 
@@ -113,38 +102,32 @@ def calendar_plan(repo: Repository, *, division_id: int, first_round_on: str,
     venue gate, confirmed-booking blackouts and existing fixtures — so a
     blacked-out return leg is visible before generation is attempted.
     """
-    first = parse_date(first_round_on, field="first_round_on")
+    calendar_first = parse_date(first_round_on, field="first_round_on")
     repo.get("division", division_id)
-    teams = _active_teams(repo, division_id)
-    rows = _mirrored_rows(teams, first, kickoff_at, round_gap_days)
+    calendar_teams = _active_teams(repo, division_id)
+    rows = _mirrored_rows(calendar_teams, calendar_first, kickoff_at, round_gap_days)
     planned_division = repo.get("division", division_id)
     window = int(planned_division["match_minutes"]) + int(planned_division["turnaround_minutes"])
-    kickoff = minutes_of(parse_time(kickoff_at))
-    row_conflicts = [
-        domain_bookings.booking_conflicts(
+    calendar_kickoff = minutes_of(parse_time(kickoff_at))
+    calendar_row_conflicts = [domain_bookings.booking_conflicts(
             repo, venue_id=row.venue_id, pitch=row.pitch,
             booked_on=row.scheduled_on.isoformat(), starts_at=kickoff_at,
-            ends_at=time_of(kickoff + window))
+            ends_at=time_of(calendar_kickoff + window))
         if row.venue_id else [] for row in rows]
-    names = {int(team["id"]): team["name"] for team in teams}
-    venue_ids = sorted({row.venue_id for row in rows if row.venue_id})
-    venues = repo.get_many("venue", venue_ids)
+    names = {int(team["id"]): team["name"] for team in calendar_teams}
+    calendar_venue_ids = sorted({row.venue_id for row in rows if row.venue_id})
+    venues = repo.get_many("venue", calendar_venue_ids)
     return {"division_id": division_id, "fixtures": len(rows),
-        "rounds": max(row.round_number for row in rows),
-        "pairings": len(pairing_counts(rows)),
+        "rounds": max(row.round_number for row in rows), "pairings": len(pairing_counts(rows)),
         "meetings_per_pairing": sorted(set(pairing_counts(rows).values())),
-        "home_counts": {names[team]: count
-                        for team, count in sorted(home_counts(rows).items())},
+        "home_counts": {names[team]: calendar_count
+                        for team, calendar_count in sorted(home_counts(rows).items())},
         "mirror_errors": list(mirror_errors(rows)),
-        "conflicted_rows": sum(1 for found in row_conflicts if found),
-        "rows": [{"round": row.round_number, "leg": row.leg,
-                  "home_team": names[row.home_team_id],
-                  "away_team": names[row.away_team_id],
-                  "venue": (venues[row.venue_id]["name"]
-                            if row.venue_id in venues else None),
-                  "pitch": row.pitch,
-                  "scheduled_on": row.scheduled_on.isoformat(),
-                  "conflicts": found}
-                 for row, found in zip(rows, row_conflicts, strict=True)]}
+        "conflicted_rows": sum(1 for calendar_found in calendar_row_conflicts if calendar_found),
+        "rows": [{"round": row.round_number, "leg": row.leg, "home_team": names[row.home_team_id],
+                  "away_team": names[row.away_team_id], "venue": (venues[row.venue_id]["name"]
+                            if row.venue_id in venues else None), "pitch": row.pitch,
+                  "scheduled_on": row.scheduled_on.isoformat(), "conflicts": calendar_found}
+                 for row, calendar_found in zip(rows, calendar_row_conflicts, strict=True)]}
 
 

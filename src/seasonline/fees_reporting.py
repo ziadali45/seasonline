@@ -76,7 +76,7 @@ def assess_collection_curve(*, as_of: date,
     bucket is a blocker: that money is no longer merely late.
     """
     bucket_rows: dict[str, list[InvoiceFacts]] = {
-        name: [] for name in COLLECTION_BUCKETS}
+        assess_name: [] for assess_name in COLLECTION_BUCKETS}
     for invoice in invoices:  # bucket every issued invoice
         require_input(invoice.total_cents >= 0, "collection_total",
                       "invoice total must not be negative")
@@ -94,13 +94,13 @@ def assess_collection_curve(*, as_of: date,
             (as_of - invoice.due_on).days)].append(invoice)
     buckets: list[CollectionBucket] = []
     for bucket_name in COLLECTION_BUCKETS:
-        rows = bucket_rows[bucket_name]
-        billed = sum(row.total_cents for row in rows)
-        collected = sum(row.paid_cents + row.credited_cents for row in rows)
+        assess_rows = bucket_rows[bucket_name]
+        billed = sum(row.total_cents for row in assess_rows)
+        collected = sum(row.paid_cents + row.credited_cents for row in assess_rows)
         buckets.append(CollectionBucket(
-            bucket_name=bucket_name, invoice_count=len(rows),
+            bucket_name=bucket_name, invoice_count=len(assess_rows),
             billed_cents=billed, collected_cents=collected,
-            balance_cents=sum(row.balance_cents for row in rows),
+            balance_cents=sum(row.balance_cents for row in assess_rows),
             collection_basis_points=basis_points_of(collected, billed)))
     total_billed = sum(bucket.billed_cents for bucket in buckets)
     total_collected = sum(bucket.collected_cents for bucket in buckets)

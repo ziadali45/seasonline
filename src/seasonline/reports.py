@@ -47,16 +47,14 @@ class Report:
         object.__setattr__(self, "bind", bind)
         if len(bind) != self.sql.count("?"):
             raise ValueError(f"report {self.name}: {len(bind)} binds for "
-                f"{self.sql.count('?')} placeholders"
-            )
+                f"{self.sql.count('?')} placeholders")
         if not set(bind) <= set(self.params):
             raise ValueError(f"report {self.name}: bind names undeclared param")
 
 
 def _r(name: str, description: str, params: tuple[str, ...], sql: str,
        bind: tuple[str, ...] = ()) -> Report:
-    return Report(name=name, description=description, params=params,
-                  sql=sql, bind=bind)
+    return Report(name=name, description=description, params=params, sql=sql, bind=bind)
 
 
 # Shared SQL shapes: one home per join pattern so a schema rename touches
@@ -74,15 +72,12 @@ REPORTS: tuple[Report, ...] = (
        + _FIXTURE_TEAMS + " WHERE f.division_id = ?"
        " ORDER BY f.round_number, f.scheduled_on, f.kickoff_at"),
     _r("upcoming-fixtures", "Scheduled fixtures from a date in a division",
-       ("division_id", "as_of"),
-       "SELECT f.id AS fixture_id, f.scheduled_on, f.kickoff_at,"
+       ("division_id", "as_of"), "SELECT f.id AS fixture_id, f.scheduled_on, f.kickoff_at,"
        " h.name AS home_team, a.name AS away_team, v.name AS venue"
        + _FIXTURE_TEAMS + " LEFT JOIN venues v ON v.id = f.venue_id"
        " WHERE f.division_id = ? AND f.scheduled_on >= ?"
-       " AND " + upcoming_fixture_clause() +
-       " ORDER BY f.scheduled_on, f.kickoff_at"),
-    _r("results-recent", "Latest results in a division up to a date",
-       ("division_id", "as_of"),
+       " AND " + upcoming_fixture_clause() + " ORDER BY f.scheduled_on, f.kickoff_at"),
+    _r("results-recent", "Latest results in a division up to a date", ("division_id", "as_of"),
        "SELECT f.scheduled_on, h.name AS home_team, a.name AS away_team,"
        " r.home_score, r.away_score, r.attendance, r.status AS result_status"
        " FROM results r JOIN fixtures f ON f.id = r.fixture_id"
@@ -95,18 +90,15 @@ REPORTS: tuple[Report, ...] = (
        " AND e.status != 'void' GROUP BY p.id ORDER BY goals DESC, p.full_name"),
     _r("discipline-table", "Card points by player in a season", ("season_id",),
        "SELECT p.full_name, t.name AS team," + CARD_TOTALS_COLUMNS
-       + _EVENT_SEASON +
-       " WHERE d.season_id = ? AND e.status != 'void'"
+       + _EVENT_SEASON + " WHERE d.season_id = ? AND e.status != 'void'"
        " AND e.event_type IN ('yellow-card','red-card')"
        " GROUP BY p.id ORDER BY points DESC, p.full_name"),
     _r("active-suspensions", "Suspensions active on a date", ("as_of",),
        "SELECT p.full_name, s.starts_on, s.ends_on, s.matches_banned,"
        " s.matches_served, s.reason FROM suspensions s"
-       + SUSPENSION_PLAYER_JOIN +
-       " WHERE s.status = 'active' AND s.starts_on <= ?"
+       + SUSPENSION_PLAYER_JOIN + " WHERE s.status = 'active' AND s.starts_on <= ?"
        " ORDER BY s.starts_on, p.full_name"),
-    _r("squad-list", "Approved squad for a team in a season",
-       ("team_id", "season_id"),
+    _r("squad-list", "Approved squad for a team in a season", ("team_id", "season_id"),
        "SELECT r.shirt_number, p.full_name, p.position, p.date_of_birth,"
        " r.registered_on FROM registrations r" + REGISTRATION_PLAYER_NAME_JOIN +
        " WHERE r.team_id = ? AND r.season_id = ? AND r.status = 'approved'"
@@ -114,8 +106,7 @@ REPORTS: tuple[Report, ...] = (
     _r("registration-pipeline", "Registrations by status in a season", ("season_id",),
        "SELECT status, COUNT(*) AS registrations FROM registrations"
        " WHERE season_id = ? GROUP BY status ORDER BY status"),
-    _r("roster-gaps", "Teams below roster minimum in a division",
-       ("season_id", "division_id"),
+    _r("roster-gaps", "Teams below roster minimum in a division", ("season_id", "division_id"),
        "SELECT t.name AS team, d.roster_min,"
        " SUM(r.status = 'approved') AS approved FROM teams t" + TEAM_DIVISION_JOIN +
        " LEFT JOIN registrations r ON r.team_id = t.id AND r.season_id = ?"
@@ -136,8 +127,7 @@ REPORTS: tuple[Report, ...] = (
        " LEFT JOIN fixtures f ON f.id = a.fixture_id AND f.scheduled_on <= ?"
        " GROUP BY o.id ORDER BY completed DESC, o.full_name"),
     _r("unassigned-referees", "Fixtures from a date with no referee assigned",
-       ("division_id", "as_of"),
-       "SELECT f.id AS fixture_id, f.scheduled_on, f.kickoff_at,"
+       ("division_id", "as_of"), "SELECT f.id AS fixture_id, f.scheduled_on, f.kickoff_at,"
        " h.name AS home_team, a.name AS away_team" + _FIXTURE_TEAMS +
        " WHERE f.division_id = ? AND f.scheduled_on >= ?"
        " AND " + upcoming_fixture_clause() + " AND NOT EXISTS ("
@@ -149,8 +139,7 @@ REPORTS: tuple[Report, ...] = (
        "SELECT t.name AS team, COUNT(i.id) AS invoices,"
        " SUM(i.balance_cents) AS balance_cents, MIN(i.due_on) AS oldest_due"
        " FROM invoices i JOIN teams t ON t.id = i.team_id"
-       " WHERE i." + OPEN_INVOICE_SQL +
-       OVERDUE_INVOICE_CLAUSE +
+       " WHERE i." + OPEN_INVOICE_SQL + OVERDUE_INVOICE_CLAUSE +
        " GROUP BY t.id ORDER BY balance_cents DESC"),
     _r("invoice-aging", "Open balances by age band on a date", ("as_of",),
        "SELECT CASE WHEN julianday(?) - julianday(due_on) <= 0 THEN 'current'"
@@ -160,8 +149,7 @@ REPORTS: tuple[Report, ...] = (
        " ELSE '90+' END AS band, COUNT(*) AS invoices,"
        " SUM(balance_cents) AS balance_cents FROM invoices"
        " WHERE " + OPEN_INVOICE_SQL + " AND balance_cents > 0"
-       " GROUP BY band ORDER BY MIN(due_on)",
-       bind=("as_of", "as_of", "as_of", "as_of")),
+       " GROUP BY band ORDER BY MIN(due_on)", bind=("as_of", "as_of", "as_of", "as_of")),
     _r("payments-by-method", "Payments received by method in a season", ("season_id",),
        "SELECT p.method, COUNT(*) AS payments, SUM(p.amount_cents) AS amount_cents,"
        " SUM(p.unallocated_cents) AS unallocated_cents FROM payments p"
@@ -207,8 +195,7 @@ REPORTS: tuple[Report, ...] = (
        "SELECT title, due_on, assignee, priority FROM tasks"
        " WHERE status IN ('open','in-progress') AND due_on IS NOT NULL AND due_on <= ?"
        " ORDER BY due_on, priority"),
-    _r("season-summary", "Season headline counts", ("season_id",),
-       "SELECT"
+    _r("season-summary", "Season headline counts", ("season_id",), "SELECT"
        " (SELECT COUNT(*) FROM divisions WHERE season_id = ?) AS divisions,"
        " (SELECT COUNT(*) FROM teams t JOIN divisions d ON d.id = t.division_id"
        "   WHERE d.season_id = ?) AS teams,"
@@ -218,16 +205,11 @@ REPORTS: tuple[Report, ...] = (
        "   WHERE d.season_id = ? AND f.status = 'played') AS fixtures_played,"
        " (SELECT COALESCE(SUM(balance_cents),0) FROM invoices"
        "   WHERE season_id = ? AND " + OPEN_INVOICE_SQL + ")"
-       "   AS open_balance_cents",
-       bind=("season_id",) * 5),
+       "   AS open_balance_cents", bind=("season_id",) * 5),
 )
 
 _BY_NAME = {report.name: report for report in REPORTS}
 _PARAM_NAMES = ("as_of", "division_id", "season_id", "team_id")
-
-
-def report_names() -> tuple[str, ...]:
-    return tuple(report.name for report in REPORTS)
 
 
 def get_report(name: str) -> Report:
@@ -247,10 +229,9 @@ def run_report(repo: Repository, name: str, params: dict[str, object]) -> list[R
     unknown_params = sorted(set(params) - set(_PARAM_NAMES))
     if unknown_params:
         raise InputError("report_param_unknown", f"unknown report parameter(s): {unknown_params}")
-    missing = [param for param in report.params if params.get(param) is None]
-    if missing:
-        raise InputError("report_param_missing",
-                         f"report {name} needs: {', '.join(missing)}")
+    run_missing = [param for param in report.params if params.get(param) is None]
+    if run_missing:
+        raise InputError("report_param_missing", f"report {name} needs: {', '.join(run_missing)}")
     if "as_of" in report.params:
         parse_date(str(params["as_of"]), field="as_of")
     return repo.store.query(report.sql, [params[param] for param in report.bind])

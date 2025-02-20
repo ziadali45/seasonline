@@ -119,17 +119,17 @@ def title_history(champions: Sequence[tuple[int, str, str]],
     orders = [order for order, _label, _team in champions]
     _record_bad(len(set(orders)) != len(orders), "title_duplicate_season",
                 "an archived season has one champion")
-    _record_bad(any(not label.strip() or not team.strip()
-                    for _order, label, team in champions), "title_names",
+    _record_bad(any(not label.strip() or not title_team.strip()
+                    for _order, label, title_team in champions), "title_names",
                 "champion season label and team must be non-blank")
     by_team: dict[str, list[tuple[int, str]]] = {}
-    for order, label, team in champions:
-        by_team.setdefault(team, []).append((order, label))
+    for order, label, title_team in champions:
+        by_team.setdefault(title_team, []).append((order, label))
     title_lines = [TitleLine(
-        title_team=team, title_count=len(wins),
+        title_team=title_team, title_count=len(wins),
         title_season_labels=tuple(label for _order, label in sorted(wins)),
         title_best_streak=_longest_run([order for order, _label in wins]),
         title_latest_label=max(wins)[1])
-        for team, wins in by_team.items()]
+        for title_team, wins in by_team.items()]
     return tuple(sorted(title_lines, key=lambda line: (
         -line.title_count, -line.title_best_streak, line.title_team)))

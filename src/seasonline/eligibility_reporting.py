@@ -142,7 +142,7 @@ def season_expiry_horizon(repo: Repository, season_id: int, *, as_of: str,
         as_of=expiry_day, warn_days=warn_days,
         expiries=[*expiry_facts(registration_rows, "registration"),
                   *expiry_facts(clearance_rows, "clearance")])
-    horizon_board: dict[str, object] = {  # expiry horizon board
+    horizon_board: dict[str, object] = {# expiry horizon board
         "season_id": season_id, "season": expiry_season["name"],
         "as_of": expiry_day.isoformat(), "warn_days": warn_days,
         "expired_count": horizon.expired_count,

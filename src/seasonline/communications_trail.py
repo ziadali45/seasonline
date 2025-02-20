@@ -49,33 +49,33 @@ def assess_communication_trail(
     """Judge one communication's trail against an explicit as-of date."""
     require_positive(communication_id, "communication_id",
                      "communication id must be positive")
-    as_of_day = parse_date(as_of, field="as_of")
-    overdue = bool(status == "scheduled" and scheduled_on
-                   and parse_date(scheduled_on, field="scheduled_on") < as_of_day)
-    actors: list[str] = []
-    for entry in entries:
-        if entry.actor not in actors:
-            actors.append(entry.actor)
-    blockers: list[str] = []
-    if overdue:
-        blockers.append("scheduled_overdue")
+    assess_as_of_day = parse_date(as_of, field="as_of")
+    assess_overdue = bool(status == "scheduled" and scheduled_on
+                   and parse_date(scheduled_on, field="scheduled_on") < assess_as_of_day)
+    assess_actors: list[str] = []
+    for assess_entry in entries:
+        if assess_entry.actor not in assess_actors:
+            assess_actors.append(assess_entry.actor)
+    assess_blockers: list[str] = []
+    if assess_overdue:
+        assess_blockers.append("scheduled_overdue")
     if status == "sent" and stored_recipients != live_recipients:
-        blockers.append("recipient_drift")
+        assess_blockers.append("recipient_drift")
     if not entries:
-        blockers.append("no_audit_trail")
+        assess_blockers.append("no_audit_trail")
     return CommunicationTrail(
         communication_id=communication_id, status=status, entries=entries,
-        actors=tuple(actors), stored_recipients=stored_recipients,
+        actors=tuple(assess_actors), stored_recipients=stored_recipients,
         live_recipients=live_recipients,
         recipient_drift=live_recipients - stored_recipients,
-        overdue=overdue, blockers=tuple(blockers))
+        overdue=assess_overdue, blockers=tuple(assess_blockers))
 
 
 def communication_trail(repo: Repository, communication_id: int, *,
                         as_of: str) -> dict[str, object]:
     """Trail view: audit rows in order, live recount, drift, overdue."""
     communication = repo.get("communication", communication_id)
-    audit_rows = repo.store.query(
+    communication_audit_rows = repo.store.query(
         "SELECT id, at, actor, action, detail FROM audit_log"
         " WHERE entity = 'communication' AND entity_id = ? ORDER BY id",
         (communication_id,))
@@ -85,8 +85,7 @@ def communication_trail(repo: Repository, communication_id: int, *,
         audience_count(repo, communication),
         tuple(TrailEntry(int(row["id"]), str(row["at"]), str(row["actor"]),
                          str(row["action"]), str(row["detail"] or ""))
-              for row in audit_rows),
-        as_of=as_of)
+              for row in communication_audit_rows), as_of=as_of)
     return {
         "communication_id": communication_id,
         "subject": communication["subject"], "audience": communication["audience"],
@@ -97,5 +96,5 @@ def communication_trail(repo: Repository, communication_id: int, *,
         "recipient_drift": verdict.recipient_drift,
         "actors": list(verdict.actors), "blockers": list(verdict.blockers),
         "ok": verdict.ok,
-        "entries": [entry._asdict() for entry in verdict.entries],
+        "entries": [communication_entry._asdict() for communication_entry in verdict.entries],
     }

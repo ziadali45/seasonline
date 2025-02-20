@@ -42,7 +42,6 @@ class SuspensionStatus:
     next_ban_start: date | None
 
 
-
 def _merged(spans: list[tuple[date, date]]) -> list[list[date]]:
     """Merge sorted inclusive spans that overlap or touch on adjacent days."""
     merged: list[list[date]] = []

@@ -15,7 +15,7 @@ def test_trail_reports_demo_activity(repo: Repository, demo: dict) -> None:
     assert report["parameters"]["burst_threshold"] == 50
 
 
-def test_trail_actor_filter_keeps_chain_whole(repo: Repository,demo: dict) -> None:
+def test_trail_actor_filter_keeps_chain_whole(repo: Repository, demo: dict) -> None:
     mine = audit_views.audit_trail(repo, actor_name=ACTOR)
     nobody = audit_views.audit_trail(repo, actor_name="ghost")
     assert mine["row_count"] == mine["total_rows"]
@@ -45,7 +45,7 @@ def test_segment_verifies_anchor_and_links(repo: Repository, demo: dict) -> None
     assert beyond["missing_ids"] == [segment_total + 1, segment_total + 2]
 
 
-def test_segment_refuses_bad_range_and_tamper(repo: Repository,demo: dict) -> None:
+def test_segment_refuses_bad_range_and_tamper(repo: Repository, demo: dict) -> None:
     with refused("audit_segment_range", InputError):
         audit_views.audit_segment(repo, from_id=0, to_id=3)
     with refused("audit_segment_range", InputError):

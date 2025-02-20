@@ -110,28 +110,28 @@ CHECKS: tuple[Check, ...] = (
 
 def run_checks(repo: Repository) -> list[dict[str, object]]:
     """Run every check set-based; one row per check with its count."""
-    parts = [
-        (f"SELECT '{check.name}' AS name, ({check.sql}) AS violations", ())
-        for check in CHECKS
+    run_parts = [
+        (f"SELECT '{run_check.name}' AS name, ({run_check.sql}) AS violations", ())
+        for run_check in CHECKS
     ]
-    counts = {str(row["name"]): int(row["violations"] or 0)
-              for row in repo.store.union_rows(parts)}
+    run_counts = {str(run_row["name"]): int(run_row["violations"] or 0)
+              for run_row in repo.store.union_rows(run_parts)}
     return [
-        {"check": check.name, "description": check.description,
-         "violations": counts.get(check.name, 0)}
-        for check in CHECKS
+        {"check": run_check.name, "description": run_check.description,
+         "violations": run_counts.get(run_check.name, 0)}
+        for run_check in CHECKS
     ]
 
 
 def _violations(row: dict[str, object]) -> int:
-    value = row["violations"]
-    return value if isinstance(value, int) else 0
+    violations_value = row["violations"]
+    return violations_value if isinstance(violations_value, int) else 0
 
 
 def check_summary(repo: Repository) -> dict[str, object]:
-    rows = run_checks(repo)
-    failing = [row for row in rows if _violations(row) > 0]
-    return { "checks": len(rows),
-        "failing": len(failing),
-        "violations": sum(_violations(row) for row in rows),
-        "failing_checks": [row["check"] for row in failing],}
+    check_rows = run_checks(repo)
+    check_failing = [check_row for check_row in check_rows if _violations(check_row) > 0]
+    return {"checks": len(check_rows),
+        "failing": len(check_failing),
+        "violations": sum(_violations(check_row) for check_row in check_rows),
+        "failing_checks": [check_row["check"] for check_row in check_failing],}

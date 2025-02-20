@@ -62,8 +62,7 @@ def _require_bracket_name(bracket_name: str) -> str:
 def trophy_name(bracket_name: str, place: int) -> str:
     """Award name for a podium place in one bracket."""
     bracket_name = _require_bracket_name(bracket_name)
-    refuse_input_if(place not in _PLACE_TROPHIES, "honours_place",
-                    f"place {place} has no trophy")
+    refuse_input_if(place not in _PLACE_TROPHIES, "honours_place", f"place {place} has no trophy")
     return f"{bracket_name.strip()} {_PLACE_TROPHIES[place]}"
 
 
@@ -82,8 +81,7 @@ def allocate_honours(bracket_name: str, bracket_status: str,
         blockers.append(f"bracket_not_complete:{bracket_status}")
     finals = [slot for slot in slots if slot.round_name == "final"]
     thirds = [slot for slot in slots if slot.round_name == "third-place"]
-    refuse_input_if(len(finals) > 1, "honours_finals",
-                    "a bracket has exactly one final slot")
+    refuse_input_if(len(finals) > 1, "honours_finals", "a bracket has exactly one final slot")
     refuse_input_if(len(thirds) > 1, "honours_third_place",
                     "a bracket has at most one third-place slot")
     placements: list[Placement] = []
@@ -100,15 +98,13 @@ def allocate_honours(bracket_name: str, bracket_status: str,
         if runner_up is None:
             blockers.append("runner_up_missing")
         if runner_up is not None:
-            placements.append(
-                _placement(bracket_name, 2, final, int(runner_up)))
+            placements.append(_placement(bracket_name, 2, final, int(runner_up)))
     if thirds:
         third = thirds[0]
         if third.status != "decided" or third.winner_team_id is None:
             blockers.append(f"third_place_not_decided:{third.status}")
         if third.status == "decided" and third.winner_team_id is not None:
-            placements.append(
-                _placement(bracket_name, 3, third, int(third.winner_team_id)))
+            placements.append(_placement(bracket_name, 3, third, int(third.winner_team_id)))
     placed = [placement.team_id for placement in placements]
     if len(placed) != len(set(placed)):
         blockers.append("placement_team_repeated")

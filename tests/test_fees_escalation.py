@@ -27,7 +27,7 @@ def test_escalation_report_stages_open_balances(repo: Repository) -> None:
     issued_invoice(repo, esc_setup, 2000, "2026-12-10")
     issued_invoice(repo, esc_setup, 4000, "2027-01-10")
     report = fees_escalation.escalation_report(repo, as_of="2027-01-01")
-    stages = [row["stage"] for row in report["invoices"]]
+    stages = [escalation_row["stage"] for escalation_row in report["invoices"]]
     assert stages == ["suspension-referral", "warning", "current"]
     assert report["open_balance_cents"] == 7000
     assert report["escalated_cents"] == 3000

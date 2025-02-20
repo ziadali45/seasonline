@@ -139,4 +139,4 @@ def test_allocation_refusal_codes() -> None:
         ("retry_interval", lambda: direct_debit_retries(date(2026, 3, 6), 1000, max_retries=2,
                                                         interval_days=15)),
         ("retry_fee", lambda: direct_debit_retries(date(2026, 3, 6), 1000, max_retries=2,
-                                               fee_per_retry_cents=-1)) ])
+                                               fee_per_retry_cents=-1))])

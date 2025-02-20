@@ -43,7 +43,7 @@ class BlockerVerdict:
         """Blockers joined for an operator-facing refusal message."""
         return "; ".join(str(blocker) for blocker in self.blockers)
 
-    def require_ok(self, code: str,error: type[SeasonlineError] = RefusalError) -> None:
+    def require_ok(self, code: str, error: type[SeasonlineError] = RefusalError) -> None:
         """Refuse typed with ``code`` when any blocker was recorded.
 
         Pure engines validating operator input pass ``InputError``;
@@ -51,3 +51,16 @@ class BlockerVerdict:
         """
         if self.blockers:
             raise error(code, self.blocker_text())
+
+
+def board_str_list(value: object) -> list[str]:
+    """String list from a board row, empty for anything else.
+
+    Summary views compose blocker and finding lists out of board
+    rows typed as plain objects; this is the one reading of such
+    a row, so every summary treats a missing or malformed list
+    the same way instead of re-deriving it per domain.
+    """
+    if isinstance(value, list):
+        return [str(item) for item in value]
+    return []

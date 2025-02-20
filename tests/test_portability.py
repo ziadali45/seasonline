@@ -32,6 +32,29 @@ def test_export_import_round_trip(repo: Repository, tmp_path: Path, demo: dict) 
         assert fixture["home_score"] == 2  # derived value restored
 
 
+def test_import_recomputes_tampered_derived_totals(
+        repo: Repository, tmp_path: Path, demo: dict) -> None:
+    tamper_bundle = portability.export_bundle(repo, exported_at=AT)
+    honest_team = dict(tamper_bundle["tables"]["team"][0])
+    honest_fixture = dict(tamper_bundle["tables"]["fixture"][0])
+    tamper_bundle["tables"]["team"][0]["registered_players"] = 999
+    tamper_bundle["tables"]["team"][0]["points"] = 999
+    tamper_bundle["tables"]["fixture"][0]["home_score"] = 99
+    with Store.open(tmp_path / "tampered.db") as tamper_store:
+        tamper_target = Repository(tamper_store)
+        tamper_outcome = portability.import_bundle(
+            tamper_target, tamper_bundle, actor=ACTOR, at=AT)
+        assert tamper_outcome["partial"] is False
+        assert tamper_outcome["derived_repaired"] >= 3
+        imported_team = tamper_target.get("team", int(honest_team["id"]))
+        assert imported_team["registered_players"] == honest_team["registered_players"]
+        # Stored points were a stale snapshot; recomputation, not the
+        # injected 999, is what lands.
+        assert imported_team["points"] != 999
+        imported_fixture = tamper_target.get("fixture", int(honest_fixture["id"]))
+        assert imported_fixture["home_score"] == honest_fixture["home_score"]
+
+
 def test_import_partial_failure_reported(repo: Repository, tmp_path: Path, demo: dict) -> None:
     bundle = portability.export_bundle(repo, exported_at=AT)
     bundle["tables"]["team"].append({

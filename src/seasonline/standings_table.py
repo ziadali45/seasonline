@@ -35,20 +35,13 @@ class TeamLine:
         return self.score_for - self.score_against
 
     def as_row(self, position: int, zone: str) -> dict[str, object]:
-        return {"position": position,
-            "team_id": self.team_id,
-            "team": self.name,
-            "played": self.played,
-            "won": self.won,
-            "drawn": self.drawn,
-            "lost": self.lost,
-            "score_for": self.score_for,
-            "score_against": self.score_against,
-            "difference": self.difference,
-            "points": self.points,
-            "deducted": self.deducted,
-            "disciplinary": self.disciplinary,
-            "form": "".join(self.form[-5:]),
+        return {"position": position, "team_id": self.team_id,
+            "team": self.name, "played": self.played,
+            "won": self.won, "drawn": self.drawn,
+            "lost": self.lost, "score_for": self.score_for,
+            "score_against": self.score_against, "difference": self.difference,
+            "points": self.points, "deducted": self.deducted,
+            "disciplinary": self.disciplinary, "form": "".join(self.form[-5:]),
             "zone": zone,}
 
 
@@ -67,13 +60,10 @@ def scoring_of(season: Row) -> Scoring:
                    loss=int(season["points_loss"]))
 
 
-def compute_table(
-    teams: list[tuple[int, str]],
-    results: list[tuple[int, int, int, int]],
-    *,
-    scoring: Scoring = DEFAULT_SCORING,
-    deductions: dict[int, int] | None = None,
-    disciplinary: dict[int, int] | None = None, ) -> list[TeamLine]:
+def compute_table(teams: list[tuple[int, str]],
+    results: list[tuple[int, int, int, int]], *,
+    scoring: Scoring = DEFAULT_SCORING, deductions: dict[int, int] | None = None,
+    disciplinary: dict[int, int] | None = None,) -> list[TeamLine]:
     """Build the ordered table.
 
     ``results`` are (home_id, away_id, home_score, away_score) in played
@@ -85,8 +75,7 @@ def compute_table(
     for home_id, away_id, home_score, away_score in results:
         if home_id not in lines or away_id not in lines:
             raise RefusalError("standings_team_outside_division",
-                f"result names team outside division: {home_id} v {away_id}",
-            )
+                f"result names team outside division: {home_id} v {away_id}",)
         home, away = lines[home_id], lines[away_id]
         home.played += 1
         away.played += 1
@@ -138,15 +127,12 @@ def compute_table(
     return resolved
 
 
-def _break_tie(
-    group: list[TeamLine],
-    results: list[tuple[int, int, int, int]],
-    scoring: Scoring, ) -> list[TeamLine]:
+def _break_tie(group: list[TeamLine],
+    results: list[tuple[int, int, int, int]], scoring: Scoring,) -> list[TeamLine]:
     ids = {line.team_id for line in group}
     mini_points = dict.fromkeys(ids, 0)
     mini_diff = dict.fromkeys(ids, 0)
-    for home_id, away_id, home_score, away_score in [
-            result for result in results
+    for home_id, away_id, home_score, away_score in [result for result in results
             if result[0] in ids and result[1] in ids]:
         mini_diff[home_id] += home_score - away_score
         mini_diff[away_id] += away_score - home_score
@@ -159,14 +145,9 @@ def _break_tie(
         if home_score - away_score == 0:
             mini_points[home_id] += scoring.draw
             mini_points[away_id] += scoring.draw
-    return sorted(
-        group,
-        key=lambda line: (
-            -mini_points[line.team_id],
-            -mini_diff[line.team_id],
-            -line.difference,
-            -line.score_for,
-            line.disciplinary,
-            line.name,
-        ),
+    return sorted(group,
+        key=lambda line: (-mini_points[line.team_id],
+            -mini_diff[line.team_id], -line.difference,
+            -line.score_for, line.disciplinary,
+            line.name,),
     )

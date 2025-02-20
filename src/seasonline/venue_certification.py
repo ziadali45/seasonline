@@ -39,13 +39,10 @@ class Certification(NamedTuple):
 
 
 # level, min capacity, min floodlight lux, surfaces, min pitches, rooms
-_LEVELS = (
-    ("A", 5000, 500, ("grass", "hybrid"), 2, 4),
+_LEVELS = (("A", 5000, 500, ("grass", "hybrid"), 2, 4),
     ("B", 2000, 200, ("grass", "hybrid", "artificial"), 1, 4),
-    ("C", 500, 100, ("grass", "hybrid", "artificial"), 1, 2),
-    ("D", 100, 0, SURFACES, 1, 2),
-    ("E", 0, 0, SURFACES, 1, 0),
-)
+    ("C", 500, 100, ("grass", "hybrid", "artificial"), 1, 2), ("D", 100, 0, SURFACES, 1, 2),
+    ("E", 0, 0, SURFACES, 1, 0),)
 
 
 def _level_blockers(facts: VenueFacts,

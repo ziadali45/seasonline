@@ -33,7 +33,6 @@ class InvoiceFacts(NamedTuple):
     balance_cents: int  # balance still owing
 
 
-
 def season_invoice_rows(repo: Repository, season_id: int, *,
                          open_only: bool = False) -> list[Row]:
     """Issued invoice rows for a season, optionally open balances only."""
@@ -56,7 +55,6 @@ def invoice_facts(rows: Iterable[Row]) -> list[InvoiceFacts]:
         credited_cents=int(row["credited_cents"] or 0),
         balance_cents=int(row["balance_cents"] or 0))
         for row in rows]
-
 
 
 @_horizon_dataclass(slots=True, frozen=True, eq=False)
@@ -147,7 +145,7 @@ def season_due_horizon(repo: Repository, season_id: int, *, as_of: str,
         "next_due_on": (horizon.next_due_on.isoformat()
                         if horizon.next_due_on else None),
         "blockers": list(horizon.blockers),  # overdue balance blocker
-        "buckets": [{  # weekly horizon buckets
+        "buckets": [{# weekly horizon buckets
             "bucket": bucket.horizon_bucket,
             "invoice_count": bucket.horizon_invoice_count,
             "balance_cents": bucket.horizon_balance_cents}

@@ -47,12 +47,11 @@ def official_move_blockers(repo: Repository, fixture: Row, scheduled_on: str,
             str(official_row["kickoff_at"]), int(official_row["match_minutes"]),
             int(official_row["turnaround_minutes"]))
         if overlaps(start, end, move_start, move_end):
-            move_found.append(f"official {official_id} already covers fixture "
-                         f"{official_row['other_id']} then")
+            move_found.append(
+                f"official_covers_fixture:{official_id}:{official_row['other_id']}")
     for official_id, held in sorted(per_official.items()):
         if held >= 2:
-            move_found.append(f"official {official_id} already has {held} "
-                         "matches that day (cap 2)")
+            move_found.append(f"official_daily_cap:{official_id}:{held}/2")
     return move_found
 
 

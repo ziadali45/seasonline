@@ -7,7 +7,7 @@ from seasonline.repository import Repository
 from tests.factories import ACTOR, AT
 
 
-def test_trail_report_chain_and_summary( repo: Repository, setup: dict) -> None:
+def test_trail_report_chain_and_summary(repo: Repository, setup: dict) -> None:
     report = trail_report.audit_trail_report(repo)
     assert report["total_rows"] == report["row_count"] > 0
     chain = report["chain"]
@@ -32,7 +32,7 @@ def test_trail_report_chain_and_summary( repo: Repository, setup: dict) -> None:
     assert nobody["total_rows"] == report["total_rows"]
 
 
-def test_trail_report_reversal_burst_and_off_hours( repo: Repository, setup: dict) -> None:
+def test_trail_report_reversal_burst_and_off_hours(repo: Repository, setup: dict) -> None:
     notice = repo.create("communication", {
         "audience": "all-teams", "subject": "Pitch change",
         "body": "Moved to pitch two.",

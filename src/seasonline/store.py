@@ -37,8 +37,7 @@ from seasonline.store_schema import (
 
 Row = dict[str, Any]
 
-_ALTER_ADD_COLUMN = re.compile(
-    r'ALTER TABLE "(\w+)" ADD COLUMN "(\w+)"')
+_ALTER_ADD_COLUMN = re.compile(r'ALTER TABLE "(\w+)" ADD COLUMN "(\w+)"')
 
 __all__ = ["AUDIT_DDL", "GENESIS_HASH", "META_DDL", "MIGRATIONS",
            "Row", "Store", "create_table_sql"]
@@ -70,8 +69,7 @@ class Store:
     def __enter__(self) -> Store:
         return self
 
-    def __exit__(self, exc_type: type[BaseException] | None,
-                 exc: BaseException | None,
+    def __exit__(self, exc_type: type[BaseException] | None, exc: BaseException | None,
                  traceback: TracebackType | None) -> None:
         self.close()
 
@@ -113,10 +111,8 @@ class Store:
         current = self._schema_version_value()
         if current > versions[-1]:
             raise StorageError("schema_too_new",
-                f"database schema {current} is newer than supported {versions[-1]}",
-            )
-        for version, _description, sql in [
-                migration for migration in MIGRATIONS
+                f"database schema {current} is newer than supported {versions[-1]}",)
+        for version, _description, sql in [migration for migration in MIGRATIONS
                 if migration[0] > current]:
             with self.transaction():
                 if version == 1:
@@ -127,9 +123,7 @@ class Store:
                     self._apply_migration_sql(sql)
                 self._conn.execute(
                     "INSERT INTO schema_meta(key, value) VALUES ('schema_version', ?) "
-                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                    (str(version),),
-                )
+                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (str(version),),)
 
     def _apply_migration_sql(self, sql: str) -> None:
         """Run one migration statement, tolerating an existing column.
@@ -142,16 +136,14 @@ class Store:
         already_added = False
         if alter:
             table, column = alter.groups()
-            existing = {str(row[1]) for row in self._conn.execute(
-                f'PRAGMA table_info("{table}")')}
+            existing = {str(row[1]) for row in self._conn.execute(f'PRAGMA table_info("{table}")')}
             already_added = column in existing
         if not already_added:
             self._conn.execute(sql)
 
     def _schema_version_value(self) -> int:
         """Stored schema version, 0 before the first migration stamps it."""
-        row = self._conn.execute(
-            "SELECT value FROM schema_meta WHERE key = 'schema_version'"
+        row = self._conn.execute("SELECT value FROM schema_meta WHERE key = 'schema_version'"
         ).fetchone()
         return int(row[0]) if row else 0
 
@@ -233,8 +225,7 @@ class Store:
     def audit_digest(*, at: str, actor: str, action: str, entity: str,
                      entity_id: int | None, detail: Any, prev: str) -> str:
         """The one digest recipe every audit row is chained with."""
-        payload = json.dumps(
-            {"at": at, "actor": actor, "action": action, "entity": entity,
+        payload = json.dumps({"at": at, "actor": actor, "action": action, "entity": entity,
              "entity_id": entity_id, "detail": detail, "prev": prev},
             sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
@@ -246,14 +237,11 @@ class Store:
         last = self.query_one("SELECT hash FROM audit_log ORDER BY id DESC LIMIT 1")
         prev = str(last["hash"]) if last else GENESIS_HASH
         digest = self.audit_digest(at=at, actor=actor, action=action,
-                                   entity=entity, entity_id=entity_id,
-                                   detail=detail, prev=prev)
-        self.execute(
-            "INSERT INTO audit_log(at, actor, action, entity, entity_id, detail,"
+                                   entity=entity, entity_id=entity_id, detail=detail, prev=prev)
+        self.execute("INSERT INTO audit_log(at, actor, action, entity, entity_id, detail,"
             " prev_hash, hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (at, actor, action, entity, entity_id,
-             json.dumps(detail, sort_keys=True), prev, digest),
-        )
+             json.dumps(detail, sort_keys=True), prev, digest),)
         return digest
 
     def verify_audit_chain(self) -> tuple[bool, int, str]:
@@ -263,8 +251,7 @@ class Store:
         for audit_row in rows:
             if audit_row["prev_hash"] != prev:
                 return False, int(audit_row["id"]), prev
-            digest = self.audit_digest(
-                at=str(audit_row["at"]), actor=str(audit_row["actor"]),
+            digest = self.audit_digest(at=str(audit_row["at"]), actor=str(audit_row["actor"]),
                 action=str(audit_row["action"]), entity=str(audit_row["entity"]),
                 entity_id=audit_row["entity_id"],
                 detail=json.loads(str(audit_row["detail"])), prev=prev)

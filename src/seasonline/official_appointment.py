@@ -45,8 +45,7 @@ class AppointmentGate(NamedTuple):
     gate_development: bool
 
 
-def eligible_tiers(grade: int, assignment_role: str, *,
-                   max_tier: int = 10) -> tuple[int, ...]:
+def eligible_tiers(grade: int, assignment_role: str, *, max_tier: int = 10) -> tuple[int, ...]:
     """Tiers whose grade floor ``grade`` meets for ``assignment_role``.
 
     Tier 1 is the top flight and carries the highest floor, so the
@@ -55,8 +54,7 @@ def eligible_tiers(grade: int, assignment_role: str, *,
     1, which is where new officials earn observed matches.
     """
     _checked_grade(grade)
-    _appoint_bad(not 1 <= max_tier <= 20, "appointment_max_tier",
-                 "maximum tier must lie in 1..20")
+    _appoint_bad(not 1 <= max_tier <= 20, "appointment_max_tier", "maximum tier must lie in 1..20")
     return tuple(tier for tier in range(1, max_tier + 1)
                  if grade >= required_official_level(tier, assignment_role))
 
@@ -68,8 +66,7 @@ def _conflict_blockers(declarations: Sequence[ConflictDeclaration], *,
     match_day = parse_date(match_on, field="match_on")
     conflict_blockers: list[str] = []
     for declaration in declarations:
-        _appoint_bad(not declaration.declaration_club.strip(),
-                     "appointment_conflict_club",
+        _appoint_bad(not declaration.declaration_club.strip(), "appointment_conflict_club",
                      "declared conflict club must be non-blank")
         _appoint_bad(declaration.declaration_relation not in CONFLICT_RELATIONS,
                      "appointment_conflict_relation",
@@ -81,21 +78,18 @@ def _conflict_blockers(declarations: Sequence[ConflictDeclaration], *,
                             f":{declaration.declaration_relation}")
         if declaration.declaration_club in match_clubs \
                 and declaration.declaration_ended_on is not None:
-            ended_day = parse_date(declaration.declaration_ended_on,
-                                   field="declaration_ended_on")
+            ended_day = parse_date(declaration.declaration_ended_on, field="declaration_ended_on")
             _appoint_bad(ended_day > match_day, "appointment_conflict_future",
                          "a conflict cannot end after the match it affects")
             cooled_days = (match_day - ended_day).days
             if cooled_days < cooling_off_days:
-                conflict_blockers.append(
-                    f"conflict_cooling_off:{declaration.declaration_club}"
+                conflict_blockers.append(f"conflict_cooling_off:{declaration.declaration_club}"
                     f":{cooling_off_days - cooled_days}d_left")
     return tuple(conflict_blockers)
 
 
 def appointment_gate(grade: int, *, division_tier: int,
-                     assignment_role: str, home_club: str, away_club: str,
-                     match_on: str,
+                     assignment_role: str, home_club: str, away_club: str, match_on: str,
                      declarations: Sequence[ConflictDeclaration] = (),
                      cooling_off_days: int = 365) -> AppointmentGate:
     """Judge one appointment: grade floor plus declared conflicts.
@@ -111,18 +105,14 @@ def appointment_gate(grade: int, *, division_tier: int,
                  "appointment_club_blank", "match clubs must be named")
     _appoint_bad(home_club == away_club, "appointment_clubs_same",
                  "a match needs two different clubs")
-    _appoint_bad(not 0 <= cooling_off_days <= 3650,
-                 "appointment_cooling_off",
+    _appoint_bad(not 0 <= cooling_off_days <= 3650, "appointment_cooling_off",
                  "cooling-off must lie in 0..3650 days")
     required_level = required_official_level(division_tier, assignment_role)
     headroom = grade - required_level
-    gate_blockers = (
-        (f"grade_below_floor:{grade}<{required_level}",) if headroom < 0 else ()
-    ) + _conflict_blockers(declarations, match_clubs=(home_club, away_club),
-                           match_on=match_on,
+    gate_blockers = ((f"grade_below_floor:{grade}<{required_level}",) if headroom < 0 else ()
+    ) + _conflict_blockers(declarations, match_clubs=(home_club, away_club), match_on=match_on,
                            cooling_off_days=cooling_off_days)
-    return AppointmentGate(
-        gate_required_level=required_level, gate_headroom=headroom,
+    return AppointmentGate(gate_required_level=required_level, gate_headroom=headroom,
         gate_eligible=not gate_blockers, gate_blockers=gate_blockers,
         gate_development=headroom >= 3 and division_tier >= 4)
 
@@ -152,8 +142,7 @@ class DeclinePattern(NamedTuple):
 OFFER_STATUSES = ("offered", "confirmed", "declined", "completed", "no-show")
 
 
-def decline_patterns(offers: Sequence[OfferRecord], *,
-                     late_decline_days: int = 2,
+def decline_patterns(offers: Sequence[OfferRecord], *, late_decline_days: int = 2,
                      chronic_decline_bp: int = 4000,
                      chronic_min_offers: int = 5) -> tuple[DeclinePattern, ...]:
     """Per-official decline behaviour, worst decline rate first.
@@ -166,40 +155,32 @@ def decline_patterns(offers: Sequence[OfferRecord], *,
     """
     _appoint_bad(not offers, "appointment_offers_empty",
                 "at least one appointment offer is required")
-    _appoint_bad(not 0 <= late_decline_days <= 30,
-                 "appointment_late_decline_days",
+    _appoint_bad(not 0 <= late_decline_days <= 30, "appointment_late_decline_days",
                  "late-decline window must lie in 0..30 days")
-    _appoint_bad(not 1 <= chronic_decline_bp <= 10_000,
-                 "appointment_chronic_bp",
+    _appoint_bad(not 1 <= chronic_decline_bp <= 10_000, "appointment_chronic_bp",
                  "chronic decline rate must lie in 1..10000bp")
-    _appoint_bad(not 1 <= chronic_min_offers <= 100,
-                 "appointment_chronic_offers",
+    _appoint_bad(not 1 <= chronic_min_offers <= 100, "appointment_chronic_offers",
                  "chronic minimum offers must lie in 1..100")
     by_official: dict[int, list[OfferRecord]] = {}
     for offer in offers:
         _appoint_bad(offer.offer_official_id < 1, "appointment_offer_official",
                      "offer official id must be positive")
-        _appoint_bad(offer.offer_status not in OFFER_STATUSES,
-                     "appointment_offer_status",
+        _appoint_bad(offer.offer_status not in OFFER_STATUSES, "appointment_offer_status",
                      f"offer status must be one of {OFFER_STATUSES}")
         parse_date(offer.offer_match_on, field="offer_match_on")
         if offer.offer_responded_on is not None:
-            responded_day = parse_date(offer.offer_responded_on,
-                                       field="offer_responded_on")
+            responded_day = parse_date(offer.offer_responded_on, field="offer_responded_on")
             match_day = parse_date(offer.offer_match_on, field="offer_match_on")
-            _appoint_bad(responded_day > match_day,
-                         "appointment_response_after_match",
+            _appoint_bad(responded_day > match_day, "appointment_response_after_match",
                          "an offer cannot be answered after the match")
         by_official.setdefault(offer.offer_official_id, []).append(offer)
     patterns: list[DeclinePattern] = []
     for pattern_id, judged_offers in by_official.items():
         declines = [offer for offer in judged_offers
                     if offer.offer_status == "declined"]
-        late_declines = sum(
-            1 for offer in declines if offer.offer_responded_on is not None
+        late_declines = sum(1 for offer in declines if offer.offer_responded_on is not None
             and (parse_date(offer.offer_match_on, field="offer_match_on")
-                 - parse_date(offer.offer_responded_on,
-                              field="offer_responded_on")).days
+                 - parse_date(offer.offer_responded_on, field="offer_responded_on")).days
             <= late_decline_days)
         no_shows = sum(1 for offer in judged_offers
                        if offer.offer_status == "no-show")
@@ -217,8 +198,7 @@ def decline_patterns(offers: Sequence[OfferRecord], *,
                                   if offer.offer_status == "completed"),
             pattern_flags=pattern_flags))
     return tuple(sorted(patterns, key=lambda pattern: (
-        -pattern.pattern_decline_bp, -pattern.pattern_no_shows,
-        pattern.pattern_official_id)))
+        -pattern.pattern_decline_bp, -pattern.pattern_no_shows, pattern.pattern_official_id)))
 
 
 def unavailable_on(unavailable: Sequence[tuple[str, str]], *,

@@ -29,12 +29,10 @@ class Verb(NamedTuple):
 
 def A(name: str, kind: str = "text", *, required: bool = False,
       default: object = None, help: str = "") -> Arg:
-    return Arg(name=name, kind=kind, required=required, default=default,
-               help=help)
+    return Arg(name=name, kind=kind, required=required, default=default, help=help)
 
 
-def req(name: str, kind: str = "text", *, default: object = None,
-        help: str = "") -> Arg:
+def req(name: str, kind: str = "text", *, default: object = None, help: str = "") -> Arg:
     return Arg(name=name, kind=kind, required=True, default=default, help=help)
 
 
@@ -44,12 +42,10 @@ def D(name: str, summary: str, *, role: str = "operator",
     (``fixture schedule`` -> ``fixture_schedule``) unless overridden, so
     the registry and cli_handlers cannot drift by a typo'd key."""
     derived = name.replace(" ", "_").replace("-", "_")
-    return Verb(name=name, summary=summary, role=role, args=args,
-                handler=handler or derived)
+    return Verb(name=name, summary=summary, role=role, args=args, handler=handler or derived)
 
 
-def S(name: str, summary: str, *, args: tuple[Arg, ...] = (),
-      handler: str = "") -> Verb:
+def S(name: str, summary: str, *, args: tuple[Arg, ...] = (), handler: str = "") -> Verb:
     """Supervisor verb: the common role gate without repeating it per row."""
     return D(name, summary, role="supervisor", args=args, handler=handler)
 
@@ -82,15 +78,12 @@ FIXTURE_AS_OF = (req("fixture_id", "int"), req("as_of", "date"))
 PLAYER_ON = (req("player_id", "int"), req("on", "date"))
 DIVISION_ON = (req("division_id", "int"), req("on", "date"))
 TEAM_AS_OF = (req("team_id", "int"), req("as_of", "date"))
-REST_TAIL = (A("min_rest_hours", "int", default=0),
-             A("allow_double_header", "bool"))
-VENUE_REST_TAIL = (A("venue_id", "int"), A("pitch", "int", default=1),
-                   *REST_TAIL)
+REST_TAIL = (A("min_rest_hours", "int", default=0), A("allow_double_header", "bool"))
+VENUE_REST_TAIL = (A("venue_id", "int"), A("pitch", "int", default=1), *REST_TAIL)
 PLAYER_TEAM = (req("player_id", "int"), req("team_id", "int"))
 FIXTURE_OFFICIAL = (req("fixture_id", "int"), req("official_id", "int"))
 FIXTURE_TEAM = (req("fixture_id", "int"), req("team_id", "int"))
-DIVISION_TEAMS = (req("division_id", "int"), req("home_team_id", "int"),
-                  req("away_team_id", "int"))
+DIVISION_TEAMS = (req("division_id", "int"), req("home_team_id", "int"), req("away_team_id", "int"))
 PLAYER_TO_TEAM = (req("player_id", "int"), req("to_team_id", "int"))
 WORKING_DAYS = A("working_days", "int", default=5)
 MAX_MATCHES = A("max_matches_per_day", "int", default=2)
@@ -119,25 +112,19 @@ def _pair(first: str, second: str) -> tuple[Arg, ...]:
 
 BRACKET_ONLY = _only("bracket_id")
 BRACKET_AS_OF = _dated("bracket_id", "as_of")
-BRACKET_HELD = (*_dated("bracket_id", "held_on"),
-                A("venue_id", "int"), A("notes"))
+BRACKET_HELD = (*_dated("bracket_id", "held_on"), A("venue_id", "int"), A("notes"))
 CEREMONY_ONLY = _only("ceremony_id")
 CEREMONY_REASON = _with_reason("ceremony_id")
-CEREMONY_RESCHEDULE = (*_dated("ceremony_id", "held_on"),
-                       A("venue_id", "int"))
+CEREMONY_RESCHEDULE = (*_dated("ceremony_id", "held_on"), A("venue_id", "int"))
 SHEET_ONLY = _only("sheet_id")
 SHEET_REASON = _with_reason("sheet_id")
 REGISTRATION_REASON = _with_reason("registration_id")
 SUSPENSION_AS_OF = (req("suspension_id", "int"), req("as_of", "date"))
-FIXTURE_CASCADE = (req("fixture_id", "int"),
-                   A("horizon_days", "int", default=14),
+FIXTURE_CASCADE = (req("fixture_id", "int"), A("horizon_days", "int", default=14),
                    A("apply", "bool"))
-OFFICIAL_ON = (req("official_id", "int"), req("on", "date"),
-               A("window_days", "int", default=7))
-VENUE_ON = (req("venue_id", "int"), req("on", "date"),
-            A("turnaround_minutes", "int", default=30))
-APPEAL_WITHDRAW = (req("appeal_id", "int"),
-                   req("withdrawn_on", "date"), req("reason"))
+OFFICIAL_ON = (req("official_id", "int"), req("on", "date"), A("window_days", "int", default=7))
+VENUE_ON = (req("venue_id", "int"), req("on", "date"), A("turnaround_minutes", "int", default=30))
+APPEAL_WITHDRAW = (req("appeal_id", "int"), req("withdrawn_on", "date"), req("reason"))
 REGISTRATION_REINSTATE = (req("registration_id", "int"),
                           req("reinstated_on", "date"), req("reason"))
 RESULT_ONLY = _only("result_id")
@@ -168,19 +155,13 @@ ENTITY_PAIR = (req("entity"), req("entity_id", "int"))
 SEASON_PATH = (req("season_id", "int"), req("path"))
 BUNDLE_PAIR = (req("left"), req("right"))
 WRITE_OFF_REQUEST = (req("invoice_id", "int"), req("amount", "cents"),
-                     req("reason"), req("requested_by"),
-                     req("requested_on", "date"))
-WRITE_OFF_DECIDE = (req("request_id", "int"),
-                    A("approve", "bool", default=True), req("decided_by"),
+                     req("reason"), req("requested_by"), req("requested_on", "date"))
+WRITE_OFF_DECIDE = (req("request_id", "int"), A("approve", "bool", default=True), req("decided_by"),
                     req("decided_on", "date"), A("notes"))
-INVOICE_COUNT_FIRST_DUE = (req("invoice_id", "int"), req("count", "int"),
-                           req("first_due", "date"))
+INVOICE_COUNT_FIRST_DUE = (req("invoice_id", "int"), req("count", "int"), req("first_due", "date"))
 PARTY_REFUND = (req("amount", "cents"), A("refunded_on", "date"),
-                A("reason"), A("team_id", "int"), A("player_id", "int"),
-                A("preview", "bool"))
+                A("reason"), A("team_id", "int"), A("player_id", "int"), A("preview", "bool"))
 SETTLEMENT_PLAN = (req("count", "int"), req("first_due", "date"), *AS_OF,
-                   A("cadence", default="monthly"), A("team_id", "int"),
-                   A("player_id", "int"))
-CUP_ENTRY_GATES = (A("min_tier", "int", default=1),
-                   A("max_tier", "int", default=3),
+                   A("cadence", default="monthly"), A("team_id", "int"), A("player_id", "int"))
+CUP_ENTRY_GATES = (A("min_tier", "int", default=1), A("max_tier", "int", default=3),
                    A("min_registered_players", "int", default=11))

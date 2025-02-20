@@ -21,8 +21,7 @@ def test_movement_plan_places_playoff_slots_and_stayers():
     reasons = {line.fate_team_id: line.fate_reason for line in plan.plan_lines}
     assert (reasons[1], reasons[4], reasons[8], reasons[12]) == (
         "top_2", "playoff_slot_2", "mid_table", "bottom_3")
-    preview = movement_plan(_table(6), promotion_places=1, relegation_places=1,
-                            complete=False)
+    preview = movement_plan(_table(6), promotion_places=1, relegation_places=1, complete=False)
     assert preview.plan_complete is False
     assert (preview.plan_promoted_ids, preview.plan_relegated_ids) == ((1,), (6,))
 
@@ -39,17 +38,12 @@ def test_movement_plan_zero_places_and_partition_property():
 
 
 def test_movement_plan_refusals_are_typed():
-    assert_refusals([("movement_table_empty",
-                      lambda: movement_plan([], promotion_places=1,
-                                            relegation_places=1)),
-                     ("movement_places_cover_table",
-                      lambda: movement_plan(_table(4), promotion_places=2,
-                                            relegation_places=2)),
+    assert_refusals([("movement_table_empty", lambda: movement_plan([], promotion_places=1,
+                                            relegation_places=1)), ("movement_places_cover_table",
+                      lambda: movement_plan(_table(4), promotion_places=2, relegation_places=2)),
                      ("movement_playoff_single",
-                      lambda: movement_plan(_table(8), promotion_places=1,
-                                            relegation_places=1,
-                                            playoff_places=1)),
-                     ("movement_promotion_places",
+                      lambda: movement_plan(_table(8), promotion_places=1, relegation_places=1,
+                                            playoff_places=1)), ("movement_promotion_places",
                       lambda: movement_plan(_table(8), promotion_places=-1, relegation_places=1)),
                      ("movement_positions", lambda: movement_plan(
                          [MovementTeam(1, "A", 1, 9), MovementTeam(2, "B", 3, 4)],
@@ -85,15 +79,13 @@ def test_reprieve_promotion_passes_down_and_relegated_withdrawal_no_vacancy():
     assert plan.reprieve_reprieved_ids == (10,)  # highest relegated
     assert plan.reprieve_relegated_ids == (11,)
     passed = next(line for line in plan.reprieve_lines if line.fate_team_id == 3)
-    assert (passed.fate, passed.fate_reason) == ("promoted",
-                                                 "promotion_passed_down")
+    assert (passed.fate, passed.fate_reason) == ("promoted", "promotion_passed_down")
 
 
 def test_reprieve_unfilled_when_every_relegated_side_withdraws():
     from seasonline.movement_planning import reprieve_plan
 
-    plan = reprieve_plan(_table(8, withdrawn=(4, 7, 8)), promotion_places=1,
-                         relegation_places=2)
+    plan = reprieve_plan(_table(8, withdrawn=(4, 7, 8)), promotion_places=1, relegation_places=2)
     assert (plan.reprieve_vacancies, plan.reprieve_reprieved_ids,
             plan.reprieve_unfilled_vacancies) == (1, (), 1)
     assert plan.reprieve_relegated_ids == ()
@@ -102,8 +94,7 @@ def test_reprieve_unfilled_when_every_relegated_side_withdraws():
 def test_tier_balance_verdicts_and_headroom():
     from seasonline.movement_planning import tier_balance
 
-    exact = tier_balance(2, current_size=12, arriving=3, departing=3,
-                         capacity=12)
+    exact = tier_balance(2, current_size=12, arriving=3, departing=3, capacity=12)
     assert (exact.balance_next_size, exact.balance_headroom,
             exact.balance_verdict) == (12, 0, "exact")
     over = tier_balance(1, current_size=12, arriving=4, departing=2, capacity=12)
@@ -112,8 +103,7 @@ def test_tier_balance_verdicts_and_headroom():
     thin = tier_balance(3, current_size=12, arriving=0, departing=7, capacity=12)
     assert (thin.balance_next_size, thin.balance_verdict) == (5, "underfilled")
     fine = tier_balance(3, current_size=12, arriving=1, departing=3, capacity=12)
-    assert (fine.balance_next_size, fine.balance_verdict) == (10,
-                                                              "within_capacity")
+    assert (fine.balance_next_size, fine.balance_verdict) == (10, "within_capacity")
     assert_refusals([("movement_balance_departures", lambda: tier_balance(
                          1, current_size=4, arriving=0, departing=5, capacity=12)),
                      ("movement_balance_capacity", lambda: tier_balance(
@@ -123,36 +113,29 @@ def test_tier_balance_verdicts_and_headroom():
 def test_composition_preview_stayers_arrivals_departures():
     from seasonline.movement_planning import composition_preview
 
-    plan = movement_plan(_table(8), promotion_places=1, relegation_places=2,
-                         playoff_places=2)
+    plan = movement_plan(_table(8), promotion_places=1, relegation_places=2, playoff_places=2)
     preview = composition_preview(plan, arriving_names=("Newtown", "Oldham"))
     assert preview.composition_staying_names == ("Side04", "Side05", "Side06")
     assert preview.composition_departing_names == (
         "Side01", "Side02", "Side03", "Side07", "Side08")
-    assert preview.composition_next_names == (
-        "Side04", "Side05", "Side06", "Newtown", "Oldham")
+    assert preview.composition_next_names == ("Side04", "Side05", "Side06", "Newtown", "Oldham")
     assert preview.composition_next_size == 5
-    assert_refusals([("movement_arriving_stays",
-                      lambda: composition_preview(plan,
+    assert_refusals([("movement_arriving_stays", lambda: composition_preview(plan,
                                                   arriving_names=("Side04",))),
-                     ("movement_arriving_duplicate",
-                      lambda: composition_preview(
+                     ("movement_arriving_duplicate", lambda: composition_preview(
                           plan, arriving_names=("Newtown", "Newtown")))])
 
 
 def test_promotion_playoff_ties_seed_strongest_against_weakest():
     from seasonline.movement_planning import promotion_playoff_ties
 
-    ties = promotion_playoff_ties(_table(12), promotion_places=2,
-                                  playoff_places=4)
+    ties = promotion_playoff_ties(_table(12), promotion_places=2, playoff_places=4)
     assert [(tie.playoff_home_position, tie.playoff_away_position,
-             tie.playoff_second_leg_host_id) for tie in ties] == [
-        (6, 3, 3), (5, 4, 4)]
+             tie.playoff_second_leg_host_id) for tie in ties] == [(6, 3, 3), (5, 4, 4)]
     assert ties[0].playoff_home_name == "Side06"
     assert_refusals([("movement_playoff_shape", lambda: promotion_playoff_ties(
                          _table(12), promotion_places=2, playoff_places=3)),
-                     ("movement_playoff_withdrawn",
-                      lambda: promotion_playoff_ties(
+                     ("movement_playoff_withdrawn", lambda: promotion_playoff_ties(
                           _table(12, withdrawn=(4,)), promotion_places=2, playoff_places=4)),
                      ("movement_playoff_slots", lambda: promotion_playoff_ties(
                          _table(5), promotion_places=2, playoff_places=4))])  # past end
@@ -163,8 +146,7 @@ def test_reprieve_property_every_team_has_exactly_one_fate():
 
     for withdrawn in ((), (1,), (6,), (11, 12), (2, 7, 12)):
         plan = reprieve_plan(_table(12, withdrawn=withdrawn),
-                             promotion_places=2, relegation_places=3,
-                             playoff_places=4)
+                             promotion_places=2, relegation_places=3, playoff_places=4)
         fates = [line.fate for line in plan.reprieve_lines]
         assert len(fates) == 12
         assert fates.count("withdrawn") == len(withdrawn)

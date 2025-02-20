@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-38 entities, 23 reports, 20 integrity checks, 413 commands.
+38 entities, 23 reports, 20 integrity checks, 451 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
@@ -80,7 +80,12 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    `player free-agent-check` judges the released-before-close
    exception once the window has shut. `team loan-board` counts transfers
    recorded with reason `loan` against the in, out and same-division
-   loan caps. Clause pricing reads stored rows: `transfer package`
+   loan caps. `team emergency-loan` judges the goalkeeper
+   crisis exception from approved registrations, suspensions
+   and the season windows at a date; `transfer recall-check`
+   judges a loan recall clause against declared or season
+   windows and event-counted appearances. Clause pricing reads
+   stored rows: `transfer package`
    schedules a stored fee into instalments under a bonus cap,
    `player appearance-bonus` pays per block of locked-sheet
    namings, `team loan-terms` splits the weekly wage and excludes
@@ -190,7 +195,11 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    division of the same season (one `club_name`) is judged on the combined
    calendar: `season congestion` reports each club's busiest rolling
    window, rest violations spanning competitions, and league fixtures
-   squeezed by the cup. `season cup-entry` gates entrants by division
+   squeezed by the cup. `season weekly-load` buckets league, cup and
+   playoff fixtures per club per calendar week, `season congestion-risk`
+   scores postponement risk from rest breaches and overloaded weeks, and
+   `season official-double-duty` judges officials appointed across
+   divisions on their combined duty list. `season cup-entry` gates entrants by division
    tier and registered squad depth, naming every blocker; `season
    cup-pots` seeds the eligible field into pots with byes to the top
    seeds and a strongest-against-weakest preliminary draw. Between
@@ -314,6 +323,24 @@ billed equals paid plus credited plus balance, invoice paid equals
 active allocations, invoice credited equals applied credit notes --
 and names pending write-offs and any drift as blockers beside the
 unsettled-fees figure behind the archive gate.
+
+Completion integrity is audited, not assumed. `bracket
+progression-audit` judges stored slots for impossible progression,
+seeding against the fold plan and winners actually advanced;
+`bracket aggregate-board` verifies decided slots against fixture
+scores and names the unverifiable ones; `bracket champion-path`
+traces the champion's route with upsets and hardest opponent;
+`season cup-completion` rolls every cup bracket in a season into
+one verdict. Eligibility follow-through forecasts what the census
+implies: `season registration-expiry`, `division age-transition`,
+`season homegrown-board`, `division census-followthrough` and
+`team squad-depth`. Readiness boards forecast paperwork and cover:
+`document certification-forecast`, `official expiry-forecast`,
+`division official-coverage`, `venue readiness` and `division
+venue-rollup`. `season closeout-readiness` then judges fees,
+discipline, archive and honours together -- ready only with zero
+blockers, score showing progress, next section naming where to
+start.
 
 ## Safeguarding, rollover and records
 
