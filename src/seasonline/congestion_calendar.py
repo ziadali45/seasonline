@@ -394,9 +394,9 @@ def congestion_summary(slots: Sequence[CupFixtureSlot], *,
     """
     summary_board = weekly_load_board(slots, cup_competition=cup_competition,
         playoff_competition=playoff_competition, max_per_week=max_per_week)
-    summary_risk = congestion_risk_lines(
-        slots, min_rest_days=min_rest_days, max_per_week=max_per_week,
-        cup_competition=cup_competition, playoff_competition=playoff_competition)
+    summary_risk = congestion_risk_lines(slots, min_rest_days=min_rest_days,
+        max_per_week=max_per_week, cup_competition=cup_competition,
+        playoff_competition=playoff_competition)
     summary_worst = max(summary_risk, key=lambda row: (row.risk_score, -row.risk_team_id))
     summary_overloaded_weeks = sum(1 for row in summary_board if row.load_verdict == "overloaded")
     summary_cross = sum(row.risk_cross_breaches for row in summary_risk)
