@@ -17,6 +17,7 @@ from datetime import date
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _harm_bad
+from seasonline.money import basis_points_of
 from seasonline.verdicts import BlockerVerdict
 
 
@@ -179,3 +180,64 @@ def protected_verdict(fixtures: Sequence[DatedFixture], window: ProtectedWindow,
         protected_lines=tuple(protected_lines),
         blockers=tuple(f"protected_{line.breach_zone}:{line.breach_fixture_id}"
                        for line in protected_lines))
+
+
+class DensityLine(NamedTuple):
+    """One club's combined-calendar density across competitions."""
+
+    density_club: str
+    density_fixtures: int
+    density_competitions: tuple[str, ...]
+    density_first_on: date
+    density_last_on: date
+    density_span_days: int
+    density_busiest_window: int
+    density_busiest_starts_on: date
+    density_cross_share_basis_points: int
+    density_verdict: str
+
+
+def density_lines(fixtures: Sequence[DatedFixture], *, window_days: int = 14,
+                  max_in_window: int = 4) -> tuple[DensityLine, ...]:
+    """How densely each club's league-plus-cup calendar runs.
+
+    The busiest rolling ``window_days`` span (inclusive) is the
+    density that matters, not the season average a quiet month
+    can hide; the cross-competition share counts fixtures
+    outside the club's most frequent competition, the load no
+    single scheduler controls.  A club is ``dense``
+    above ``max_in_window`` fixtures in its busiest span,
+    ``stretched`` exactly on it across two competitions, and
+    ``clear`` otherwise.  Rows sort densest first, then club.
+    """
+    _harm_bad(not 1 <= window_days <= 92, "harm_density_window",
+              "density window must lie in 1..92 days")
+    _harm_bad(not 1 <= max_in_window <= 31, "harm_density_cap",
+              "density window cap must lie in 1..31 fixtures")
+    density_by_club: dict[str, list[DatedFixture]] = {}
+    for density_row in checked_fixtures(fixtures):
+        for density_club in (density_row.harm_home_club, density_row.harm_away_club):
+            density_by_club.setdefault(density_club, []).append(density_row)
+    density_found: list[DensityLine] = []
+    for density_club, density_rows in density_by_club.items():
+        density_days = [row.harm_on for row in density_rows]
+        density_busiest = max(
+            (sum(1 for day in density_days if 0 <= (day - start).days < window_days), start)
+            for start in density_days)
+        density_competitions = tuple(sorted({row.harm_competition for row in density_rows}))
+        density_main = max(density_competitions, key=lambda name: sum(
+            1 for row in density_rows if row.harm_competition == name))
+        density_cross = sum(1 for row in density_rows if row.harm_competition != density_main)
+        density_verdict = ("dense" if density_busiest[0] > max_in_window
+                           else "stretched" if density_busiest[0] == max_in_window
+                           and len(density_competitions) > 1 else "clear")
+        density_found.append(DensityLine(density_club=density_club,
+            density_fixtures=len(density_rows), density_competitions=density_competitions,
+            density_first_on=density_days[0], density_last_on=density_days[-1],
+            density_span_days=(density_days[-1] - density_days[0]).days + 1,
+            density_busiest_window=density_busiest[0],
+            density_busiest_starts_on=density_busiest[1],
+            density_cross_share_basis_points=basis_points_of(density_cross, len(density_rows)),
+            density_verdict=density_verdict))
+    return tuple(sorted(density_found, key=lambda row: (-row.density_busiest_window,
+                                                        -row.density_fixtures, row.density_club)))

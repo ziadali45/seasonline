@@ -91,3 +91,38 @@ def test_protected_window_inputs_refuse_typed() -> None:
         ("harm_protected_exempt", lambda: protected_verdict(
             protected_one, protected_named, exempt_competitions=("Cup", "Cup"))),
     ))
+
+
+def test_density_board_ranks_combined_load_exactly() -> None:
+    from seasonline.harmonisation import density_lines
+
+    density_fixtures = (
+        _harm_fixture(31, "Premier", date(2026, 9, 5), "Alpha", "Beta"),
+        _harm_fixture(32, "Cup", date(2026, 9, 8), "Gamma", "Alpha"),
+        _harm_fixture(33, "Premier", date(2026, 9, 12), "Alpha", "Gamma"),
+        _harm_fixture(34, "Premier", date(2026, 10, 3), "Beta", "Gamma"))
+    density_board = density_lines(density_fixtures, window_days=14, max_in_window=2)
+    density_alpha = density_board[0]
+    assert density_alpha.density_club == "Alpha" and density_alpha.density_fixtures == 3
+    assert density_alpha.density_competitions == ("Cup", "Premier")
+    assert density_alpha.density_span_days == 8 and density_alpha.density_busiest_window == 3
+    assert density_alpha.density_busiest_starts_on == date(2026, 9, 5)
+    assert density_alpha.density_cross_share_basis_points == 3333
+    assert density_alpha.density_verdict == "dense"
+    density_beta = next(row for row in density_board if row.density_club == "Beta")
+    assert density_beta.density_fixtures == 2 and density_beta.density_verdict == "clear"
+    assert density_beta.density_cross_share_basis_points == 0
+
+
+def test_density_bounds_refuse_typed() -> None:
+    from seasonline.harmonisation import density_lines
+
+    density_one = (_harm_fixture(35, "Cup", SEP5, "A", "B"),)
+    assert_refusals((
+        ("harm_density_window", lambda: density_lines(density_one, window_days=0)),
+        ("harm_density_window", lambda: density_lines(density_one, window_days=93)),
+        ("harm_density_cap", lambda: density_lines(density_one, max_in_window=0)),
+        ("harm_density_cap", lambda: density_lines(density_one, max_in_window=32)),
+    ))
+    density_single = density_lines(density_one, window_days=7, max_in_window=1)
+    assert [row.density_verdict for row in density_single] == ["clear", "clear"]
