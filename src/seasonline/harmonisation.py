@@ -12,10 +12,12 @@ Malformed input is a typed refusal, never a repaired calendar.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import date
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _harm_bad
+from seasonline.verdicts import BlockerVerdict
 
 
 class DatedFixture(NamedTuple):
@@ -104,3 +106,76 @@ def clash_lines(fixtures: Sequence[DatedFixture]) -> tuple[ClashLine, ...]:
     clash_rank = {"club": 0, "venue": 1, "official": 2}
     return tuple(sorted(clash_found, key=lambda row: (clash_rank[row.clash_kind], row.clash_on,
                                                       row.clash_resource)))
+
+
+class ProtectedWindow(NamedTuple):
+    """A span no fixture may enter, named for the operator."""
+
+    protected_label: str
+    protected_starts_on: date
+    protected_ends_on: date
+
+
+class ProtectedLine(NamedTuple):
+    """One fixture found inside a protected window or its buffer."""
+
+    breach_fixture_id: int
+    breach_competition: str
+    breach_on: date
+    breach_home_club: str
+    breach_away_club: str
+    breach_zone: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ProtectedVerdict(BlockerVerdict):
+    """Protected-window judgement: ok exactly when nothing intrudes."""
+
+    protected_label: str
+    protected_checked: int
+    protected_exempt: int
+    protected_lines: tuple[ProtectedLine, ...]
+
+
+def protected_verdict(fixtures: Sequence[DatedFixture], window: ProtectedWindow, *,
+                      buffer_days: int = 0,
+                      exempt_competitions: tuple[str, ...] = ()) -> ProtectedVerdict:
+    """Judge fixtures against a protected window and its buffer.
+
+    Fixtures inside the window itself breach as ``window``;
+    fixtures only inside the surrounding buffer breach as
+    ``buffer``, so an international break can demand clear days
+    either side without pretending they are the break.  Named
+    exempt competitions (a cup final staged inside the window
+    by agreement) are counted, never silently dropped.
+    """
+    _harm_bad(not window.protected_label.strip(), "harm_protected_label",
+              "protected window must be named")
+    _harm_bad(window.protected_ends_on < window.protected_starts_on, "harm_protected_span",
+              "protected window ends before it starts")
+    _harm_bad(not 0 <= buffer_days <= 60, "harm_protected_buffer",
+              "protected buffer must lie in 0..60 days")
+    _harm_bad(any(not name.strip() for name in exempt_competitions)
+              or len(set(exempt_competitions)) != len(exempt_competitions),
+              "harm_protected_exempt", "exempt competitions must be named once each")
+    protected_ordered = checked_fixtures(fixtures)
+    protected_lines: list[ProtectedLine] = []
+    protected_exempt = 0
+    for protected_row in protected_ordered:
+        protected_gap = max((window.protected_starts_on - protected_row.harm_on).days,
+                            (protected_row.harm_on - window.protected_ends_on).days, 0)
+        if protected_gap > buffer_days:
+            continue
+        if protected_row.harm_competition in exempt_competitions:
+            protected_exempt += 1
+            continue
+        protected_zone = "window" if protected_gap == 0 else "buffer"
+        protected_lines.append(ProtectedLine(breach_fixture_id=protected_row.harm_fixture_id,
+            breach_competition=protected_row.harm_competition, breach_on=protected_row.harm_on,
+            breach_home_club=protected_row.harm_home_club,
+            breach_away_club=protected_row.harm_away_club, breach_zone=protected_zone))
+    return ProtectedVerdict(protected_label=window.protected_label,
+        protected_checked=len(protected_ordered), protected_exempt=protected_exempt,
+        protected_lines=tuple(protected_lines),
+        blockers=tuple(f"protected_{line.breach_zone}:{line.breach_fixture_id}"
+                       for line in protected_lines))

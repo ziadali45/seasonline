@@ -55,10 +55,10 @@ def season_weekly_load(repo: Repository, season_id: int, *, as_of: str,
     if not load_slots:
         raise RefusalError("weekly_load_no_fixtures",
                            f"season {season_id} has no fixtures from {as_of}")
-    load_board = weekly_load_board(load_slots, cup_competition=cup_competition,
-        playoff_competition=playoff_competition, max_per_week=max_per_week)
-    load_summaries = weekly_load_summaries(load_slots, cup_competition=cup_competition,
-        playoff_competition=playoff_competition, max_per_week=max_per_week)
+    load_kwargs = {"cup_competition": cup_competition,
+                   "playoff_competition": playoff_competition, "max_per_week": max_per_week}
+    load_board = weekly_load_board(load_slots, **load_kwargs)
+    load_summaries = weekly_load_summaries(load_slots, **load_kwargs)
     return {"season_id": season_id, "as_of": as_of, "cup_competition": cup_competition,
             "playoff_competition": playoff_competition, "max_per_week": max_per_week,
             "club_weeks": len(load_board), "multi_competition_share_basis_points":
@@ -83,9 +83,7 @@ def season_weekly_load(repo: Repository, season_id: int, *, as_of: str,
                              row.streak_starts_on.isoformat()
                              if row.streak_starts_on else None),
                          "loaded_weeks": row.streak_loaded_weeks, "verdict": row.streak_verdict}
-                        for row in congestion_streak_lines(
-                            load_slots, cup_competition=cup_competition,
-                            playoff_competition=playoff_competition, max_per_week=max_per_week)],
+                        for row in congestion_streak_lines(load_slots, **load_kwargs)],
             "venues": _venue_rows(repo, season_id, as_of=as_of),
             "spans": [{"club": load_names[row.span_team_id],
                        "first_on": row.span_first_on.isoformat(),
