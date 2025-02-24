@@ -69,3 +69,63 @@ def free_date_lines(fixtures: Sequence[DatedFixture], *, from_on: date, to_on: d
         free_cursor += timedelta(days=1)
     return tuple(sorted(free_found, key=lambda row: (-row.free_clearance_days, row.free_on))
                  [:limit])
+
+
+class DisplacementLine(NamedTuple):
+    """One postponed fixture and its cross-competition knock-on."""
+
+    displaced_fixture_id: int
+    displaced_competition: str
+    displaced_originally_on: date
+    displaced_scheduled_on: date
+    displaced_delay_days: int
+    displaced_knock_on: int
+    displaced_nearest_gap_days: int | None
+    displaced_verdict: str
+
+
+def displacement_lines(postponed: Sequence[tuple[DatedFixture, date]],
+                       fixtures: Sequence[DatedFixture], *,
+                       min_gap_days: int = 3) -> tuple[DisplacementLine, ...]:
+    """Postponement displacement across competitions.
+
+    Each postponed fixture carries the date it was moved from;
+    its new date is judged against the other competitions'
+    fixtures for both clubs.  A same-day fixture in another
+    competition is ``clashing``, one inside ``min_gap_days`` is
+    ``squeezed``, and a clean landing is ``clear`` however long
+    the delay.  Moving a fixture earlier than its original
+    date is not a postponement and refuses.
+    """
+    _dates_bad(not 0 <= min_gap_days <= 30, "harm_displaced_gap",
+               "displacement minimum gap must lie in 0..30 days")
+    _dates_bad(not postponed, "harm_displaced_empty",
+               "at least one postponed fixture is required")
+    displaced_calendar = checked_fixtures(fixtures)
+    displaced_found: list[DisplacementLine] = []
+    for displaced_row, displaced_originally in postponed:
+        _dates_bad(displaced_row.harm_on < displaced_originally, "harm_displaced_earlier",
+                   "postponed fixture is scheduled before its original date")
+        displaced_others = [row for row in displaced_calendar
+                            if row.harm_fixture_id != displaced_row.harm_fixture_id
+                            and row.harm_competition != displaced_row.harm_competition
+                            and {row.harm_home_club, row.harm_away_club}
+                            & {displaced_row.harm_home_club, displaced_row.harm_away_club}]
+        displaced_gaps = [abs((row.harm_on - displaced_row.harm_on).days)
+                          for row in displaced_others]
+        displaced_knock_on = sum(1 for gap in displaced_gaps if gap < min_gap_days)
+        displaced_verdict = ("clashing" if displaced_gaps and min(displaced_gaps) == 0
+                             else "squeezed" if displaced_knock_on else "clear")
+        displaced_found.append(DisplacementLine(
+            displaced_fixture_id=displaced_row.harm_fixture_id,
+            displaced_competition=displaced_row.harm_competition,
+            displaced_originally_on=displaced_originally,
+            displaced_scheduled_on=displaced_row.harm_on,
+            displaced_delay_days=(displaced_row.harm_on - displaced_originally).days,
+            displaced_knock_on=displaced_knock_on,
+            displaced_nearest_gap_days=min(displaced_gaps) if displaced_gaps else None,
+            displaced_verdict=displaced_verdict))
+    displaced_rank = {"clashing": 0, "squeezed": 1, "clear": 2}
+    return tuple(sorted(displaced_found, key=lambda row: (displaced_rank[row.displaced_verdict],
+                                                          -row.displaced_delay_days,
+                                                          row.displaced_fixture_id)))

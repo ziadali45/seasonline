@@ -49,3 +49,41 @@ def test_free_dates_empty_is_an_answer_and_bounds_refuse() -> None:
         ("harm_free_club_unknown", lambda: free_date_lines(FREE_FIXTURES,
             from_on=date(2026, 9, 5), to_on=date(2026, 9, 19), clubs=("Delta",))),
     ))
+
+
+def test_displacement_judges_new_date_against_other_competitions() -> None:
+    from seasonline.harmonisation_dates import displacement_lines
+
+    displaced_calendar = (*FREE_FIXTURES,
+        _dates_fixture(44, "Premier", date(2026, 9, 26), "Alpha", "Beta"),
+        _dates_fixture(45, "Cup", date(2026, 10, 10), "Beta", "Gamma"))
+    displaced_postponed = (
+        (_dates_fixture(44, "Premier", date(2026, 9, 26), "Alpha", "Beta"), date(2026, 9, 5)),
+        (_dates_fixture(45, "Cup", date(2026, 10, 10), "Beta", "Gamma"), date(2026, 9, 19)))
+    displaced_board = displacement_lines(displaced_postponed, displaced_calendar,
+                                         min_gap_days=8)
+    displaced_first, displaced_second = displaced_board
+    assert displaced_first.displaced_fixture_id == 44
+    assert displaced_first.displaced_delay_days == 21
+    assert displaced_first.displaced_knock_on == 1
+    assert displaced_first.displaced_nearest_gap_days == 7
+    assert displaced_first.displaced_verdict == "squeezed"
+    assert displaced_second.displaced_delay_days == 21
+    assert displaced_second.displaced_verdict == "clear"
+    displaced_clash = displacement_lines(
+        ((_dates_fixture(44, "Premier", date(2026, 9, 19), "Alpha", "Beta"),
+          date(2026, 9, 5)),), FREE_FIXTURES, min_gap_days=3)
+    assert displaced_clash[0].displaced_verdict == "clashing"
+    assert displaced_clash[0].displaced_nearest_gap_days == 0
+
+
+def test_displacement_inputs_refuse_typed() -> None:
+    from seasonline.harmonisation_dates import displacement_lines
+
+    displaced_one = ((_dates_fixture(46, "Cup", date(2026, 9, 5), "A", "B"),
+                      date(2026, 9, 12)),)
+    assert_refusals((("harm_displaced_empty", lambda: displacement_lines((), FREE_FIXTURES)),
+        ("harm_displaced_gap", lambda: displacement_lines(displaced_one, FREE_FIXTURES,
+            min_gap_days=31)),
+        ("harm_displaced_earlier", lambda: displacement_lines(displaced_one, FREE_FIXTURES)),
+    ))
