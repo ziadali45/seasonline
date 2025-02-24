@@ -40,8 +40,7 @@ def test_clash_board_ignores_same_competition_double_headers() -> None:
 
 
 def test_clash_inputs_refuse_typed() -> None:
-    assert_refusals((
-        ("harm_fixtures_empty", lambda: clash_lines(())),
+    assert_refusals((("harm_fixtures_empty", lambda: clash_lines(())),
         ("harm_fixture_id", lambda: clash_lines((_harm_fixture(0, "Cup", SEP5, "A", "B"),))),
         ("harm_fixture_duplicate", lambda: clash_lines((
             _harm_fixture(8, "Cup", SEP5, "A", "B"), _harm_fixture(8, "Cup", SEP6, "A", "C")))),
@@ -82,8 +81,7 @@ def test_protected_window_inputs_refuse_typed() -> None:
     protected_one = (_harm_fixture(25, "Cup", SEP5, "A", "B"),)
     protected_span = ProtectedWindow("break", SEP6, SEP5)
     protected_named = ProtectedWindow("break", SEP5, SEP6)
-    assert_refusals((
-        ("harm_protected_label", lambda: protected_verdict(
+    assert_refusals((("harm_protected_label", lambda: protected_verdict(
             protected_one, ProtectedWindow(" ", SEP5, SEP6))),
         ("harm_protected_span", lambda: protected_verdict(protected_one, protected_span)),
         ("harm_protected_buffer", lambda: protected_verdict(
@@ -118,8 +116,7 @@ def test_density_bounds_refuse_typed() -> None:
     from seasonline.harmonisation import density_lines
 
     density_one = (_harm_fixture(35, "Cup", SEP5, "A", "B"),)
-    assert_refusals((
-        ("harm_density_window", lambda: density_lines(density_one, window_days=0)),
+    assert_refusals((("harm_density_window", lambda: density_lines(density_one, window_days=0)),
         ("harm_density_window", lambda: density_lines(density_one, window_days=93)),
         ("harm_density_cap", lambda: density_lines(density_one, max_in_window=0)),
         ("harm_density_cap", lambda: density_lines(density_one, max_in_window=32)),

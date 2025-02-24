@@ -12,7 +12,7 @@ Malformed input is a typed refusal, never a repaired calendar.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass as _harm_dataclass
 from datetime import date
 from typing import NamedTuple
 
@@ -128,11 +128,11 @@ class ProtectedLine(NamedTuple):
     breach_zone: str
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
+@_harm_dataclass(frozen=True, slots=True, kw_only=True)
 class ProtectedVerdict(BlockerVerdict):
     """Protected-window judgement: ok exactly when nothing intrudes."""
 
-    protected_label: str
+    protected_window_label: str
     protected_checked: int
     protected_exempt: int
     protected_lines: tuple[ProtectedLine, ...]
@@ -165,17 +165,15 @@ def protected_verdict(fixtures: Sequence[DatedFixture], window: ProtectedWindow,
     for protected_row in protected_ordered:
         protected_gap = max((window.protected_starts_on - protected_row.harm_on).days,
                             (protected_row.harm_on - window.protected_ends_on).days, 0)
-        if protected_gap > buffer_days:
-            continue
-        if protected_row.harm_competition in exempt_competitions:
+        if protected_gap <= buffer_days and protected_row.harm_competition in exempt_competitions:
             protected_exempt += 1
-            continue
-        protected_zone = "window" if protected_gap == 0 else "buffer"
-        protected_lines.append(ProtectedLine(breach_fixture_id=protected_row.harm_fixture_id,
-            breach_competition=protected_row.harm_competition, breach_on=protected_row.harm_on,
-            breach_home_club=protected_row.harm_home_club,
-            breach_away_club=protected_row.harm_away_club, breach_zone=protected_zone))
-    return ProtectedVerdict(protected_label=window.protected_label,
+        elif protected_gap <= buffer_days:
+            protected_zone = "window" if protected_gap == 0 else "buffer"
+            protected_lines.append(ProtectedLine(breach_fixture_id=protected_row.harm_fixture_id,
+                breach_competition=protected_row.harm_competition,
+                breach_on=protected_row.harm_on, breach_home_club=protected_row.harm_home_club,
+                breach_away_club=protected_row.harm_away_club, breach_zone=protected_zone))
+    return ProtectedVerdict(protected_window_label=window.protected_label,
         protected_checked=len(protected_ordered), protected_exempt=protected_exempt,
         protected_lines=tuple(protected_lines),
         blockers=tuple(f"protected_{line.breach_zone}:{line.breach_fixture_id}"
