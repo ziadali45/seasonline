@@ -129,3 +129,63 @@ def displacement_lines(postponed: Sequence[tuple[DatedFixture, date]],
     return tuple(sorted(displaced_found, key=lambda row: (displaced_rank[row.displaced_verdict],
                                                           -row.displaced_delay_days,
                                                           row.displaced_fixture_id)))
+
+
+class PhaseLine(NamedTuple):
+    """One competition's span inside the season calendar."""
+
+    phase_competition: str
+    phase_fixtures: int
+    phase_first_on: date
+    phase_last_on: date
+    phase_span_days: int
+    phase_outside_window: int
+    phase_max_overlap_days: int
+    phase_overlaps_with: str | None
+    phase_verdict: str
+
+
+def phase_lines(fixtures: Sequence[DatedFixture], *, season_starts_on: date,
+                season_ends_on: date) -> tuple[PhaseLine, ...]:
+    """Season span and phase overlap audit by competition.
+
+    A competition running outside the season window is a
+    calendar fault however tidy its own dates are, so it
+    verdicts ``outside_window`` first; overlapping another
+    competition's span is normal for league beside cup and
+    verdicts ``overlapping`` with the widest overlap named,
+    while a competition sequenced clear of every other is
+    ``sequential``.  Rows sort outside first, then widest
+    overlap, then competition.
+    """
+    _dates_bad(season_ends_on < season_starts_on, "harm_phase_window",
+               "season window ends before it starts")
+    phase_by_competition: dict[str, list[DatedFixture]] = {}
+    for phase_row in checked_fixtures(fixtures):
+        phase_by_competition.setdefault(phase_row.harm_competition, []).append(phase_row)
+    phase_spans = {name: (rows[0].harm_on, rows[-1].harm_on)
+                   for name, rows in phase_by_competition.items()}
+    phase_found: list[PhaseLine] = []
+    for phase_name, phase_rows in phase_by_competition.items():
+        phase_first, phase_last = phase_spans[phase_name]
+        phase_overlaps = {other: max(0, (min(phase_last, span[1])
+                                         - max(phase_first, span[0])).days + 1)
+                          for other, span in phase_spans.items() if other != phase_name}
+        phase_widest = max(phase_overlaps, key=lambda other: phase_overlaps[other],
+                           default=None)
+        phase_outside = sum(1 for row in phase_rows
+                            if not season_starts_on <= row.harm_on <= season_ends_on)
+        phase_verdict = ("outside_window" if phase_outside
+                         else "overlapping" if phase_widest is not None
+                         and phase_overlaps[phase_widest] > 0 else "sequential")
+        phase_found.append(PhaseLine(phase_competition=phase_name,
+            phase_fixtures=len(phase_rows), phase_first_on=phase_first,
+            phase_last_on=phase_last, phase_span_days=(phase_last - phase_first).days + 1,
+            phase_outside_window=phase_outside,
+            phase_max_overlap_days=phase_overlaps[phase_widest] if phase_widest else 0,
+            phase_overlaps_with=phase_widest if phase_widest is not None
+            and phase_overlaps[phase_widest] > 0 else None, phase_verdict=phase_verdict))
+    phase_rank = {"outside_window": 0, "overlapping": 1, "sequential": 2}
+    return tuple(sorted(phase_found, key=lambda row: (phase_rank[row.phase_verdict],
+                                                      -row.phase_max_overlap_days,
+                                                      row.phase_competition)))
