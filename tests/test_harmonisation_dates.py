@@ -87,3 +87,36 @@ def test_displacement_inputs_refuse_typed() -> None:
             min_gap_days=31)),
         ("harm_displaced_earlier", lambda: displacement_lines(displaced_one, FREE_FIXTURES)),
     ))
+
+
+def test_phase_audit_names_outside_and_overlapping_spans() -> None:
+    from seasonline.harmonisation_dates import phase_lines
+
+    phase_fixtures = (
+        _dates_fixture(51, "Premier", date(2026, 9, 5), "Alpha", "Beta"),
+        _dates_fixture(52, "Premier", date(2027, 5, 15), "Beta", "Alpha"),
+        _dates_fixture(53, "Cup", date(2026, 10, 3), "Alpha", "Gamma"),
+        _dates_fixture(54, "Cup", date(2027, 1, 16), "Gamma", "Beta"),
+        _dates_fixture(55, "Playoffs", date(2027, 6, 5), "Alpha", "Beta"))
+    phase_board = phase_lines(phase_fixtures, season_starts_on=date(2026, 9, 1),
+                              season_ends_on=date(2027, 5, 29))
+    assert [row.phase_competition for row in phase_board] == ["Playoffs", "Cup", "Premier"]
+    phase_playoffs, phase_cup, phase_premier = phase_board
+    assert phase_playoffs.phase_verdict == "outside_window"
+    assert phase_playoffs.phase_outside_window == 1 and phase_playoffs.phase_span_days == 1
+    assert phase_premier.phase_verdict == "overlapping"
+    assert phase_premier.phase_overlaps_with == "Cup"
+    assert phase_premier.phase_max_overlap_days == 106
+    assert phase_cup.phase_span_days == 106 and phase_cup.phase_fixtures == 2
+    phase_sequential = phase_lines(phase_fixtures[4:], season_starts_on=date(2027, 6, 1),
+                                   season_ends_on=date(2027, 6, 30))
+    assert phase_sequential[0].phase_verdict == "sequential"
+    assert phase_sequential[0].phase_overlaps_with is None
+
+
+def test_phase_window_refuses_reversed_season() -> None:
+    from seasonline.harmonisation_dates import phase_lines
+
+    assert_refusals((("harm_phase_window", lambda: phase_lines(
+        FREE_FIXTURES, season_starts_on=date(2027, 5, 29),
+        season_ends_on=date(2026, 9, 1))),))
