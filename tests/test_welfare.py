@@ -44,3 +44,48 @@ def test_naming_shapes_refuse_typed() -> None:
         ("welfare_change_order", lambda: derive_appearances(
             (_naming(1, "bench", sub_on=70, sub_off=70),))),
     ))
+
+
+def _appearance(player: int, on: date, role: str, minutes: int,
+                competition: str = "Premier") -> object:
+    from seasonline.welfare import AppearanceFact
+
+    return AppearanceFact(appearance_player_id=player, appearance_on=on,
+                          appearance_competition=competition, appearance_role=role,
+                          appearance_minutes=minutes, appearance_match_minutes=90)
+
+
+def test_load_board_rolls_window_and_caps_exactly() -> None:
+    from seasonline.welfare import load_lines
+
+    load_facts = (
+        _appearance(1, date(2026, 9, 5), "starter", 90),
+        _appearance(1, date(2026, 9, 12), "starter", 90, "Cup"),
+        _appearance(1, date(2026, 9, 19), "substitute", 30),
+        _appearance(1, date(2026, 8, 1), "starter", 90),
+        _appearance(2, date(2026, 9, 19), "unused", 0))
+    load_board = load_lines(load_facts, as_of=date(2026, 9, 20), window_days=28,
+                            max_minutes=180, max_appearances=6)
+    load_first, load_second = load_board
+    assert load_first.load_player_id == 1 and load_first.load_minutes == 210
+    assert load_first.load_appearances == 3 and load_first.load_starts == 2
+    assert load_first.load_substitute_appearances == 1 and load_first.load_unused_bench == 0
+    assert load_first.load_competition_names == ("Cup", "Premier")
+    assert load_first.load_minutes_share_basis_points == 7777
+    assert load_first.load_board_verdict == "overloaded"
+    assert load_second.load_minutes == 0 and load_second.load_unused_bench == 1
+    assert load_second.load_board_verdict == "clear"
+
+
+def test_load_board_bounds_refuse_typed() -> None:
+    from seasonline.welfare import load_lines
+
+    load_one = (_appearance(1, WELFARE_SEP5, "starter", 90),)
+    assert_refusals((("welfare_load_window", lambda: load_lines(
+            load_one, as_of=WELFARE_SEP5, window_days=0)),
+        ("welfare_load_minutes_cap", lambda: load_lines(load_one, as_of=WELFARE_SEP5,
+            max_minutes=0)),
+        ("welfare_appearance_future", lambda: load_lines(load_one, as_of=date(2026, 9, 4))),
+        ("welfare_load_empty", lambda: load_lines(load_one, as_of=date(2026, 10, 20),
+            window_days=7)),
+    ))
