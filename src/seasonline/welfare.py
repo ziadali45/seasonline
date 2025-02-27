@@ -18,6 +18,7 @@ from datetime import date
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _welfare_bad
+from seasonline.money import basis_points_of
 
 
 class NamingFact(NamedTuple):
@@ -101,3 +102,81 @@ def _derived_appearance(row: NamingFact) -> AppearanceFact:
         appearance_on=row.naming_on, appearance_competition=row.naming_competition,
         appearance_role=welfare_role, appearance_minutes=welfare_minutes,
         appearance_match_minutes=row.naming_match_minutes)
+
+
+class LoadLine(NamedTuple):
+    """One player's load inside the rolling welfare window."""
+
+    load_player_id: int
+    load_appearances: int
+    load_starts: int
+    load_substitute_appearances: int
+    load_unused_bench: int
+    load_minutes: int
+    load_competition_names: tuple[str, ...]
+    load_minutes_share_basis_points: int
+    load_board_verdict: str
+
+
+def checked_appearances(appearances: Sequence[AppearanceFact]) -> tuple[AppearanceFact, ...]:
+    """Appearances in player/date order, refusing impossible rows."""
+    _welfare_bad(not appearances, "welfare_appearances_empty",
+                 "at least one derived appearance is required")
+    _welfare_bad(any(row.appearance_minutes < 0
+                     or row.appearance_minutes > row.appearance_match_minutes
+                     for row in appearances), "welfare_minutes_range",
+                 "credited minutes lie inside the match length")
+    _welfare_bad(any(row.appearance_role not in ("starter", "substitute", "unused")
+                     for row in appearances), "welfare_appearance_role",
+                 "appearance role must be starter, substitute or unused")
+    return tuple(sorted(appearances, key=lambda row: (row.appearance_player_id,
+                                                      row.appearance_on)))
+
+
+def load_lines(appearances: Sequence[AppearanceFact], *, as_of: date, window_days: int = 28,
+               max_minutes: int = 450, max_appearances: int = 6) -> tuple[LoadLine, ...]:
+    """Minutes and appearances per player over a rolling window.
+
+    The window ends at ``as_of`` inclusive and starts
+    ``window_days`` earlier; appearances after ``as_of`` refuse
+    rather than leaking future load into a welfare judgement.
+    The minutes share is of the full-match minutes available in
+    the window's namings, so a player named but unused reads
+    lighter than one never named only through the bench count.
+    ``overloaded`` beats either cap, ``at_cap`` meets one.
+    """
+    _welfare_bad(not 1 <= window_days <= 366, "welfare_load_window",
+                 "load window must lie in 1..366 days")
+    _welfare_bad(not 1 <= max_minutes <= 10000, "welfare_load_minutes_cap",
+                 "load minutes cap must lie in 1..10000")
+    _welfare_bad(not 1 <= max_appearances <= 100, "welfare_load_appearances_cap",
+                 "load appearances cap must lie in 1..100")
+    load_ordered = checked_appearances(appearances)
+    _welfare_bad(any(row.appearance_on > as_of for row in load_ordered),
+                 "welfare_appearance_future", "appearance lies after the load as-of date")
+    load_from_ordinal = as_of.toordinal() - window_days + 1
+    load_by_player: dict[int, list[AppearanceFact]] = {}
+    for load_row in load_ordered:
+        if load_row.appearance_on.toordinal() >= load_from_ordinal:
+            load_by_player.setdefault(load_row.appearance_player_id, []).append(load_row)
+    _welfare_bad(not load_by_player, "welfare_load_empty",
+                 "no appearances fall inside the load window")
+    load_found: list[LoadLine] = []
+    for load_player, load_rows in load_by_player.items():
+        load_minutes = sum(row.appearance_minutes for row in load_rows)
+        load_played = sum(1 for row in load_rows if row.appearance_role != "unused")
+        load_board_verdict = ("overloaded" if load_minutes > max_minutes
+                        or load_played > max_appearances
+                        else "at_cap" if load_minutes == max_minutes
+                        or load_played == max_appearances else "clear")
+        load_found.append(LoadLine(load_player_id=load_player, load_appearances=load_played,
+            load_starts=sum(1 for row in load_rows if row.appearance_role == "starter"),
+            load_substitute_appearances=sum(1 for row in load_rows
+                                            if row.appearance_role == "substitute"),
+            load_unused_bench=sum(1 for row in load_rows if row.appearance_role == "unused"),
+            load_minutes=load_minutes,
+            load_competition_names=tuple(sorted({row.appearance_competition for row in load_rows})),
+            load_minutes_share_basis_points=basis_points_of(
+                load_minutes, sum(row.appearance_match_minutes for row in load_rows)),
+            load_board_verdict=load_board_verdict))
+    return tuple(sorted(load_found, key=lambda row: (-row.load_minutes, row.load_player_id)))
