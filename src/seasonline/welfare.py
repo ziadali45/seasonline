@@ -180,3 +180,62 @@ def load_lines(appearances: Sequence[AppearanceFact], *, as_of: date, window_day
                 load_minutes, sum(row.appearance_match_minutes for row in load_rows)),
             load_board_verdict=load_board_verdict))
     return tuple(sorted(load_found, key=lambda row: (-row.load_minutes, row.load_player_id)))
+
+
+class PlayerCongestionLine(NamedTuple):
+    """One player's busiest match span across competitions."""
+
+    congested_player_id: int
+    congested_matches: int
+    congested_busiest_starts_on: date
+    congested_busiest_minutes: int
+    congested_competition_names: tuple[str, ...]
+    congested_board_verdict: str
+
+
+def congestion_lines(appearances: Sequence[AppearanceFact], *, window_days: int = 7,
+                     max_matches: int = 3) -> tuple[PlayerCongestionLine, ...]:
+    """Matches in ``window_days`` per player, bench namings excluded.
+
+    Only played appearances congest a player; an unused bench
+    naming is travel and preparation but not match load, and
+    the load board already counts it separately.  The busiest
+    inclusive span breaks ties to its earliest start, and its
+    minutes ride along so three cameos read differently from
+    three full matches at the same match count.
+    """
+    _welfare_bad(not 1 <= window_days <= 92, "welfare_congestion_window",
+                 "congestion window must lie in 1..92 days")
+    _welfare_bad(not 1 <= max_matches <= 31, "welfare_congestion_cap",
+                 "congestion match cap must lie in 1..31")
+    congested_by_player: dict[int, list[AppearanceFact]] = {}
+    for congested_row in checked_appearances(appearances):
+        if congested_row.appearance_role != "unused":
+            congested_by_player.setdefault(congested_row.appearance_player_id,
+                                           []).append(congested_row)
+    _welfare_bad(not congested_by_player, "welfare_congestion_empty",
+                 "no played appearances to judge for congestion")
+    congested_found: list[PlayerCongestionLine] = []
+    for congested_player, congested_rows in congested_by_player.items():
+        congested_spans = []
+        for congested_start in congested_rows:
+            congested_inside = [row for row in congested_rows
+                                if 0 <= (row.appearance_on
+                                         - congested_start.appearance_on).days < window_days]
+            congested_spans.append((len(congested_inside), -congested_start.appearance_on
+                                    .toordinal(), congested_inside))
+        congested_busiest = max(congested_spans, key=lambda span: (span[0], span[1]))[2]
+        congested_names = tuple(sorted({row.appearance_competition
+                                        for row in congested_busiest}))
+        congested_verdict = ("congested" if len(congested_busiest) > max_matches
+                             else "stretched" if len(congested_busiest) == max_matches
+                             and len(congested_names) > 1 else "clear")
+        congested_found.append(PlayerCongestionLine(congested_player_id=congested_player,
+            congested_matches=len(congested_busiest),
+            congested_busiest_starts_on=congested_busiest[0].appearance_on,
+            congested_busiest_minutes=sum(row.appearance_minutes for row in congested_busiest),
+            congested_competition_names=congested_names,
+            congested_board_verdict=congested_verdict))
+    return tuple(sorted(congested_found, key=lambda row: (-row.congested_matches,
+                                                          -row.congested_busiest_minutes,
+                                                          row.congested_player_id)))
