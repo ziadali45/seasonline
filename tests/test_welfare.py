@@ -89,3 +89,34 @@ def test_load_board_bounds_refuse_typed() -> None:
         ("welfare_load_empty", lambda: load_lines(load_one, as_of=date(2026, 10, 20),
             window_days=7)),
     ))
+
+
+def test_congestion_counts_played_matches_in_span_only() -> None:
+    from seasonline.welfare import congestion_lines
+
+    congested_facts = (
+        _appearance(1, date(2026, 9, 4), "starter", 90),
+        _appearance(1, date(2026, 9, 7), "starter", 90, "Cup"),
+        _appearance(1, date(2026, 9, 10), "substitute", 20),
+        _appearance(1, date(2026, 9, 11), "unused", 0, "Cup"),
+        _appearance(2, date(2026, 9, 6), "starter", 90))
+    congested_board = congestion_lines(congested_facts, window_days=7, max_matches=2)
+    congested_first, congested_second = congested_board
+    assert congested_first.congested_player_id == 1 and congested_first.congested_matches == 3
+    assert congested_first.congested_busiest_starts_on == date(2026, 9, 4)
+    assert congested_first.congested_busiest_minutes == 200
+    assert congested_first.congested_competition_names == ("Cup", "Premier")
+    assert congested_first.congested_board_verdict == "congested"
+    assert congested_second.congested_matches == 1
+    assert congested_second.congested_board_verdict == "clear"
+
+
+def test_congestion_bounds_refuse_typed() -> None:
+    from seasonline.welfare import congestion_lines
+
+    congested_unused = (_appearance(1, WELFARE_SEP5, "unused", 0),)
+    assert_refusals((("welfare_congestion_window", lambda: congestion_lines(
+            congested_unused, window_days=0)),
+        ("welfare_congestion_cap", lambda: congestion_lines(congested_unused, max_matches=0)),
+        ("welfare_congestion_empty", lambda: congestion_lines(congested_unused)),
+    ))
