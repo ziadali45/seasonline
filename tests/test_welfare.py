@@ -120,3 +120,35 @@ def test_congestion_bounds_refuse_typed() -> None:
         ("welfare_congestion_cap", lambda: congestion_lines(congested_unused, max_matches=0)),
         ("welfare_congestion_empty", lambda: congestion_lines(congested_unused)),
     ))
+
+
+def test_player_rest_breaches_split_cross_competition() -> None:
+    from seasonline.welfare import player_rest_lines
+
+    rest_facts = (
+        _appearance(1, date(2026, 9, 6), "starter", 90),
+        _appearance(1, date(2026, 9, 8), "starter", 90, "Cup"),
+        _appearance(1, date(2026, 9, 15), "starter", 90),
+        _appearance(2, date(2026, 9, 6), "substitute", 15),
+        _appearance(3, date(2026, 9, 6), "starter", 90),
+        _appearance(3, date(2026, 9, 13), "starter", 90))
+    rest_board = player_rest_lines(rest_facts, min_rest_days=2)
+    rest_first, rest_second, rest_third = rest_board
+    assert rest_first.rest_player_id == 1 and rest_first.rest_matches == 3
+    assert rest_first.rest_minimum_gap_days == 2 and rest_first.rest_breaches == 1
+    assert rest_first.rest_cross_competition_breaches == 1
+    assert rest_first.rest_worst_shortfall_days == 1
+    assert rest_first.rest_board_verdict == "breaching"
+    assert rest_third.rest_player_id == 3 and rest_third.rest_board_verdict == "clear"
+    assert rest_second.rest_player_id == 2 and rest_second.rest_board_verdict == "single"
+    assert rest_second.rest_minimum_gap_days is None
+
+
+def test_player_rest_bounds_refuse_typed() -> None:
+    from seasonline.welfare import player_rest_lines
+
+    rest_unused = (_appearance(9, WELFARE_SEP5, "unused", 0),)
+    assert_refusals((("welfare_rest_minimum", lambda: player_rest_lines(
+            rest_unused, min_rest_days=15)),
+        ("welfare_rest_empty", lambda: player_rest_lines(rest_unused)),
+    ))
