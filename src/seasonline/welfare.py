@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import date
+from itertools import pairwise
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _welfare_bad
@@ -128,7 +129,7 @@ def checked_appearances(appearances: Sequence[AppearanceFact]) -> tuple[Appearan
                  "credited minutes lie inside the match length")
     _welfare_bad(any(row.appearance_role not in ("starter", "substitute", "unused")
                      for row in appearances), "welfare_appearance_role",
-                 "appearance role must be starter, substitute or unused")
+                 "appearance role must be starter, substitute or unused")  # role set
     return tuple(sorted(appearances, key=lambda row: (row.appearance_player_id,
                                                       row.appearance_on)))
 
@@ -197,12 +198,11 @@ def congestion_lines(appearances: Sequence[AppearanceFact], *, window_days: int 
                      max_matches: int = 3) -> tuple[PlayerCongestionLine, ...]:
     """Matches in ``window_days`` per player, bench namings excluded.
 
-    Only played appearances congest a player; an unused bench
-    naming is travel and preparation but not match load, and
-    the load board already counts it separately.  The busiest
-    inclusive span breaks ties to its earliest start, and its
-    minutes ride along so three cameos read differently from
-    three full matches at the same match count.
+    Only played appearances congest a player; an unused bench naming is
+    travel and preparation but not match load, and the load board already
+    counts it separately.  The busiest inclusive span breaks ties to its
+    earliest start, and its minutes ride along so three cameos read
+    differently from three full matches at the same match count.
     """
     _welfare_bad(not 1 <= window_days <= 92, "welfare_congestion_window",
                  "congestion window must lie in 1..92 days")
@@ -239,3 +239,58 @@ def congestion_lines(appearances: Sequence[AppearanceFact], *, window_days: int 
     return tuple(sorted(congested_found, key=lambda row: (-row.congested_matches,
                                                           -row.congested_busiest_minutes,
                                                           row.congested_player_id)))
+
+
+class PlayerRestLine(NamedTuple):
+    """Rest compliance for one player across competitions."""
+
+    rest_player_id: int
+    rest_matches: int
+    rest_minimum_gap_days: int | None
+    rest_breaches: int
+    rest_cross_competition_breaches: int
+    rest_worst_shortfall_days: int
+    rest_board_verdict: str
+
+
+def player_rest_lines(appearances: Sequence[AppearanceFact], *,
+                      min_rest_days: int = 2) -> tuple[PlayerRestLine, ...]:
+    """Gaps between played matches judged against the rest rule.
+
+    A gap of ``min_rest_days`` or fewer between match dates breaches,
+    matching the club rest board's reading, and a breach spanning two
+    competitions is counted apart because neither scheduler owned the
+    gap.  A player with one played match reports ``single`` rather than
+    a fabricated clear.  Rows sort worst shortfall first, then player.
+    """
+    _welfare_bad(not 0 <= min_rest_days <= 14, "welfare_rest_minimum",
+                 "player minimum rest must lie in 0..14 days")  # rest bound
+    rest_by_player: dict[int, list[AppearanceFact]] = {}
+    for rest_row in checked_appearances(appearances):
+        if rest_row.appearance_role != "unused":
+            rest_by_player.setdefault(rest_row.appearance_player_id, []).append(rest_row)
+    _welfare_bad(not rest_by_player, "welfare_rest_empty",
+                 "no played appearances to judge for rest")
+    rest_found: list[PlayerRestLine] = []
+    for rest_player, rest_rows in rest_by_player.items():
+        rest_gaps = [(later.appearance_on - earlier.appearance_on).days
+                     for earlier, later in pairwise(rest_rows)]
+        rest_breach_rows = [(earlier, later) for earlier, later
+                            in pairwise(rest_rows)
+                            if (later.appearance_on - earlier.appearance_on).days
+                            <= min_rest_days]
+        rest_verdict = ("single" if not rest_gaps
+                        else "breaching" if rest_breach_rows else "clear")
+        rest_found.append(PlayerRestLine(rest_player_id=rest_player,
+            rest_matches=len(rest_rows),
+            rest_minimum_gap_days=min(rest_gaps) if rest_gaps else None,
+            rest_breaches=len(rest_breach_rows),
+            rest_cross_competition_breaches=sum(
+                1 for earlier, later in rest_breach_rows
+                if earlier.appearance_competition != later.appearance_competition),
+            rest_worst_shortfall_days=max(
+                (min_rest_days + 1 - gap for gap in rest_gaps if gap <= min_rest_days),
+                default=0),
+            rest_board_verdict=rest_verdict))
+    return tuple(sorted(rest_found, key=lambda row: (-row.rest_worst_shortfall_days,
+                                                     -row.rest_breaches, row.rest_player_id)))
