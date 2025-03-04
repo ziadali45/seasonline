@@ -88,3 +88,70 @@ def rotation_lines(registered: Mapping[int, Sequence[int]],
     rotation_rank = {"thin": 0, "stretched": 1, "deep": 2, "no_sheets": 3}
     return tuple(sorted(rotation_found, key=lambda row: (rotation_rank[row.rotation_board_verdict],
                                                         row.rotation_team_id)))
+
+
+class YouthLoadFact(NamedTuple):
+    """One player's age and derived load for the youth audit."""
+
+    youth_player_id: int
+    youth_age_years: int
+    youth_appearances: int
+    youth_minutes: int
+
+
+class YouthLoadLine(NamedTuple):
+    """One youth player judged against appearance/minute caps."""
+
+    youthcap_player_id: int
+    youthcap_age_years: int
+    youthcap_appearances: int
+    youthcap_minutes: int
+    youthcap_minutes_over: int
+    youthcap_appearances_over: int
+    youthcap_board_verdict: str
+
+
+def youth_load_lines(facts: Sequence[YouthLoadFact], *, youth_age: int = 18,
+                     max_minutes: int = 1800,
+                     max_appearances: int = 30) -> tuple[YouthLoadLine, ...]:
+    """Youth minutes cap audit over derived appearances.
+
+    Players younger than ``youth_age`` are judged; adults are
+    excluded from the board entirely rather than reported
+    clear, so the board's length is the youth cohort.  A
+    player over either cap is ``over_cap`` with the exact
+    excess named, within ten percent of a cap is ``watch``,
+    and the rest are ``clear``.  Rows sort worst excess first.
+    """
+    _squad_bad(not facts, "squad_youth_empty", "at least one player load fact is required")
+    _squad_bad(not 5 <= youth_age <= 25, "squad_youth_age", "youth age must lie in 5..25")
+    _squad_bad(not 1 <= max_minutes <= 20000, "squad_youth_minutes_cap",
+               "youth minutes cap must lie in 1..20000")
+    _squad_bad(not 1 <= max_appearances <= 200, "squad_youth_appearances_cap",
+               "youth appearances cap must lie in 1..200")
+    _squad_bad(any(fact.youth_player_id < 1 or not 4 <= fact.youth_age_years <= 80
+                   or fact.youth_appearances < 0 or fact.youth_minutes < 0
+                   for fact in facts), "squad_youth_fact_bad",
+               "youth load facts must carry sane ages and counts")
+    _squad_bad(len({fact.youth_player_id for fact in facts}) != len(facts),
+               "squad_youth_duplicate", "youth load facts name each player once")
+    youthcap_found: list[YouthLoadLine] = []
+    for youthcap_fact in (fact for fact in facts if fact.youth_age_years < youth_age):
+        youthcap_minutes_over = max(0, youthcap_fact.youth_minutes - max_minutes)
+        youthcap_apps_over = max(0, youthcap_fact.youth_appearances - max_appearances)
+        youthcap_watch = (youthcap_fact.youth_minutes * 10 >= max_minutes * 9
+                          or youthcap_fact.youth_appearances * 10 >= max_appearances * 9)
+        youthcap_verdict = ("over_cap" if youthcap_minutes_over or youthcap_apps_over
+                            else "watch" if youthcap_watch else "clear")
+        youthcap_found.append(YouthLoadLine(youthcap_player_id=youthcap_fact.youth_player_id,
+            youthcap_age_years=youthcap_fact.youth_age_years,
+            youthcap_appearances=youthcap_fact.youth_appearances,
+            youthcap_minutes=youthcap_fact.youth_minutes,
+            youthcap_minutes_over=youthcap_minutes_over,
+            youthcap_appearances_over=youthcap_apps_over,
+            youthcap_board_verdict=youthcap_verdict))
+    _squad_bad(not youthcap_found, "squad_youth_none",
+               "no youth players fall under the youth age")
+    return tuple(sorted(youthcap_found, key=lambda row: (-row.youthcap_minutes_over,
+                                                         -row.youthcap_appearances_over,
+                                                         row.youthcap_player_id)))
