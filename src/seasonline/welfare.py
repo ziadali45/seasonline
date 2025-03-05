@@ -138,8 +138,8 @@ def load_lines(appearances: Sequence[AppearanceFact], *, as_of: date, window_day
                max_minutes: int = 450, max_appearances: int = 6) -> tuple[LoadLine, ...]:
     """Minutes and appearances per player over a rolling window.
 
-    The window ends at ``as_of`` inclusive and starts
-    ``window_days`` earlier; appearances after ``as_of`` refuse
+    The window ends at ``as_of`` inclusive and starts ``window_days``
+    earlier; appearances after ``as_of`` refuse
     rather than leaking future load into a welfare judgement.
     The minutes share is of the full-match minutes available in
     the window's namings, so a player named but unused reads
