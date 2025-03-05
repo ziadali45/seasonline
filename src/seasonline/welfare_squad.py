@@ -12,10 +12,13 @@ and medical clearances.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass as _squad_dataclass
+from datetime import date
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _squad_bad
 from seasonline.money import basis_points_of
+from seasonline.verdicts import BlockerVerdict
 
 
 class RotationLine(NamedTuple):
@@ -155,3 +158,73 @@ def youth_load_lines(facts: Sequence[YouthLoadFact], *, youth_age: int = 18,
     return tuple(sorted(youthcap_found, key=lambda row: (-row.youthcap_minutes_over,
                                                          -row.youthcap_appearances_over,
                                                          row.youthcap_player_id)))
+
+
+class ReturnFact(NamedTuple):
+    """One player's suspension and clearance state at a date."""
+
+    return_player_id: int
+    return_suspension_status: str | None
+    return_matches_banned: int
+    return_matches_served: int
+    return_clearance_type: str | None
+    return_clearance_expires_on: date | None
+
+
+@_squad_dataclass(frozen=True, slots=True, kw_only=True)
+class ReturnVerdict(BlockerVerdict):
+    """Return readiness: ok exactly when no blocker stands."""
+
+    returnee_player_id: int
+    return_matches_remaining: int
+    returnee_clearance_type: str | None
+
+
+def return_verdict(fact: ReturnFact, *, as_of: date) -> ReturnVerdict:
+    """Judge one player's return from suspension or injury.
+
+    An active suspension with matches still to serve blocks as
+    ``suspension_active``; a served or lifted suspension does
+    not.  Medical cover must exist, be unexpired at ``as_of``
+    and be a full or return-to-play clearance -- a restricted
+    clearance blocks as ``clearance_restricted`` rather than
+    reading as fit.  Every blocker stands in declaration order.
+    """
+    _squad_bad(fact.return_player_id < 1, "squad_return_player",
+               "return player id must be positive")
+    _squad_bad(fact.return_suspension_status not in
+               (None, "active", "served", "lifted", "expired"), "squad_return_suspension",
+               "return suspension status is not a stored status")
+    _squad_bad(fact.return_matches_banned < 0 or fact.return_matches_served < 0
+               or fact.return_matches_served > fact.return_matches_banned,
+               "squad_return_matches", "return matches served lie inside the ban")
+    _squad_bad(fact.return_clearance_type not in
+               (None, "full", "restricted", "return-to-play"), "squad_return_clearance",
+               "return clearance type is not a stored type")
+    _squad_bad((fact.return_clearance_type is None)
+               != (fact.return_clearance_expires_on is None), "squad_return_clearance_dates",
+               "return clearance type and expiry stand together")
+    return_remaining = fact.return_matches_banned - fact.return_matches_served
+    return_blockers: list[str] = []
+    if fact.return_suspension_status == "active" and return_remaining > 0:
+        return_blockers.append(f"suspension_active:{return_remaining}")
+    if fact.return_clearance_type is None:
+        return_blockers.append("clearance_missing")
+    elif fact.return_clearance_expires_on is not None \
+            and fact.return_clearance_expires_on < as_of:
+        return_blockers.append("clearance_expired")
+    if fact.return_clearance_type == "restricted":
+        return_blockers.append("clearance_restricted")
+    return ReturnVerdict(returnee_player_id=fact.return_player_id,
+        return_matches_remaining=return_remaining,
+        returnee_clearance_type=fact.return_clearance_type,
+        blockers=tuple(return_blockers))
+
+
+def return_board(facts: Sequence[ReturnFact], *, as_of: date) -> tuple[ReturnVerdict, ...]:
+    """Return verdicts for a cohort, blocked players first."""
+    _squad_bad(not facts, "squad_return_empty", "at least one return fact is required")
+    _squad_bad(len({fact.return_player_id for fact in facts}) != len(facts),
+               "squad_return_duplicate", "return facts name each player once")
+    return tuple(sorted((return_verdict(fact, as_of=as_of) for fact in facts),
+                        key=lambda row: (row.ok, -len(row.blockers), row.returnee_player_id)))

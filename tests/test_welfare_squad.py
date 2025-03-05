@@ -64,3 +64,44 @@ def test_youth_cap_bounds_refuse_typed() -> None:
             (YouthLoadFact(7, 17, 1, 90), YouthLoadFact(7, 17, 2, 180)))),
         ("squad_youth_none", lambda: youth_load_lines(youth_adult)),
     ))
+
+
+def test_return_board_blockers_in_declaration_order() -> None:
+    from datetime import date
+
+    from seasonline.welfare_squad import ReturnFact, return_board, return_verdict
+
+    return_as_of = date(2026, 10, 1)
+    return_facts = (
+        ReturnFact(1, "active", 3, 1, "full", date(2027, 6, 30)),
+        ReturnFact(2, "served", 3, 3, "return-to-play", date(2027, 6, 30)),
+        ReturnFact(3, None, 0, 0, "restricted", date(2026, 9, 1)),
+        ReturnFact(4, "lifted", 2, 0, None, None))
+    return_rows = return_board(return_facts, as_of=return_as_of)
+    assert [row.returnee_player_id for row in return_rows] == [3, 1, 4, 2]
+    assert return_rows[0].blockers == ("clearance_expired", "clearance_restricted")
+    assert return_rows[1].blockers == ("suspension_active:2",)
+    assert return_rows[1].return_matches_remaining == 2
+    assert return_rows[2].blockers == ("clearance_missing",)
+    assert return_rows[3].ok is True and return_rows[3].blockers == ()
+    assert return_verdict(return_facts[1], as_of=return_as_of).ok is True
+
+
+def test_return_facts_refuse_typed() -> None:
+    from datetime import date
+
+    from seasonline.welfare_squad import ReturnFact, return_board, return_verdict
+
+    return_day = date(2026, 10, 1)
+    assert_refusals((("squad_return_empty", lambda: return_board((), as_of=return_day)),
+        ("squad_return_player", lambda: return_verdict(
+            ReturnFact(0, None, 0, 0, None, None), as_of=return_day)),
+        ("squad_return_suspension", lambda: return_verdict(
+            ReturnFact(1, "pending", 0, 0, None, None), as_of=return_day)),
+        ("squad_return_matches", lambda: return_verdict(
+            ReturnFact(1, "active", 2, 3, None, None), as_of=return_day)),
+        ("squad_return_clearance", lambda: return_verdict(
+            ReturnFact(1, None, 0, 0, "partial", return_day), as_of=return_day)),
+        ("squad_return_clearance_dates", lambda: return_verdict(
+            ReturnFact(1, None, 0, 0, "full", None), as_of=return_day)),
+    ))
