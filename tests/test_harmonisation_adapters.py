@@ -39,3 +39,41 @@ def test_calendar_clashes_board_over_seeded_season(repo: Repository, setup: dict
 def test_calendar_clashes_refuses_empty_calendar(repo: Repository, setup: dict) -> None:
     with refused("calendar_clashes_no_fixtures"):
         season_calendar_clashes(repo, int(setup["season"]["id"]), as_of="2026-09-01")
+
+
+def test_protected_and_density_boards_over_seeded_season(repo: Repository, setup: dict) -> None:
+    from seasonline.harmonisation_adapters import (
+        season_calendar_density,
+        season_protected_dates,
+    )
+
+    board_season = _two_division_season(repo, setup)
+    protected_board = season_protected_dates(repo, board_season["season_id"],
+        as_of="2026-09-01", protected_starts_on="2026-09-05",
+        protected_ends_on="2026-09-06", protected_label="international break")
+    assert protected_board["ok"] is False and protected_board["checked"] == 2
+    assert protected_board["label"] == "international break"
+    protected_lines = protected_board["lines"]
+    assert isinstance(protected_lines, list) and len(protected_lines) == 2
+    assert {row["zone"] for row in protected_lines} == {"window"}
+    density_board = season_calendar_density(repo, board_season["season_id"],
+                                            as_of="2026-09-01", window_days=14,
+                                            max_in_window=1)
+    assert density_board["clubs"] == 3 and density_board["dense_clubs"] == 1
+    density_lines = density_board["lines"]
+    assert isinstance(density_lines, list)
+    assert density_lines[0]["club"] == "Alpha" and density_lines[0]["fixtures"] == 2
+    assert density_lines[0]["verdict"] == "dense"
+
+
+def test_free_dates_board_over_seeded_season(repo: Repository, setup: dict) -> None:
+    from seasonline.harmonisation_adapters import season_free_dates
+
+    free_season = _two_division_season(repo, setup)
+    free_board = season_free_dates(repo, free_season["season_id"], from_on="2026-09-01",
+                                   to_on="2026-09-20", club="Alpha", min_rest_days=2)
+    assert free_board["clubs"] == ["Alpha"] and free_board["free_dates"] >= 1
+    free_lines = free_board["lines"]
+    assert isinstance(free_lines, list)
+    assert all(row["clearance_days"] > 2 for row in free_lines)
+    assert free_lines[0]["on"] == "2026-09-20" and free_lines[0]["clearance_days"] == 15
