@@ -77,3 +77,30 @@ def test_free_dates_board_over_seeded_season(repo: Repository, setup: dict) -> N
     assert isinstance(free_lines, list)
     assert all(row["clearance_days"] > 2 for row in free_lines)
     assert free_lines[0]["on"] == "2026-09-20" and free_lines[0]["clearance_days"] == 15
+
+
+def test_displacement_and_phase_boards_over_seeded_season(repo: Repository, setup: dict) -> None:
+    from seasonline import domain_scheduling
+    from seasonline.harmonisation_adapters import (
+        season_phase_overlap,
+        season_postponement_displacement,
+    )
+    from tests.factories import ACTOR, AT, postpone_fixture
+
+    moved_season = _two_division_season(repo, setup)
+    postpone_fixture(repo, moved_season["league_fixture"], "waterlogged pitch")
+    domain_scheduling.reschedule_fixture(repo, int(moved_season["league_fixture"]["id"]),
+        scheduled_on="2026-09-07", kickoff_at="15:00", actor=ACTOR, at=AT)
+    displaced_board = season_postponement_displacement(
+        repo, moved_season["season_id"], as_of="2026-09-01", min_gap_days=3)
+    assert displaced_board["postponed"] == 1 and displaced_board["squeezed"] == 1
+    displaced_lines = displaced_board["lines"]
+    assert isinstance(displaced_lines, list)
+    assert displaced_lines[0]["delay_days"] == 2
+    assert displaced_lines[0]["nearest_gap_days"] == 2
+    assert displaced_lines[0]["verdict"] == "squeezed"
+    phase_board = season_phase_overlap(repo, moved_season["season_id"], as_of="2026-09-01")
+    assert phase_board["competitions"] == 2 and phase_board["outside_window"] == 0
+    phase_lines = phase_board["lines"]
+    assert isinstance(phase_lines, list)
+    assert {row["competition"] for row in phase_lines} == {"Premier", "Cup"}

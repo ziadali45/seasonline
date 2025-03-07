@@ -17,7 +17,7 @@ from seasonline.harmonisation import (
     density_lines,
     protected_verdict,
 )
-from seasonline.harmonisation_dates import free_date_lines
+from seasonline.harmonisation_dates import displacement_lines, free_date_lines, phase_lines
 from seasonline.repository import Repository
 from seasonline.sql_shapes import (
     ASSIGNMENT_FIXTURE_JOIN,
@@ -165,3 +165,71 @@ def season_free_dates(repo: Repository, season_id: int, *, from_on: str, to_on: 
                        "clearance_days": row.free_clearance_days,
                        "nearest_on": row.free_nearest_on.isoformat(),
                        "verdict": row.free_verdict} for row in free_board]}
+
+
+def season_postponement_displacement(repo: Repository, season_id: int, *, as_of: str,
+                                     min_gap_days: int = 3) -> dict[str, object]:
+    """Postponed fixtures and their cross-competition knock-on.
+
+    A fixture carrying an original date different from its
+    scheduled date was displaced, whether it still sits
+    postponed or was rescheduled onto the new date; a season
+    with none refuses rather than reporting a clear board.
+    """
+    displaced_calendar = _require_fixtures(_dated_fixtures(repo, season_id),
+        "displacement_no_fixtures", season_id, as_of)
+    displaced_originals = {int(row["id"]): str(row["originally_on"]) for row in
+        repo.store.query(
+            "SELECT f.id, f.originally_on FROM fixtures f"
+            + FIXTURE_DIVISION_JOIN
+            + " WHERE d.season_id = ? AND f.originally_on IS NOT NULL"
+            " AND f.originally_on != f.scheduled_on"
+            " AND f.status NOT IN ('cancelled','abandoned')", (season_id,))}
+    displaced_postponed = [(row, parse_date(displaced_originals[row.harm_fixture_id],
+                                            field="originally_on"))
+                           for row in displaced_calendar
+                           if row.harm_fixture_id in displaced_originals
+                           and row.harm_on.isoformat() >= as_of]
+    if not displaced_postponed:
+        raise RefusalError("displacement_no_postponed",
+            f"season {season_id} has no postponed fixtures from {as_of}")
+    displaced_found = displacement_lines(displaced_postponed, displaced_calendar,
+                                         min_gap_days=min_gap_days)
+    return {"season_id": season_id, "as_of": as_of, "min_gap_days": min_gap_days,
+            "postponed": len(displaced_found),
+            "clashing": sum(1 for row in displaced_found
+                            if row.displaced_verdict == "clashing"),
+            "squeezed": sum(1 for row in displaced_found
+                            if row.displaced_verdict == "squeezed"),
+            "lines": [{"fixture_id": row.displaced_fixture_id,
+                       "competition": row.displaced_competition,
+                       "originally_on": row.displaced_originally_on.isoformat(),
+                       "scheduled_on": row.displaced_scheduled_on.isoformat(),
+                       "delay_days": row.displaced_delay_days,
+                       "knock_on": row.displaced_knock_on,
+                       "nearest_gap_days": row.displaced_nearest_gap_days,
+                       "verdict": row.displaced_verdict} for row in displaced_found]}
+
+
+def season_phase_overlap(repo: Repository, season_id: int, *, as_of: str) -> dict[str, object]:
+    """Competition spans against the season window at ``as_of``."""
+    phase_season = repo.get("season", season_id)
+    phase_fixtures = _require_fixtures(_dated_fixtures(repo, season_id),
+                                       "phase_overlap_no_fixtures", season_id, as_of)
+    phase_board = phase_lines(phase_fixtures,
+        season_starts_on=parse_date(str(phase_season["starts_on"]), field="starts_on"),
+        season_ends_on=parse_date(str(phase_season["ends_on"]), field="ends_on"))
+    return {"season_id": season_id, "as_of": as_of, "season_starts_on":
+            str(phase_season["starts_on"]),
+            "season_ends_on": str(phase_season["ends_on"]),
+            "competitions": len(phase_board),
+            "outside_window": sum(1 for row in phase_board
+                                  if row.phase_verdict == "outside_window"),
+            "lines": [{"competition": row.phase_competition, "fixtures": row.phase_fixtures,
+                       "first_on": row.phase_first_on.isoformat(),
+                       "last_on": row.phase_last_on.isoformat(),
+                       "span_days": row.phase_span_days,
+                       "outside_window": row.phase_outside_window,
+                       "max_overlap_days": row.phase_max_overlap_days,
+                       "overlaps_with": row.phase_overlaps_with,
+                       "verdict": row.phase_verdict} for row in phase_board]}
