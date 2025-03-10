@@ -17,9 +17,12 @@ from seasonline.timeutil import parse_date
 from seasonline.welfare import (
     AppearanceFact,
     NamingFact,
+    congestion_lines,
     derive_appearances,
     load_lines,
+    player_rest_lines,
 )
+from seasonline.welfare_squad import rotation_lines
 
 
 def _season_appearances(repo: Repository, season_id: int, *,
@@ -103,3 +106,74 @@ def season_player_load(repo: Repository, season_id: int, *, as_of: str,
                        "competitions": list(row.load_competition_names),
                        "minutes_share_basis_points": row.load_minutes_share_basis_points,
                        "verdict": row.load_board_verdict} for row in load_board]}
+
+
+def season_player_congestion(repo: Repository, season_id: int, *, as_of: str,
+                             window_days: int = 7,
+                             max_matches: int = 3) -> dict[str, object]:
+    """Busiest match span per player across competitions."""
+    congested_appearances, congested_names = _season_appearances(
+        repo, season_id, as_of=as_of)
+    congested_board = congestion_lines(congested_appearances, window_days=window_days,
+                                       max_matches=max_matches)
+    return {"season_id": season_id, "as_of": as_of, "window_days":
+            window_days, "max_matches": max_matches, "players": len(congested_board),
+            "congested": sum(1 for row in congested_board
+                             if row.congested_board_verdict == "congested"),
+            "lines": [{"player": _player_name(congested_names, row.congested_player_id),
+                       "matches": row.congested_matches,
+                       "busiest_starts_on": row.congested_busiest_starts_on.isoformat(),
+                       "busiest_minutes": row.congested_busiest_minutes,
+                       "competitions": list(row.congested_competition_names),
+                       "verdict": row.congested_board_verdict} for row in congested_board]}
+
+
+def season_player_rest(repo: Repository, season_id: int, *, as_of: str,
+                       min_rest_days: int = 2) -> dict[str, object]:
+    """Rest-day compliance per player across competitions."""
+    rest_appearances, rest_names = _season_appearances(repo, season_id, as_of=as_of)
+    rest_board = player_rest_lines(rest_appearances, min_rest_days=min_rest_days)
+    return {"season_id": season_id, "as_of": as_of, "min_rest_days": min_rest_days,
+            "players": len(rest_board),
+            "breaching": sum(1 for row in rest_board
+                             if row.rest_board_verdict == "breaching"),
+            "lines": [{"player": _player_name(rest_names, row.rest_player_id),
+                       "matches": row.rest_matches,
+                       "minimum_gap_days": row.rest_minimum_gap_days,
+                       "breaches": row.rest_breaches,
+                       "cross_competition_breaches": row.rest_cross_competition_breaches,
+                       "worst_shortfall_days": row.rest_worst_shortfall_days,
+                       "verdict": row.rest_board_verdict} for row in rest_board]}
+
+
+def team_rotation_depth(repo: Repository, team_id: int, *, season_id: int, as_of: str,
+                        thin_starters: int = 13) -> dict[str, object]:
+    """Rotation depth and welfare risk for one team's squad."""
+    rotation_team = repo.get("team", team_id)
+    rotation_season_row = repo.get("season", season_id)
+    _ = rotation_season_row["name"]
+    rotation_day = parse_date(as_of, field="as_of").isoformat()
+    rotation_registered = [int(row["player_id"]) for row in repo.store.query(
+        "SELECT player_id FROM registrations WHERE team_id = ? AND season_id = ?"
+        " AND status = 'approved' ORDER BY player_id", (team_id, season_id))]
+    if not rotation_registered:
+        raise RefusalError("rotation_no_registered",
+            f"team {team_id} has no approved registrations in season {season_id}")
+    rotation_sheets = [(team_id, parse_player_ids(str(row["starters"]), field="starters"))
+        for row in repo.store.query(  # locked team sheets
+            "SELECT ts.starters FROM team_sheets ts"
+            " JOIN fixtures f ON f.id = ts.fixture_id" + FIXTURE_DIVISION_JOIN
+            + " WHERE ts.team_id = ? AND d.season_id = ? AND ts.status = 'locked'"
+            " AND f.scheduled_on <= ? ORDER BY f.scheduled_on, ts.id",
+            (team_id, season_id, rotation_day))]
+    rotation_line = rotation_lines({team_id: rotation_registered}, rotation_sheets,
+                                   thin_starters=thin_starters)[0]
+    return {"team_id": team_id, "team": str(rotation_team["name"]),
+            "season_id": season_id, "as_of": as_of, "thin_starters": thin_starters,
+            "registered": rotation_line.rotation_registered,
+            "sheets": rotation_line.rotation_sheets,
+            "distinct_starters": rotation_line.rotation_distinct_starters,
+            "ever_present": rotation_line.rotation_ever_present,
+            "unused_registered": rotation_line.rotation_unused_registered,
+            "top_share_basis_points": rotation_line.rotation_top_share_basis_points,
+            "verdict": rotation_line.rotation_board_verdict}

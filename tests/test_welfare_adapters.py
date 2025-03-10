@@ -36,3 +36,35 @@ def test_player_load_board_over_locked_sheets(repo: Repository, setup: dict) -> 
 def test_player_load_refuses_without_locked_sheets(repo: Repository, setup: dict) -> None:
     with refused("welfare_no_locked_sheets"):
         season_player_load(repo, int(setup["season"]["id"]), as_of="2026-09-20")
+
+
+def test_player_congestion_and_rest_boards(repo: Repository, setup: dict) -> None:
+    from seasonline.welfare_adapters import season_player_congestion, season_player_rest
+
+    welfare_season = _locked_sheet_season(repo, setup)
+    congested_board = season_player_congestion(repo, welfare_season["season_id"],
+                                               as_of="2026-09-20", window_days=7,
+                                               max_matches=3)
+    assert congested_board["players"] == 2 and congested_board["congested"] == 0
+    congested_lines = congested_board["lines"]
+    assert isinstance(congested_lines, list)
+    assert all(row["matches"] == 1 and row["busiest_minutes"] == 90
+               for row in congested_lines)
+    rest_board = season_player_rest(repo, welfare_season["season_id"], as_of="2026-09-20")
+    assert rest_board["players"] == 2 and rest_board["breaching"] == 0
+    rest_lines = rest_board["lines"]
+    assert isinstance(rest_lines, list)
+    assert all(row["verdict"] == "single" and row["minimum_gap_days"] is None
+               for row in rest_lines)
+
+
+def test_team_rotation_depth_board(repo: Repository, setup: dict) -> None:
+    from seasonline.welfare_adapters import team_rotation_depth
+
+    rotation_season = _locked_sheet_season(repo, setup)
+    rotation_board = team_rotation_depth(repo, int(rotation_season["alpha"]["id"]),
+        season_id=rotation_season["season_id"], as_of="2026-09-20", thin_starters=13)
+    assert rotation_board["registered"] == 2 and rotation_board["sheets"] == 1
+    assert rotation_board["distinct_starters"] == 2
+    assert rotation_board["ever_present"] == 2 and rotation_board["unused_registered"] == 0
+    assert rotation_board["verdict"] == "thin"
