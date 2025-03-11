@@ -68,3 +68,19 @@ def test_team_rotation_depth_board(repo: Repository, setup: dict) -> None:
     assert rotation_board["distinct_starters"] == 2
     assert rotation_board["ever_present"] == 2 and rotation_board["unused_registered"] == 0
     assert rotation_board["verdict"] == "thin"
+
+
+def test_youth_and_return_boards_over_seeded_season(repo: Repository, setup: dict) -> None:
+    from seasonline.welfare_adapters import season_return_readiness, season_youth_load
+
+    board_season = _locked_sheet_season(repo, setup)
+    youth_board = season_youth_load(repo, board_season["season_id"], as_of="2026-09-20",
+                                    youth_age=23, max_minutes=60, max_appearances=30)
+    assert youth_board["youth_players"] == 2 and youth_board["over_cap"] == 2
+    youth_lines = youth_board["lines"]
+    assert isinstance(youth_lines, list)
+    assert all(row["minutes"] == 90 and row["minutes_over"] == 30 for row in youth_lines)
+    return_board = season_return_readiness(repo, board_season["season_id"],
+                                           as_of="2026-09-20")
+    assert return_board["players"] == 2 and return_board["ready"] == 2
+    assert return_board["blocked"] == 0
