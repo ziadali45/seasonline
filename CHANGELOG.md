@@ -4,6 +4,20 @@ All notable changes to Seasonline are recorded here. Versions follow
 semantic versioning; the version in `pyproject.toml` and
 `seasonline.__version__` move together with release tags.
 
+## Unreleased
+
+Calendar harmonisation and player welfare depth
+(457 commands; 38 entities, 23 reports, 20 checks).
+
+- `season calendar-clashes`, `season protected-dates`,
+  `season calendar-density`, `season free-dates`,
+  `season postponement-displacement` and
+  `season phase-overlap` judge the combined league, cup and
+  playoff calendar: same-day collisions over clubs, venues and
+  officials, protected windows with buffers, density per club,
+  harmonised free dates, postponement knock-on and division
+  span overlap against the season window.
+
 ## 0.6.0 — 2026-12-26
 
 Emergency-loan, recall, archive and safeguarding boards wired as
