@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-38 entities, 23 reports, 20 integrity checks, 457 commands.
+38 entities, 23 reports, 20 integrity checks, 463 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
@@ -218,8 +218,19 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    rule, `season postponement-displacement` measures a moved
    fixture's knock-on in the other competitions, and `season
    phase-overlap` audits each division's span against the season
-   window. All of these are computed previews: nothing moves until
-   an operator acts.
+   window. Player welfare reads the same combined calendar from
+   locked sheets: minutes are derived from starters, bench,
+   division match length and substitution minutes, never stored.
+   `season player-load` totals them over a rolling window,
+   `season player-congestion` finds each player's busiest match
+   span, `season player-rest` judges gaps against the rest rule
+   with cross-competition breaches counted apart, `team
+   rotation-depth` says whether starts are shared widely enough
+   to absorb an injury, `season youth-load` audits youth players
+   against minutes and appearances caps, and `season
+   return-readiness` names every blocker between a player and a
+   return from suspension or injury. All of these are computed
+   previews: nothing moves until an operator acts.
 10. **Money** — `fees generate` / `fees generate-players` issue invoices in exact
    instalments (no cent created or destroyed), `fees prorate` charges a
    mid-season joiner the remaining-days share in exact cents,

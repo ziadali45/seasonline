@@ -46,6 +46,7 @@ from seasonline import (
     season_rollover_adapters,
     transfer_adapters,
     transfer_terms_adapters,
+    welfare_adapters,
     youth_adapters,
 )
 from seasonline.cli_bindings_operations import OPERATIONS_BOUND_TABLE
@@ -79,6 +80,12 @@ BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("season_postponement_displacement",
      harmonisation_adapters.season_postponement_displacement),
     ("season_phase_overlap", harmonisation_adapters.season_phase_overlap),
+    ("season_player_load", welfare_adapters.season_player_load),
+    ("season_player_congestion", welfare_adapters.season_player_congestion),
+    ("season_player_rest", welfare_adapters.season_player_rest),
+    ("team_rotation_depth", welfare_adapters.team_rotation_depth),
+    ("season_youth_load", welfare_adapters.season_youth_load),
+    ("season_return_readiness", welfare_adapters.season_return_readiness),
     ("season_official_double_duty", congestion_adapters.season_official_double_duty),
     ("season_cup_displacement", competition_adapters.season_cup_displacement),
     ("season_cup_entry", cup_adapters.season_cup_entry),
