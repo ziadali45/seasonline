@@ -7,7 +7,7 @@ semantic versioning; the version in `pyproject.toml` and
 ## Unreleased
 
 Calendar harmonisation and player welfare depth
-(457 commands; 38 entities, 23 reports, 20 checks).
+(463 commands; 38 entities, 23 reports, 20 checks).
 
 - `season calendar-clashes`, `season protected-dates`,
   `season calendar-density`, `season free-dates`,
@@ -17,6 +17,13 @@ Calendar harmonisation and player welfare depth
   officials, protected windows with buffers, density per club,
   harmonised free dates, postponement knock-on and division
   span overlap against the season window.
+- `season player-load`, `season player-congestion`,
+  `season player-rest`, `team rotation-depth`,
+  `season youth-load` and `season return-readiness` judge
+  player welfare from locked sheets, division match lengths and
+  substitution events: derived minutes over rolling windows,
+  match-span congestion, rest compliance, rotation depth, youth
+  caps and return blockers from suspensions and clearances.
 
 ## 0.6.0 — 2026-12-26
 
