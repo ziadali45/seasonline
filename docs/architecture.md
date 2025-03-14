@@ -72,6 +72,29 @@ completeness compares bundle counts with the live season
 closure export, so a handover file is judged by evidence
 rather than timestamps.
 
+Calendar harmonisation and player welfare follow the same
+pure/adapter split.  `harmonisation.py` judges dated fixtures
+from every division together -- same-day cross-competition
+clashes over clubs, venues and officials, protected windows
+with buffer zones, and combined-calendar density per club --
+while `harmonisation_dates.py` finds harmonised free dates,
+measures postponement displacement against the other
+competitions, and audits division spans against the season
+window.  `harmonisation_adapters.py` is the one reader: clubs
+keyed by `club_name`, venues by name, officials from confirmed
+or completed appointments, set-based throughout.  Welfare
+minutes are derived, never stored: `welfare.py` turns locked
+sheet namings, division match lengths and substitution
+minutes into credited appearances and judges rolling load,
+match-span congestion and rest compliance over them;
+`welfare_squad.py` judges rotation depth, youth caps and
+return readiness as blocker verdicts; `welfare_adapters.py`
+reads locked sheets, substitution events, registrations,
+suspensions and clearances in batched queries.  Inconsistent
+namings -- a starter entering as a substitute, a bench player
+withdrawn before entering -- refuse typed instead of being
+repaired into a load figure.
+
 State guards share one spelling (`errors.require_status`), domain
 transitions one spelling (`Repository.domain_transition`), and fee
 generation one path for team/player parties. When a shape repeats, the
