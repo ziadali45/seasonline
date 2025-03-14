@@ -114,7 +114,7 @@ def weekly_load_summaries(slots: Sequence[CupFixtureSlot], *, cup_competition: s
     without beating it, and ``clear`` otherwise.
     """
     weekly_board = weekly_load_board(slots, cup_competition=cup_competition,
-        playoff_competition=playoff_competition, max_per_week=max_per_week)
+        max_per_week=max_per_week, playoff_competition=playoff_competition)
     weekly_summaries: list[WeeklyLoadSummary] = []
     for weekly_team in sorted({row.load_team_id for row in weekly_board}):
         weekly_mine = [row for row in weekly_board
@@ -183,7 +183,7 @@ def congestion_risk_lines(slots: Sequence[CupFixtureSlot], *,
     from seasonline.cup_rest import rest_violations
 
     risk_summaries = weekly_load_summaries(slots, cup_competition=cup_competition,
-        playoff_competition=playoff_competition, max_per_week=max_per_week)
+        max_per_week=max_per_week, playoff_competition=playoff_competition)
     risk_breaches = rest_violations(slots, min_rest_days=min_rest_days)
     risk_lines: list[CongestionRiskLine] = []
     for risk_summary in risk_summaries:
@@ -231,7 +231,7 @@ def congestion_streak_lines(slots: Sequence[CupFixtureSlot], *, cup_competition:
     _load_bad(not 1 <= streak_limit <= 52, "load_streak_limit",
               "streak limit must lie in 1..52 weeks")
     streak_board = weekly_load_board(slots, cup_competition=cup_competition,
-        playoff_competition=playoff_competition, max_per_week=max_per_week)
+        max_per_week=max_per_week, playoff_competition=playoff_competition)
     streak_lines: list[CongestionStreakLine] = []
     for streak_team in sorted({row.load_team_id for row in streak_board}):
         streak_mine = [row for row in streak_board

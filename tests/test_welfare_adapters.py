@@ -11,15 +11,17 @@ from tests.factories import (
 )
 
 
-def _locked_sheet_season(repo: Repository, setup: dict) -> dict:
+def _locked_sheet_season(repo: Repository, setup: dict,
+                         bench_names: tuple[str, ...] = ()) -> dict:
     """Alpha sheet locked for the opening fixture, two starters."""
     alpha = setup["teams"][0]
     starters = registered_squad(repo, alpha, ("Alex Star", "Ben Wing"), cleared=True)
+    bench = registered_squad(repo, alpha, bench_names, cleared=True) if bench_names else []
     opening_fixture = make_fixture(repo, setup)
-    sheet = submit_sheet(repo, opening_fixture, alpha, starters)
+    sheet = submit_sheet(repo, opening_fixture, alpha, starters, bench)
     lock_sheet(repo, sheet)
     return {"season_id": int(setup["season"]["id"]), "alpha": alpha,
-            "starters": starters, "fixture": opening_fixture}
+            "starters": starters, "bench": bench, "fixture": opening_fixture}
 
 
 def test_player_load_board_over_locked_sheets(repo: Repository, setup: dict) -> None:
@@ -84,3 +86,23 @@ def test_youth_and_return_boards_over_seeded_season(repo: Repository, setup: dic
                                            as_of="2026-09-20")
     assert return_board["players"] == 2 and return_board["ready"] == 2
     assert return_board["blocked"] == 0
+
+
+def test_player_load_credits_substitution_minutes(repo: Repository, setup: dict) -> None:
+    from tests.factories import ACTOR, AT, record_substitution
+
+    change_season = _locked_sheet_season(repo, setup, bench_names=("Cal Sub",))
+    change_alpha = change_season["alpha"]
+    change_bench = change_season["bench"]
+    repo.domain_transition("fixture", int(change_season["fixture"]["id"]),
+                           "confirmed", ACTOR, AT)
+    record_substitution(repo, change_season["fixture"], change_alpha,
+                        change_season["starters"][1], change_bench[0], 63)
+    change_board = season_player_load(repo, change_season["season_id"], as_of="2026-09-20")
+    change_lines = change_board["lines"]
+    assert isinstance(change_lines, list)
+    change_by_name = {row["player"]: row for row in change_lines}
+    assert change_by_name["Alex Star"]["minutes"] == 90
+    assert change_by_name["Ben Wing"]["minutes"] == 63
+    assert change_by_name["Cal Sub"]["minutes"] == 27
+    assert change_by_name["Cal Sub"]["substitute_appearances"] == 1
