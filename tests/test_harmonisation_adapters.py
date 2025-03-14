@@ -104,3 +104,22 @@ def test_displacement_and_phase_boards_over_seeded_season(repo: Repository, setu
     phase_lines = phase_board["lines"]
     assert isinstance(phase_lines, list)
     assert {row["competition"] for row in phase_lines} == {"Premier", "Cup"}
+
+
+def test_calendar_clashes_name_shared_official(repo: Repository, setup: dict) -> None:
+    from tests.factories import ACTOR, AT, assign_official, make_official
+
+    official_season = _two_division_season(repo, setup)
+    shared_official = make_official(repo, full_name="Shared Ref")
+    for official_fixture in (official_season["league_fixture"],
+                             official_season["cup_fixture"]):
+        official_assignment = assign_official(repo, official_fixture, shared_official)
+        repo.domain_transition("official-assignment", int(official_assignment["id"]),
+                               "confirmed", ACTOR, AT)
+    official_board = season_calendar_clashes(repo, official_season["season_id"],
+                                             as_of="2026-09-01")
+    assert official_board["official_clashes"] == 1
+    official_lines = official_board["lines"]
+    assert isinstance(official_lines, list)
+    assert ("official", "Shared Ref") in [
+        (row["kind"], row["resource"]) for row in official_lines]

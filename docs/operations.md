@@ -660,6 +660,34 @@ fixture is removed and the calendar re-judged, so relief
 counts breaches and overloaded weeks actually removed, never
 a model.  Only confirmed or completed appointments count
 toward double duty; offered assignments are not duties.
+`season calendar-clashes --season-id N --as-of D` names
+same-day collisions where league, cup or playoff fixtures claim
+one club, venue or official; same-competition double headers
+are that division's own fault and stay off the board.
+`season protected-dates` judges fixtures from the as-of date
+against a named protected window, its buffer zone reported
+apart from the window itself, with one exempt competition
+counted rather than silently dropped.  `season
+calendar-density` ranks clubs by their busiest rolling span
+across competitions and the share of load outside their main
+competition.  `season free-dates --season-id N --from-on D
+--to-on D` ranks candidate dates by clearance from the nearest
+fixture of the named clubs, a date counting free only when the
+rest rule holds either side of it.  `season
+postponement-displacement` measures each moved fixture's delay
+and knock-on against the other competitions, and `season
+phase-overlap` audits division spans against the season
+window, fixtures outside it verdicting first.
+`season player-load --season-id N --as-of D` derives minutes
+from locked sheets, match lengths and substitution minutes
+over a rolling window; `season player-congestion` and
+`season player-rest` judge match spans and rest gaps per
+player, bench namings excluded from match load.  `team
+rotation-depth` reports distinct and ever-present starters
+against the registered squad, `season youth-load` audits
+youth caps from stored birth dates, and `season
+return-readiness` names suspension and clearance blockers
+per approved player, missing clearance never reading as fit.
 `season tariff-consistency --season-id N` audits decided
 sanctions offence by offence: fine spread in basis points of
 the published tariff, ban and points spread across divisions,
