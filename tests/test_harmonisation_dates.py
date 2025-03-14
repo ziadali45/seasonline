@@ -8,7 +8,7 @@ from tests.factories import assert_refusals
 
 
 def _dates_fixture(fid: int, competition: str, on: date, home: str, away: str) -> DatedFixture:
-    return DatedFixture(harm_fixture_id=fid, harm_competition=competition, harm_on=on,
+    return DatedFixture(harm_fixture_id=fid, harm_competition=competition, harm_on=on,  # dated
                         harm_home_club=home, harm_away_club=away)
 
 
@@ -120,3 +120,27 @@ def test_phase_window_refuses_reversed_season() -> None:
     assert_refusals((("harm_phase_window", lambda: phase_lines(
         FREE_FIXTURES, season_starts_on=date(2027, 5, 29),
         season_ends_on=date(2026, 9, 1))),))
+
+
+def test_free_date_property_wider_rest_never_frees_more() -> None:
+    from seasonline.harmonisation_dates import free_date_lines
+
+    free_counts = []
+    for free_rest in range(0, 8):
+        free_board = free_date_lines(FREE_FIXTURES, from_on=date(2026, 9, 1),
+                                     to_on=date(2026, 10, 15), min_rest_days=free_rest,
+                                     limit=60)
+        assert all(row.free_clearance_days > free_rest for row in free_board)
+        free_counts.append(len(free_board))
+    assert free_counts == sorted(free_counts, reverse=True)
+
+
+def test_clash_property_fixture_order_never_changes_board() -> None:
+    from seasonline.harmonisation import clash_lines
+
+    order_fixtures = (
+        _dates_fixture(61, "Premier", date(2026, 9, 5), "Alpha", "Beta"),
+        _dates_fixture(62, "Cup", date(2026, 9, 5), "Alpha", "Gamma"),
+        _dates_fixture(63, "Cup", date(2026, 9, 12), "Beta", "Gamma"))
+    assert clash_lines(order_fixtures) == clash_lines(tuple(reversed(order_fixtures)))
+    assert len(clash_lines(order_fixtures)) == 1
