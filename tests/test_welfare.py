@@ -152,3 +152,26 @@ def test_player_rest_bounds_refuse_typed() -> None:
             rest_unused, min_rest_days=15)),
         ("welfare_rest_empty", lambda: player_rest_lines(rest_unused)),
     ))
+
+
+def test_load_property_wider_window_never_counts_less() -> None:
+    from seasonline.welfare import load_lines
+
+    load_facts = tuple(_appearance(1, date(2026, 9, day), "starter", 90)
+                       for day in (5, 12, 19, 26))
+    load_minutes = []
+    for load_window in (7, 14, 21, 28):
+        load_board = load_lines(load_facts, as_of=date(2026, 9, 26),
+                                window_days=load_window, max_minutes=10000,
+                                max_appearances=100)
+        load_minutes.append(load_board[0].load_minutes)
+    assert load_minutes == [90, 180, 270, 360]
+
+
+def test_derived_minutes_property_change_splits_the_match() -> None:
+    for change_minute in range(1, 106):
+        change_board = derive_appearances((
+            _naming(1, "starter", sub_off=change_minute),
+            _naming(2, "bench", sub_on=change_minute)))
+        change_total = sum(row.appearance_minutes for row in change_board)
+        assert change_total == 90, change_minute

@@ -71,7 +71,7 @@ def free_date_lines(fixtures: Sequence[DatedFixture], *, from_on: date, to_on: d
                  [:limit])
 
 
-class DisplacementLine(NamedTuple):
+class PostponementDisplacementLine(NamedTuple):
     """One postponed fixture and its cross-competition knock-on."""
 
     displaced_fixture_id: int
@@ -86,7 +86,7 @@ class DisplacementLine(NamedTuple):
 
 def displacement_lines(postponed: Sequence[tuple[DatedFixture, date]],
                        fixtures: Sequence[DatedFixture], *,
-                       min_gap_days: int = 3) -> tuple[DisplacementLine, ...]:
+                       min_gap_days: int = 3) -> tuple[PostponementDisplacementLine, ...]:
     """Postponement displacement across competitions.
 
     Each postponed fixture carries the date it was moved from;
@@ -102,7 +102,7 @@ def displacement_lines(postponed: Sequence[tuple[DatedFixture, date]],
     _dates_bad(not postponed, "harm_displaced_empty",
                "at least one postponed fixture is required")
     displaced_calendar = checked_fixtures(fixtures)
-    displaced_found: list[DisplacementLine] = []
+    displaced_found: list[PostponementDisplacementLine] = []
     for displaced_row, displaced_originally in postponed:
         _dates_bad(displaced_row.harm_on < displaced_originally, "harm_displaced_earlier",
                    "postponed fixture is scheduled before its original date")
@@ -116,7 +116,7 @@ def displacement_lines(postponed: Sequence[tuple[DatedFixture, date]],
         displaced_knock_on = sum(1 for gap in displaced_gaps if gap < min_gap_days)
         displaced_verdict = ("clashing" if displaced_gaps and min(displaced_gaps) == 0
                              else "squeezed" if displaced_knock_on else "clear")
-        displaced_found.append(DisplacementLine(
+        displaced_found.append(PostponementDisplacementLine(
             displaced_fixture_id=displaced_row.harm_fixture_id,
             displaced_competition=displaced_row.harm_competition,
             displaced_originally_on=displaced_originally,
