@@ -115,11 +115,42 @@ def test_calendar_clashes_name_shared_official(repo: Repository, setup: dict) ->
                              official_season["cup_fixture"]):
         official_assignment = assign_official(repo, official_fixture, shared_official)
         repo.domain_transition("official-assignment", int(official_assignment["id"]),
-                               "confirmed", ACTOR, AT)
+                               "confirmed", ACTOR, AT)  # shared official
     official_board = season_calendar_clashes(repo, official_season["season_id"],
-                                             as_of="2026-09-01")
+                                             as_of="2026-09-01")  # clash board
     assert official_board["official_clashes"] == 1
     official_lines = official_board["lines"]
     assert isinstance(official_lines, list)
     assert ("official", "Shared Ref") in [
         (row["kind"], row["resource"]) for row in official_lines]
+
+
+def test_protected_dates_exempt_competition_counted(repo: Repository, setup: dict) -> None:
+    from seasonline.harmonisation_adapters import season_protected_dates
+
+    exempt_season = _two_division_season(repo, setup)
+    exempt_board = season_protected_dates(
+        repo, exempt_season["season_id"], as_of="2026-09-01",
+        protected_starts_on="2026-09-05", protected_ends_on="2026-09-05",
+        exempt_competition="Cup")
+    assert exempt_board["exempt"] == 1 and exempt_board["ok"] is False
+    exempt_lines = exempt_board["lines"]
+    assert isinstance(exempt_lines, list) and len(exempt_lines) == 1
+    assert exempt_lines[0]["competition"] == "Premier"
+    assert exempt_board["blockers"] == [
+        f"protected_window:{exempt_lines[0]['fixture_id']}"]
+
+
+def test_free_dates_for_named_club_pair(repo: Repository, setup: dict) -> None:
+    from seasonline.harmonisation_adapters import season_free_dates
+
+    pair_season = _two_division_season(repo, setup)
+    pair_board = season_free_dates(repo, pair_season["season_id"], from_on="2026-09-01",
+                                   to_on="2026-09-30", club="Alpha", other_club="Beta",
+                                   min_rest_days=2, limit=3)
+    assert pair_board["clubs"] == ["Alpha", "Beta"]
+    pair_lines = pair_board["lines"]
+    assert isinstance(pair_lines, list) and len(pair_lines) == 3
+    assert pair_lines[0]["on"] == "2026-09-30"
+    assert pair_lines[0]["clearance_days"] == 25
+    assert pair_lines[0]["verdict"] == "wide"

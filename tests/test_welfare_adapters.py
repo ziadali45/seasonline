@@ -82,8 +82,8 @@ def test_youth_and_return_boards_over_seeded_season(repo: Repository, setup: dic
     youth_lines = youth_board["lines"]
     assert isinstance(youth_lines, list)
     assert all(row["minutes"] == 90 and row["minutes_over"] == 30 for row in youth_lines)
-    return_board = season_return_readiness(repo, board_season["season_id"],
-                                           as_of="2026-09-20")
+    return_board = season_return_readiness(
+        repo, board_season["season_id"], as_of="2026-09-20")
     assert return_board["players"] == 2 and return_board["ready"] == 2
     assert return_board["blocked"] == 0
 
@@ -95,7 +95,7 @@ def test_player_load_credits_substitution_minutes(repo: Repository, setup: dict)
     change_alpha = change_season["alpha"]
     change_bench = change_season["bench"]
     repo.domain_transition("fixture", int(change_season["fixture"]["id"]),
-                           "confirmed", ACTOR, AT)
+                           "confirmed", ACTOR, AT)  # fixture in play
     record_substitution(repo, change_season["fixture"], change_alpha,
                         change_season["starters"][1], change_bench[0], 63)
     change_board = season_player_load(repo, change_season["season_id"], as_of="2026-09-20")
@@ -106,3 +106,30 @@ def test_player_load_credits_substitution_minutes(repo: Repository, setup: dict)
     assert change_by_name["Ben Wing"]["minutes"] == 63
     assert change_by_name["Cal Sub"]["minutes"] == 27
     assert change_by_name["Cal Sub"]["substitute_appearances"] == 1
+
+
+def test_return_readiness_blocks_suspended_player(repo: Repository, setup: dict) -> None:
+    from seasonline.welfare_adapters import season_return_readiness
+    from tests.factories import make_suspension
+
+    blocked_season = _locked_sheet_season(repo, setup)
+    make_suspension(repo, blocked_season["starters"][0], matches_banned=3)
+    blocked_board = season_return_readiness(
+        repo, blocked_season["season_id"], as_of="2026-09-20")
+    assert blocked_board["players"] == 2 and blocked_board["blocked"] == 1
+    assert blocked_board["ready"] == 1
+    blocked_lines = blocked_board["lines"]
+    assert isinstance(blocked_lines, list)
+    assert blocked_lines[0]["player"] == "Alex Star"
+    assert blocked_lines[0]["blockers"] == ["suspension_active:3"]
+    assert blocked_lines[0]["matches_remaining"] == 3
+
+
+def test_youth_load_refuses_when_no_youth_players(repo: Repository, setup: dict) -> None:
+    from seasonline.errors import InputError
+    from seasonline.welfare_adapters import season_youth_load
+
+    adult_season = _locked_sheet_season(repo, setup)
+    with refused("squad_youth_none", InputError):
+        season_youth_load(repo, adult_season["season_id"], as_of="2026-09-20",
+                          youth_age=18)
