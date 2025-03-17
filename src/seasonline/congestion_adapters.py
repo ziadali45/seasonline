@@ -10,6 +10,8 @@ Nothing here writes.
 
 from __future__ import annotations
 
+from typing import TypedDict
+
 from seasonline.competition_adapters import _season_club_slots
 from seasonline.congestion_calendar import (
     competition_mix_lines,
@@ -43,6 +45,14 @@ from seasonline.repository import Repository
 from seasonline.timeutil import parse_date
 
 
+class _LoadKwargs(TypedDict):
+    """Shared weekly-load keyword shape, spelled once for its boards."""
+
+    cup_competition: str
+    playoff_competition: str
+    max_per_week: int
+
+
 def season_weekly_load(repo: Repository, season_id: int, *, as_of: str,
                        cup_competition: str = "Cup", playoff_competition: str = "Playoffs",
                        max_per_week: int = 3) -> dict[str, object]:
@@ -55,8 +65,8 @@ def season_weekly_load(repo: Repository, season_id: int, *, as_of: str,
     if not load_slots:
         raise RefusalError("weekly_load_no_fixtures",
                            f"season {season_id} has no fixtures from {as_of}")
-    load_kwargs = {"cup_competition": cup_competition,
-                   "playoff_competition": playoff_competition, "max_per_week": max_per_week}
+    load_kwargs: _LoadKwargs = {"cup_competition": cup_competition,
+        "playoff_competition": playoff_competition, "max_per_week": max_per_week}
     load_board = weekly_load_board(load_slots, **load_kwargs)
     load_summaries = weekly_load_summaries(load_slots, **load_kwargs)
     return {"season_id": season_id, "as_of": as_of, "cup_competition": cup_competition,

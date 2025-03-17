@@ -12,6 +12,7 @@ from seasonline.errors import RefusalError
 from seasonline.matchday_sheets import parse_player_ids
 from seasonline.repository import Repository
 from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, REGISTRATION_PLAYER_JOIN
+from seasonline.store import Row
 from seasonline.timeutil import age_on, parse_date
 from seasonline.welfare import (
     AppearanceFact,
@@ -84,12 +85,12 @@ def _season_appearances(repo: Repository, season_id: int, *,
         " JOIN players p ON p.id = r.player_id WHERE r.season_id = ?", (season_id,))}
     return list(derive_appearances(welfare_namings)), welfare_names
 
-def _approved_players(repo: Repository, season_id: int) -> list[dict[str, object]]:
+def _approved_players(repo: Repository, season_id: int) -> list[Row]:
     """Approved registered players of a season, name and birth date."""
-    return [dict(row) for row in repo.store.query(
+    return repo.store.query(
         "SELECT DISTINCT r.player_id, p.full_name, p.date_of_birth" + REGISTRATION_PLAYER_JOIN
         + " WHERE r.season_id = ? AND r.status = 'approved' ORDER BY r.player_id",
-        (season_id,))]
+        (season_id,))
 
 
 def _player_name(names: dict[int, str], player_id: int) -> str:

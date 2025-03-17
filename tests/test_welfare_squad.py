@@ -105,3 +105,27 @@ def test_return_facts_refuse_typed() -> None:
         ("squad_return_clearance_dates", lambda: return_verdict(
             ReturnFact(1, None, 0, 0, "full", None), as_of=return_day)),
     ))
+
+
+def test_rotation_deep_when_starts_shared_without_ever_present() -> None:
+    rotation_sheets = tuple((1, tuple(range(start, start + 11)))
+                            for start in (1, 6, 11, 16))
+    rotation_board = rotation_lines({1: tuple(range(1, 31))}, rotation_sheets,
+                                    thin_starters=13)
+    assert rotation_board[0].rotation_distinct_starters == 26
+    assert rotation_board[0].rotation_ever_present == 0
+    assert rotation_board[0].rotation_board_verdict == "deep"
+    assert rotation_board[0].rotation_unused_registered == 4
+
+
+def test_return_restricted_clearance_blocks_alone() -> None:
+    from datetime import date
+
+    from seasonline.welfare_squad import ReturnFact, return_verdict
+
+    restricted_verdict = return_verdict(
+        ReturnFact(9, None, 0, 0, "restricted", date(2027, 6, 30)),
+        as_of=date(2026, 10, 1))
+    assert restricted_verdict.ok is False
+    assert restricted_verdict.blockers == ("clearance_restricted",)
+    assert restricted_verdict.returnee_clearance_type == "restricted"
