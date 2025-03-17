@@ -123,3 +123,16 @@ def test_density_bounds_refuse_typed() -> None:
     ))
     density_single = density_lines(density_one, window_days=7, max_in_window=1)
     assert [row.density_verdict for row in density_single] == ["clear", "clear"]
+
+
+def test_density_stretched_at_cap_across_competitions() -> None:
+    from seasonline.harmonisation import density_lines
+
+    stretched_fixtures = (
+        _harm_fixture(71, "Premier", date(2026, 9, 5), "Alpha", "Beta"),
+        _harm_fixture(72, "Cup", date(2026, 9, 9), "Gamma", "Alpha"))
+    stretched_board = density_lines(stretched_fixtures, window_days=14, max_in_window=2)
+    assert stretched_board[0].density_club == "Alpha"
+    assert stretched_board[0].density_busiest_window == 2
+    assert stretched_board[0].density_verdict == "stretched"
+    assert stretched_board[0].density_cross_share_basis_points == 5000
