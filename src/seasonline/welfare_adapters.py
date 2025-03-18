@@ -87,8 +87,8 @@ def _season_appearances(repo: Repository, season_id: int, *,
 
 def _approved_players(repo: Repository, season_id: int) -> list[Row]:
     """Approved registered players of a season, name and birth date."""
-    return repo.store.query(
-        "SELECT DISTINCT r.player_id, p.full_name, p.date_of_birth" + REGISTRATION_PLAYER_JOIN
+    return repo.store.query("SELECT DISTINCT r.player_id, p.full_name, p.date_of_birth"
+        + REGISTRATION_PLAYER_JOIN
         + " WHERE r.season_id = ? AND r.status = 'approved' ORDER BY r.player_id",
         (season_id,))
 

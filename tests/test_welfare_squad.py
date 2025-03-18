@@ -123,9 +123,8 @@ def test_return_restricted_clearance_blocks_alone() -> None:
 
     from seasonline.welfare_squad import ReturnFact, return_verdict
 
-    restricted_verdict = return_verdict(
-        ReturnFact(9, None, 0, 0, "restricted", date(2027, 6, 30)),
-        as_of=date(2026, 10, 1))
+    restricted_verdict = return_verdict(ReturnFact(9, None, 0, 0, "restricted",
+        date(2027, 6, 30)), as_of=date(2026, 10, 1))
     assert restricted_verdict.ok is False
     assert restricted_verdict.blockers == ("clearance_restricted",)
     assert restricted_verdict.returnee_clearance_type == "restricted"
