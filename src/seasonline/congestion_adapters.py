@@ -64,7 +64,7 @@ def season_weekly_load(repo: Repository, season_id: int, *, as_of: str,
     load_slots, load_names = _season_club_slots(repo, season_id, as_of=as_of)
     if not load_slots:
         raise RefusalError("weekly_load_no_fixtures",
-                           f"season {season_id} has no fixtures from {as_of}")
+                           f"season {season_id} has no fixtures from {as_of} for weekly load")
     load_kwargs: _LoadKwargs = {"cup_competition": cup_competition,
         "playoff_competition": playoff_competition, "max_per_week": max_per_week}
     load_board = weekly_load_board(load_slots, **load_kwargs)
@@ -133,7 +133,7 @@ def _venue_rows(repo: Repository, season_id: int, *, as_of: str) -> list[dict[st
         " AND f.status IN ('scheduled', 'confirmed', 'postponed',"
         " 'played', 'forfeited') ORDER BY f.scheduled_on, f.id", (season_id, venue_day))
     if not venue_rows:
-        return []
+        return []  # no venue fixtures to clash
     venue_fixtures = sorted({(str(row["venue"]), str(row["competition"]),
          parse_date(str(row["scheduled_on"]), field="scheduled_on"))
         for row in venue_rows})
