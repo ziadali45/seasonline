@@ -41,3 +41,32 @@ def test_checked_officials_sort_by_name_and_refuse_malformed_facts() -> None:
         ("dev_confirmed_after_fixture", lambda: checked_officials((dev_official(6, "E Ref",
             assignments=(dev_assignment(2, confirmed_days_before=-1),)),))),
     ))
+
+
+def test_progression_ready_developing_blocked_and_top_grade() -> None:
+    from seasonline.official_development import progression_lines
+
+    prog_ready_rows = tuple(dev_assignment(100 + index, days=7 * index, tier=1,
+                                           observed=index < 3) for index in range(14))
+    prog_panel = (dev_official(11, "Ready Ref", grade=4, assignments=prog_ready_rows),
+        dev_official(12, "Young Ref", grade=2,
+                     assignments=(dev_assignment(201), dev_assignment(202, days=7))),
+        dev_official(13, "Absent Ref", grade=5,
+                     assignments=(dev_assignment(203, status="no-show"),)),
+        dev_official(14, "Senior Ref", grade=10, assignments=prog_ready_rows))
+    prog_board = progression_lines(prog_panel)
+    assert [row.prog_official for row in prog_board] == [
+        "Ready Ref", "Young Ref", "Absent Ref", "Senior Ref"]
+    prog_ready = prog_board[0]
+    assert prog_ready.prog_verdict == "ready_for_review" and prog_ready.prog_blockers == ()
+    assert prog_ready.prog_required_completed == 14 and prog_ready.prog_observed == 3
+    assert prog_ready.prog_observed_share_bp == 2142 and prog_ready.prog_highest_tier == 1
+    assert prog_ready.prog_stretch_matches == 14 and prog_ready.prog_next_grade == 5
+    assert prog_ready.prog_average_mark_milli is None
+    assert prog_board[1].prog_blockers == ("completed:2/12", "observed:0/3")
+    assert prog_board[2].prog_verdict == "blocked"
+    assert "no_shows:1" in prog_board[2].prog_blockers
+    assert prog_board[3].prog_verdict == "top_grade" and prog_board[3].prog_next_grade is None
+    assert_refusals((("dev_min_completed", lambda: progression_lines(prog_panel,
+            min_completed=0)), ("dev_min_observed", lambda: progression_lines(
+            prog_panel, min_observed=101))))

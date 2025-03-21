@@ -15,6 +15,7 @@ from datetime import date
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _dev_bad
+from seasonline.money import basis_points_of
 
 DEV_ROLES = ("referee", "assistant", "fourth-official", "assessor")
 DEV_ASSIGNMENT_ROLES = ("referee", "assistant-1", "assistant-2", "fourth-official", "assessor")
@@ -104,4 +105,74 @@ def completed_rows(fact: DevOfficialFact) -> tuple[DevAssignment, ...]:
                          if row.dev_assignment_status == "completed"),
                         key=lambda row: (row.dev_on, row.dev_fixture_id)))
 
+class ProgressionLine(NamedTuple):
+    """Grade-review readiness for one official, blockers named."""
 
+    prog_official_id: int
+    prog_official: str
+    prog_grade: int
+    prog_next_grade: int | None
+    prog_completed: int
+    prog_required_completed: int
+    prog_observed: int
+    prog_required_observed: int
+    prog_observed_share_bp: int
+    prog_highest_tier: int | None
+    prog_stretch_matches: int
+    prog_average_mark_milli: None
+    prog_verdict: str
+    prog_blockers: tuple[str, ...]
+
+
+def progression_lines(facts: Sequence[DevOfficialFact], *, min_completed: int = 10,
+                      min_observed: int = 3) -> tuple[ProgressionLine, ...]:
+    """Who is ready for a grade review, and what still blocks it.
+
+    The completed bar rises with grade (``min_completed`` plus
+    the grade itself) so a senior official is never waved
+    through on a junior evidence base; observed matches are
+    completed appointments an assessor also covered.  Stretch
+    matches are completed appointments in divisions whose
+    referee grade floor sits above the official's grade, the
+    appointments that test the next level.  No-shows and a
+    non-active status block outright; grade 10 has nowhere to
+    progress and verdicts ``top_grade`` instead of ready.
+    """
+    _dev_bad(not 1 <= min_completed <= 200, "dev_min_completed",
+             "minimum completed appointments must lie in 1..200")
+    _dev_bad(not 0 <= min_observed <= 100, "dev_min_observed",
+             "minimum observed appointments must lie in 0..100")
+    prog_found: list[ProgressionLine] = []
+    for prog_fact in checked_officials(facts):
+        prog_done = completed_rows(prog_fact)
+        prog_observed = sum(1 for row in prog_done if row.dev_observed)
+        prog_required_done = min_completed + prog_fact.dev_grade
+        prog_stretch = sum(1 for row in prog_done
+                           if max(1, 6 - row.dev_tier) > prog_fact.dev_grade)
+        prog_no_shows = sum(1 for row in prog_fact.dev_assignments
+                            if row.dev_assignment_status == "no-show")
+        prog_blockers = tuple(blocker for blocker in (
+            f"official_not_active:{prog_fact.dev_status}"
+            if prog_fact.dev_status != "active" else "",
+            f"completed:{len(prog_done)}/{prog_required_done}"
+            if len(prog_done) < prog_required_done else "",
+            f"observed:{prog_observed}/{min_observed}"
+            if prog_observed < min_observed else "",
+            f"no_shows:{prog_no_shows}" if prog_no_shows else "") if blocker)
+        prog_verdict = ("top_grade" if prog_fact.dev_grade >= 10
+                        else "ready_for_review" if not prog_blockers
+                        else "blocked" if prog_fact.dev_status != "active" or prog_no_shows
+                        else "developing")
+        prog_found.append(ProgressionLine(
+            prog_official_id=prog_fact.dev_official_id, prog_official=prog_fact.dev_name,
+            prog_grade=prog_fact.dev_grade,
+            prog_next_grade=prog_fact.dev_grade + 1 if prog_fact.dev_grade < 10 else None,
+            prog_completed=len(prog_done), prog_required_completed=prog_required_done,
+            prog_observed=prog_observed, prog_required_observed=min_observed,
+            prog_observed_share_bp=basis_points_of(prog_observed, len(prog_done)),
+            prog_highest_tier=min((row.dev_tier for row in prog_done), default=None),
+            prog_stretch_matches=prog_stretch, prog_average_mark_milli=None,
+            prog_verdict=prog_verdict, prog_blockers=prog_blockers))
+    prog_rank = {"ready_for_review": 0, "developing": 1, "blocked": 2, "top_grade": 3}
+    return tuple(sorted(prog_found, key=lambda row: (prog_rank[row.prog_verdict],
+                                                     -row.prog_completed, row.prog_official)))
