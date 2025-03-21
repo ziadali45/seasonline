@@ -176,3 +176,72 @@ def progression_lines(facts: Sequence[DevOfficialFact], *, min_completed: int = 
     prog_rank = {"ready_for_review": 0, "developing": 1, "blocked": 2, "top_grade": 3}
     return tuple(sorted(prog_found, key=lambda row: (prog_rank[row.prog_verdict],
                                                      -row.prog_completed, row.prog_official)))
+
+
+class FatigueLine(NamedTuple):
+    """Appointment load and rest pressure for one official."""
+
+    fat_official_id: int
+    fat_official: str
+    fat_duties: int
+    fat_busiest_window: int
+    fat_busiest_starts_on: date | None
+    fat_travel_km: int
+    fat_rest_breaches: int
+    fat_shortest_gap_days: int | None
+    fat_weekend_share_bp: int
+    fat_verdict: str
+    fat_blockers: tuple[str, ...]
+
+
+def fatigue_lines(facts: Sequence[DevOfficialFact], *, as_of: date,
+                  window_days: int = 28, max_in_window: int = 6,
+                  min_rest_days: int = 1) -> tuple[FatigueLine, ...]:
+    """Panel fatigue from confirmed and completed duties to ``as_of``.
+
+    Offered, declined and no-show appointments are not duties
+    and never load an official.  The busiest rolling
+    ``window_days`` span is the load that matters; rest
+    breaches count consecutive duties closer than
+    ``min_rest_days`` clear days between them, and travel is
+    the stored kilometres over the same duties.  Above the
+    window cap, or with two rest breaches, an official is
+    ``fatigued``; on the cap or with one breach, ``stretched``.
+    """
+    _dev_bad(not 1 <= window_days <= 92, "dev_fatigue_window",
+             "fatigue window must lie in 1..92 days")
+    _dev_bad(not 1 <= max_in_window <= 31, "dev_fatigue_cap",
+             "fatigue window cap must lie in 1..31 duties")
+    _dev_bad(not 0 <= min_rest_days <= 14, "dev_fatigue_rest",
+             "fatigue rest rule must lie in 0..14 days")
+    fat_found: list[FatigueLine] = []
+    for fat_fact in checked_officials(facts):
+        fat_duties = tuple(sorted((row for row in fat_fact.dev_assignments
+            if row.dev_assignment_status in ("confirmed", "completed")
+            and row.dev_on <= as_of), key=lambda row: (row.dev_on, row.dev_fixture_id)))
+        fat_days = [row.dev_on for row in fat_duties]
+        fat_busiest = max(((sum(1 for day in fat_days
+                                 if 0 <= (day - start).days < window_days), start)
+                           for start in fat_days), default=(0, None))
+        fat_gaps = [(later - earlier).days - 1
+                    for earlier, later in zip(fat_days, fat_days[1:], strict=False)]
+        fat_breaches = sum(1 for gap in fat_gaps if gap < min_rest_days)
+        fat_blockers = tuple(blocker for blocker in (
+            f"busiest_window:{fat_busiest[0]}/{max_in_window}"
+            if fat_busiest[0] > max_in_window else "",
+            f"rest_breaches:{fat_breaches}" if fat_breaches else "") if blocker)
+        fat_verdict = ("fatigued" if fat_busiest[0] > max_in_window or fat_breaches >= 2
+                       else "stretched" if fat_busiest[0] == max_in_window or fat_breaches
+                       else "clear")  # fatigue verdict
+        fat_found.append(FatigueLine(fat_official_id=fat_fact.dev_official_id,
+            fat_official=fat_fact.dev_name, fat_duties=len(fat_duties),
+            fat_busiest_window=fat_busiest[0], fat_busiest_starts_on=fat_busiest[1],
+            fat_travel_km=sum(row.dev_travel_km for row in fat_duties),
+            fat_rest_breaches=fat_breaches,
+            fat_shortest_gap_days=min(fat_gaps, default=None),
+            fat_weekend_share_bp=basis_points_of(
+                sum(1 for day in fat_days if day.weekday() >= 5), len(fat_days)),
+            fat_verdict=fat_verdict, fat_blockers=fat_blockers))
+    fat_rank = {"fatigued": 0, "stretched": 1, "clear": 2}
+    return tuple(sorted(fat_found, key=lambda row: (fat_rank[row.fat_verdict],
+                                                    -row.fat_busiest_window, row.fat_official)))

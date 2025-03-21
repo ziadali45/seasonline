@@ -70,3 +70,32 @@ def test_progression_ready_developing_blocked_and_top_grade() -> None:
     assert_refusals((("dev_min_completed", lambda: progression_lines(prog_panel,
             min_completed=0)), ("dev_min_observed", lambda: progression_lines(
             prog_panel, min_observed=101))))
+
+
+def test_fatigue_board_counts_duties_rest_and_travel_exactly() -> None:
+    from seasonline.official_development import fatigue_lines
+
+    fat_busy_rows = tuple(dev_assignment(300 + index, days=index, travel_km=10)
+                          for index in range(7))
+    fat_panel = (dev_official(21, "Busy Ref", assignments=fat_busy_rows),
+        dev_official(22, "Calm Ref", assignments=(
+            dev_assignment(310, days=0), dev_assignment(311, days=7, status="declined"),
+            dev_assignment(312, days=14, status="confirmed"))),
+        dev_official(23, "Idle Ref"))
+    fat_board = fatigue_lines(fat_panel, as_of=date(2026, 10, 3), window_days=28,
+                              max_in_window=6, min_rest_days=1)
+    fat_busy = fat_board[0]
+    assert fat_busy.fat_official == "Busy Ref" and fat_busy.fat_verdict == "fatigued"
+    assert fat_busy.fat_duties == 7 and fat_busy.fat_busiest_window == 7
+    assert fat_busy.fat_busiest_starts_on == DEV_SEP5 and fat_busy.fat_travel_km == 70
+    assert fat_busy.fat_rest_breaches == 6 and fat_busy.fat_shortest_gap_days == 0
+    assert fat_busy.fat_blockers == ("busiest_window:7/6", "rest_breaches:6")
+    fat_calm = next(row for row in fat_board if row.fat_official == "Calm Ref")
+    assert fat_calm.fat_duties == 2 and fat_calm.fat_verdict == "clear"
+    assert fat_calm.fat_shortest_gap_days == 13
+    fat_idle = next(row for row in fat_board if row.fat_official == "Idle Ref")
+    assert fat_idle.fat_busiest_starts_on is None and fat_idle.fat_weekend_share_bp == 0
+    assert_refusals((("dev_fatigue_window", lambda: fatigue_lines(fat_panel,
+            as_of=DEV_SEP5, window_days=0)), ("dev_fatigue_cap", lambda: fatigue_lines(
+            fat_panel, as_of=DEV_SEP5, max_in_window=32)), ("dev_fatigue_rest",
+            lambda: fatigue_lines(fat_panel, as_of=DEV_SEP5, min_rest_days=15))))
