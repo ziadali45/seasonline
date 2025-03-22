@@ -99,3 +99,31 @@ def test_fatigue_board_counts_duties_rest_and_travel_exactly() -> None:
             as_of=DEV_SEP5, window_days=0)), ("dev_fatigue_cap", lambda: fatigue_lines(
             fat_panel, as_of=DEV_SEP5, max_in_window=32)), ("dev_fatigue_rest",
             lambda: fatigue_lines(fat_panel, as_of=DEV_SEP5, min_rest_days=15))))
+
+
+def test_mentor_pairing_prefers_gap_role_city_and_other_division() -> None:
+    from seasonline.official_development_boards import mentor_lines
+
+    mentor_panel = (
+        dev_official(31, "Young Ref", grade=3, city="Leeds", club="Alpha",
+                     assignments=(dev_assignment(401, division="Premier"),)),
+        dev_official(32, "Near Mentor", grade=6, city="Leeds", club="Beta",
+                     assignments=(dev_assignment(402, division="Cup"),)),
+        dev_official(33, "Far Mentor", grade=10, city="York", club="Gamma"),
+        dev_official(34, "Club Mentor", grade=6, city="Leeds", club="Alpha"),
+        dev_official(35, "Lone Assistant", grade=2, role="assistant", club="Delta"))
+    mentor_board = mentor_lines(mentor_panel)
+    mentor_young = next(row for row in mentor_board if row.mentor_mentee == "Young Ref")
+    assert mentor_young.mentor_name == "Near Mentor" and mentor_young.mentor_grade_gap == 3
+    assert mentor_young.mentor_score == 145 and mentor_young.mentor_verdict == "paired"
+    assert mentor_young.mentor_reasons == (
+        "grade_gap:3", "same_role", "same_city", "different_division")
+    mentor_lone = next(row for row in mentor_board
+                       if row.mentor_mentee == "Lone Assistant")
+    assert mentor_lone.mentor_name == "Club Mentor"  # tie broken by name
+    mentor_capped = mentor_lines(mentor_panel, max_mentees=1)
+    assert sum(1 for row in mentor_capped if row.mentor_verdict == "paired") == 2
+    assert_refusals((("dev_mentee_grade", lambda: mentor_lines(mentor_panel,
+            mentee_max_grade=10)), ("dev_mentor_gap", lambda: mentor_lines(
+            mentor_panel, min_grade_gap=0)), ("dev_mentor_capacity",
+            lambda: mentor_lines(mentor_panel, max_mentees=21))))
