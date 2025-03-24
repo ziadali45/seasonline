@@ -15,6 +15,7 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _board_bad
+from seasonline.money import basis_points_of as _obs_bp
 from seasonline.official_development import (
     DevOfficialFact,
     checked_officials,
@@ -111,3 +112,66 @@ def mentor_lines(facts: Sequence[DevOfficialFact], *, mentee_max_grade: int = 5,
             mentor_score=mentor_best_score, mentor_verdict="paired",
             mentor_reasons=mentor_best_reasons))
     return tuple(mentor_found)
+
+
+class ObservationLine(NamedTuple):
+    """Observed-match trend and role consistency for one official."""
+
+    obs_official_id: int
+    obs_official: str
+    obs_completed: int
+    obs_observed: int
+    obs_observed_share_bp: int
+    obs_first_half_observed: int
+    obs_second_half_observed: int
+    obs_trend: str
+    obs_modal_role: str | None
+    obs_modal_role_share_bp: int
+    obs_tiers_covered: tuple[int, ...]
+    obs_verdict: str
+
+
+def observation_lines(facts: Sequence[DevOfficialFact], *,
+                      min_observed_share_bp: int = 2000) -> tuple[ObservationLine, ...]:
+    """How often, and how recently, each official is observed.
+
+    Completed appointments split into first and second halves
+    by date; observed counts in each half give the trend, so
+    an official observed early and never since reads
+    ``falling`` however good the season share looks.  Role
+    consistency is the modal assignment role's share of
+    completed appointments.  Below ``min_observed_share_bp``
+    an official with completed matches is ``rarely_observed``;
+    with none completed, ``unobserved`` -- never a clear board.
+    """
+    _board_bad(not 0 <= min_observed_share_bp <= 10_000, "dev_observed_share",
+               "minimum observed share must lie in 0..10000bp")
+
+    obs_found: list[ObservationLine] = []
+    for obs_fact in checked_officials(facts):
+        obs_done = completed_rows(obs_fact)
+        obs_half = len(obs_done) // 2
+        obs_first = sum(1 for row in obs_done[:obs_half] if row.dev_observed)
+        obs_second = sum(1 for row in obs_done[obs_half:] if row.dev_observed)
+        obs_observed = obs_first + obs_second
+        obs_share = _obs_bp(obs_observed, len(obs_done))
+        obs_roles = Counter(row.dev_assignment_role for row in obs_done)
+        obs_modal = (min(obs_roles, key=lambda role: (-obs_roles[role], role))
+                     if obs_roles else None)
+        obs_verdict = ("unobserved" if not obs_done
+                       else "rarely_observed" if obs_share < min_observed_share_bp
+                       else "observed")
+        obs_found.append(ObservationLine(obs_official_id=obs_fact.dev_official_id,
+            obs_official=obs_fact.dev_name, obs_completed=len(obs_done),
+            obs_observed=obs_observed, obs_observed_share_bp=obs_share,
+            obs_first_half_observed=obs_first, obs_second_half_observed=obs_second,
+            obs_trend=("rising" if obs_second > obs_first
+                       else "falling" if obs_second < obs_first else "flat"),
+            obs_modal_role=obs_modal,
+            obs_modal_role_share_bp=_obs_bp(obs_roles[obs_modal], len(obs_done))
+            if obs_modal else 0,
+            obs_tiers_covered=tuple(sorted({row.dev_tier for row in obs_done})),
+            obs_verdict=obs_verdict))
+    obs_rank = {"rarely_observed": 0, "unobserved": 1, "observed": 2}
+    return tuple(sorted(obs_found, key=lambda row: (obs_rank[row.obs_verdict],
+                                                    row.obs_observed_share_bp, row.obs_official)))

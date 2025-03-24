@@ -127,3 +127,28 @@ def test_mentor_pairing_prefers_gap_role_city_and_other_division() -> None:
             mentee_max_grade=10)), ("dev_mentor_gap", lambda: mentor_lines(
             mentor_panel, min_grade_gap=0)), ("dev_mentor_capacity",
             lambda: mentor_lines(mentor_panel, max_mentees=21))))
+
+
+def test_observation_trend_halves_and_role_consistency() -> None:
+    from seasonline.official_development_boards import observation_lines
+
+    obs_rows = tuple(dev_assignment(500 + index, days=7 * index, tier=1 + index % 2,
+                                    role="referee" if index < 3 else "assistant-1",
+                                    observed=index >= 2) for index in range(4))
+    obs_panel = (dev_official(41, "Watched Ref", assignments=obs_rows),
+                 dev_official(42, "Unwatched Ref",
+                              assignments=(dev_assignment(510), dev_assignment(511, days=7))),
+                 dev_official(43, "New Ref"))
+    obs_board = observation_lines(obs_panel)
+    assert [row.obs_official for row in obs_board] == ["Unwatched Ref", "New Ref", "Watched Ref"]
+    obs_watched = obs_board[2]
+    assert obs_watched.obs_observed == 2 and obs_watched.obs_observed_share_bp == 5000
+    assert (obs_watched.obs_first_half_observed,
+            obs_watched.obs_second_half_observed) == (0, 2)
+    assert obs_watched.obs_trend == "rising" and obs_watched.obs_modal_role == "referee"
+    assert obs_watched.obs_modal_role_share_bp == 7500
+    assert obs_watched.obs_tiers_covered == (1, 2) and obs_watched.obs_verdict == "observed"
+    assert obs_board[0].obs_verdict == "rarely_observed" and obs_board[0].obs_trend == "flat"
+    assert obs_board[1].obs_verdict == "unobserved" and obs_board[1].obs_modal_role is None
+    assert_refusals((("dev_observed_share", lambda: observation_lines(
+        obs_panel, min_observed_share_bp=10_001)),))
