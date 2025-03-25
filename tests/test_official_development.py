@@ -152,3 +152,29 @@ def test_observation_trend_halves_and_role_consistency() -> None:
     assert obs_board[1].obs_verdict == "unobserved" and obs_board[1].obs_modal_role is None
     assert_refusals((("dev_observed_share", lambda: observation_lines(
         obs_panel, min_observed_share_bp=10_001)),))
+
+
+def test_reliability_decided_offers_and_confirmation_lead() -> None:
+    from seasonline.official_development_boards import reliability_lines
+
+    rel_rows = (dev_assignment(601, confirmed_days_before=6),
+                dev_assignment(602, days=7, confirmed_days_before=1),
+                dev_assignment(603, days=14, status="declined"),
+                dev_assignment(604, days=21, status="confirmed", confirmed_days_before=3))
+    rel_panel = (dev_official(51, "Steady Ref", assignments=rel_rows),
+                 dev_official(52, "Missing Ref",
+                              assignments=(dev_assignment(605, status="no-show"),)),
+                 dev_official(53, "Waiting Ref"))
+    rel_board = reliability_lines(rel_panel)
+    assert [row.rel_official for row in rel_board] == ["Missing Ref", "Steady Ref", "Waiting Ref"]
+    rel_steady = rel_board[1]
+    assert rel_steady.rel_offers == 4 and rel_steady.rel_pending == 1
+    assert rel_steady.rel_reliability_bp == 6666 and rel_steady.rel_decline_bp == 3333
+    assert rel_steady.rel_median_confirm_lead_days == 3
+    assert rel_steady.rel_late_confirmations == 1 and rel_steady.rel_verdict == "unreliable"
+    assert rel_steady.rel_blockers == ("reliability:6666bp",)
+    assert rel_board[0].rel_blockers == ("no_shows:1", "reliability:0bp")
+    assert rel_board[2].rel_verdict == "no_offers"
+    assert rel_board[2].rel_median_confirm_lead_days is None
+    assert_refusals((("dev_late_confirm", lambda: reliability_lines(
+        rel_panel, late_confirm_days=31)),))

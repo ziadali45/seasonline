@@ -175,3 +175,73 @@ def observation_lines(facts: Sequence[DevOfficialFact], *,
     obs_rank = {"rarely_observed": 0, "unobserved": 1, "observed": 2}
     return tuple(sorted(obs_found, key=lambda row: (obs_rank[row.obs_verdict],
                                                     row.obs_observed_share_bp, row.obs_official)))
+
+
+class ReliabilityLine(NamedTuple):
+    """Offer-to-completion reliability for one official."""
+
+    rel_official_id: int
+    rel_official: str
+    rel_offers: int
+    rel_completed: int
+    rel_declined: int
+    rel_no_shows: int
+    rel_pending: int
+    rel_reliability_bp: int
+    rel_decline_bp: int
+    rel_median_confirm_lead_days: int | None
+    rel_late_confirmations: int
+    rel_verdict: str
+    rel_blockers: tuple[str, ...]
+
+
+def reliability_lines(facts: Sequence[DevOfficialFact], *,
+                      late_confirm_days: int = 2) -> tuple[ReliabilityLine, ...]:
+    """Whether offers become completed appointments, and how late.
+
+    Reliability is completed over decided offers (completed,
+    declined and no-show); pending offered or confirmed
+    appointments are counted apart, never as failures.
+    Confirmation lead is fixture date minus ``confirmed_on``
+    where stored; a lead under ``late_confirm_days`` is a late
+    confirmation, and the median is the lower median so one
+    early confirmation cannot hide a late pattern.  Any
+    no-show, or reliability under 7000bp on decided offers,
+    verdicts ``unreliable``; under 9000bp, ``watch``.
+    """
+    _board_bad(not 0 <= late_confirm_days <= 30, "dev_late_confirm",
+               "late confirmation window must lie in 0..30 days")
+    rel_found: list[ReliabilityLine] = []
+    for rel_fact in checked_officials(facts):
+        rel_rows = rel_fact.dev_assignments
+        rel_completed = sum(1 for row in rel_rows
+                            if row.dev_assignment_status == "completed")
+        rel_declined = sum(1 for row in rel_rows if row.dev_assignment_status == "declined")
+        rel_no_shows = sum(1 for row in rel_rows if row.dev_assignment_status == "no-show")
+        rel_decided = rel_completed + rel_declined + rel_no_shows
+        rel_reliability = _obs_bp(rel_completed, rel_decided)
+        rel_leads = sorted((row.dev_on - row.dev_confirmed_on).days for row in rel_rows
+                           if row.dev_confirmed_on is not None
+                           and row.dev_assignment_status in ("confirmed", "completed"))
+        rel_blockers = tuple(blocker for blocker in (
+            f"no_shows:{rel_no_shows}" if rel_no_shows else "",
+            f"reliability:{rel_reliability}bp" if rel_decided and rel_reliability < 9000
+            else "") if blocker)
+        rel_verdict = ("no_offers" if not rel_rows
+                       else "unreliable" if rel_no_shows
+                       or (rel_decided and rel_reliability < 7000)
+                       else "watch" if rel_decided and rel_reliability < 9000
+                       else "reliable")
+        rel_found.append(ReliabilityLine(rel_official_id=rel_fact.dev_official_id,
+            rel_official=rel_fact.dev_name, rel_offers=len(rel_rows),
+            rel_completed=rel_completed, rel_declined=rel_declined,
+            rel_no_shows=rel_no_shows, rel_pending=len(rel_rows) - rel_decided,
+            rel_reliability_bp=rel_reliability,
+            rel_decline_bp=_obs_bp(rel_declined, rel_decided),
+            rel_median_confirm_lead_days=(rel_leads[(len(rel_leads) - 1) // 2]
+                                          if rel_leads else None),
+            rel_late_confirmations=sum(1 for lead in rel_leads if lead < late_confirm_days),
+            rel_verdict=rel_verdict, rel_blockers=rel_blockers))
+    rel_rank = {"unreliable": 0, "watch": 1, "no_offers": 2, "reliable": 3}
+    return tuple(sorted(rel_found, key=lambda row: (rel_rank[row.rel_verdict],
+                                                    row.rel_reliability_bp, row.rel_official)))
