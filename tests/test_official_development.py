@@ -178,3 +178,32 @@ def test_reliability_decided_offers_and_confirmation_lead() -> None:
     assert rel_board[2].rel_median_confirm_lead_days is None
     assert_refusals((("dev_late_confirm", lambda: reliability_lines(
         rel_panel, late_confirm_days=31)),))
+
+
+def test_pathway_summary_composes_boards_and_licence_expiry() -> None:
+    from seasonline.official_development import fatigue_lines, progression_lines
+    from seasonline.official_development_boards import reliability_lines
+    from seasonline.official_pathway_summary import LicenceFact, pathway_lines
+
+    path_rows = tuple(dev_assignment(700 + index, days=7 * index, observed=index < 3,
+                                     confirmed_days_before=5) for index in range(14))
+    path_panel = (dev_official(61, "Ready Ref", grade=4, assignments=path_rows),
+                  dev_official(62, "Young Ref", grade=2,
+                               assignments=(dev_assignment(720),)))
+    path_board = pathway_lines(progression_lines(path_panel),
+        fatigue_lines(path_panel, as_of=date(2026, 12, 31)),
+        reliability_lines(path_panel),
+        (LicenceFact(61, date(2027, 6, 1)), LicenceFact(62, date(2026, 12, 20))),
+        as_of=date(2026, 12, 31))
+    assert [row.path_official for row in path_board] == ["Young Ref", "Ready Ref"]
+    assert path_board[1].path_verdict == "ready" and path_board[1].ok is True
+    assert path_board[1].path_licence_days_left == 152
+    assert path_board[0].path_verdict == "blocked"
+    assert "licence:expired:11d" in path_board[0].blockers
+    assert "progression:completed:1/12" in path_board[0].blockers
+    assert_refusals((("dev_pathway_panel_mismatch", lambda: pathway_lines(
+            progression_lines(path_panel), fatigue_lines(path_panel[:1], as_of=DEV_SEP5),
+            reliability_lines(path_panel), (), as_of=DEV_SEP5)),
+        ("dev_licence_warn", lambda: pathway_lines(progression_lines(path_panel),
+            fatigue_lines(path_panel, as_of=DEV_SEP5), reliability_lines(path_panel), (),
+            as_of=DEV_SEP5, licence_warn_days=366))))
