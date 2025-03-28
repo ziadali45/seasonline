@@ -18,6 +18,7 @@ from datetime import date
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _lic_bad
+from seasonline.venue_certification import VenueFacts, certify_venue
 
 LIC_REQUIRED_DOCUMENTS = ("licence", "insurance", "constitution")
 LIC_EVIDENCE_DOCUMENTS = ("licence", "insurance", "constitution",
@@ -115,3 +116,106 @@ def document_state(fact: ClubFact, doc_type: str, *, as_of: date) -> str:
         if lic_state in lic_states:
             return lic_state
     return "missing"
+
+
+class LicenceLine(NamedTuple):
+    """Licence criteria checklist verdict for one club."""
+
+    licence_team_id: int
+    licence_club: str
+    licence_division: str
+    licence_tier: int
+    licence_score_bp: int
+    licence_venue_level: str | None
+    licence_required_level: str
+    licence_squad: int
+    licence_roster_min: int
+    licence_overdue_cents: int
+    licence_documents_valid: int
+    licence_verdict: str
+    licence_blockers: tuple[str, ...]
+
+
+def _required_venue_level(tier: int) -> str:
+    """Certification level a division tier must be hosted at."""
+    return "A" if tier <= 1 else "B" if tier == 2 else "C" if tier <= 4 \
+        else "D" if tier <= 6 else "E"
+
+
+def licence_lines(facts: Sequence[ClubFact], *, as_of: date,
+                  pass_score_bp: int = 7000,
+                  changing_rooms: int = 2) -> tuple[LicenceLine, ...]:
+    """Weighted licence checklist: venue, squad, fees, papers, contact.
+
+    Weights are venue 2500bp, squad 2000bp, fees 2000bp,
+    required documents 2500bp shared across licence,
+    insurance and constitution, and contact 1000bp.  Venue
+    certification reads stored capacity, surface and pitches
+    with floodlights at the standing 200-lux assumption and
+    caller-supplied changing rooms, as the venue certification
+    board takes them; a venue missing capacity or surface
+    scores nothing for the
+    criterion and names the missing fact.  Fees pass only
+    with no overdue balance.  ``licensed`` needs the pass
+    score and no blocker; a passing score with blockers is
+    ``conditional``; below it, ``refused``.
+    """
+    _lic_bad(not 1 <= pass_score_bp <= 10_000, "lic_pass_score",
+             "licence pass score must lie in 1..10000bp")
+    _lic_bad(not 0 <= changing_rooms <= 40, "lic_changing_rooms",
+             "licence changing rooms must lie in 0..40")
+    licence_found: list[LicenceLine] = []
+    for lic_fact in checked_clubs(facts):
+        licence_blockers: list[str] = []
+        licence_score = 0
+        licence_required_level = _required_venue_level(lic_fact.lic_tier)
+        licence_venue_level: str | None = None
+        if lic_fact.lic_venue_name is None:
+            licence_blockers.append("venue:missing")
+        elif lic_fact.lic_venue_status != "active":
+            licence_blockers.append(f"venue:not_active:{lic_fact.lic_venue_status}")
+        elif lic_fact.lic_venue_capacity is None or not lic_fact.lic_venue_surface:
+            licence_blockers.append("venue:facts_missing")
+        if (lic_fact.lic_venue_name is not None and lic_fact.lic_venue_status == "active"
+                and lic_fact.lic_venue_capacity is not None and lic_fact.lic_venue_surface):
+            licence_venue_level = certify_venue(VenueFacts(
+                facts_capacity=lic_fact.lic_venue_capacity,
+                facts_floodlight_lux=200 if lic_fact.lic_venue_floodlights else 0,
+                facts_surface=lic_fact.lic_venue_surface.strip().lower(),
+                facts_pitches=lic_fact.lic_venue_pitches,
+                facts_changing_rooms=changing_rooms)).certified_level
+            if licence_venue_level <= licence_required_level:
+                licence_score += 2500
+            if licence_venue_level > licence_required_level:
+                licence_blockers.append(
+                    f"venue:level_{licence_venue_level}_below_{licence_required_level}")
+        licence_score += 2000 if lic_fact.lic_squad >= lic_fact.lic_roster_min else 0
+        if lic_fact.lic_squad < lic_fact.lic_roster_min:
+            licence_blockers.append(f"squad:{lic_fact.lic_squad}/{lic_fact.lic_roster_min}")
+        licence_score += 2000 if lic_fact.lic_overdue_cents == 0 else 0
+        if lic_fact.lic_overdue_cents:
+            licence_blockers.append(f"fees_overdue:{lic_fact.lic_overdue_cents}c")
+        licence_valid_docs = 0
+        for lic_kind in LIC_REQUIRED_DOCUMENTS:
+            lic_state = document_state(lic_fact, lic_kind, as_of=as_of)
+            if lic_state in ("valid", "expiring"):
+                licence_valid_docs += 1
+            if lic_state not in ("valid", "expiring"):
+                licence_blockers.append(f"document_{lic_kind}:{lic_state}")
+        licence_score += 2500 * licence_valid_docs // len(LIC_REQUIRED_DOCUMENTS)
+        licence_score += 1000 if lic_fact.lic_contact else 0
+        if not lic_fact.lic_contact:
+            licence_blockers.append("contact:missing")
+        licence_verdict = ("licensed" if licence_score >= pass_score_bp and not licence_blockers
+                       else "conditional" if licence_score >= pass_score_bp else "refused")
+        licence_found.append(LicenceLine(licence_team_id=lic_fact.lic_team_id,
+            licence_club=lic_fact.lic_club, licence_division=lic_fact.lic_division,
+            licence_tier=lic_fact.lic_tier, licence_score_bp=licence_score,
+            licence_venue_level=licence_venue_level, licence_required_level=licence_required_level,
+            licence_squad=lic_fact.lic_squad, licence_roster_min=lic_fact.lic_roster_min,
+            licence_overdue_cents=lic_fact.lic_overdue_cents,
+            licence_documents_valid=licence_valid_docs, licence_verdict=licence_verdict,
+            licence_blockers=tuple(licence_blockers)))
+    licence_rank = {"refused": 0, "conditional": 1, "licensed": 2}
+    return tuple(sorted(licence_found, key=lambda row: (licence_rank[row.licence_verdict],
+                                                    row.licence_score_bp, row.licence_club)))

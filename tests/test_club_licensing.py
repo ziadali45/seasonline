@@ -42,3 +42,27 @@ def test_checked_clubs_and_document_state_calendar_wins() -> None:
             (lic_club(5, "C", lic_open_cents=100, lic_overdue_cents=200),))),
         ("lic_document_status", lambda: checked_clubs((lic_club(6, "D", lic_documents=(
             lic_document("licence", status="pending"),)),)))))
+
+
+def test_licence_checklist_scores_criteria_and_names_blockers() -> None:
+    from seasonline.club_licensing import licence_lines
+
+    lic_panel = (lic_club(11, "Alpha"),
+        lic_club(12, "Beta", lic_squad=9, lic_overdue_cents=5000, lic_open_cents=5000),
+        lic_club(13, "Gamma", lic_venue_name=None, lic_contact=False,
+                 lic_documents=(lic_document("licence"),)))
+    lic_board = licence_lines(lic_panel, as_of=LIC_AS_OF, changing_rooms=4)
+    assert [row.licence_club for row in lic_board] == ["Gamma", "Beta", "Alpha"]
+    lic_alpha = lic_board[2]
+    assert lic_alpha.licence_verdict == "licensed" and lic_alpha.licence_score_bp == 10000
+    assert lic_alpha.licence_venue_level == "B" and lic_alpha.licence_required_level == "B"
+    assert lic_alpha.licence_documents_valid == 3 and lic_alpha.licence_blockers == ()
+    lic_beta = lic_board[1]
+    assert lic_beta.licence_score_bp == 6000 and lic_beta.licence_verdict == "refused"
+    assert lic_beta.licence_blockers == ("squad:9/11", "fees_overdue:5000c")
+    lic_gamma = lic_board[0]
+    assert lic_gamma.licence_score_bp == 4000 + 2500 // 3
+    assert lic_gamma.licence_blockers == ("venue:missing", "document_insurance:missing",
+                                      "document_constitution:missing", "contact:missing")
+    assert_refusals((("lic_pass_score", lambda: licence_lines(lic_panel,
+        as_of=LIC_AS_OF, pass_score_bp=0)),))
