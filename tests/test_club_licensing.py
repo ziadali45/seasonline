@@ -66,3 +66,35 @@ def test_licence_checklist_scores_criteria_and_names_blockers() -> None:
                                       "document_constitution:missing", "contact:missing")
     assert_refusals((("lic_pass_score", lambda: licence_lines(lic_panel,
         as_of=LIC_AS_OF, pass_score_bp=0)),))
+
+
+def test_renewal_readiness_and_horizon_escalation() -> None:
+    from seasonline.club_licensing import horizon_lines, renewal_lines
+
+    renewal_panel = (lic_club(21, "Alpha"),
+        lic_club(22, "Beta", lic_documents=(
+            lic_document("licence", expires_on=date(2026, 10, 15)),
+            lic_document("insurance", expires_on=date(2026, 9, 10)),
+            lic_document("constitution", expires_on=None))),
+        lic_club(23, "Gamma", lic_documents=(
+            lic_document("licence", expires_on=date(2026, 7, 1)),)))
+    renewal_board = renewal_lines(renewal_panel, as_of=LIC_AS_OF)
+    assert [row.renewal_club for row in renewal_board] == ["Gamma", "Beta", "Alpha"]
+    assert renewal_board[0].renewal_verdict == "overdue"
+    assert renewal_board[0].renewal_licence_days_left == -62
+    renewal_beta = renewal_board[1]
+    assert renewal_beta.renewal_verdict == "due_soon"
+    assert renewal_beta.renewal_next_expiry_kind == "insurance"
+    assert renewal_beta.renewal_next_expiry_on == date(2026, 9, 10)
+    assert renewal_beta.renewal_documents_expiring == 1
+    assert renewal_beta.renewal_blockers == ("document_constitution:no_expiry",)
+    assert renewal_board[2].renewal_verdict == "ready"
+    horizon_board = horizon_lines(renewal_panel, as_of=LIC_AS_OF, horizon_days=90)
+    assert [(row.horizon_club, row.horizon_document, row.horizon_verdict)
+            for row in horizon_board] == [("Gamma", "licence", "overdue"),
+                ("Beta", "insurance", "critical"), ("Beta", "licence", "watch")]
+    assert horizon_board[0].horizon_escalation == "board"
+    assert horizon_board[1].horizon_escalation == "owner"
+    assert_refusals((("lic_renewal_warn", lambda: renewal_lines(renewal_panel,
+            as_of=LIC_AS_OF, warn_days=366)), ("lic_horizon_days",
+            lambda: horizon_lines(renewal_panel, as_of=LIC_AS_OF, horizon_days=0))))
