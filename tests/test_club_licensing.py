@@ -69,7 +69,7 @@ def test_licence_checklist_scores_criteria_and_names_blockers() -> None:
 
 
 def test_renewal_readiness_and_horizon_escalation() -> None:
-    from seasonline.club_licensing import horizon_lines, renewal_lines
+    from seasonline.club_licensing_boards import horizon_lines, renewal_lines
 
     renewal_panel = (lic_club(21, "Alpha"),
         lic_club(22, "Beta", lic_documents=(
