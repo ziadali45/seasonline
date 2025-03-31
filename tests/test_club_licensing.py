@@ -98,3 +98,31 @@ def test_renewal_readiness_and_horizon_escalation() -> None:
     assert_refusals((("lic_renewal_warn", lambda: renewal_lines(renewal_panel,
             as_of=LIC_AS_OF, warn_days=366)), ("lic_horizon_days",
             lambda: horizon_lines(renewal_panel, as_of=LIC_AS_OF, horizon_days=0))))
+
+
+def test_club_risk_legs_and_evidence_gaps() -> None:
+    from seasonline.club_licensing_boards import evidence_lines, risk_lines
+
+    risk_panel = (lic_club(31, "Alpha"),
+        lic_club(32, "Beta", lic_open_cents=160000, lic_overdue_cents=160000,
+                 lic_oldest_overdue_days=100, lic_open_cases=2,
+                 lic_points_deducted=3, lic_ineligible_cases=1,
+                 lic_pending_registrations=4,
+                 lic_documents=(lic_document("licence"),
+                                lic_document("insurance", reference=False))))
+    risk_board = risk_lines(risk_panel)
+    assert [row.risk_club for row in risk_board] == ["Beta", "Alpha"]
+    risk_beta = risk_board[0]
+    assert risk_beta.risk_score == 10 + 30 + 10 + 10 + 10 + 6 + 15 + 12
+    assert risk_beta.risk_verdict == "high"
+    assert "ineligible_cases:1:+15" in risk_beta.risk_reasons
+    assert risk_board[1].risk_score == 0 and risk_board[1].risk_verdict == "low"
+    evidence_board = evidence_lines(risk_panel, as_of=LIC_AS_OF)
+    evidence_beta = evidence_board[0]
+    assert evidence_beta.evidence_club == "Beta" and evidence_beta.evidence_present == 1
+    assert evidence_beta.evidence_complete_bp == 2000
+    assert evidence_beta.evidence_gaps == ("insurance:unreferenced",
+        "constitution:missing", "risk-assessment:missing", "consent-form:missing")
+    assert evidence_beta.evidence_verdict == "partial"
+    assert_refusals((("lic_risk_scores", lambda: risk_lines(risk_panel,
+        high_score=20, medium_score=20)),))
