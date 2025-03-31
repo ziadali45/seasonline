@@ -14,6 +14,7 @@ from datetime import date
 from typing import NamedTuple
 
 from seasonline.club_licensing import (
+    LIC_EVIDENCE_DOCUMENTS,
     LIC_REQUIRED_DOCUMENTS,
     ClubFact,
     LicDocument,
@@ -138,3 +139,128 @@ def horizon_lines(facts: Sequence[ClubFact], *, as_of: date,
                                  else "critical" if horizon_days_left <= 30 else "watch")))
     return tuple(sorted(horizon_found, key=lambda row: (row.horizon_days_left,
                                                         row.horizon_club, row.horizon_document)))
+
+
+class RiskLine(NamedTuple):
+    """Composite club risk across fees, discipline, eligibility."""
+
+    risk_team_id: int  # club team the risk line judges
+    risk_club: str
+    risk_score: int  # summed risk legs
+    risk_overdue_cents: int
+    risk_oldest_overdue_days: int
+    risk_open_cases: int
+    risk_points_deducted: int
+    risk_fines_cents: int
+    risk_ineligible_cases: int
+    risk_pending_registrations: int
+    risk_verdict: str  # low, medium or high
+    risk_reasons: tuple[str, ...]
+
+
+def risk_lines(facts: Sequence[ClubFact], *, high_score: int = 50,
+               medium_score: int = 20) -> tuple[RiskLine, ...]:
+    """One risk score per club, every point traced to a reason.
+
+    Arrears score by age and size (ten points overdue at
+    all, ten more past thirty days, ten more past ninety,
+    ten per whole 50000 cents overdue capped at thirty);
+    discipline scores five per open case, two per point
+    deducted and fifteen per ineligible-player case;
+    eligibility scores three per pending registration.
+    Reasons name each scored leg, so a high verdict can be
+    argued with leg by leg rather than trusted as a number.
+    """
+    _lic_bad(not 1 <= medium_score < high_score <= 500, "lic_risk_scores",
+             "risk scores must satisfy 1 <= medium < high <= 500")
+    risk_found: list[RiskLine] = []
+    for risk_fact in checked_clubs(facts):
+        risk_legs: list[tuple[int, str]] = []
+        if risk_fact.lic_overdue_cents:
+            risk_legs.append((10, f"fees_overdue:{risk_fact.lic_overdue_cents}c"))
+            risk_legs.append((min(30, risk_fact.lic_overdue_cents // 50000 * 10),
+                              "arrears_size"))
+            if risk_fact.lic_oldest_overdue_days > 30:
+                risk_legs.append((10, f"arrears_age:{risk_fact.lic_oldest_overdue_days}d"))
+            if risk_fact.lic_oldest_overdue_days > 90:
+                risk_legs.append((10, "arrears_age_over_90d"))
+        if risk_fact.lic_open_cases:
+            risk_legs.append((5 * risk_fact.lic_open_cases,
+                              f"open_cases:{risk_fact.lic_open_cases}"))
+        if risk_fact.lic_points_deducted:
+            risk_legs.append((2 * risk_fact.lic_points_deducted,
+                              f"points_deducted:{risk_fact.lic_points_deducted}"))
+        if risk_fact.lic_ineligible_cases:
+            risk_legs.append((15 * risk_fact.lic_ineligible_cases,
+                              f"ineligible_cases:{risk_fact.lic_ineligible_cases}"))
+        if risk_fact.lic_pending_registrations:
+            risk_legs.append((3 * risk_fact.lic_pending_registrations,
+                              f"pending_registrations:{risk_fact.lic_pending_registrations}"))
+        risk_score = sum(points for points, _reason in risk_legs)
+        risk_found.append(RiskLine(risk_team_id=risk_fact.lic_team_id,
+            risk_club=risk_fact.lic_club, risk_score=risk_score,
+            risk_overdue_cents=risk_fact.lic_overdue_cents,
+            risk_oldest_overdue_days=risk_fact.lic_oldest_overdue_days,
+            risk_open_cases=risk_fact.lic_open_cases,
+            risk_points_deducted=risk_fact.lic_points_deducted,
+            risk_fines_cents=risk_fact.lic_fines_cents,
+            risk_ineligible_cases=risk_fact.lic_ineligible_cases,
+            risk_pending_registrations=risk_fact.lic_pending_registrations,
+            risk_verdict=("high" if risk_score >= high_score
+                          else "medium" if risk_score >= medium_score else "low"),
+            risk_reasons=tuple(f"{reason}:+{points}" for points, reason in risk_legs
+                               if points)))
+    return tuple(sorted(risk_found, key=lambda row: (-row.risk_score, row.risk_club)))
+
+
+class EvidenceLine(NamedTuple):
+    """Audit evidence completeness for one club."""
+
+    evidence_team_id: int
+    evidence_club: str
+    evidence_present: int
+    evidence_required: int
+    evidence_complete_bp: int
+    evidence_states: tuple[tuple[str, str], ...]
+    evidence_verdict: str
+    evidence_gaps: tuple[str, ...]
+
+
+def evidence_lines(facts: Sequence[ClubFact], *, as_of: date) -> tuple[EvidenceLine, ...]:
+    """Required evidence documents present, dated and referenced.
+
+    Each of the five evidence types scores only when a live
+    document of the type carries both a reference and an
+    issued date; a document present without either is a gap
+    named for what it lacks, and an expired document is a
+    gap however complete its paperwork.  Completeness is
+    basis points of the five types, floored.
+    """
+    evidence_found: list[EvidenceLine] = []
+    for evidence_fact in checked_clubs(facts):
+        evidence_states: list[tuple[str, str]] = []
+        evidence_gaps: list[str] = []
+        evidence_present = 0
+        for evidence_kind in LIC_EVIDENCE_DOCUMENTS:
+            evidence_state = document_state(evidence_fact, evidence_kind, as_of=as_of)
+            evidence_states.append((evidence_kind, evidence_state))
+            evidence_live = [doc for doc in _live_documents(evidence_fact)
+                             if doc.lic_doc_type == evidence_kind]
+            if evidence_state in ("missing", "expired"):
+                evidence_gaps.append(f"{evidence_kind}:{evidence_state}")
+            elif not any(doc.lic_doc_has_reference and doc.lic_doc_has_issued
+                         for doc in evidence_live):
+                evidence_gaps.append(f"{evidence_kind}:unreferenced")
+            evidence_present += 1 if evidence_state in ("valid", "expiring") and any(
+                doc.lic_doc_has_reference and doc.lic_doc_has_issued
+                for doc in evidence_live) else 0
+        evidence_found.append(EvidenceLine(evidence_team_id=evidence_fact.lic_team_id,
+            evidence_club=evidence_fact.lic_club, evidence_present=evidence_present,
+            evidence_required=len(LIC_EVIDENCE_DOCUMENTS),
+            evidence_complete_bp=evidence_present * 10000 // len(LIC_EVIDENCE_DOCUMENTS),
+            evidence_states=tuple(evidence_states),
+            evidence_verdict=("complete" if evidence_present == len(LIC_EVIDENCE_DOCUMENTS)
+                              else "partial" if evidence_present else "missing"),
+            evidence_gaps=tuple(evidence_gaps)))
+    return tuple(sorted(evidence_found, key=lambda row: (row.evidence_complete_bp,
+                                                         row.evidence_club)))
