@@ -126,3 +126,29 @@ def test_club_risk_legs_and_evidence_gaps() -> None:
     assert evidence_beta.evidence_verdict == "partial"
     assert_refusals((("lic_risk_scores", lambda: risk_lines(risk_panel,
         high_score=20, medium_score=20)),))
+
+
+def test_club_audit_composes_licence_renewal_risk_evidence() -> None:
+    from seasonline.club_audit_summary import audit_lines, audit_summary
+    from seasonline.club_licensing import licence_lines
+    from seasonline.club_licensing_boards import evidence_lines, renewal_lines, risk_lines
+
+    audit_docs = tuple(lic_document(kind) for kind in
+                       ("licence", "insurance", "constitution",
+                        "risk-assessment", "consent-form"))
+    audit_panel = (lic_club(41, "Alpha", lic_documents=audit_docs),
+                   lic_club(42, "Beta", lic_squad=5, lic_documents=()))
+    audit_board = audit_lines(
+        licence_lines(audit_panel, as_of=LIC_AS_OF, changing_rooms=4),
+        renewal_lines(audit_panel, as_of=LIC_AS_OF), risk_lines(audit_panel),
+        evidence_lines(audit_panel, as_of=LIC_AS_OF))
+    assert [row.audit_club for row in audit_board] == ["Beta", "Alpha"]
+    assert audit_board[1].audit_verdict == "pass" and audit_board[1].ok is True
+    assert audit_board[0].audit_verdict == "fail"
+    assert "evidence:licence:missing" in audit_board[0].blockers
+    assert audit_summary(audit_board) == (2, 1, 0, 1)
+    assert_refusals((("lic_audit_panel_mismatch", lambda: audit_lines(
+            licence_lines(audit_panel, as_of=LIC_AS_OF, changing_rooms=4),  # full panel
+            renewal_lines(audit_panel[:1], as_of=LIC_AS_OF), risk_lines(audit_panel),
+            evidence_lines(audit_panel, as_of=LIC_AS_OF))),
+        ("lic_audit_summary_empty", lambda: audit_summary(()))))
