@@ -26,7 +26,7 @@ def _panel_season(repo: Repository, setup: dict) -> dict:
 
 
 def test_progression_fatigue_mentor_boards_over_seeded_panel(
-        repo: Repository, setup: dict) -> None:
+        repo: Repository, setup: dict) -> None:  # seeded panel
     panel = _panel_season(repo, setup)
     prog_board = season_official_progression(repo, panel["season_id"], as_of="2026-09-30",
                                              min_completed=1, min_observed=1)
@@ -52,3 +52,27 @@ def test_development_boards_refuse_empty_panel(
         repo: Repository, setup: dict) -> None:  # empty panel
     with refused("development_no_officials"):
         season_official_progression(repo, int(setup["season"]["id"]), as_of="2026-09-30")
+
+
+def test_observation_reliability_pathway_boards_over_seeded_panel(
+        repo: Repository, setup: dict) -> None:  # view boards
+    from seasonline.official_development_views import (
+        season_official_observation,
+        season_official_pathway,
+        season_official_reliability,
+    )
+
+    view_panel = _panel_season(repo, setup)
+    obs_board = season_official_observation(repo, view_panel["season_id"], as_of="2026-09-30")
+    obs_lines = obs_board["lines"]
+    assert isinstance(obs_lines, list)
+    obs_young = next(row for row in obs_lines if row["official"] == "Young Ref")
+    assert obs_young["observed"] == 1 and obs_young["verdict"] == "observed"
+    rel_board = season_official_reliability(repo, view_panel["season_id"], as_of="2026-09-30")
+    rel_lines = rel_board["lines"]
+    assert isinstance(rel_lines, list)
+    assert all(row["reliability_bp"] == 10000 for row in rel_lines)
+    path_board = season_official_pathway(repo, view_panel["season_id"], as_of="2026-09-30")
+    path_lines = path_board["lines"]
+    assert isinstance(path_lines, list) and path_board["blocked"] == 2
+    assert all("licence:missing" in row["blockers"] for row in path_lines)
