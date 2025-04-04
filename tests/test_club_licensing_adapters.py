@@ -32,7 +32,7 @@ def test_licence_renewal_horizon_boards_over_seeded_season(
         repo: Repository, setup: dict) -> None:  # licensing boards
     club = _licensed_season(repo, setup)
     licence_board = season_club_licence(repo, club["season_id"], as_of="2026-09-01",
-                                        changing_rooms=4)
+                                        changing_rooms=4)  # inspected rooms
     licence_lines = licence_board["lines"]
     assert isinstance(licence_lines, list) and licence_board["clubs"] == 2
     licence_alpha = next(row for row in licence_lines if row["club"] == "Alpha")
@@ -49,3 +49,28 @@ def test_licence_renewal_horizon_boards_over_seeded_season(
     horizon_lines = horizon_board["lines"]
     assert isinstance(horizon_lines, list) and horizon_board["deadlines"] == 3
     assert all(row["club"] == "Alpha" for row in horizon_lines)
+
+
+def test_risk_evidence_audit_boards_over_seeded_season(
+        repo: Repository, setup: dict) -> None:  # risk evidence audit
+    from seasonline.club_licensing_views import (
+        season_club_audit,
+        season_club_evidence,
+        season_club_risk,
+    )
+
+    view_club = _licensed_season(repo, setup)
+    risk_board = season_club_risk(repo, view_club["season_id"], as_of="2026-09-01")
+    risk_lines = risk_board["lines"]
+    assert isinstance(risk_lines, list) and risk_board["high"] == 0
+    assert all(row["score"] == 0 for row in risk_lines)
+    evidence_board = season_club_evidence(repo, view_club["season_id"], as_of="2026-09-01")
+    evidence_lines = evidence_board["lines"]
+    assert isinstance(evidence_lines, list)
+    evidence_alpha = next(row for row in evidence_lines if row["club"] == "Alpha")
+    assert evidence_alpha["present"] == 3 and evidence_alpha["complete_bp"] == 6000
+    audit_board = season_club_audit(repo, view_club["season_id"], as_of="2026-09-01",
+                                    changing_rooms=4)
+    audit_lines = audit_board["lines"]
+    assert isinstance(audit_lines, list) and audit_board["clubs"] == 2
+    assert audit_board["pass"] + audit_board["conditional"] + audit_board["fail"] == 2
