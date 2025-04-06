@@ -52,7 +52,7 @@ def club_facts(repo: Repository, season_id: int, *,
         (club_until.isoformat(), club_until.isoformat(), club_until.isoformat(),
          season_id))}
     club_documents: dict[int, list[LicDocument]] = {}
-    for club_doc in repo.store.query(  # team documents
+    for club_doc in repo.store.query(
             "SELECT owner_id, document_type, status, expires_on, reference, issued_on"
             " FROM documents WHERE owner_type = 'team' ORDER BY owner_id, id", ()):
         club_documents.setdefault(int(club_doc["owner_id"]), []).append(LicDocument(

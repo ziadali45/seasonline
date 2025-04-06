@@ -56,7 +56,7 @@ def season_club_audit(repo: Repository, season_id: int, *, as_of: str,
     """Club audit summary verdict per club at ``as_of``."""
     audit_facts = club_facts(repo, season_id, as_of=as_of)
     audit_day = parse_date(as_of, field="as_of")
-    audit_board = audit_lines(  # composite audit
+    audit_board = audit_lines(
         licence_lines(audit_facts, as_of=audit_day, changing_rooms=changing_rooms),
         renewal_lines(audit_facts, as_of=audit_day), risk_lines(audit_facts),
         evidence_lines(audit_facts, as_of=audit_day))
