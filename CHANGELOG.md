@@ -6,8 +6,8 @@ semantic versioning; the version in `pyproject.toml` and
 
 ## Unreleased
 
-Calendar harmonisation and player welfare depth
-(463 commands; 38 entities, 23 reports, 20 checks).
+Calendar harmonisation, player welfare and official pathway depth
+(469 commands; 38 entities, 23 reports, 20 checks).
 
 - `season calendar-clashes`, `season protected-dates`,
   `season calendar-density`, `season free-dates`,
@@ -17,6 +17,14 @@ Calendar harmonisation and player welfare depth
   officials, protected windows with buffers, density per club,
   harmonised free dates, postponement knock-on and division
   span overlap against the season window.
+- `season official-progression`, `season official-fatigue`,
+  `season official-mentors`, `season official-observation`,
+  `season official-reliability` and `season official-pathway`
+  judge the referee development pathway from stored
+  appointments: grade-review readiness on completed and
+  assessor-observed matches (no stored mark is invented),
+  rolling load and rest, mentor pairings, observation trend,
+  offer reliability and a pathway blockers summary.
 - `season player-load`, `season player-congestion`,
   `season player-rest`, `team rotation-depth`,
   `season youth-load` and `season return-readiness` judge

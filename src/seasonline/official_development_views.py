@@ -63,7 +63,7 @@ def season_official_pathway(repo: Repository, season_id: int, *, as_of: str,
     path_facts = development_facts(repo, season_id, as_of=as_of)
     path_licences = {int(row["owner_id"]): parse_date(
                          str(row["expires_on"]), field="expires_on")  # licence expiry
-                     for row in repo.store.query(  # licence documents
+                     for row in repo.store.query(
                          "SELECT owner_id, MAX(expires_on) AS expires_on FROM documents"
                          " WHERE owner_type = 'official' AND document_type = 'licence'"
                          " AND status IN ('valid','expiring') AND expires_on IS NOT NULL"
