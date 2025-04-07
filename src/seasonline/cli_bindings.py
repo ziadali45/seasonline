@@ -14,6 +14,8 @@ from collections.abc import Callable
 from typing import Any
 
 from seasonline import (
+    club_licensing_adapters,
+    club_licensing_views,
     competition_adapters,
     congestion_adapters,
     cup_adapters,
@@ -96,6 +98,12 @@ BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("season_official_observation", official_development_views.season_official_observation),
     ("season_official_reliability", official_development_views.season_official_reliability),
     ("season_official_pathway", official_development_views.season_official_pathway),
+    ("season_club_licence", club_licensing_adapters.season_club_licence),
+    ("season_club_renewal", club_licensing_adapters.season_club_renewal),
+    ("season_compliance_horizon", club_licensing_adapters.season_compliance_horizon),
+    ("season_club_risk", club_licensing_views.season_club_risk),
+    ("season_club_evidence", club_licensing_views.season_club_evidence),
+    ("season_club_audit", club_licensing_views.season_club_audit),
     ("season_cup_displacement", competition_adapters.season_cup_displacement),
     ("season_cup_entry", cup_adapters.season_cup_entry),
     ("season_cup_pots", cup_adapters.season_cup_pots),
