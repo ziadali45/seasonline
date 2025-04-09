@@ -688,6 +688,33 @@ against the registered squad, `season youth-load` audits
 youth caps from stored birth dates, and `season
 return-readiness` names suspension and clearance blockers
 per approved player, missing clearance never reading as fit.
+`season official-progression --season-id N --as-of D` judges
+grade-review readiness from completed appointments and
+completed appointments an assessor also covered; observer
+marks are not stored, so the board names the average mark as
+not stored instead of inventing one.  `season
+official-fatigue` ranks rolling-window duty load, travel and
+rest breaches, `season official-mentors` pairs developing
+officials with senior mentors outside their own club and
+modal division, `season official-observation` trends
+observed matches across the season halves, `season
+official-reliability` reads offers into completed, declined
+and no-show with confirmation lead times, and `season
+official-pathway` composes all of it with licence-document
+expiry into one blockers summary per official.  Club
+licensing reads the same stored facts: `season club-licence`
+scores venue certification, approved squad, overdue fees,
+licence/insurance/constitution documents and club contact
+on a weighted checklist, `season club-renewal` names the
+next document expiry each club faces, `season
+compliance-horizon` escalates overdue deadlines from manager
+to compliance lead to board, `season club-risk` scores
+arrears, discipline and pending registrations leg by leg,
+`season club-evidence` checks the five evidence documents
+for reference and issued date, and `season club-audit`
+composes the four into a pass, conditional or fail audit.
+There is no stored safeguarding-officer field; the
+risk-assessment document is judged by its own name.
 `season tariff-consistency --season-id N` audits decided
 sanctions offence by offence: fine spread in basis points of
 the published tariff, ban and points spread across divisions,

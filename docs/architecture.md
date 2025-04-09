@@ -95,6 +95,21 @@ namings -- a starter entering as a substitute, a bench player
 withdrawn before entering -- refuse typed instead of being
 repaired into a load figure.
 
+Official development and club licensing follow the same
+pure/adapter split.  `official_development.py` judges
+progression readiness and fatigue over appointment facts,
+`official_development_boards.py` pairs mentors and trends
+observation and reliability, and
+`official_pathway_summary.py` composes those lines with
+licence-document expiry as a blocker verdict; the adapters
+resolve assessor presence in SQL and read the panel in
+batched queries.  `club_licensing.py` scores the licence
+checklist over venue, squad, fees, documents and contact,
+`club_licensing_boards.py` judges renewal, horizon, risk
+and evidence, and `club_audit_summary.py` composes the
+audit verdict; adapters batch teams, registrations,
+invoices, documents and discipline cases per season.
+
 State guards share one spelling (`errors.require_status`), domain
 transitions one spelling (`Repository.domain_transition`), and fee
 generation one path for team/player parties. When a shape repeats, the
