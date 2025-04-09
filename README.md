@@ -123,6 +123,14 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    official-assessment` reads the panel back: grade against the tiers
    it covers, season offers, declines and no-shows with chronic-
    decliner and unreliable flags, and declared club affiliation.
+   `season official-progression` judges grade-review readiness
+   from completed and assessor-observed appointments (observer
+   marks are not stored and are named as such), with fatigue,
+   mentor, observation, reliability and pathway boards beside
+   it; `season club-licence` audits each club's venue, squad,
+   fees, documents and contact, with renewal, compliance
+   horizon, risk, evidence and audit boards composing the
+   licensing picture.
 5. **Matchday and results** — `team-sheet submit` lodges a side's
    starters, substitutes, captain and formation for a fixture (shape is
    judged exactly against the division roster limits); `fixture
