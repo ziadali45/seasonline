@@ -74,3 +74,23 @@ def test_risk_evidence_audit_boards_over_seeded_season(
     audit_lines = audit_board["lines"]
     assert isinstance(audit_lines, list) and audit_board["clubs"] == 2
     assert audit_board["pass"] + audit_board["conditional"] + audit_board["fail"] == 2
+
+
+def test_club_risk_reads_overdue_invoices_and_discipline_cases(
+        repo: Repository, setup: dict) -> None:
+    from seasonline.club_licensing_views import season_club_risk
+    from tests.factories import issued_invoice, make_case, make_player
+
+    risk_club = _licensed_season(repo, setup)
+    issued_invoice(repo, setup, 60000, "2026-08-10")
+    make_case(repo, make_player(repo, "Risk Player"), setup["teams"][0], offence="ineligible-player",
+              reported_on="2026-08-20")
+    risk_board = season_club_risk(repo, risk_club["season_id"], as_of="2026-11-30")
+    risk_lines = risk_board["lines"]
+    assert isinstance(risk_lines, list)
+    risk_alpha = next(row for row in risk_lines if row["club"] == "Alpha")
+    assert risk_alpha["overdue_cents"] == 60000
+    assert risk_alpha["oldest_overdue_days"] == 112
+    assert risk_alpha["ineligible_cases"] == 1 and risk_alpha["open_cases"] == 1
+    assert risk_alpha["score"] == 10 + 10 + 10 + 10 + 5 + 15
+    assert risk_alpha["verdict"] == "high" and risk_board["high"] == 1

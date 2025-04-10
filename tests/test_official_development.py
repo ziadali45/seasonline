@@ -207,3 +207,39 @@ def test_pathway_summary_composes_boards_and_licence_expiry() -> None:
         ("dev_licence_warn", lambda: pathway_lines(progression_lines(path_panel),
             fatigue_lines(path_panel, as_of=DEV_SEP5), reliability_lines(path_panel), (),
             as_of=DEV_SEP5, licence_warn_days=366))))
+
+
+def test_pathway_boards_are_order_independent_and_bounded() -> None:
+    import random
+    from datetime import date as _prop_date
+
+    from seasonline.official_development import fatigue_lines, progression_lines
+    from seasonline.official_development_boards import observation_lines, reliability_lines
+
+    prop_rng = random.Random(20261226)
+    prop_panel = []
+    for prop_index in range(12):
+        prop_rows = tuple(dev_assignment(
+            900 + prop_index * 40 + offset, days=prop_rng.randrange(0, 120),
+            tier=prop_rng.randrange(1, 5), observed=prop_rng.random() < 0.4,
+            status=prop_rng.choice(("completed", "completed", "declined", "no-show")),
+            travel_km=prop_rng.randrange(0, 90)) for offset in range(18))
+        prop_panel.append(dev_official(100 + prop_index, f"Prop Ref {prop_index:02d}",
+                                       grade=prop_rng.randrange(1, 11),
+                                       assignments=prop_rows))
+    prop_shuffled = list(prop_panel)
+    prop_rng.shuffle(prop_shuffled)
+    assert progression_lines(prop_panel) == progression_lines(prop_shuffled)
+    assert fatigue_lines(prop_panel, as_of=_prop_date(2027, 1, 31)) == \
+        fatigue_lines(prop_shuffled, as_of=_prop_date(2027, 1, 31))
+    assert observation_lines(prop_panel) == observation_lines(prop_shuffled)
+    assert reliability_lines(prop_panel) == reliability_lines(prop_shuffled)
+    for prop_line in progression_lines(prop_panel):
+        assert 0 <= prop_line.prog_observed_share_bp <= 10000
+        assert prop_line.prog_observed <= prop_line.prog_completed
+        assert (prop_line.prog_verdict == "ready_for_review") == (
+            not prop_line.prog_blockers and prop_line.prog_grade < 10)
+    for prop_rel in reliability_lines(prop_panel):
+        assert prop_rel.rel_completed + prop_rel.rel_declined \
+            + prop_rel.rel_no_shows + prop_rel.rel_pending == prop_rel.rel_offers
+        assert 0 <= prop_rel.rel_reliability_bp <= 10000
