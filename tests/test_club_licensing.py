@@ -152,3 +152,38 @@ def test_club_audit_composes_licence_renewal_risk_evidence() -> None:
             renewal_lines(audit_panel[:1], as_of=LIC_AS_OF), risk_lines(audit_panel),
             evidence_lines(audit_panel, as_of=LIC_AS_OF))),
         ("lic_audit_summary_empty", lambda: audit_summary(()))))
+
+
+def test_licensing_boards_are_order_independent_and_bounded() -> None:
+    import random
+
+    from seasonline.club_licensing import licence_lines
+    from seasonline.club_licensing_boards import evidence_lines, risk_lines
+
+    lic_rng = random.Random(20261227)
+    lic_panel = []
+    for lic_index in range(10):
+        lic_docs = tuple(lic_document(kind) for kind in
+                         ("licence", "insurance", "constitution")
+                         if lic_rng.random() < 0.7)
+        lic_overdue = lic_rng.choice((0, 0, 25000, 120000))
+        lic_panel.append(lic_club(200 + lic_index, f"Prop Club {lic_index:02d}",
+            lic_squad=lic_rng.randrange(5, 22), lic_documents=lic_docs,
+            lic_open_cents=lic_overdue, lic_overdue_cents=lic_overdue,
+            lic_oldest_overdue_days=lic_rng.randrange(0, 140),
+            lic_open_cases=lic_rng.randrange(0, 4),
+            lic_pending_registrations=lic_rng.randrange(0, 6)))
+    lic_shuffled = list(lic_panel)
+    lic_rng.shuffle(lic_shuffled)
+    assert licence_lines(lic_panel, as_of=LIC_AS_OF, changing_rooms=4) == \
+        licence_lines(lic_shuffled, as_of=LIC_AS_OF, changing_rooms=4)
+    assert risk_lines(lic_panel) == risk_lines(lic_shuffled)
+    assert evidence_lines(lic_panel, as_of=LIC_AS_OF) == \
+        evidence_lines(lic_shuffled, as_of=LIC_AS_OF)
+    for lic_line in licence_lines(lic_panel, as_of=LIC_AS_OF, changing_rooms=4):
+        assert 0 <= lic_line.licence_score_bp <= 10000
+        assert (lic_line.licence_verdict == "licensed") == (
+            lic_line.licence_score_bp >= 7000 and not lic_line.licence_blockers)
+    for lic_risk in risk_lines(lic_panel):
+        assert lic_risk.risk_score >= 0
+        assert (lic_risk.risk_verdict == "high") == (lic_risk.risk_score >= 50)
