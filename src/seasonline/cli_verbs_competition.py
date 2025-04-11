@@ -229,8 +229,8 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
     D("season official-progression", "Grade progression readiness per official",
          args=(*SEASON_AS_OF, A("min_completed", "int", default=10),
                A("min_observed", "int", default=3))),
-    D("season official-fatigue", "Appointment load and fatigue per official",
-         args=(*SEASON_AS_OF, A("window_days", "int", default=28),
+    D("season official-fatigue", "Appointment load and fatigue per official", args=(
+         *SEASON_AS_OF, A("window_days", "int", default=28),
                A("max_in_window", "int", default=6), A("min_rest_days", "int", default=1))),
     D("season official-mentors", "Mentor pairing suggestions for officials",
          args=(*SEASON_AS_OF, A("mentee_max_grade", "int", default=5),
@@ -251,7 +251,8 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
     D("season club-risk", "Composite club risk rating",
          args=(*SEASON_AS_OF, A("high_score", "int", default=50),
                A("medium_score", "int", default=20))),
-    D("season club-evidence", "Audit evidence completeness per club", args=SEASON_AS_OF),
+    D("season club-evidence", "Audit evidence completeness per club",
+         args=SEASON_AS_OF),  # evidence board
     D("season club-audit", "Club audit summary verdict per club",
          args=(*SEASON_AS_OF, A("changing_rooms", "int", default=2))),
     D("season honours-roll", "Season podium, trophies and pending ceremonies",

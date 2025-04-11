@@ -76,3 +76,25 @@ def test_observation_reliability_pathway_boards_over_seeded_panel(
     path_lines = path_board["lines"]
     assert isinstance(path_lines, list) and path_board["blocked"] == 2
     assert all("licence:missing" in row["blockers"] for row in path_lines)
+
+
+def test_pathway_board_reads_stored_licence_document_expiry(
+        repo: Repository, setup: dict) -> None:  # licence expiry
+    from seasonline.official_development_views import season_official_pathway
+
+    licence_panel = _panel_season(repo, setup)
+    repo.create("document", {"owner_type": "official",
+        "owner_id": int(licence_panel["young"]["id"]), "title": "Young licence",
+        "document_type": "licence", "issued_on": "2026-08-01",
+        "expires_on": "2026-10-20", "reference": "LIC-YOUNG"},
+        actor=ACTOR, at=AT, status="valid")  # stored licence
+    licence_board = season_official_pathway(repo, licence_panel["season_id"],
+                                            as_of="2026-09-30", licence_warn_days=30)
+    pathway_licence_lines = licence_board["lines"]
+    assert isinstance(pathway_licence_lines, list)
+    licence_young = next(row for row in pathway_licence_lines if row["official"] == "Young Ref")
+    assert licence_young["licence_days_left"] == 20
+    assert "licence:expiring:20d" in licence_young["blockers"]
+    licence_senior = next(row for row in pathway_licence_lines if row["official"] == "Senior Ref")
+    assert licence_senior["licence_days_left"] is None
+    assert "licence:missing" in licence_senior["blockers"]
