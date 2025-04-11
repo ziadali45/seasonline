@@ -61,19 +61,20 @@ def season_official_pathway(repo: Repository, season_id: int, *, as_of: str,
     engine, never passed over.
     """
     path_facts = development_facts(repo, season_id, as_of=as_of)
-    path_licences = {int(row["owner_id"]): parse_date(
-                         str(row["expires_on"]), field="expires_on")  # licence expiry
-                     for row in repo.store.query(
+    path_day = parse_date(as_of, field="as_of")  # pathway reading day
+    path_licences = {int(licence_row["owner_id"]): parse_date(
+                         str(licence_row["expires_on"]), field="expires_on")
+                     for licence_row in repo.store.query(
                          "SELECT owner_id, MAX(expires_on) AS expires_on FROM documents"
                          " WHERE owner_type = 'official' AND document_type = 'licence'"
                          " AND status IN ('valid','expiring') AND expires_on IS NOT NULL"
                          " GROUP BY owner_id", ())}
     path_board = pathway_lines(progression_lines(path_facts),
-        fatigue_lines(path_facts, as_of=parse_date(as_of, field="as_of")),
+        fatigue_lines(path_facts, as_of=path_day),
         reliability_lines(path_facts),
         tuple(LicenceFact(fact.dev_official_id, path_licences.get(fact.dev_official_id))
               for fact in path_facts),
-        as_of=parse_date(as_of, field="as_of"), licence_warn_days=licence_warn_days)
+        as_of=path_day, licence_warn_days=licence_warn_days)
     return {"season_id": season_id, "as_of": as_of, "officials": len(path_board),
             "ready": sum(1 for row in path_board if row.path_verdict == "ready"),
             "blocked": sum(1 for row in path_board if row.path_verdict == "blocked"),

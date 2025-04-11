@@ -36,12 +36,14 @@ def club_facts(repo: Repository, season_id: int, *,
     if not club_teams:
         raise RefusalError("licensing_no_clubs",
                            f"season {season_id} has no clubs to license")
-    club_squads = {int(row["team_id"]): (int(row["approved"]), int(row["pending"]))
-                   for row in repo.store.query(
+    club_squads = {int(squad_row["team_id"]): (int(squad_row["approved"]),
+                                               int(squad_row["pending"]))
+                   for squad_row in repo.store.query(
                        "SELECT team_id, SUM(status = 'approved') AS approved,"
                        " SUM(status = 'pending') AS pending FROM registrations"
                        " WHERE season_id = ? GROUP BY team_id", (season_id,))}
-    club_invoices = {int(row["team_id"]): row for row in repo.store.query(
+    club_invoices = {int(invoice_row["team_id"]): invoice_row
+                     for invoice_row in repo.store.query(
         "SELECT team_id, COALESCE(SUM(balance_cents), 0) AS open_cents,"
         " COALESCE(SUM(CASE WHEN due_on < ? THEN balance_cents ELSE 0 END), 0)"
         " AS overdue_cents,"
@@ -63,7 +65,7 @@ def club_facts(repo: Repository, season_id: int, *,
                                 if club_doc["expires_on"] else None),
             lic_doc_has_reference=bool(club_doc["reference"]),
             lic_doc_has_issued=bool(club_doc["issued_on"])))
-    club_cases = {int(row["team_id"]): row for row in repo.store.query(
+    club_cases = {int(case_row["team_id"]): case_row for case_row in repo.store.query(
         "SELECT team_id,"
         " SUM(status IN ('reported','charged','hearing','appealed')) AS open_cases,"
         " SUM(status = 'decided') AS decided_cases,"

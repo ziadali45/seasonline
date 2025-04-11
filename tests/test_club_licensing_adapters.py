@@ -61,9 +61,9 @@ def test_risk_evidence_audit_boards_over_seeded_season(
 
     view_club = _licensed_season(repo, setup)
     risk_board = season_club_risk(repo, view_club["season_id"], as_of="2026-09-01")
-    risk_lines = risk_board["lines"]
-    assert isinstance(risk_lines, list) and risk_board["high"] == 0
-    assert all(row["score"] == 0 for row in risk_lines)
+    risk_view_lines = risk_board["lines"]
+    assert isinstance(risk_view_lines, list) and risk_board["high"] == 0
+    assert all(row["score"] == 0 for row in risk_view_lines)
     evidence_board = season_club_evidence(repo, view_club["season_id"], as_of="2026-09-01")
     evidence_lines = evidence_board["lines"]
     assert isinstance(evidence_lines, list)
@@ -77,7 +77,7 @@ def test_risk_evidence_audit_boards_over_seeded_season(
 
 
 def test_club_risk_reads_overdue_invoices_and_discipline_cases(
-        repo: Repository, setup: dict) -> None:
+        repo: Repository, setup: dict) -> None:  # overdue risk
     from seasonline.club_licensing_views import season_club_risk
     from tests.factories import issued_invoice, make_case, make_player
 

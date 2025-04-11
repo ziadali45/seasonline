@@ -38,8 +38,8 @@ def season_club_evidence(repo: Repository, season_id: int, *,
                          as_of: str) -> dict[str, object]:  # evidence board
     """Audit evidence completeness per club at ``as_of``."""
     evidence_facts = club_facts(repo, season_id, as_of=as_of)
-    evidence_board = evidence_lines(
-        evidence_facts, as_of=parse_date(as_of, field="as_of"))  # evidence
+    evidence_day = parse_date(as_of, field="as_of")  # evidence reading day
+    evidence_board = evidence_lines(evidence_facts, as_of=evidence_day)
     return {"season_id": season_id, "as_of": as_of, "clubs": len(evidence_board),
             "complete": sum(1 for row in evidence_board
                             if row.evidence_verdict == "complete"),
@@ -56,11 +56,11 @@ def season_club_audit(repo: Repository, season_id: int, *, as_of: str,
     """Club audit summary verdict per club at ``as_of``."""
     audit_facts = club_facts(repo, season_id, as_of=as_of)
     audit_day = parse_date(as_of, field="as_of")
-    audit_board = audit_lines(
+    audit_composed = audit_lines(
         licence_lines(audit_facts, as_of=audit_day, changing_rooms=changing_rooms),
         renewal_lines(audit_facts, as_of=audit_day), risk_lines(audit_facts),
         evidence_lines(audit_facts, as_of=audit_day))
-    audit_rollup = audit_summary(audit_board)
+    audit_rollup = audit_summary(audit_composed)
     return {"season_id": season_id, "as_of": as_of, "clubs": audit_rollup.audit_clubs,
             "pass": audit_rollup.audit_pass, "conditional": audit_rollup.audit_conditional,
             "fail": audit_rollup.audit_fail,
@@ -71,4 +71,4 @@ def season_club_audit(repo: Repository, season_id: int, *, as_of: str,
                        "risk_score": row.audit_risk_score,
                        "evidence_bp": row.audit_evidence_bp, "verdict": row.audit_verdict,
                        "ok": row.ok, "blockers": list(row.blockers)}
-                      for row in audit_board]}
+                      for row in audit_composed]}
