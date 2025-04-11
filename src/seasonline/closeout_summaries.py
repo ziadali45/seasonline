@@ -113,8 +113,8 @@ def closeout_score_summary(repo: Repository, *, season_id: int, as_of: str) -> d
     """Closeout score beside the blockers it must not hide."""
     score_board = season_closeout_readiness(repo, season_id=season_id, as_of=as_of)
     score_blockers = score_board["blockers"]
-    return {"season_id": season_id, "as_of": as_of,
-            "score_basis_points": score_board["score_basis_points"],
+    return {"season_id": season_id, "as_of": as_of, "score_basis_points":
+            score_board["score_basis_points"],
             "blocker_count": (len(score_blockers)
                               if isinstance(score_blockers, list) else 0),
             "ready": score_board["ready"],

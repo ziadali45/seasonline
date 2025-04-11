@@ -239,8 +239,8 @@ def season_congestion(repo: Repository, season_id: int, *, as_of: str,
         "gap_days": row.rest_gap_days, "shortfall_days": row.rest_shortfall_days,
         "cross_competition": row.rest_cross_competition,
     } for row in rest_violations(season_slots, min_rest_days=min_rest_days)]
-    return {"season_id": season_id, "as_of": as_of,
-            "window_days": window_days, "max_fixtures": max_fixtures,
+    return {"season_id": season_id, "as_of": as_of, "window_days": window_days,
+            "max_fixtures": max_fixtures,
             "min_rest_days": min_rest_days, "cup_competition": cup_competition,
             "league_competition": season_league_name, "clubs_overloaded": sum(1 for club in clubs
                                     if club["verdict"] == "overloaded"),
