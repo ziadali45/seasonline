@@ -412,8 +412,8 @@ def season_recall_queue(repo: Repository, season_id: int, *, as_of: str,
             **_recall_line(queue_count, queue_windows, queue_day, min_appearances)})
     queue_rank = {"active": 0, "appearances_short": 1, "outside_window": 2}
     queue_lines.sort(key=lambda line: (queue_rank[str(line["status"])], line["transfer_id"]))
-    return {"season_id": season_id, "as_of": as_of,
-            "window_basis": queue_basis, "windows": _window_lines(queue_windows),
+    return {"season_id": season_id, "as_of": as_of, "window_basis": queue_basis,
+            "windows": _window_lines(queue_windows),
             "loans": len(queue_lines), "active_recalls": [line["player"] for line in queue_lines
                                if line["active"]], "queue": queue_lines}
 
