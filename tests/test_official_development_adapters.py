@@ -98,3 +98,18 @@ def test_pathway_board_reads_stored_licence_document_expiry(
     licence_senior = next(row for row in pathway_licence_lines if row["official"] == "Senior Ref")
     assert licence_senior["licence_days_left"] is None
     assert "licence:missing" in licence_senior["blockers"]
+
+
+def test_mentor_board_names_unmatched_mentee_without_senior_panel(
+        repo: Repository, setup: dict) -> None:  # unmatched mentee
+    from seasonline.official_development_adapters import season_official_mentors
+
+    lone_young = make_official(repo, "Lone Young", qualification_level=2)
+    lone_board = season_official_mentors(repo, int(setup["season"]["id"]),
+                                         as_of="2026-09-30")
+    lone_lines = lone_board["lines"]
+    assert isinstance(lone_lines, list) and lone_board["paired"] == 0
+    assert lone_lines[0]["mentee_id"] == int(lone_young["id"])
+    assert lone_lines[0]["mentor"] is None
+    assert lone_lines[0]["verdict"] == "unmatched"
+    assert lone_lines[0]["reasons"] == ["no_eligible_mentor"]
