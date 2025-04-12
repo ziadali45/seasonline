@@ -94,3 +94,19 @@ def test_club_risk_reads_overdue_invoices_and_discipline_cases(
     assert risk_alpha["ineligible_cases"] == 1 and risk_alpha["open_cases"] == 1
     assert risk_alpha["score"] == 10 + 10 + 10 + 10 + 5 + 15
     assert risk_alpha["verdict"] == "high" and risk_board["high"] == 1
+
+
+def test_club_audit_conditional_when_evidence_partial(
+        repo: Repository, setup: dict) -> None:  # partial evidence
+    from seasonline.club_licensing_views import season_club_audit
+
+    audit_club = _licensed_season(repo, setup)
+    audit_board = season_club_audit(repo, audit_club["season_id"], as_of="2026-09-01",
+                                    changing_rooms=4)  # inspected audit rooms
+    audit_partial_lines = audit_board["lines"]
+    assert isinstance(audit_partial_lines, list)
+    audit_alpha = next(row for row in audit_partial_lines if row["club"] == "Alpha")
+    assert audit_alpha["evidence_bp"] == 6000
+    assert audit_alpha["verdict"] in ("conditional", "fail")
+    assert "evidence:risk-assessment:missing" in audit_alpha["blockers"]
+    assert "evidence:consent-form:missing" in audit_alpha["blockers"]
