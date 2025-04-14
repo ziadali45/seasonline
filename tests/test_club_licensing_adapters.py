@@ -83,8 +83,8 @@ def test_club_risk_reads_overdue_invoices_and_discipline_cases(
 
     risk_club = _licensed_season(repo, setup)
     issued_invoice(repo, setup, 60000, "2026-08-10")
-    make_case(repo, make_player(repo, "Risk Player"), setup["teams"][0], offence="ineligible-player",
-              reported_on="2026-08-20")
+    make_case(repo, make_player(repo, "Risk Player"), setup["teams"][0],
+              offence="ineligible-player", reported_on="2026-08-20")
     risk_board = season_club_risk(repo, risk_club["season_id"], as_of="2026-11-30")
     risk_lines = risk_board["lines"]
     assert isinstance(risk_lines, list)

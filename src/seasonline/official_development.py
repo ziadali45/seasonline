@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import date
+from itertools import pairwise
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _dev_bad
@@ -224,7 +225,7 @@ def fatigue_lines(facts: Sequence[DevOfficialFact], *, as_of: date,
                                  if 0 <= (day - start).days < window_days), start)
                            for start in fat_days), default=(0, None))
         fat_gaps = [(later - earlier).days - 1
-                    for earlier, later in zip(fat_days, fat_days[1:], strict=False)]
+                    for earlier, later in pairwise(fat_days)]
         fat_breaches = sum(1 for gap in fat_gaps if gap < min_rest_days)
         fat_blockers = tuple(blocker for blocker in (
             f"busiest_window:{fat_busiest[0]}/{max_in_window}"
