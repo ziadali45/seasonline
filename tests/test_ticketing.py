@@ -39,3 +39,42 @@ def test_checked_gate_keeps_unmeasured_facts_visible() -> None:
     gate_unmeasured = gate_row(gate_attendance=None, gate_capacity=None, gate_venue=None)
     gate_checked = checked_gate((gate_unmeasured,))
     assert gate_checked[0].gate_attendance is None and gate_checked[0].gate_capacity is None
+
+
+def test_capacity_lines_exact_fill_and_gate() -> None:
+    from seasonline.ticketing import capacity_lines
+
+    cap_board = capacity_lines((gate_row(1), gate_row(2, gate_attendance=1100),
+        gate_row(3, gate_attendance=None), gate_row(4, gate_status="scheduled"),
+        gate_row(5, gate_attendance=960), gate_row(6, gate_attendance=300)),
+        ticket_cents=1250)
+    assert [row.cap_fixture_id for row in cap_board] == [2, 5, 1, 6, 3]
+    assert [row.cap_verdict for row in cap_board] == [
+        "over_capacity", "sellout", "healthy", "sparse", "unmeasured"]
+    cap_alpha = cap_board[2]
+    assert cap_alpha.cap_fill_basis_points == 8000 and cap_alpha.cap_headroom == 200
+    assert cap_alpha.cap_gate_cents == 1000000
+    assert cap_board[-1].cap_gate_cents is None and cap_board[-1].cap_fill_basis_points is None
+
+
+def test_capacity_lines_refuses_bad_model() -> None:
+    from seasonline.ticketing import capacity_lines
+
+    assert_refusals((("gate_ticket_cents",
+                      lambda: capacity_lines((gate_row(),), ticket_cents=-1)),
+                     ("gate_sellout_bp",
+                      lambda: capacity_lines((gate_row(),), sellout_bp=0))), InputError)
+
+
+def test_capacity_fill_is_monotone_in_attendance() -> None:
+    from seasonline.ticketing import capacity_lines
+
+    cap_rows = tuple(gate_row(index + 1, gate_attendance=index * 137)
+                     for index in range(12))
+    cap_board = capacity_lines(cap_rows, ticket_cents=700)
+    cap_fills = [row.cap_fill_basis_points or 0 for row in cap_board]
+    assert cap_fills == sorted(cap_fills, reverse=True)
+    assert all(row.cap_gate_cents == (row.cap_attendance or 0) * 700
+               for row in cap_board)
+    assert all((row.cap_headroom or 0) + (row.cap_attendance or 0) == 1000
+               for row in cap_board)
