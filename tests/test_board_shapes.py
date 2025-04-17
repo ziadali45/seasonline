@@ -1,0 +1,31 @@
+"""Shared season-board shape: header, counts, lines last."""
+
+from typing import NamedTuple
+
+from seasonline.board_shapes import season_board, verdict_count
+
+
+class _ShapeRow(NamedTuple):
+    shape_verdict: str
+
+
+def test_season_board_orders_header_counts_lines() -> None:
+    shape_board = season_board(7, "2026-09-01", clubs=2,
+                               lines=[{"club": "Alpha"}, {"club": "Beta"}])
+    assert list(shape_board) == ["season_id", "as_of", "clubs", "lines"]
+    assert shape_board["season_id"] == 7 and shape_board["as_of"] == "2026-09-01"
+
+
+def test_season_board_omits_span_and_summary_parts() -> None:
+    shape_span = season_board(7, None, from_on="2026-09-01", to_on="2026-09-20",
+                              lines=[])
+    assert "as_of" not in shape_span and shape_span["lines"] == []
+    shape_summary = season_board(7, "2026-09-01", ready=True)
+    assert "lines" not in shape_summary and shape_summary["ready"] is True
+
+
+def test_verdict_count_reads_prefixed_field() -> None:
+    shape_rows = (_ShapeRow("dense"), _ShapeRow("clear"), _ShapeRow("dense"))
+    assert verdict_count(shape_rows, "shape_verdict", "dense") == 2
+    assert verdict_count(shape_rows, "shape_missing", "dense") == 0
+    assert verdict_count("not rows", "shape_verdict", "dense") == 0
