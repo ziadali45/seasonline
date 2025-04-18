@@ -10,6 +10,7 @@ developed.  Nothing here writes.
 
 from __future__ import annotations
 
+from seasonline.board_shapes import season_board
 from seasonline.errors import RefusalError
 from seasonline.official_development import (
     DevAssignment,
@@ -80,11 +81,11 @@ def season_official_progression(repo: Repository, season_id: int, *, as_of: str,
     prog_facts = development_facts(repo, season_id, as_of=as_of)
     prog_board = progression_lines(prog_facts, min_completed=min_completed,
                                    min_observed=min_observed)
-    return {"season_id": season_id, "as_of": as_of, "officials": len(prog_board),
-            "ready_for_review": sum(1 for row in prog_board
+    return season_board(season_id, as_of,
+        officials=len(prog_board), average_mark_basis="not_stored",
+        ready_for_review=sum(1 for row in prog_board
                                     if row.prog_verdict == "ready_for_review"),
-            "average_mark_basis": "not_stored",
-            "lines": [{"official_id": row.prog_official_id, "official": row.prog_official,
+        lines=[{"official_id": row.prog_official_id, "official": row.prog_official,
                        "grade": row.prog_grade, "next_grade": row.prog_next_grade,
                        "completed": row.prog_completed,
                        "required_completed": row.prog_required_completed,
@@ -95,7 +96,7 @@ def season_official_progression(repo: Repository, season_id: int, *, as_of: str,
                        "stretch_matches": row.prog_stretch_matches,
                        "average_mark_milli": row.prog_average_mark_milli,
                        "verdict": row.prog_verdict, "blockers": list(row.prog_blockers)}
-                      for row in prog_board]}
+                      for row in prog_board])
 
 
 def season_official_fatigue(repo: Repository, season_id: int, *, as_of: str,
@@ -106,10 +107,10 @@ def season_official_fatigue(repo: Repository, season_id: int, *, as_of: str,
     fat_board = fatigue_lines(fat_facts, as_of=parse_date(as_of, field="as_of"),
                               window_days=window_days, max_in_window=max_in_window,
                               min_rest_days=min_rest_days)
-    return {"season_id": season_id, "as_of": as_of, "fatigue_window_days": window_days,
-            "officials": len(fat_board),
-            "fatigued": sum(1 for row in fat_board if row.fat_verdict == "fatigued"),
-            "lines": [{"official_id": row.fat_official_id, "official": row.fat_official,
+    return season_board(season_id, as_of,
+        fatigue_window_days=window_days, officials=len(fat_board),
+        fatigued=sum(1 for row in fat_board if row.fat_verdict == "fatigued"),
+        lines=[{"official_id": row.fat_official_id, "official": row.fat_official,
                        "duties": row.fat_duties, "busiest_window": row.fat_busiest_window,
                        "busiest_starts_on": (row.fat_busiest_starts_on.isoformat()
                                              if row.fat_busiest_starts_on else None),
@@ -117,7 +118,7 @@ def season_official_fatigue(repo: Repository, season_id: int, *, as_of: str,
                        "shortest_gap_days": row.fat_shortest_gap_days,
                        "weekend_share_bp": row.fat_weekend_share_bp,
                        "verdict": row.fat_verdict, "blockers": list(row.fat_blockers)}
-                      for row in fat_board]}
+                      for row in fat_board])
 
 
 def season_official_mentors(repo: Repository, season_id: int, *, as_of: str,
@@ -127,11 +128,12 @@ def season_official_mentors(repo: Repository, season_id: int, *, as_of: str,
     mentor_facts = development_facts(repo, season_id, as_of=as_of)
     mentor_board = mentor_lines(mentor_facts, mentee_max_grade=mentee_max_grade,
                                 min_grade_gap=min_grade_gap, max_mentees=max_mentees)
-    return {"season_id": season_id, "as_of": as_of, "mentees": len(mentor_board),
-            "paired": sum(1 for row in mentor_board if row.mentor_verdict == "paired"),
-            "lines": [{"mentee_id": row.mentor_mentee_id, "mentee": row.mentor_mentee,
+    return season_board(season_id, as_of,
+        mentees=len(mentor_board),
+        paired=sum(1 for row in mentor_board if row.mentor_verdict == "paired"),
+        lines=[{"mentee_id": row.mentor_mentee_id, "mentee": row.mentor_mentee,
                        "mentee_grade": row.mentor_mentee_grade, "mentor_id": row.mentor_id,
                        "mentor": row.mentor_name, "mentor_grade": row.mentor_grade,
                        "grade_gap": row.mentor_grade_gap, "score": row.mentor_score,
                        "verdict": row.mentor_verdict, "reasons": list(row.mentor_reasons)}
-                      for row in mentor_board]}
+                      for row in mentor_board])

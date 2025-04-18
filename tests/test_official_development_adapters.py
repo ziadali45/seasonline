@@ -6,7 +6,15 @@ from seasonline.official_development_adapters import (
     season_official_progression,
 )
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, assign_official, make_fixture, make_official, refused
+from tests.factories import (
+    ACTOR,
+    AT,
+    assign_official,
+    board_lines,
+    make_fixture,
+    make_official,
+    refused,
+)
 
 
 def _panel_season(repo: Repository, setup: dict) -> dict:
@@ -31,14 +39,12 @@ def test_progression_fatigue_mentor_boards_over_seeded_panel(
     prog_board = season_official_progression(repo, panel["season_id"], as_of="2026-09-30",
                                              min_completed=1, min_observed=1)
     assert prog_board["officials"] == 2 and prog_board["average_mark_basis"] == "not_stored"
-    prog_lines = prog_board["lines"]
-    assert isinstance(prog_lines, list)
+    prog_lines = board_lines(prog_board)
     prog_young = next(row for row in prog_lines if row["official"] == "Young Ref")
     assert prog_young["completed"] == 1 and prog_young["observed"] == 1
     assert prog_young["average_mark_milli"] is None
     fat_board = season_official_fatigue(repo, panel["season_id"], as_of="2026-09-30")
-    fat_lines = fat_board["lines"]
-    assert isinstance(fat_lines, list)
+    fat_lines = board_lines(fat_board)
     assert all(row["duties"] == 1 and row["verdict"] == "clear" for row in fat_lines)
     mentor_board = season_official_mentors(repo, panel["season_id"], as_of="2026-09-30")
     mentor_lines = mentor_board["lines"]
@@ -64,13 +70,11 @@ def test_observation_reliability_pathway_boards_over_seeded_panel(
 
     view_panel = _panel_season(repo, setup)
     obs_board = season_official_observation(repo, view_panel["season_id"], as_of="2026-09-30")
-    obs_lines = obs_board["lines"]
-    assert isinstance(obs_lines, list)
+    obs_lines = board_lines(obs_board)
     obs_young = next(row for row in obs_lines if row["official"] == "Young Ref")
     assert obs_young["observed"] == 1 and obs_young["verdict"] == "observed"
     rel_board = season_official_reliability(repo, view_panel["season_id"], as_of="2026-09-30")
-    rel_lines = rel_board["lines"]
-    assert isinstance(rel_lines, list)
+    rel_lines = board_lines(rel_board)
     assert all(row["reliability_bp"] == 10000 for row in rel_lines)
     path_board = season_official_pathway(repo, view_panel["season_id"], as_of="2026-09-30")
     path_lines = path_board["lines"]
@@ -90,8 +94,7 @@ def test_pathway_board_reads_stored_licence_document_expiry(
         actor=ACTOR, at=AT, status="valid")  # stored licence
     licence_board = season_official_pathway(repo, licence_panel["season_id"],
                                             as_of="2026-09-30", licence_warn_days=30)
-    pathway_licence_lines = licence_board["lines"]
-    assert isinstance(pathway_licence_lines, list)
+    pathway_licence_lines = board_lines(licence_board)
     licence_young = next(row for row in pathway_licence_lines if row["official"] == "Young Ref")
     assert licence_young["licence_days_left"] == 20
     assert "licence:expiring:20d" in licence_young["blockers"]

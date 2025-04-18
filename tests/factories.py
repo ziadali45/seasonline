@@ -62,6 +62,13 @@ def catalogue_commands() -> int:
     return int(match.group(4))
 
 
+
+def board_lines(board: dict[str, Any]) -> list[dict[str, Any]]:
+    """A board's ``lines`` rows, asserted a list once for every suite."""
+    lines = board["lines"]
+    assert isinstance(lines, list), "board lines must be a list"
+    return lines
+
 @contextmanager
 def refused(code: str, exc: type[SeasonlineError] = RefusalError,
             message: str = "") -> Iterator[None]:

@@ -10,6 +10,7 @@ rather than reporting an empty panel as assessed.
 
 from __future__ import annotations
 
+from seasonline.board_shapes import season_board
 from seasonline.errors import RefusalError
 from seasonline.official_appointment import (
     OfferRecord,
@@ -73,9 +74,8 @@ def season_official_assessment(repo: Repository, season_id: int, *,
             "no_shows": pattern.pattern_no_shows if pattern else 0,
             "completed": pattern.pattern_completed if pattern else 0,
             "flags": list(pattern.pattern_flags) if pattern else []})
-    return {"season_id": int(assessed_season["id"]), "as_of": as_of,
-            "officials": assessed_officials,
-            "panel_size": len(assessed_officials),
-            "flagged": sum(1 for entry in assessed_officials if entry["flags"]),
-            "unused": sum(1 for entry in assessed_officials
-                          if entry["offers"] == 0)}
+    return season_board(int(assessed_season["id"]), as_of,
+        officials=assessed_officials, panel_size=len(assessed_officials),
+        flagged=sum(1 for entry in assessed_officials if entry["flags"]),
+        unused=sum(1 for entry in assessed_officials
+                          if entry["offers"] == 0))
