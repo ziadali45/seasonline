@@ -15,7 +15,7 @@ from datetime import date
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _gate_bad
-from seasonline.money import basis_points_of
+from seasonline.money import allocate_cents, basis_points_of
 
 
 class GateFixture(NamedTuple):
@@ -117,3 +117,62 @@ def capacity_lines(fixtures: Sequence[GateFixture], *, ticket_cents: int = 1000,
     return tuple(sorted(cap_found, key=lambda row: (
         row.cap_fill_basis_points is None, -(row.cap_fill_basis_points or 0),
         row.cap_on, row.cap_fixture_id)))
+
+
+class MixLine(NamedTuple):
+    """One fixture's modelled ticket-category mix and yield."""
+
+    mix_fixture_id: int
+    mix_home: str
+    mix_away: str
+    mix_on: date
+    mix_attendance: int
+    mix_adult: int
+    mix_concession: int
+    mix_complimentary: int
+    mix_gate_cents: int
+    mix_yield_cents: int
+    mix_paid_share_basis_points: int
+    mix_verdict: str
+
+
+def mix_lines(fixtures: Sequence[GateFixture], *, adult_bp: int = 7000,
+              concession_bp: int = 2000, adult_cents: int = 1200,
+              concession_cents: int = 600) -> tuple[MixLine, ...]:
+    """Category mix per played fixture at declared shares/prices.
+
+    No category sale is stored, so shares are the operator's
+    declared model and the remainder is complimentary; counts
+    allocate attendance exactly (largest remainder), so adult,
+    concession and complimentary always sum to the recorded
+    crowd.  Unmeasured fixtures are excluded here and counted
+    by the capacity board instead of being modelled as empty.
+    """
+    _gate_bad(not 0 <= adult_bp <= 10000 or not 0 <= concession_bp <= 10000
+              or adult_bp + concession_bp > 10000, "gate_mix_shares",
+              "adult and concession shares must sum to at most 10000 basis points")
+    _gate_bad(adult_cents < 0 or concession_cents < 0, "gate_mix_prices",
+              "category prices must not be negative")
+    mix_found: list[MixLine] = []
+    mix_weights = [adult_bp, concession_bp, 10000 - adult_bp - concession_bp]
+    for mix_row in checked_gate(fixtures):
+        if mix_row.gate_status != "played" or mix_row.gate_attendance is None:
+            continue
+        mix_adult, mix_concession, mix_comp = allocate_cents(
+            mix_row.gate_attendance, mix_weights)
+        mix_gate = mix_adult * adult_cents + mix_concession * concession_cents
+        mix_paid = mix_adult + mix_concession
+        mix_found.append(MixLine(mix_fixture_id=mix_row.gate_fixture_id,
+            mix_home=mix_row.gate_home, mix_away=mix_row.gate_away,
+            mix_on=mix_row.gate_on, mix_attendance=mix_row.gate_attendance,
+            mix_adult=mix_adult, mix_concession=mix_concession,
+            mix_complimentary=mix_comp, mix_gate_cents=mix_gate,
+            mix_yield_cents=(mix_gate // mix_row.gate_attendance
+                             if mix_row.gate_attendance else 0),
+            mix_paid_share_basis_points=basis_points_of(
+                mix_paid, mix_row.gate_attendance),
+            mix_verdict=("comp_heavy" if mix_comp > mix_paid else
+                         "concession_heavy" if mix_concession > mix_adult
+                         else "adult_led")))
+    return tuple(sorted(mix_found, key=lambda row: (-row.mix_gate_cents,
+                                                    row.mix_on, row.mix_fixture_id)))

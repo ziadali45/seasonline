@@ -78,3 +78,42 @@ def test_capacity_fill_is_monotone_in_attendance() -> None:
                for row in cap_board)
     assert all((row.cap_headroom or 0) + (row.cap_attendance or 0) == 1000
                for row in cap_board)
+
+
+def test_mix_lines_allocate_attendance_exactly() -> None:
+    from seasonline.ticketing import mix_lines
+
+    mix_board = mix_lines((gate_row(1), gate_row(2, gate_attendance=101),
+                           gate_row(3, gate_attendance=None)),
+                          adult_bp=7000, concession_bp=2000,
+                          adult_cents=1200, concession_cents=600)
+    assert [row.mix_fixture_id for row in mix_board] == [1, 2]
+    mix_alpha = mix_board[0]
+    assert (mix_alpha.mix_adult, mix_alpha.mix_concession,
+            mix_alpha.mix_complimentary) == (560, 160, 80)
+    assert mix_alpha.mix_gate_cents == 768000 and mix_alpha.mix_yield_cents == 960
+    assert mix_alpha.mix_paid_share_basis_points == 9000
+    assert mix_alpha.mix_verdict == "adult_led"
+    assert sum((mix_board[1].mix_adult, mix_board[1].mix_concession,
+                mix_board[1].mix_complimentary)) == 101
+
+
+def test_mix_lines_refuses_bad_shares_and_prices() -> None:
+    from seasonline.ticketing import mix_lines
+
+    assert_refusals((("gate_mix_shares",
+                      lambda: mix_lines((gate_row(),), adult_bp=8000, concession_bp=3000)),
+                     ("gate_mix_prices",
+                      lambda: mix_lines((gate_row(),), adult_cents=-1))), InputError)
+
+
+def test_mix_counts_sum_to_attendance_for_many_crowds() -> None:
+    from seasonline.ticketing import mix_lines
+
+    mix_rows = tuple(gate_row(index + 1, gate_attendance=index * 37)
+                     for index in range(15))
+    for mix_line in mix_lines(mix_rows, adult_bp=6123, concession_bp=2877):
+        assert (mix_line.mix_adult + mix_line.mix_concession
+                + mix_line.mix_complimentary) == mix_line.mix_attendance
+        assert mix_line.mix_gate_cents == (mix_line.mix_adult * 1200
+                                           + mix_line.mix_concession * 600)
