@@ -176,3 +176,51 @@ def mix_lines(fixtures: Sequence[GateFixture], *, adult_bp: int = 7000,
                          else "adult_led")))
     return tuple(sorted(mix_found, key=lambda row: (-row.mix_gate_cents,
                                                     row.mix_on, row.mix_fixture_id)))
+
+
+class SplitLine(NamedTuple):
+    """One fixture's gate split home, away and league levy."""
+
+    split_fixture_id: int
+    split_home: str
+    split_away: str
+    split_on: date
+    split_gate_cents: int
+    split_home_cents: int
+    split_away_cents: int
+    split_levy_cents: int
+    split_verdict: str
+
+
+def split_lines(fixtures: Sequence[GateFixture], *, ticket_cents: int = 1000,
+                home_bp: int = 6000, away_bp: int = 3000,
+                levy_bp: int = 1000) -> tuple[SplitLine, ...]:
+    """Exact home/away/levy split of each modelled gate.
+
+    Shares must sum to exactly 10000 basis points -- a split
+    that leaves a remainder unowned is refused, never parked
+    with the home club by default.  Allocation is largest
+    remainder, so the three shares sum to the gate to the cent
+    however awkward the attendance.  ``levy_heavy`` flags a
+    levy share above the away share, the usual dispute shape.
+    """
+    _gate_bad(ticket_cents < 0, "gate_split_ticket", "ticket price must not be negative")
+    _gate_bad(min(home_bp, away_bp, levy_bp) < 0
+              or home_bp + away_bp + levy_bp != 10000, "gate_split_shares",
+              "home, away and levy shares must sum to exactly 10000 basis points")
+    split_found: list[SplitLine] = []
+    for split_row in checked_gate(fixtures):
+        if split_row.gate_status != "played" or split_row.gate_attendance is None:
+            continue
+        split_gate = split_row.gate_attendance * ticket_cents
+        split_home, split_away, split_levy = allocate_cents(
+            split_gate, [home_bp, away_bp, levy_bp])
+        split_found.append(SplitLine(split_fixture_id=split_row.gate_fixture_id,
+            split_home=split_row.gate_home, split_away=split_row.gate_away,
+            split_on=split_row.gate_on, split_gate_cents=split_gate,
+            split_home_cents=split_home, split_away_cents=split_away,
+            split_levy_cents=split_levy,
+            split_verdict=("levy_heavy" if levy_bp > away_bp else
+                           "away_led" if away_bp > home_bp else "home_led")))
+    return tuple(sorted(split_found, key=lambda row: (-row.split_gate_cents,
+                                                      row.split_on, row.split_fixture_id)))

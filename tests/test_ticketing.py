@@ -117,3 +117,41 @@ def test_mix_counts_sum_to_attendance_for_many_crowds() -> None:
                 + mix_line.mix_complimentary) == mix_line.mix_attendance
         assert mix_line.mix_gate_cents == (mix_line.mix_adult * 1200
                                            + mix_line.mix_concession * 600)
+
+
+def test_split_lines_sum_to_gate_exactly() -> None:
+    from seasonline.ticketing import split_lines
+
+    split_board = split_lines((gate_row(1, gate_attendance=333),),
+                              ticket_cents=999, home_bp=6000, away_bp=3000,
+                              levy_bp=1000)
+    split_alpha = split_board[0]
+    assert split_alpha.split_gate_cents == 332667
+    assert (split_alpha.split_home_cents + split_alpha.split_away_cents
+            + split_alpha.split_levy_cents) == 332667
+    assert split_alpha.split_verdict == "home_led"
+    split_levy = split_lines((gate_row(1),), home_bp=4000, away_bp=2000, levy_bp=4000)
+    assert split_levy[0].split_verdict == "levy_heavy"
+
+
+def test_split_lines_refuses_unowned_remainder() -> None:
+    from seasonline.ticketing import split_lines
+
+    assert_refusals((("gate_split_shares",
+                      lambda: split_lines((gate_row(),), home_bp=6000, away_bp=3000,
+                                          levy_bp=500)),
+                     ("gate_split_ticket",
+                      lambda: split_lines((gate_row(),), ticket_cents=-1))), InputError)
+
+
+def test_split_shares_never_create_or_destroy_cents() -> None:
+    from seasonline.ticketing import split_lines
+
+    split_rows = tuple(gate_row(index + 1, gate_attendance=index * 91 + 3)
+                       for index in range(12))
+    for split_line in split_lines(split_rows, ticket_cents=733, home_bp=5555,
+                                  away_bp=3333, levy_bp=1112):
+        assert (split_line.split_home_cents + split_line.split_away_cents
+                + split_line.split_levy_cents) == split_line.split_gate_cents
+        assert min(split_line.split_home_cents, split_line.split_away_cents,
+                   split_line.split_levy_cents) >= 0
