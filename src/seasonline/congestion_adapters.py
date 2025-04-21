@@ -70,8 +70,8 @@ def season_weekly_load(repo: Repository, season_id: int, *, as_of: str,
         "playoff_competition": playoff_competition, "max_per_week": max_per_week}
     load_board = weekly_load_board(load_slots, **load_kwargs)
     load_summaries = weekly_load_summaries(load_slots, **load_kwargs)
-    return season_board(season_id, as_of,
-        cup_competition=cup_competition, playoff_competition=playoff_competition,
+    return season_board(season_id, as_of, cup_competition=cup_competition,
+        playoff_competition=playoff_competition,
         max_per_week=max_per_week, club_weeks=len(load_board),
         multi_competition_share_basis_points=load_share_basis_points(load_board),
         venues=_venue_rows(repo, season_id, as_of=as_of),
@@ -158,8 +158,7 @@ def season_congestion_risk(repo: Repository, season_id: int, *, as_of: str,
     risk_lines = congestion_risk_lines(
         risk_slots, min_rest_days=min_rest_days, max_per_week=max_per_week,
         cup_competition=cup_competition, playoff_competition=playoff_competition)
-    return season_board(season_id, as_of,
-        min_rest_days=min_rest_days, max_per_week=max_per_week,
+    return season_board(season_id, as_of, min_rest_days=min_rest_days, max_per_week=max_per_week,
         clubs_at_risk=sum(1 for row in risk_lines
                                  if row.risk_verdict == "postpone"),
         clubs=[{"club": risk_names[row.risk_team_id], "score": row.risk_score,
@@ -245,8 +244,7 @@ def season_official_double_duty(repo: Repository, season_id: int, *,
         duty_role=str(row["assignment_role"])) for row in duty_rows]
     duty_lines = double_duty_lines(duty_slots, min_rest_days=min_rest_days,
                                    max_per_week=max_per_week)
-    return season_board(season_id, as_of,
-        min_rest_days=min_rest_days, max_per_week=max_per_week,
+    return season_board(season_id, as_of, min_rest_days=min_rest_days, max_per_week=max_per_week,
         officials_overloaded=sum(1 for row in duty_lines
                 if row.double_verdict == "overloaded"),
         officials=[{"official": duty_names[row.double_official_id],

@@ -224,3 +224,54 @@ def split_lines(fixtures: Sequence[GateFixture], *, ticket_cents: int = 1000,
                            "away_led" if away_bp > home_bp else "home_led")))
     return tuple(sorted(split_found, key=lambda row: (-row.split_gate_cents,
                                                       row.split_on, row.split_fixture_id)))
+
+
+class CompLine(NamedTuple):
+    """One fixture's complimentary allocation against its cap."""
+
+    comp_fixture_id: int
+    comp_home: str
+    comp_away: str
+    comp_on: date
+    comp_capacity: int | None
+    comp_allocated: int
+    comp_cap: int | None
+    comp_excess: int | None
+    comp_share_basis_points: int | None
+    comp_verdict: str
+
+
+def comp_lines(fixtures: Sequence[GateFixture], *, comp_per_fixture: int = 20,
+               comp_cap_bp: int = 500) -> tuple[CompLine, ...]:
+    """Complimentary audit at a declared allocation and cap.
+
+    No complimentary issue is stored, so the allocation is the
+    operator's declared per-fixture number judged against a
+    capacity-share cap; a venue with no stored capacity is
+    ``unmeasured``, never passed by default.  Excess is exact
+    seats over cap, the number a gate audit must claw back.
+    """
+    _gate_bad(comp_per_fixture < 0, "gate_comp_allocation",
+              "complimentary allocation must not be negative")
+    _gate_bad(not 0 <= comp_cap_bp <= 10000, "gate_comp_cap",
+              "complimentary cap must lie in 0..10000 basis points")
+    comp_found: list[CompLine] = []
+    for comp_row in checked_gate(fixtures):
+        if comp_row.gate_status not in ("played", "scheduled", "confirmed"):
+            continue
+        comp_cap = (comp_row.gate_capacity * comp_cap_bp // 10000
+                    if comp_row.gate_capacity is not None else None)
+        comp_excess = (max(0, comp_per_fixture - comp_cap)
+                       if comp_cap is not None else None)
+        comp_found.append(CompLine(comp_fixture_id=comp_row.gate_fixture_id,
+            comp_home=comp_row.gate_home, comp_away=comp_row.gate_away,
+            comp_on=comp_row.gate_on, comp_capacity=comp_row.gate_capacity,
+            comp_allocated=comp_per_fixture, comp_cap=comp_cap,
+            comp_excess=comp_excess,
+            comp_share_basis_points=(basis_points_of(comp_per_fixture,
+                                                     comp_row.gate_capacity)
+                                     if comp_row.gate_capacity else None),
+            comp_verdict=("unmeasured" if comp_cap is None else
+                          "over_cap" if comp_excess else "within_cap")))
+    return tuple(sorted(comp_found, key=lambda row: (-(row.comp_excess or 0),
+                                                     row.comp_on, row.comp_fixture_id)))

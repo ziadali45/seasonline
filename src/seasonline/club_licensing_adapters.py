@@ -119,8 +119,7 @@ def season_club_licence(repo: Repository, season_id: int, *, as_of: str,
                                   as_of=parse_date(as_of, field="as_of"),
                                   pass_score_bp=pass_score_bp,
                                   changing_rooms=changing_rooms)
-    return season_board(season_id, as_of,
-        clubs=len(licence_board),
+    return season_board(season_id, as_of, clubs=len(licence_board),
         licensed=sum(1 for row in licence_board
                             if row.licence_verdict == "licensed"),
         lines=[{"team_id": row.licence_team_id, "club": row.licence_club,
@@ -141,8 +140,7 @@ def season_club_renewal(repo: Repository, season_id: int, *, as_of: str,
     renewal_facts = club_facts(repo, season_id, as_of=as_of)
     renewal_board = renewal_lines(renewal_facts, as_of=parse_date(as_of, field="as_of"),
                                   warn_days=warn_days)
-    return season_board(season_id, as_of,
-        clubs=len(renewal_board),
+    return season_board(season_id, as_of, clubs=len(renewal_board),
         overdue=sum(1 for row in renewal_board if row.renewal_verdict == "overdue"),
         lines=[{"team_id": row.renewal_team_id, "club": row.renewal_club,
                        "licence_state": row.renewal_licence_state,
@@ -161,8 +159,7 @@ def season_compliance_horizon(repo: Repository, season_id: int, *, as_of: str,
     horizon_facts = club_facts(repo, season_id, as_of=as_of)
     horizon_board = horizon_lines(horizon_facts, as_of=parse_date(as_of, field="as_of"),
                                   horizon_days=horizon_days)  # horizon board
-    return season_board(season_id, as_of,
-        horizon_days=horizon_days, deadlines=len(horizon_board),
+    return season_board(season_id, as_of, horizon_days=horizon_days, deadlines=len(horizon_board),
         overdue=sum(1 for row in horizon_board if row.horizon_verdict == "overdue"),
         lines=[{"club": row.horizon_club, "document": row.horizon_document,
                        "expires_on": row.horizon_expires_on.isoformat(),

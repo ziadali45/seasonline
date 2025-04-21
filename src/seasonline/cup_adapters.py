@@ -75,8 +75,8 @@ def season_cup_entry(repo: Repository, season_id: int, *, as_of: str,
     """Cup entry field for a season: eligible seeds and named refusals."""
     field = _judged_entry_field(repo, season_id, as_of=as_of, min_tier=min_tier, max_tier=max_tier,
         min_registered_players=min_registered_players)
-    return season_board(season_id, as_of,
-        min_tier=min_tier, max_tier=max_tier, min_registered_players=min_registered_players,
+    return season_board(season_id, as_of, min_tier=min_tier,
+        max_tier=max_tier, min_registered_players=min_registered_players,
         eligible=field.field_eligible, refused=field.field_refused,
         eligible_basis_points=field.field_eligible_basis_points,
         tiers_present=list(field.field_tiers_present),
@@ -105,8 +105,8 @@ def season_cup_pots(repo: Repository, season_id: int, *, as_of: str,
     allocation = bye_allocation(pots_field)
     names = {line.entry_team_id: line.entry_name
              for line in pots_field.field_lines}
-    return season_board(season_id, as_of,
-        pot_count=pot_count, eligible=pots_field.field_eligible, refused=pots_field.field_refused,
+    return season_board(season_id, as_of, pot_count=pot_count,
+        eligible=pots_field.field_eligible, refused=pots_field.field_refused,
         bracket_size=allocation.bye_bracket_size,
         pots=[{"pot": pot.pot_number, "teams": list(pot.pot_names),
                       "best_rank": pot.pot_best_rank,
