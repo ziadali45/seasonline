@@ -198,8 +198,8 @@ def bracket_champion_summary(repo: Repository, bracket_id: int) -> dict[str, obj
 def season_cup_summary(repo: Repository, *, season_id: int, as_of: str) -> dict[str, object]:
     """One-row season cup completion verdict for boards."""
     season_board = season_cup_completion(repo, season_id=season_id, as_of=as_of)
-    return season_board(season_id, as_of,
-        season=season_board["season"], brackets=season_board["brackets"],
+    return season_board(season_id, as_of, season=season_board["season"],
+        brackets=season_board["brackets"],
         complete=season_board["complete"], in_progress=season_board["in_progress"],
         not_started=season_board["not_started"], all_complete=season_board["all_complete"],
         blockers=season_board["blockers"])
@@ -223,6 +223,6 @@ def bracket_soundness_summary(repo: Repository, bracket_id: int) -> dict[str, ob
 def cup_ready_summary(repo: Repository, *, season_id: int, as_of: str) -> dict[str, object]:
     """All cups complete or not, with blockers named."""
     ready_board = season_cup_completion(repo, season_id=season_id, as_of=as_of)
-    return season_board(season_id, as_of,
-        all_complete=ready_board["all_complete"], complete=ready_board["complete"],
+    return season_board(season_id, as_of, all_complete=ready_board["all_complete"],
+        complete=ready_board["complete"],
         brackets=ready_board["brackets"], blockers=ready_board["blockers"])

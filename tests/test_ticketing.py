@@ -155,3 +155,36 @@ def test_split_shares_never_create_or_destroy_cents() -> None:
                 + split_line.split_levy_cents) == split_line.split_gate_cents
         assert min(split_line.split_home_cents, split_line.split_away_cents,
                    split_line.split_levy_cents) >= 0
+
+
+def test_comp_lines_exact_cap_and_excess() -> None:
+    from seasonline.ticketing import comp_lines
+
+    comp_board = comp_lines((gate_row(1), gate_row(2, gate_capacity=200),
+                             gate_row(3, gate_capacity=None)),
+                            comp_per_fixture=20, comp_cap_bp=500)
+    assert [row.comp_fixture_id for row in comp_board] == [2, 1, 3]
+    assert comp_board[0].comp_cap == 10 and comp_board[0].comp_excess == 10
+    assert comp_board[0].comp_verdict == "over_cap"
+    assert comp_board[1].comp_cap == 50 and comp_board[1].comp_verdict == "within_cap"
+    assert comp_board[2].comp_verdict == "unmeasured" and comp_board[2].comp_cap is None
+
+
+def test_comp_lines_refuses_bad_allocation() -> None:
+    from seasonline.ticketing import comp_lines
+
+    assert_refusals((("gate_comp_allocation",
+                      lambda: comp_lines((gate_row(),), comp_per_fixture=-1)),
+                     ("gate_comp_cap",
+                      lambda: comp_lines((gate_row(),), comp_cap_bp=10001))), InputError)
+
+
+def test_comp_excess_falls_as_capacity_grows() -> None:
+    from seasonline.ticketing import comp_lines
+
+    comp_rows = tuple(gate_row(index + 1, gate_capacity=100 * (index + 1))
+                      for index in range(8))
+    comp_excesses = [row.comp_excess or 0 for row in comp_lines(
+        comp_rows, comp_per_fixture=30, comp_cap_bp=500)]
+    assert comp_excesses == sorted(comp_excesses, reverse=True)
+    assert comp_excesses[0] == 25 and comp_excesses[-1] == 0
