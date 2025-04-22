@@ -83,8 +83,7 @@ def season_calendar_clashes(repo: Repository, season_id: int, *, as_of: str) -> 
     clash_fixtures = _require_fixtures(_dated_fixtures(repo, season_id, from_day=as_of),
                                        "calendar_clashes_no_fixtures", season_id, as_of)
     clash_found = clash_lines(clash_fixtures)
-    return season_board(season_id, as_of,
-        fixtures=len(clash_fixtures), clashes=len(clash_found),
+    return season_board(season_id, as_of, fixtures=len(clash_fixtures), clashes=len(clash_found),
         club_clashes=sum(1 for row in clash_found if row.clash_kind == "club"),
         venue_clashes=sum(1 for row in clash_found if row.clash_kind == "venue"),
         official_clashes=sum(1 for row in clash_found if row.clash_kind == "official"),
@@ -109,8 +108,8 @@ def season_protected_dates(repo: Repository, season_id: int, *, as_of: str,
     protected_result = protected_verdict(protected_fixtures, protected_window,
         buffer_days=buffer_days,
         exempt_competitions=(exempt_competition,) if exempt_competition else ())
-    return season_board(season_id, as_of,
-        label=protected_label, protected_starts_on=protected_starts_on,
+    return season_board(season_id, as_of, label=protected_label,
+        protected_starts_on=protected_starts_on,
         protected_ends_on=protected_ends_on, buffer_days=buffer_days, ok=protected_result.ok,
         checked=protected_result.protected_checked, exempt=protected_result.protected_exempt,
         blockers=list(protected_result.blockers),
@@ -128,8 +127,8 @@ def season_calendar_density(repo: Repository, season_id: int, *, as_of: str,
                                          "calendar_density_no_fixtures", season_id, as_of)
     density_board = density_lines(density_fixtures, window_days=window_days,
                                   max_in_window=max_in_window)
-    return season_board(season_id, as_of,
-        window_days=window_days, max_in_window=max_in_window, clubs=len(density_board),
+    return season_board(season_id, as_of, window_days=window_days,
+        max_in_window=max_in_window, clubs=len(density_board),
         dense_clubs=sum(1 for row in density_board if row.density_verdict == "dense"),
         lines=[{"club": row.density_club, "fixtures": row.density_fixtures,
                        "competitions": list(row.density_competitions),
@@ -158,8 +157,8 @@ def season_free_dates(repo: Repository, season_id: int, *, from_on: str, to_on: 
         from_on=parse_date(from_on, field="from_on"),
         to_on=parse_date(to_on, field="to_on"), clubs=free_clubs,
         min_rest_days=min_rest_days, limit=limit)
-    return season_board(season_id, None,
-        from_on=from_on, to_on=to_on, clubs=list(free_clubs), min_rest_days=min_rest_days,
+    return season_board(season_id, None, from_on=from_on,
+        to_on=to_on, clubs=list(free_clubs), min_rest_days=min_rest_days,
         free_dates=len(free_board),
         lines=[{"on": row.free_on.isoformat(), "weekday": row.free_weekday,
                        "clearance_days": row.free_clearance_days,
@@ -195,8 +194,7 @@ def season_postponement_displacement(repo: Repository, season_id: int, *, as_of:
             f"season {season_id} has no postponed fixtures from {as_of}")
     displaced_found = displacement_lines(displaced_postponed, displaced_calendar,
                                          min_gap_days=min_gap_days)
-    return season_board(season_id, as_of,
-        min_gap_days=min_gap_days, postponed=len(displaced_found),
+    return season_board(season_id, as_of, min_gap_days=min_gap_days, postponed=len(displaced_found),
         clashing=sum(1 for row in displaced_found
                             if row.displaced_verdict == "clashing"),
         squeezed=sum(1 for row in displaced_found
@@ -219,8 +217,7 @@ def season_phase_overlap(repo: Repository, season_id: int, *, as_of: str) -> dic
     phase_board = phase_lines(phase_fixtures,
         season_starts_on=parse_date(str(phase_season["starts_on"]), field="starts_on"),
         season_ends_on=parse_date(str(phase_season["ends_on"]), field="ends_on"))
-    return season_board(season_id, as_of,
-        season_starts_on=str(phase_season["starts_on"]),
+    return season_board(season_id, as_of, season_starts_on=str(phase_season["starts_on"]),
         season_ends_on=str(phase_season["ends_on"]), competitions=len(phase_board),
         outside_window=sum(1 for row in phase_board
                                   if row.phase_verdict == "outside_window"),

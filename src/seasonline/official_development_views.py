@@ -21,8 +21,7 @@ def season_official_observation(repo: Repository, season_id: int, *, as_of: str,
     """Observed-match trend and role consistency per official."""
     obs_facts = development_facts(repo, season_id, as_of=as_of)
     obs_board = observation_lines(obs_facts, min_observed_share_bp=min_observed_share_bp)
-    return season_board(season_id, as_of,
-        officials=len(obs_board),
+    return season_board(season_id, as_of, officials=len(obs_board),
         rarely_observed=sum(1 for row in obs_board
                                    if row.obs_verdict == "rarely_observed"),
         lines=[{"official_id": row.obs_official_id, "official": row.obs_official,
@@ -41,8 +40,7 @@ def season_official_reliability(repo: Repository, season_id: int, *, as_of: str,
     """Offer reliability and confirmation lead per official."""
     rel_facts = development_facts(repo, season_id, as_of=as_of)
     rel_board = reliability_lines(rel_facts, late_confirm_days=late_confirm_days)
-    return season_board(season_id, as_of,
-        officials=len(rel_board),
+    return season_board(season_id, as_of, officials=len(rel_board),
         unreliable=sum(1 for row in rel_board if row.rel_verdict == "unreliable"),
         lines=[{"official_id": row.rel_official_id, "official": row.rel_official,
                        "offers": row.rel_offers, "completed": row.rel_completed,
@@ -78,8 +76,7 @@ def season_official_pathway(repo: Repository, season_id: int, *, as_of: str,
         tuple(LicenceFact(fact.dev_official_id, path_licences.get(fact.dev_official_id))
               for fact in path_facts),
         as_of=path_day, licence_warn_days=licence_warn_days)
-    return season_board(season_id, as_of,
-        officials=len(path_board),
+    return season_board(season_id, as_of, officials=len(path_board),
         ready=sum(1 for row in path_board if row.path_verdict == "ready"),
         blocked=sum(1 for row in path_board if row.path_verdict == "blocked"),
         lines=[{"official_id": row.path_official_id, "official": row.path_official,

@@ -81,8 +81,8 @@ def season_official_progression(repo: Repository, season_id: int, *, as_of: str,
     prog_facts = development_facts(repo, season_id, as_of=as_of)
     prog_board = progression_lines(prog_facts, min_completed=min_completed,
                                    min_observed=min_observed)
-    return season_board(season_id, as_of,
-        officials=len(prog_board), average_mark_basis="not_stored",
+    return season_board(season_id, as_of, officials=len(prog_board),
+        average_mark_basis="not_stored",
         ready_for_review=sum(1 for row in prog_board
                                     if row.prog_verdict == "ready_for_review"),
         lines=[{"official_id": row.prog_official_id, "official": row.prog_official,
@@ -107,8 +107,7 @@ def season_official_fatigue(repo: Repository, season_id: int, *, as_of: str,
     fat_board = fatigue_lines(fat_facts, as_of=parse_date(as_of, field="as_of"),
                               window_days=window_days, max_in_window=max_in_window,
                               min_rest_days=min_rest_days)
-    return season_board(season_id, as_of,
-        fatigue_window_days=window_days, officials=len(fat_board),
+    return season_board(season_id, as_of, fatigue_window_days=window_days, officials=len(fat_board),
         fatigued=sum(1 for row in fat_board if row.fat_verdict == "fatigued"),
         lines=[{"official_id": row.fat_official_id, "official": row.fat_official,
                        "duties": row.fat_duties, "busiest_window": row.fat_busiest_window,
@@ -128,8 +127,7 @@ def season_official_mentors(repo: Repository, season_id: int, *, as_of: str,
     mentor_facts = development_facts(repo, season_id, as_of=as_of)
     mentor_board = mentor_lines(mentor_facts, mentee_max_grade=mentee_max_grade,
                                 min_grade_gap=min_grade_gap, max_mentees=max_mentees)
-    return season_board(season_id, as_of,
-        mentees=len(mentor_board),
+    return season_board(season_id, as_of, mentees=len(mentor_board),
         paired=sum(1 for row in mentor_board if row.mentor_verdict == "paired"),
         lines=[{"mentee_id": row.mentor_mentee_id, "mentee": row.mentor_mentee,
                        "mentee_grade": row.mentor_mentee_grade, "mentor_id": row.mentor_id,
