@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from seasonline.board_shapes import season_board
 from seasonline.domain_season import season_facts
 from seasonline.fees_rollup import season_fee_rollup
 from seasonline.repository import Repository
@@ -112,13 +113,13 @@ def season_fees_closeout(repo: Repository, *, season_id: int, as_of: str) -> dic
     reconciliation = _ledger_reconciliation(repo, season_id)
     facts = season_facts(repo, season_id)
     blockers = _closeout_blockers(facts.open_balance_cents, counts, reconciliation)
-    return {"season_id": season_id, "as_of": closeout_day.isoformat(),
-            "season_totals": rollup["season_totals"],
-            "open_balance_cents": facts.open_balance_cents,
-            "open_invoices": int(str(counts.get("open_invoices") or 0)), "overdue_invoices": int(
-                str(counts.get("overdue_invoices") or 0)),
-            "draft_invoices": int(str(counts.get("draft_invoices") or 0)),
-            "written_off_invoices": int(str(counts.get("written_off_invoices") or 0)),
-            "written_off_cents": int(str(counts.get("written_off_cents") or 0)),
-            "unallocated_payments_cents": counts["unallocated_payments_cents"],
-            "reconciliation": reconciliation, "blockers": blockers, "fees_settled": not blockers}
+    return season_board(season_id, closeout_day.isoformat(), season_totals=rollup["season_totals"],
+        open_balance_cents=facts.open_balance_cents,
+        open_invoices=int(str(counts.get("open_invoices") or 0)),
+        draft_invoices=int(str(counts.get("draft_invoices") or 0)),
+        written_off_invoices=int(str(counts.get("written_off_invoices") or 0)),
+        written_off_cents=int(str(counts.get("written_off_cents") or 0)),
+        unallocated_payments_cents=counts["unallocated_payments_cents"],
+        reconciliation=reconciliation, blockers=blockers, fees_settled=not blockers,
+        overdue_invoices=int(
+                str(counts.get("overdue_invoices") or 0)))

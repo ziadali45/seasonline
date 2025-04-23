@@ -15,6 +15,7 @@ from collections.abc import Sequence
 from datetime import date
 from typing import NamedTuple
 
+from seasonline.board_shapes import season_board
 from seasonline.eligibility_census import AGE_BANDS
 from seasonline.errors import refuse_input_if as _forecast_bad
 from seasonline.money import basis_points_of
@@ -138,16 +139,15 @@ def season_registration_expiry(repo: Repository, *, season_id: int,
                                  if expiry_row["eligible_until"] is not None
                                  else None))
         for expiry_row in expiry_rows), as_of=as_of)
-    return {"season_id": season_id, "season": expiry_season["name"],
-            "as_of": as_of, "total": expiry_verdict.forecast_total,
-            "buckets": dict(expiry_verdict.forecast_buckets),
-            "expiring_within_90_days": expiry_verdict.forecast_expiring_90,
-            "share_within_90_basis_points": expiry_verdict.forecast_share_90_bp,
-            "earliest_expiry": expiry_verdict.forecast_earliest,
-            "teams_at_risk": [{"team": expiry_team, "expiring": expiry_count}
+    return season_board(season_id, as_of, season=expiry_season["name"],
+        total=expiry_verdict.forecast_total, buckets=dict(expiry_verdict.forecast_buckets),
+        expiring_within_90_days=expiry_verdict.forecast_expiring_90,
+        share_within_90_basis_points=expiry_verdict.forecast_share_90_bp,
+        earliest_expiry=expiry_verdict.forecast_earliest,
+        blockers=list(expiry_verdict.forecast_blockers),
+        teams_at_risk=[{"team": expiry_team, "expiring": expiry_count}
                               for expiry_team, expiry_count
-                              in expiry_verdict.forecast_teams_at_risk],
-            "blockers": list(expiry_verdict.forecast_blockers)}
+                              in expiry_verdict.forecast_teams_at_risk])
 
 
 class TransitionFact(NamedTuple):
@@ -398,18 +398,17 @@ def season_homegrown_board(repo: Repository, *, season_id: int, as_of: str, requ
             quota_team=str(quota_team["name"]), quota_squad=len(quota_squad),
             quota_homegrown=quota_homegrown))
     quota_verdict = homegrown_quota_board(tuple(quota_facts), quota_minimum=quota_minimum)
-    return {"season_id": season_id, "season": quota_season["name"],
-            "as_of": as_of, "required_years": required_years, "quota_minimum": quota_minimum,
-            "teams": len(quota_verdict.quota_lines),
-            "compliant_teams": quota_verdict.quota_compliant_teams,
-            "total_shortfall": quota_verdict.quota_total_shortfall,
-            "blockers": list(quota_verdict.quota_blockers),
-            "lines": [{"team": line.line_team, "squad": line.line_squad,
+    return season_board(season_id, as_of, season=quota_season["name"],
+        required_years=required_years, quota_minimum=quota_minimum,
+        teams=len(quota_verdict.quota_lines), compliant_teams=quota_verdict.quota_compliant_teams,
+        total_shortfall=quota_verdict.quota_total_shortfall,
+        blockers=list(quota_verdict.quota_blockers),
+        lines=[{"team": line.line_team, "squad": line.line_squad,
                        "homegrown": line.line_homegrown,
                        "shortfall": line.line_shortfall,
                        "share_basis_points": line.line_share_bp,
                        "compliant": line.line_compliant}
-                      for line in quota_verdict.quota_lines]}
+                      for line in quota_verdict.quota_lines])
 
 
 class SquadAgeProfile(NamedTuple):

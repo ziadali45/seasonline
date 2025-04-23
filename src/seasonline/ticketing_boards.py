@@ -70,3 +70,50 @@ def turn_lines(fixtures: Sequence[GateFixture], *, expected_fill_bp: int = 7500,
     return tuple(sorted(turn_found, key=lambda row: (row.turn_variance is None,
                                                      row.turn_variance or 0,
                                                      row.turn_on, row.turn_fixture_id)))
+
+
+class ConcLine(NamedTuple):
+    """One home club's share of the season gate."""
+
+    conc_home: str
+    conc_fixtures: int
+    conc_attendance: int
+    conc_gate_cents: int
+    conc_share_basis_points: int
+    conc_cumulative_basis_points: int
+    conc_verdict: str
+
+
+def conc_lines(fixtures: Sequence[GateFixture], *, ticket_cents: int = 1000,
+               dominant_bp: int = 4000) -> tuple[ConcLine, ...]:
+    """Gate concentration by home club, largest share first.
+
+    Cumulative share down the ranking is the concentration
+    reading: how much of the season gate the top clubs own.
+    A club at or above ``dominant_bp`` is ``dominant``; the
+    tail below a tenth of the gate is ``peripheral``.
+    """
+    _board_bad(ticket_cents < 0, "gate_conc_ticket", "ticket price must not be negative")
+    _board_bad(not 1 <= dominant_bp <= 10000, "gate_conc_dominant",
+               "dominant share must lie in 1..10000 basis points")
+    conc_by_home: dict[str, list[int]] = {}
+    for conc_row in checked_gate(fixtures):
+        if conc_row.gate_status == "played" and conc_row.gate_attendance is not None:
+            conc_slot = conc_by_home.setdefault(conc_row.gate_home, [0, 0])
+            conc_slot[0] += 1
+            conc_slot[1] += conc_row.gate_attendance
+    conc_total = sum(slot[1] for slot in conc_by_home.values())
+    conc_found: list[ConcLine] = []
+    conc_cumulative = 0
+    for conc_home, conc_slot in sorted(conc_by_home.items(),
+                                       key=lambda item: (-item[1][1], item[0])):
+        conc_share = basis_points_of(conc_slot[1], conc_total)
+        conc_cumulative += conc_share
+        conc_found.append(ConcLine(conc_home=conc_home, conc_fixtures=conc_slot[0],
+            conc_attendance=conc_slot[1],
+            conc_gate_cents=conc_slot[1] * ticket_cents,
+            conc_share_basis_points=conc_share,
+            conc_cumulative_basis_points=conc_cumulative,
+            conc_verdict=("dominant" if conc_share >= dominant_bp else
+                          "peripheral" if conc_share < 1000 else "material")))
+    return tuple(conc_found)
