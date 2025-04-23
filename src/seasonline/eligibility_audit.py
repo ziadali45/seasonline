@@ -12,6 +12,7 @@ from collections import Counter
 from datetime import date
 from typing import Any
 
+from seasonline.board_shapes import season_board
 from seasonline.domain_eligibility import (
     is_youth_division,
     registration_window_dates,
@@ -46,15 +47,14 @@ def season_registration_window(repo: Repository, season_id: int, *, on: str, gra
         " SUM(status = 'approved') AS approved,"
         " SUM(status = 'rejected') AS rejected FROM registrations"
         " WHERE season_id = ?", (season_id,)) or {}
-    return {"season_id": season_id, "season": window_season["name"], "on": on,
-            "opens_on": opens.isoformat(), "closes_on": closes.isoformat(),
-            "phase": quote.phase, "fee_cents": quote.fee_cents,
-            "base_fee_cents": base_fee_cents, "grace_days": grace_days,
-            "days_until_open": quote.days_until_open, "days_late": quote.days_late,
-            "days_until_close": quote.days_until_close, "deadline_status": deadline.status,
-            "registrations_pending": int(window_counts.get("pending") or 0),
-            "registrations_approved": int(window_counts.get("approved") or 0),
-            "registrations_rejected": int(window_counts.get("rejected") or 0)}
+    return season_board(season_id, None, season=window_season["name"],
+        on=on, opens_on=opens.isoformat(), closes_on=closes.isoformat(), phase=quote.phase,
+        fee_cents=quote.fee_cents, base_fee_cents=base_fee_cents, grace_days=grace_days,
+        days_until_open=quote.days_until_open, days_late=quote.days_late,
+        days_until_close=quote.days_until_close, deadline_status=deadline.status,
+        registrations_pending=int(window_counts.get("pending") or 0),
+        registrations_approved=int(window_counts.get("approved") or 0),
+        registrations_rejected=int(window_counts.get("rejected") or 0))
 
 
 def division_waitlist_order(repo: Repository, division_id: int, *, as_of: str,
@@ -200,8 +200,8 @@ def division_registration_audit(
          "flagged": team_outcomes[summary_team_id]["flagged"], "codes": dict(sorted(
              team_code_counts[summary_team_id].items()))}
         for summary_team_id in sorted(team_names, key=lambda team_id: team_names[team_id])]
-    return {"registrations": rows, "division_id": division_id,
-            "division": division["name"], "season_id": audit_season_id, "on": on,
-            "registrations_checked": len(rows), "clean": sum(1 for row in rows if row["clean"]),
-            "flagged": sum(1 for row in rows if not row["clean"]),
-            "findings_by_code": dict(sorted(by_code.items())), "team_summaries": summaries}
+    return season_board(audit_season_id, None, registrations=rows,
+        division_id=division_id, division=division["name"], on=on, registrations_checked=len(rows),
+        clean=sum(1 for row in rows if row["clean"]),
+        flagged=sum(1 for row in rows if not row["clean"]),
+        findings_by_code=dict(sorted(by_code.items())), team_summaries=summaries)
