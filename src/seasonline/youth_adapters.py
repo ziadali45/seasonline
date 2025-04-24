@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from seasonline.board_shapes import season_board
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
 from seasonline.sql_shapes import (
@@ -64,14 +65,13 @@ def season_youth_pathway(repo: Repository, season_id: int, *, as_of: str,
          for row in pathway_rows],
         cutoff_on=cutoff, season_start=season_start, season_end=season_end,
         min_age=min_age, max_age=max_age, band_step=band_step, youth_ceiling_age=max(18, max_age))
-    return {"season_id": int(pathway_season["id"]), "as_of": as_of,
-            "cutoff_on": cutoff.isoformat(), "min_age": min_age,
-            "max_age": max_age, "band_step": band_step,
-            "earliest_born": board.board_earliest_born.isoformat(),
-            "latest_born": board.board_latest_born.isoformat(), "in_band": board.board_in_band,
-            "ages_out_mid_season": board.board_ages_out_mid_season,
-            "too_old": board.board_too_old, "too_young": board.board_too_young,
-            "eligible_basis_points": board.board_eligible_basis_points, "players": [{
+    return season_board(int(pathway_season["id"]), as_of, cutoff_on=cutoff.isoformat(),
+        min_age=min_age, max_age=max_age, band_step=band_step,
+        earliest_born=board.board_earliest_born.isoformat(),
+        latest_born=board.board_latest_born.isoformat(), in_band=board.board_in_band,
+        ages_out_mid_season=board.board_ages_out_mid_season, too_old=board.board_too_old,
+        too_young=board.board_too_young, eligible_basis_points=board.board_eligible_basis_points,
+        players=[{
                 "player_id": line.line_player_id, "player": line.line_name,
                 "date_of_birth": line.line_born.isoformat(),
                 "age_at_cutoff": line.line_age_at_cutoff, "category": line.line_category,
@@ -81,7 +81,7 @@ def season_youth_pathway(repo: Repository, season_id: int, *, as_of: str,
                                    if line.line_eligible_until else None),
                 "ages_out_on": line.line_ages_out_on.isoformat(),
                 "next_band_max_age": line.line_next_band_max_age,
-                "days_eligible": line.line_days_eligible,} for line in board.board_lines]}
+                "days_eligible": line.line_days_eligible,} for line in board.board_lines])
 
 
 DualBoardView = dict[str, object]
@@ -141,17 +141,17 @@ def season_dual_registration(repo: Repository, season_id: int, *,
     dual_board = dual_registration_board(
         dual_entries, combined_cap=combined_cap, senior_share_cap_bp=senior_share_cap_bp)
     entry_by_id = {entry.dual_player_id: entry for entry in dual_entries}
-    return {"season_id": int(dual_season["id"]), "as_of": as_of, "combined_cap": combined_cap,
-            "senior_share_cap_bp": senior_share_cap_bp,
-            "clear": dual_board.dual_clear, "blocked": dual_board.dual_blocked,
-            "clear_basis_points": dual_board.dual_clear_basis_points, "dual_players": [{
+    return season_board(int(dual_season["id"]), as_of, combined_cap=combined_cap,
+        senior_share_cap_bp=senior_share_cap_bp, clear=dual_board.dual_clear,
+        blocked=dual_board.dual_blocked, clear_basis_points=dual_board.dual_clear_basis_points,
+        dual_players=[{
                 "player_id": line.dual_line_player_id, "player": line.dual_line_name,
                 "youth_team": entry_by_id[line.dual_line_player_id].dual_youth_team,
                 "senior_team": entry_by_id[line.dual_line_player_id].dual_senior_team,
                 "combined_appearances": line.dual_line_combined,
                 "senior_basis_points": line.dual_line_senior_basis_points,
                 "status": line.dual_line_status, "blockers": list(line.dual_line_blockers),
-            } for line in dual_board.dual_lines]}
+            } for line in dual_board.dual_lines])
 
 
 def season_exam_blackout(repo: Repository, season_id: int, *, as_of: str,
@@ -191,13 +191,12 @@ def season_exam_blackout(repo: Repository, season_id: int, *, as_of: str,
         buffer_days=buffer_days)
     names = {int(row["id"]): (str(row["home_name"]), str(row["away_name"]))
              for row in blackout_rows}
-    return {"season_id": int(blackout_season["id"]), "as_of": as_of,
-            "exam_starts_on": exam_starts_on, "exam_ends_on": exam_ends_on,
-            "buffer_days": buffer_days, "blocked": board.blackout_blocked,
-            "clear": board.blackout_clear, "clear_basis_points": board.blackout_clear_basis_points,
-            "fixtures": [{"fixture_id": line.blackout_fixture_id,
+    return season_board(int(blackout_season["id"]), as_of, exam_starts_on=exam_starts_on,
+        exam_ends_on=exam_ends_on, buffer_days=buffer_days, blocked=board.blackout_blocked,
+        clear=board.blackout_clear, clear_basis_points=board.blackout_clear_basis_points,
+        fixtures=[{"fixture_id": line.blackout_fixture_id,
                           "scheduled_on": line.blackout_on.isoformat(),
                           "home": names[line.blackout_fixture_id][0],
                           "away": names[line.blackout_fixture_id][1],
                           "status": line.blackout_status, "windows": list(line.blackout_windows)}
-                         for line in board.blackout_lines]}
+                         for line in board.blackout_lines])
