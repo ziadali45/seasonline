@@ -117,3 +117,73 @@ def conc_lines(fixtures: Sequence[GateFixture], *, ticket_cents: int = 1000,
             conc_verdict=("dominant" if conc_share >= dominant_bp else
                           "peripheral" if conc_share < 1000 else "material")))
     return tuple(conc_found)
+
+
+class FcstLine(NamedTuple):
+    """One division's remaining gate forecast at median crowd."""
+
+    fcst_division: str
+    fcst_played: int
+    fcst_remaining: int
+    fcst_median_attendance: int | None
+    fcst_low_attendance: int | None
+    fcst_high_attendance: int | None
+    fcst_gate_cents: int | None
+    fcst_low_cents: int | None
+    fcst_high_cents: int | None
+    fcst_verdict: str
+
+
+def _median(values: list[int]) -> int:
+    """Lower median of a non-empty crowd list, exact seats."""
+    fcst_ordered = sorted(values)
+    return fcst_ordered[(len(fcst_ordered) - 1) // 2]
+
+
+def fcst_lines(fixtures: Sequence[GateFixture], *, ticket_cents: int = 1000,
+               min_played: int = 3) -> tuple[FcstLine, ...]:
+    """Remaining gate forecast per division at its median crowd.
+
+    The forecast crowd is the division's own median recorded
+    attendance, bracketed by its lower and upper quartile
+    crowds; a division with fewer than ``min_played`` measured
+    fixtures is ``thin_evidence`` and forecasts nothing rather
+    than projecting from one big derby crowd.
+    """
+    _board_bad(ticket_cents < 0, "gate_fcst_ticket", "ticket price must not be negative")
+    _board_bad(not 1 <= min_played <= 100, "gate_fcst_min_played",
+               "minimum played evidence must lie in 1..100 fixtures")
+    fcst_crowds: dict[str, list[int]] = {}
+    fcst_remaining: dict[str, int] = {}
+    for fcst_row in checked_gate(fixtures):
+        if fcst_row.gate_status == "played" and fcst_row.gate_attendance is not None:
+            fcst_crowds.setdefault(fcst_row.gate_division, []).append(
+                fcst_row.gate_attendance)
+        elif fcst_row.gate_status in ("scheduled", "confirmed"):
+            fcst_remaining[fcst_row.gate_division] = (
+                fcst_remaining.get(fcst_row.gate_division, 0) + 1)
+    fcst_found: list[FcstLine] = []
+    for fcst_division in sorted(set(fcst_crowds) | set(fcst_remaining)):
+        fcst_played_crowds = sorted(fcst_crowds.get(fcst_division, []))
+        fcst_left = fcst_remaining.get(fcst_division, 0)
+        if len(fcst_played_crowds) < min_played:
+            fcst_found.append(FcstLine(fcst_division=fcst_division,
+                fcst_played=len(fcst_played_crowds), fcst_remaining=fcst_left,
+                fcst_median_attendance=None, fcst_low_attendance=None,
+                fcst_high_attendance=None, fcst_gate_cents=None,
+                fcst_low_cents=None, fcst_high_cents=None,
+                fcst_verdict="thin_evidence"))
+            continue
+        fcst_median = _median(fcst_played_crowds)
+        fcst_low = fcst_played_crowds[len(fcst_played_crowds) // 4]
+        fcst_high = fcst_played_crowds[(3 * len(fcst_played_crowds)) // 4]
+        fcst_found.append(FcstLine(fcst_division=fcst_division,
+            fcst_played=len(fcst_played_crowds), fcst_remaining=fcst_left,
+            fcst_median_attendance=fcst_median, fcst_low_attendance=fcst_low,
+            fcst_high_attendance=fcst_high,
+            fcst_gate_cents=fcst_left * fcst_median * ticket_cents,
+            fcst_low_cents=fcst_left * fcst_low * ticket_cents,
+            fcst_high_cents=fcst_left * fcst_high * ticket_cents,
+            fcst_verdict="complete" if fcst_left == 0 else "forecast"))
+    return tuple(sorted(fcst_found, key=lambda row: (-(row.fcst_gate_cents or 0),
+                                                     row.fcst_division)))
