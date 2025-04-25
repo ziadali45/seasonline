@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 
+from seasonline.board_shapes import season_board
 from seasonline.discipline_tariff import known_offences
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
@@ -75,10 +76,13 @@ def season_tariff_consistency(repo: Repository, season_id: int, *, spread_tolera
             f"season {season_id} has no priced decided cases")
     consistency_lines = offence_consistency_lines(
         consistency_cases, spread_tolerance_bp=spread_tolerance_bp)
-    return {"season_id": season_id, "spread_tolerance_basis_points": spread_tolerance_bp,
-            "decided_cases": len(consistency_cases), "unpriced_cases": consistency_unpriced,
-            "inconsistent_offences": sum(1 for row in consistency_lines
-                if row.consistency_verdict == "inconsistent"), "offences": [{
+    return season_board(season_id, None, spread_tolerance_basis_points=spread_tolerance_bp,
+        decided_cases=len(consistency_cases), unpriced_cases=consistency_unpriced,
+        summary=_tariff_summary_row(consistency_cases, spread_tolerance_bp),
+        fine_collection=_fine_collection_rows(repo, consistency_cases),
+        inconsistent_offences=sum(1 for row in consistency_lines
+                if row.consistency_verdict == "inconsistent"),
+        offences=[{
                 "offence": row.consistency_offence, "cases": row.consistency_cases,
                 "divisions": list(row.consistency_divisions),
                 "tariff_fine_cents": row.consistency_tariff_fine_cents,
@@ -88,22 +92,22 @@ def season_tariff_consistency(repo: Repository, season_id: int, *, spread_tolera
                     row.consistency_fine_spread_basis_points,
                 "ban_spread": row.consistency_ban_spread,
                 "points_spread": row.consistency_points_spread, "verdict": row.consistency_verdict}
-                for row in consistency_lines], "divisions": [{
+                for row in consistency_lines],
+        divisions=[{
                 "division": row.division_name, "cases": row.division_cases,
                 "mean_deviation_basis_points": row.division_mean_deviation_basis_points,
                 "above_tariff": row.division_above_tariff,
                 "below_tariff": row.division_below_tariff, "at_tariff": row.division_at_tariff,
                 "worst_deviation_basis_points":
                     row.division_worst_deviation_basis_points, "verdict": row.division_verdict}
-                for row in division_tariff_lines(consistency_cases)], "matrix": [{
+                for row in division_tariff_lines(consistency_cases)],
+        matrix=[{
                 "offence": row.cell_offence, "division": row.cell_division, "cases": row.cell_cases,
                 "mean_fine_cents": row.cell_mean_fine_cents, "mean_deviation_basis_points":
                     row.cell_mean_deviation_basis_points,
                 "mean_ban_matches": row.cell_mean_ban_matches, "verdict": row.cell_verdict}
                 for row in offence_division_matrix(consistency_cases)],
-            "summary": _tariff_summary_row(consistency_cases, spread_tolerance_bp),
-            "fine_collection": _fine_collection_rows(repo, consistency_cases),
-            "severity": [{"division": row.severity_division,
+        severity=[{"division": row.severity_division,
                           "cases": row.severity_cases,
                           "fines_cents": row.severity_fines_cents,
                           "ban_matches": row.severity_ban_matches,
@@ -113,7 +117,7 @@ def season_tariff_consistency(repo: Repository, season_id: int, *, spread_tolera
                           "verdict": row.severity_verdict}
                          for row in division_severity_lines(
                              consistency_cases)],
-            "offence_severity": [{
+        offence_severity=[{
                 "offence": row.offencesev_offence,
                 "cases": row.offencesev_cases,
                 "divisions": list(row.offencesev_divisions),
@@ -123,7 +127,7 @@ def season_tariff_consistency(repo: Repository, season_id: int, *, spread_tolera
                 "mean_deviation_basis_points":
                     row.offencesev_mean_deviation_basis_points,
                 "verdict": row.offencesev_verdict}
-                for row in offence_severity_lines(consistency_cases)]}
+                for row in offence_severity_lines(consistency_cases)])
 
 
 def _fine_collection_rows(repo: Repository,
@@ -189,9 +193,11 @@ def season_appeal_deviations(repo: Repository, season_id: int) -> dict[str, obje
         raise RefusalError("appeal_deviations_no_appeals",
             f"season {season_id} has no decided appeals on priced cases")
     deviation_lines = appeal_deviation_lines(deviation_cases, deviation_appeals)
-    return {"season_id": season_id, "appeals": len(deviation_lines),
-            "unpriced_cases": deviation_unpriced, "still_deviant": sum(1 for row in deviation_lines
-                                 if row.deviation_verdict == "still_deviant"), "deviations": [{
+    return season_board(season_id, None, appeals=len(deviation_lines),
+        unpriced_cases=deviation_unpriced,
+        still_deviant=sum(1 for row in deviation_lines
+                                 if row.deviation_verdict == "still_deviant"),
+        deviations=[{
                 "case_id": row.deviation_case_id, "offence": row.deviation_offence,
                 "division": row.deviation_division, "outcome": row.deviation_outcome,
                 "fine_before_cents": row.deviation_fine_before_cents,
@@ -200,7 +206,8 @@ def season_appeal_deviations(repo: Repository, season_id: int) -> dict[str, obje
                 "before_basis_points": row.deviation_before_basis_points,
                 "after_basis_points": row.deviation_after_basis_points,
                 "verdict": row.deviation_verdict}
-                for row in deviation_lines], "divisions": [{
+                for row in deviation_lines],
+        divisions=[{
                 "division": row.appealdivision_name, "appeals": row.appealdivision_appeals,
                 "upheld": row.appealdivision_upheld, "rejected": row.appealdivision_rejected,
                 "withdrawn": row.appealdivision_withdrawn, "upheld_basis_points":
@@ -208,4 +215,4 @@ def season_appeal_deviations(repo: Repository, season_id: int) -> dict[str, obje
                 "corrected": row.appealdivision_corrected,
                 "still_deviant": row.appealdivision_still_deviant,
                 "verdict": row.appealdivision_verdict}
-                for row in division_appeal_lines(deviation_lines)]}
+                for row in division_appeal_lines(deviation_lines)])

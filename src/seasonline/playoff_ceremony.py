@@ -11,6 +11,7 @@ honours early is exactly the error the pure verdict names.
 from __future__ import annotations
 
 from seasonline import season_lifecycle as life
+from seasonline.board_shapes import season_board
 from seasonline.domain_playoffs import bracket_and_division
 from seasonline.errors import RefusalError, refuse_status
 from seasonline.playoff_awards import allocate_team_award
@@ -60,13 +61,12 @@ def bracket_completion(repo: Repository, bracket_id: int, *, as_of: str
         if verdict.placements else {}
     ceremony = repo.store.query_one(
         "SELECT * FROM honours_ceremonies WHERE bracket_id = ?", (bracket_id,))
-    return {"bracket_id": bracket_id, "bracket": completion_bracket["name"],
-            "status": completion_bracket["status"], "season_id": int(division["season_id"]),
-            "season_phase": phase, "as_of": as_of,
-            "placements": [{"place": p.place, "team_id": p.team_id,
+    return season_board(int(division["season_id"]), as_of, bracket_id=bracket_id,
+        bracket=completion_bracket["name"], status=completion_bracket["status"], season_phase=phase,
+        blockers=list(blockers), ready=not blockers, ceremony=ceremony,
+        placements=[{"place": p.place, "team_id": p.team_id,
                             "team": names.get(p.team_id), "seed": p.seed,
-                            "trophy": p.trophy} for p in verdict.placements],
-            "blockers": list(blockers), "ready": not blockers, "ceremony": ceremony}
+                            "trophy": p.trophy} for p in verdict.placements])
 
 
 def _ready_completion(repo: Repository, bracket_id: int, held_on: str) -> dict[str, object]:
@@ -122,8 +122,8 @@ def hold_ceremony(repo: Repository, ceremony_id: int, *, actor: str, at: str) ->
         team_id=int(str(placement["team_id"])), awarded_on=held_on, actor=actor, at=at,
         citation=f"{held_completion['bracket']} place {placement['place']}")
         for placement in placements]
-    return {"ceremony": held, "awards": awards, "placements": placements,
-            "bracket_id": bracket_id, "season_id": season_id, "held_on": held_on}
+    return season_board(season_id, None, ceremony=held,
+        awards=awards, placements=placements, bracket_id=bracket_id, held_on=held_on)
 
 
 @atomic("cancel_honours_ceremony", reason=True)
@@ -201,8 +201,8 @@ def season_honours_roll(repo: Repository, season_id: int, *, as_of: str
         " ORDER BY b.name", (season_id,))
     held = {int(str(row["bracket_id"])) for row in rows
             if row["ceremony_status"] == "held"}
-    return {"season_id": season_id, "season": season["name"], "as_of": as_of,
-            "rows": rows, "pending_brackets": pending, "ceremonies_held": len(held),
-            "awards_allocated": sum(1 for row in rows
-                                    if row["award_status"] == "awarded"),
-            "complete": not pending and bool(rows)}
+    return season_board(season_id, as_of, season=season["name"],
+        rows=rows, pending_brackets=pending, ceremonies_held=len(held),
+        complete=not pending and bool(rows),
+        awards_allocated=sum(1 for row in rows
+                                    if row["award_status"] == "awarded"))

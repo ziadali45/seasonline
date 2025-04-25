@@ -8,6 +8,7 @@ consolation slot's winner, each None until actually decided.
 
 from __future__ import annotations
 
+from seasonline.board_shapes import season_board
 from seasonline.domain_playoffs import bracket_and_division
 from seasonline.errors import RefusalError
 from seasonline.playoff_integrity import (
@@ -236,18 +237,17 @@ def season_cup_completion(repo: Repository, *, season_id: int, as_of: str) -> di
     cup_verdict = cup_completion(tuple((str(cup_bracket["name"]), str(cup_bracket["status"]),
          tuple(cup_facts_by_bracket.get(int(str(cup_bracket["id"])), ())))
         for cup_bracket in cup_bracket_rows))
-    return {"season_id": season_id, "season": cup_season["name"],
-            "as_of": cup_day.isoformat(), "brackets": len(cup_bracket_rows),
-            "complete": cup_verdict.cup_complete, "in_progress": cup_verdict.cup_in_progress,
-            "not_started": cup_verdict.cup_not_started,
-            "all_complete": cup_verdict.cup_all_complete,
-            "blockers": list(cup_verdict.cup_blockers), "cups": [{"name": standing.standing_name,
+    return season_board(season_id, cup_day.isoformat(), season=cup_season["name"],
+        brackets=len(cup_bracket_rows), complete=cup_verdict.cup_complete,
+        in_progress=cup_verdict.cup_in_progress, not_started=cup_verdict.cup_not_started,
+        all_complete=cup_verdict.cup_all_complete, blockers=list(cup_verdict.cup_blockers),
+        cups=[{"name": standing.standing_name,
                       "status": standing.standing_status, "slots": standing.standing_slots,
                       "decided": standing.standing_decided,
                       "completion_basis_points": standing.standing_completion_bp,
                       "champion": standing.standing_champion,
                       "findings": list(standing.standing_findings)}
-                     for standing in cup_verdict.cup_brackets]}
+                     for standing in cup_verdict.cup_brackets])
 
 
 def bracket_integrity_summary(repo: Repository,
