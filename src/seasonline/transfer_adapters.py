@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from seasonline.board_shapes import season_board
 from seasonline.domain_eligibility import registration_window_dates
 from seasonline.repository import Repository
 from seasonline.store import Row
@@ -49,16 +50,16 @@ def season_transfer_window(repo: Repository, season_id: int, *, as_of: str) -> T
                                as_of=parse_date(as_of, field="as_of"))
     completed_deals = repo.store.scalar_int("SELECT COUNT(*) FROM transfers WHERE season_id = ?"
         " AND status = 'completed'", (int(calendar_season["id"]),))
-    return {"season_id": int(calendar_season["id"]), "as_of": as_of,
-            "open_window": calendar.calendar_open_name,
-            "next_opening": (calendar.calendar_next_opening.isoformat()
-                             if calendar.calendar_next_opening else None),
-            "days_to_next_opening": calendar.calendar_days_to_next_opening,
-            "completed_transfers": completed_deals, "windows": [{"window": line.window_line_name,
+    return season_board(int(calendar_season["id"]), as_of, open_window=calendar.calendar_open_name,
+        days_to_next_opening=calendar.calendar_days_to_next_opening,
+        completed_transfers=completed_deals,
+        next_opening=calendar.calendar_next_opening.isoformat()
+                             if calendar.calendar_next_opening else None,
+        windows=[{"window": line.window_line_name,
                          "status": line.window_line_status,
                          "days_remaining": line.window_line_days_remaining,
                          "days_until_open": line.window_line_days_until_open}
-                        for line in calendar.calendar_lines]}
+                        for line in calendar.calendar_lines])
 
 
 def player_free_agent_check(repo: Repository, player_id: int, *,
@@ -86,11 +87,11 @@ def player_free_agent_check(repo: Repository, player_id: int, *,
     verdict = free_agent_eligibility(released_on=released_on,
         window_closes_on=windows[0].window_closes_on, as_of=parse_date(as_of, field="as_of"),
         registered_elsewhere=approved > 0)
-    return {"player_id": player_id, "player": free_player["full_name"],
-            "season_id": int(free_season["id"]), "as_of": as_of,
-            "released_on": released_on.isoformat() if released_on else None,
-            "eligible": verdict.free_agent_eligible, "blockers": list(verdict.free_agent_blockers),
-            "days_since_release": verdict.free_agent_days_since_release}
+    return season_board(int(free_season["id"]), as_of, player_id=player_id,
+        player=free_player["full_name"],
+        released_on=released_on.isoformat() if released_on else None,
+        eligible=verdict.free_agent_eligible, blockers=list(verdict.free_agent_blockers),
+        days_since_release=verdict.free_agent_days_since_release)
 
 
 def transfer_sell_on(repo: Repository, transfer_id: int, *, resale_fee_cents: int, sell_on_bp: int,
@@ -169,11 +170,9 @@ def transfer_deadline_extension(repo: Repository, transfer_id: int, *, submitted
     verdict = deadline_extension(judged_window, submitted_on=submitted_day,
         deal_sheet_on=(parse_date(deal_sheet_on, field="deal_sheet_on")
                        if deal_sheet_on else None), extension_days=extension_days)
-    return {"transfer_id": transfer_id, "player_id": extension_transfer["player_id"],
-            "season_id": extension_transfer["season_id"],
-            "window": judged_window.transfer_window_name,
-            "window_closes_on": judged_window.window_closes_on.isoformat(),
-            "submitted_on": submitted_on, "deal_sheet_on": deal_sheet_on,
-            "extension_days": extension_days, "status": verdict.deadline_status,
-            "effective_close": verdict.deadline_effective_close.isoformat(),
-            "days_late": verdict.deadline_days_late}
+    return season_board(extension_transfer["season_id"], None, transfer_id=transfer_id,
+        player_id=extension_transfer["player_id"], window=judged_window.transfer_window_name,
+        window_closes_on=judged_window.window_closes_on.isoformat(), submitted_on=submitted_on,
+        deal_sheet_on=deal_sheet_on, extension_days=extension_days, status=verdict.deadline_status,
+        effective_close=verdict.deadline_effective_close.isoformat(),
+        days_late=verdict.deadline_days_late)

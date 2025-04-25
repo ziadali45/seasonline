@@ -13,6 +13,7 @@ import json
 from dataclasses import asdict
 
 from seasonline import season_lifecycle as life
+from seasonline.board_shapes import season_board
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import (
@@ -103,9 +104,9 @@ def season_phase(repo: Repository, season_id: int, *, as_of: str) -> dict[str, o
     targets = {target: list(life.blockers_for(target, phase_facts, _dates(season),
                                        parse_date(as_of, field="as_of")))
         for target in life.allowed_targets(phase)}
-    return {"season_id": season_id, "season": season["name"], "phase": phase,
-            "status": season["status"], "as_of": as_of,
-            "next_phase": life.next_phase(phase), "targets": targets, "facts": asdict(phase_facts)}
+    return season_board(season_id, as_of, season=season["name"],
+        phase=phase, status=season["status"], next_phase=life.next_phase(phase), targets=targets,
+        facts=asdict(phase_facts))
 
 
 def _move(repo: Repository, season_id: int, target: str, *, as_of: str,
@@ -130,8 +131,8 @@ def _move(repo: Repository, season_id: int, target: str, *, as_of: str,
         move_audit_reason += f": {reason.strip()}"
     moved = repo.domain_transition("season", season_id, life.status_of_phase(target), actor, at,
                                    reason=move_audit_reason)
-    return {"season_id": season_id, "from_phase": current, "phase": target,
-            "status": moved["status"], "as_of": as_of, "blockers": []}
+    return season_board(season_id, as_of, from_phase=current,
+        phase=target, status=moved["status"], blockers=[])
 
 
 @atomic("advance_season", as_of=True)
@@ -192,4 +193,5 @@ def season_timeline(repo: Repository, season_id: int) -> dict[str, object]:
         elif row["action"] == "create":
             event["phase"] = life.phase_of_status(str(season_detail["status"]))
         events.append(event)
-    return {"season_id": season_id, "season": season["name"], "phase": phase, "events": events}
+    return season_board(season_id, None, season=season["name"],
+        phase=phase, events=events)
