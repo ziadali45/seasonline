@@ -15,6 +15,7 @@ from datetime import date
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _media_bad
+from seasonline.timeutil import overlaps
 
 
 class MediaFixture(NamedTuple):
@@ -64,3 +65,62 @@ def checked_media(fixtures: Sequence[MediaFixture]) -> tuple[MediaFixture, ...]:
                                                    row.media_fixture_id)))
 
 
+
+class SlotLine(NamedTuple):
+    """One broadcast window holding overlapping fixtures."""
+
+    slot_on: date
+    slot_starts_minutes: int
+    slot_ends_minutes: int
+    slot_fixture_ids: tuple[int, ...]
+    slot_divisions: tuple[str, ...]
+    slot_overlap_minutes: int
+    slot_verdict: str
+
+
+def slot_lines(fixtures: Sequence[MediaFixture], *,
+               turnaround_minutes: int = 30) -> tuple[SlotLine, ...]:
+    """Overlapping fixture windows a single slot cannot carry.
+
+    Fixtures whose match-plus-turnaround windows overlap on one
+    day form one slot group; a group spanning divisions is a
+    ``cross_division`` clash, inside one division a ``same_slot``
+    pile-up.  Touching windows do not clash.
+    """
+    _media_bad(not 0 <= turnaround_minutes <= 240, "media_turnaround",
+               "broadcast turnaround must lie in 0..240 minutes")
+    slot_live = [row for row in checked_media(fixtures)
+                 if row.media_status in ("scheduled", "confirmed", "postponed")]
+    slot_groups: list[list[MediaFixture]] = []
+    for slot_row in slot_live:
+        slot_end = (slot_row.media_kickoff_minutes + slot_row.media_match_minutes
+                    + turnaround_minutes)
+        slot_placed = False
+        for slot_group in slot_groups:
+            slot_group_end = max(row.media_kickoff_minutes + row.media_match_minutes
+                                 + turnaround_minutes for row in slot_group)
+            if slot_group[0].media_on == slot_row.media_on and overlaps(
+                    slot_group[0].media_kickoff_minutes, slot_group_end,
+                    slot_row.media_kickoff_minutes, slot_end):
+                slot_group.append(slot_row)
+                slot_placed = True
+                break
+        if not slot_placed:
+            slot_groups.append([slot_row])
+    slot_found: list[SlotLine] = []
+    for slot_group in slot_groups:
+        if len(slot_group) < 2:
+            continue
+        slot_starts = min(row.media_kickoff_minutes for row in slot_group)
+        slot_ends = max(row.media_kickoff_minutes + row.media_match_minutes
+                        + turnaround_minutes for row in slot_group)
+        slot_divisions = tuple(sorted({row.media_division for row in slot_group}))
+        slot_found.append(SlotLine(slot_on=slot_group[0].media_on,
+            slot_starts_minutes=slot_starts, slot_ends_minutes=slot_ends,
+            slot_fixture_ids=tuple(sorted(row.media_fixture_id for row in slot_group)),
+            slot_divisions=slot_divisions,
+            slot_overlap_minutes=sum(row.media_match_minutes + turnaround_minutes
+                                     for row in slot_group) - (slot_ends - slot_starts),
+            slot_verdict=("cross_division" if len(slot_divisions) > 1
+                          else "same_slot")))
+    return tuple(sorted(slot_found, key=lambda row: (row.slot_on, row.slot_starts_minutes)))
