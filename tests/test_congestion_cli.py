@@ -8,17 +8,15 @@ empty boards as clear.
 
 import pytest
 
+from tests.factories import SEASON_AS_OF_ARGS, cli_run
 from tests.factories import cli_json as _payload
-from tests.factories import cli_run
 
 
 def test_congestion_verbs_on_seeded_demo(demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
-    weekly = _payload(capsys, demo_db, "season", "weekly-load",
-                      "--season-id", "1", "--as-of", "2026-09-01")
+    weekly = _payload(capsys, demo_db, "season", "weekly-load", *SEASON_AS_OF_ARGS)
     assert weekly["club_weeks"] == len(weekly["weeks"])
     assert weekly["clubs"] and weekly["streaks"]
-    risk = _payload(capsys, demo_db, "season", "congestion-risk",
-                    "--season-id", "1", "--as-of", "2026-09-01")
+    risk = _payload(capsys, demo_db, "season", "congestion-risk", *SEASON_AS_OF_ARGS)
     assert risk["clubs_at_risk"] == sum(1 for row in risk["clubs"] if row["verdict"] == "postpone")
     assert cli_run(demo_db, "season", "official-double-duty",
                    "--season-id", "1", "--as-of", "2026-09-01") == 1
@@ -42,8 +40,7 @@ def test_tariff_and_sponsor_verbs_on_seeded_demo(
 
 def test_weekly_and_risk_board_sections_present(
         demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
-    section_weekly = _payload(capsys, demo_db, "season", "weekly-load",
-        "--season-id", "1", "--as-of", "2026-09-01")
+    section_weekly = _payload(capsys, demo_db, "season", "weekly-load", *SEASON_AS_OF_ARGS)
     assert {"season_id", "as_of", "club_weeks", "overloaded_weeks",
             "multi_competition_share_basis_points", "weeks", "clubs",
             "streaks", "venues", "spans"} <= set(section_weekly)
@@ -52,8 +49,7 @@ def test_weekly_and_risk_board_sections_present(
         assert section_span["days"] >= 1
         assert section_span["fixtures"] >= 1
         assert section_span["verdict"] in ("compressed", "balanced", "spread")
-    section_risk = _payload(capsys, demo_db, "season", "congestion-risk",
-        "--season-id", "1", "--as-of", "2026-09-01")
+    section_risk = _payload(capsys, demo_db, "season", "congestion-risk", *SEASON_AS_OF_ARGS)
     assert {"clubs", "mix", "rest_gaps", "competition_pairs",
             "postponement_candidates", "summary"} <= set(section_risk)
     assert section_risk["summary"]["verdict"] in ("congested", "stretched", "clear")
@@ -67,8 +63,7 @@ def test_weekly_and_risk_board_sections_present(
 
 def test_weekly_board_weekdays_on_seeded_demo(
         demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
-    weekday_weekly = _payload(capsys, demo_db, "season", "weekly-load",
-        "--season-id", "1", "--as-of", "2026-09-01")
+    weekday_weekly = _payload(capsys, demo_db, "season", "weekly-load", *SEASON_AS_OF_ARGS)
     assert weekday_weekly["weekdays"]
     assert sum(weekday_row["fixtures"]
                for weekday_row in weekday_weekly["weekdays"]) == sum(
@@ -78,8 +73,7 @@ def test_weekly_board_weekdays_on_seeded_demo(
             "Saturday", "Sunday")
         assert weekday_row["verdict"] in ("peak", "standard", "quiet")
         assert weekday_row["clubs"] >= 1
-    weekday_risk = _payload(capsys, demo_db, "season", "congestion-risk",
-        "--season-id", "1", "--as-of", "2026-09-01")
+    weekday_risk = _payload(capsys, demo_db, "season", "congestion-risk", *SEASON_AS_OF_ARGS)
     assert weekday_risk["competition_pairs"]
     for pair_row in weekday_risk["competition_pairs"]:
         assert pair_row["gaps"] >= 1

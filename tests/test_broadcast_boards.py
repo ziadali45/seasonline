@@ -27,3 +27,36 @@ def test_win_lines_refuses_inverted_window() -> None:
                      ("media_prime_start",
                       lambda: win_lines((media_row(),), prime_start_minutes=300))),
                     InputError)
+
+
+def test_black_lines_exact_zones() -> None:
+    from datetime import date
+
+    from seasonline.broadcast_boards import black_lines
+
+    black_board = black_lines((media_row(1, media_kickoff_minutes=900),
+                               media_row(2, media_kickoff_minutes=1110,
+                                         media_home="Gamma", media_away="Delta"),
+                               media_row(3, media_kickoff_minutes=1260,
+                                         media_home="Epsilon", media_away="Zeta")),
+                              blackout_on=date(2026, 9, 5),
+                              blackout_start_minutes=1020,
+                              blackout_end_minutes=1140, buffer_minutes=60)
+    assert [(row.black_fixture_id, row.black_zone) for row in black_board] == [
+        (2, "blackout"), (1, "buffer")]
+
+
+def test_black_lines_refuses_bad_span() -> None:
+    from datetime import date
+
+    from seasonline.broadcast_boards import black_lines
+
+    assert_refusals((("media_blackout_span",
+                      lambda: black_lines((media_row(),),
+                                          blackout_on=date(2026, 9, 5),
+                                          blackout_start_minutes=1200,
+                                          blackout_end_minutes=600)),
+                     ("media_blackout_buffer",
+                      lambda: black_lines((media_row(),),
+                                          blackout_on=date(2026, 9, 5),
+                                          buffer_minutes=721))), InputError)

@@ -5,6 +5,7 @@ from seasonline.repository import Repository
 from tests.factories import (
     ACTOR,
     AT,
+    SEASON_AS_OF_ARGS,
     cli_json,
     league_setup,
     make_division,
@@ -60,8 +61,7 @@ def test_season_congestion_refuses_empty_calendar(repo: Repository) -> None:
 
 
 def test_season_congestion_cli_verb(capsys, demo_db: str) -> None:
-    payload = cli_json(capsys, demo_db, "season", "congestion",
-                       "--season-id", "1", "--as-of", "2026-09-01")
+    payload = cli_json(capsys, demo_db, "season", "congestion", *SEASON_AS_OF_ARGS)
     assert payload["season_id"] == 1
     assert payload["clubs"]
 
