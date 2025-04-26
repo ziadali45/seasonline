@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import NamedTuple
 
+from seasonline.board_shapes import season_board
 from seasonline.errors import refuse_input_if as _close_bad
 from seasonline.money import basis_points_of
 from seasonline.repository import Repository
@@ -333,35 +334,35 @@ def season_closeout_readiness(repo: Repository, *, season_id: int, as_of: str) -
     closeout_verdict = closeout_composite((
         closeout_fees_fact, closeout_discipline.discipline_fact,
         closeout_archive.archive_fact, closeout_honours.honours_fact))
-    return {"season_id": season_id, "season": closeout_season["name"],
-            "as_of": as_of, "ready": closeout_verdict.closeout_ready,
-            "score_basis_points": closeout_verdict.closeout_score_bp,
-            "blockers": list(closeout_verdict.closeout_blockers),
-            "next_section": closeout_verdict.closeout_next_section,
-            "sections": [{"section": name, "clear": clear, "open_items": open_items}
+    return season_board(season_id, as_of, season=closeout_season["name"],
+        ready=closeout_verdict.closeout_ready,
+        score_basis_points=closeout_verdict.closeout_score_bp,
+        blockers=list(closeout_verdict.closeout_blockers),
+        next_section=closeout_verdict.closeout_next_section,
+        sections=[{"section": name, "clear": clear, "open_items": open_items}
                          for name, clear, open_items
                          in closeout_verdict.closeout_sections],
-            "fees": {"blockers": closeout_fees["blockers"],
+        fees={"blockers": closeout_fees["blockers"],
                      "open_balance_cents": closeout_fees["open_balance_cents"]},
-            "discipline": {
+        discipline={
                 "open_cases": closeout_discipline.discipline_open_cases,
                 "active_suspensions":
                     closeout_discipline.discipline_active_suspensions,
                 "pending_appeals": closeout_discipline.discipline_pending_appeals,
                 "oldest_open_days":
                     closeout_discipline.discipline_oldest_open_days},
-            "archive": {"fixtures_total": closeout_archive.archive_fixtures_total,
+        archive={"fixtures_total": closeout_archive.archive_fixtures_total,
                         "fixtures_unsettled":
                             closeout_archive.archive_fixtures_unsettled,
                         "results_unverified":
                             closeout_archive.archive_results_unverified,
                         "registrations_pending":
                             closeout_archive.archive_registrations_pending},
-            "honours": {"brackets": closeout_honours.honours_brackets,
+        honours={"brackets": closeout_honours.honours_brackets,
                         "brackets_complete":
                             closeout_honours.honours_brackets_complete,
                         "ceremonies_held": closeout_honours.honours_ceremonies_held,
-                        "awards_open": closeout_honours.honours_awards_open}}
+                        "awards_open": closeout_honours.honours_awards_open})
 
 
 class CloseoutTrend(NamedTuple):

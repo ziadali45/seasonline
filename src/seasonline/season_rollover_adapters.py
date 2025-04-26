@@ -13,6 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from seasonline import portability, season_bundle
+from seasonline.board_shapes import season_board
 from seasonline.domain_standings import standings, table_cell
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
@@ -125,15 +126,15 @@ def _archive_verdict(expected: dict[str, int], season_id: int, path: Path) -> Ro
         [RolloverCount(name, archived_counts.get(name, 0)) for name in judged_entities])
     archive_scope = archive_bundle.get("scope")
     claimed_season = archive_scope.get("season_id") if isinstance(archive_scope, dict) else None
-    return {"season_id": season_id, "path": str(path),
-            "digest": portability.bundle_digest(archive_bundle),
-            "claimed_season_id": claimed_season, "scope_matches": claimed_season == season_id,
-            "complete": archive_audit.audit_complete and claimed_season == season_id,
-            "completeness_basis_points": archive_audit.audit_completeness_bp,
-            "expected_rows": archive_audit.audit_expected_rows,
-            "archived_rows": archive_audit.audit_archived_rows,
-            "problem_entities": list(archive_audit.audit_problem_entities),
-            "entities": _audit_lines(archive_audit)}
+    return season_board(season_id, None, path=str(path),
+        digest=portability.bundle_digest(archive_bundle), claimed_season_id=claimed_season,
+        scope_matches=claimed_season == season_id,
+        complete=archive_audit.audit_complete and claimed_season == season_id,
+        completeness_basis_points=archive_audit.audit_completeness_bp,
+        expected_rows=archive_audit.audit_expected_rows,
+        archived_rows=archive_audit.audit_archived_rows,
+        problem_entities=list(archive_audit.audit_problem_entities),
+        entities=_audit_lines(archive_audit))
 
 
 def season_archive_compare(repo: Repository, season_id: int, *,
@@ -163,14 +164,14 @@ def season_archive_compare(repo: Repository, season_id: int, *,
               == right_archive["digest"]
               else "left" if left_completeness > right_completeness
               else "right" if right_completeness > left_completeness else "tied")
-    return {"season_id": season_id, "left": left, "right": right, "closer": closer_archive,
-            "completeness_delta_basis_points": right_completeness - left_completeness,
-            "left_complete": left_archive["complete"], "right_complete": right_archive["complete"],
-            "left_completeness_basis_points": left_completeness,
-            "right_completeness_basis_points": right_completeness,
-            "left_problem_entities": left_archive["problem_entities"],
-            "right_problem_entities": right_archive["problem_entities"],
-            "entity_deltas": entity_deltas}
+    return season_board(season_id, None, left=left,
+        right=right, closer=closer_archive,
+        completeness_delta_basis_points=right_completeness - left_completeness,
+        left_complete=left_archive["complete"], right_complete=right_archive["complete"],
+        left_completeness_basis_points=left_completeness,
+        right_completeness_basis_points=right_completeness,
+        left_problem_entities=left_archive["problem_entities"],
+        right_problem_entities=right_archive["problem_entities"], entity_deltas=entity_deltas)
 
 
 def season_rollover(repo: Repository, season_id: int, *, as_of: str) -> RolloverBoard:
@@ -181,14 +182,14 @@ def season_rollover(repo: Repository, season_id: int, *, as_of: str) -> Rollover
     plan = rollover_plan(
         counts, as_of=reading_day, season_ends_on=parse_date(str(rollover_season["ends_on"]),
                                   field="ends_on"))
-    return {"season_id": season_id, "season": rollover_season["name"],
-            "as_of": as_of, "ready": plan.plan_ready, "blockers": list(plan.plan_blockers),
-            "carry_rows": plan.plan_carry_rows, "reset_rows": plan.plan_reset_rows,
-            "archive_rows": plan.plan_archive_rows, "entities": [{"entity": line.line_entity,
+    return season_board(season_id, as_of, season=rollover_season["name"],
+        ready=plan.plan_ready, blockers=list(plan.plan_blockers), carry_rows=plan.plan_carry_rows,
+        reset_rows=plan.plan_reset_rows, archive_rows=plan.plan_archive_rows,
+        entities=[{"entity": line.line_entity,
                           "disposition": line.line_disposition, "rows": line.line_rows,
                           "open_rows": line.line_open_rows,
                           "share_basis_points": line.line_share_bp}
-                         for line in plan.plan_lines]}
+                         for line in plan.plan_lines])
 
 
 def league_record_book(repo: Repository, league_id: int, *,
@@ -257,11 +258,11 @@ def season_seeding(repo: Repository, season_id: int, *, as_of: str, promotion_pl
     seeds = next_season_seeding(
         finals, promotion_places=promotion_places, relegation_places=relegation_places,
         tier_count=max(int(row["tier"]) for row in division_rows))
-    return {"season_id": season_id, "season": seeding_season["name"], "as_of": as_of,
-            "seeds": [{"team": line.seed_team, "from_division": line.seed_from_division,
+    return season_board(season_id, as_of, season=seeding_season["name"],
+        seeds=[{"team": line.seed_team, "from_division": line.seed_from_division,
                        "to_tier": line.seed_to_tier, "seed": line.seed_number,
                        "movement": line.seed_movement}
-                      for line in seeds]}
+                      for line in seeds])
 
 
 def season_handover_readiness(repo: Repository, season_id: int, *, as_of: str,
@@ -294,15 +295,13 @@ def season_handover_readiness(repo: Repository, season_id: int, *, as_of: str,
     except RefusalError as refusal:
         handover_seeds = 0
         handover_blockers.append(f"seeding:{refusal.code}")
-    return {"season_id": season_id, "season": handover_rollover["season"],
-            "as_of": as_of, "ready": not handover_blockers, "blockers": handover_blockers,
-            "rollover_ready": handover_rollover["ready"],
-            "carry_rows": handover_rollover["carry_rows"],
-            "reset_rows": handover_rollover["reset_rows"],
-            "archive_rows": handover_rollover["archive_rows"],
-            "archive_judged": handover_archive is not None,
-            "archive_complete": (handover_archive["complete"]
-                                 if handover_archive else None),
-            "archive_completeness_basis_points": (
-                handover_archive["completeness_basis_points"] if handover_archive else None),
-            "seeds": handover_seeds}
+    return season_board(season_id, as_of, season=handover_rollover["season"],
+        ready=not handover_blockers, blockers=handover_blockers,
+        rollover_ready=handover_rollover["ready"], carry_rows=handover_rollover["carry_rows"],
+        reset_rows=handover_rollover["reset_rows"], archive_rows=handover_rollover["archive_rows"],
+        archive_judged=handover_archive is not None,
+        archive_completeness_basis_points=(
+            handover_archive["completeness_basis_points"] if handover_archive else None),
+        seeds=handover_seeds,
+        archive_complete=handover_archive["complete"]
+                                 if handover_archive else None)
