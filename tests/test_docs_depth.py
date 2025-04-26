@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from seasonline.cli_registry import all_verbs
-from tests.factories import catalogue_commands
+from tests.factories import SEASON_AS_OF_ARGS, catalogue_commands
 from tests.factories import cli_json as _payload
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -265,6 +265,5 @@ def test_completion_integrity_verbs_on_seeded_demo(
                                 "official-coverage", "--division-id", "1",
                                 "--as-of", "2026-09-01")
     assert test_coverage_payload["required_level"] >= 1
-    test_cup_payload = _payload(capsys, demo_db, "season", "cup-completion",
-                           "--season-id", "1", "--as-of", "2026-09-01")
+    test_cup_payload = _payload(capsys, demo_db, "season", "cup-completion", *SEASON_AS_OF_ARGS)
     assert test_cup_payload["brackets"] == len(test_cup_payload["cups"])

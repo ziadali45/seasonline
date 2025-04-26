@@ -43,6 +43,7 @@ from seasonline.repository import Repository
 from seasonline.timeutil import parse_date
 
 ACTOR = "secretary"
+SEASON_AS_OF_ARGS = ("--season-id", "1", "--as-of", "2026-09-01")
 AT = "2026-08-01T09:00:00Z"
 
 def catalogue_commands() -> int:
