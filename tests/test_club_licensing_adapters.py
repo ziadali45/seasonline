@@ -6,7 +6,7 @@ from seasonline.club_licensing_adapters import (
     season_compliance_horizon,
 )
 from seasonline.repository import Repository
-from tests.factories import ACTOR, AT, make_player, register_for
+from tests.factories import ACTOR, AT, board_lines, make_player, register_for
 
 
 def _licensed_season(repo: Repository, setup: dict) -> dict:
@@ -39,8 +39,7 @@ def test_licence_renewal_horizon_boards_over_seeded_season(
     assert licence_alpha["documents_valid"] == 3 and licence_alpha["squad"] == 3
     assert licence_alpha["venue_level"] == "B"
     renewal_board = season_club_renewal(repo, club["season_id"], as_of="2026-09-01")
-    renewal_lines = renewal_board["lines"]
-    assert isinstance(renewal_lines, list)
+    renewal_lines = board_lines(renewal_board)
     renewal_alpha = next(row for row in renewal_lines if row["club"] == "Alpha")
     assert renewal_alpha["verdict"] == "ready"
     assert renewal_alpha["next_expiry_on"] == "2027-06-01"
@@ -65,8 +64,7 @@ def test_risk_evidence_audit_boards_over_seeded_season(
     assert isinstance(risk_view_lines, list) and risk_board["high"] == 0
     assert all(row["score"] == 0 for row in risk_view_lines)
     evidence_board = season_club_evidence(repo, view_club["season_id"], as_of="2026-09-01")
-    evidence_lines = evidence_board["lines"]
-    assert isinstance(evidence_lines, list)
+    evidence_lines = board_lines(evidence_board)
     evidence_alpha = next(row for row in evidence_lines if row["club"] == "Alpha")
     assert evidence_alpha["present"] == 3 and evidence_alpha["complete_bp"] == 6000
     audit_board = season_club_audit(repo, view_club["season_id"], as_of="2026-09-01",
@@ -86,8 +84,7 @@ def test_club_risk_reads_overdue_invoices_and_discipline_cases(
     make_case(repo, make_player(repo, "Risk Player"), setup["teams"][0],
               offence="ineligible-player", reported_on="2026-08-20")
     risk_board = season_club_risk(repo, risk_club["season_id"], as_of="2026-11-30")
-    risk_lines = risk_board["lines"]
-    assert isinstance(risk_lines, list)
+    risk_lines = board_lines(risk_board)
     risk_alpha = next(row for row in risk_lines if row["club"] == "Alpha")
     assert risk_alpha["overdue_cents"] == 60000
     assert risk_alpha["oldest_overdue_days"] == 112
@@ -103,8 +100,7 @@ def test_club_audit_conditional_when_evidence_partial(
     audit_club = _licensed_season(repo, setup)
     audit_board = season_club_audit(repo, audit_club["season_id"], as_of="2026-09-01",
                                     changing_rooms=4)  # inspected audit rooms
-    audit_partial_lines = audit_board["lines"]
-    assert isinstance(audit_partial_lines, list)
+    audit_partial_lines = board_lines(audit_board)
     audit_alpha = next(row for row in audit_partial_lines if row["club"] == "Alpha")
     assert audit_alpha["evidence_bp"] == 6000
     assert audit_alpha["verdict"] in ("conditional", "fail")

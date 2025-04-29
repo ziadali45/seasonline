@@ -122,3 +122,63 @@ def black_lines(fixtures: Sequence[MediaFixture], *, blackout_on: date,
     return tuple(sorted(black_found, key=lambda row: (row.black_zone != "blackout",
                                                       row.black_kickoff_minutes,
                                                       row.black_fixture_id)))
+
+
+class FeatLine(NamedTuple):
+    """One fixture's featured-slot readiness and stakes."""
+
+    feat_fixture_id: int
+    feat_division: str
+    feat_home: str
+    feat_away: str
+    feat_on: date
+    feat_kickoff_minutes: int
+    feat_venue: str | None
+    feat_capacity: int | None
+    feat_stakes_points: int
+    feat_score: int
+    feat_verdict: str
+    feat_blockers: tuple[str, ...]
+
+
+def feat_lines(fixtures: Sequence[MediaFixture], *, min_capacity: int = 500,
+               evening_minutes: int = 1020) -> tuple[FeatLine, ...]:
+    """Featured readiness: venue, floodlights and table stakes.
+
+    Stakes are points already earned by both clubs plus a
+    late-round weight; readiness needs an active venue of at
+    least ``min_capacity`` and floodlights for an evening
+    kickoff.  Score ranks ready fixtures, blockers name why
+    the rest cannot carry a featured slot.
+    """
+    _win_bad(min_capacity < 0, "media_feat_capacity",
+             "featured minimum capacity must not be negative")
+    _win_bad(not 0 <= evening_minutes < 1440, "media_feat_evening",
+             "evening threshold must lie in 0..1439 minutes")
+    feat_found: list[FeatLine] = []
+    for feat_row in checked_media(fixtures):
+        if feat_row.media_status in ("scheduled", "confirmed"):
+            feat_blockers = tuple(code for code, bad in (
+                ("no_venue", feat_row.media_venue is None),
+                ("venue_not_active", feat_row.media_venue is not None
+                 and feat_row.media_venue_status != "active"),
+                ("capacity_unknown", feat_row.media_capacity is None),
+                ("capacity_below_minimum", feat_row.media_capacity is not None
+                 and feat_row.media_capacity < min_capacity),
+                ("no_floodlights", feat_row.media_kickoff_minutes >= evening_minutes
+                 and not feat_row.media_floodlights)) if bad)
+            feat_stakes = (feat_row.media_home_points + feat_row.media_away_points
+                           + feat_row.media_round)
+            feat_score = (feat_stakes * 10 + (feat_row.media_capacity or 0) // 100
+                          - len(feat_blockers) * 100)
+            feat_found.append(FeatLine(feat_fixture_id=feat_row.media_fixture_id,
+                feat_division=feat_row.media_division, feat_home=feat_row.media_home,
+                feat_away=feat_row.media_away, feat_on=feat_row.media_on,
+                feat_kickoff_minutes=feat_row.media_kickoff_minutes,
+                feat_venue=feat_row.media_venue, feat_capacity=feat_row.media_capacity,
+                feat_stakes_points=feat_stakes, feat_score=feat_score,
+                feat_verdict="ready" if not feat_blockers else "blocked",
+                feat_blockers=feat_blockers))
+    return tuple(sorted(feat_found, key=lambda row: (row.feat_verdict != "ready",
+                                                     -row.feat_score, row.feat_on,
+                                                     row.feat_fixture_id)))

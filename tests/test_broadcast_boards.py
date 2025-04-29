@@ -60,3 +60,31 @@ def test_black_lines_refuses_bad_span() -> None:
                       lambda: black_lines((media_row(),),
                                           blackout_on=date(2026, 9, 5),
                                           buffer_minutes=721))), InputError)
+
+
+def test_feat_lines_exact_readiness_and_score() -> None:
+    from seasonline.broadcast_boards import feat_lines
+
+    feat_board = feat_lines((media_row(1, media_kickoff_minutes=1080),
+                             media_row(2, media_kickoff_minutes=1080,
+                                       media_floodlights=False,
+                                       media_home="Gamma", media_away="Delta"),
+                             media_row(3, media_venue=None, media_capacity=None,
+                                       media_home="Epsilon", media_away="Zeta")))
+    assert feat_board[0].feat_fixture_id == 1
+    assert feat_board[0].feat_stakes_points == 14
+    assert feat_board[0].feat_score == 150
+    assert feat_board[0].feat_verdict == "ready"
+    feat_blocked = {row.feat_fixture_id: row.feat_blockers for row in feat_board[1:]}
+    assert feat_blocked[2] == ("no_floodlights",)
+    assert feat_blocked[3] == ("no_venue", "capacity_unknown")
+
+
+def test_feat_lines_refuses_bad_capacity() -> None:
+    from seasonline.broadcast_boards import feat_lines
+
+    assert_refusals((("media_feat_capacity",
+                      lambda: feat_lines((media_row(),), min_capacity=-1)),
+                     ("media_feat_evening",
+                      lambda: feat_lines((media_row(),), evening_minutes=1440))),
+                    InputError)
