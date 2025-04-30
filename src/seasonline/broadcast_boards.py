@@ -182,3 +182,62 @@ def feat_lines(fixtures: Sequence[MediaFixture], *, min_capacity: int = 500,
     return tuple(sorted(feat_found, key=lambda row: (row.feat_verdict != "ready",
                                                      -row.feat_score, row.feat_on,
                                                      row.feat_fixture_id)))
+
+
+class DispLine(NamedTuple):
+    """One moved fixture's broadcast displacement knock-on."""
+
+    disp_fixture_id: int
+    disp_division: str
+    disp_home: str
+    disp_away: str
+    disp_originally_on: date
+    disp_on: date
+    disp_delay_days: int
+    disp_weekday_changed: bool
+    disp_knock_on: int
+    disp_verdict: str
+
+
+def disp_lines(fixtures: Sequence[MediaFixture], *,
+               turnaround_minutes: int = 30) -> tuple[DispLine, ...]:
+    """Moved fixtures and the slot pressure they land in.
+
+    Only the original date is stored, not its kickoff, so
+    displacement is judged on date and weekday change plus
+    how many fixtures the new window now overlaps -- the
+    knock-on a broadcaster must re-plan around.
+    """
+    _win_bad(not 0 <= turnaround_minutes <= 240, "media_disp_turnaround",
+             "displacement turnaround must lie in 0..240 minutes")
+    disp_all = checked_media(fixtures)
+    disp_found: list[DispLine] = []
+    for disp_row in disp_all:
+        if disp_row.media_originally_on is not None and (
+                disp_row.media_originally_on != disp_row.media_on):
+            disp_start = disp_row.media_kickoff_minutes
+            disp_end = disp_start + disp_row.media_match_minutes + turnaround_minutes
+            disp_knock = sum(1 for other in disp_all
+                             if other.media_fixture_id != disp_row.media_fixture_id
+                             and other.media_on == disp_row.media_on
+                             and other.media_status in ("scheduled", "confirmed",
+                                                        "postponed")
+                             and other.media_kickoff_minutes < disp_end
+                             and disp_start < other.media_kickoff_minutes
+                             + other.media_match_minutes + turnaround_minutes)
+            disp_delay = (disp_row.media_on - disp_row.media_originally_on).days
+            disp_found.append(DispLine(disp_fixture_id=disp_row.media_fixture_id,
+                disp_division=disp_row.media_division, disp_home=disp_row.media_home,
+                disp_away=disp_row.media_away,
+                disp_originally_on=disp_row.media_originally_on,
+                disp_on=disp_row.media_on, disp_delay_days=disp_delay,
+                disp_weekday_changed=(disp_row.media_on.weekday()
+                                      != disp_row.media_originally_on.weekday()),
+                disp_knock_on=disp_knock,
+                disp_verdict=("clashing" if disp_knock else
+                              "weekday_moved" if disp_row.media_on.weekday()
+                              != disp_row.media_originally_on.weekday()
+                              else "absorbed")))
+    return tuple(sorted(disp_found, key=lambda row: (-row.disp_knock_on,
+                                                     -abs(row.disp_delay_days),
+                                                     row.disp_fixture_id)))
