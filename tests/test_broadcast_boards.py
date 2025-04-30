@@ -88,3 +88,29 @@ def test_feat_lines_refuses_bad_capacity() -> None:
                      ("media_feat_evening",
                       lambda: feat_lines((media_row(),), evening_minutes=1440))),
                     InputError)
+
+
+def test_disp_lines_exact_knock_on() -> None:
+    from datetime import date
+
+    from seasonline.broadcast_boards import disp_lines
+
+    disp_board = disp_lines((media_row(1, media_originally_on=date(2026, 9, 2)),
+                             media_row(2, media_home="Gamma", media_away="Delta",
+                                       media_kickoff_minutes=960),
+                             media_row(3, media_home="Epsilon", media_away="Zeta",
+                                       media_on=date(2026, 9, 12),
+                                       media_originally_on=date(2026, 9, 5))))
+    assert [row.disp_fixture_id for row in disp_board] == [1, 3]
+    assert disp_board[0].disp_delay_days == 3 and disp_board[0].disp_knock_on == 1
+    assert disp_board[0].disp_verdict == "clashing"
+    assert disp_board[1].disp_weekday_changed is False
+    assert disp_board[1].disp_verdict == "absorbed"
+
+
+def test_disp_lines_refuses_bad_turnaround() -> None:
+    from seasonline.broadcast_boards import disp_lines
+
+    assert_refusals((("media_disp_turnaround",
+                      lambda: disp_lines((media_row(),), turnaround_minutes=-1)),),
+                    InputError)

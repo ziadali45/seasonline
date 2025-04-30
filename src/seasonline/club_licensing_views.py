@@ -7,7 +7,7 @@ so its lines can never judge different snapshots.
 
 from __future__ import annotations
 
-from seasonline.board_shapes import season_board
+from seasonline.board_shapes import season_board, verdict_count
 from seasonline.club_audit_summary import audit_lines, audit_summary
 from seasonline.club_licensing import licence_lines
 from seasonline.club_licensing_adapters import club_facts
@@ -22,7 +22,7 @@ def season_club_risk(repo: Repository, season_id: int, *, as_of: str,
     risk_facts = club_facts(repo, season_id, as_of=as_of)
     risk_board = risk_lines(risk_facts, high_score=high_score, medium_score=medium_score)
     return season_board(season_id, as_of, clubs=len(risk_board),
-        high=sum(1 for row in risk_board if row.risk_verdict == "high"),
+        high=verdict_count(risk_board, "risk_verdict", "high"),
         lines=[{"team_id": row.risk_team_id, "club": row.risk_club,
                        "score": row.risk_score, "overdue_cents": row.risk_overdue_cents,
                        "oldest_overdue_days": row.risk_oldest_overdue_days,
@@ -42,8 +42,7 @@ def season_club_evidence(repo: Repository, season_id: int, *,
     evidence_day = parse_date(as_of, field="as_of")  # evidence reading day
     evidence_board = evidence_lines(evidence_facts, as_of=evidence_day)
     return season_board(season_id, as_of, clubs=len(evidence_board),
-        complete=sum(1 for row in evidence_board
-                            if row.evidence_verdict == "complete"),
+        complete=verdict_count(evidence_board, "evidence_verdict", "complete"),
         lines=[{"team_id": row.evidence_team_id, "club": row.evidence_club,
                        "present": row.evidence_present, "required": row.evidence_required,
                        "complete_bp": row.evidence_complete_bp,

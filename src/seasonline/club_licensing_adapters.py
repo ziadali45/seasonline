@@ -11,7 +11,7 @@ here writes.
 
 from __future__ import annotations
 
-from seasonline.board_shapes import season_board
+from seasonline.board_shapes import season_board, verdict_count
 from seasonline.club_licensing import ClubFact, LicDocument, licence_lines
 from seasonline.club_licensing_boards import horizon_lines, renewal_lines
 from seasonline.errors import RefusalError
@@ -120,8 +120,7 @@ def season_club_licence(repo: Repository, season_id: int, *, as_of: str,
                                   pass_score_bp=pass_score_bp,
                                   changing_rooms=changing_rooms)
     return season_board(season_id, as_of, clubs=len(licence_board),
-        licensed=sum(1 for row in licence_board
-                            if row.licence_verdict == "licensed"),
+        licensed=verdict_count(licence_board, "licence_verdict", "licensed"),
         lines=[{"team_id": row.licence_team_id, "club": row.licence_club,
                        "division": row.licence_division, "tier": row.licence_tier,
                        "score_bp": row.licence_score_bp,
@@ -141,7 +140,7 @@ def season_club_renewal(repo: Repository, season_id: int, *, as_of: str,
     renewal_board = renewal_lines(renewal_facts, as_of=parse_date(as_of, field="as_of"),
                                   warn_days=warn_days)
     return season_board(season_id, as_of, clubs=len(renewal_board),
-        overdue=sum(1 for row in renewal_board if row.renewal_verdict == "overdue"),
+        overdue=verdict_count(renewal_board, "renewal_verdict", "overdue"),
         lines=[{"team_id": row.renewal_team_id, "club": row.renewal_club,
                        "licence_state": row.renewal_licence_state,
                        "licence_days_left": row.renewal_licence_days_left,
@@ -160,7 +159,7 @@ def season_compliance_horizon(repo: Repository, season_id: int, *, as_of: str,
     horizon_board = horizon_lines(horizon_facts, as_of=parse_date(as_of, field="as_of"),
                                   horizon_days=horizon_days)  # horizon board
     return season_board(season_id, as_of, horizon_days=horizon_days, deadlines=len(horizon_board),
-        overdue=sum(1 for row in horizon_board if row.horizon_verdict == "overdue"),
+        overdue=verdict_count(horizon_board, "horizon_verdict", "overdue"),
         lines=[{"club": row.horizon_club, "document": row.horizon_document,
                        "expires_on": row.horizon_expires_on.isoformat(),
                        "days_left": row.horizon_days_left,
