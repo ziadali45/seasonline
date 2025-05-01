@@ -57,7 +57,7 @@ def checked_gate(fixtures: Sequence[GateFixture]) -> tuple[GateFixture, ...]:
               "recorded attendance must not be negative")
     _gate_bad(any(row.gate_capacity is not None and row.gate_capacity < 0
                   for row in fixtures), "gate_capacity_negative",
-              "venue capacity must not be negative")
+              "gate venue capacity must not be negative")
     return tuple(sorted(fixtures, key=lambda row: (row.gate_on, row.gate_fixture_id)))
 
 
