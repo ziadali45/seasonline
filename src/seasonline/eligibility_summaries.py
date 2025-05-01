@@ -214,8 +214,8 @@ def team_depth_summary(repo: Repository, team_id: int, *,
     """One-row team squad depth verdict for boards."""
     depth_board = team_squad_depth(repo, team_id, season_id=season_id, as_of=as_of)
     depth_window = depth_board["window"]
-    return season_board(season_id, as_of, team_id=team_id,
-        team=depth_board["team"], squad=depth_board["squad"], counts=depth_board["counts"],
+    return season_board(season_id, as_of, team_id=team_id, team=depth_board["team"],
+        squad=depth_board["squad"], counts=depth_board["counts"],
         thin_groups=depth_board["thin_groups"], blockers=depth_board["blockers"],
         expiring_before_season_end=depth_window["expiring_before_season_end"]
                 if isinstance(depth_window, dict) else None)

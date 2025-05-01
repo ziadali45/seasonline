@@ -127,8 +127,8 @@ def season_calendar_density(repo: Repository, season_id: int, *, as_of: str,
                                          "calendar_density_no_fixtures", season_id, as_of)
     density_board = density_lines(density_fixtures, window_days=window_days,
                                   max_in_window=max_in_window)
-    return season_board(season_id, as_of, window_days=window_days,
-        max_in_window=max_in_window, clubs=len(density_board),
+    return season_board(season_id, as_of, window_days=window_days, max_in_window=max_in_window,
+        clubs=len(density_board),
         dense_clubs=verdict_count(density_board, "density_verdict", "dense"),
         lines=[{"club": row.density_club, "fixtures": row.density_fixtures,
                        "competitions": list(row.density_competitions),
@@ -157,8 +157,8 @@ def season_free_dates(repo: Repository, season_id: int, *, from_on: str, to_on: 
         from_on=parse_date(from_on, field="from_on"),
         to_on=parse_date(to_on, field="to_on"), clubs=free_clubs,
         min_rest_days=min_rest_days, limit=limit)
-    return season_board(season_id, None, from_on=from_on,
-        to_on=to_on, clubs=list(free_clubs), min_rest_days=min_rest_days,
+    return season_board(season_id, None, from_on=from_on, to_on=to_on,
+        clubs=list(free_clubs), min_rest_days=min_rest_days,
         free_dates=len(free_board),
         lines=[{"on": row.free_on.isoformat(), "weekday": row.free_weekday,
                        "clearance_days": row.free_clearance_days,

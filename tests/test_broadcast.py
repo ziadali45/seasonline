@@ -58,3 +58,34 @@ def test_slot_groups_never_double_count_fixtures() -> None:
     slot_seen = [fixture_id for row in slot_board for fixture_id in row.slot_fixture_ids]
     assert len(slot_seen) == len(set(slot_seen))
     assert all(row.slot_overlap_minutes >= 0 for row in slot_board)
+
+
+def test_eve_and_bal_lines_exact() -> None:
+    from seasonline.broadcast import bal_lines, eve_lines
+
+    eve_board = eve_lines((media_row(1, media_kickoff_minutes=1080),
+                           media_row(2, media_kickoff_minutes=1080,
+                                     media_floodlights=False,
+                                     media_home="Gamma", media_away="Delta"),
+                           media_row(3, media_kickoff_minutes=900)))
+    assert [row.eve_fixture_id for row in eve_board] == [2, 1]
+    assert eve_board[0].eve_blockers == ("no_floodlights",)
+    assert eve_board[1].eve_verdict == "lit" and eve_board[1].eve_ends_minutes == 1170
+    bal_board = bal_lines((media_row(1, media_kickoff_minutes=1080),
+                           media_row(2, media_kickoff_minutes=900,
+                                     media_home="Gamma", media_away="Delta")))
+    bal_alpha = next(row for row in bal_board if row.bal_club == "Alpha")
+    assert bal_alpha.bal_prime_share_basis_points == 10000
+    assert bal_alpha.bal_verdict == "prime_heavy"
+    bal_gamma = next(row for row in bal_board if row.bal_club == "Gamma")
+    assert bal_gamma.bal_verdict == "prime_starved" and bal_gamma.bal_daytime == 1
+
+
+def test_eve_and_bal_refuse_bad_windows() -> None:
+    from seasonline.broadcast import bal_lines, eve_lines
+
+    assert_refusals((("media_eve_span",
+                      lambda: eve_lines((media_row(),), evening_minutes=1400)),
+                     ("media_bal_prime",
+                      lambda: bal_lines((media_row(),), prime_start_minutes=1300,
+                                        prime_end_minutes=1200))), InputError)

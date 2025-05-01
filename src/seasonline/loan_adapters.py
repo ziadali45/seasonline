@@ -117,8 +117,8 @@ def team_loan_cover(repo: Repository, team_id: int, *, season_id: int,
         cover_blockers.extend(f"caps:{blocker}" for blocker in
                         (cover_cap_blockers
                          if isinstance(cover_cap_blockers, list) else []))
-    return season_board(season_id, as_of, team_id=team_id,
-        team=cover_emergency["team"], emergency_eligible=cover_emergency["eligible"],
+    return season_board(season_id, as_of, team_id=team_id, team=cover_emergency["team"],
+        emergency_eligible=cover_emergency["eligible"],
         fit_goalkeepers=cover_emergency["fit_goalkeepers"],
         window_open=cover_emergency["window_open"], loan_verdict=cover_caps["verdict"],
         loans_in=cover_caps["loans_in"], loans_out=cover_caps["loans_out"],
@@ -258,8 +258,8 @@ def team_emergency_candidates(repo: Repository, team_id: int, *, season_id: int,
             "cover_after_lending": int(str(candidate_line["fit_goalkeepers"])) - 1,
             "candidates": fit_candidates})
     candidate_clubs.sort(key=lambda row: (-int(str(row["surplus"])), str(row["team"])))
-    return season_board(season_id, as_of, team_id=team_id,
-        team=candidate_emergency["team"], emergency_eligible=candidate_emergency["eligible"],
+    return season_board(season_id, as_of, team_id=team_id, team=candidate_emergency["team"],
+        emergency_eligible=candidate_emergency["eligible"],
         fit_goalkeepers=candidate_emergency["fit_goalkeepers"], min_surplus=min_surplus,
         candidate_clubs=len(candidate_clubs), candidates=candidate_clubs)
 
