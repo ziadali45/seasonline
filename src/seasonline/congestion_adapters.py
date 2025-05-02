@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import TypedDict
 
-from seasonline.board_shapes import season_board
+from seasonline.board_shapes import season_board, verdict_count
 from seasonline.competition_adapters import _season_club_slots
 from seasonline.congestion_calendar import (
     competition_mix_lines,
@@ -75,8 +75,7 @@ def season_weekly_load(repo: Repository, season_id: int, *, as_of: str,
         max_per_week=max_per_week, club_weeks=len(load_board),
         multi_competition_share_basis_points=load_share_basis_points(load_board),
         venues=_venue_rows(repo, season_id, as_of=as_of),
-        overloaded_weeks=sum(1 for row in load_board
-                                    if row.load_verdict == "overloaded"),
+        overloaded_weeks=verdict_count(load_board, "load_verdict", "overloaded"),
         weeks=[{"club": load_names[row.load_team_id],
                        "week_start": row.load_week_start.isoformat(),
                        "league": row.load_league, "cup": row.load_cup,
@@ -159,8 +158,7 @@ def season_congestion_risk(repo: Repository, season_id: int, *, as_of: str,
         risk_slots, min_rest_days=min_rest_days, max_per_week=max_per_week,
         cup_competition=cup_competition, playoff_competition=playoff_competition)
     return season_board(season_id, as_of, min_rest_days=min_rest_days, max_per_week=max_per_week,
-        clubs_at_risk=sum(1 for row in risk_lines
-                                 if row.risk_verdict == "postpone"),
+        clubs_at_risk=verdict_count(risk_lines, "risk_verdict", "postpone"),
         clubs=[{"club": risk_names[row.risk_team_id], "score": row.risk_score,
                        "rest_breaches": row.risk_rest_breaches,
                        "cross_competition_breaches": row.risk_cross_breaches,
@@ -245,8 +243,7 @@ def season_official_double_duty(repo: Repository, season_id: int, *,
     duty_lines = double_duty_lines(duty_slots, min_rest_days=min_rest_days,
                                    max_per_week=max_per_week)
     return season_board(season_id, as_of, min_rest_days=min_rest_days, max_per_week=max_per_week,
-        officials_overloaded=sum(1 for row in duty_lines
-                if row.double_verdict == "overloaded"),
+        officials_overloaded=verdict_count(duty_lines, "double_verdict", "overloaded"),
         officials=[{"official": duty_names[row.double_official_id],
                            "duties": row.double_duties,
                            "competitions": list(row.double_competitions),

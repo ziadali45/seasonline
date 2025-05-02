@@ -7,7 +7,7 @@ Nothing here writes, and no board invents a stored mark.
 
 from __future__ import annotations
 
-from seasonline.board_shapes import season_board
+from seasonline.board_shapes import season_board, verdict_count
 from seasonline.official_development import fatigue_lines, progression_lines
 from seasonline.official_development_adapters import development_facts
 from seasonline.official_development_boards import observation_lines, reliability_lines
@@ -22,8 +22,7 @@ def season_official_observation(repo: Repository, season_id: int, *, as_of: str,
     obs_facts = development_facts(repo, season_id, as_of=as_of)
     obs_board = observation_lines(obs_facts, min_observed_share_bp=min_observed_share_bp)
     return season_board(season_id, as_of, officials=len(obs_board),
-        rarely_observed=sum(1 for row in obs_board
-                                   if row.obs_verdict == "rarely_observed"),
+        rarely_observed=verdict_count(obs_board, "obs_verdict", "rarely_observed"),
         lines=[{"official_id": row.obs_official_id, "official": row.obs_official,
                        "completed": row.obs_completed, "observed": row.obs_observed,
                        "observed_share_bp": row.obs_observed_share_bp,
@@ -41,7 +40,7 @@ def season_official_reliability(repo: Repository, season_id: int, *, as_of: str,
     rel_facts = development_facts(repo, season_id, as_of=as_of)
     rel_board = reliability_lines(rel_facts, late_confirm_days=late_confirm_days)
     return season_board(season_id, as_of, officials=len(rel_board),
-        unreliable=sum(1 for row in rel_board if row.rel_verdict == "unreliable"),
+        unreliable=verdict_count(rel_board, "rel_verdict", "unreliable"),
         lines=[{"official_id": row.rel_official_id, "official": row.rel_official,
                        "offers": row.rel_offers, "completed": row.rel_completed,
                        "declined": row.rel_declined, "no_shows": row.rel_no_shows,
@@ -77,8 +76,8 @@ def season_official_pathway(repo: Repository, season_id: int, *, as_of: str,
               for fact in path_facts),
         as_of=path_day, licence_warn_days=licence_warn_days)
     return season_board(season_id, as_of, officials=len(path_board),
-        ready=sum(1 for row in path_board if row.path_verdict == "ready"),
-        blocked=sum(1 for row in path_board if row.path_verdict == "blocked"),
+        ready=verdict_count(path_board, "path_verdict", "ready"),
+        blocked=verdict_count(path_board, "path_verdict", "blocked"),
         lines=[{"official_id": row.path_official_id, "official": row.path_official,
                        "grade": row.path_grade, "progression": row.path_progression,
                        "fatigue": row.path_fatigue, "reliability": row.path_reliability,
