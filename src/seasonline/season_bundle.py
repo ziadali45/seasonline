@@ -87,8 +87,8 @@ def _expected(repo: Repository, season_id: int
 
 def _summary(season_id: int, included: dict[str, set[int]]) -> dict[str, Any]:
     counts = {name: len(ids) for name, ids in sorted(included.items())}
-    return season_board(season_id, None, counts=counts,
-        rows=sum(counts.values()), reference_entities=sorted(REFERENCE_ENTITIES),
+    return season_board(season_id, None, counts=counts, rows=sum(counts.values()),
+        reference_entities=sorted(REFERENCE_ENTITIES),
         excluded_entities=[name for name, count in counts.items()
                                   if count == 0])
 
@@ -108,8 +108,8 @@ def season_expected_counts(repo: Repository, season_id: int) -> dict[str, int]:
 def season_scope(repo: Repository, season_id: int) -> dict[str, Any]:
     """Counts and exclusions for one season's archive scope."""
     counts = season_expected_counts(repo, season_id)
-    return season_board(season_id, None, counts=counts,
-        rows=sum(counts.values()), reference_entities=sorted(REFERENCE_ENTITIES),
+    return season_board(season_id, None, counts=counts, rows=sum(counts.values()),
+        reference_entities=sorted(REFERENCE_ENTITIES),
         excluded_entities=[name for name, count in counts.items()
                                   if count == 0])
 
@@ -235,8 +235,8 @@ def archive_readiness(repo: Repository, season_id: int, path: Path) -> dict[str,
         archive_blockers.append("missing_rows:" + ",".join(sorted(live_verification["missing"])))
     if live_verification["extra"]:
         archive_blockers.append("extra_rows:" + ",".join(sorted(live_verification["extra"])))
-    return season_board(season_id, None, path=str(path),
-        digest=archive_claim["digest"], ready=not archive_blockers, blockers=archive_blockers,
+    return season_board(season_id, None, path=str(path), digest=archive_claim["digest"],
+        ready=not archive_blockers, blockers=archive_blockers,
         rows=archive_claim["rows"], expected_rows=live_verification["expected_rows"],
         consistent=archive_claim["consistent"], scope_ok=live_verification["scope_ok"],
         validation_ok=live_verification["validation_ok"], missing=live_verification["missing"],

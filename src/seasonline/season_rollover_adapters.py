@@ -164,8 +164,7 @@ def season_archive_compare(repo: Repository, season_id: int, *,
               == right_archive["digest"]
               else "left" if left_completeness > right_completeness
               else "right" if right_completeness > left_completeness else "tied")
-    return season_board(season_id, None, left=left,
-        right=right, closer=closer_archive,
+    return season_board(season_id, None, left=left, right=right, closer=closer_archive,
         completeness_delta_basis_points=right_completeness - left_completeness,
         left_complete=left_archive["complete"], right_complete=right_archive["complete"],
         left_completeness_basis_points=left_completeness,
@@ -182,8 +181,8 @@ def season_rollover(repo: Repository, season_id: int, *, as_of: str) -> Rollover
     plan = rollover_plan(
         counts, as_of=reading_day, season_ends_on=parse_date(str(rollover_season["ends_on"]),
                                   field="ends_on"))
-    return season_board(season_id, as_of, season=rollover_season["name"],
-        ready=plan.plan_ready, blockers=list(plan.plan_blockers), carry_rows=plan.plan_carry_rows,
+    return season_board(season_id, as_of, season=rollover_season["name"], ready=plan.plan_ready,
+        blockers=list(plan.plan_blockers), carry_rows=plan.plan_carry_rows,
         reset_rows=plan.plan_reset_rows, archive_rows=plan.plan_archive_rows,
         entities=[{"entity": line.line_entity,
                           "disposition": line.line_disposition, "rows": line.line_rows,

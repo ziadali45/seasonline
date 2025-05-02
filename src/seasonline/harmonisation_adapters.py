@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from seasonline.board_shapes import season_board, verdict_count
 from seasonline.errors import RefusalError
+from seasonline.fixture_facts import season_fixture_rows
 from seasonline.harmonisation import (
     DatedFixture,
     ProtectedWindow,
@@ -20,12 +21,7 @@ from seasonline.harmonisation import (
 )
 from seasonline.harmonisation_dates import displacement_lines, free_date_lines, phase_lines
 from seasonline.repository import Repository
-from seasonline.sql_shapes import (
-    ASSIGNMENT_FIXTURE_JOIN,
-    FIXTURE_DIVISION_JOIN,
-    FIXTURE_TEAMS_JOIN,
-    FIXTURES_WITH_DIVISION,
-)
+from seasonline.sql_shapes import ASSIGNMENT_FIXTURE_JOIN, FIXTURE_DIVISION_JOIN
 from seasonline.timeutil import parse_date
 
 
@@ -37,20 +33,7 @@ def _dated_fixtures(repo: Repository, season_id: int, *,
     postponed fixtures stay, on their rescheduled date, because
     that is the date the other competitions must harmonise with.
     """
-    dated_season = repo.get("season", season_id)
-    _ = dated_season["id"]
-    dated_sql = ("SELECT f.id AS fixture_id, f.scheduled_on, f.status, f.originally_on,"
-        " d.name AS competition, h.name AS home_name, h.club_name AS home_club,"
-        " a.name AS away_name, a.club_name AS away_club, v.name AS venue"
-        + FIXTURES_WITH_DIVISION + FIXTURE_TEAMS_JOIN  # dated calendar
-        + " LEFT JOIN venues v ON v.id = f.venue_id"
-        " WHERE d.season_id = ? AND f.status IN ('scheduled','confirmed','postponed',"
-        " 'played','forfeited')")
-    dated_params: tuple[object, ...] = (season_id,)
-    if from_day is not None:
-        dated_sql += " AND f.scheduled_on >= ?"
-        dated_params = (season_id, parse_date(from_day, field="as_of").isoformat())
-    dated_rows = repo.store.query(dated_sql + " ORDER BY f.scheduled_on, f.id", dated_params)
+    dated_rows = season_fixture_rows(repo, season_id, from_day=from_day)
     dated_officials: dict[int, list[str]] = {}
     for official_row in repo.store.query(
             "SELECT a.fixture_id, o.full_name FROM official_assignments a"
