@@ -8,7 +8,7 @@ rather than reporting every player rested.  Nothing here writes.
 
 from __future__ import annotations
 
-from seasonline.board_shapes import season_board
+from seasonline.board_shapes import season_board, verdict_count
 from seasonline.errors import RefusalError
 from seasonline.matchday_sheets import parse_player_ids
 from seasonline.repository import Repository
@@ -109,8 +109,7 @@ def season_player_load(repo: Repository, season_id: int, *, as_of: str, window_d
     return season_board(season_id, as_of, window_days=window_days, players=len(load_board),
         max_minutes=max_minutes,
         max_appearances=max_appearances,
-        overloaded=sum(1 for row in load_board
-                              if row.load_board_verdict == "overloaded"),
+        overloaded=verdict_count(load_board, "load_board_verdict", "overloaded"),
         lines=[{"player": _player_name(load_names, row.load_player_id),
                        "appearances": row.load_appearances, "starts": row.load_starts,
                        "substitute_appearances": row.load_substitute_appearances,
@@ -129,8 +128,7 @@ def season_player_congestion(repo: Repository, season_id: int, *, as_of: str,
                                        max_matches=max_matches)
     return season_board(season_id, as_of, players=len(congested_board), window_days=window_days,
         max_matches=max_matches,
-        congested=sum(1 for row in congested_board
-                             if row.congested_board_verdict == "congested"),
+        congested=verdict_count(congested_board, "congested_board_verdict", "congested"),
         lines=[{"player": _player_name(congested_names, row.congested_player_id),
                        "matches": row.congested_matches,
                        "busiest_starts_on": row.congested_busiest_starts_on.isoformat(),
@@ -145,8 +143,7 @@ def season_player_rest(repo: Repository, season_id: int, *, as_of: str,
     rest_appearances, rest_names = _season_appearances(repo, season_id, as_of=as_of)
     rest_board = player_rest_lines(rest_appearances, min_rest_days=min_rest_days)
     return season_board(season_id, as_of, min_rest_days=min_rest_days, players=len(rest_board),
-        breaching=sum(1 for row in rest_board
-                             if row.rest_board_verdict == "breaching"),
+        breaching=verdict_count(rest_board, "rest_board_verdict", "breaching"),
         lines=[{"player": _player_name(rest_names, row.rest_player_id),
                        "matches": row.rest_matches,
                        "minimum_gap_days": row.rest_minimum_gap_days,
@@ -219,8 +216,7 @@ def season_youth_load(repo: Repository, season_id: int, *, as_of: str,
     return season_board(season_id, as_of, youth_age=youth_age, max_minutes=max_minutes,
         youth_players=len(youth_board),
         max_appearances=max_appearances,
-        over_cap=sum(1 for row in youth_board
-                            if row.youthcap_board_verdict == "over_cap"),
+        over_cap=verdict_count(youth_board, "youthcap_board_verdict", "over_cap"),
         lines=[{"player": _player_name(youth_names, row.youthcap_player_id),
                        "age_years": row.youthcap_age_years,
                        "appearances": row.youthcap_appearances,
