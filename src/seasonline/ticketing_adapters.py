@@ -13,6 +13,7 @@ from seasonline.board_shapes import season_board, verdict_count
 from seasonline.fixture_facts import gate_fixtures, require_fixture_rows, season_fixture_rows
 from seasonline.repository import Repository
 from seasonline.ticketing import GateFixture, capacity_lines, comp_lines, mix_lines, split_lines
+from seasonline.ticketing_boards import conc_lines, fcst_lines, turn_lines
 
 
 def _gate_facts(repo: Repository, season_id: int, as_of: str,
@@ -109,3 +110,62 @@ def season_complimentary_audit(repo: Repository, season_id: int, *, as_of: str,
                 "cap": row.comp_cap, "excess": row.comp_excess,
                 "share_basis_points": row.comp_share_basis_points,
                 "verdict": row.comp_verdict} for row in comp_board])
+
+
+def season_turnstile_variance(repo: Repository, season_id: int, *, as_of: str,
+                              expected_fill_bp: int = 7500,
+                              tolerance_bp: int = 1000) -> dict[str, object]:
+    """Turnstile count against declared expected fill."""
+    turn_board = turn_lines(_gate_facts(repo, season_id, as_of,
+                                        "turnstile_no_fixtures"),
+                            expected_fill_bp=expected_fill_bp,
+                            tolerance_bp=tolerance_bp)
+    return season_board(season_id, as_of, expected_fill_bp=expected_fill_bp,
+        tolerance_bp=tolerance_bp, fixtures=len(turn_board),
+        shortfalls=verdict_count(turn_board, "turn_verdict", "shortfall"),
+        surges=verdict_count(turn_board, "turn_verdict", "surge"),
+        lines=[{"fixture_id": row.turn_fixture_id, "home": row.turn_home,
+                "away": row.turn_away, "on": row.turn_on.isoformat(),
+                "expected": row.turn_expected, "actual": row.turn_actual,
+                "variance": row.turn_variance,
+                "variance_basis_points": row.turn_variance_basis_points,
+                "verdict": row.turn_verdict} for row in turn_board])
+
+
+def season_gate_concentration(repo: Repository, season_id: int, *, as_of: str,
+                              ticket_cents: int = 1000,
+                              dominant_bp: int = 4000) -> dict[str, object]:
+    """Season gate concentration by home club."""
+    conc_board = conc_lines(_gate_facts(repo, season_id, as_of,
+                                        "gate_concentration_no_fixtures"),
+                            ticket_cents=ticket_cents, dominant_bp=dominant_bp)
+    return season_board(season_id, as_of, ticket_cents=ticket_cents,
+        dominant_bp=dominant_bp, clubs=len(conc_board),
+        gate_cents=sum(row.conc_gate_cents for row in conc_board),
+        dominant=verdict_count(conc_board, "conc_verdict", "dominant"),
+        lines=[{"home": row.conc_home, "fixtures": row.conc_fixtures,
+                "attendance": row.conc_attendance, "gate_cents": row.conc_gate_cents,
+                "share_basis_points": row.conc_share_basis_points,
+                "cumulative_basis_points": row.conc_cumulative_basis_points,
+                "verdict": row.conc_verdict} for row in conc_board])
+
+
+def season_gate_forecast(repo: Repository, season_id: int, *, as_of: str,
+                         ticket_cents: int = 1000,
+                         min_played: int = 3) -> dict[str, object]:
+    """Remaining gate forecast per division at median crowd."""
+    fcst_board = fcst_lines(_gate_facts(repo, season_id, as_of,
+                                        "gate_forecast_no_fixtures"),
+                            ticket_cents=ticket_cents, min_played=min_played)
+    return season_board(season_id, as_of, ticket_cents=ticket_cents,
+        min_played=min_played, divisions=len(fcst_board),
+        forecast_cents=sum(row.fcst_gate_cents or 0 for row in fcst_board),
+        thin_evidence=verdict_count(fcst_board, "fcst_verdict", "thin_evidence"),
+        lines=[{"division": row.fcst_division, "played": row.fcst_played,
+                "remaining": row.fcst_remaining,
+                "median_attendance": row.fcst_median_attendance,
+                "low_attendance": row.fcst_low_attendance,
+                "high_attendance": row.fcst_high_attendance,
+                "gate_cents": row.fcst_gate_cents, "low_cents": row.fcst_low_cents,
+                "high_cents": row.fcst_high_cents,
+                "verdict": row.fcst_verdict} for row in fcst_board])
