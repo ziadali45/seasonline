@@ -38,3 +38,22 @@ def test_gate_boards_over_seeded_season(repo: Repository, setup: dict) -> None:
 def test_gate_boards_refuse_empty_season(repo: Repository, setup: dict) -> None:
     with refused("gate_capacity_no_fixtures"):
         season_gate_capacity(repo, int(setup["season"]["id"]), as_of="2026-09-06")
+
+
+def test_season_gate_boards_over_seeded_season(repo: Repository, setup: dict) -> None:
+    from seasonline.ticketing_adapters import (
+        season_gate_concentration,
+        season_gate_forecast,
+        season_turnstile_variance,
+    )
+
+    gate_season = _played_gate(repo, setup)
+    turn_board = season_turnstile_variance(repo, gate_season, as_of="2026-09-06")
+    assert turn_board["shortfalls"] == 0
+    assert board_lines(turn_board)[0]["variance"] == 50
+    conc_board = season_gate_concentration(repo, gate_season, as_of="2026-09-06")
+    assert conc_board["gate_cents"] == 800000 and conc_board["dominant"] == 1
+    fcst_board = season_gate_forecast(repo, gate_season, as_of="2026-09-06",
+                                      min_played=1)
+    assert board_lines(fcst_board)[0]["median_attendance"] == 800
+    assert fcst_board["forecast_cents"] == 0
