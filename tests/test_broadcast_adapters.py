@@ -41,3 +41,21 @@ def test_media_boards_over_seeded_season(repo: Repository, setup4: dict) -> None
 def test_media_boards_refuse_empty_season(repo: Repository, setup: dict) -> None:
     with refused("broadcast_slots_no_fixtures"):
         season_broadcast_slots(repo, int(setup["season"]["id"]), as_of="2026-09-01")
+
+
+def test_media_displacement_evening_balance_boards(repo: Repository,
+                                                   setup4: dict) -> None:
+    from seasonline.broadcast_adapters import (
+        season_broadcast_displacement,
+        season_evening_floodlights,
+        season_slot_balance,
+    )
+
+    media_season = _media_season(repo, setup4)
+    disp_board = season_broadcast_displacement(repo, media_season, as_of="2026-09-01")
+    assert disp_board["moved"] == 0 and board_lines(disp_board) == []
+    eve_board = season_evening_floodlights(repo, media_season, as_of="2026-09-01")
+    assert eve_board["fixtures"] == 2 and eve_board["blocked"] == 0
+    bal_board = season_slot_balance(repo, media_season, as_of="2026-09-01")
+    assert bal_board["clubs"] == 4 and bal_board["prime_heavy"] == 4
+    assert board_lines(bal_board)[0]["prime_share_basis_points"] == 10000
