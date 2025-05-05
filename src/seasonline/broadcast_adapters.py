@@ -10,8 +10,8 @@ Nothing here writes.
 from __future__ import annotations
 
 from seasonline.board_shapes import season_board, verdict_count
-from seasonline.broadcast import MediaFixture, slot_lines
-from seasonline.broadcast_boards import black_lines, feat_lines, win_lines
+from seasonline.broadcast import MediaFixture, bal_lines, eve_lines, slot_lines
+from seasonline.broadcast_boards import black_lines, disp_lines, feat_lines, win_lines
 from seasonline.fixture_facts import (
     media_fixtures,
     require_fixture_rows,
@@ -116,3 +116,63 @@ def season_featured_fixtures(repo: Repository, season_id: int, *, as_of: str,
                 "stakes_points": row.feat_stakes_points, "score": row.feat_score,
                 "verdict": row.feat_verdict,
                 "blockers": list(row.feat_blockers)} for row in feat_board])
+
+
+def season_broadcast_displacement(repo: Repository, season_id: int, *, as_of: str,
+                                  turnaround_minutes: int = 30) -> dict[str, object]:
+    """Moved fixtures and the slot pressure they land in."""
+    disp_board = disp_lines(_media_facts(repo, season_id, as_of,
+                                         "broadcast_displacement_no_fixtures"),
+                            turnaround_minutes=turnaround_minutes)
+    return season_board(season_id, as_of, turnaround_minutes=turnaround_minutes,
+        moved=len(disp_board),
+        clashing=verdict_count(disp_board, "disp_verdict", "clashing"),
+        lines=[{"fixture_id": row.disp_fixture_id, "division": row.disp_division,
+                "home": row.disp_home, "away": row.disp_away,
+                "originally_on": row.disp_originally_on.isoformat(),
+                "on": row.disp_on.isoformat(), "delay_days": row.disp_delay_days,
+                "weekday_changed": row.disp_weekday_changed,
+                "knock_on": row.disp_knock_on,
+                "verdict": row.disp_verdict} for row in disp_board])
+
+
+def season_evening_floodlights(repo: Repository, season_id: int, *, as_of: str,
+                               evening_minutes: int = 1020,
+                               latest_finish_minutes: int = 1380) -> dict[str, object]:
+    """Evening fixtures that cannot be played under lights."""
+    eve_board = eve_lines(_media_facts(repo, season_id, as_of,
+                                       "evening_floodlights_no_fixtures"),
+                          evening_minutes=evening_minutes,
+                          latest_finish_minutes=latest_finish_minutes)
+    return season_board(season_id, as_of, evening_minutes=evening_minutes,
+        latest_finish_minutes=latest_finish_minutes, fixtures=len(eve_board),
+        blocked=verdict_count(eve_board, "eve_verdict", "blocked"),
+        lines=[{"fixture_id": row.eve_fixture_id, "division": row.eve_division,
+                "home": row.eve_home, "away": row.eve_away,
+                "on": row.eve_on.isoformat(),
+                "kickoff_at": time_of(row.eve_kickoff_minutes),
+                "ends_at": time_of(min(row.eve_ends_minutes, 1440)),
+                "venue": row.eve_venue, "verdict": row.eve_verdict,
+                "blockers": list(row.eve_blockers)} for row in eve_board])
+
+
+def season_slot_balance(repo: Repository, season_id: int, *, as_of: str,
+                        prime_start_minutes: int = 1020,
+                        prime_end_minutes: int = 1200,
+                        max_prime_share_bp: int = 6000) -> dict[str, object]:
+    """Prime-slot exposure balance per club."""
+    bal_board = bal_lines(_media_facts(repo, season_id, as_of,
+                                       "slot_balance_no_fixtures"),
+                          prime_start_minutes=prime_start_minutes,
+                          prime_end_minutes=prime_end_minutes,
+                          max_prime_share_bp=max_prime_share_bp)
+    return season_board(season_id, as_of, prime_start_minutes=prime_start_minutes,
+        prime_end_minutes=prime_end_minutes, max_prime_share_bp=max_prime_share_bp,
+        clubs=len(bal_board),
+        prime_heavy=verdict_count(bal_board, "bal_verdict", "prime_heavy"),
+        prime_starved=verdict_count(bal_board, "bal_verdict", "prime_starved"),
+        lines=[{"club": row.bal_club, "fixtures": row.bal_fixtures,
+                "prime": row.bal_prime, "evening": row.bal_evening,
+                "daytime": row.bal_daytime,
+                "prime_share_basis_points": row.bal_prime_share_basis_points,
+                "verdict": row.bal_verdict} for row in bal_board])

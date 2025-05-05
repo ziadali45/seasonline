@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass as _audit_dataclass
 from typing import NamedTuple
 
+from seasonline.board_shapes import verdict_count
 from seasonline.club_licensing import LicenceLine
 from seasonline.club_licensing_boards import EvidenceLine, RenewalLine, RiskLine
 from seasonline.errors import refuse_input_if as _audit_bad
@@ -101,6 +102,6 @@ def audit_summary(lines: Sequence[AuditLine]) -> AuditSummary:
     """Count audit verdicts; an empty board refuses."""
     _audit_bad(not lines, "lic_audit_summary_empty", "audit summary needs lines")
     return AuditSummary(audit_clubs=len(lines),
-        audit_pass=sum(1 for row in lines if row.audit_verdict == "pass"),
-        audit_conditional=sum(1 for row in lines if row.audit_verdict == "conditional"),
-        audit_fail=sum(1 for row in lines if row.audit_verdict == "fail"))
+        audit_pass=verdict_count(lines, "audit_verdict", "pass"),
+        audit_conditional=verdict_count(lines, "audit_verdict", "conditional"),
+        audit_fail=verdict_count(lines, "audit_verdict", "fail"))

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 
-from seasonline.board_shapes import season_board
+from seasonline.board_shapes import season_board, verdict_count
 from seasonline.discipline_tariff import known_offences
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
@@ -80,8 +80,7 @@ def season_tariff_consistency(repo: Repository, season_id: int, *, spread_tolera
         decided_cases=len(consistency_cases), unpriced_cases=consistency_unpriced,
         summary=_tariff_summary_row(consistency_cases, spread_tolerance_bp),
         fine_collection=_fine_collection_rows(repo, consistency_cases),
-        inconsistent_offences=sum(1 for row in consistency_lines
-                if row.consistency_verdict == "inconsistent"),
+        inconsistent_offences=verdict_count(consistency_lines, "consistency_verdict", "inconsistent"),
         offences=[{
                 "offence": row.consistency_offence, "cases": row.consistency_cases,
                 "divisions": list(row.consistency_divisions),
@@ -195,8 +194,7 @@ def season_appeal_deviations(repo: Repository, season_id: int) -> dict[str, obje
     deviation_lines = appeal_deviation_lines(deviation_cases, deviation_appeals)
     return season_board(season_id, None, appeals=len(deviation_lines),
         unpriced_cases=deviation_unpriced,
-        still_deviant=sum(1 for row in deviation_lines
-                                 if row.deviation_verdict == "still_deviant"),
+        still_deviant=verdict_count(deviation_lines, "deviation_verdict", "still_deviant"),
         deviations=[{
                 "case_id": row.deviation_case_id, "offence": row.deviation_offence,
                 "division": row.deviation_division, "outcome": row.deviation_outcome,
