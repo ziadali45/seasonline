@@ -80,7 +80,8 @@ def season_tariff_consistency(repo: Repository, season_id: int, *, spread_tolera
         decided_cases=len(consistency_cases), unpriced_cases=consistency_unpriced,
         summary=_tariff_summary_row(consistency_cases, spread_tolerance_bp),
         fine_collection=_fine_collection_rows(repo, consistency_cases),
-        inconsistent_offences=verdict_count(consistency_lines, "consistency_verdict", "inconsistent"),
+        inconsistent_offences=verdict_count(consistency_lines,
+                                            "consistency_verdict", "inconsistent"),
         offences=[{
                 "offence": row.consistency_offence, "cases": row.consistency_cases,
                 "divisions": list(row.consistency_divisions),
