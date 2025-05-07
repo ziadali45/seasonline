@@ -115,8 +115,7 @@ def test_season_closeout_readiness_board(repo: Repository) -> None:
 
     closeout_setup = league_setup(repo)
     closeout_board = season_closeout_readiness(
-        repo, season_id=int(closeout_setup["season"]["id"]),
-        as_of="2026-09-01")
+        repo, season_id=int(closeout_setup["season"]["id"]), as_of="2026-09-01")
     assert closeout_board["season"] == closeout_setup["season"]["name"]
     assert [season_row["section"] for season_row in closeout_board["sections"]] == [
         "fees", "discipline", "archive", "honours"]
@@ -227,15 +226,13 @@ def test_season_closeout_summary_row(repo: Repository) -> None:
 
     closeout_setup = league_setup(repo)
     closeout_row = season_closeout_summary(
-        repo, season_id=int(closeout_setup["season"]["id"]),
-        as_of="2026-09-01")
+        repo, season_id=int(closeout_setup["season"]["id"]), as_of="2026-09-01")
     assert closeout_row["season"] == closeout_setup["season"]["name"]
     assert isinstance(closeout_row["ready"], bool)
     assert len(closeout_row["sections"]) == 4
 
 
-def test_closeout_blocker_and_score_summaries(
-        repo: Repository) -> None:
+def test_closeout_blocker_and_score_summaries( repo: Repository) -> None:
     from seasonline.closeout_summaries import (
         closeout_blocker_summary,
         closeout_score_summary,
@@ -260,7 +257,6 @@ def test_closeout_ready_summary_row(repo: Repository) -> None:
 
     ready_setup = league_setup(repo)
     ready_row = closeout_ready_summary(
-        repo, season_id=int(ready_setup["season"]["id"]),
-        as_of="2026-09-01")
+        repo, season_id=int(ready_setup["season"]["id"]), as_of="2026-09-01")
     assert isinstance(ready_row["ready"], bool)
     assert ready_row["season_id"] == int(ready_setup["season"]["id"])
