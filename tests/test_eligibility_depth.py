@@ -34,8 +34,7 @@ def test_squad_position_depth_names_thin_groups() -> None:
     assert_refusals((
         ("depth_group", lambda: squad_position_depth([], minimums={"coach": 1})),
         ("depth_minimum", lambda: squad_position_depth(
-            [], minimums={"forward": 31})),
-    ), InputError)
+            [], minimums={"forward": 31})), ), InputError)
 
 
 def test_registration_window_risk_against_season_dates() -> None:
@@ -51,8 +50,7 @@ def test_registration_window_risk_against_season_dates() -> None:
     assert_refusals((
         ("window_order", lambda: registration_window_risk(
             (), registration_closes_on="2027-06-01",
-            season_ends_on="2027-05-31")),
-    ), InputError)
+            season_ends_on="2027-05-31")), ), InputError)
 
 
 def test_team_squad_depth_board(repo: Repository) -> None:
@@ -86,8 +84,7 @@ def test_availability_depth_exact_counts() -> None:
         "available_below_minimum:10/11")
     assert_refusals((
         ("availability_order", lambda: availability_depth(
-            squad=5, suspended=4, no_clearance=2)),
-    ), InputError)
+            squad=5, suspended=4, no_clearance=2)), ), InputError)
 
 
 def test_homegrown_pathway_forecast_projects_next_season() -> None:
@@ -143,8 +140,7 @@ def test_position_depth_summary_row() -> None:
     assert "defender" in depth_row["thin_groups"]
 
 
-def test_team_depth_and_transition_summaries(
-        repo: Repository) -> None:
+def test_team_depth_and_transition_summaries( repo: Repository) -> None:
     from seasonline.eligibility_summaries import (
         division_transition_summary,
         team_depth_summary,
@@ -152,14 +148,12 @@ def test_team_depth_and_transition_summaries(
     from tests.factories import league_setup, make_player, register_for
 
     depth_setup = league_setup(repo)
-    depth_player = make_player(repo, "Depth Ana",
-                               date_of_birth="2010-09-02")
+    depth_player = make_player(repo, "Depth Ana", date_of_birth="2010-09-02")
     register_for(repo, depth_player, depth_setup["teams"][0])
     depth_row = team_depth_summary(
         repo, int(depth_setup["teams"][0]["id"]),
         season_id=int(depth_setup["season"]["id"]), as_of="2026-09-01")
     assert depth_row["squad"] == 1
     transition_row = division_transition_summary(
-        repo, int(depth_setup["division"]["id"]), as_of="2026-09-01",
-        next_on="2027-09-01")
+        repo, int(depth_setup["division"]["id"]), as_of="2026-09-01", next_on="2027-09-01")
     assert transition_row["players"] == 1
