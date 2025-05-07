@@ -7,7 +7,7 @@ semantic versioning; the version in `pyproject.toml` and
 ## Unreleased
 
 Calendar harmonisation, player welfare and official pathway and club licensing depth
-(475 commands; 38 entities, 23 reports, 20 checks).
+(489 commands; 38 entities, 23 reports, 20 checks).
 
 - `season calendar-clashes`, `season protected-dates`,
   `season calendar-density`, `season free-dates`,

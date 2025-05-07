@@ -68,7 +68,7 @@ def test_bind_alias_defaults_and_falsy_fallback() -> None:
 
 def test_bound_table_keys_are_unique_and_disjoint_from_special() -> None:
     table_keys = [bound_name for bound_name, _func in _BOUND_TABLE]
-    assert len(table_keys) == 253  # bound census
+    assert len(table_keys) == 267  # bound census
     assert len(set(table_keys)) == len(table_keys)
     assert not set(table_keys) & set(_SPECIAL_HANDLERS)
     assert len(_SPECIAL_HANDLERS) == 23
