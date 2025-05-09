@@ -17,6 +17,7 @@ from seasonline.board_shapes import season_board
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import (
+    CASE_FIXTURE_LEFT_JOIN,
     CASE_TEAM_LEFT_JOIN,
     FIXTURE_DIVISION_JOIN,
     OPEN_INVOICE_SQL,
@@ -56,8 +57,7 @@ def season_facts(repo: Repository, season_id: int) -> life.SeasonFacts:
          " AND b.status NOT IN ('complete','archived'))"), ("awards_open",
          "(SELECT COUNT(*) FROM awards WHERE season_id = ?"
          " AND status IN ('nominated','shortlisted'))"), ("open_cases",
-         "(SELECT COUNT(*) FROM discipline_cases c"
-         " LEFT JOIN fixtures f ON f.id = c.fixture_id"
+         "(SELECT COUNT(*) FROM discipline_cases c" + CASE_FIXTURE_LEFT_JOIN +
          " LEFT JOIN divisions fd ON fd.id = f.division_id"
          + CASE_TEAM_LEFT_JOIN + " LEFT JOIN divisions td ON td.id = t.division_id"
          f" WHERE c.status IN {_OPEN_CASES}"
