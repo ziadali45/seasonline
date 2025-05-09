@@ -267,3 +267,19 @@ def test_completion_integrity_verbs_on_seeded_demo(
     assert test_coverage_payload["required_level"] >= 1
     test_cup_payload = _payload(capsys, demo_db, "season", "cup-completion", *SEASON_AS_OF_ARGS)
     assert test_cup_payload["brackets"] == len(test_cup_payload["cups"])
+
+
+GATE_MEDIA_VERBS = ("season gate-capacity", "season ticket-mix", "season gate-split",
+    "season complimentary-audit", "season turnstile-variance",
+    "season gate-concentration", "season gate-forecast", "season broadcast-slots",
+    "season kickoff-windows", "season media-blackout", "season featured-fixtures",
+    "season broadcast-displacement", "season evening-floodlights",
+    "season slot-balance")
+
+
+def test_gate_media_verbs_documented() -> None:
+    gate_readme, gate_operations = _read("README.md"), _read("docs/operations.md")
+    _assert_documented(GATE_MEDIA_VERBS, gate_readme, gate_operations)
+    gate_commands = _read("docs/commands.md")
+    for gate_verb in GATE_MEDIA_VERBS:
+        assert f"seasonline {gate_verb}`" in gate_commands, gate_verb

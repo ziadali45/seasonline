@@ -748,6 +748,37 @@ by sponsor, team, player and official fee types, with arrears
 concentration and per-party ageing.  Ageing buckets are
 current, 1-30, 31-60, 61-90 and over 90 days.
 
+Gate reconciliation reads stored attendance and venue
+capacity only; prices, category shares, split shares, caps
+and expected fill are declared parameters echoed in each
+board, never recorded receipts.  `season gate-capacity
+--season-id N --as-of D` flags over-capacity and unmeasured
+fixtures, `season ticket-mix` allocates the recorded crowd
+across adult, concession and complimentary shares exactly,
+`season gate-split` requires home, away and levy shares
+summing to 10000 basis points and allocates each gate to
+the cent, `season complimentary-audit` reports exact excess
+seats over a capacity-share cap, `season
+turnstile-variance` names shortfall and surge against the
+declared fill, `season gate-concentration` cumulative-ranks
+home clubs by gate share, and `season gate-forecast`
+projects remaining fixtures at the division median crowd,
+refusing thin evidence below the declared played floor.
+Broadcast boards judge stored kickoff, match minutes, venue
+floodlights/capacity/status, original dates and earned
+points: `season broadcast-slots` groups overlapping
+match-plus-turnaround windows, `season kickoff-windows`
+separates breaches from off-prime top-tier fixtures, `season
+media-blackout` distinguishes blackout from buffer
+intrusions, `season featured-fixtures` ranks ready fixtures
+by stakes and venue with blockers named, `season
+broadcast-displacement` counts knock-on fixtures in a moved
+fixture's new window, `season evening-floodlights` blocks
+evening fixtures without an active floodlit venue, and
+`season slot-balance` flags prime-heavy and prime-starved
+clubs.  No broadcast slot or rights row is stored; windows
+are declared in exact minutes.
+
 ## Analytics and league health
 
 Five read verbs summarise a season without exporting raw tables:

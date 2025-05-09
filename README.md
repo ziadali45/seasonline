@@ -160,6 +160,31 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    reopens as disputed for re-verification. `fixture forfeit`,
    `fixture abandon`, and match events (goals, cards) that require an
    approved registration complete the picture.
+   Gate and media boards read the same stored rows without
+   inventing receipts: `season gate-capacity` reconciles
+   recorded attendance against venue capacity at a declared
+   ticket price, `season ticket-mix` models adult, concession
+   and complimentary shares of the recorded crowd exactly,
+   `season gate-split` divides each modelled gate home, away
+   and league levy to the cent, `season complimentary-audit`
+   judges a declared allocation against a capacity-share cap,
+   `season turnstile-variance` compares the turnstile count
+   with a declared expected fill, `season gate-concentration`
+   ranks home clubs by share of the season gate, and
+   `season gate-forecast` projects remaining fixtures at each
+   division's median crowd.  No ticket or receipt row is
+   stored, so every price and share is echoed as a declared
+   model.  Broadcast windows judge stored kickoffs:
+   `season broadcast-slots` groups overlapping fixture
+   windows, `season kickoff-windows` checks allowed and prime
+   windows, `season media-blackout` names fixtures inside a
+   protected window, `season featured-fixtures` ranks
+   readiness from venue, floodlights, capacity and earned
+   points, `season broadcast-displacement` reads moved
+   fixtures and their slot knock-on, `season
+   evening-floodlights` audits evening kickoffs under lights,
+   and `season slot-balance` balances prime-slot exposure
+   per club.
 6. **Read the table** — `standings` computes the table as a pure function of
    played results: points, head-to-head points among tied teams, head-to-head
    difference, overall difference, scores for, disciplinary points, then
