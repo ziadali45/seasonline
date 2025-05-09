@@ -6,7 +6,7 @@ semantic versioning; the version in `pyproject.toml` and
 
 ## Unreleased
 
-Calendar harmonisation, player welfare and official pathway and club licensing depth
+Calendar harmonisation, player welfare, official pathway, club licensing, gate and broadcast depth
 (489 commands; 38 entities, 23 reports, 20 checks).
 
 - `season calendar-clashes`, `season protected-dates`,
@@ -33,6 +33,25 @@ Calendar harmonisation, player welfare and official pathway and club licensing d
   contact on a weighted checklist, renewal readiness,
   deadline escalation, a fees/discipline/eligibility risk
   rating, evidence completeness and a composite audit.
+- `season gate-capacity`, `season ticket-mix`,
+  `season gate-split`, `season complimentary-audit`,
+  `season turnstile-variance`, `season gate-concentration`
+  and `season gate-forecast` reconcile matchday gates from
+  stored attendance and venue capacity at declared prices
+  and shares (no ticket or receipt row is stored or
+  invented): fill and over-capacity, category mix and yield,
+  exact home/away/levy split, complimentary cap excess,
+  no-show variance, home-club concentration and median-crowd
+  forecast.
+- `season broadcast-slots`, `season kickoff-windows`,
+  `season media-blackout`, `season featured-fixtures`,
+  `season broadcast-displacement`, `season
+  evening-floodlights` and `season slot-balance` judge media
+  fixture windows from stored kickoffs, match minutes, venue
+  floodlights/capacity/status, original dates and earned
+  points: slot clashes, window compliance, blackout
+  intrusions, featured readiness, displacement knock-on,
+  evening floodlight audit and prime-slot balance.
 - `season player-load`, `season player-congestion`,
   `season player-rest`, `team rotation-depth`,
   `season youth-load` and `season return-readiness` judge

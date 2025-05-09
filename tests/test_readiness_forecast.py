@@ -112,8 +112,7 @@ def test_division_official_coverage_board(repo: Repository) -> None:
 def test_venue_readiness_judges_status_level_and_paperwork() -> None:
     from seasonline.readiness_forecast import venue_readiness
 
-    ready_verdict = venue_readiness(
-        status="active", capacity=6000, pitches=2, surface="grass",
+    ready_verdict = venue_readiness( status="active", capacity=6000, pitches=2, surface="grass",
         floodlights=True, division_tier=4)
     assert ready_verdict.venue_ready is True
     assert ready_verdict.venue_level == "C"
@@ -141,14 +140,12 @@ def test_venue_readiness_board_and_rollup(repo: Repository) -> None:
 
     venue_setup = league_setup(repo)
     venue_board = venue_readiness_board(
-        repo, int(venue_setup["venue"]["id"]), as_of="2026-09-01",
-        division_tier=8)
+        repo, int(venue_setup["venue"]["id"]), as_of="2026-09-01", division_tier=8)
     assert venue_board["venue"] == venue_setup["venue"]["name"]
     assert venue_board["expired_certificates"] == 0
     rollup_verdict = division_venue_rollup((
         ("Arena", venue_readiness(status="active", capacity=6000, pitches=2,
-                                  surface="grass", floodlights=True,
-                                  division_tier=4)),
+                                  surface="grass", floodlights=True, division_tier=4)),
         ("Dome", venue_readiness(status="closed", capacity=9000, pitches=3,
                                  surface="grass", floodlights=True,
                                  division_tier=4))))
@@ -247,8 +244,7 @@ def test_venue_summaries() -> None:
         venue_rollup_summary,
     )
 
-    venue_row = venue_readiness_summary(
-        status="active", capacity=6000, pitches=2, surface="grass",
+    venue_row = venue_readiness_summary( status="active", capacity=6000, pitches=2, surface="grass",
         floodlights=True, division_tier=4)
     assert venue_row["ready"] is True and venue_row["level"] == "C"
     dome_verdict = venue_readiness(
@@ -256,15 +252,13 @@ def test_venue_summaries() -> None:
         floodlights=True, division_tier=4)
     rollup_row = venue_rollup_summary((
         ("Arena", venue_readiness(status="active", capacity=6000, pitches=2,
-                                  surface="grass", floodlights=True,
-                                  division_tier=4)),
+                                  surface="grass", floodlights=True, division_tier=4)),
         ("Dome", dome_verdict)))
     assert rollup_row["ready"] == 1 and rollup_row["blocked"] == ["Dome"]
     assert rollup_row["total_capacity"] == 6000
 
 
-def test_division_readiness_board_combines_sides(
-        repo: Repository) -> None:
+def test_division_readiness_board_combines_sides( repo: Repository) -> None:
     from seasonline.readiness_summaries import division_readiness_board
     from tests.factories import league_setup, make_official
 
@@ -292,13 +286,11 @@ def test_readiness_board_summaries(repo: Repository) -> None:
     expiry_row = official_expiry_summary(repo, as_of="2026-09-01")
     assert "Board Ref" in expiry_row["unlicensed_officials"]
     venue_row = venue_board_summary(
-        repo, int(board_setup["venue"]["id"]), as_of="2026-09-01",
-        division_tier=8)
+        repo, int(board_setup["venue"]["id"]), as_of="2026-09-01", division_tier=8)
     assert venue_row["venue_id"] == int(board_setup["venue"]["id"])
 
 
-def test_league_and_division_readiness_summaries(
-        repo: Repository) -> None:
+def test_league_and_division_readiness_summaries( repo: Repository) -> None:
     from seasonline.readiness_summaries import (
         division_readiness_blockers,
         league_readiness_summary,
