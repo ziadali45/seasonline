@@ -59,3 +59,41 @@ def test_media_displacement_evening_balance_boards(repo: Repository,
     bal_board = season_slot_balance(repo, media_season, as_of="2026-09-01")
     assert bal_board["clubs"] == 4 and bal_board["prime_heavy"] == 4
     assert board_lines(bal_board)[0]["prime_share_basis_points"] == 10000
+
+
+def test_media_board_refusal_codes(repo: Repository, setup: dict) -> None:
+    from seasonline.broadcast_adapters import (
+        season_broadcast_displacement,
+        season_evening_floodlights,
+        season_featured_fixtures,
+        season_kickoff_windows,
+        season_media_blackout,
+        season_slot_balance,
+    )
+
+    media_season = int(setup["season"]["id"])
+    with refused("kickoff_windows_no_fixtures"):
+        season_kickoff_windows(repo, media_season, as_of="2026-09-01")
+    with refused("media_blackout_no_fixtures"):
+        season_media_blackout(repo, media_season, as_of="2026-09-01",
+                              blackout_on="2026-09-05")
+    with refused("featured_no_fixtures"):
+        season_featured_fixtures(repo, media_season, as_of="2026-09-01")
+    with refused("broadcast_displacement_no_fixtures"):
+        season_broadcast_displacement(repo, media_season, as_of="2026-09-01")
+    with refused("evening_floodlights_no_fixtures"):
+        season_evening_floodlights(repo, media_season, as_of="2026-09-01")
+    with refused("slot_balance_no_fixtures"):
+        season_slot_balance(repo, media_season, as_of="2026-09-01")
+
+
+def test_featured_stakes_read_earned_points(repo: Repository, setup4: dict) -> None:
+    from tests.factories import record_result
+
+    media_season = _media_season(repo, setup4)
+    media_rows = repo.list_rows("fixture")
+    record_result(repo, media_rows[0], 3, 0, recorded_on="2026-09-05")
+    feat_board = season_featured_fixtures(repo, media_season, as_of="2026-09-06")
+    feat_lines = board_lines(feat_board)
+    assert feat_lines[0]["stakes_points"] >= feat_lines[-1]["stakes_points"]
+    assert all(row["verdict"] in ("ready", "blocked") for row in feat_lines)

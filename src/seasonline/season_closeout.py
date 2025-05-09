@@ -18,6 +18,7 @@ from seasonline.board_shapes import season_board
 from seasonline.errors import refuse_input_if as _close_bad
 from seasonline.money import basis_points_of
 from seasonline.repository import Repository
+from seasonline.sql_shapes import CASE_FIXTURE_LEFT_JOIN
 from seasonline.timeutil import parse_date
 
 CLOSEOUT_SECTIONS = ("fees", "discipline", "archive", "honours")
@@ -271,19 +272,19 @@ def season_closeout_readiness(repo: Repository, *, season_id: int, as_of: str) -
         section_total_items=max(len(closeout_fees_list), 1))
     closeout_case_rows = repo.store.query(
         "SELECT c.status, c.reported_on, c.fine_cents FROM discipline_cases c"
-        " LEFT JOIN fixtures f ON f.id = c.fixture_id"
+        + CASE_FIXTURE_LEFT_JOIN +
         " LEFT JOIN divisions fd ON fd.id = f.division_id" " LEFT JOIN teams t ON t.id = c.team_id"
         " LEFT JOIN divisions td ON td.id = t.division_id"
         " WHERE fd.season_id = ? OR td.season_id = ?", (season_id, season_id))
     closeout_suspensions = repo.store.scalar_int(
         "SELECT COUNT(*) FROM suspensions s" " JOIN discipline_cases c ON c.id = s.case_id"
-        " LEFT JOIN fixtures f ON f.id = c.fixture_id"
+        + CASE_FIXTURE_LEFT_JOIN +
         " LEFT JOIN divisions fd ON fd.id = f.division_id" " LEFT JOIN teams t ON t.id = c.team_id"
         " LEFT JOIN divisions td ON td.id = t.division_id" " WHERE s.status = 'active'"
         " AND (fd.season_id = ? OR td.season_id = ?)", (season_id, season_id))
     closeout_appeals = repo.store.scalar_int(
         "SELECT COUNT(*) FROM appeals a" " JOIN discipline_cases c ON c.id = a.case_id"
-        " LEFT JOIN fixtures f ON f.id = c.fixture_id"
+        + CASE_FIXTURE_LEFT_JOIN +
         " LEFT JOIN divisions fd ON fd.id = f.division_id" " LEFT JOIN teams t ON t.id = c.team_id"
         " LEFT JOIN divisions td ON td.id = t.division_id"
         " WHERE a.status IN ('lodged', 'hearing')" " AND (fd.season_id = ? OR td.season_id = ?)",

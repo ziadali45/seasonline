@@ -15,7 +15,7 @@ from dataclasses import dataclass as _clearance_dc
 
 from seasonline.errors import require_input
 from seasonline.repository import Repository, atomic
-from seasonline.sql_shapes import COVERING_CLEARANCE_EXISTS
+from seasonline.sql_shapes import COVERING_CLEARANCE_EXISTS, REGISTRATION_PLAYER_JOIN
 from seasonline.timeutil import parse_date
 from seasonline.verdicts import BlockerVerdict
 
@@ -153,7 +153,7 @@ def expire_clearances(
         repo.domain_transition("medical-clearance", expire_id, "expired", actor, at,
             reason=f"expiry sweep {plan.as_of}")
     uncovered = repo.store.query("SELECT DISTINCT p.id AS player_id, p.full_name"
-        " FROM registrations r JOIN players p ON p.id = r.player_id"
+        + REGISTRATION_PLAYER_JOIN +
         " WHERE r.status = 'approved' AND " + COVERING_CLEARANCE_EXISTS + " ORDER BY p.full_name",
         (plan.as_of, plan.as_of))
     return {"as_of": plan.as_of, "expired_ids": list(plan.expire_ids),

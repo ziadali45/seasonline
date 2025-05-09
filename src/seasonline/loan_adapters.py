@@ -21,6 +21,7 @@ from seasonline.loan_rules import (
     recall_activation,
 )
 from seasonline.repository import Repository
+from seasonline.sql_shapes import REGISTRATION_PLAYER_JOIN
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 from seasonline.transfer_adapters import (
@@ -152,8 +153,7 @@ def _goalkeeper_rows(repo: Repository, team_id: int | None, season_id: int,
     keeper_rows = repo.store.query("SELECT p.id, p.full_name, p.position, p.status, r.team_id,"
         " EXISTS (SELECT 1 FROM suspensions s WHERE s.player_id = p.id"
         "   AND s.status = 'active' AND s.starts_on <= ?"
-        "   AND (s.ends_on IS NULL OR s.ends_on >= ?)) AS suspended"
-        " FROM registrations r JOIN players p ON p.id = r.player_id"
+        "   AND (s.ends_on IS NULL OR s.ends_on >= ?)) AS suspended" + REGISTRATION_PLAYER_JOIN +
         " WHERE r.season_id = ? AND r.status = 'approved'"
         " AND lower(coalesce(p.position, '')) IN (?, ?, ?)"
         " ORDER BY r.team_id, p.full_name", (reading_day.isoformat(), reading_day.isoformat(),

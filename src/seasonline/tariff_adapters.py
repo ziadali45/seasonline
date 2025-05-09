@@ -19,6 +19,7 @@ from seasonline.board_shapes import season_board, verdict_count
 from seasonline.discipline_tariff import known_offences
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
+from seasonline.sql_shapes import CASE_FIXTURE_LEFT_JOIN
 from seasonline.tariff_consistency import (
     DecidedSanction,
     appeal_deviation_lines,
@@ -45,8 +46,7 @@ def _season_decided_cases(repo: Repository, season_id: int) -> tuple[list[Decide
         "  WHERE s.case_id = c.id), 0) AS matches_banned"
         " FROM discipline_cases c"
         " LEFT JOIN teams t ON t.id = c.team_id"
-        " LEFT JOIN divisions td ON td.id = t.division_id"
-        " LEFT JOIN fixtures f ON f.id = c.fixture_id"
+        " LEFT JOIN divisions td ON td.id = t.division_id" + CASE_FIXTURE_LEFT_JOIN +
         " LEFT JOIN divisions fd ON fd.id = f.division_id"
         " WHERE c.status IN ('decided', 'appealed')"
         " AND COALESCE(td.season_id, fd.season_id) = ?"

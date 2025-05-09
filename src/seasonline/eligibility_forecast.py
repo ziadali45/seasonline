@@ -20,6 +20,7 @@ from seasonline.eligibility_census import AGE_BANDS
 from seasonline.errors import refuse_input_if as _forecast_bad
 from seasonline.money import basis_points_of
 from seasonline.repository import Repository
+from seasonline.sql_shapes import REGISTRATION_PLAYER_JOIN
 from seasonline.timeutil import expiry_bucket, parse_date
 
 EXPIRY_BUCKETS = ("already_expired", "within_30_days", "within_90_days",
@@ -129,7 +130,7 @@ def season_registration_expiry(repo: Repository, *, season_id: int,
     expiry_season = repo.get("season", season_id)
     expiry_rows = repo.store.query(
         "SELECT p.full_name AS player, t.name AS team, r.eligible_until"
-        " FROM registrations r JOIN players p ON p.id = r.player_id"
+        + REGISTRATION_PLAYER_JOIN +
         " JOIN teams t ON t.id = r.team_id" " WHERE r.season_id = ? AND r.status = 'approved'"
         " ORDER BY r.eligible_until, p.full_name", (season_id,))
     expiry_verdict = registration_expiry_forecast(tuple(
@@ -249,8 +250,7 @@ def division_age_transition(repo: Repository, division_id: int, *,
     """
     transition_division = repo.get("division", division_id)
     transition_rows = repo.store.query(
-        "SELECT p.full_name AS player, p.date_of_birth, t.name AS team"
-        " FROM registrations r JOIN players p ON p.id = r.player_id"
+        "SELECT p.full_name AS player, p.date_of_birth, t.name AS team" + REGISTRATION_PLAYER_JOIN +
         " JOIN teams t ON t.id = r.team_id" " WHERE t.division_id = ? AND r.status = 'approved'"
         " ORDER BY p.full_name, p.id", (division_id,))
     transition_verdict = age_band_transitions(tuple(
