@@ -29,6 +29,19 @@ def season_board(season_id: int, as_of: str | None = None,
     return board
 
 
+def lower_median(values: list[int]) -> int | None:
+    """Lower median of exact integer readings, None when empty.
+
+    Gate forecasts, age profiles and reliability boards all read
+    the lower median so one extreme reading cannot pull the
+    centre; spelling it once keeps that choice identical.
+    """
+    if not values:
+        return None
+    ordered = sorted(values)
+    return ordered[(len(ordered) - 1) // 2]
+
+
 def verdict_count(rows: object, field: str, verdict: str) -> int:
     """Rows whose named verdict field equals ``verdict``.
 

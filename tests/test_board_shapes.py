@@ -2,7 +2,7 @@
 
 from typing import NamedTuple
 
-from seasonline.board_shapes import season_board, verdict_count
+from seasonline.board_shapes import lower_median, season_board, verdict_count
 
 
 class _ShapeRow(NamedTuple):
@@ -29,3 +29,10 @@ def test_verdict_count_reads_prefixed_field() -> None:
     assert verdict_count(shape_rows, "shape_verdict", "dense") == 2
     assert verdict_count(shape_rows, "shape_missing", "dense") == 0
     assert verdict_count("not rows", "shape_verdict", "dense") == 0
+
+
+def test_lower_median_is_exact_and_empty_safe() -> None:
+    assert lower_median([]) is None
+    assert lower_median([9]) == 9
+    assert lower_median([4, 1, 9, 2]) == 2
+    assert lower_median([5, 1, 3]) == 3
