@@ -14,6 +14,7 @@ from collections import Counter
 from collections.abc import Sequence
 from typing import NamedTuple
 
+from seasonline.board_shapes import lower_median
 from seasonline.errors import refuse_input_if as _board_bad
 from seasonline.money import basis_points_of as _obs_bp
 from seasonline.official_development import (
@@ -238,8 +239,7 @@ def reliability_lines(facts: Sequence[DevOfficialFact], *,
             rel_no_shows=rel_no_shows, rel_pending=len(rel_rows) - rel_decided,
             rel_reliability_bp=rel_reliability,
             rel_decline_bp=_obs_bp(rel_declined, rel_decided),
-            rel_median_confirm_lead_days=(rel_leads[(len(rel_leads) - 1) // 2]
-                                          if rel_leads else None),
+            rel_median_confirm_lead_days=lower_median(rel_leads),
             rel_late_confirmations=sum(1 for lead in rel_leads if lead < late_confirm_days),
             rel_verdict=rel_verdict, rel_blockers=rel_blockers))
     rel_rank = {"unreliable": 0, "watch": 1, "no_offers": 2, "reliable": 3}

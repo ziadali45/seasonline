@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from datetime import date
 from typing import NamedTuple
 
-from seasonline.board_shapes import season_board
+from seasonline.board_shapes import lower_median, season_board
 from seasonline.eligibility_census import AGE_BANDS
 from seasonline.errors import refuse_input_if as _forecast_bad
 from seasonline.money import basis_points_of
@@ -451,7 +451,7 @@ def squad_age_profile(ages: Sequence[int], *, youth_max_age: int = 20, veteran_m
         profile_players=profile_count,
         profile_mean_age_bp=(sum(profile_ages) * 100 // profile_count
                              if profile_count else 0),
-        profile_median_age=(profile_ages[(profile_count - 1) // 2] if profile_count else None),
+        profile_median_age=lower_median(profile_ages),
         profile_youth_share_bp=basis_points_of(
             sum(1 for age in profile_ages if age <= youth_max_age), profile_count),
         profile_veteran_share_bp=basis_points_of(

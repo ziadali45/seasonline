@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from datetime import date
 from typing import NamedTuple
 
+from seasonline.board_shapes import lower_median
 from seasonline.errors import refuse_input_if as _board_bad
 from seasonline.money import basis_points_of
 from seasonline.ticketing import GateFixture, checked_gate
@@ -134,12 +135,6 @@ class FcstLine(NamedTuple):
     fcst_verdict: str
 
 
-def _median(values: list[int]) -> int:
-    """Lower median of a non-empty crowd list, exact seats."""
-    fcst_ordered = sorted(values)
-    return fcst_ordered[(len(fcst_ordered) - 1) // 2]
-
-
 def fcst_lines(fixtures: Sequence[GateFixture], *, ticket_cents: int = 1000,
                min_played: int = 3) -> tuple[FcstLine, ...]:
     """Remaining gate forecast per division at its median crowd.
@@ -174,7 +169,7 @@ def fcst_lines(fixtures: Sequence[GateFixture], *, ticket_cents: int = 1000,
                 fcst_low_cents=None, fcst_high_cents=None,
                 fcst_verdict="thin_evidence"))
             continue
-        fcst_median = _median(fcst_played_crowds)
+        fcst_median = lower_median(fcst_played_crowds) or 0
         fcst_low = fcst_played_crowds[len(fcst_played_crowds) // 4]
         fcst_high = fcst_played_crowds[(3 * len(fcst_played_crowds)) // 4]
         fcst_found.append(FcstLine(fcst_division=fcst_division,
