@@ -63,7 +63,6 @@ def catalogue_commands() -> int:
     return int(match.group(4))
 
 
-
 def board_lines(board: dict[str, Any]) -> list[dict[str, Any]]:
     """A board's ``lines`` rows, asserted a list once for every suite."""
     lines = board["lines"]

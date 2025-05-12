@@ -16,20 +16,16 @@ from seasonline.ticketing import GateFixture, capacity_lines, comp_lines, mix_li
 from seasonline.ticketing_boards import conc_lines, fcst_lines, turn_lines
 
 
-def _gate_facts(repo: Repository, season_id: int, as_of: str,
-                code: str) -> tuple[GateFixture, ...]:
+def _gate_facts(repo: Repository, season_id: int, as_of: str, code: str) -> tuple[GateFixture, ...]:
     """Gate facts for the season, refusing an empty calendar."""
-    gate_rows = require_fixture_rows(season_fixture_rows(repo, season_id),
-                                     code, season_id, as_of)
+    gate_rows = require_fixture_rows(season_fixture_rows(repo, season_id), code, season_id, as_of)
     return gate_fixtures(gate_rows)
 
 
-def season_gate_capacity(repo: Repository, season_id: int, *, as_of: str,
-                         ticket_cents: int = 1000,
+def season_gate_capacity(repo: Repository, season_id: int, *, as_of: str, ticket_cents: int = 1000,
                          sellout_bp: int = 9500) -> dict[str, object]:
     """Attendance against capacity per played fixture."""
-    cap_board = capacity_lines(_gate_facts(repo, season_id, as_of,
-                                           "gate_capacity_no_fixtures"),
+    cap_board = capacity_lines(_gate_facts(repo, season_id, as_of, "gate_capacity_no_fixtures"),
                                ticket_cents=ticket_cents, sellout_bp=sellout_bp)
     return season_board(season_id, as_of, ticket_cents=ticket_cents, sellout_bp=sellout_bp,
         fixtures=len(cap_board),
@@ -50,8 +46,7 @@ def season_ticket_mix(repo: Repository, season_id: int, *, as_of: str,
                       adult_cents: int = 1200,
                       concession_cents: int = 600) -> dict[str, object]:
     """Modelled ticket-category mix and yield per fixture."""
-    mix_board = mix_lines(_gate_facts(repo, season_id, as_of,
-                                      "ticket_mix_no_fixtures"),
+    mix_board = mix_lines(_gate_facts(repo, season_id, as_of, "ticket_mix_no_fixtures"),
                           adult_bp=adult_bp, concession_bp=concession_bp,
                           adult_cents=adult_cents, concession_cents=concession_cents)
     return season_board(season_id, as_of, adult_bp=adult_bp, concession_bp=concession_bp,
@@ -73,8 +68,7 @@ def season_gate_split(repo: Repository, season_id: int, *, as_of: str,
                       ticket_cents: int = 1000, home_bp: int = 6000,
                       away_bp: int = 3000, levy_bp: int = 1000) -> dict[str, object]:
     """Exact home/away/levy split of each modelled gate."""
-    split_board = split_lines(_gate_facts(repo, season_id, as_of,
-                                          "gate_split_no_fixtures"),
+    split_board = split_lines(_gate_facts(repo, season_id, as_of, "gate_split_no_fixtures"),
                               ticket_cents=ticket_cents, home_bp=home_bp,
                               away_bp=away_bp, levy_bp=levy_bp)
     return season_board(season_id, as_of, ticket_cents=ticket_cents, home_bp=home_bp,
@@ -97,8 +91,7 @@ def season_complimentary_audit(repo: Repository, season_id: int, *, as_of: str,
                                comp_per_fixture: int = 20,
                                comp_cap_bp: int = 500) -> dict[str, object]:
     """Declared complimentary allocation against capacity cap."""
-    comp_board = comp_lines(_gate_facts(repo, season_id, as_of,
-                                        "complimentary_no_fixtures"),
+    comp_board = comp_lines(_gate_facts(repo, season_id, as_of, "complimentary_no_fixtures"),
                             comp_per_fixture=comp_per_fixture, comp_cap_bp=comp_cap_bp)
     return season_board(season_id, as_of, comp_per_fixture=comp_per_fixture,
         comp_cap_bp=comp_cap_bp, fixtures=len(comp_board),
@@ -116,10 +109,8 @@ def season_turnstile_variance(repo: Repository, season_id: int, *, as_of: str,
                               expected_fill_bp: int = 7500,
                               tolerance_bp: int = 1000) -> dict[str, object]:
     """Turnstile count against declared expected fill."""
-    turn_board = turn_lines(_gate_facts(repo, season_id, as_of,
-                                        "turnstile_no_fixtures"),
-                            expected_fill_bp=expected_fill_bp,
-                            tolerance_bp=tolerance_bp)
+    turn_board = turn_lines(_gate_facts(repo, season_id, as_of, "turnstile_no_fixtures"),
+                            expected_fill_bp=expected_fill_bp, tolerance_bp=tolerance_bp)
     return season_board(season_id, as_of, expected_fill_bp=expected_fill_bp,
         tolerance_bp=tolerance_bp, fixtures=len(turn_board),
         shortfalls=verdict_count(turn_board, "turn_verdict", "shortfall"),
@@ -136,8 +127,7 @@ def season_gate_concentration(repo: Repository, season_id: int, *, as_of: str,
                               ticket_cents: int = 1000,
                               dominant_bp: int = 4000) -> dict[str, object]:
     """Season gate concentration by home club."""
-    conc_board = conc_lines(_gate_facts(repo, season_id, as_of,
-                                        "gate_concentration_no_fixtures"),
+    conc_board = conc_lines(_gate_facts(repo, season_id, as_of, "gate_concentration_no_fixtures"),
                             ticket_cents=ticket_cents, dominant_bp=dominant_bp)
     return season_board(season_id, as_of, ticket_cents=ticket_cents, dominant_bp=dominant_bp,
         clubs=len(conc_board),
@@ -150,12 +140,10 @@ def season_gate_concentration(repo: Repository, season_id: int, *, as_of: str,
                 "verdict": row.conc_verdict} for row in conc_board])
 
 
-def season_gate_forecast(repo: Repository, season_id: int, *, as_of: str,
-                         ticket_cents: int = 1000,
+def season_gate_forecast(repo: Repository, season_id: int, *, as_of: str, ticket_cents: int = 1000,
                          min_played: int = 3) -> dict[str, object]:
     """Remaining gate forecast per division at median crowd."""
-    fcst_board = fcst_lines(_gate_facts(repo, season_id, as_of,
-                                        "gate_forecast_no_fixtures"),
+    fcst_board = fcst_lines(_gate_facts(repo, season_id, as_of, "gate_forecast_no_fixtures"),
                             ticket_cents=ticket_cents, min_played=min_played)
     return season_board(season_id, as_of, ticket_cents=ticket_cents, min_played=min_played,
         divisions=len(fcst_board),

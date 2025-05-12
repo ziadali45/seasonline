@@ -31,6 +31,24 @@ def _read(relative: str) -> str:
     return (ROOT / relative).read_text(encoding="utf-8")
 
 
+def _doc_texts() -> tuple[str, str, str, str]:
+    """README, operations, architecture and command index texts."""
+    return (_read("README.md"), _read("docs/operations.md"),
+            _read("docs/architecture.md"), _read("docs/commands.md"))
+
+
+def _assert_modules(modules: tuple[str, ...], architecture: str) -> None:
+    """Every module is named in the architecture guide."""
+    for module in modules:
+        assert module in architecture, module
+
+
+def _assert_commands(verbs: tuple[str, ...], commands: str) -> None:
+    """Every verb appears in the generated command index."""
+    for verb in verbs:
+        assert f"seasonline {verb}`" in commands, verb
+
+
 def _assert_documented(verbs: tuple[str, ...], *sources: str) -> None:
     """Every verb is registered and named in at least one source text."""
     assert_registered = {verb.name for verb in all_verbs()}
@@ -67,12 +85,10 @@ def test_standings_views_on_seeded_demo(demo_db: str, capsys: pytest.CaptureFixt
     test_summary = test_projection["summary"]
     assert test_summary["title_race"] == "open"
     assert test_summary["alive_for_top_n"] == test_summary["teams"]
-    assert test_summary["clinched_top_n"] == 0
-    assert test_summary["eliminated_top_n"] == 0
+    assert test_summary["clinched_top_n"] == 0 and test_summary["eliminated_top_n"] == 0
 
 
-def test_eligibility_views_on_seeded_demo(
-        demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
+def test_eligibility_views_on_seeded_demo(demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
     test_window = _payload(capsys, demo_db, "season", "registration-window",
                       "--season-id", "1", "--on", "2026-08-15",
                       "--grace-days", "7", "--base-fee", "100.00")
@@ -96,15 +112,13 @@ def test_discipline_views_on_seeded_demo(demo_db: str, capsys: pytest.CaptureFix
     assert test_scope["banned"] is False and test_scope["total_remaining"] == 0
     test_cards = _payload(capsys, demo_db, "player", "card-accumulation",
                      "--player-id", "1", "--season-id", "1")
-    assert test_cards["applied"] is False
-    assert test_cards["yellow_bans_outstanding"] == 0
+    assert test_cards["applied"] is False and test_cards["yellow_bans_outstanding"] == 0
     reported = _payload(capsys, demo_db, "case", "report",
                         "--offence", "dissent", "--reported-on", "2026-09-06",
                         "--player-id", "1", "--team-id", "1")
     test_preview = _payload(capsys, demo_db, "case", "sanction-preview",
                        "--case-id", str(reported["id"]), "--plea-stage", "at_charge")
-    assert test_preview["offence"] == "dissent"
-    assert test_preview["prior_count"] == 0
+    assert test_preview["offence"] == "dissent" and test_preview["prior_count"] == 0
     assert test_preview["tariff_available"] is True
     window = _payload(capsys, demo_db, "case", "appeal-window", "--case-id", str(reported["id"]),
                       "--decided-on", "2026-09-11", "--as-of", "2026-09-14")
@@ -132,9 +146,8 @@ def test_portability_verbs_documented() -> None:
     test_readme, operations, test_architecture = (_read("README.md"), _read("docs/operations.md"),
                                         _read("docs/architecture.md"))
     _assert_documented(PORTABILITY_VERBS, operations)
-    for test_module in ("bundle_views.py", "backup_views.py", "audit_views.py",
-                   "integrity_proofs.py", "season_bundle.py"):
-        assert test_module in test_architecture, test_module
+    _assert_modules(("bundle_views.py", "backup_views.py", "audit_views.py",
+                   "integrity_proofs.py", "season_bundle.py"), test_architecture)
     assert "Portability, backups and audit evidence" in test_readme
 
 
@@ -148,16 +161,11 @@ def test_library_views_documented() -> None:
 
 
 def test_matchday_verbs_documented() -> None:
-    test_readme = _read("README.md")
-    test_operations = _read("docs/operations.md")
-    test_architecture = _read("docs/architecture.md")
-    test_commands = _read("docs/commands.md")
+    test_readme, test_operations, test_architecture, test_commands = _doc_texts()
     _assert_documented(MATCHDAY_VERBS, test_readme, test_operations)
-    for test_verb in MATCHDAY_VERBS:
-        assert f"seasonline {test_verb}`" in test_commands, test_verb
-    for test_module in ("domain_sheets.py", "matchday_sheets.py",
-                   "matchday_changes.py", "matchday_planning.py"):
-        assert test_module in test_architecture, test_module
+    _assert_commands(MATCHDAY_VERBS, test_commands)
+    _assert_modules(("domain_sheets.py", "matchday_sheets.py",
+                   "matchday_changes.py", "matchday_planning.py"), test_architecture)
     for test_phrase in ("five-substitution, three-window", "confirm-by (7 days)",
                    "dispute/correct-by (14 days)"):
         assert test_phrase in test_readme, test_phrase
@@ -171,18 +179,14 @@ CLOSEOUT_VERBS = ("bracket honours", "season honours-roll",
 
 
 def test_closeout_verbs_documented() -> None:
-    test_readme = _read("README.md")
-    test_operations = _read("docs/operations.md")
-    test_architecture = _read("docs/architecture.md")
-    test_commands = _read("docs/commands.md")
+    test_readme, test_operations, test_architecture, test_commands = _doc_texts()
     _assert_documented(CLOSEOUT_VERBS, test_readme, test_operations)
-    for test_verb in CLOSEOUT_VERBS:
-        assert f"seasonline {test_verb}`" in test_commands, test_verb
-    for test_module in ("playoff_honours.py", "playoff_ceremony.py",
+    _assert_commands(CLOSEOUT_VERBS, test_commands)
+    _assert_modules(("playoff_honours.py", "playoff_ceremony.py",
                    "fees_writeoff.py", "writeoff_workflow.py",
                    "fees_settlement.py", "settlement_plan.py",
-                   "fees_refund_waterfall.py", "refund_party.py", "fees_closeout.py"):
-        assert test_module in test_architecture, test_module
+                   "fees_refund_waterfall.py", "refund_party.py",
+                   "fees_closeout.py"), test_architecture)
     assert "Playoff honours and fees closeout" in test_readme
     for test_code in ("honours_blocked", "ceremony_exists",
                  "approver_same_as_requester", "settlement_blocked", "refund_blocked"):
@@ -283,3 +287,17 @@ def test_gate_media_verbs_documented() -> None:
     gate_commands = _read("docs/commands.md")
     for gate_verb in GATE_MEDIA_VERBS:
         assert f"seasonline {gate_verb}`" in gate_commands, gate_verb
+
+
+def test_gate_media_verbs_on_seeded_demo(demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
+    gate_cap = _payload(capsys, demo_db, "season", "gate-capacity", *SEASON_AS_OF_ARGS)
+    assert gate_cap["gate_cents"] == 500000 and gate_cap["fixtures"] == 2
+    gate_mix = _payload(capsys, demo_db, "season", "ticket-mix", *SEASON_AS_OF_ARGS)
+    assert gate_mix["gate_cents"] == 480000 and gate_mix["complimentary"] == 50
+    gate_split = _payload(capsys, demo_db, "season", "gate-split", *SEASON_AS_OF_ARGS)
+    assert gate_split["home_cents"] + gate_split["away_cents"] \
+        + gate_split["levy_cents"] == gate_split["gate_cents"]
+    media_slots = _payload(capsys, demo_db, "season", "broadcast-slots", *SEASON_AS_OF_ARGS)
+    assert media_slots["slots"] >= 1
+    media_balance = _payload(capsys, demo_db, "season", "slot-balance", *SEASON_AS_OF_ARGS)
+    assert media_balance["prime_starved"] == media_balance["clubs"]

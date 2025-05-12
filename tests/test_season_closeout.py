@@ -232,7 +232,7 @@ def test_season_closeout_summary_row(repo: Repository) -> None:
     assert len(closeout_row["sections"]) == 4
 
 
-def test_closeout_blocker_and_score_summaries( repo: Repository) -> None:
+def test_closeout_blocker_and_score_summaries(repo: Repository) -> None:
     from seasonline.closeout_summaries import (
         closeout_blocker_summary,
         closeout_score_summary,

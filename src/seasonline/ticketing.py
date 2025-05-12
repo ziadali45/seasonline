@@ -61,7 +61,6 @@ def checked_gate(fixtures: Sequence[GateFixture]) -> tuple[GateFixture, ...]:
     return tuple(sorted(fixtures, key=lambda row: (row.gate_on, row.gate_fixture_id)))
 
 
-
 class CapacityLine(NamedTuple):
     """One played fixture's attendance against venue capacity."""
 

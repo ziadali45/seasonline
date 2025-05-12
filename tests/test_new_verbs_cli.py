@@ -8,24 +8,19 @@ from tests.factories import cli_json as _verb
 
 
 def test_fees_verbs_on_demo(demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
-    escalation = _verb(capsys, demo_db, "fees", "escalation",
-                       "--as-of", "2026-10-01")
+    escalation = _verb(capsys, demo_db, "fees", "escalation", "--as-of", "2026-10-01")
     assert escalation["open_balance_cents"] == 200000
-    ageing = _verb(capsys, demo_db, "fees", "ageing",
-                   "--as-of", "2026-10-01", "--season-id", "1")
+    ageing = _verb(capsys, demo_db, "fees", "ageing", "--as-of", "2026-10-01", "--season-id", "1")
     assert ageing["open_balance_cents"] == 200000
-    rollup = _verb(capsys, demo_db, "fees", "rollup",
-                   "--season-id", "1", "--as-of", "2026-10-01")
+    rollup = _verb(capsys, demo_db, "fees", "rollup", "--season-id", "1", "--as-of", "2026-10-01")
     assert rollup["team_totals"]["billed_cents"] == 200000
     assert rollup["player_totals"]["billed_cents"] == 0
-    closeout = _verb(capsys, demo_db, "season", "fees",
-                     "--season-id", "1", "--as-of", "2026-10-01")
+    closeout = _verb(capsys, demo_db, "season", "fees", "--season-id", "1", "--as-of", "2026-10-01")
     assert closeout["blockers"] == ["unsettled_fees_cents:200000"]
     waterfall = _verb(capsys, demo_db, "payment", "waterfall",
                       "--amount", "100.00", "--team-id", "1")
     assert waterfall["allocations"][0]["amount_cents"] == 10000
-    plan = _verb(capsys, demo_db, "invoice", "plan-status",
-                 "--invoice-id", "1", "--count", "2",
+    plan = _verb(capsys, demo_db, "invoice", "plan-status", "--invoice-id", "1", "--count", "2",
                  "--first-due", "2026-09-19", "--as-of", "2026-10-01")
     assert plan["missed_count"] == 1
     assert plan["catch_up_cents"] == 25000
@@ -36,31 +31,25 @@ def test_bracket_verbs_on_demo(demo_db: str, capsys: pytest.CaptureFixture[str])
                     "--division-id", "1", "--name", "Demo Cup",
                     "--seeds", "3", "--legs", "2", "--away-goals")
     bracket_id = str(created["id"])
-    _verb(capsys, demo_db, "bracket", "seed", "--bracket-id", bracket_id,
-          "--as-of", "2026-09-30")
-    summary = _verb(capsys, demo_db, "bracket", "summary",
-                    "--bracket-id", bracket_id)
+    _verb(capsys, demo_db, "bracket", "seed", "--bracket-id", bracket_id, "--as-of", "2026-09-30")
+    summary = _verb(capsys, demo_db, "bracket", "summary", "--bracket-id", bracket_id)
     assert len(summary["alive"]) == 3
     assert summary["rounds"][0]["byes"] == 1
-    eligibility = _verb(capsys, demo_db, "bracket", "eligibility",
-                        "--bracket-id", bracket_id,
+    eligibility = _verb(capsys, demo_db, "bracket", "eligibility", "--bracket-id", bracket_id,
                         "--lock-on", "2026-09-01")
     assert eligibility["total_eligible"] == 18
     assert eligibility["total_locked_out"] == 0
 
 
 def test_more_fees_verbs_on_demo(demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
-    rescheduled = _verb(
-        capsys, demo_db, "invoice", "plan-reschedule",
+    rescheduled = _verb(capsys, demo_db, "invoice", "plan-reschedule",
         "--invoice-id", "1", "--count", "2", "--first-due", "2026-09-19",
-        "--new-count", "4", "--new-first-due", "2026-11-01",
-        "--as-of", "2026-10-01")
+        "--new-count", "4", "--new-first-due", "2026-11-01", "--as-of", "2026-10-01")
     assert rescheduled["rescheduled_cents"] == 50000
     assert rescheduled["catch_up_cents"] == 25000
     assert [row["amount_cents"]
             for row in rescheduled["instalments"]] == [12500] * 4
-    charged = _verb(capsys, demo_db, "fees", "late-tiered",
-                    "--as-of", "2026-10-01")
+    charged = _verb(capsys, demo_db, "fees", "late-tiered", "--as-of", "2026-10-01")
     assert [row["amount_cents"] for row in charged] == [1250] * 4
     team_ageing = _verb(capsys, demo_db, "fees", "ageing",
                         "--as-of", "2026-11-01", "--team-id", "1")
@@ -72,8 +61,7 @@ def test_more_fees_verbs_on_demo(demo_db: str, capsys: pytest.CaptureFixture[str
 
 def test_bracket_tie_and_award_refusal_cli(
         demo_db: str, capsys: pytest.CaptureFixture[str]) -> None:
-    created = _verb(capsys, demo_db, "bracket", "create",
-                    "--division-id", "1", "--name", "Tie Cup",
+    created = _verb(capsys, demo_db, "bracket", "create", "--division-id", "1", "--name", "Tie Cup",
                     "--seeds", "4", "--third-place")
     cup_id = str(created["id"])
     seeded = _verb(capsys, demo_db, "bracket", "seed",
@@ -87,8 +75,7 @@ def test_bracket_tie_and_award_refusal_cli(
                       "--awarded-on", "2026-10-20"])
     assert award_code == 1
     assert "bracket_not_complete" in capsys.readouterr().err
-    winner = _verb(capsys, demo_db, "bracket", "winner",
-                   "--slot-id", str(semi["id"]),
+    winner = _verb(capsys, demo_db, "bracket", "winner", "--slot-id", str(semi["id"]),
                    "--winner-team-id", str(semi["home_team_id"]))
     assert winner["advanced_to"] is not None
 
