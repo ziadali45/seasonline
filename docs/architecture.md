@@ -110,6 +110,30 @@ and evidence, and `club_audit_summary.py` composes the
 audit verdict; adapters batch teams, registrations,
 invoices, documents and discipline cases per season.
 
+Gate and broadcast depth follow the same pure/adapter
+split over one shared read.  `fixture_facts.py` is the one
+season fixture query -- division, both clubs keyed by
+`club_name`, venue capacity/floodlights/status, live-result
+attendance and earned points -- that harmonisation,
+ticketing and broadcast adapters all map into their facts,
+so the three boards cannot key a club or read a crowd
+differently.  `ticketing.py` judges capacity, category mix,
+gate split and complimentary caps over stored attendance;
+`ticketing_boards.py` judges turnstile variance, gate
+concentration and median-crowd forecast.  No ticket, price
+or receipt row exists, so prices and shares are declared
+model parameters echoed in every board.  `broadcast.py`
+judges slot overlap, evening floodlights and prime-slot
+balance; `broadcast_boards.py` judges kickoff windows,
+media blackouts, featured readiness and displacement
+knock-on.  No broadcast slot or rights row exists either:
+windows are declared in exact minutes and featured stakes
+are points already earned.  Season boards share one return
+shape in `board_shapes.py` -- season, explicit `as_of`,
+counts in declaration order, lines last -- and one verdict
+counter, so a board cannot forget its header or count a
+renamed verdict under a stale field.
+
 State guards share one spelling (`errors.require_status`), domain
 transitions one spelling (`Repository.domain_transition`), and fee
 generation one path for team/player parties. When a shape repeats, the

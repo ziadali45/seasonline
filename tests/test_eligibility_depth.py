@@ -140,7 +140,7 @@ def test_position_depth_summary_row() -> None:
     assert "defender" in depth_row["thin_groups"]
 
 
-def test_team_depth_and_transition_summaries( repo: Repository) -> None:
+def test_team_depth_and_transition_summaries(repo: Repository) -> None:
     from seasonline.eligibility_summaries import (
         division_transition_summary,
         team_depth_summary,

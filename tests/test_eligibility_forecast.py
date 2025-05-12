@@ -248,7 +248,7 @@ def test_census_followthrough_summary_row(repo: Repository) -> None:
     assert census_row["median_age"] == 15
 
 
-def test_season_expiry_and_homegrown_summaries( repo: Repository) -> None:
+def test_season_expiry_and_homegrown_summaries(repo: Repository) -> None:
     from seasonline.eligibility_summaries import (
         season_expiry_summary,
         season_homegrown_summary,
@@ -269,7 +269,7 @@ def test_season_expiry_and_homegrown_summaries( repo: Repository) -> None:
     assert isinstance(homegrown_row["total_shortfall"], int)
 
 
-def test_division_and_season_eligibility_summaries( repo: Repository) -> None:
+def test_division_and_season_eligibility_summaries(repo: Repository) -> None:
     from seasonline.eligibility_summaries import (
         division_eligibility_summary,
         season_eligibility_summary,

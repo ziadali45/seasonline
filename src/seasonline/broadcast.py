@@ -66,7 +66,6 @@ def checked_media(fixtures: Sequence[MediaFixture]) -> tuple[MediaFixture, ...]:
                                                    row.media_fixture_id)))
 
 
-
 class SlotLine(NamedTuple):
     """One broadcast window holding overlapping fixtures."""
 
