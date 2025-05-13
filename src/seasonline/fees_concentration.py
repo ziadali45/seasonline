@@ -13,6 +13,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass as _concentration_dataclass
 from typing import NamedTuple
 
+from seasonline.board_shapes import season_board
 from seasonline.errors import require_input
 from seasonline.money import basis_points_of
 from seasonline.repository import Repository
@@ -134,20 +135,19 @@ def season_payer_concentration(repo: Repository, season_id: int, *,
             billed_cents=int(row["billed_cents"] or 0),
             balance_cents=int(row["balance_cents"] or 0))  # party balance
             for row in party_rows])
-    concentration_board: dict[str, object] = {
-        "season_id": season_id, "season": concentration_season["name"],
-        "as_of": concentration_day.isoformat(), "top_n": top_n,
-        "payer_count": concentration.payer_count,
-        "total_balance_cents": concentration.total_balance_cents,
-        "top_share_basis_points": concentration.top_share_basis_points,
-        "herfindahl_basis_points": concentration.herfindahl_basis_points,
-        "blockers": list(concentration.blockers),  # concentration blocker
-        "parties": [{
+    concentration_board = season_board(season_id, concentration_day.isoformat(),
+        season=concentration_season["name"], top_n=top_n,
+        payer_count=concentration.payer_count,
+        total_balance_cents=concentration.total_balance_cents,
+        top_share_basis_points=concentration.top_share_basis_points,
+        herfindahl_basis_points=concentration.herfindahl_basis_points,
+        blockers=list(concentration.blockers),  # concentration blocker
+        parties=[{
             "party_key": line.party_key, "party": line.party_name,
             "balance_cents": line.balance_cents,
             "share_basis_points": line.share_basis_points,
             "cumulative_basis_points": line.cumulative_basis_points}
             for line in concentration.concentration_lines],
-    }
+        )
     return concentration_board
 
