@@ -29,6 +29,24 @@ def season_board(season_id: int, as_of: str | None = None,
     return board
 
 
+def team_board(team_id: int, team: object, season_id: int | None = None,
+               as_of: str | None = None, **counts: object) -> dict[str, object]:
+    """Team board dict: team header, then season/as_of, then counts.
+
+    Team-scoped boards opened with the same team/season/as_of
+    header spelled per adapter; this keeps the key order one
+    construction, omitting season or as_of only when the board
+    is not read in that scope.
+    """
+    board: dict[str, object] = {"team_id": team_id, "team": team}
+    if season_id is not None:
+        board["season_id"] = season_id
+    if as_of is not None:
+        board["as_of"] = as_of
+    board.update(counts)
+    return board
+
+
 def lower_median(values: list[int]) -> int | None:
     """Lower median of exact integer readings, None when empty.
 

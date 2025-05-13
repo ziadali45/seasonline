@@ -17,6 +17,7 @@ from typing import NamedTuple
 
 from seasonline.board_shapes import lower_median
 from seasonline.errors import refuse_input_if as _watch_bad
+from seasonline.money import basis_points_of
 
 
 class ResultFact(NamedTuple):
@@ -169,3 +170,82 @@ def pattern_lines(facts: Sequence[ResultFact], *, blowout_margin: int = 4,
             pat_verdict="flagged" if flags else "clear" if half_recorded else "unmeasured"))
     return tuple(sorted(found, key=lambda row: (-row.pat_severity, -row.pat_margin,
                                                 row.pat_on, row.pat_fixture_id)))
+
+
+class PairingFact(NamedTuple):
+    """One official's stored appointments involving one club."""
+
+    pair_official_id: int
+    pair_official: str
+    pair_club: str
+    pair_appointments: int
+    pair_home_appointments: int = 0
+    pair_affiliated: bool = False
+
+
+class PairingLine(NamedTuple):
+    """One official-club pairing against the official's total."""
+
+    pair_official_id: int
+    pair_official: str
+    pair_club: str
+    pair_appointments: int
+    pair_official_total: int
+    pair_share_basis_points: int
+    pair_home_share_basis_points: int
+    pair_affiliated: bool
+    pair_flags: tuple[str, ...]
+    pair_verdict: str
+
+
+def pairing_lines(facts: Sequence[PairingFact], *, min_appointments: int = 3,
+                  concentrated_bp: int = 4000) -> tuple[PairingLine, ...]:
+    """Referee-club repeat pairing concentration, heaviest first.
+
+    Repeat appointments are normal in a small panel, so a pairing
+    is only ``concentrated`` at both the declared appointment
+    floor and share of that official's season; an affiliated
+    club pairing is flagged at any count because assignment
+    rules already refuse it, so its presence is drift to audit.
+    """
+    _watch_bad(not facts, "watch_pairings_empty", "at least one pairing fact is required")
+    _watch_bad(not 1 <= min_appointments <= 100, "watch_pairing_floor",
+               "pairing floor must lie in 1..100 appointments")
+    _watch_bad(not 1 <= concentrated_bp <= 10000, "watch_pairing_share",
+               "concentrated share must lie in 1..10000 basis points")
+    _watch_bad(any(row.pair_official_id < 1 or not row.pair_official.strip()
+                   or not row.pair_club.strip() for row in facts), "watch_pairing_names",
+               "pairing official and club must be named")
+    _watch_bad(any(row.pair_appointments < 1 or row.pair_home_appointments < 0
+                   or row.pair_home_appointments > row.pair_appointments
+                   for row in facts), "watch_pairing_counts",
+               "pairing appointments must be positive and home within total")
+    _watch_bad(len({(row.pair_official_id, row.pair_club) for row in facts}) != len(facts),
+               "watch_pairing_duplicate", "official-club pairings must be unique")
+    totals: dict[int, int] = {}
+    for row in facts:
+        totals[row.pair_official_id] = totals.get(row.pair_official_id, 0) \
+            + row.pair_appointments
+    found: list[PairingLine] = []
+    for row in facts:
+        total = totals[row.pair_official_id]
+        share = basis_points_of(row.pair_appointments, total)
+        flags: list[str] = []
+        if row.pair_affiliated:
+            flags.append("affiliated_pairing")
+        if row.pair_appointments >= min_appointments and share >= concentrated_bp:
+            flags.append("repeat_concentration")
+        if row.pair_appointments >= min_appointments \
+                and row.pair_home_appointments == row.pair_appointments:
+            flags.append("home_only_pairing")
+        found.append(PairingLine(pair_official_id=row.pair_official_id,
+            pair_official=row.pair_official, pair_club=row.pair_club,
+            pair_appointments=row.pair_appointments, pair_official_total=total,
+            pair_share_basis_points=share,
+            pair_home_share_basis_points=basis_points_of(
+                row.pair_home_appointments, row.pair_appointments),
+            pair_affiliated=row.pair_affiliated, pair_flags=tuple(flags),
+            pair_verdict="flagged" if flags else "routine"))
+    return tuple(sorted(found, key=lambda row: (-len(row.pair_flags),
+        -row.pair_share_basis_points, -row.pair_appointments, row.pair_official,
+        row.pair_club)))
