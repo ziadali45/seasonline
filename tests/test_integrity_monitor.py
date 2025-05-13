@@ -48,3 +48,74 @@ def test_checked_results_keeps_missing_half_visible() -> None:
     watch_checked = checked_results((watch_unmeasured,))
     assert watch_checked[0].res_home_half is None
     assert watch_checked[0].res_home_score == 2
+
+
+def test_pattern_lines_flag_blowout_outlier_and_swing() -> None:
+    from seasonline.integrity_monitor import pattern_lines
+
+    watch_rows = (
+        result_row(1),
+        result_row(2, res_home="Gamma", res_away="Delta", res_home_score=1,
+                   res_away_score=1, res_home_half=1, res_away_half=0,
+                   res_late_home_goals=0),
+        result_row(3, res_home="Alpha", res_away="Gamma", res_home_score=7,
+                   res_away_score=0, res_home_half=0, res_away_half=0,
+                   res_late_home_goals=3),
+        result_row(4, res_home="Beta", res_away="Delta", res_home_score=0,
+                   res_away_score=2, res_home_half=1, res_away_half=0,
+                   res_late_home_goals=0, res_late_away_goals=2),
+        result_row(5, res_status="scheduled", res_home_score=None,
+                   res_away_score=None, res_home_half=None, res_away_half=None,
+                   res_late_home_goals=0, res_result_status=None),
+    )
+    watch_board = pattern_lines(watch_rows)
+    assert [row.pat_fixture_id for row in watch_board] == [3, 4, 2, 1]
+    watch_blowout = watch_board[0]
+    assert watch_blowout.pat_flags == ("blowout", "scoreline_outlier", "late_flurry")
+    assert watch_blowout.pat_severity == 7 and watch_blowout.pat_verdict == "flagged"
+    assert watch_blowout.pat_median_total == 3 and watch_blowout.pat_margin == 7
+    assert watch_board[1].pat_flags == ("late_swing",)
+    assert watch_board[2].pat_flags == ("late_swing",)
+    assert watch_board[3].pat_verdict == "clear" and watch_board[3].pat_flags == ()
+
+
+def test_pattern_lines_unmeasured_half_and_disputed() -> None:
+    from seasonline.integrity_monitor import pattern_lines
+
+    watch_board = pattern_lines((
+        result_row(1, res_home_half=None, res_away_half=None),
+        result_row(2, res_home="Gamma", res_away="Delta",
+                   res_result_status="disputed"),
+        result_row(3, res_home="Alpha", res_away="Gamma",
+                   res_result_status="void"),
+    ))
+    assert [row.pat_fixture_id for row in watch_board] == [2, 1]
+    assert watch_board[0].pat_flags == ("disputed_result",)
+    assert watch_board[1].pat_verdict == "unmeasured"
+    assert watch_board[1].pat_half_recorded is False
+
+
+def test_pattern_lines_refuse_bad_thresholds() -> None:
+    from seasonline.integrity_monitor import pattern_lines
+
+    assert_refusals((
+        ("watch_blowout_margin",
+         lambda: pattern_lines((result_row(),), blowout_margin=0)),
+        ("watch_outlier_bp",
+         lambda: pattern_lines((result_row(),), outlier_bp=9999)),
+        ("watch_late_flurry",
+         lambda: pattern_lines((result_row(),), late_flurry_goals=0)),
+    ), InputError)
+
+
+def test_pattern_severity_is_monotone_in_margin() -> None:
+    from seasonline.integrity_monitor import pattern_lines
+
+    watch_rows = tuple(result_row(index + 1, res_home_score=index,
+                                  res_away_score=0, res_home_half=0,
+                                  res_late_home_goals=0)
+                       for index in range(9))
+    watch_board = pattern_lines(watch_rows, outlier_bp=100000)
+    watch_severities = [row.pat_severity for row in watch_board]
+    assert watch_severities == sorted(watch_severities, reverse=True)
+    assert watch_board[0].pat_margin == 8

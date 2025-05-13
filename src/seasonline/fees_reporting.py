@@ -12,6 +12,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass as _fees_dataclass
 from datetime import date
 
+from seasonline.board_shapes import season_board
 from seasonline.errors import require_input
 from seasonline.fees_horizon import (
     InvoiceFacts,
@@ -128,24 +129,19 @@ def season_collection(repo: Repository, season_id: int, *,
     invoice_rows = season_invoice_rows(repo, season_id)  # one bound season for the curve
     curve = assess_collection_curve(
         as_of=collection_day, invoices=invoice_facts(invoice_rows))
-    curve_board: dict[str, object] = {
-        "season_id": season_id, "season": collection_season["name"],
-        "as_of": collection_day.isoformat(),
-        "billed_cents": curve.billed_cents,
-        "collected_cents": curve.collected_cents,
-        "balance_cents": curve.balance_cents,
-        "collection_basis_points": curve.collection_basis_points,
-        "oldest_balance_cents": curve.oldest_balance_cents,
-        "blockers": list(curve.blockers),  # 90-plus balance blocker
-        "buckets": [{
+    curve_board = season_board(season_id, collection_day.isoformat(),
+        season=collection_season["name"], billed_cents=curve.billed_cents,
+        collected_cents=curve.collected_cents, balance_cents=curve.balance_cents,
+        collection_basis_points=curve.collection_basis_points,
+        oldest_balance_cents=curve.oldest_balance_cents,
+        blockers=list(curve.blockers), buckets=[{
             "bucket": bucket.bucket_name,
             "invoice_count": bucket.invoice_count,
             "billed_cents": bucket.billed_cents,
             "collected_cents": bucket.collected_cents,
             "balance_cents": bucket.balance_cents,
             "collection_basis_points": bucket.collection_basis_points}
-            for bucket in curve.buckets],
-    }
+            for bucket in curve.buckets])
     return curve_board
 
 
