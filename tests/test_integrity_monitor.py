@@ -59,9 +59,9 @@ def test_pattern_lines_flag_blowout_outlier_and_swing() -> None:
                    res_away_score=1, res_home_half=1, res_away_half=0,
                    res_late_home_goals=0),
         result_row(3, res_home="Alpha", res_away="Gamma", res_home_score=7,
-                   res_away_score=0, res_home_half=0, res_away_half=0,
+                   res_away_score=0, res_home_half=3, res_away_half=0,
                    res_late_home_goals=3),
-        result_row(4, res_home="Beta", res_away="Delta", res_home_score=0,
+        result_row(4, res_home="Beta", res_away="Delta", res_home_score=1,
                    res_away_score=2, res_home_half=1, res_away_half=0,
                    res_late_home_goals=0, res_late_away_goals=2),
         result_row(5, res_status="scheduled", res_home_score=None,
@@ -119,3 +119,42 @@ def test_pattern_severity_is_monotone_in_margin() -> None:
     watch_severities = [row.pat_severity for row in watch_board]
     assert watch_severities == sorted(watch_severities, reverse=True)
     assert watch_board[0].pat_margin == 8
+
+
+def test_pairing_lines_flag_concentration_and_affiliation() -> None:
+    from seasonline.integrity_monitor import PairingFact, pairing_lines
+
+    watch_board = pairing_lines((
+        PairingFact(1, "Ref One", "Alpha", 4, 4),
+        PairingFact(1, "Ref One", "Beta", 2, 1),
+        PairingFact(2, "Ref Two", "Gamma", 1, 0, True),
+        PairingFact(2, "Ref Two", "Delta", 5, 2),
+    ))
+    assert [(row.pair_official, row.pair_club) for row in watch_board] == [
+        ("Ref One", "Alpha"), ("Ref Two", "Delta"), ("Ref Two", "Gamma"),
+        ("Ref One", "Beta")]
+    watch_alpha = watch_board[0]
+    assert watch_alpha.pair_flags == ("repeat_concentration", "home_only_pairing")
+    assert watch_alpha.pair_share_basis_points == 6666
+    assert watch_alpha.pair_home_share_basis_points == 10000
+    assert watch_board[2].pair_flags == ("affiliated_pairing",)
+    assert watch_board[3].pair_verdict == "routine"
+
+
+def test_pairing_lines_refuse_malformed_facts() -> None:
+    from seasonline.integrity_monitor import PairingFact, pairing_lines
+
+    watch_fact = PairingFact(1, "Ref One", "Alpha", 2, 1)
+    assert_refusals((
+        ("watch_pairings_empty", lambda: pairing_lines(())),
+        ("watch_pairing_floor",
+         lambda: pairing_lines((watch_fact,), min_appointments=0)),
+        ("watch_pairing_share",
+         lambda: pairing_lines((watch_fact,), concentrated_bp=0)),
+        ("watch_pairing_names",
+         lambda: pairing_lines((watch_fact._replace(pair_club=" "),))),
+        ("watch_pairing_counts",
+         lambda: pairing_lines((watch_fact._replace(pair_home_appointments=3),))),
+        ("watch_pairing_duplicate",
+         lambda: pairing_lines((watch_fact, watch_fact))),
+    ), InputError)

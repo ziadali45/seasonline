@@ -2,7 +2,7 @@
 
 from typing import NamedTuple
 
-from seasonline.board_shapes import lower_median, season_board, verdict_count
+from seasonline.board_shapes import lower_median, season_board, team_board, verdict_count
 
 
 class _ShapeRow(NamedTuple):
@@ -36,3 +36,9 @@ def test_lower_median_is_exact_and_empty_safe() -> None:
     assert lower_median([9]) == 9
     assert lower_median([4, 1, 9, 2]) == 2
     assert lower_median([5, 1, 3]) == 3
+
+
+def test_team_board_orders_team_season_as_of() -> None:
+    shape_board = team_board(3, "Alpha", 7, "2026-09-01", squad=20)
+    assert list(shape_board) == ["team_id", "team", "season_id", "as_of", "squad"]
+    assert list(team_board(3, "Alpha", squad=20)) == ["team_id", "team", "squad"]
