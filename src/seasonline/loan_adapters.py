@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from seasonline.board_shapes import season_board
+from seasonline.board_shapes import season_board, team_board
 from seasonline.errors import InputError, RefusalError
 from seasonline.loan_rules import (
     LoanEntry,
@@ -86,10 +86,10 @@ def team_loan_board(repo: Repository, team_id: int, *, season_id: int,
     loan_team = repo.get("team", team_id)
     parse_date(as_of, field="as_of")  # reading date validated
     entries = _loan_entries(repo, team_id, season_id)
-    return {"team_id": team_id, "team": loan_team["name"],
-            "season_id": int(season_id), "as_of": as_of,
-            **_loan_board_fields(entries, str(loan_team["name"]), max_in=max_in, max_out=max_out,
-                                 max_same_division_in=max_same_division_in)}
+    return team_board(team_id, loan_team["name"], int(season_id), as_of,
+        **_loan_board_fields(entries, str(loan_team["name"]), max_in=max_in,
+                             max_out=max_out,
+                             max_same_division_in=max_same_division_in))
 
 
 def team_loan_cover(repo: Repository, team_id: int, *, season_id: int,
@@ -288,12 +288,11 @@ def team_emergency_loan(repo: Repository, team_id: int, *,
                 if key != "team_id"}
                for keeper in _goalkeeper_rows(repo, team_id, season_id, emergency_day)]
     emergency_window = _open_window(emergency_season, emergency_day)
-    return {"team_id": team_id, "team": emergency_team["name"],
-            "season_id": season_id, "as_of": as_of, "window_open": emergency_window is not None,
-            "open_window": (emergency_window.transfer_window_name
-                            if emergency_window else None),
-            **_emergency_line(emergency_keepers, emergency_window is not None),
-            "goalkeepers": emergency_keepers}
+    return team_board(team_id, emergency_team["name"], season_id, as_of,
+        window_open=emergency_window is not None,
+        open_window=(emergency_window.transfer_window_name if emergency_window else None),
+        **_emergency_line(emergency_keepers, emergency_window is not None),
+        goalkeepers=emergency_keepers)
 
 
 def _loan_appearances(repo: Repository, player_id: int, team_id: int, reading_day: date) -> int:
