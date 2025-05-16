@@ -8,6 +8,7 @@ returning a plausible-looking zero row for a typo.
 
 from __future__ import annotations
 
+from seasonline.board_shapes import team_board
 from seasonline.money import basis_points_of
 from seasonline.repository import Repository
 from seasonline.store import Row
@@ -77,27 +78,27 @@ def team_season_summary(repo: Repository, team_id: int, *, season_id: int) -> di
     drawn = int(playing.get("drawn") or 0)
     billed = int(money.get("billed_cents") or 0)
     settled = int(money.get("paid_cents") or 0) + int(money.get("credited_cents") or 0)
-    return {"team_id": team_id, "team": team_team["name"], "season_id": season_id,
-        "played": played, "won": won, "drawn": drawn, "lost": played - won - drawn,
-        "scored": int(playing.get("scored") or 0), "conceded": int(playing.get("conceded") or 0),
-        "clean_sheets": int(playing.get("clean_sheets") or 0),
-        "home_played": int(playing.get("home_played") or 0),
-        "home_attendance": int(playing.get("home_attendance") or 0),
-        "points_from_results": 3 * won + drawn,
-        "goals_from_events": int(discipline.get("goals_from_events") or 0),
-        "yellows": int(discipline.get("yellows") or 0), "reds": int(discipline.get("reds") or 0),
-        "discipline_cases": int(discipline.get("cases") or 0),
-        "fines_cents": int(discipline.get("fines_cents") or 0),
-        "points_deducted": int(discipline.get("points_deducted") or 0),
-        "squad_approved": int(team_squad.get("approved") or 0),
-        "squad_pending": int(team_squad.get("pending") or 0),
-        "squad_fee_waived": int(team_squad.get("fee_waived") or 0),
-        "invoices": int(money.get("invoices") or 0), "billed_cents": billed,
-        "paid_cents": int(money.get("paid_cents") or 0),
-        "credited_cents": int(money.get("credited_cents") or 0),
-        "balance_cents": int(money.get("balance_cents") or 0),
-        "overdue_invoices": int(money.get("overdue_invoices") or 0),
-        "collection_basis_points": _basis_points(settled, billed),}
+    return team_board(team_id, team_team["name"], season_id,
+        played=played, won=won, drawn=drawn, lost=played - won - drawn,
+        scored=int(playing.get("scored") or 0), conceded=int(playing.get("conceded") or 0),
+        clean_sheets=int(playing.get("clean_sheets") or 0),
+        home_played=int(playing.get("home_played") or 0),
+        home_attendance=int(playing.get("home_attendance") or 0),
+        points_from_results=3 * won + drawn,
+        goals_from_events=int(discipline.get("goals_from_events") or 0),
+        yellows=int(discipline.get("yellows") or 0), reds=int(discipline.get("reds") or 0),
+        discipline_cases=int(discipline.get("cases") or 0),
+        fines_cents=int(discipline.get("fines_cents") or 0),
+        points_deducted=int(discipline.get("points_deducted") or 0),
+        squad_approved=int(team_squad.get("approved") or 0),
+        squad_pending=int(team_squad.get("pending") or 0),
+        squad_fee_waived=int(team_squad.get("fee_waived") or 0),
+        invoices=int(money.get("invoices") or 0), billed_cents=billed,
+        paid_cents=int(money.get("paid_cents") or 0),
+        credited_cents=int(money.get("credited_cents") or 0),
+        balance_cents=int(money.get("balance_cents") or 0),
+        overdue_invoices=int(money.get("overdue_invoices") or 0),
+        collection_basis_points=_basis_points(settled, billed))
 
 
 def player_season_summary(repo: Repository, player_id: int, *,
