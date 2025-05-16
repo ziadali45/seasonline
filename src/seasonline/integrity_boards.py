@@ -100,3 +100,77 @@ def discipline_lines(facts: Sequence[DisciplineFact], *, min_cases: int = 3,
             disc_flags=tuple(flags), disc_verdict="flagged" if flags else "routine"))
     return tuple(sorted(found, key=lambda row: (-len(row.disc_flags), -row.disc_cases,
                                                 -row.disc_fine_cents, row.disc_subject)))
+
+
+class MovementFact(NamedTuple):
+    """Stored fixture-movement totals for one club."""
+
+    move_club: str
+    move_fixtures: int
+    move_postponed: int = 0
+    move_forfeited: int = 0
+    move_abandoned: int = 0
+    move_moved: int = 0
+    move_reason_missing: int = 0
+
+
+class MovementLine(NamedTuple):
+    """One club's postponement and forfeit pattern."""
+
+    move_club: str
+    move_fixtures: int
+    move_postponed: int
+    move_forfeited: int
+    move_abandoned: int
+    move_moved: int
+    move_disrupted: int
+    move_disruption_bp: int
+    move_flags: tuple[str, ...]
+    move_verdict: str
+
+
+def movement_lines(facts: Sequence[MovementFact], *, min_disrupted: int = 2,
+                   disruption_bp: int = 2500) -> tuple[MovementLine, ...]:
+    """Postponement/forfeit pattern per club, most disrupted first.
+
+    Disrupted counts postponed, forfeited and abandoned fixtures
+    once each; a club flags at both the declared count floor and
+    share of its own fixtures, so a short cup run is not judged
+    like a season.  A postponed fixture with no stored reason
+    flags separately -- the audit trail gap is the finding.
+    """
+    _board_bad(not facts, "watch_movement_empty", "at least one movement fact is required")
+    _board_bad(not 1 <= min_disrupted <= 100, "watch_movement_floor",
+               "disrupted floor must lie in 1..100 fixtures")
+    _board_bad(not 1 <= disruption_bp <= 10000, "watch_movement_share",
+               "disruption share must lie in 1..10000 basis points")
+    _board_bad(any(not row.move_club.strip() for row in facts), "watch_movement_names",
+               "movement clubs must be named")
+    _board_bad(len({row.move_club for row in facts}) != len(facts),
+               "watch_movement_duplicate", "movement clubs must be unique")
+    _board_bad(any(min(row.move_fixtures, row.move_postponed, row.move_forfeited,
+                       row.move_abandoned, row.move_moved,
+                       row.move_reason_missing) < 0
+                   or row.move_postponed + row.move_forfeited + row.move_abandoned
+                   > row.move_fixtures or row.move_moved > row.move_fixtures
+                   or row.move_reason_missing > row.move_postponed for row in facts),
+               "watch_movement_counts",
+               "movement counts must be non-negative and within fixtures")
+    found: list[MovementLine] = []
+    for row in facts:
+        disrupted = row.move_postponed + row.move_forfeited + row.move_abandoned
+        share = basis_points_of(disrupted, row.move_fixtures)
+        flags: list[str] = []
+        if disrupted >= min_disrupted and share >= disruption_bp:
+            flags.append("disruption_pattern")
+        if row.move_forfeited >= 2:
+            flags.append("repeat_forfeit")
+        if row.move_reason_missing:
+            flags.append("postponement_reason_missing")
+        found.append(MovementLine(move_club=row.move_club, move_fixtures=row.move_fixtures,
+            move_postponed=row.move_postponed, move_forfeited=row.move_forfeited,
+            move_abandoned=row.move_abandoned, move_moved=row.move_moved,
+            move_disrupted=disrupted, move_disruption_bp=share,
+            move_flags=tuple(flags), move_verdict="flagged" if flags else "routine"))
+    return tuple(sorted(found, key=lambda row: (-len(row.move_flags),
+        -row.move_disruption_bp, -row.move_disrupted, row.move_club)))
