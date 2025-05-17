@@ -174,3 +174,84 @@ def movement_lines(facts: Sequence[MovementFact], *, min_disrupted: int = 2,
             move_flags=tuple(flags), move_verdict="flagged" if flags else "routine"))
     return tuple(sorted(found, key=lambda row: (-len(row.move_flags),
         -row.move_disruption_bp, -row.move_disrupted, row.move_club)))
+
+
+class ConflictFact(NamedTuple):
+    """One appointed official's stored affiliation facts."""
+
+    conf_official_id: int
+    conf_official: str
+    conf_affiliated_club: str | None
+    conf_appointments: int
+    conf_affiliated_appointments: int = 0
+
+
+class ConflictLine(NamedTuple):
+    """One official's conflict-register line."""
+
+    conf_official_id: int
+    conf_official: str
+    conf_affiliated_club: str | None
+    conf_appointments: int
+    conf_affiliated_appointments: int
+    conf_flags: tuple[str, ...]
+    conf_verdict: str
+
+
+def conflict_lines(facts: Sequence[ConflictFact]) -> tuple[ConflictLine, ...]:
+    """Conflict register audit per appointed official, flagged first.
+
+    Affiliation is stored on the official row and assignment
+    rules refuse affiliated appointments, so any affiliated
+    appointment is drift.  Betting and interest declarations
+    are not stored at all: this engine never marks an official
+    declared or undeclared, and the adapter echoes the declared
+    declaration count beside the panel size instead.
+    """
+    _board_bad(not facts, "watch_conflicts_empty", "at least one conflict fact is required")
+    _board_bad(any(row.conf_official_id < 1 or not row.conf_official.strip()
+                   for row in facts), "watch_conflict_names",
+               "conflict officials must be named")
+    _board_bad(len({row.conf_official_id for row in facts}) != len(facts),
+               "watch_conflict_duplicate", "conflict officials must be unique")
+    _board_bad(any(row.conf_appointments < 0 or row.conf_affiliated_appointments < 0
+                   or row.conf_affiliated_appointments > row.conf_appointments
+                   or row.conf_affiliated_appointments
+                   and not row.conf_affiliated_club for row in facts),
+               "watch_conflict_counts",
+               "affiliated appointments need an affiliated club within appointments")
+    found: list[ConflictLine] = []
+    for row in facts:
+        flags: list[str] = []
+        if row.conf_affiliated_appointments:
+            flags.append("affiliated_appointment")
+        if row.conf_affiliated_club and row.conf_appointments:
+            flags.append("affiliation_declared_on_row")
+        found.append(ConflictLine(conf_official_id=row.conf_official_id,
+            conf_official=row.conf_official,
+            conf_affiliated_club=row.conf_affiliated_club,
+            conf_appointments=row.conf_appointments,
+            conf_affiliated_appointments=row.conf_affiliated_appointments,
+            conf_flags=tuple(flags),
+            conf_verdict="flagged" if row.conf_affiliated_appointments else "clear"))
+    return tuple(sorted(found, key=lambda row: (
+        -row.conf_affiliated_appointments, row.conf_affiliated_club is None,
+        -row.conf_appointments, row.conf_official)))
+
+
+def declaration_coverage(officials: int, declared: int) -> tuple[int, str]:
+    """Declared declaration coverage in basis points and verdict.
+
+    ``declared`` is the operator's count of declarations held
+    outside the system; coverage above the panel is reported
+    as excess, never silently capped to a clean hundred.
+    """
+    _board_bad(officials < 1, "watch_declaration_panel",
+               "declaration coverage needs at least one official")
+    _board_bad(declared < 0, "watch_declaration_count",
+               "declared declarations must not be negative")
+    coverage = basis_points_of(declared, officials)
+    verdict = ("excess_declarations" if declared > officials else
+               "complete" if declared == officials else
+               "partial" if declared else "none_declared")
+    return coverage, verdict

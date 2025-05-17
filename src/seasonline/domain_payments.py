@@ -8,6 +8,7 @@ rather than clamping it.
 
 from __future__ import annotations
 
+from seasonline.board_shapes import team_board
 from seasonline.domain_fees import (
     add_invoice_line,
     refresh_invoice,
@@ -204,12 +205,11 @@ def team_statement(
         " FROM invoices WHERE team_id = ? AND season_id = ?"
         " AND status != 'void'", (team_statement_on, team_statement_on, team_id, season_id),) or {}
     team_unallocated = repo.store.scalar_int(UNALLOCATED_PAYMENTS + " AND team_id = ?", (team_id,),)
-    return {"team_id": team_id, "team": team_team["name"],
-        "season_id": season_id, "as_of": team_statement_on,
-        "invoices": team_statement_totals.get("invoices", 0),
-        "billed_cents": team_statement_totals.get("billed_cents", 0),
-        "paid_cents": team_statement_totals.get("paid_cents", 0),
-        "balance_cents": team_statement_totals.get("balance_cents", 0),
-        "overdue_cents": team_statement_totals.get("overdue_cents", 0),
-        "overdue_invoices": team_statement_totals.get("overdue_invoices", 0),
-        "unallocated_cents": team_unallocated,}
+    return team_board(team_id, team_team["name"], season_id, team_statement_on,
+        invoices=team_statement_totals.get("invoices", 0),
+        billed_cents=team_statement_totals.get("billed_cents", 0),
+        paid_cents=team_statement_totals.get("paid_cents", 0),
+        balance_cents=team_statement_totals.get("balance_cents", 0),
+        overdue_cents=team_statement_totals.get("overdue_cents", 0),
+        overdue_invoices=team_statement_totals.get("overdue_invoices", 0),
+        unallocated_cents=team_unallocated)
