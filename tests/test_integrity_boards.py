@@ -72,3 +72,33 @@ def test_movement_lines_refuse_malformed_facts() -> None:
         ("watch_movement_counts",
          lambda: movement_lines((watch_fact._replace(move_postponed=5),))),
     ), InputError)
+
+
+def test_conflict_lines_flag_affiliated_appointments() -> None:
+    from seasonline.integrity_boards import ConflictFact, conflict_lines
+
+    watch_board = conflict_lines((
+        ConflictFact(1, "Ref One", "Alpha", 6, 2),
+        ConflictFact(2, "Ref Two", "Beta", 4, 0),
+        ConflictFact(3, "Ref Three", None, 9, 0),
+    ))
+    assert [row.conf_official for row in watch_board] == [
+        "Ref One", "Ref Two", "Ref Three"]
+    assert watch_board[0].conf_flags == (
+        "affiliated_appointment", "affiliation_declared_on_row")
+    assert watch_board[0].conf_verdict == "flagged"
+    assert watch_board[1].conf_verdict == "clear"
+    assert watch_board[2].conf_flags == ()
+
+
+def test_declaration_coverage_is_exact_and_uncapped() -> None:
+    from seasonline.integrity_boards import declaration_coverage
+
+    assert declaration_coverage(4, 4) == (10000, "complete")
+    assert declaration_coverage(4, 1) == (2500, "partial")
+    assert declaration_coverage(4, 0) == (0, "none_declared")
+    assert declaration_coverage(4, 5) == (12500, "excess_declarations")
+    assert_refusals((
+        ("watch_declaration_panel", lambda: declaration_coverage(0, 0)),
+        ("watch_declaration_count", lambda: declaration_coverage(4, -1)),
+    ), InputError)
