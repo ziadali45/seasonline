@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from datetime import date, timedelta
 from typing import NamedTuple
 
+from seasonline.board_shapes import verdict_count
 from seasonline.cup_planning import CupFixtureSlot, _checked_slots
 from seasonline.errors import refuse_input_if as _load_bad
 from seasonline.money import basis_points_of
@@ -121,7 +122,7 @@ def weekly_load_summaries(slots: Sequence[CupFixtureSlot], *, cup_competition: s
                        if row.load_team_id == weekly_team]
         weekly_busiest = max(weekly_mine, key=lambda row: (
             row.load_total, -row.load_week_start.toordinal()))
-        weekly_over = sum(1 for row in weekly_mine if row.load_verdict == "overloaded")
+        weekly_over = verdict_count(weekly_mine, "load_verdict", "overloaded")
         weekly_multi = sum(1 for row in weekly_mine
                            if len(row.load_competitions) > 1)
         weekly_verdict = ("overloaded" if weekly_over
@@ -398,7 +399,7 @@ def congestion_summary(slots: Sequence[CupFixtureSlot], *,
         max_per_week=max_per_week, cup_competition=cup_competition,
         playoff_competition=playoff_competition)
     summary_worst = max(summary_risk, key=lambda row: (row.risk_score, -row.risk_team_id))
-    summary_overloaded_weeks = sum(1 for row in summary_board if row.load_verdict == "overloaded")
+    summary_overloaded_weeks = verdict_count(summary_board, "load_verdict", "overloaded")
     summary_cross = sum(row.risk_cross_breaches for row in summary_risk)
     summary_at_risk = sum(1 for row in summary_risk
                           if row.risk_verdict == "postpone")

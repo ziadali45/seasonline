@@ -11,6 +11,7 @@ coming through.  The board judges the quota, never invents years.
 from collections.abc import Sequence
 from typing import NamedTuple
 
+from seasonline.board_shapes import verdict_count
 from seasonline.errors import refuse_input_if as _credit_bad
 from seasonline.money import basis_points_of
 
@@ -92,7 +93,7 @@ def homegrown_credit_board(entries: Sequence[CreditEntry], *,
             credit_line_credit_bp=basis_points_of(
                 min(best_years, required_years), required_years),
             credit_line_years_short=max(required_years - best_years, 0)))
-    club = sum(1 for line in lines if line.credit_line_status == "club_trained")
+    club = verdict_count(lines, "credit_line_status", "club_trained")
     association = sum(1 for line in lines
                       if line.credit_line_status == "association_trained")
     homegrown = club + association

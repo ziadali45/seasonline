@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from seasonline.board_shapes import team_board
 from seasonline.eligibility_rules import age_band_codes
 from seasonline.errors import RefusalError, require_reason
 from seasonline.repository import Repository, atomic
@@ -187,11 +188,11 @@ def roster_status(repo: Repository, team_id: int, *, season_id: int) -> dict[str
         "SELECT SUM(status = 'approved') AS approved, SUM(status = 'pending') AS pending"
         " FROM registrations WHERE team_id = ? AND season_id = ?", (team_id, season_id),) or {}
     roster_approved = int(roster_counts.get("approved") or 0)
-    return {"team_id": team_id, "team": team["name"], "approved": roster_approved,
-        "pending": int(roster_counts.get("pending") or 0),
-        "roster_min": int(division["roster_min"]), "roster_max": int(division["roster_max"]),
-        "meets_minimum": roster_approved >= int(division["roster_min"]),
-        "places_left": int(division["roster_max"]) - roster_approved,}
+    return team_board(team_id, team["name"], approved=roster_approved,
+        pending=int(roster_counts.get("pending") or 0),
+        roster_min=int(division["roster_min"]), roster_max=int(division["roster_max"]),
+        meets_minimum=roster_approved >= int(division["roster_min"]),
+        places_left=int(division["roster_max"]) - roster_approved)
 
 
 def refresh_team_counts(repo: Repository, team_id: int, *, at: str) -> None:

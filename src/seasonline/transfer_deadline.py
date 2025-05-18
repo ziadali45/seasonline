@@ -8,7 +8,7 @@ level.  ``transfer_adapters`` re-exports both names.
 
 from __future__ import annotations
 
-from seasonline.board_shapes import season_board
+from seasonline.board_shapes import season_board, verdict_count
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
 from seasonline.sql_shapes import REGISTRATION_PLAYER_JOIN
@@ -50,8 +50,8 @@ def season_deadline_queue(repo: Repository, season_id: int, *,
               bool(row["paperwork"])) for row in deal_rows]
     queue = deadline_day_queue(deals)
     return season_board(int(queue_season["id"]), None, deadline_on=deadline_on,
-        ready=sum(1 for entry in queue if entry.status == "ready"),
-        blocked=sum(1 for entry in queue if entry.status == "blocked"),
+        ready=verdict_count(queue, "status", "ready"),
+        blocked=verdict_count(queue, "status", "blocked"),
         deals=[{"transfer_id": int(entry.deal_id),
                        "position": entry.position, "status": entry.status,
                        "missing_gates": list(entry.missing_gates)}
