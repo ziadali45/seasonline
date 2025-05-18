@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from datetime import date
 from typing import NamedTuple
 
+from seasonline.board_shapes import verdict_count
 from seasonline.errors import refuse_input_if as _loan_bad
 
 
@@ -60,7 +61,7 @@ def loan_limit_board(entries: Sequence[LoanEntry], *, club: str,
     loan_players = [entry.loan_player for entry in entries]
     _loan_bad(len(set(loan_players)) != len(loan_players), "loan_player_duplicate",
               "a player is on one loan at a time")
-    in_count = sum(1 for entry in entries if entry.loan_direction == "in")
+    in_count = verdict_count(entries, "loan_direction", "in")
     out_count = len(entries) - in_count
     same_in = sum(1 for entry in entries
                   if entry.loan_direction == "in" and entry.loan_same_division)
