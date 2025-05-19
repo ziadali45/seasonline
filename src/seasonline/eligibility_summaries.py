@@ -190,12 +190,12 @@ def census_followthrough_summary(repo: Repository, division_id: int, *, as_of: s
 
 def season_expiry_summary(repo: Repository, *, season_id: int, as_of: str) -> dict[str, object]:
     """One-row season registration expiry verdict for boards."""
-    season_board = season_registration_expiry(repo, season_id=season_id, as_of=as_of)
-    return season_board(season_id, as_of, season=season_board["season"],
-        total=season_board["total"],
-        expiring_within_90_days=season_board["expiring_within_90_days"],
-        earliest_expiry=season_board["earliest_expiry"],
-        teams_at_risk=season_board["teams_at_risk"], blockers=season_board["blockers"])
+    expiry_board = season_registration_expiry(repo, season_id=season_id, as_of=as_of)
+    return season_board(season_id, as_of, season=expiry_board["season"],
+        total=expiry_board["total"],
+        expiring_within_90_days=expiry_board["expiring_within_90_days"],
+        earliest_expiry=expiry_board["earliest_expiry"],
+        teams_at_risk=expiry_board["teams_at_risk"], blockers=expiry_board["blockers"])
 
 
 def season_homegrown_summary(repo: Repository, *, season_id: int,
