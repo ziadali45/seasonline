@@ -17,6 +17,7 @@ from typing import NamedTuple
 
 from seasonline.errors import require_input, require_positive
 from seasonline.repository import Repository
+from seasonline.sql_shapes import assignment_fixture_join
 from seasonline.timeutil import minutes_of, parse_date, parse_time
 from seasonline.verdicts import BlockerVerdict
 
@@ -131,11 +132,8 @@ def official_travel_rest(repo: Repository, official_id: int, *, on: str,
     assignment_rows = repo.store.query(
         "SELECT a.fixture_id, a.travel_km, f.scheduled_on, f.kickoff_at,"
         " d.match_minutes AS duration_minutes"
-        " FROM official_assignments a"
-        " JOIN fixtures f ON f.id = a.fixture_id"
-        " JOIN divisions d ON d.id = f.division_id"
-        " WHERE a.official_id = ?"
-        " AND a.status IN ('offered','confirmed','completed')"
+        + assignment_fixture_join("a.official_id = ?")
+        + " AND a.status IN ('offered','confirmed','completed')"
         " AND f.scheduled_on >= ? AND f.scheduled_on <= ?"
         " ORDER BY f.scheduled_on, f.kickoff_at, a.id", (official_id, first_day, last_day))
     recorded_cap = official_row["max_travel_km"]

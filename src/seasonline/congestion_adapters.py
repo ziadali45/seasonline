@@ -43,6 +43,7 @@ from seasonline.officials_double import (
     role_load_lines,
 )
 from seasonline.repository import Repository
+from seasonline.sql_shapes import ASSIGNMENT_FIXTURE_JOIN, FIXTURE_DIVISION_JOIN
 from seasonline.timeutil import parse_date
 
 
@@ -226,9 +227,10 @@ def season_official_double_duty(repo: Repository, season_id: int, *,
     repo.get("season", season_id)
     duty_from = parse_date(as_of, field="as_of").isoformat()
     duty_rows = repo.store.query("SELECT a.official_id, a.assignment_role, o.full_name,"
-        " f.scheduled_on, d.name AS competition" " FROM official_assignments a"
-        " JOIN officials o ON o.id = a.official_id" " JOIN fixtures f ON f.id = a.fixture_id"
-        " JOIN divisions d ON d.id = f.division_id" " WHERE d.season_id = ? AND f.scheduled_on >= ?"
+        " f.scheduled_on, d.name AS competition FROM official_assignments a"
+        " JOIN officials o ON o.id = a.official_id" + ASSIGNMENT_FIXTURE_JOIN
+        + FIXTURE_DIVISION_JOIN
+        + " WHERE d.season_id = ? AND f.scheduled_on >= ?"
         " AND a.status IN ('confirmed', 'completed')"
         " ORDER BY a.official_id, f.scheduled_on, a.id", (season_id, duty_from))
     if not duty_rows:

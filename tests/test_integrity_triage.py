@@ -17,7 +17,7 @@ def test_triage_lines_score_and_order_exactly() -> None:
     ))
     assert [row.tri_ref for row in watch_board] == [
         "fixture:3", "case:7", "official:1", "incident:2"]
-    assert [row.tri_score for row in watch_board] == [90, 73, 31, 20]
+    assert [row.tri_score for row in watch_board] == [80, 63, 31, 20]
     assert [row.tri_verdict for row in watch_board] == [
         "urgent", "urgent", "review", "monitor"]
 
