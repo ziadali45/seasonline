@@ -22,3 +22,23 @@ def test_result_patterns_over_seeded_season(repo: Repository, setup: dict) -> No
 def test_result_patterns_refuse_empty_season(repo: Repository, setup: dict) -> None:
     with refused("result_patterns_no_fixtures"):
         season_result_patterns(repo, int(setup["season"]["id"]), as_of="2026-09-06")
+
+
+def test_official_pairings_over_seeded_season(repo: Repository, setup: dict,
+                                              official: dict) -> None:
+    from seasonline.integrity_adapters import season_official_pairings
+    from tests.factories import assign_official
+
+    watch_fixture = make_fixture(repo, setup)
+    assign_official(repo, watch_fixture, official)
+    watch_board = season_official_pairings(repo, int(setup["season"]["id"]),
+                                           as_of="2026-09-06")
+    assert watch_board["pairings"] == 2 and watch_board["flagged"] == 0
+    watch_lines = board_lines(watch_board)
+    assert {row["club"] for row in watch_lines} == {
+        setup["teams"][0]["name"], setup["teams"][1]["name"]}
+    assert all(row["appointments"] == 1 and row["official_total"] == 2
+               for row in watch_lines)
+    watch_empty = season_official_pairings(repo, int(setup["season"]["id"]),
+                                           as_of="2026-09-01")
+    assert watch_empty["pairings"] == 0 and watch_empty["lines"] == []

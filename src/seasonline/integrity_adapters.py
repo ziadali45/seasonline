@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from seasonline.board_shapes import season_board, verdict_count
 from seasonline.errors import RefusalError
-from seasonline.integrity_monitor import ResultFact, pattern_lines
+from seasonline.integrity_monitor import PairingFact, ResultFact, pairing_lines, pattern_lines
 from seasonline.repository import Repository
 from seasonline.sql_shapes import FIXTURE_TEAMS_JOIN, FIXTURES_WITH_DIVISION
 from seasonline.timeutil import parse_date
@@ -75,3 +75,45 @@ def season_result_patterns(repo: Repository, season_id: int, *, as_of: str,
                 "half_recorded": row.pat_half_recorded,
                 "flags": list(row.pat_flags), "severity": row.pat_severity,
                 "verdict": row.pat_verdict} for row in board])
+
+
+def season_official_pairings(repo: Repository, season_id: int, *, as_of: str,
+                             min_appointments: int = 3,
+                             concentrated_bp: int = 4000) -> dict[str, object]:
+    """Referee-club repeat pairing concentration for the season."""
+    repo.get("season", season_id)
+    parse_date(as_of, field="as_of")
+    rows = repo.store.query(
+        "SELECT o.id AS official_id, o.full_name,"
+        " COALESCE(t.club_name, t.name) AS club, COUNT(*) AS appointments,"
+        " SUM(t.id = f.home_team_id) AS home_appointments,"
+        " MAX(COALESCE(at.club_name, at.name) = COALESCE(t.club_name, t.name))"
+        " AS affiliated"
+        " FROM official_assignments a JOIN officials o ON o.id = a.official_id"
+        " LEFT JOIN teams at ON at.id = o.affiliated_team_id"
+        " JOIN fixtures f ON f.id = a.fixture_id"
+        " JOIN divisions d ON d.id = f.division_id"
+        " JOIN teams t ON t.id IN (f.home_team_id, f.away_team_id)"
+        " WHERE d.season_id = ? AND f.scheduled_on <= ?"
+        " AND a.assignment_role = 'referee'"
+        " AND a.status IN ('offered', 'confirmed', 'completed')"
+        " GROUP BY o.id, club ORDER BY o.full_name, club", (season_id, as_of))
+    if not rows:
+        return season_board(season_id, as_of, min_appointments=min_appointments,
+            concentrated_bp=concentrated_bp, pairings=0, flagged=0, lines=[])
+    board = pairing_lines(tuple(PairingFact(
+        pair_official_id=int(row["official_id"]), pair_official=str(row["full_name"]),
+        pair_club=str(row["club"]), pair_appointments=int(row["appointments"]),
+        pair_home_appointments=int(row["home_appointments"] or 0),
+        pair_affiliated=bool(row["affiliated"])) for row in rows),
+        min_appointments=min_appointments, concentrated_bp=concentrated_bp)
+    return season_board(season_id, as_of, min_appointments=min_appointments,
+        concentrated_bp=concentrated_bp, pairings=len(board),
+        flagged=verdict_count(board, "pair_verdict", "flagged"),
+        lines=[{"official_id": row.pair_official_id, "official": row.pair_official,
+                "club": row.pair_club, "appointments": row.pair_appointments,
+                "official_total": row.pair_official_total,
+                "share_basis_points": row.pair_share_basis_points,
+                "home_share_basis_points": row.pair_home_share_basis_points,
+                "affiliated": row.pair_affiliated, "flags": list(row.pair_flags),
+                "verdict": row.pair_verdict} for row in board])

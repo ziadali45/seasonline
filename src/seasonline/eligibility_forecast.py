@@ -20,7 +20,11 @@ from seasonline.eligibility_census import AGE_BANDS
 from seasonline.errors import refuse_input_if as _forecast_bad
 from seasonline.money import basis_points_of
 from seasonline.repository import Repository
-from seasonline.sql_shapes import REGISTRATION_PLAYER_JOIN
+from seasonline.sql_shapes import (
+    REGISTRATION_PLAYER_JOIN,
+    REGISTRATION_TEAM_JOIN,
+    TEAM_DIVISION_JOIN,
+)
 from seasonline.timeutil import expiry_bucket, parse_date
 
 EXPIRY_BUCKETS = ("already_expired", "within_30_days", "within_90_days",
@@ -130,8 +134,8 @@ def season_registration_expiry(repo: Repository, *, season_id: int,
     expiry_season = repo.get("season", season_id)
     expiry_rows = repo.store.query(
         "SELECT p.full_name AS player, t.name AS team, r.eligible_until"
-        + REGISTRATION_PLAYER_JOIN +
-        " JOIN teams t ON t.id = r.team_id" " WHERE r.season_id = ? AND r.status = 'approved'"
+        + REGISTRATION_PLAYER_JOIN + REGISTRATION_TEAM_JOIN
+        + " WHERE r.season_id = ? AND r.status = 'approved'"
         " ORDER BY r.eligible_until, p.full_name", (season_id,))
     expiry_verdict = registration_expiry_forecast(tuple(
         ExpiryFact(expiry_player=str(expiry_row["player"]),
@@ -250,8 +254,9 @@ def division_age_transition(repo: Repository, division_id: int, *,
     """
     transition_division = repo.get("division", division_id)
     transition_rows = repo.store.query(
-        "SELECT p.full_name AS player, p.date_of_birth, t.name AS team" + REGISTRATION_PLAYER_JOIN +
-        " JOIN teams t ON t.id = r.team_id" " WHERE t.division_id = ? AND r.status = 'approved'"
+        "SELECT p.full_name AS player, p.date_of_birth, t.name AS team"
+        + REGISTRATION_PLAYER_JOIN + REGISTRATION_TEAM_JOIN
+        + " WHERE t.division_id = ? AND r.status = 'approved'"
         " ORDER BY p.full_name, p.id", (division_id,))
     transition_verdict = age_band_transitions(tuple(
         TransitionFact(transition_player=str(transition_row["player"]),
@@ -358,16 +363,16 @@ def season_homegrown_board(repo: Repository, *, season_id: int, as_of: str, requ
     _forecast_bad(not 1 <= required_years <= 8, "quota_required_years",
                   "required training years must lie in 1..8")
     quota_team_rows = repo.store.query(
-        "SELECT t.id, t.name, t.club_name FROM teams t"
-        " JOIN divisions d ON d.id = t.division_id WHERE d.season_id = ?"
+        "SELECT t.id, t.name, t.club_name FROM teams t" + TEAM_DIVISION_JOIN
+        + " WHERE d.season_id = ?"
         " ORDER BY t.name, t.id", (season_id,))
     quota_squad_rows = repo.store.query(
         "SELECT r.team_id, r.player_id FROM registrations r"
         " WHERE r.season_id = ? AND r.status = 'approved'", (season_id,))
     quota_history_rows = repo.store.query(
         "SELECT r.player_id, r.season_id, t.club_name, t.name AS team_name"
-        " FROM registrations r JOIN teams t ON t.id = r.team_id"
-        " WHERE r.status = 'approved' AND r.player_id IN ("
+        " FROM registrations r" + REGISTRATION_TEAM_JOIN
+        + " WHERE r.status = 'approved' AND r.player_id IN ("
         " SELECT player_id FROM registrations WHERE season_id = ?"
         " AND status = 'approved')", (season_id,))
     quota_club_of_team = {int(str(row["id"])): str(row["club_name"] or row["name"])
@@ -477,8 +482,8 @@ def division_census_followthrough(repo: Repository, division_id: int, *,
     follow_transition = division_age_transition(repo, division_id, as_of=as_of, next_on=next_on)
     follow_rows = repo.store.query(
         "SELECT p.full_name AS player, p.date_of_birth, t.name AS team,"
-        " r.eligible_until FROM registrations r" " JOIN players p ON p.id = r.player_id"
-        " JOIN teams t ON t.id = r.team_id" " WHERE t.division_id = ? AND r.status = 'approved'"
+        " r.eligible_until" + REGISTRATION_PLAYER_JOIN + REGISTRATION_TEAM_JOIN
+        + " WHERE t.division_id = ? AND r.status = 'approved'"
         " ORDER BY p.full_name, p.id", (division_id,))
     follow_day = parse_date(as_of, field="as_of")
     follow_ages = [_age_at(parse_date(str(row["date_of_birth"]),
