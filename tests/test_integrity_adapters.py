@@ -1,0 +1,24 @@
+"""Live integrity boards over a seeded season."""
+
+from seasonline.integrity_adapters import season_result_patterns
+from seasonline.repository import Repository
+from tests.factories import board_lines, make_fixture, record_event, record_result, refused
+
+
+def test_result_patterns_over_seeded_season(repo: Repository, setup: dict) -> None:
+    watch_fixture = make_fixture(repo, setup)
+    record_result(repo, watch_fixture, 6, 0, home_half_score=2, away_half_score=0)
+    record_event(repo, watch_fixture, setup["teams"][0], "goal", 80)
+    watch_board = season_result_patterns(repo, int(setup["season"]["id"]),
+                                         as_of="2026-09-06")
+    assert watch_board["fixtures"] == 1 and watch_board["flagged"] == 1
+    watch_line = board_lines(watch_board)[0]
+    assert watch_line["flags"] == ["blowout"]
+    assert watch_line["margin"] == 6 and watch_line["late_goals"] == 1
+    assert watch_line["half_recorded"] is True
+    assert watch_board["blowout_margin"] == 4 and watch_board["outlier_bp"] == 20000
+
+
+def test_result_patterns_refuse_empty_season(repo: Repository, setup: dict) -> None:
+    with refused("result_patterns_no_fixtures"):
+        season_result_patterns(repo, int(setup["season"]["id"]), as_of="2026-09-06")
