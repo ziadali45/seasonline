@@ -11,7 +11,12 @@ from __future__ import annotations
 
 from seasonline.board_shapes import season_board, verdict_count
 from seasonline.errors import RefusalError
-from seasonline.integrity_boards import DisciplineFact, discipline_lines
+from seasonline.integrity_boards import (
+    DisciplineFact,
+    MovementFact,
+    discipline_lines,
+    movement_lines,
+)
 from seasonline.integrity_monitor import PairingFact, ResultFact, pairing_lines, pattern_lines
 from seasonline.repository import Repository
 from seasonline.sql_shapes import FIXTURE_TEAMS_JOIN, FIXTURES_WITH_DIVISION
@@ -21,8 +26,7 @@ from seasonline.timeutil import parse_date
 def _result_facts(repo: Repository, season_id: int, as_of: str,
                   code: str) -> tuple[ResultFact, ...]:
     """Stored scoreline facts for the season, refusing empty."""
-    repo.get("season", season_id)
-    parse_date(as_of, field="as_of")
+    repo.season_at(season_id, as_of)
     rows = repo.store.query(
         "SELECT f.id AS fixture_id, d.name AS division, f.scheduled_on,"
         " f.status, h.name AS home_name, h.club_name AS home_club,"
@@ -82,8 +86,7 @@ def season_official_pairings(repo: Repository, season_id: int, *, as_of: str,
                              min_appointments: int = 3,
                              concentrated_bp: int = 4000) -> dict[str, object]:
     """Referee-club repeat pairing concentration for the season."""
-    repo.get("season", season_id)
-    parse_date(as_of, field="as_of")
+    repo.season_at(season_id, as_of)
     rows = repo.store.query(
         "SELECT o.id AS official_id, o.full_name,"
         " COALESCE(t.club_name, t.name) AS club, COUNT(*) AS appointments,"
@@ -124,8 +127,7 @@ def season_discipline_anomalies(repo: Repository, season_id: int, *, as_of: str,
                                 min_cases: int = 3, anomaly_bp: int = 20000,
                                 open_floor: int = 2) -> dict[str, object]:
     """Discipline anomaly by club and by appointed referee."""
-    repo.get("season", season_id)
-    parse_date(as_of, field="as_of")
+    repo.season_at(season_id, as_of)
     club_rows = repo.store.query(
         "SELECT COALESCE(t.club_name, t.name) AS club,"
         " COUNT(DISTINCT c.id) AS cases,"
@@ -191,3 +193,45 @@ def season_discipline_anomalies(repo: Repository, season_id: int, *, as_of: str,
         flagged_clubs=verdict_count(club_board, "disc_verdict", "flagged"),
         flagged_officials=verdict_count(official_board, "disc_verdict", "flagged"),
         officials=lines(official_board), lines=lines(club_board))
+
+
+def season_movement_patterns(repo: Repository, season_id: int, *, as_of: str,
+                             min_disrupted: int = 2,
+                             disruption_bp: int = 2500) -> dict[str, object]:
+    """Postponement and forfeit pattern per club."""
+    repo.season_at(season_id, as_of)
+    rows = repo.store.query(
+        "SELECT COALESCE(t.club_name, t.name) AS club, COUNT(*) AS fixtures,"
+        " SUM(f.status = 'postponed') AS postponed,"
+        " SUM(f.status = 'forfeited') AS forfeited,"
+        " SUM(f.status = 'abandoned') AS abandoned,"
+        " SUM(f.originally_on IS NOT NULL AND f.originally_on != f.scheduled_on)"
+        " AS moved,"
+        " SUM(f.status = 'postponed' AND (f.postponed_reason IS NULL"
+        " OR TRIM(f.postponed_reason) = '')) AS reason_missing"
+        " FROM fixtures f JOIN divisions d ON d.id = f.division_id"
+        " JOIN teams t ON t.id IN (f.home_team_id, f.away_team_id)"
+        " WHERE d.season_id = ? AND f.scheduled_on <= ?"
+        " AND f.status != 'cancelled' GROUP BY club ORDER BY club",
+        (season_id, as_of))
+    if not rows:
+        return season_board(season_id, as_of, min_disrupted=min_disrupted,
+            disruption_bp=disruption_bp, clubs=0, flagged=0, lines=[])
+    board = movement_lines(tuple(MovementFact(move_club=str(row["club"]),
+        move_fixtures=int(row["fixtures"] or 0),
+        move_postponed=int(row["postponed"] or 0),
+        move_forfeited=int(row["forfeited"] or 0),
+        move_abandoned=int(row["abandoned"] or 0),
+        move_moved=int(row["moved"] or 0),
+        move_reason_missing=int(row["reason_missing"] or 0)) for row in rows),
+        min_disrupted=min_disrupted, disruption_bp=disruption_bp)
+    return season_board(season_id, as_of, min_disrupted=min_disrupted,
+        disruption_bp=disruption_bp, clubs=len(board),
+        flagged=verdict_count(board, "move_verdict", "flagged"),
+        lines=[{"club": row.move_club, "fixtures": row.move_fixtures,
+                "postponed": row.move_postponed, "forfeited": row.move_forfeited,
+                "abandoned": row.move_abandoned, "moved": row.move_moved,
+                "disrupted": row.move_disrupted,
+                "disruption_basis_points": row.move_disruption_bp,
+                "flags": list(row.move_flags), "verdict": row.move_verdict}
+               for row in board])

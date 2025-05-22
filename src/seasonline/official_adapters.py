@@ -35,8 +35,8 @@ def season_official_assessment(repo: Repository, season_id: int, *,
     response date.  Officials with no offers still appear, with
     zeroed pattern counts, because an unused official is a finding.
     """
-    assessed_season = repo.get("season", season_id)
-    judged_until = parse_date(as_of, field="as_of").isoformat()
+    assessed_season, judged_day = repo.season_at(season_id, as_of)
+    judged_until = judged_day.isoformat()
     panel_rows = repo.store.query(
         "SELECT o.id, o.full_name, o.role, o.qualification_level, o.status,"
         " t.club_name AS affiliated_club, t.name AS affiliated_team"

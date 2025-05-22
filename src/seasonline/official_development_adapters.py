@@ -32,8 +32,8 @@ def development_facts(repo: Repository, season_id: int, *,
     completed assessor appointment on the same fixture; the
     assessor's own appointment is never observed by itself.
     """
-    dev_season = repo.get("season", season_id)
-    dev_until = parse_date(as_of, field="as_of").isoformat()
+    dev_season, dev_day = repo.season_at(season_id, as_of)
+    dev_until = dev_day.isoformat()
     dev_panel = repo.store.query(
         "SELECT o.id, o.full_name, o.role, o.qualification_level, o.status, o.home_city,"
         " t.club_name AS affiliated_club, t.name AS affiliated_team FROM officials o"

@@ -58,3 +58,17 @@ def test_discipline_anomalies_over_seeded_season(repo: Repository, setup: dict) 
     assert watch_alpha["subject"] == setup["teams"][0]["name"]
     assert watch_alpha["cases"] == 3 and watch_alpha["open"] == 3
     assert "open_backlog" in watch_alpha["flags"]
+
+
+def test_movement_patterns_over_seeded_season(repo: Repository, setup: dict) -> None:
+    from seasonline.integrity_adapters import season_movement_patterns
+
+    make_fixture(repo, setup)
+    watch_board = season_movement_patterns(repo, int(setup["season"]["id"]),
+                                           as_of="2026-09-06")
+    assert watch_board["clubs"] == 2 and watch_board["flagged"] == 0
+    assert all(row["fixtures"] == 1 and row["disrupted"] == 0
+               for row in board_lines(watch_board))
+    watch_empty = season_movement_patterns(repo, int(setup["season"]["id"]),
+                                           as_of="2026-09-01")
+    assert watch_empty["clubs"] == 0 and watch_empty["lines"] == []

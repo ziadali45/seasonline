@@ -224,8 +224,8 @@ def season_official_double_duty(repo: Repository, season_id: int, *,
     offered, declined and no-show appointments are not duty yet
     or never were.  A season with no such appointments refuses.
     """
-    repo.get("season", season_id)
-    duty_from = parse_date(as_of, field="as_of").isoformat()
+    _season, duty_day = repo.season_at(season_id, as_of)
+    duty_from = duty_day.isoformat()
     duty_rows = repo.store.query("SELECT a.official_id, a.assignment_role, o.full_name,"
         " f.scheduled_on, d.name AS competition FROM official_assignments a"
         " JOIN officials o ON o.id = a.official_id" + ASSIGNMENT_FIXTURE_JOIN

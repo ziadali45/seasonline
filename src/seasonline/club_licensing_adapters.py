@@ -23,8 +23,7 @@ from seasonline.timeutil import parse_date
 def club_facts(repo: Repository, season_id: int, *,
                as_of: str) -> tuple[ClubFact, ...]:
     """Licensing facts per club team in the season at ``as_of``."""
-    club_season = repo.get("season", season_id)
-    club_until = parse_date(as_of, field="as_of")
+    club_season, club_until = repo.season_at(season_id, as_of)
     club_teams = repo.store.query(
         "SELECT t.id, t.name, t.club_name, t.contact_name, t.contact_email,"
         " d.name AS division, d.tier, d.roster_min, v.name AS venue_name,"
