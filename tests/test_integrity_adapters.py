@@ -42,3 +42,19 @@ def test_official_pairings_over_seeded_season(repo: Repository, setup: dict,
     watch_empty = season_official_pairings(repo, int(setup["season"]["id"]),
                                            as_of="2026-09-01")
     assert watch_empty["pairings"] == 0 and watch_empty["lines"] == []
+
+
+def test_discipline_anomalies_over_seeded_season(repo: Repository, setup: dict) -> None:
+    from seasonline.integrity_adapters import season_discipline_anomalies
+    from tests.factories import make_case, make_player
+
+    watch_player = make_player(repo, "Case Player")
+    for _ in range(3):
+        make_case(repo, watch_player, setup["teams"][0])
+    watch_board = season_discipline_anomalies(repo, int(setup["season"]["id"]),
+                                              as_of="2026-09-06")
+    assert watch_board["clubs"] == 2 and watch_board["officials"] == []
+    watch_alpha = board_lines(watch_board)[0]
+    assert watch_alpha["subject"] == setup["teams"][0]["name"]
+    assert watch_alpha["cases"] == 3 and watch_alpha["open"] == 3
+    assert "open_backlog" in watch_alpha["flags"]
