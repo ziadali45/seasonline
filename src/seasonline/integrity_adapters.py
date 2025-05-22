@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from seasonline.board_shapes import season_board, verdict_count
 from seasonline.errors import RefusalError
+from seasonline.integrity_boards import DisciplineFact, discipline_lines
 from seasonline.integrity_monitor import PairingFact, ResultFact, pairing_lines, pattern_lines
 from seasonline.repository import Repository
 from seasonline.sql_shapes import FIXTURE_TEAMS_JOIN, FIXTURES_WITH_DIVISION
@@ -117,3 +118,76 @@ def season_official_pairings(repo: Repository, season_id: int, *, as_of: str,
                 "home_share_basis_points": row.pair_home_share_basis_points,
                 "affiliated": row.pair_affiliated, "flags": list(row.pair_flags),
                 "verdict": row.pair_verdict} for row in board])
+
+
+def season_discipline_anomalies(repo: Repository, season_id: int, *, as_of: str,
+                                min_cases: int = 3, anomaly_bp: int = 20000,
+                                open_floor: int = 2) -> dict[str, object]:
+    """Discipline anomaly by club and by appointed referee."""
+    repo.get("season", season_id)
+    parse_date(as_of, field="as_of")
+    club_rows = repo.store.query(
+        "SELECT COALESCE(t.club_name, t.name) AS club,"
+        " COUNT(DISTINCT c.id) AS cases,"
+        " COUNT(DISTINCT CASE WHEN c.status = 'decided' THEN c.id END) AS decided,"
+        " COUNT(DISTINCT CASE WHEN c.status IN ('reported','charged','hearing','appealed')"
+        " THEN c.id END) AS open_cases,"
+        " COALESCE(SUM(c.points_deducted), 0) AS points,"
+        " COALESCE(SUM(c.fine_cents), 0) AS fines,"
+        " (SELECT COUNT(*) FROM fixtures f JOIN divisions fd ON fd.id = f.division_id"
+        " JOIN teams ft ON ft.id IN (f.home_team_id, f.away_team_id)"
+        " WHERE fd.season_id = ? AND COALESCE(ft.club_name, ft.name)"
+        " = COALESCE(t.club_name, t.name) AND f.scheduled_on <= ?) AS fixtures"
+        " FROM teams t JOIN divisions d ON d.id = t.division_id"
+        " LEFT JOIN discipline_cases c ON c.team_id = t.id AND c.reported_on <= ?"
+        " WHERE d.season_id = ? GROUP BY club ORDER BY club",
+        (season_id, as_of, as_of, season_id))
+    if not club_rows:
+        raise RefusalError("discipline_anomalies_no_clubs",
+                           f"season {season_id} has no clubs")
+    official_rows = repo.store.query(
+        "SELECT o.full_name AS official, COUNT(DISTINCT c.id) AS cases,"
+        " COUNT(DISTINCT CASE WHEN c.status = 'decided' THEN c.id END) AS decided,"
+        " COUNT(DISTINCT CASE WHEN c.status IN ('reported','charged','hearing','appealed')"
+        " THEN c.id END) AS open_cases,"
+        " COALESCE(SUM(c.points_deducted), 0) AS points,"
+        " COALESCE(SUM(c.fine_cents), 0) AS fines,"
+        " COUNT(DISTINCT a.fixture_id) AS fixtures"
+        " FROM official_assignments a JOIN officials o ON o.id = a.official_id"
+        " JOIN fixtures f ON f.id = a.fixture_id"
+        " JOIN divisions d ON d.id = f.division_id"
+        " LEFT JOIN discipline_cases c ON c.fixture_id = f.id AND c.reported_on <= ?"
+        " WHERE d.season_id = ? AND f.scheduled_on <= ?"
+        " AND a.assignment_role = 'referee'"
+        " AND a.status IN ('offered','confirmed','completed')"
+        " GROUP BY o.id ORDER BY o.full_name", (as_of, season_id, as_of))
+
+    def facts(rows: list, key: str) -> tuple[DisciplineFact, ...]:
+        return tuple(DisciplineFact(disc_subject=str(row[key]),
+            disc_cases=int(row["cases"] or 0), disc_decided=int(row["decided"] or 0),
+            disc_open=int(row["open_cases"] or 0),
+            disc_points_deducted=int(row["points"] or 0),
+            disc_fine_cents=int(row["fines"] or 0),
+            disc_fixtures=int(row["fixtures"] or 0)) for row in rows)
+
+    def lines(rows: tuple) -> list[dict[str, object]]:
+        return [{"subject": row.disc_subject, "cases": row.disc_cases,
+                 "decided": row.disc_decided, "open": row.disc_open,
+                 "points_deducted": row.disc_points_deducted,
+                 "fine_cents": row.disc_fine_cents,
+                 "cases_per_fixture_bp": row.disc_cases_per_fixture_bp,
+                 "median_cases": row.disc_median_cases,
+                 "share_basis_points": row.disc_share_basis_points,
+                 "flags": list(row.disc_flags), "verdict": row.disc_verdict}
+                for row in rows]
+
+    club_board = discipline_lines(facts(club_rows, "club"), min_cases=min_cases,
+                                  anomaly_bp=anomaly_bp, open_floor=open_floor)
+    official_board = discipline_lines(facts(official_rows, "official"),
+        min_cases=min_cases, anomaly_bp=anomaly_bp, open_floor=open_floor) \
+        if official_rows else ()
+    return season_board(season_id, as_of, min_cases=min_cases, anomaly_bp=anomaly_bp,
+        open_floor=open_floor, clubs=len(club_board),
+        flagged_clubs=verdict_count(club_board, "disc_verdict", "flagged"),
+        flagged_officials=verdict_count(official_board, "disc_verdict", "flagged"),
+        officials=lines(official_board), lines=lines(club_board))
