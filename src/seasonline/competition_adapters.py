@@ -47,8 +47,8 @@ def _season_fixture_rows(repo: Repository, season_id: int, *, as_of: str) -> lis
     everything else counts, played or still to play, because
     congestion already suffered is part of the load judged.
     """
-    repo.get("season", season_id)
-    season_from_day = parse_date(as_of, field="as_of").isoformat()
+    _season, season_day = repo.season_at(season_id, as_of)
+    season_from_day = season_day.isoformat()
     return repo.store.query("SELECT f.id AS fixture_id, f.scheduled_on,"
         " d.name AS competition,"
         " h.id AS home_id, h.name AS home_name, h.club_name AS home_club,"
