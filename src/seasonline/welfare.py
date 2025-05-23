@@ -18,6 +18,7 @@ from datetime import date
 from itertools import pairwise
 from typing import NamedTuple
 
+from seasonline.board_shapes import verdict_count
 from seasonline.errors import refuse_input_if as _welfare_bad
 from seasonline.money import basis_points_of
 
@@ -171,10 +172,10 @@ def load_lines(appearances: Sequence[AppearanceFact], *, as_of: date, window_day
                         else "at_cap" if load_minutes == max_minutes
                         or load_played == max_appearances else "clear")
         load_found.append(LoadLine(load_player_id=load_player, load_appearances=load_played,
-            load_starts=sum(1 for row in load_rows if row.appearance_role == "starter"),
+            load_starts=verdict_count(load_rows, "appearance_role", "starter"),
             load_substitute_appearances=sum(1 for row in load_rows
                                             if row.appearance_role == "substitute"),
-            load_unused_bench=sum(1 for row in load_rows if row.appearance_role == "unused"),
+            load_unused_bench=verdict_count(load_rows, "appearance_role", "unused"),
             load_minutes=load_minutes,
             load_competition_names=tuple(sorted({row.appearance_competition for row in load_rows})),
             load_minutes_share_basis_points=basis_points_of(

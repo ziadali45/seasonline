@@ -13,6 +13,7 @@ the board names who is one appearance from that line.
 from collections.abc import Sequence
 from typing import NamedTuple
 
+from seasonline.board_shapes import verdict_count
 from seasonline.errors import refuse_input_if as _dual_bad
 from seasonline.money import basis_points_of
 
@@ -105,7 +106,7 @@ def dual_registration_board(entries: Sequence[DualEntry], *,
             dual_line_senior_basis_points=senior_bp,
             dual_line_blockers=tuple(dual_blockers),
             dual_line_status="blocked" if dual_blockers else "clear"))
-    clear = sum(1 for line in lines if line.dual_line_status == "clear")
+    clear = verdict_count(lines, "dual_line_status", "clear")
     return DualBoard(dual_lines=tuple(lines), dual_clear=clear,
                      dual_blocked=len(lines) - clear,
                      dual_clear_basis_points=basis_points_of(clear, len(lines)))
@@ -182,7 +183,7 @@ def reserve_callup_board(entries: Sequence[CallUpEntry], *,
             callup_line_name=callup_entry.callup_name,
             callup_line_senior_appearances=senior,
             callup_line_remaining=remaining, callup_line_status=status))
-    tallies = {name: sum(1 for line in lines if line.callup_line_status == name)
+    tallies = {name: verdict_count(lines, "callup_line_status", name)
                for name in ("within_cap", "at_cap", "over_cap", "registered")}
     return CallUpBoard(callup_lines=tuple(lines),
                        callup_within_cap=tallies["within_cap"],

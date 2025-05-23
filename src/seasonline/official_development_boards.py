@@ -14,7 +14,7 @@ from collections import Counter
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.board_shapes import lower_median
+from seasonline.board_shapes import lower_median, verdict_count
 from seasonline.errors import refuse_input_if as _board_bad
 from seasonline.money import basis_points_of as _obs_bp
 from seasonline.official_development import (
@@ -217,8 +217,8 @@ def reliability_lines(facts: Sequence[DevOfficialFact], *,
         rel_rows = rel_fact.dev_assignments
         rel_completed = sum(1 for row in rel_rows
                             if row.dev_assignment_status == "completed")
-        rel_declined = sum(1 for row in rel_rows if row.dev_assignment_status == "declined")
-        rel_no_shows = sum(1 for row in rel_rows if row.dev_assignment_status == "no-show")
+        rel_declined = verdict_count(rel_rows, "dev_assignment_status", "declined")
+        rel_no_shows = verdict_count(rel_rows, "dev_assignment_status", "no-show")
         rel_decided = rel_completed + rel_declined + rel_no_shows
         rel_reliability = _obs_bp(rel_completed, rel_decided)
         rel_leads = sorted((row.dev_on - row.dev_confirmed_on).days for row in rel_rows
