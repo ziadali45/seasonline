@@ -175,8 +175,7 @@ def season_archive_compare(repo: Repository, season_id: int, *,
 
 def season_rollover(repo: Repository, season_id: int, *, as_of: str) -> RolloverBoard:
     """Rollover plan for one season from stored entity counts."""
-    rollover_season = repo.get("season", season_id)
-    reading_day = parse_date(as_of, field="as_of")
+    rollover_season, reading_day = repo.season_at(season_id, as_of)
     counts = _season_counts(repo, season_id)
     plan = rollover_plan(
         counts, as_of=reading_day, season_ends_on=parse_date(str(rollover_season["ends_on"]),

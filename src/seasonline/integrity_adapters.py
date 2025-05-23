@@ -14,6 +14,9 @@ from seasonline.errors import RefusalError
 from seasonline.integrity_boards import (
     DisciplineFact,
     MovementFact,
+    ConflictFact,
+    conflict_lines,
+    declaration_coverage,
     discipline_lines,
     movement_lines,
 )
@@ -234,4 +237,53 @@ def season_movement_patterns(repo: Repository, season_id: int, *, as_of: str,
                 "disrupted": row.move_disrupted,
                 "disruption_basis_points": row.move_disruption_bp,
                 "flags": list(row.move_flags), "verdict": row.move_verdict}
+               for row in board])
+
+
+def season_conflict_register(repo: Repository, season_id: int, *, as_of: str,
+                             declared_declarations: int = 0) -> dict[str, object]:
+    """Conflict register audit over the appointed official panel.
+
+    Affiliation is stored; betting and interest declarations are
+    not, so ``declared_declarations`` is the operator's declared
+    count of declarations held outside the system, echoed with
+    its exact coverage of the panel rather than stored here.
+    """
+    repo.season_at(season_id, as_of)
+    rows = repo.store.query(
+        "SELECT o.id AS official_id, o.full_name,"
+        " COALESCE(at.club_name, at.name) AS affiliated_club,"
+        " COUNT(DISTINCT a.id) AS appointments,"
+        " COUNT(DISTINCT CASE WHEN COALESCE(t.club_name, t.name)"
+        " = COALESCE(at.club_name, at.name) THEN a.id END)"
+        " AS affiliated_appointments"
+        " FROM officials o LEFT JOIN teams at ON at.id = o.affiliated_team_id"
+        " LEFT JOIN official_assignments a ON a.official_id = o.id"
+        " AND a.status IN ('offered','confirmed','completed')"
+        " LEFT JOIN fixtures f ON f.id = a.fixture_id AND f.scheduled_on <= ?"
+        " LEFT JOIN divisions d ON d.id = f.division_id AND d.season_id = ?"
+        " LEFT JOIN teams t ON t.id IN (f.home_team_id, f.away_team_id)"
+        " WHERE o.status = 'active' AND (a.id IS NULL OR d.id IS NOT NULL)"
+        " GROUP BY o.id ORDER BY o.full_name", (as_of, season_id))
+    if not rows:
+        raise RefusalError("conflict_register_no_officials",
+                           "no active officials on the panel")
+    board = conflict_lines(tuple(ConflictFact(
+        conf_official_id=int(row["official_id"]), conf_official=str(row["full_name"]),
+        conf_affiliated_club=row["affiliated_club"],
+        conf_appointments=int(row["appointments"] or 0),
+        conf_affiliated_appointments=int(row["affiliated_appointments"] or 0))
+        for row in rows))
+    coverage, coverage_verdict = declaration_coverage(len(board), declared_declarations)
+    return season_board(season_id, as_of,
+        declared_declarations=declared_declarations,
+        declarations_basis="declared_not_stored", officials=len(board),
+        affiliated=sum(1 for row in board if row.conf_affiliated_club),
+        flagged=verdict_count(board, "conf_verdict", "flagged"),
+        coverage_basis_points=coverage, coverage_verdict=coverage_verdict,
+        lines=[{"official_id": row.conf_official_id, "official": row.conf_official,
+                "affiliated_club": row.conf_affiliated_club,
+                "appointments": row.conf_appointments,
+                "affiliated_appointments": row.conf_affiliated_appointments,
+                "flags": list(row.conf_flags), "verdict": row.conf_verdict}
                for row in board])

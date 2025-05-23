@@ -259,8 +259,7 @@ def season_closeout_readiness(repo: Repository, *, season_id: int, as_of: str) -
     """
     from seasonline.fees_closeout import season_fees_closeout
 
-    closeout_season = repo.get("season", season_id)
-    parse_date(as_of, field="as_of")
+    closeout_season, _closeout_day = repo.season_at(season_id, as_of)
     closeout_fees = season_fees_closeout(repo, season_id=season_id, as_of=as_of)
     closeout_fees_blockers = closeout_fees["blockers"]
     closeout_fees_list = (list(closeout_fees_blockers)

@@ -143,8 +143,7 @@ def team_squad_depth(repo: Repository, team_id: int, *, season_id: int,
     rather than refusing: the emptiness is the finding.
     """
     depth_team = repo.get("team", team_id)
-    depth_season = repo.get("season", season_id)
-    parse_date(as_of, field="as_of")
+    depth_season, _depth_day = repo.season_at(season_id, as_of)
     depth_rows = repo.store.query(
         "SELECT p.position, r.eligible_until FROM registrations r"
         " JOIN players p ON p.id = r.player_id"

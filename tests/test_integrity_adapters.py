@@ -72,3 +72,17 @@ def test_movement_patterns_over_seeded_season(repo: Repository, setup: dict) -> 
     watch_empty = season_movement_patterns(repo, int(setup["season"]["id"]),
                                            as_of="2026-09-01")
     assert watch_empty["clubs"] == 0 and watch_empty["lines"] == []
+
+
+def test_conflict_register_over_seeded_season(repo: Repository, setup: dict,
+                                              official: dict) -> None:
+    from seasonline.integrity_adapters import season_conflict_register
+
+    watch_board = season_conflict_register(repo, int(setup["season"]["id"]),
+                                           as_of="2026-09-06",
+                                           declared_declarations=1)
+    assert watch_board["officials"] == 1 and watch_board["flagged"] == 0
+    assert watch_board["coverage_basis_points"] == 10000
+    assert watch_board["coverage_verdict"] == "complete"
+    assert watch_board["declarations_basis"] == "declared_not_stored"
+    assert board_lines(watch_board)[0]["official"] == official["full_name"]
