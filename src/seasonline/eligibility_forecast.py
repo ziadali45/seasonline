@@ -358,8 +358,7 @@ def season_homegrown_board(repo: Repository, *, season_id: int, as_of: str, requ
     appear with a full shortfall -- an empty squad is the least
     compliant squad there is, not an exemption.
     """
-    quota_season = repo.get("season", season_id)
-    parse_date(as_of, field="as_of")
+    quota_season, _quota_day = repo.season_at(season_id, as_of)
     _forecast_bad(not 1 <= required_years <= 8, "quota_required_years",
                   "required training years must lie in 1..8")
     quota_team_rows = repo.store.query(

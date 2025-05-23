@@ -43,8 +43,7 @@ def _approved_squad(repo: Repository, team_id: int, season_id: int) -> list[Row]
 def _checked_squad(repo: Repository, team_id: int, season_id: int,
                    as_of: str, empty_code: str) -> list[Row]:
     """Season and date validated, squad present or typed refusal."""
-    repo.get("season", season_id)
-    parse_date(as_of, field="as_of")
+    repo.season_at(season_id, as_of)
     squad = _approved_squad(repo, team_id, season_id)
     if not squad:
         raise RefusalError(empty_code, "team has no approved squad this season")

@@ -101,8 +101,7 @@ def season_dual_registration(repo: Repository, season_id: int, *,
     """
     from seasonline.reserve_pathway import DualEntry, dual_registration_board
 
-    dual_season = repo.get("season", season_id)
-    parse_date(as_of, field="as_of")
+    dual_season, _dual_day = repo.season_at(season_id, as_of)
     dual_rows = repo.store.query(
         "SELECT r.player_id, p.full_name, r.team_id, t.name AS team_name,"
         " d.max_age, r.consent_recorded FROM registrations r"
