@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from datetime import date, timedelta
 from typing import NamedTuple
 
+from seasonline.board_shapes import verdict_count
 from seasonline.errors import refuse_input_if as _blackout_bad
 from seasonline.money import basis_points_of
 
@@ -115,7 +116,7 @@ def blackout_board(fixtures: Sequence[YouthFixture],
             blackout_on=youth_fixture.youth_on,
             blackout_windows=hit_windows,
             blackout_status="blocked" if hit_windows else "clear"))
-    blocked = sum(1 for line in lines if line.blackout_status == "blocked")
+    blocked = verdict_count(lines, "blackout_status", "blocked")
     return BlackoutBoard(
         blackout_lines=tuple(lines), blackout_blocked=blocked,
         blackout_clear=len(lines) - blocked,

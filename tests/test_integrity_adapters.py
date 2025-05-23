@@ -86,3 +86,20 @@ def test_conflict_register_over_seeded_season(repo: Repository, setup: dict,
     assert watch_board["coverage_verdict"] == "complete"
     assert watch_board["declarations_basis"] == "declared_not_stored"
     assert board_lines(watch_board)[0]["official"] == official["full_name"]
+
+
+def test_integrity_triage_composes_cases_and_flags(repo: Repository, setup: dict,
+                                                   official: dict) -> None:
+    from seasonline.integrity_views import season_integrity_triage
+    from tests.factories import make_case, make_player
+
+    watch_fixture = make_fixture(repo, setup)
+    record_result(repo, watch_fixture, 6, 0, home_half_score=2, away_half_score=0)
+    make_case(repo, make_player(repo, "Queue Player"), setup["teams"][0])
+    watch_board = season_integrity_triage(repo, int(setup["season"]["id"]),
+                                          as_of="2026-09-06")
+    watch_kinds = {row["kind"] for row in board_lines(watch_board)}
+    assert "result_pattern" in watch_kinds and "discipline_case" in watch_kinds
+    watch_scores = [row["score"] for row in board_lines(watch_board)]
+    assert watch_scores == sorted(watch_scores, reverse=True)
+    assert watch_board["items"] == len(watch_scores)
