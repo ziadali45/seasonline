@@ -20,15 +20,15 @@ from seasonline.integrity_boards import (
     discipline_lines,
     movement_lines,
 )
-from seasonline.integrity_monitor import PairingFact, ResultFact, pairing_lines, pattern_lines
+from seasonline.integrity_monitor import PairingFact, ResultFact, checked_pattern_thresholds, pairing_lines, pattern_lines
 from seasonline.repository import Repository
 from seasonline.sql_shapes import FIXTURE_TEAMS_JOIN, FIXTURES_WITH_DIVISION
 from seasonline.timeutil import parse_date
 
 
-def _result_facts(repo: Repository, season_id: int, as_of: str,
-                  code: str) -> tuple[ResultFact, ...]:
-    """Stored scoreline facts for the season, refusing empty."""
+def _result_facts(repo: Repository, season_id: int,
+                  as_of: str) -> tuple[ResultFact, ...]:
+    """Stored scoreline facts for the season by ``as_of``."""
     repo.season_at(season_id, as_of)
     rows = repo.store.query(
         "SELECT f.id AS fixture_id, d.name AS division, f.scheduled_on,"
@@ -45,8 +45,6 @@ def _result_facts(repo: Repository, season_id: int, as_of: str,
         " LEFT JOIN match_events e ON e.fixture_id = f.id AND e.status != 'void'"
         " WHERE d.season_id = ? AND f.scheduled_on <= ?"
         " GROUP BY f.id ORDER BY f.scheduled_on, f.id", (season_id, as_of))
-    if not rows:
-        raise RefusalError(code, f"season {season_id} has no fixtures by {as_of}")
     return tuple(ResultFact(res_fixture_id=int(row["fixture_id"]),
         res_division=str(row["division"]),
         res_home=str(row["home_club"] or row["home_name"]),
@@ -64,8 +62,14 @@ def season_result_patterns(repo: Repository, season_id: int, *, as_of: str,
                            blowout_margin: int = 4, outlier_bp: int = 20000,
                            late_flurry_goals: int = 3) -> dict[str, object]:
     """Unusual scoreline patterns per played fixture."""
-    board = pattern_lines(_result_facts(repo, season_id, as_of,
-                                        "result_patterns_no_fixtures"),
+    checked_pattern_thresholds(blowout_margin=blowout_margin, outlier_bp=outlier_bp,
+                               late_flurry_goals=late_flurry_goals)
+    facts = _result_facts(repo, season_id, as_of)
+    if not facts:
+        return season_board(season_id, as_of, blowout_margin=blowout_margin,
+            outlier_bp=outlier_bp, late_flurry_goals=late_flurry_goals,
+            fixtures=0, flagged=0, unmeasured=0, lines=[])
+    board = pattern_lines(facts,
                           blowout_margin=blowout_margin, outlier_bp=outlier_bp,
                           late_flurry_goals=late_flurry_goals)
     return season_board(season_id, as_of, blowout_margin=blowout_margin,

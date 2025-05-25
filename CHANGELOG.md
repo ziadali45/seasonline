@@ -6,8 +6,8 @@ semantic versioning; the version in `pyproject.toml` and
 
 ## Unreleased
 
-Calendar harmonisation, player welfare, official pathway, club licensing, gate and broadcast depth
-(489 commands; 38 entities, 23 reports, 20 checks).
+Calendar harmonisation, player welfare, official pathway, club licensing, gate, broadcast and
+integrity depth (495 commands; 38 entities, 23 reports, 20 checks).
 
 - `season calendar-clashes`, `season protected-dates`,
   `season calendar-density`, `season free-dates`,
@@ -17,6 +17,12 @@ Calendar harmonisation, player welfare, official pathway, club licensing, gate a
   officials, protected windows with buffers, density per club,
   harmonised free dates, postponement knock-on and division
   span overlap against the season window.
+- `season result-patterns`, `season official-pairings`,
+  `season discipline-anomalies`, `season movement-patterns`,
+  `season conflict-register` and `season integrity-triage`
+  monitor integrity from stored scores, half scores, late
+  events, assignments, cases, incidents and fixture statuses;
+  declaration coverage is a declared parameter, never stored.
 - `season official-progression`, `season official-fatigue`,
   `season official-mentors`, `season official-observation`,
   `season official-reliability` and `season official-pathway`

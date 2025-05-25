@@ -107,6 +107,17 @@ def _leader(home: int, away: int) -> int:
     return (home > away) - (home < away)
 
 
+def checked_pattern_thresholds(*, blowout_margin: int, outlier_bp: int,
+                               late_flurry_goals: int) -> None:
+    """Declared pattern thresholds, refused outside their ranges."""
+    _watch_bad(not 1 <= blowout_margin <= 20, "watch_blowout_margin",
+               "blowout margin must lie in 1..20 goals")
+    _watch_bad(not 10000 <= outlier_bp <= 100000, "watch_outlier_bp",
+               "outlier multiple must lie in 10000..100000 basis points")
+    _watch_bad(not 1 <= late_flurry_goals <= 20, "watch_late_flurry",
+               "late flurry floor must lie in 1..20 goals")
+
+
 def pattern_lines(facts: Sequence[ResultFact], *, blowout_margin: int = 4,
                   outlier_bp: int = 20000, late_flurry_goals: int = 3
                   ) -> tuple[PatternLine, ...]:
@@ -121,12 +132,8 @@ def pattern_lines(facts: Sequence[ResultFact], *, blowout_margin: int = 4,
     match-event goals from the seventy-fifth minute.  A missing
     half score is reported unmeasured, never read as level.
     """
-    _watch_bad(not 1 <= blowout_margin <= 20, "watch_blowout_margin",
-               "blowout margin must lie in 1..20 goals")
-    _watch_bad(not 10000 <= outlier_bp <= 100000, "watch_outlier_bp",
-               "outlier multiple must lie in 10000..100000 basis points")
-    _watch_bad(not 1 <= late_flurry_goals <= 20, "watch_late_flurry",
-               "late flurry floor must lie in 1..20 goals")
+    checked_pattern_thresholds(blowout_margin=blowout_margin, outlier_bp=outlier_bp,
+                               late_flurry_goals=late_flurry_goals)
     played = [row for row in checked_results(facts)
               if row.res_status == "played" and row.res_home_score is not None
               and row.res_result_status != "void"]
