@@ -19,9 +19,10 @@ def test_result_patterns_over_seeded_season(repo: Repository, setup: dict) -> No
     assert watch_board["blowout_margin"] == 4 and watch_board["outlier_bp"] == 20000
 
 
-def test_result_patterns_refuse_empty_season(repo: Repository, setup: dict) -> None:
-    with refused("result_patterns_no_fixtures"):
-        season_result_patterns(repo, int(setup["season"]["id"]), as_of="2026-09-06")
+def test_result_patterns_empty_season(repo: Repository, setup: dict) -> None:
+    watch_board = season_result_patterns(repo, int(setup["season"]["id"]),
+                                         as_of="2026-09-06")
+    assert watch_board["fixtures"] == 0 and watch_board["lines"] == []
 
 
 def test_official_pairings_over_seeded_season(repo: Repository, setup: dict,

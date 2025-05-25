@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-38 entities, 23 reports, 20 integrity checks, 489 commands.
+38 entities, 23 reports, 20 integrity checks, 495 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
@@ -184,7 +184,20 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    fixtures and their slot knock-on, `season
    evening-floodlights` audits evening kickoffs under lights,
    and `season slot-balance` balances prime-slot exposure
-   per club.
+   per club.  Integrity monitoring judges stored rows only:
+   `season result-patterns` flags blowouts, scoreline outliers
+   against each division's median, late swings from stored
+   half scores and late-goal flurries, `season
+   official-pairings` measures referee-club repeat
+   concentration, `season discipline-anomalies` compares club
+   and referee case loads with the season median, `season
+   movement-patterns` audits postponement and forfeit patterns
+   per club, `season conflict-register` checks stored official
+   affiliation against appointments (betting declarations are
+   not stored, so their count is a declared parameter echoed
+   with exact panel coverage), and `season integrity-triage`
+   orders open cases, incidents and anomaly flags into one
+   scored queue.  Flags are triage prompts, never findings.
 6. **Read the table** — `standings` computes the table as a pure function of
    played results: points, head-to-head points among tied teams, head-to-head
    difference, overall difference, scores for, disciplinary points, then

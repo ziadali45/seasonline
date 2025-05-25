@@ -778,6 +778,16 @@ evening fixtures without an active floodlit venue, and
 `season slot-balance` flags prime-heavy and prime-starved
 clubs.  No broadcast slot or rights row is stored; windows
 are declared in exact minutes.
+Integrity boards judge stored rows at declared thresholds:
+`season result-patterns` flags blowouts, division-median
+scoreline outliers, half-score late swings and late flurries,
+`season official-pairings` concentrates referee-club repeats,
+`season discipline-anomalies` compares club and referee loads
+with the median, `season movement-patterns` audits disrupted
+fixtures per club, `season conflict-register` audits stored
+affiliation (declarations are declared, not stored), and
+`season integrity-triage` scores open cases, incidents and
+flags into one queue.
 
 ## Analytics and league health
 
