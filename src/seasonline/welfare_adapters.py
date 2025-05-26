@@ -35,9 +35,8 @@ from seasonline.welfare_squad import (
 def _season_appearances(repo: Repository, season_id: int, *,
                         as_of: str) -> tuple[list[AppearanceFact], dict[int, str]]:
     """Derived appearances and player names for a season to a date."""
-    welfare_season = repo.get("season", season_id)
-    _ = welfare_season["starts_on"]
-    welfare_day = parse_date(as_of, field="as_of").isoformat()
+    _welfare_season, welfare_date = repo.season_at(season_id, as_of)
+    welfare_day = welfare_date.isoformat()
     welfare_sheets = repo.store.query(
         "SELECT ts.team_id, ts.starters, ts.substitutes, f.id AS fixture_id,"
         " f.scheduled_on, d.name AS competition, d.match_minutes"
@@ -157,9 +156,8 @@ def team_rotation_depth(repo: Repository, team_id: int, *, season_id: int, as_of
                         thin_starters: int = 13) -> dict[str, object]:
     """Rotation depth and welfare risk for one team's squad."""
     rotation_team = repo.get("team", team_id)
-    rotation_season_row = repo.get("season", season_id)
-    _ = rotation_season_row["name"]
-    rotation_day = parse_date(as_of, field="as_of").isoformat()
+    _rotation_season, rotation_date = repo.season_at(season_id, as_of)
+    rotation_day = rotation_date.isoformat()
     rotation_registered = [int(row["player_id"]) for row in repo.store.query(
         "SELECT player_id FROM registrations WHERE team_id = ? AND season_id = ?"
         " AND status = 'approved' ORDER BY player_id", (team_id, season_id))]
@@ -234,9 +232,8 @@ def season_return_readiness(repo: Repository, season_id: int, *, as_of: str) -> 
     neither reads blocked on missing clearance, never fit by
     default.
     """
-    return_season = repo.get("season", season_id)
-    _ = return_season["ends_on"]
-    return_day = parse_date(as_of, field="as_of").isoformat()
+    _return_season, return_date = repo.season_at(season_id, as_of)
+    return_day = return_date.isoformat()
     return_rows = _approved_players(repo, season_id)
     if not return_rows:
         raise RefusalError("return_readiness_no_registered",
