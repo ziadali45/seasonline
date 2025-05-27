@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from seasonline.board_shapes import season_board
+from seasonline.board_shapes import division_board, season_board
 from seasonline.eligibility_depth import (
     availability_depth,
     homegrown_pathway_forecast,
@@ -176,16 +176,15 @@ def census_followthrough_summary(repo: Repository, division_id: int, *, as_of: s
     census_profile = census_board["profile"]
     census_transition = census_board["transition"]
     census_expiry = census_board["expiry"]
-    return {"division_id": division_id, "division": census_board["division"],
-            "players": census_board["players"],
-            "median_age": (census_profile["median_age"]
-                           if isinstance(census_profile, dict) else None),
-            "moved": (census_transition["moved"]
-                      if isinstance(census_transition, dict) else None),
-            "expiring_within_90_days": (
-                census_expiry["expiring_within_90_days"]
-                if isinstance(census_expiry, dict) else None),
-            "blockers": census_board["blockers"]}
+    return division_board(division_id, census_board["division"],
+        players=census_board["players"],
+        median_age=(census_profile["median_age"]
+                    if isinstance(census_profile, dict) else None),
+        moved=(census_transition["moved"]
+               if isinstance(census_transition, dict) else None),
+        expiring_within_90_days=(census_expiry["expiring_within_90_days"]
+                                 if isinstance(census_expiry, dict) else None),
+        blockers=census_board["blockers"])
 
 
 def season_expiry_summary(repo: Repository, *, season_id: int, as_of: str) -> dict[str, object]:
@@ -225,12 +224,11 @@ def division_transition_summary(repo: Repository, division_id: int, *, as_of: st
                                 next_on: str) -> dict[str, object]:
     """One-row division age-transition verdict for boards."""
     transition_board = division_age_transition(repo, division_id, as_of=as_of, next_on=next_on)
-    return {"division_id": division_id, "division": transition_board["division"],
-            "as_of": as_of, "next_on": next_on, "players": transition_board["players"],
-            "moved": transition_board["moved"],
-            "ageing_out": transition_board["ageing_out"],
-            "entering_senior": transition_board["entering_senior"],
-            "blockers": transition_board["blockers"]}
+    return division_board(division_id, transition_board["division"], as_of,
+        next_on=next_on, players=transition_board["players"],
+        moved=transition_board["moved"], ageing_out=transition_board["ageing_out"],
+        entering_senior=transition_board["entering_senior"],
+        blockers=transition_board["blockers"])
 
 
 def division_eligibility_summary(repo: Repository, division_id: int, *, as_of: str,
@@ -239,17 +237,15 @@ def division_eligibility_summary(repo: Repository, division_id: int, *, as_of: s
     eligibility_board = division_census_followthrough(
         repo, division_id, as_of=as_of, next_on=next_on)
     eligibility_blockers = eligibility_board["blockers"]
-    return {"division_id": division_id, "division": eligibility_board["division"],
-            "as_of": as_of, "next_on": next_on, "players": eligibility_board["players"],
-            "bands": eligibility_board["bands"],
-            "outside_band_count": eligibility_board["outside_band_count"],
-            "profile": eligibility_board["profile"],
-            "transition": eligibility_board["transition"],
-            "expiry": eligibility_board["expiry"],
-            "blocker_count": (len(eligibility_blockers)
-                              if isinstance(eligibility_blockers, list)
-                              else 0),
-            "blockers": eligibility_blockers}
+    return division_board(division_id, eligibility_board["division"], as_of,
+        next_on=next_on, players=eligibility_board["players"],
+        bands=eligibility_board["bands"],
+        outside_band_count=eligibility_board["outside_band_count"],
+        profile=eligibility_board["profile"],
+        transition=eligibility_board["transition"], expiry=eligibility_board["expiry"],
+        blocker_count=len(eligibility_blockers)
+        if isinstance(eligibility_blockers, list) else 0,
+        blockers=eligibility_blockers)
 
 
 def season_eligibility_summary(repo: Repository, *, season_id: int, as_of: str,

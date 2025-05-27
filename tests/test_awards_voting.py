@@ -45,3 +45,63 @@ def test_shortlist_lines_refuse_malformed_facts() -> None:
         ("vote_nominee_counts",
          lambda: shortlist_lines((nominee_row(nom_starts=99),))),
     ), InputError)
+
+
+def test_turnout_verdict_window_and_quorum() -> None:
+    from seasonline.awards_voting import turnout_verdict
+
+    vote_open = turnout_verdict(opens_on="2027-05-01", closes_on="2027-05-14",
+                                as_of="2027-05-10", eligible_voters=40,
+                                ballots_cast=10)
+    assert vote_open.vote_window_days == 14 and vote_open.vote_days_remaining == 4
+    assert vote_open.vote_turnout_basis_points == 2500
+    assert vote_open.vote_state == "open" and vote_open.vote_verdict == "quorum_at_risk"
+    vote_closed = turnout_verdict(opens_on="2027-05-01", closes_on="2027-05-14",
+                                  as_of="2027-05-20", eligible_voters=40,
+                                  ballots_cast=24)
+    assert vote_closed.vote_state == "closed"
+    assert vote_closed.vote_verdict == "quorum_met"
+    assert vote_closed.vote_turnout_basis_points == 6000
+    assert_refusals((
+        ("vote_window_order", lambda: turnout_verdict(
+            opens_on="2027-05-14", closes_on="2027-05-01", as_of="2027-05-10",
+            eligible_voters=40, ballots_cast=0)),
+        ("vote_ballots_cast", lambda: turnout_verdict(
+            opens_on="2027-05-01", closes_on="2027-05-14", as_of="2027-05-10",
+            eligible_voters=40, ballots_cast=41)),
+        ("vote_quorum", lambda: turnout_verdict(
+            opens_on="2027-05-01", closes_on="2027-05-14", as_of="2027-05-10",
+            eligible_voters=40, ballots_cast=0, quorum_bp=0)),
+    ), InputError)
+
+
+def test_tally_lines_weighted_points_and_exact_ties() -> None:
+    from seasonline.awards_voting import TallyFact, tally_lines
+
+    vote_board = tally_lines((
+        TallyFact("Alex Star", 4, 2, 1),
+        TallyFact("Ben Bench", 5, 1, 2),
+        TallyFact("Cal Carded", 1, 0, 0),
+    ))
+    assert [row.tally_subject for row in vote_board] == [
+        "Ben Bench", "Alex Star", "Cal Carded"]
+    assert [row.tally_weighted_points for row in vote_board] == [19, 17, 3]
+    assert [row.tally_rank for row in vote_board] == [1, 2, 3]
+    assert vote_board[0].tally_verdict == "winner"
+    assert vote_board[0].tally_share_basis_points == 4871
+    vote_tied = tally_lines((TallyFact("Alex Star", 2, 0, 0),
+                             TallyFact("Ben Bench", 0, 3, 0),
+                             TallyFact("Cal Carded", 0, 0, 1)))
+    assert [row.tally_rank for row in vote_tied] == [1, 1, 3]
+    assert [row.tally_verdict for row in vote_tied] == [
+        "tied_winner", "tied_winner", "placed"]
+    assert all(row.tally_tied for row in vote_tied[:2])
+    assert_refusals((
+        ("vote_tally_empty", lambda: tally_lines(())),
+        ("vote_weights", lambda: tally_lines(
+            (TallyFact("Alex Star", 1),), player_weight=0, coach_weight=0,
+            media_weight=0)),
+        ("vote_tally_duplicate", lambda: tally_lines(
+            (TallyFact("Alex Star", 1), TallyFact("Alex Star", 2)))),
+        ("vote_tally_votes", lambda: tally_lines((TallyFact("Alex Star", -1),))),
+    ), InputError)

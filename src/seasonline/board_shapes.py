@@ -47,6 +47,16 @@ def team_board(team_id: int, team: object, season_id: int | None = None,
     return board
 
 
+def division_board(division_id: int, division: object,
+                   as_of: str | None = None, **counts: object) -> dict[str, object]:
+    """Division board dict: division header, then as_of, then counts."""
+    board: dict[str, object] = {"division_id": division_id, "division": division}
+    if as_of is not None:
+        board["as_of"] = as_of
+    board.update(counts)
+    return board
+
+
 def lower_median(values: list[int]) -> int | None:
     """Lower median of exact integer readings, None when empty.
 
