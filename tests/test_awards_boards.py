@@ -34,3 +34,33 @@ def test_readiness_verdict_refuses_malformed_counts() -> None:
             ReadinessFact("awards", ready_brackets_complete=2,
                           ready_brackets_total=1))),
     ), InputError)
+
+
+def test_honours_lines_flag_mismatch_and_missing_trophy() -> None:
+    from seasonline.awards_boards import HonoursFact, honours_lines
+
+    vote_board = honours_lines((
+        HonoursFact("Premier Cup", 1, "Premier Cup Champions", "Alpha", "Alpha",
+                    "awarded", "held"),
+        HonoursFact("Premier Cup", 2, "Premier Cup Runners-up", "Beta", "Gamma",
+                    None, "held"),
+        HonoursFact("Premier Cup", 3, "Premier Cup Third place", "Delta", "Delta",
+                    None, "scheduled"),
+        HonoursFact("County Cup", 1, "County Cup Champions", "Alpha", None,
+                    None, None),
+    ))
+    assert [(row.hon_bracket, row.hon_place) for row in vote_board] == [
+        ("County Cup", 1), ("Premier Cup", 2), ("Premier Cup", 3),
+        ("Premier Cup", 1)]
+    assert vote_board[0].hon_flags == ("ceremony_missing",)
+    assert vote_board[1].hon_flags == ("podium_mismatch", "trophy_not_awarded")
+    assert vote_board[2].hon_verdict == "pending"
+    assert vote_board[3].hon_verdict == "consistent"
+    assert_refusals((
+        ("vote_honours_empty", lambda: honours_lines(())),
+        ("vote_honours_place", lambda: honours_lines((
+            HonoursFact("Cup", 4, "Cup Fourth", "Alpha", "Alpha", None, None),))),
+        ("vote_honours_duplicate", lambda: honours_lines((
+            HonoursFact("Cup", 1, "Cup Champions", "Alpha", "Alpha", None, None),
+            HonoursFact("Cup", 1, "Cup Champions", "Alpha", "Alpha", None, None)))),
+    ), InputError)

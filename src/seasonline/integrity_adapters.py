@@ -9,18 +9,24 @@ Nothing here writes.
 
 from __future__ import annotations
 
-from seasonline.board_shapes import season_board, verdict_count
+from seasonline.board_shapes import board_lines, season_board, verdict_count
 from seasonline.errors import RefusalError
 from seasonline.integrity_boards import (
+    ConflictFact,
     DisciplineFact,
     MovementFact,
-    ConflictFact,
     conflict_lines,
     declaration_coverage,
     discipline_lines,
     movement_lines,
 )
-from seasonline.integrity_monitor import PairingFact, ResultFact, checked_pattern_thresholds, pairing_lines, pattern_lines
+from seasonline.integrity_monitor import (
+    PairingFact,
+    ResultFact,
+    checked_pattern_thresholds,
+    pairing_lines,
+    pattern_lines,
+)
 from seasonline.repository import Repository
 from seasonline.sql_shapes import FIXTURE_TEAMS_JOIN, FIXTURES_WITH_DIVISION
 from seasonline.timeutil import parse_date
@@ -76,17 +82,16 @@ def season_result_patterns(repo: Repository, season_id: int, *, as_of: str,
         outlier_bp=outlier_bp, late_flurry_goals=late_flurry_goals,
         fixtures=len(board), flagged=verdict_count(board, "pat_verdict", "flagged"),
         unmeasured=verdict_count(board, "pat_verdict", "unmeasured"),
-        lines=[{"fixture_id": row.pat_fixture_id, "division": row.pat_division,
-                "home": row.pat_home, "away": row.pat_away,
-                "on": row.pat_on.isoformat(), "home_score": row.pat_home_score,
-                "away_score": row.pat_away_score, "margin": row.pat_margin,
-                "total_goals": row.pat_total_goals,
-                "median_total": row.pat_median_total,
-                "median_margin": row.pat_median_margin,
-                "late_goals": row.pat_late_goals,
-                "half_recorded": row.pat_half_recorded,
-                "flags": list(row.pat_flags), "severity": row.pat_severity,
-                "verdict": row.pat_verdict} for row in board])
+        lines=board_lines(board, ("fixture_id", "pat_fixture_id"),
+            ("division", "pat_division"), ("home", "pat_home"), ("away", "pat_away"),
+            ("on", lambda row: row.pat_on.isoformat()),
+            ("home_score", "pat_home_score"), ("away_score", "pat_away_score"),
+            ("margin", "pat_margin"), ("total_goals", "pat_total_goals"),
+            ("median_total", "pat_median_total"), ("median_margin", "pat_median_margin"),
+            ("late_goals", "pat_late_goals"), ("half_recorded", "pat_half_recorded"),
+            ("flags", lambda row: list(row.pat_flags)),
+            ("severity", "pat_severity"),
+            ("verdict", "pat_verdict")))
 
 
 def season_official_pairings(repo: Repository, season_id: int, *, as_of: str,
@@ -121,13 +126,14 @@ def season_official_pairings(repo: Repository, season_id: int, *, as_of: str,
     return season_board(season_id, as_of, min_appointments=min_appointments,
         concentrated_bp=concentrated_bp, pairings=len(board),
         flagged=verdict_count(board, "pair_verdict", "flagged"),
-        lines=[{"official_id": row.pair_official_id, "official": row.pair_official,
-                "club": row.pair_club, "appointments": row.pair_appointments,
-                "official_total": row.pair_official_total,
-                "share_basis_points": row.pair_share_basis_points,
-                "home_share_basis_points": row.pair_home_share_basis_points,
-                "affiliated": row.pair_affiliated, "flags": list(row.pair_flags),
-                "verdict": row.pair_verdict} for row in board])
+        lines=board_lines(board, ("official_id", "pair_official_id"),
+            ("official", "pair_official"), ("club", "pair_club"),
+            ("appointments", "pair_appointments"), ("official_total", "pair_official_total"),
+            ("share_basis_points", "pair_share_basis_points"),
+            ("home_share_basis_points", "pair_home_share_basis_points"),
+            ("affiliated", "pair_affiliated"),
+            ("flags", lambda row: list(row.pair_flags)),
+            ("verdict", "pair_verdict")))
 
 
 def season_discipline_anomalies(repo: Repository, season_id: int, *, as_of: str,

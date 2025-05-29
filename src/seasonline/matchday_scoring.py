@@ -103,7 +103,7 @@ def matchday_scoring(repo: Repository, *, on: str,
     if division_id is not None:  # scoring scoped to one division
         repo.get("division", division_id)  # refuse unknown scoring division
     result_rows = repo.store.query("SELECT r.fixture_id, r.home_score, r.away_score, r.attendance,"
-        " r.status AS result_status FROM results r" + RESULT_FIXTURE_JOIN
+        " r.status AS result_status FROM results r" + RESULT_FIXTURE_JOIN +
         " WHERE f.scheduled_on = ? AND r.status != 'void'"
         " AND (? IS NULL OR f.division_id = ?) ORDER BY f.kickoff_at, f.id",
         (scoring_day.isoformat(), division_id, division_id))
