@@ -17,6 +17,7 @@ from seasonline.sql_shapes import (
     REGISTRATION_COUNT,
     REGISTRATION_PLAYER_LEFT_JOIN,
     REGISTRATION_TEAM_LEFT_JOIN,
+    RESULT_FIXTURE_JOIN,
     TEAM_DIVISION_JOIN,
     upcoming_fixture_clause,
 )
@@ -50,7 +51,7 @@ CHECKS: tuple[Check, ...] = (
           "SELECT COUNT(*) FROM fixtures f WHERE f.status = 'played' AND NOT EXISTS"
           " (SELECT 1 FROM results r WHERE r.fixture_id = f.id AND r.status != 'void')"),
     Check("result-without-played", "live results on fixtures not played/forfeited",
-          "SELECT COUNT(*) FROM results r JOIN fixtures f ON f.id = r.fixture_id"
+          "SELECT COUNT(*) FROM results r" + RESULT_FIXTURE_JOIN +
           " WHERE r.status != 'void' AND f.status NOT IN ('played','forfeited')"),
     Check("score-drift", "fixture derived scores disagreeing with the result",
           "SELECT COUNT(*) FROM fixtures f JOIN results r ON r.fixture_id = f.id"
