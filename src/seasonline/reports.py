@@ -20,6 +20,8 @@ from seasonline.sql_shapes import (
     FIXTURE_DIVISION_JOIN,
     FIXTURE_LIVE_RESULT_JOIN,
     FIXTURE_TEAMS_JOIN,
+    INVOICE_TEAM_JOIN,
+    RESULT_FIXTURE_JOIN,
     OPEN_INVOICE_SQL,
     OVERDUE_INVOICE_CLAUSE,
     REGISTRATION_PLAYER_NAME_JOIN,
@@ -80,7 +82,7 @@ REPORTS: tuple[Report, ...] = (
     _r("results-recent", "Latest results in a division up to a date", ("division_id", "as_of"),
        "SELECT f.scheduled_on, h.name AS home_team, a.name AS away_team,"
        " r.home_score, r.away_score, r.attendance, r.status AS result_status"
-       " FROM results r JOIN fixtures f ON f.id = r.fixture_id"
+       " FROM results r" + RESULT_FIXTURE_JOIN
        + FIXTURE_TEAMS_JOIN +
        " WHERE f.division_id = ? AND f.scheduled_on <= ? AND r.status != 'void'"
        " ORDER BY f.scheduled_on DESC, f.id DESC"),
@@ -138,7 +140,7 @@ REPORTS: tuple[Report, ...] = (
     _r("arrears-by-team", "Open overdue balances grouped by team", ("as_of",),
        "SELECT t.name AS team, COUNT(i.id) AS invoices,"
        " SUM(i.balance_cents) AS balance_cents, MIN(i.due_on) AS oldest_due"
-       " FROM invoices i JOIN teams t ON t.id = i.team_id"
+       " FROM invoices i" + INVOICE_TEAM_JOIN +
        " WHERE i." + OPEN_INVOICE_SQL + OVERDUE_INVOICE_CLAUSE +
        " GROUP BY t.id ORDER BY balance_cents DESC"),
     _r("invoice-aging", "Open balances by age band on a date", ("as_of",),

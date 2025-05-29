@@ -16,6 +16,7 @@ from seasonline.sql_shapes import (
     CARD_POINTS_CASE,
     CASE_TEAM_JOIN,
     EVENT_FIXTURE_JOIN,
+    RESULT_FIXTURE_JOIN,
 )
 from seasonline.standings_table import (
     DEFAULT_SCORING,
@@ -48,7 +49,7 @@ def counted_results(repo: Repository, division_id: int, *, as_of: str) -> list[R
     return repo.store.query("SELECT f.id AS fixture_id, f.scheduled_on, f.home_team_id,"
         " f.away_team_id, f.status AS fixture_status, r.id AS result_id,"
         " r.home_score, r.away_score, r.status AS result_status"
-        " FROM results r JOIN fixtures f ON f.id = r.fixture_id"
+        " FROM results r" + RESULT_FIXTURE_JOIN +
         " WHERE f.division_id = ? AND r.status != 'void'"
         " AND f.scheduled_on <= ? ORDER BY f.scheduled_on, f.kickoff_at, f.id",
         (division_id, counted_through))
