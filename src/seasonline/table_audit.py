@@ -112,7 +112,7 @@ def division_table_audit(repo: Repository, division_id: int, *, as_of: str) -> d
     forfeits = _forfeit_lines(counted, names, forfeit_home=forfeit_home,
                               forfeit_away=forfeit_away, scoring=scoring)
     excluded = repo.store.query("SELECT r.id AS result_id, f.id AS fixture_id, f.scheduled_on,"
-        " r.home_score, r.away_score FROM results r" + RESULT_FIXTURE_JOIN
+        " r.home_score, r.away_score FROM results r" + RESULT_FIXTURE_JOIN +
         " WHERE f.division_id = ? AND r.status = 'void' ORDER BY f.id", (division_id,))
     net_points = sum(table_cell(row, "points") for row in table.values())
     applied_total = sum(applied.values())

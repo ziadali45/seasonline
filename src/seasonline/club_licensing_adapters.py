@@ -11,7 +11,7 @@ here writes.
 
 from __future__ import annotations
 
-from seasonline.board_shapes import season_board, verdict_count
+from seasonline.board_shapes import board_lines, season_board, verdict_count
 from seasonline.club_licensing import ClubFact, LicDocument, licence_lines
 from seasonline.club_licensing_boards import horizon_lines, renewal_lines
 from seasonline.errors import RefusalError
@@ -120,16 +120,13 @@ def season_club_licence(repo: Repository, season_id: int, *, as_of: str,
                                   changing_rooms=changing_rooms)
     return season_board(season_id, as_of, clubs=len(licence_board),
         licensed=verdict_count(licence_board, "licence_verdict", "licensed"),
-        lines=[{"team_id": row.licence_team_id, "club": row.licence_club,
-                       "division": row.licence_division, "tier": row.licence_tier,
-                       "score_bp": row.licence_score_bp,
-                       "venue_level": row.licence_venue_level,
-                       "required_level": row.licence_required_level,
-                       "squad": row.licence_squad, "roster_min": row.licence_roster_min,
-                       "overdue_cents": row.licence_overdue_cents,
-                       "documents_valid": row.licence_documents_valid,
-                       "verdict": row.licence_verdict,
-                       "blockers": list(row.licence_blockers)} for row in licence_board])
+        lines=board_lines(licence_board, ("team_id", "licence_team_id"),
+            ("club", "licence_club"), ("division", "licence_division"), ("tier", "licence_tier"),
+            ("score_bp", "licence_score_bp"), ("venue_level", "licence_venue_level"),
+            ("required_level", "licence_required_level"), ("squad", "licence_squad"),
+            ("roster_min", "licence_roster_min"), ("overdue_cents", "licence_overdue_cents"),
+            ("documents_valid", "licence_documents_valid"), ("verdict", "licence_verdict"),
+            ("blockers", lambda row: list(row.licence_blockers))))
 
 
 def season_club_renewal(repo: Repository, season_id: int, *, as_of: str,
@@ -140,15 +137,15 @@ def season_club_renewal(repo: Repository, season_id: int, *, as_of: str,
                                   warn_days=warn_days)
     return season_board(season_id, as_of, clubs=len(renewal_board),
         overdue=verdict_count(renewal_board, "renewal_verdict", "overdue"),
-        lines=[{"team_id": row.renewal_team_id, "club": row.renewal_club,
-                       "licence_state": row.renewal_licence_state,
-                       "licence_days_left": row.renewal_licence_days_left,
-                       "next_expiry_on": (row.renewal_next_expiry_on.isoformat()
-                                          if row.renewal_next_expiry_on else None),
-                       "next_expiry_kind": row.renewal_next_expiry_kind,
-                       "documents_expiring": row.renewal_documents_expiring,
-                       "verdict": row.renewal_verdict,
-                       "blockers": list(row.renewal_blockers)} for row in renewal_board])
+        lines=board_lines(renewal_board, ("team_id", "renewal_team_id"),
+            ("club", "renewal_club"), ("licence_state", "renewal_licence_state"),
+            ("licence_days_left", "renewal_licence_days_left"),
+            ("next_expiry_on", lambda row: (row.renewal_next_expiry_on.isoformat()
+                                          if row.renewal_next_expiry_on else None)),
+            ("next_expiry_kind", "renewal_next_expiry_kind"),
+            ("documents_expiring", "renewal_documents_expiring"),
+            ("verdict", "renewal_verdict"),
+            ("blockers", lambda row: list(row.renewal_blockers))))
 
 
 def season_compliance_horizon(repo: Repository, season_id: int, *, as_of: str,
@@ -159,8 +156,8 @@ def season_compliance_horizon(repo: Repository, season_id: int, *, as_of: str,
                                   horizon_days=horizon_days)  # horizon board
     return season_board(season_id, as_of, horizon_days=horizon_days, deadlines=len(horizon_board),
         overdue=verdict_count(horizon_board, "horizon_verdict", "overdue"),
-        lines=[{"club": row.horizon_club, "document": row.horizon_document,
-                       "expires_on": row.horizon_expires_on.isoformat(),
-                       "days_left": row.horizon_days_left,
-                       "escalation": row.horizon_escalation,
-                       "verdict": row.horizon_verdict} for row in horizon_board])
+        lines=board_lines(horizon_board, ("club", "horizon_club"),
+            ("document", "horizon_document"),
+            ("expires_on", lambda row: row.horizon_expires_on.isoformat()),
+            ("days_left", "horizon_days_left"), ("escalation", "horizon_escalation"),
+            ("verdict", "horizon_verdict")))

@@ -57,6 +57,25 @@ def division_board(division_id: int, division: object,
     return board
 
 
+def board_lines(rows: object, *fields: tuple[str, object]) -> list[dict[str, object]]:
+    """Board line dicts from engine rows by declared field mapping.
+
+    Each field is ``(key, attribute)`` or ``(key, callable)`` for
+    the few values a board transforms (dates, flag lists); the
+    mapping is the board's declaration, so a renamed engine
+    field fails here instead of emitting a stale key.
+    """
+    if not isinstance(rows, (list, tuple)):
+        return []
+    lines: list[dict[str, object]] = []
+    for row in rows:
+        line: dict[str, object] = {}
+        for key, source in fields:
+            line[key] = source(row) if callable(source) else getattr(row, str(source))
+        lines.append(line)
+    return lines
+
+
 def lower_median(values: list[int]) -> int | None:
     """Lower median of exact integer readings, None when empty.
 
