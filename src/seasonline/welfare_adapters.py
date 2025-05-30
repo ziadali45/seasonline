@@ -8,7 +8,7 @@ rather than reporting every player rested.  Nothing here writes.
 
 from __future__ import annotations
 
-from seasonline.board_shapes import season_board, verdict_count
+from seasonline.board_shapes import board_lines, season_board, verdict_count
 from seasonline.errors import RefusalError
 from seasonline.matchday_sheets import parse_player_ids
 from seasonline.repository import Repository
@@ -109,13 +109,14 @@ def season_player_load(repo: Repository, season_id: int, *, as_of: str, window_d
         max_minutes=max_minutes,
         max_appearances=max_appearances,
         overloaded=verdict_count(load_board, "load_board_verdict", "overloaded"),
-        lines=[{"player": _player_name(load_names, row.load_player_id),
-                       "appearances": row.load_appearances, "starts": row.load_starts,
-                       "substitute_appearances": row.load_substitute_appearances,
-                       "unused_bench": row.load_unused_bench, "minutes": row.load_minutes,
-                       "competitions": list(row.load_competition_names),
-                       "minutes_share_basis_points": row.load_minutes_share_basis_points,
-                       "verdict": row.load_board_verdict} for row in load_board])
+        lines=board_lines(load_board,
+            ("player", lambda row: _player_name(load_names, row.load_player_id)),
+            ("appearances", "load_appearances"), ("starts", "load_starts"),
+            ("substitute_appearances", "load_substitute_appearances"),
+            ("unused_bench", "load_unused_bench"), ("minutes", "load_minutes"),
+            ("competitions", lambda row: list(row.load_competition_names)),
+            ("minutes_share_basis_points", "load_minutes_share_basis_points"),
+            ("verdict", "load_board_verdict")))
 
 
 def season_player_congestion(repo: Repository, season_id: int, *, as_of: str,
@@ -128,12 +129,13 @@ def season_player_congestion(repo: Repository, season_id: int, *, as_of: str,
     return season_board(season_id, as_of, players=len(congested_board), window_days=window_days,
         max_matches=max_matches,
         congested=verdict_count(congested_board, "congested_board_verdict", "congested"),
-        lines=[{"player": _player_name(congested_names, row.congested_player_id),
-                       "matches": row.congested_matches,
-                       "busiest_starts_on": row.congested_busiest_starts_on.isoformat(),
-                       "busiest_minutes": row.congested_busiest_minutes,
-                       "competitions": list(row.congested_competition_names),
-                       "verdict": row.congested_board_verdict} for row in congested_board])
+        lines=board_lines(congested_board,
+            ("player", lambda row: _player_name(congested_names, row.congested_player_id)),
+            ("matches", "congested_matches"),
+            ("busiest_starts_on", lambda row: row.congested_busiest_starts_on.isoformat()),
+            ("busiest_minutes", "congested_busiest_minutes"),
+            ("competitions", lambda row: list(row.congested_competition_names)),
+            ("verdict", "congested_board_verdict")))
 
 
 def season_player_rest(repo: Repository, season_id: int, *, as_of: str,
@@ -143,13 +145,13 @@ def season_player_rest(repo: Repository, season_id: int, *, as_of: str,
     rest_board = player_rest_lines(rest_appearances, min_rest_days=min_rest_days)
     return season_board(season_id, as_of, min_rest_days=min_rest_days, players=len(rest_board),
         breaching=verdict_count(rest_board, "rest_board_verdict", "breaching"),
-        lines=[{"player": _player_name(rest_names, row.rest_player_id),
-                       "matches": row.rest_matches,
-                       "minimum_gap_days": row.rest_minimum_gap_days,
-                       "breaches": row.rest_breaches,
-                       "cross_competition_breaches": row.rest_cross_competition_breaches,
-                       "worst_shortfall_days": row.rest_worst_shortfall_days,
-                       "verdict": row.rest_board_verdict} for row in rest_board])
+        lines=board_lines(rest_board,
+            ("player", lambda row: _player_name(rest_names, row.rest_player_id)),
+            ("matches", "rest_matches"), ("minimum_gap_days", "rest_minimum_gap_days"),
+            ("breaches", "rest_breaches"),
+            ("cross_competition_breaches", "rest_cross_competition_breaches"),
+            ("worst_shortfall_days", "rest_worst_shortfall_days"),
+            ("verdict", "rest_board_verdict")))
 
 
 def team_rotation_depth(repo: Repository, team_id: int, *, season_id: int, as_of: str,
@@ -215,13 +217,12 @@ def season_youth_load(repo: Repository, season_id: int, *, as_of: str,
         youth_players=len(youth_board),
         max_appearances=max_appearances,
         over_cap=verdict_count(youth_board, "youthcap_board_verdict", "over_cap"),
-        lines=[{"player": _player_name(youth_names, row.youthcap_player_id),
-                       "age_years": row.youthcap_age_years,
-                       "appearances": row.youthcap_appearances,
-                       "minutes": row.youthcap_minutes,
-                       "minutes_over": row.youthcap_minutes_over,
-                       "appearances_over": row.youthcap_appearances_over,
-                       "verdict": row.youthcap_board_verdict} for row in youth_board])
+        lines=board_lines(youth_board,
+            ("player", lambda row: _player_name(youth_names, row.youthcap_player_id)),
+            ("age_years", "youthcap_age_years"), ("appearances", "youthcap_appearances"),
+            ("minutes", "youthcap_minutes"), ("minutes_over", "youthcap_minutes_over"),
+            ("appearances_over", "youthcap_appearances_over"),
+            ("verdict", "youthcap_board_verdict")))
 
 
 def season_return_readiness(repo: Repository, season_id: int, *, as_of: str) -> dict[str, object]:
@@ -269,8 +270,8 @@ def season_return_readiness(repo: Repository, season_id: int, *, as_of: str) -> 
     return season_board(season_id, as_of, players=len(return_board_rows),
         ready=sum(1 for row in return_board_rows if row.ok),
         blocked=sum(1 for row in return_board_rows if not row.ok),
-        lines=[{"player": _player_name(return_names, row.returnee_player_id),
-                       "ready": row.ok, "blockers": list(row.blockers),
-                       "matches_remaining": row.return_matches_remaining,
-                       "clearance_type": row.returnee_clearance_type}
-                      for row in return_board_rows])
+        lines=board_lines(return_board_rows,
+            ("player", lambda row: _player_name(return_names, row.returnee_player_id)),
+            ("ready", "ok"), ("blockers", lambda row: list(row.blockers)),
+            ("matches_remaining", "return_matches_remaining"),
+            ("clearance_type", "returnee_clearance_type")))

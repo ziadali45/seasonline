@@ -1,0 +1,165 @@
+"""Awards tally, ceremony readiness and honours audit boards.
+
+Ballots are not stored, so the tally takes declared vote counts
+per bloc, echoed as ``declared_not_stored``.  Readiness and the
+honours audit read stored awards, ceremonies and bracket slots.
+Nothing here writes.
+"""
+
+from __future__ import annotations
+
+from seasonline.awards_boards import HonoursFact, ReadinessFact, honours_lines, readiness_verdict
+from seasonline.awards_voting import TallyFact, tally_lines
+from seasonline.board_shapes import board_lines, season_board, verdict_count
+from seasonline.errors import InputError, refuse_input_if
+from seasonline.playoff_honours import SlotOutcome, allocate_honours
+from seasonline.repository import Repository
+from seasonline.season_lifecycle import phase_of_status
+
+
+def parse_declared_votes(votes: str) -> tuple[TallyFact, ...]:
+    """Declared ``Name:player,coach,media;...`` vote counts, refused loudly."""
+    facts: list[TallyFact] = []
+    for chunk in votes.split(";"):
+        chunk = chunk.strip()
+        if not chunk:
+            continue
+        name, sep, counts = chunk.rpartition(":")
+        parts = [part.strip() for part in counts.split(",")]
+        refuse_input_if(not sep or not name.strip() or len(parts) != 3
+                        or not all(part.isdigit() for part in parts),
+                        "vote_tally_format",
+                        "votes read Name:player,coach,media;Name:player,coach,media")
+        facts.append(TallyFact(tally_subject=name.strip(),
+                               tally_player_votes=int(parts[0]),
+                               tally_coach_votes=int(parts[1]),
+                               tally_media_votes=int(parts[2])))
+    refuse_input_if(not facts, "vote_tally_empty", "at least one nominee needs votes")
+    return tuple(facts)
+
+
+def season_award_tally(repo: Repository, season_id: int, *, as_of: str,
+                       votes: str, player_weight: int = 3, coach_weight: int = 2,
+                       media_weight: int = 1) -> dict[str, object]:
+    """Weighted tally at declared ballot counts, ties shared."""
+    repo.season_at(season_id, as_of)
+    board = tally_lines(parse_declared_votes(votes), player_weight=player_weight,
+                        coach_weight=coach_weight, media_weight=media_weight)
+    return season_board(season_id, as_of, ballots_basis="declared_not_stored",
+        player_weight=player_weight, coach_weight=coach_weight,
+        media_weight=media_weight, nominees=len(board),
+        winners=verdict_count(board, "tally_verdict", "winner")
+        + verdict_count(board, "tally_verdict", "tied_winner"),
+        lines=board_lines(board, ("subject", "tally_subject"),
+            ("player_votes", "tally_player_votes"),
+            ("coach_votes", "tally_coach_votes"),
+            ("media_votes", "tally_media_votes"), ("points", "tally_weighted_points"),
+            ("share_basis_points", "tally_share_basis_points"),
+            ("rank", "tally_rank"), ("verdict", "tally_verdict")))
+
+
+def season_awards_readiness(repo: Repository, season_id: int, *,
+                            as_of: str) -> dict[str, object]:
+    """Ceremony readiness over stored awards and ceremonies."""
+    season, _day = repo.season_at(season_id, as_of)
+    counts = repo.store.query_one(
+        "SELECT SUM(CASE WHEN status = 'nominated' THEN 1 ELSE 0 END) AS nominated,"
+        " SUM(CASE WHEN status = 'shortlisted' THEN 1 ELSE 0 END) AS shortlisted,"
+        " SUM(CASE WHEN status = 'awarded' THEN 1 ELSE 0 END) AS awarded,"
+        " SUM(CASE WHEN status = 'withdrawn' THEN 1 ELSE 0 END) AS withdrawn,"
+        " SUM(CASE WHEN status = 'awarded' AND (citation IS NULL OR citation = '')"
+        " THEN 1 ELSE 0 END) AS citation_missing,"
+        " SUM(CASE WHEN status = 'awarded' AND awarded_on IS NULL THEN 1 ELSE 0 END)"
+        " AS date_missing FROM awards WHERE season_id = ?", (season_id,))
+    ceremonies = repo.store.query_one(
+        "SELECT SUM(CASE WHEN status = 'scheduled' THEN 1 ELSE 0 END) AS scheduled,"
+        " SUM(CASE WHEN status = 'held' THEN 1 ELSE 0 END) AS held"
+        " FROM honours_ceremonies WHERE season_id = ?", (season_id,))
+    brackets = repo.store.query_one(
+        "SELECT COUNT(*) AS total,"
+        " SUM(CASE WHEN b.status = 'complete' THEN 1 ELSE 0 END) AS complete"
+        " FROM playoff_brackets b JOIN divisions d ON d.id = b.division_id"
+        " WHERE d.season_id = ?", (season_id,))
+    if counts is None or ceremonies is None or brackets is None:
+        raise InputError("vote_readiness_counts", "award counts are unavailable")
+    verdict = readiness_verdict(ReadinessFact(
+        ready_phase=phase_of_status(str(season["status"])),
+        ready_nominated=int(counts["nominated"] or 0),
+        ready_shortlisted=int(counts["shortlisted"] or 0),
+        ready_awarded=int(counts["awarded"] or 0),
+        ready_withdrawn=int(counts["withdrawn"] or 0),
+        ready_citation_missing=int(counts["citation_missing"] or 0),
+        ready_date_missing=int(counts["date_missing"] or 0),
+        ready_ceremonies_scheduled=int(ceremonies["scheduled"] or 0),
+        ready_ceremonies_held=int(ceremonies["held"] or 0),
+        ready_brackets_complete=int(brackets["complete"] or 0),
+        ready_brackets_total=int(brackets["total"] or 0)))
+    return season_board(season_id, as_of, phase=verdict.ready_phase,
+        awards=verdict.ready_awards_total,
+        decided_basis_points=verdict.ready_decided_basis_points,
+        blockers=list(verdict.ready_blockers), verdict=verdict.ready_verdict)
+
+
+def _honours_facts(repo: Repository, season_id: int,
+                   as_of: str) -> tuple[HonoursFact, ...]:
+    """Expected podium per bracket against stored ceremony and trophy."""
+    repo.season_at(season_id, as_of)
+    brackets = repo.store.query(
+        "SELECT b.id, b.name, b.status FROM playoff_brackets b"
+        " JOIN divisions d ON d.id = b.division_id WHERE d.season_id = ?"
+        " ORDER BY b.name, b.id", (season_id,))
+    facts: list[HonoursFact] = []
+    for bracket in brackets:
+        slot_rows = repo.store.query(
+            "SELECT round_name, status, home_team_id, away_team_id, winner_team_id"
+            " FROM bracket_slots WHERE bracket_id = ?", (bracket["id"],))
+        slots = tuple(SlotOutcome(round_name=str(row["round_name"]),
+            status=str(row["status"]),
+            home_team_id=row["home_team_id"], away_team_id=row["away_team_id"],
+            winner_team_id=row["winner_team_id"]) for row in slot_rows)
+        podium = allocate_honours(str(bracket["name"]), str(bracket["status"]), slots)
+        ceremony = repo.store.query_one(
+            "SELECT c.status, champ.name AS champion, runner.name AS runner_up,"
+            " third.name AS third_place FROM honours_ceremonies c"
+            " LEFT JOIN teams champ ON champ.id = c.champion_team_id"
+            " LEFT JOIN teams runner ON runner.id = c.runner_up_team_id"
+            " LEFT JOIN teams third ON third.id = c.third_place_team_id"
+            " WHERE c.season_id = ? AND c.bracket_id = ?"
+            " ORDER BY id LIMIT 1", (season_id, bracket["id"]))
+        stored: dict[int, str | None] = {1: None, 2: None, 3: None}
+        if ceremony is not None:
+            stored = {1: ceremony["champion"], 2: ceremony["runner_up"],
+                      3: ceremony["third_place"]}
+        for placement in podium.placements:
+            trophy = repo.store.query_one(
+                "SELECT status, awarded_on FROM awards WHERE season_id = ? AND name = ?",
+                (season_id, placement.trophy))
+            expected = repo.store.query_one(
+                "SELECT name FROM teams WHERE id = ?", (placement.team_id,))
+            facts.append(HonoursFact(hon_bracket=str(bracket["name"]),
+                hon_place=placement.place, hon_trophy=placement.trophy,
+                hon_expected_team=(str(expected["name"])
+                                   if expected is not None else None),
+                hon_stored_team=stored[placement.place],
+                hon_award_status=(str(trophy["status"]) if trophy is not None
+                                  else None),
+                hon_ceremony_status=(str(ceremony["status"])
+                                     if ceremony is not None else None)))
+    return tuple(facts)
+
+
+def season_honours_audit(repo: Repository, season_id: int, *,
+                         as_of: str) -> dict[str, object]:
+    """Honours roll consistency per decided bracket placement."""
+    facts = _honours_facts(repo, season_id, as_of)
+    if not facts:
+        return season_board(season_id, as_of, placements=0, inconsistent=0, lines=[])
+    board = honours_lines(facts)
+    return season_board(season_id, as_of, placements=len(board),
+        inconsistent=verdict_count(board, "hon_verdict", "inconsistent"),
+        lines=board_lines(board, ("bracket", "hon_bracket"), ("place", "hon_place"),
+            ("trophy", "hon_trophy"),
+            ("expected_team", "hon_expected_team"),
+            ("stored_team", "hon_stored_team"),
+            ("flags", lambda row: list(row.hon_flags)),
+            ("verdict", "hon_verdict")))
