@@ -7,7 +7,7 @@ so its lines can never judge different snapshots.
 
 from __future__ import annotations
 
-from seasonline.board_shapes import season_board, verdict_count
+from seasonline.board_shapes import board_lines, season_board, verdict_count
 from seasonline.club_audit_summary import audit_lines, audit_summary
 from seasonline.club_licensing import licence_lines
 from seasonline.club_licensing_adapters import club_facts
@@ -23,16 +23,13 @@ def season_club_risk(repo: Repository, season_id: int, *, as_of: str,
     risk_board = risk_lines(risk_facts, high_score=high_score, medium_score=medium_score)
     return season_board(season_id, as_of, clubs=len(risk_board),
         high=verdict_count(risk_board, "risk_verdict", "high"),
-        lines=[{"team_id": row.risk_team_id, "club": row.risk_club,
-                       "score": row.risk_score, "overdue_cents": row.risk_overdue_cents,
-                       "oldest_overdue_days": row.risk_oldest_overdue_days,
-                       "open_cases": row.risk_open_cases,
-                       "points_deducted": row.risk_points_deducted,
-                       "fines_cents": row.risk_fines_cents,
-                       "ineligible_cases": row.risk_ineligible_cases,
-                       "pending_registrations": row.risk_pending_registrations,
-                       "verdict": row.risk_verdict, "reasons": list(row.risk_reasons)}
-                      for row in risk_board])
+        lines=board_lines(risk_board, ("team_id", "risk_team_id"), ("club", "risk_club"),
+            ("score", "risk_score"), ("overdue_cents", "risk_overdue_cents"),
+            ("oldest_overdue_days", "risk_oldest_overdue_days"), ("open_cases", "risk_open_cases"),
+            ("points_deducted", "risk_points_deducted"), ("fines_cents", "risk_fines_cents"),
+            ("ineligible_cases", "risk_ineligible_cases"),
+            ("pending_registrations", "risk_pending_registrations"), ("verdict", "risk_verdict"),
+            ("reasons", lambda row: list(row.risk_reasons))))
 
 
 def season_club_evidence(repo: Repository, season_id: int, *,
@@ -43,12 +40,11 @@ def season_club_evidence(repo: Repository, season_id: int, *,
     evidence_board = evidence_lines(evidence_facts, as_of=evidence_day)
     return season_board(season_id, as_of, clubs=len(evidence_board),
         complete=verdict_count(evidence_board, "evidence_verdict", "complete"),
-        lines=[{"team_id": row.evidence_team_id, "club": row.evidence_club,
-                       "present": row.evidence_present, "required": row.evidence_required,
-                       "complete_bp": row.evidence_complete_bp,
-                       "states": [[kind, state] for kind, state in row.evidence_states],
-                       "verdict": row.evidence_verdict, "gaps": list(row.evidence_gaps)}
-                      for row in evidence_board])
+        lines=board_lines(evidence_board, ("team_id", "evidence_team_id"),
+            ("club", "evidence_club"), ("present", "evidence_present"),
+            ("required", "evidence_required"), ("complete_bp", "evidence_complete_bp"),
+            ("states", lambda row: [[kind, state] for kind, state in row.evidence_states]),
+            ("verdict", "evidence_verdict"), ("gaps", lambda row: list(row.evidence_gaps))))
 
 
 def season_club_audit(repo: Repository, season_id: int, *, as_of: str,
@@ -64,11 +60,9 @@ def season_club_audit(repo: Repository, season_id: int, *, as_of: str,
     return season_board(season_id, as_of, clubs=audit_rollup.audit_clubs,
         **{"pass": audit_rollup.audit_pass},
         conditional=audit_rollup.audit_conditional, fail=audit_rollup.audit_fail,
-        lines=[{"team_id": row.audit_team_id, "club": row.audit_club,
-                       "licence": row.audit_licence,
-                       "licence_score_bp": row.audit_licence_score_bp,
-                       "renewal": row.audit_renewal, "risk": row.audit_risk,
-                       "risk_score": row.audit_risk_score,
-                       "evidence_bp": row.audit_evidence_bp, "verdict": row.audit_verdict,
-                       "ok": row.ok, "blockers": list(row.blockers)}
-                      for row in audit_composed])
+        lines=board_lines(audit_composed, ("team_id", "audit_team_id"), ("club", "audit_club"),
+            ("licence", "audit_licence"), ("licence_score_bp", "audit_licence_score_bp"),
+            ("renewal", "audit_renewal"), ("risk", "audit_risk"),
+            ("risk_score", "audit_risk_score"), ("evidence_bp", "audit_evidence_bp"),
+            ("verdict", "audit_verdict"), ("ok", "ok"),
+            ("blockers", lambda row: list(row.blockers))))

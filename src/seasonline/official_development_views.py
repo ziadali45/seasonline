@@ -7,7 +7,7 @@ Nothing here writes, and no board invents a stored mark.
 
 from __future__ import annotations
 
-from seasonline.board_shapes import season_board, verdict_count
+from seasonline.board_shapes import board_lines, season_board, verdict_count
 from seasonline.official_development import fatigue_lines, progression_lines
 from seasonline.official_development_adapters import development_facts
 from seasonline.official_development_boards import observation_lines, reliability_lines
@@ -23,15 +23,13 @@ def season_official_observation(repo: Repository, season_id: int, *, as_of: str,
     obs_board = observation_lines(obs_facts, min_observed_share_bp=min_observed_share_bp)
     return season_board(season_id, as_of, officials=len(obs_board),
         rarely_observed=verdict_count(obs_board, "obs_verdict", "rarely_observed"),
-        lines=[{"official_id": row.obs_official_id, "official": row.obs_official,
-                       "completed": row.obs_completed, "observed": row.obs_observed,
-                       "observed_share_bp": row.obs_observed_share_bp,
-                       "first_half_observed": row.obs_first_half_observed,
-                       "second_half_observed": row.obs_second_half_observed,
-                       "trend": row.obs_trend, "modal_role": row.obs_modal_role,
-                       "modal_role_share_bp": row.obs_modal_role_share_bp,
-                       "tiers_covered": list(row.obs_tiers_covered),
-                       "verdict": row.obs_verdict} for row in obs_board])
+        lines=board_lines(obs_board, ("official_id", "obs_official_id"),
+            ("official", "obs_official"), ("completed", "obs_completed"),
+            ("observed", "obs_observed"), ("observed_share_bp", "obs_observed_share_bp"),
+            ("first_half_observed", "obs_first_half_observed"),
+            ("second_half_observed", "obs_second_half_observed"), ("trend", "obs_trend"),
+            ("modal_role", "obs_modal_role"), ("modal_role_share_bp", "obs_modal_role_share_bp"),
+            ("tiers_covered", lambda row: list(row.obs_tiers_covered)), ("verdict", "obs_verdict")))
 
 
 def season_official_reliability(repo: Repository, season_id: int, *, as_of: str,
@@ -41,15 +39,13 @@ def season_official_reliability(repo: Repository, season_id: int, *, as_of: str,
     rel_board = reliability_lines(rel_facts, late_confirm_days=late_confirm_days)
     return season_board(season_id, as_of, officials=len(rel_board),
         unreliable=verdict_count(rel_board, "rel_verdict", "unreliable"),
-        lines=[{"official_id": row.rel_official_id, "official": row.rel_official,
-                       "offers": row.rel_offers, "completed": row.rel_completed,
-                       "declined": row.rel_declined, "no_shows": row.rel_no_shows,
-                       "pending": row.rel_pending, "reliability_bp": row.rel_reliability_bp,
-                       "decline_bp": row.rel_decline_bp,
-                       "median_confirm_lead_days": row.rel_median_confirm_lead_days,
-                       "late_confirmations": row.rel_late_confirmations,
-                       "verdict": row.rel_verdict, "blockers": list(row.rel_blockers)}
-                      for row in rel_board])
+        lines=board_lines(rel_board, ("official_id", "rel_official_id"),
+            ("official", "rel_official"), ("offers", "rel_offers"), ("completed", "rel_completed"),
+            ("declined", "rel_declined"), ("no_shows", "rel_no_shows"), ("pending", "rel_pending"),
+            ("reliability_bp", "rel_reliability_bp"), ("decline_bp", "rel_decline_bp"),
+            ("median_confirm_lead_days", "rel_median_confirm_lead_days"),
+            ("late_confirmations", "rel_late_confirmations"), ("verdict", "rel_verdict"),
+            ("blockers", lambda row: list(row.rel_blockers))))
 
 
 def season_official_pathway(repo: Repository, season_id: int, *, as_of: str,
@@ -78,9 +74,9 @@ def season_official_pathway(repo: Repository, season_id: int, *, as_of: str,
     return season_board(season_id, as_of, officials=len(path_board),
         ready=verdict_count(path_board, "path_verdict", "ready"),
         blocked=verdict_count(path_board, "path_verdict", "blocked"),
-        lines=[{"official_id": row.path_official_id, "official": row.path_official,
-                       "grade": row.path_grade, "progression": row.path_progression,
-                       "fatigue": row.path_fatigue, "reliability": row.path_reliability,
-                       "licence_days_left": row.path_licence_days_left,
-                       "verdict": row.path_verdict, "ok": row.ok,
-                       "blockers": list(row.blockers)} for row in path_board])
+        lines=board_lines(path_board, ("official_id", "path_official_id"),
+            ("official", "path_official"), ("grade", "path_grade"),
+            ("progression", "path_progression"), ("fatigue", "path_fatigue"),
+            ("reliability", "path_reliability"), ("licence_days_left", "path_licence_days_left"),
+            ("verdict", "path_verdict"), ("ok", "ok"),
+            ("blockers", lambda row: list(row.blockers))))
