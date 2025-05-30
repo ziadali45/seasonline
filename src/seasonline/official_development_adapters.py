@@ -10,7 +10,7 @@ developed.  Nothing here writes.
 
 from __future__ import annotations
 
-from seasonline.board_shapes import season_board, verdict_count
+from seasonline.board_shapes import board_lines, season_board, verdict_count
 from seasonline.errors import RefusalError
 from seasonline.official_development import (
     DevAssignment,
@@ -84,18 +84,15 @@ def season_official_progression(repo: Repository, season_id: int, *, as_of: str,
     return season_board(season_id, as_of, officials=len(prog_board),
         average_mark_basis="not_stored",
         ready_for_review=verdict_count(prog_board, "prog_verdict", "ready_for_review"),
-        lines=[{"official_id": row.prog_official_id, "official": row.prog_official,
-                       "grade": row.prog_grade, "next_grade": row.prog_next_grade,
-                       "completed": row.prog_completed,
-                       "required_completed": row.prog_required_completed,
-                       "observed": row.prog_observed,
-                       "required_observed": row.prog_required_observed,
-                       "observed_share_bp": row.prog_observed_share_bp,
-                       "highest_tier": row.prog_highest_tier,
-                       "stretch_matches": row.prog_stretch_matches,
-                       "average_mark_milli": row.prog_average_mark_milli,
-                       "verdict": row.prog_verdict, "blockers": list(row.prog_blockers)}
-                      for row in prog_board])
+        lines=board_lines(prog_board, ("official_id", "prog_official_id"),
+            ("official", "prog_official"), ("grade", "prog_grade"),
+            ("next_grade", "prog_next_grade"), ("completed", "prog_completed"),
+            ("required_completed", "prog_required_completed"), ("observed", "prog_observed"),
+            ("required_observed", "prog_required_observed"),
+            ("observed_share_bp", "prog_observed_share_bp"), ("highest_tier", "prog_highest_tier"),
+            ("stretch_matches", "prog_stretch_matches"),
+            ("average_mark_milli", "prog_average_mark_milli"), ("verdict", "prog_verdict"),
+            ("blockers", lambda row: list(row.prog_blockers))))
 
 
 def season_official_fatigue(repo: Repository, season_id: int, *, as_of: str,
@@ -108,15 +105,15 @@ def season_official_fatigue(repo: Repository, season_id: int, *, as_of: str,
                               min_rest_days=min_rest_days)
     return season_board(season_id, as_of, fatigue_window_days=window_days, officials=len(fat_board),
         fatigued=verdict_count(fat_board, "fat_verdict", "fatigued"),
-        lines=[{"official_id": row.fat_official_id, "official": row.fat_official,
-                       "duties": row.fat_duties, "busiest_window": row.fat_busiest_window,
-                       "busiest_starts_on": (row.fat_busiest_starts_on.isoformat()
-                                             if row.fat_busiest_starts_on else None),
-                       "travel_km": row.fat_travel_km, "rest_breaches": row.fat_rest_breaches,
-                       "shortest_gap_days": row.fat_shortest_gap_days,
-                       "weekend_share_bp": row.fat_weekend_share_bp,
-                       "verdict": row.fat_verdict, "blockers": list(row.fat_blockers)}
-                      for row in fat_board])
+        lines=board_lines(fat_board, ("official_id", "fat_official_id"),
+            ("official", "fat_official"), ("duties", "fat_duties"),
+            ("busiest_window", "fat_busiest_window"),
+            ("busiest_starts_on", lambda row: (row.fat_busiest_starts_on.isoformat()
+                                              if row.fat_busiest_starts_on else None)),
+            ("travel_km", "fat_travel_km"), ("rest_breaches", "fat_rest_breaches"),
+            ("shortest_gap_days", "fat_shortest_gap_days"),
+            ("weekend_share_bp", "fat_weekend_share_bp"), ("verdict", "fat_verdict"),
+            ("blockers", lambda row: list(row.fat_blockers))))
 
 
 def season_official_mentors(repo: Repository, season_id: int, *, as_of: str,
@@ -128,9 +125,9 @@ def season_official_mentors(repo: Repository, season_id: int, *, as_of: str,
                                 min_grade_gap=min_grade_gap, max_mentees=max_mentees)
     return season_board(season_id, as_of, mentees=len(mentor_board),
         paired=verdict_count(mentor_board, "mentor_verdict", "paired"),
-        lines=[{"mentee_id": row.mentor_mentee_id, "mentee": row.mentor_mentee,
-                       "mentee_grade": row.mentor_mentee_grade, "mentor_id": row.mentor_id,
-                       "mentor": row.mentor_name, "mentor_grade": row.mentor_grade,
-                       "grade_gap": row.mentor_grade_gap, "score": row.mentor_score,
-                       "verdict": row.mentor_verdict, "reasons": list(row.mentor_reasons)}
-                      for row in mentor_board])
+        lines=board_lines(mentor_board, ("mentee_id", "mentor_mentee_id"),
+            ("mentee", "mentor_mentee"), ("mentee_grade", "mentor_mentee_grade"),
+            ("mentor_id", "mentor_id"), ("mentor", "mentor_name"),
+            ("mentor_grade", "mentor_grade"), ("grade_gap", "mentor_grade_gap"),
+            ("score", "mentor_score"), ("verdict", "mentor_verdict"),
+            ("reasons", lambda row: list(row.mentor_reasons))))
