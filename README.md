@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-38 entities, 23 reports, 20 integrity checks, 495 commands.
+38 entities, 23 reports, 20 integrity checks, 500 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
@@ -198,6 +198,14 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    with exact panel coverage), and `season integrity-triage`
    orders open cases, incidents and anomaly flags into one
    scored queue.  Flags are triage prompts, never findings.
+   Awards voting reads stored nominations: `season
+   award-shortlist` gates appearances, modelled minutes and
+   discipline, `season award-turnout` and `season award-tally`
+   take declared ballot parameters (ballots are not stored)
+   with exact weighted points and shared tie ranks, `season
+   awards-readiness` composites ceremony blockers, and
+   `season honours-audit` checks stored honours against the
+   decided podium.
 6. **Read the table** — `standings` computes the table as a pure function of
    played results: points, head-to-head points among tied teams, head-to-head
    difference, overall difference, scores for, disciplinary points, then

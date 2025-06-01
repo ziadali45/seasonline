@@ -787,7 +787,13 @@ with the median, `season movement-patterns` audits disrupted
 fixtures per club, `season conflict-register` audits stored
 affiliation (declarations are declared, not stored), and
 `season integrity-triage` scores open cases, incidents and
-flags into one queue.
+flags into one queue.  Awards boards read stored nominations:
+`season award-shortlist` gates appearances, modelled minutes
+and discipline, `season award-turnout` and `season
+award-tally` take declared ballot parameters with exact
+weighted points and shared tie ranks, `season
+awards-readiness` composites ceremony blockers, and `season
+honours-audit` checks stored honours against the podium.
 
 ## Analytics and league health
 

@@ -7,7 +7,7 @@ semantic versioning; the version in `pyproject.toml` and
 ## Unreleased
 
 Calendar harmonisation, player welfare, official pathway, club licensing, gate, broadcast and
-integrity depth (495 commands; 38 entities, 23 reports, 20 checks).
+integrity and awards depth (500 commands; 38 entities, 23 reports, 20 checks).
 
 - `season calendar-clashes`, `season protected-dates`,
   `season calendar-density`, `season free-dates`,
@@ -23,6 +23,11 @@ integrity depth (495 commands; 38 entities, 23 reports, 20 checks).
   monitor integrity from stored scores, half scores, late
   events, assignments, cases, incidents and fixture statuses;
   declaration coverage is a declared parameter, never stored.
+- `season award-shortlist`, `season award-turnout`,
+  `season award-tally`, `season awards-readiness` and
+  `season honours-audit` judge stored nominations, ceremonies
+  and podium honours; ballots and minutes are declared or
+  modelled parameters, echoed as not stored.
 - `season official-progression`, `season official-fatigue`,
   `season official-mentors`, `season official-observation`,
   `season official-reliability` and `season official-pathway`

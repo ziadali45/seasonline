@@ -14,6 +14,8 @@ from collections.abc import Callable
 from typing import Any
 
 from seasonline import (
+    awards_adapters,
+    awards_views,
     broadcast_adapters,
     club_licensing_adapters,
     club_licensing_views,
@@ -128,6 +130,11 @@ BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("season_movement_patterns", integrity_adapters.season_movement_patterns),
     ("season_conflict_register", integrity_adapters.season_conflict_register),
     ("season_integrity_triage", integrity_views.season_integrity_triage),
+    ("season_award_shortlist", awards_adapters.season_award_shortlist),
+    ("season_award_turnout", awards_adapters.season_award_turnout),
+    ("season_award_tally", awards_views.season_award_tally),
+    ("season_awards_readiness", awards_views.season_awards_readiness),
+    ("season_honours_audit", awards_views.season_honours_audit),
     ("season_cup_displacement", competition_adapters.season_cup_displacement),
     ("season_cup_entry", cup_adapters.season_cup_entry),
     ("season_cup_pots", cup_adapters.season_cup_pots),
