@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from seasonline.board_shapes import season_board
+from seasonline.board_shapes import board_lines, season_board
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
 from seasonline.sql_shapes import (
@@ -193,9 +193,8 @@ def season_exam_blackout(repo: Repository, season_id: int, *, as_of: str,
     return season_board(int(blackout_season["id"]), as_of, exam_starts_on=exam_starts_on,
         exam_ends_on=exam_ends_on, buffer_days=buffer_days, blocked=board.blackout_blocked,
         clear=board.blackout_clear, clear_basis_points=board.blackout_clear_basis_points,
-        fixtures=[{"fixture_id": line.blackout_fixture_id,
-                          "scheduled_on": line.blackout_on.isoformat(),
-                          "home": names[line.blackout_fixture_id][0],
-                          "away": names[line.blackout_fixture_id][1],
-                          "status": line.blackout_status, "windows": list(line.blackout_windows)}
-                         for line in board.blackout_lines])
+        fixtures=board_lines(board.blackout_lines, ("fixture_id", "blackout_fixture_id"),
+            ("scheduled_on", lambda line: line.blackout_on.isoformat()),
+            ("home", lambda line: names[line.blackout_fixture_id][0]),
+            ("away", lambda line: names[line.blackout_fixture_id][1]),
+            ("status", "blackout_status"), ("windows", lambda line: list(line.blackout_windows))))

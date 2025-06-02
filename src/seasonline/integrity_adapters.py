@@ -241,13 +241,11 @@ def season_movement_patterns(repo: Repository, season_id: int, *, as_of: str,
     return season_board(season_id, as_of, min_disrupted=min_disrupted,
         disruption_bp=disruption_bp, clubs=len(board),
         flagged=verdict_count(board, "move_verdict", "flagged"),
-        lines=[{"club": row.move_club, "fixtures": row.move_fixtures,
-                "postponed": row.move_postponed, "forfeited": row.move_forfeited,
-                "abandoned": row.move_abandoned, "moved": row.move_moved,
-                "disrupted": row.move_disrupted,
-                "disruption_basis_points": row.move_disruption_bp,
-                "flags": list(row.move_flags), "verdict": row.move_verdict}
-               for row in board])
+        lines=board_lines(board, ("club", "move_club"), ("fixtures", "move_fixtures"),
+            ("postponed", "move_postponed"), ("forfeited", "move_forfeited"),
+            ("abandoned", "move_abandoned"), ("moved", "move_moved"),
+            ("disrupted", "move_disrupted"), ("disruption_basis_points", "move_disruption_bp"),
+            ("flags", lambda row: list(row.move_flags)), ("verdict", "move_verdict")))
 
 
 def season_conflict_register(repo: Repository, season_id: int, *, as_of: str,
@@ -291,9 +289,8 @@ def season_conflict_register(repo: Repository, season_id: int, *, as_of: str,
         affiliated=sum(1 for row in board if row.conf_affiliated_club),
         flagged=verdict_count(board, "conf_verdict", "flagged"),
         coverage_basis_points=coverage, coverage_verdict=coverage_verdict,
-        lines=[{"official_id": row.conf_official_id, "official": row.conf_official,
-                "affiliated_club": row.conf_affiliated_club,
-                "appointments": row.conf_appointments,
-                "affiliated_appointments": row.conf_affiliated_appointments,
-                "flags": list(row.conf_flags), "verdict": row.conf_verdict}
-               for row in board])
+        lines=board_lines(board, ("official_id", "conf_official_id"),
+            ("official", "conf_official"), ("affiliated_club", "conf_affiliated_club"),
+            ("appointments", "conf_appointments"),
+            ("affiliated_appointments", "conf_affiliated_appointments"),
+            ("flags", lambda row: list(row.conf_flags)), ("verdict", "conf_verdict")))
