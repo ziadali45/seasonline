@@ -10,7 +10,7 @@ such; nothing here writes.
 
 from __future__ import annotations
 
-from seasonline.board_shapes import team_board
+from seasonline.board_shapes import board_lines, team_board
 from seasonline.errors import RefusalError
 from seasonline.pathway_credits import CreditEntry, homegrown_credit_board
 from seasonline.repository import Repository
@@ -22,7 +22,6 @@ from seasonline.sql_shapes import (
     TEAM_DIVISION_JOIN,
 )
 from seasonline.store import Row
-from seasonline.timeutil import parse_date
 
 PathwayBoard = dict[str, object]
 
@@ -81,11 +80,10 @@ def team_homegrown_credits(repo: Repository, team_id: int, *, season_id: int, as
         not_homegrown=board.credit_not_homegrown,
         total_credit_basis_points=board.credit_total_bp, shortfall=board.credit_shortfall,
         verdict=board.credit_verdict,
-        players=[{"player_id": line.credit_line_player_id,
-                  "player": line.credit_line_name, "status": line.credit_line_status,
-                  "credit_basis_points": line.credit_line_credit_bp,
-                  "years_short": line.credit_line_years_short}
-                 for line in board.credit_lines])
+        players=board_lines(board.credit_lines, ("player_id", "credit_line_player_id"),
+            ("player", "credit_line_name"), ("status", "credit_line_status"),
+            ("credit_basis_points", "credit_line_credit_bp"),
+            ("years_short", "credit_line_years_short")))
 
 
 def team_reserve_callup(repo: Repository, team_id: int, *, season_id: int, as_of: str,
@@ -126,9 +124,7 @@ def team_reserve_callup(repo: Repository, team_id: int, *, season_id: int, as_of
         senior_cap=senior_cap, within_cap=board.callup_within_cap,
         at_cap=board.callup_at_cap, over_cap=board.callup_over_cap,
         registered=board.callup_registered,
-        players=[{"player_id": line.callup_line_player_id,
-                  "player": line.callup_line_name,
-                  "senior_appearances": line.callup_line_senior_appearances,
-                  "remaining": line.callup_line_remaining,
-                  "status": line.callup_line_status}
-                 for line in board.callup_lines])
+        players=board_lines(board.callup_lines, ("player_id", "callup_line_player_id"),
+            ("player", "callup_line_name"),
+            ("senior_appearances", "callup_line_senior_appearances"),
+            ("remaining", "callup_line_remaining"), ("status", "callup_line_status")))

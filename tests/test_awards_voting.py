@@ -105,3 +105,16 @@ def test_tally_lines_weighted_points_and_exact_ties() -> None:
             (TallyFact("Alex Star", 1), TallyFact("Alex Star", 2)))),
         ("vote_tally_votes", lambda: tally_lines((TallyFact("Alex Star", -1),))),
     ), InputError)
+
+
+def test_tally_ranks_are_dense_over_distinct_points() -> None:
+    from seasonline.awards_voting import TallyFact, tally_lines
+
+    for vote_scale in (1, 2, 5):
+        vote_board = tally_lines((
+            TallyFact("Alex", 3 * vote_scale, 0, 0),
+            TallyFact("Ben", 3 * vote_scale, 0, 0),
+            TallyFact("Cid", 1 * vote_scale, 0, 0),
+            TallyFact("Dee", 0, 0, 0)))
+        assert [row.tally_rank for row in vote_board] == [1, 1, 3, 4]
+        assert sum(row.tally_share_basis_points for row in vote_board) <= 10000

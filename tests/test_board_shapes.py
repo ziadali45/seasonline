@@ -2,7 +2,13 @@
 
 from typing import NamedTuple
 
-from seasonline.board_shapes import lower_median, season_board, team_board, verdict_count
+from seasonline.board_shapes import (
+    board_lines,
+    lower_median,
+    season_board,
+    team_board,
+    verdict_count,
+)
 
 
 class _ShapeRow(NamedTuple):
@@ -42,3 +48,12 @@ def test_team_board_orders_team_season_as_of() -> None:
     shape_board = team_board(3, "Alpha", 7, "2026-09-01", squad=20)
     assert list(shape_board) == ["team_id", "team", "season_id", "as_of", "squad"]
     assert list(team_board(3, "Alpha", squad=20)) == ["team_id", "team", "squad"]
+
+
+def test_board_lines_maps_attrs_and_callables() -> None:
+    shape_rows = (_ShapeRow("dense"), _ShapeRow("clear"))
+    assert board_lines(shape_rows, ("verdict", "shape_verdict"),
+                       ("upper", lambda row: row.shape_verdict.upper())) == [
+        {"verdict": "dense", "upper": "DENSE"},
+        {"verdict": "clear", "upper": "CLEAR"}]
+    assert board_lines("not rows", ("verdict", "shape_verdict")) == []

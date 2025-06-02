@@ -9,7 +9,7 @@ thresholds are the boards' declared defaults echoed here.
 
 from __future__ import annotations
 
-from seasonline.board_shapes import season_board, verdict_count
+from seasonline.board_shapes import board_lines, season_board, verdict_count
 from seasonline.integrity_adapters import (
     season_conflict_register,
     season_discipline_anomalies,
@@ -99,8 +99,7 @@ def season_integrity_triage(repo: Repository, season_id: int, *, as_of: str,
         review_score=review_score, items=len(board),
         urgent=verdict_count(board, "tri_verdict", "urgent"),
         review=verdict_count(board, "tri_verdict", "review"),
-        lines=[{"kind": row.tri_kind, "ref": row.tri_ref, "subject": row.tri_subject,
-                "severity": row.tri_severity, "age_days": row.tri_age_days,
-                "status": row.tri_status, "flags": list(row.tri_flags),
-                "score": row.tri_score, "verdict": row.tri_verdict}
-               for row in board])
+        lines=board_lines(board, ("kind", "tri_kind"), ("ref", "tri_ref"),
+            ("subject", "tri_subject"), ("severity", "tri_severity"), ("age_days", "tri_age_days"),
+            ("status", "tri_status"), ("flags", lambda row: list(row.tri_flags)),
+            ("score", "tri_score"), ("verdict", "tri_verdict")))

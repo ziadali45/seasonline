@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from datetime import date
 from typing import NamedTuple
 
-from seasonline.board_shapes import lower_median, season_board
+from seasonline.board_shapes import board_lines, lower_median, season_board
 from seasonline.eligibility_census import AGE_BANDS
 from seasonline.errors import refuse_input_if as _forecast_bad
 from seasonline.money import basis_points_of
@@ -407,12 +407,11 @@ def season_homegrown_board(repo: Repository, *, season_id: int, as_of: str, requ
         teams=len(quota_verdict.quota_lines), compliant_teams=quota_verdict.quota_compliant_teams,
         total_shortfall=quota_verdict.quota_total_shortfall,
         blockers=list(quota_verdict.quota_blockers),
-        lines=[{"team": line.line_team, "squad": line.line_squad,
-                       "homegrown": line.line_homegrown,
-                       "shortfall": line.line_shortfall,
-                       "share_basis_points": line.line_share_bp,
-                       "compliant": line.line_compliant}
-                      for line in quota_verdict.quota_lines])
+        lines=board_lines(quota_verdict.quota_lines, ("team", "line_team"),
+            ("squad", "line_squad"), ("homegrown", "line_homegrown"),
+            ("shortfall", "line_shortfall"),
+            ("share_basis_points", "line_share_bp"),
+            ("compliant", "line_compliant")))
 
 
 class SquadAgeProfile(NamedTuple):
