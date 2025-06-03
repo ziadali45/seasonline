@@ -158,3 +158,18 @@ def test_pairing_lines_refuse_malformed_facts() -> None:
         ("watch_pairing_duplicate",
          lambda: pairing_lines((watch_fact, watch_fact))),
     ), InputError)
+
+
+def test_pattern_board_is_order_independent() -> None:
+    from seasonline.integrity_monitor import pattern_lines
+
+    watch_rows = tuple(
+        result_row(index, res_home_score=score, res_away_score=1,
+                   res_home_half=None, res_away_half=None,
+                   res_late_home_goals=0)
+        for index, score in enumerate((1, 2, 3, 8), start=1))
+    watch_forward = pattern_lines(watch_rows)
+    watch_reverse = pattern_lines(tuple(reversed(watch_rows)))
+    assert [row.pat_fixture_id for row in watch_forward] == [
+        row.pat_fixture_id for row in watch_reverse]
+    assert watch_forward[0].pat_flags == ("blowout", "scoreline_outlier")
