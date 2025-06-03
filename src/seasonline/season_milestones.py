@@ -12,7 +12,7 @@ from dataclasses import dataclass as _reporting_dataclass
 from datetime import date
 from typing import NamedTuple
 
-from seasonline.board_shapes import season_board
+from seasonline.board_shapes import board_lines, season_board
 from seasonline.errors import require_input
 from seasonline.money import basis_points_of
 from seasonline.repository import Repository
@@ -162,10 +162,8 @@ def season_milestones(repo: Repository, season_id: int, *, as_of: str,
         due_soon=list(milestone_assessment.due_soon_names),
         done=list(milestone_assessment.done_names),
         blockers=list(milestone_assessment.blockers),
-        milestones=[{"name": line.milestone_name,
-                     "due_on": line.due_on.isoformat() if line.due_on else None,
-                     "days_until_due": line.days_until_due,
-                     "completion_basis_points": line.completion_basis_points,
-                     "state": line.milestone_state}
-                    for line in milestone_assessment.milestone_lines])
+        milestones=board_lines(milestone_assessment.milestone_lines, ("name", "milestone_name"),
+            ("due_on", lambda line: line.due_on.isoformat() if line.due_on else None),
+            ("days_until_due", "days_until_due"),
+            ("completion_basis_points", "completion_basis_points"), ("state", "milestone_state")))
     return milestone_board

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from seasonline.board_shapes import season_board
+from seasonline.board_shapes import board_lines, season_board
 from seasonline.domain_eligibility import registration_window_dates
 from seasonline.repository import Repository
 from seasonline.store import Row
@@ -55,11 +55,9 @@ def season_transfer_window(repo: Repository, season_id: int, *, as_of: str) -> T
         completed_transfers=completed_deals,
         next_opening=calendar.calendar_next_opening.isoformat()
                              if calendar.calendar_next_opening else None,
-        windows=[{"window": line.window_line_name,
-                         "status": line.window_line_status,
-                         "days_remaining": line.window_line_days_remaining,
-                         "days_until_open": line.window_line_days_until_open}
-                        for line in calendar.calendar_lines])
+        windows=board_lines(calendar.calendar_lines, ("window", "window_line_name"),
+            ("status", "window_line_status"), ("days_remaining", "window_line_days_remaining"),
+            ("days_until_open", "window_line_days_until_open")))
 
 
 def player_free_agent_check(repo: Repository, player_id: int, *,

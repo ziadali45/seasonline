@@ -10,7 +10,7 @@ squad depth, batch-counted in one grouped query; nothing writes.
 
 from __future__ import annotations
 
-from seasonline.board_shapes import season_board
+from seasonline.board_shapes import board_lines, season_board
 from seasonline.cup_draw import pot_group_draw, preliminary_draw
 from seasonline.cup_entry import (
     CupEntrant,
@@ -80,10 +80,9 @@ def season_cup_entry(repo: Repository, season_id: int, *, as_of: str,
         eligible=field.field_eligible, refused=field.field_refused,
         eligible_basis_points=field.field_eligible_basis_points,
         tiers_present=list(field.field_tiers_present),
-        teams=[{"team_id": line.entry_team_id, "team": line.entry_name,
-                       "tier": line.entry_tier, "eligible": line.entry_eligible,
-                       "blockers": list(line.entry_blockers), "seed_rank": line.entry_seed_rank}
-                      for line in field.field_lines])
+        teams=board_lines(field.field_lines, ("team_id", "entry_team_id"), ("team", "entry_name"),
+            ("tier", "entry_tier"), ("eligible", "entry_eligible"),
+            ("blockers", lambda line: list(line.entry_blockers)), ("seed_rank", "entry_seed_rank")))
 
 
 PotsBoard = dict[str, object]
