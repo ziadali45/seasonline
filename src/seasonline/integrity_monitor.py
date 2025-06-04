@@ -63,16 +63,16 @@ def checked_results(facts: Sequence[ResultFact]) -> tuple[ResultFact, ...]:
                    for score in (row.res_home_score, row.res_away_score,
                                  row.res_home_half, row.res_away_half)),
                "watch_score_negative", "stored scores must not be negative")
-    _watch_bad(any(row.res_home_half is not None and row.res_home_score is not None
-                   and row.res_home_half > row.res_home_score
-                   or row.res_away_half is not None and row.res_away_score is not None
-                   and row.res_away_half > row.res_away_score for row in facts),
+    _watch_bad(any((row.res_home_half is not None and row.res_home_score is not None
+                   and row.res_home_half > row.res_home_score)
+                   or (row.res_away_half is not None and row.res_away_score is not None
+                   and row.res_away_half > row.res_away_score) for row in facts),
                "watch_half_above_final", "half-time score cannot exceed the final score")
     _watch_bad(any(row.res_late_home_goals < 0 or row.res_late_away_goals < 0
-                   or row.res_home_score is not None
-                   and row.res_late_home_goals > row.res_home_score
-                   or row.res_away_score is not None
-                   and row.res_late_away_goals > row.res_away_score for row in facts),
+                   or (row.res_home_score is not None
+                   and row.res_late_home_goals > row.res_home_score)
+                   or (row.res_away_score is not None
+                   and row.res_late_away_goals > row.res_away_score) for row in facts),
                "watch_late_goals", "late goals cannot exceed the final score")
     return tuple(sorted(facts, key=lambda row: (row.res_on, row.res_fixture_id)))
 
@@ -154,27 +154,27 @@ def pattern_lines(facts: Sequence[ResultFact], *, blowout_margin: int = 4,
         median_margin = lower_median(margins[row.res_division]) or 0
         late = row.res_late_home_goals + row.res_late_away_goals
         half_recorded = row.res_home_half is not None and row.res_away_half is not None
-        flags: list[str] = []
+        pattern_flags: list[str] = []
         if margin >= blowout_margin:
-            flags.append("blowout")
+            pattern_flags.append("blowout")
         if median_total and total * 10000 >= median_total * outlier_bp and total > median_total:
-            flags.append("scoreline_outlier")
+            pattern_flags.append("scoreline_outlier")
         if half_recorded and _leader(row.res_home_half or 0, row.res_away_half or 0) \
                 != _leader(home, away):
-            flags.append("late_swing")
+            pattern_flags.append("late_swing")
         if late >= late_flurry_goals:
-            flags.append("late_flurry")
+            pattern_flags.append("late_flurry")
         if row.res_result_status == "disputed":
-            flags.append("disputed_result")
-        severity = sum(_FLAG_WEIGHTS[flag] for flag in flags)
+            pattern_flags.append("disputed_result")
+        severity = sum(_FLAG_WEIGHTS[flag] for flag in pattern_flags)
         found.append(PatternLine(pat_fixture_id=row.res_fixture_id,
             pat_division=row.res_division, pat_home=row.res_home, pat_away=row.res_away,
             pat_on=row.res_on, pat_home_score=home, pat_away_score=away,
             pat_margin=margin, pat_total_goals=total, pat_median_total=median_total,
             pat_median_margin=median_margin, pat_late_goals=late,
-            pat_half_recorded=half_recorded, pat_flags=tuple(flags),
+            pat_half_recorded=half_recorded, pat_flags=tuple(pattern_flags),
             pat_severity=severity,
-            pat_verdict="flagged" if flags else "clear" if half_recorded else "unmeasured"))
+            pat_verdict="flagged" if pattern_flags else "clear" if half_recorded else "unmeasured"))
     return tuple(sorted(found, key=lambda row: (-row.pat_severity, -row.pat_margin,
                                                 row.pat_on, row.pat_fixture_id)))
 
@@ -237,22 +237,22 @@ def pairing_lines(facts: Sequence[PairingFact], *, min_appointments: int = 3,
     for row in facts:
         total = totals[row.pair_official_id]
         share = basis_points_of(row.pair_appointments, total)
-        flags: list[str] = []
+        pairing_flags: list[str] = []
         if row.pair_affiliated:
-            flags.append("affiliated_pairing")
+            pairing_flags.append("affiliated_pairing")
         if row.pair_appointments >= min_appointments and share >= concentrated_bp:
-            flags.append("repeat_concentration")
+            pairing_flags.append("repeat_concentration")
         if row.pair_appointments >= min_appointments \
                 and row.pair_home_appointments == row.pair_appointments:
-            flags.append("home_only_pairing")
+            pairing_flags.append("home_only_pairing")
         found.append(PairingLine(pair_official_id=row.pair_official_id,
             pair_official=row.pair_official, pair_club=row.pair_club,
             pair_appointments=row.pair_appointments, pair_official_total=total,
             pair_share_basis_points=share,
             pair_home_share_basis_points=basis_points_of(
                 row.pair_home_appointments, row.pair_appointments),
-            pair_affiliated=row.pair_affiliated, pair_flags=tuple(flags),
-            pair_verdict="flagged" if flags else "routine"))
+            pair_affiliated=row.pair_affiliated, pair_flags=tuple(pairing_flags),
+            pair_verdict="flagged" if pairing_flags else "routine"))
     return tuple(sorted(found, key=lambda row: (-len(row.pair_flags),
         -row.pair_share_basis_points, -row.pair_appointments, row.pair_official,
         row.pair_club)))

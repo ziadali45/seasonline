@@ -11,6 +11,7 @@ presented as recorded playing time.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _vote_bad
@@ -154,7 +155,8 @@ def turnout_verdict(*, opens_on: str, closes_on: str, as_of: str,
         vote_turnout_basis_points=turnout, vote_state=state, vote_verdict=verdict)
 
 
-class TallyFact(NamedTuple):
+@dataclass(frozen=True, slots=True)
+class TallyFact:
     """Declared votes for one nominee in one voter class."""
 
     tally_subject: str
@@ -163,18 +165,15 @@ class TallyFact(NamedTuple):
     tally_media_votes: int = 0
 
 
-class TallyLine(NamedTuple):
+@dataclass(frozen=True, slots=True)
+class TallyLine(TallyFact):
     """One nominee's weighted tally with exact tie handling."""
 
-    tally_subject: str
-    tally_player_votes: int
-    tally_coach_votes: int
-    tally_media_votes: int
-    tally_weighted_points: int
-    tally_share_basis_points: int
-    tally_rank: int
-    tally_tied: bool
-    tally_verdict: str
+    tally_weighted_points: int = 0
+    tally_share_basis_points: int = 0
+    tally_rank: int = 1
+    tally_tied: bool = False
+    tally_verdict: str = "placed"
 
 
 def tally_lines(facts: Sequence[TallyFact], *, player_weight: int = 3,
@@ -205,7 +204,7 @@ def tally_lines(facts: Sequence[TallyFact], *, player_weight: int = 3,
     ordered = sorted(facts, key=lambda row: (-points[row.tally_subject],
                                              row.tally_subject))
     found: list[TallyLine] = []
-    for index, row in enumerate(ordered):
+    for row in ordered:
         tied = sum(1 for value in points.values()
                    if value == points[row.tally_subject]) > 1
         rank = 1 + sum(1 for value in points.values()
