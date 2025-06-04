@@ -11,6 +11,7 @@ in the board, never a register invented here.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import NamedTuple
 
 from seasonline.board_shapes import lower_median
@@ -80,15 +81,15 @@ def discipline_lines(facts: Sequence[DisciplineFact], *, min_cases: int = 3,
     total_cases = sum(row.disc_cases for row in facts)
     found: list[DisciplineLine] = []
     for row in facts:
-        flags: list[str] = []
+        discipline_flags: list[str] = []
         if row.disc_cases >= min_cases and median_cases \
                 and row.disc_cases * 10000 >= median_cases * anomaly_bp \
                 and row.disc_cases > median_cases:
-            flags.append("case_anomaly")
+            discipline_flags.append("case_anomaly")
         if row.disc_open >= open_floor:
-            flags.append("open_backlog")
+            discipline_flags.append("open_backlog")
         if row.disc_points_deducted:
-            flags.append("points_deducted")
+            discipline_flags.append("points_deducted")
         found.append(DisciplineLine(disc_subject=row.disc_subject,
             disc_cases=row.disc_cases, disc_decided=row.disc_decided,
             disc_open=row.disc_open, disc_points_deducted=row.disc_points_deducted,
@@ -97,7 +98,8 @@ def discipline_lines(facts: Sequence[DisciplineFact], *, min_cases: int = 3,
                                        if row.disc_fixtures else None),
             disc_median_cases=median_cases,
             disc_share_basis_points=basis_points_of(row.disc_cases, total_cases),
-            disc_flags=tuple(flags), disc_verdict="flagged" if flags else "routine"))
+            disc_flags=tuple(discipline_flags),
+            disc_verdict="flagged" if discipline_flags else "routine"))
     return tuple(sorted(found, key=lambda row: (-len(row.disc_flags), -row.disc_cases,
                                                 -row.disc_fine_cents, row.disc_subject)))
 
@@ -134,10 +136,10 @@ def movement_lines(facts: Sequence[MovementFact], *, min_disrupted: int = 2,
     """Postponement/forfeit pattern per club, most disrupted first.
 
     Disrupted counts postponed, forfeited and abandoned fixtures
-    once each; a club flags at both the declared count floor and
+    once each; a club movement_flags at both the declared count floor and
     share of its own fixtures, so a short cup run is not judged
     like a season.  A postponed fixture with no stored reason
-    flags separately -- the audit trail gap is the finding.
+    movement_flags separately -- the audit trail gap is the finding.
     """
     _board_bad(not facts, "watch_movement_empty", "at least one movement fact is required")
     _board_bad(not 1 <= min_disrupted <= 100, "watch_movement_floor",
@@ -160,23 +162,25 @@ def movement_lines(facts: Sequence[MovementFact], *, min_disrupted: int = 2,
     for row in facts:
         disrupted = row.move_postponed + row.move_forfeited + row.move_abandoned
         share = basis_points_of(disrupted, row.move_fixtures)
-        flags: list[str] = []
+        movement_flags: list[str] = []
         if disrupted >= min_disrupted and share >= disruption_bp:
-            flags.append("disruption_pattern")
+            movement_flags.append("disruption_pattern")
         if row.move_forfeited >= 2:
-            flags.append("repeat_forfeit")
+            movement_flags.append("repeat_forfeit")
         if row.move_reason_missing:
-            flags.append("postponement_reason_missing")
+            movement_flags.append("postponement_reason_missing")
         found.append(MovementLine(move_club=row.move_club, move_fixtures=row.move_fixtures,
             move_postponed=row.move_postponed, move_forfeited=row.move_forfeited,
             move_abandoned=row.move_abandoned, move_moved=row.move_moved,
             move_disrupted=disrupted, move_disruption_bp=share,
-            move_flags=tuple(flags), move_verdict="flagged" if flags else "routine"))
+            move_flags=tuple(movement_flags),
+            move_verdict="flagged" if movement_flags else "routine"))
     return tuple(sorted(found, key=lambda row: (-len(row.move_flags),
         -row.move_disruption_bp, -row.move_disrupted, row.move_club)))
 
 
-class ConflictFact(NamedTuple):
+@dataclass(frozen=True, slots=True)
+class ConflictFact:
     """One appointed official's stored affiliation facts."""
 
     conf_official_id: int
@@ -186,16 +190,12 @@ class ConflictFact(NamedTuple):
     conf_affiliated_appointments: int = 0
 
 
-class ConflictLine(NamedTuple):
+@dataclass(frozen=True, slots=True)
+class ConflictLine(ConflictFact):
     """One official's conflict-register line."""
 
-    conf_official_id: int
-    conf_official: str
-    conf_affiliated_club: str | None
-    conf_appointments: int
-    conf_affiliated_appointments: int
-    conf_flags: tuple[str, ...]
-    conf_verdict: str
+    conf_flags: tuple[str, ...] = ()
+    conf_verdict: str = "clear"
 
 
 def conflict_lines(facts: Sequence[ConflictFact]) -> tuple[ConflictLine, ...]:
@@ -216,23 +216,23 @@ def conflict_lines(facts: Sequence[ConflictFact]) -> tuple[ConflictLine, ...]:
                "watch_conflict_duplicate", "conflict officials must be unique")
     _board_bad(any(row.conf_appointments < 0 or row.conf_affiliated_appointments < 0
                    or row.conf_affiliated_appointments > row.conf_appointments
-                   or row.conf_affiliated_appointments
-                   and not row.conf_affiliated_club for row in facts),
+                   or (row.conf_affiliated_appointments
+                       and not row.conf_affiliated_club) for row in facts),
                "watch_conflict_counts",
                "affiliated appointments need an affiliated club within appointments")
     found: list[ConflictLine] = []
     for row in facts:
-        flags: list[str] = []
+        conflict_flags: list[str] = []
         if row.conf_affiliated_appointments:
-            flags.append("affiliated_appointment")
+            conflict_flags.append("affiliated_appointment")
         if row.conf_affiliated_club and row.conf_appointments:
-            flags.append("affiliation_declared_on_row")
+            conflict_flags.append("affiliation_declared_on_row")
         found.append(ConflictLine(conf_official_id=row.conf_official_id,
             conf_official=row.conf_official,
             conf_affiliated_club=row.conf_affiliated_club,
             conf_appointments=row.conf_appointments,
             conf_affiliated_appointments=row.conf_affiliated_appointments,
-            conf_flags=tuple(flags),
+            conf_flags=tuple(conflict_flags),
             conf_verdict="flagged" if row.conf_affiliated_appointments else "clear"))
     return tuple(sorted(found, key=lambda row: (
         -row.conf_affiliated_appointments, row.conf_affiliated_club is None,

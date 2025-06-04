@@ -10,7 +10,7 @@ queue position back to the board that raised it.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import NamedTuple
+from dataclasses import dataclass
 
 from seasonline.errors import refuse_input_if as _triage_bad
 
@@ -21,7 +21,8 @@ _OPEN_STATUSES = ("reported", "charged", "hearing", "appealed",
                   "investigating", "flagged")
 
 
-class TriageFact(NamedTuple):
+@dataclass(frozen=True, slots=True)
+class TriageFact:
     """One queue candidate from a case, incident or board flag."""
 
     tri_kind: str
@@ -33,18 +34,12 @@ class TriageFact(NamedTuple):
     tri_flags: tuple[str, ...] = ()
 
 
-class TriageLine(NamedTuple):
+@dataclass(frozen=True, slots=True)
+class TriageLine(TriageFact):
     """One queue item with its exact triage score."""
 
-    tri_kind: str
-    tri_ref: str
-    tri_subject: str
-    tri_severity: int
-    tri_age_days: int
-    tri_status: str
-    tri_flags: tuple[str, ...]
-    tri_score: int
-    tri_verdict: str
+    tri_score: int = 0
+    tri_verdict: str = "monitor"
 
 
 def triage_lines(facts: Sequence[TriageFact], *, urgent_score: int = 60,

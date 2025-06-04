@@ -9,6 +9,7 @@ Nothing here invents a ballot, a citation or a champion.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _board_bad
@@ -87,7 +88,8 @@ def readiness_verdict(fact: ReadinessFact) -> ReadinessVerdict:
         ready_verdict="ready" if not blockers else "blocked")
 
 
-class HonoursFact(NamedTuple):
+@dataclass(frozen=True, slots=True)
+class HonoursFact:
     """One podium place: decided team against stored honours."""
 
     hon_bracket: str
@@ -99,18 +101,12 @@ class HonoursFact(NamedTuple):
     hon_ceremony_status: str | None
 
 
-class HonoursLine(NamedTuple):
+@dataclass(frozen=True, slots=True)
+class HonoursLine(HonoursFact):
     """One podium place judged for honours consistency."""
 
-    hon_bracket: str
-    hon_place: int
-    hon_trophy: str
-    hon_expected_team: str | None
-    hon_stored_team: str | None
-    hon_award_status: str | None
-    hon_ceremony_status: str | None
-    hon_flags: tuple[str, ...]
-    hon_verdict: str
+    hon_flags: tuple[str, ...] = ()
+    hon_verdict: str = "pending"
 
 
 def honours_lines(facts: Sequence[HonoursFact]) -> tuple[HonoursLine, ...]:
@@ -130,22 +126,22 @@ def honours_lines(facts: Sequence[HonoursFact]) -> tuple[HonoursLine, ...]:
                "vote_honours_duplicate", "honours places must be unique per bracket")
     found: list[HonoursLine] = []
     for row in facts:
-        flags: list[str] = []
+        honours_flags: list[str] = []
         if row.hon_expected_team and row.hon_stored_team \
                 and row.hon_expected_team != row.hon_stored_team:
-            flags.append("podium_mismatch")
+            honours_flags.append("podium_mismatch")
         if row.hon_expected_team and not row.hon_stored_team:
-            flags.append("ceremony_missing")
+            honours_flags.append("ceremony_missing")
         if row.hon_ceremony_status == "held" and row.hon_award_status != "awarded":
-            flags.append("trophy_not_awarded")
+            honours_flags.append("trophy_not_awarded")
         if row.hon_award_status == "awarded" and row.hon_ceremony_status != "held":
-            flags.append("award_before_ceremony")
-        verdict = ("inconsistent" if flags else
+            honours_flags.append("award_before_ceremony")
+        verdict = ("inconsistent" if honours_flags else
                    "pending" if row.hon_ceremony_status != "held" else "consistent")
         found.append(HonoursLine(hon_bracket=row.hon_bracket, hon_place=row.hon_place,
             hon_trophy=row.hon_trophy, hon_expected_team=row.hon_expected_team,
             hon_stored_team=row.hon_stored_team, hon_award_status=row.hon_award_status,
-            hon_ceremony_status=row.hon_ceremony_status, hon_flags=tuple(flags),
+            hon_ceremony_status=row.hon_ceremony_status, hon_flags=tuple(honours_flags),
             hon_verdict=verdict))
     rank = {"inconsistent": 0, "pending": 1, "consistent": 2}
     return tuple(sorted(found, key=lambda row: (rank[row.hon_verdict],
