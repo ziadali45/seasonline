@@ -13,7 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from seasonline import portability, season_bundle
-from seasonline.board_shapes import season_board
+from seasonline.board_shapes import board_lines, season_board
 from seasonline.domain_standings import standings, table_cell
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
@@ -183,11 +183,9 @@ def season_rollover(repo: Repository, season_id: int, *, as_of: str) -> Rollover
     return season_board(season_id, as_of, season=rollover_season["name"], ready=plan.plan_ready,
         blockers=list(plan.plan_blockers), carry_rows=plan.plan_carry_rows,
         reset_rows=plan.plan_reset_rows, archive_rows=plan.plan_archive_rows,
-        entities=[{"entity": line.line_entity,
-                          "disposition": line.line_disposition, "rows": line.line_rows,
-                          "open_rows": line.line_open_rows,
-                          "share_basis_points": line.line_share_bp}
-                         for line in plan.plan_lines])
+        entities=board_lines(plan.plan_lines, ("entity", "line_entity"),
+            ("disposition", "line_disposition"), ("rows", "line_rows"),
+            ("open_rows", "line_open_rows"), ("share_basis_points", "line_share_bp")))
 
 
 def league_record_book(repo: Repository, league_id: int, *,
@@ -257,10 +255,8 @@ def season_seeding(repo: Repository, season_id: int, *, as_of: str, promotion_pl
         finals, promotion_places=promotion_places, relegation_places=relegation_places,
         tier_count=max(int(row["tier"]) for row in division_rows))
     return season_board(season_id, as_of, season=seeding_season["name"],
-        seeds=[{"team": line.seed_team, "from_division": line.seed_from_division,
-                       "to_tier": line.seed_to_tier, "seed": line.seed_number,
-                       "movement": line.seed_movement}
-                      for line in seeds])
+        seeds=board_lines(seeds, ("team", "seed_team"), ("from_division", "seed_from_division"),
+            ("to_tier", "seed_to_tier"), ("seed", "seed_number"), ("movement", "seed_movement")))
 
 
 def season_handover_readiness(repo: Repository, season_id: int, *, as_of: str,
