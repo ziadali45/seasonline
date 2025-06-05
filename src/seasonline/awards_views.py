@@ -42,7 +42,7 @@ def season_award_tally(repo: Repository, season_id: int, *, as_of: str,
                        votes: str, player_weight: int = 3, coach_weight: int = 2,
                        media_weight: int = 1) -> dict[str, object]:
     """Weighted tally at declared ballot counts, ties shared."""
-    repo.season_at(season_id, as_of)
+    _awardtally_season, _awardtally_day = repo.season_at(season_id, as_of)
     board = tally_lines(parse_declared_votes(votes), player_weight=player_weight,
                         coach_weight=coach_weight, media_weight=media_weight)
     return season_board(season_id, as_of, ballots_basis="declared_not_stored",
@@ -103,7 +103,7 @@ def season_awards_readiness(repo: Repository, season_id: int, *,
 def _honours_facts(repo: Repository, season_id: int,
                    as_of: str) -> tuple[HonoursFact, ...]:
     """Expected podium per bracket against stored ceremony and trophy."""
-    repo.season_at(season_id, as_of)
+    _honoursfacts_season, _honoursfacts_day = repo.season_at(season_id, as_of)
     brackets = repo.store.query(
         "SELECT b.id, b.name, b.status FROM playoff_brackets b"
         " JOIN divisions d ON d.id = b.division_id WHERE d.season_id = ?"

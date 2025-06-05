@@ -35,7 +35,7 @@ def season_integrity_triage(repo: Repository, season_id: int, *, as_of: str,
                             urgent_score: int = 60,
                             review_score: int = 30) -> dict[str, object]:
     """Ordered integrity queue for the season at ``as_of``."""
-    repo.season_at(season_id, as_of)
+    _integritytriage_season, _integritytriage_day = repo.season_at(season_id, as_of)
     reading_day = parse_date(as_of, field="as_of")
     facts: list[TriageFact] = []
     for row in _flagged(season_result_patterns(repo, season_id, as_of=as_of)):

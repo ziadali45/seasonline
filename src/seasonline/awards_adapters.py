@@ -18,7 +18,7 @@ from seasonline.repository import Repository
 def _nominee_facts(repo: Repository, season_id: int,
                    as_of: str) -> tuple[NomineeFact, ...]:
     """Stored award nominations with sheet and discipline evidence."""
-    repo.season_at(season_id, as_of)
+    _nomineefacts_season, _nomineefacts_day = repo.season_at(season_id, as_of)
     award_rows = repo.store.query(
         "SELECT a.id, a.name, a.category, a.status, a.player_id, a.team_id,"
         " p.full_name AS player, t.name AS team,"
@@ -98,7 +98,7 @@ def season_award_turnout(repo: Repository, season_id: int, *, as_of: str,
                          ballots_cast: int,
                          quorum_bp: int = 5000) -> dict[str, object]:
     """Voting window and turnout at declared ballot parameters."""
-    repo.season_at(season_id, as_of)
+    _awardturnout_season, _awardturnout_day = repo.season_at(season_id, as_of)
     verdict = turnout_verdict(opens_on=opens_on, closes_on=closes_on, as_of=as_of,
                               eligible_voters=eligible_voters,
                               ballots_cast=ballots_cast, quorum_bp=quorum_bp)

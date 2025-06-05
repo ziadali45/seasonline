@@ -35,7 +35,7 @@ from seasonline.timeutil import parse_date
 def _result_facts(repo: Repository, season_id: int,
                   as_of: str) -> tuple[ResultFact, ...]:
     """Stored scoreline facts for the season by ``as_of``."""
-    repo.season_at(season_id, as_of)
+    _resultfacts_season, _resultfacts_day = repo.season_at(season_id, as_of)
     rows = repo.store.query(
         "SELECT f.id AS fixture_id, d.name AS division, f.scheduled_on,"
         " f.status, h.name AS home_name, h.club_name AS home_club,"
@@ -98,7 +98,7 @@ def season_official_pairings(repo: Repository, season_id: int, *, as_of: str,
                              min_appointments: int = 3,
                              concentrated_bp: int = 4000) -> dict[str, object]:
     """Referee-club repeat pairing concentration for the season."""
-    repo.season_at(season_id, as_of)
+    _officialpairings_season, _officialpairings_day = repo.season_at(season_id, as_of)
     rows = repo.store.query(
         "SELECT o.id AS official_id, o.full_name,"
         " COALESCE(t.club_name, t.name) AS club, COUNT(*) AS appointments,"
@@ -140,7 +140,7 @@ def season_discipline_anomalies(repo: Repository, season_id: int, *, as_of: str,
                                 min_cases: int = 3, anomaly_bp: int = 20000,
                                 open_floor: int = 2) -> dict[str, object]:
     """Discipline anomaly by club and by appointed referee."""
-    repo.season_at(season_id, as_of)
+    _disciplineanomalies_season, _disciplineanomalies_day = repo.season_at(season_id, as_of)
     club_rows = repo.store.query(
         "SELECT COALESCE(t.club_name, t.name) AS club,"
         " COUNT(DISTINCT c.id) AS cases,"
@@ -212,7 +212,7 @@ def season_movement_patterns(repo: Repository, season_id: int, *, as_of: str,
                              min_disrupted: int = 2,
                              disruption_bp: int = 2500) -> dict[str, object]:
     """Postponement and forfeit pattern per club."""
-    repo.season_at(season_id, as_of)
+    _movementpatterns_season, _movementpatterns_day = repo.season_at(season_id, as_of)
     rows = repo.store.query(
         "SELECT COALESCE(t.club_name, t.name) AS club, COUNT(*) AS fixtures,"
         " SUM(f.status = 'postponed') AS postponed,"
@@ -257,7 +257,7 @@ def season_conflict_register(repo: Repository, season_id: int, *, as_of: str,
     count of declarations held outside the system, echoed with
     its exact coverage of the panel rather than stored here.
     """
-    repo.season_at(season_id, as_of)
+    _conflictregister_season, _conflictregister_day = repo.season_at(season_id, as_of)
     rows = repo.store.query(
         "SELECT o.id AS official_id, o.full_name,"
         " COALESCE(at.club_name, at.name) AS affiliated_club,"
