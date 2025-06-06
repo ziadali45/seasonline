@@ -25,8 +25,7 @@ def test_discipline_lines_flag_anomaly_backlog_and_points() -> None:
 
 def test_discipline_lines_refuse_malformed_facts() -> None:
     watch_fact = DisciplineFact("Alpha", 2, 1, 1)
-    assert_refusals((
-        ("watch_discipline_empty", lambda: discipline_lines(())),
+    assert_refusals((("watch_discipline_empty", lambda: discipline_lines(())),
         ("watch_discipline_floor",
          lambda: discipline_lines((watch_fact,), min_cases=0)),
         ("watch_discipline_multiple",
@@ -38,8 +37,7 @@ def test_discipline_lines_refuse_malformed_facts() -> None:
         ("watch_discipline_duplicate",
          lambda: discipline_lines((watch_fact, watch_fact))),
         ("watch_discipline_counts",
-         lambda: discipline_lines((watch_fact._replace(disc_open=5),))),
-    ), InputError)
+         lambda: discipline_lines((watch_fact._replace(disc_open=5),))),), InputError)
 
 
 def test_movement_lines_flag_disruption_and_missing_reason() -> None:
@@ -62,16 +60,14 @@ def test_movement_lines_refuse_malformed_facts() -> None:
     from seasonline.integrity_boards import MovementFact, movement_lines
 
     watch_fact = MovementFact("Alpha", 4, 1)
-    assert_refusals((
-        ("watch_movement_empty", lambda: movement_lines(())),
+    assert_refusals((("watch_movement_empty", lambda: movement_lines(())),
         ("watch_movement_floor", lambda: movement_lines((watch_fact,), min_disrupted=0)),
         ("watch_movement_share", lambda: movement_lines((watch_fact,), disruption_bp=0)),
         ("watch_movement_names",
          lambda: movement_lines((watch_fact._replace(move_club=" "),))),
         ("watch_movement_duplicate", lambda: movement_lines((watch_fact, watch_fact))),
         ("watch_movement_counts",
-         lambda: movement_lines((watch_fact._replace(move_postponed=5),))),
-    ), InputError)
+         lambda: movement_lines((watch_fact._replace(move_postponed=5),))),), InputError)
 
 
 def test_conflict_lines_flag_affiliated_appointments() -> None:
@@ -98,7 +94,5 @@ def test_declaration_coverage_is_exact_and_uncapped() -> None:
     assert declaration_coverage(4, 1) == (2500, "partial")
     assert declaration_coverage(4, 0) == (0, "none_declared")
     assert declaration_coverage(4, 5) == (12500, "excess_declarations")
-    assert_refusals((
-        ("watch_declaration_panel", lambda: declaration_coverage(0, 0)),
-        ("watch_declaration_count", lambda: declaration_coverage(4, -1)),
-    ), InputError)
+    assert_refusals((("watch_declaration_panel", lambda: declaration_coverage(0, 0)),
+        ("watch_declaration_count", lambda: declaration_coverage(4, -1)),), InputError)

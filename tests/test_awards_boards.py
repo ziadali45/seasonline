@@ -26,14 +26,12 @@ def test_readiness_verdict_ready_and_blocked() -> None:
 
 
 def test_readiness_verdict_refuses_malformed_counts() -> None:
-    assert_refusals((
-        ("vote_readiness_phase", lambda: readiness_verdict(ReadinessFact(" "))),
+    assert_refusals((("vote_readiness_phase", lambda: readiness_verdict(ReadinessFact(" "))),
         ("vote_readiness_counts", lambda: readiness_verdict(
             ReadinessFact("awards", ready_awarded=1, ready_citation_missing=2))),
         ("vote_readiness_counts", lambda: readiness_verdict(
             ReadinessFact("awards", ready_brackets_complete=2,
-                          ready_brackets_total=1))),
-    ), InputError)
+                          ready_brackets_total=1))),), InputError)
 
 
 def test_honours_lines_flag_mismatch_and_missing_trophy() -> None:
@@ -56,11 +54,9 @@ def test_honours_lines_flag_mismatch_and_missing_trophy() -> None:
     assert vote_board[1].hon_flags == ("podium_mismatch", "trophy_not_awarded")
     assert vote_board[2].hon_verdict == "pending"
     assert vote_board[3].hon_verdict == "consistent"
-    assert_refusals((
-        ("vote_honours_empty", lambda: honours_lines(())),
+    assert_refusals((("vote_honours_empty", lambda: honours_lines(())),
         ("vote_honours_place", lambda: honours_lines((
             HonoursFact("Cup", 4, "Cup Fourth", "Alpha", "Alpha", None, None),))),
         ("vote_honours_duplicate", lambda: honours_lines((
             HonoursFact("Cup", 1, "Cup Champions", "Alpha", "Alpha", None, None),
-            HonoursFact("Cup", 1, "Cup Champions", "Alpha", "Alpha", None, None)))),
-    ), InputError)
+            HonoursFact("Cup", 1, "Cup Champions", "Alpha", "Alpha", None, None)))),), InputError)
