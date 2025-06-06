@@ -25,8 +25,7 @@ def test_checked_results_sorts_by_date_then_id() -> None:
 
 
 def test_checked_results_refuses_malformed_facts() -> None:
-    assert_refusals((
-        ("watch_results_empty", lambda: checked_results(())),
+    assert_refusals((("watch_results_empty", lambda: checked_results(())),
         ("watch_fixture_id", lambda: checked_results((result_row(0),))),
         ("watch_fixture_duplicate",
          lambda: checked_results((result_row(1), result_row(1)))),
@@ -39,8 +38,7 @@ def test_checked_results_refuses_malformed_facts() -> None:
         ("watch_half_above_final",
          lambda: checked_results((result_row(res_home_half=3),))),
         ("watch_late_goals",
-         lambda: checked_results((result_row(res_late_home_goals=3),))),
-    ), InputError)
+         lambda: checked_results((result_row(res_late_home_goals=3),))),), InputError)
 
 
 def test_checked_results_keeps_missing_half_visible() -> None:
@@ -98,14 +96,12 @@ def test_pattern_lines_unmeasured_half_and_disputed() -> None:
 def test_pattern_lines_refuse_bad_thresholds() -> None:
     from seasonline.integrity_monitor import pattern_lines
 
-    assert_refusals((
-        ("watch_blowout_margin",
+    assert_refusals((("watch_blowout_margin",
          lambda: pattern_lines((result_row(),), blowout_margin=0)),
         ("watch_outlier_bp",
          lambda: pattern_lines((result_row(),), outlier_bp=9999)),
         ("watch_late_flurry",
-         lambda: pattern_lines((result_row(),), late_flurry_goals=0)),
-    ), InputError)
+         lambda: pattern_lines((result_row(),), late_flurry_goals=0)),), InputError)
 
 
 def test_pattern_severity_is_monotone_in_margin() -> None:
@@ -145,8 +141,7 @@ def test_pairing_lines_refuse_malformed_facts() -> None:
     from seasonline.integrity_monitor import PairingFact, pairing_lines
 
     watch_fact = PairingFact(1, "Ref One", "Alpha", 2, 1)
-    assert_refusals((
-        ("watch_pairings_empty", lambda: pairing_lines(())),
+    assert_refusals((("watch_pairings_empty", lambda: pairing_lines(())),
         ("watch_pairing_floor",
          lambda: pairing_lines((watch_fact,), min_appointments=0)),
         ("watch_pairing_share",
@@ -156,8 +151,7 @@ def test_pairing_lines_refuse_malformed_facts() -> None:
         ("watch_pairing_counts",
          lambda: pairing_lines((watch_fact._replace(pair_home_appointments=3),))),
         ("watch_pairing_duplicate",
-         lambda: pairing_lines((watch_fact, watch_fact))),
-    ), InputError)
+         lambda: pairing_lines((watch_fact, watch_fact))),), InputError)
 
 
 def test_pattern_board_is_order_independent() -> None:

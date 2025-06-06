@@ -30,8 +30,7 @@ def test_shortlist_lines_gate_appearances_minutes_and_discipline() -> None:
 
 
 def test_shortlist_lines_refuse_malformed_facts() -> None:
-    assert_refusals((
-        ("vote_nominees_empty", lambda: shortlist_lines(())),
+    assert_refusals((("vote_nominees_empty", lambda: shortlist_lines(())),
         ("vote_min_appearances",
          lambda: shortlist_lines((nominee_row(),), min_appearances=-1)),
         ("vote_minutes_per_start",
@@ -43,8 +42,7 @@ def test_shortlist_lines_refuse_malformed_facts() -> None:
         ("vote_nominee_duplicate",
          lambda: shortlist_lines((nominee_row(1), nominee_row(1)))),
         ("vote_nominee_counts",
-         lambda: shortlist_lines((nominee_row(nom_starts=99),))),
-    ), InputError)
+         lambda: shortlist_lines((nominee_row(nom_starts=99),))),), InputError)
 
 
 def test_turnout_verdict_window_and_quorum() -> None:
@@ -62,8 +60,7 @@ def test_turnout_verdict_window_and_quorum() -> None:
     assert vote_closed.vote_state == "closed"
     assert vote_closed.vote_verdict == "quorum_met"
     assert vote_closed.vote_turnout_basis_points == 6000
-    assert_refusals((
-        ("vote_window_order", lambda: turnout_verdict(
+    assert_refusals((("vote_window_order", lambda: turnout_verdict(
             opens_on="2027-05-14", closes_on="2027-05-01", as_of="2027-05-10",
             eligible_voters=40, ballots_cast=0)),
         ("vote_ballots_cast", lambda: turnout_verdict(
@@ -71,8 +68,7 @@ def test_turnout_verdict_window_and_quorum() -> None:
             eligible_voters=40, ballots_cast=41)),
         ("vote_quorum", lambda: turnout_verdict(
             opens_on="2027-05-01", closes_on="2027-05-14", as_of="2027-05-10",
-            eligible_voters=40, ballots_cast=0, quorum_bp=0)),
-    ), InputError)
+            eligible_voters=40, ballots_cast=0, quorum_bp=0)),), InputError)
 
 
 def test_tally_lines_weighted_points_and_exact_ties() -> None:
@@ -96,15 +92,13 @@ def test_tally_lines_weighted_points_and_exact_ties() -> None:
     assert [row.tally_verdict for row in vote_tied] == [
         "tied_winner", "tied_winner", "placed"]
     assert all(row.tally_tied for row in vote_tied[:2])
-    assert_refusals((
-        ("vote_tally_empty", lambda: tally_lines(())),
+    assert_refusals((("vote_tally_empty", lambda: tally_lines(())),
         ("vote_weights", lambda: tally_lines(
             (TallyFact("Alex Star", 1),), player_weight=0, coach_weight=0,
             media_weight=0)),
         ("vote_tally_duplicate", lambda: tally_lines(
             (TallyFact("Alex Star", 1), TallyFact("Alex Star", 2)))),
-        ("vote_tally_votes", lambda: tally_lines((TallyFact("Alex Star", -1),))),
-    ), InputError)
+        ("vote_tally_votes", lambda: tally_lines((TallyFact("Alex Star", -1),))),), InputError)
 
 
 def test_tally_ranks_are_dense_over_distinct_points() -> None:
