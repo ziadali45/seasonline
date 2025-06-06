@@ -14,6 +14,7 @@ from seasonline.errors import RefusalError
 from seasonline.integrity_boards import (
     ConflictFact,
     DisciplineFact,
+    DisciplineLine,
     MovementFact,
     conflict_lines,
     declaration_coverage,
@@ -28,6 +29,7 @@ from seasonline.integrity_monitor import (
     pattern_lines,
 )
 from seasonline.repository import Repository
+from seasonline.store import Row
 from seasonline.sql_shapes import FIXTURE_TEAMS_JOIN, FIXTURES_WITH_DIVISION
 from seasonline.timeutil import parse_date
 
@@ -177,7 +179,7 @@ def season_discipline_anomalies(repo: Repository, season_id: int, *, as_of: str,
         " AND a.status IN ('offered','confirmed','completed')"
         " GROUP BY o.id ORDER BY o.full_name", (as_of, season_id, as_of))
 
-    def facts(rows: list, key: str) -> tuple[DisciplineFact, ...]:
+    def facts(rows: list[Row], key: str) -> tuple[DisciplineFact, ...]:
         return tuple(DisciplineFact(disc_subject=str(row[key]),
             disc_cases=int(row["cases"] or 0), disc_decided=int(row["decided"] or 0),
             disc_open=int(row["open_cases"] or 0),
@@ -185,7 +187,7 @@ def season_discipline_anomalies(repo: Repository, season_id: int, *, as_of: str,
             disc_fine_cents=int(row["fines"] or 0),
             disc_fixtures=int(row["fixtures"] or 0)) for row in rows)
 
-    def lines(rows: tuple) -> list[dict[str, object]]:
+    def lines(rows: tuple[DisciplineLine, ...]) -> list[dict[str, object]]:
         return [{"subject": row.disc_subject, "cases": row.disc_cases,
                  "decided": row.disc_decided, "open": row.disc_open,
                  "points_deducted": row.disc_points_deducted,
