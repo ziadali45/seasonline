@@ -198,8 +198,9 @@ def bracket_champion_summary(repo: Repository, bracket_id: int) -> dict[str, obj
 def season_cup_summary(repo: Repository, *, season_id: int, as_of: str) -> dict[str, object]:
     """One-row season cup completion verdict for boards."""
     cup_board = season_cup_completion(repo, season_id=season_id, as_of=as_of)
-    return season_board(season_id, as_of, season=cup_board["season"], brackets=cup_board["brackets"],
-        complete=cup_board["complete"], in_progress=cup_board["in_progress"],
+    return season_board(season_id, as_of, season=cup_board["season"],
+        brackets=cup_board["brackets"], complete=cup_board["complete"],
+        in_progress=cup_board["in_progress"],
         not_started=cup_board["not_started"], all_complete=cup_board["all_complete"],
         blockers=cup_board["blockers"])
 

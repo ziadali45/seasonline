@@ -29,22 +29,39 @@ from seasonline.integrity_monitor import (
     pattern_lines,
 )
 from seasonline.repository import Repository
+from seasonline.sql_shapes import (
+    ASSIGNMENT_FIXTURE_JOIN,
+    FIXTURE_DIVISION_JOIN,
+    FIXTURE_TEAMS_JOIN,
+    FIXTURES_WITH_DIVISION,
+)
 from seasonline.store import Row
-from seasonline.sql_shapes import FIXTURE_TEAMS_JOIN, FIXTURES_WITH_DIVISION
 from seasonline.timeutil import parse_date
+
+# Discipline count columns shared by the club and referee readings:
+# decided/open split, deducted points and fines in USD cents, so
+# the two subjects can never be counted by different rules.
+_DISCIPLINE_COUNTS = (
+    " COUNT(DISTINCT CASE WHEN c.status = 'decided' THEN c.id END) AS decided,"
+    " COUNT(DISTINCT CASE WHEN c.status IN ('reported','charged','hearing','appealed')"
+    " THEN c.id END) AS open_cases,"
+    " COALESCE(SUM(c.points_deducted), 0) AS points,"
+    " COALESCE(SUM(c.fine_cents), 0) AS fines,")
+# Referee-only live assignments: the scope both official boards read.
+_REFEREE_SCOPE = (" AND a.assignment_role = 'referee'"
+                  " AND a.status IN ('offered','confirmed','completed')")
 
 
 def _result_facts(repo: Repository, season_id: int,
                   as_of: str) -> tuple[ResultFact, ...]:
     """Stored scoreline facts for the season by ``as_of``."""
     _resultfacts_season, _resultfacts_day = repo.season_at(season_id, as_of)
-    rows = repo.store.query(
+    result_rows = repo.store.query(
         "SELECT f.id AS fixture_id, d.name AS division, f.scheduled_on,"
         " f.status, h.name AS home_name, h.club_name AS home_club,"
         " a.name AS away_name, a.club_name AS away_club,"
         " r.home_score, r.away_score, r.home_half_score, r.away_half_score,"
-        " r.status AS result_status,"
-        " COALESCE(SUM(e.event_type IN ('goal','penalty')"
+        " r.status AS result_status," " COALESCE(SUM(e.event_type IN ('goal','penalty')"
         " AND e.minute >= 75 AND e.team_id = f.home_team_id), 0) AS late_home,"
         " COALESCE(SUM(e.event_type IN ('goal','penalty')"
         " AND e.minute >= 75 AND e.team_id = f.away_team_id), 0) AS late_away"
@@ -63,7 +80,7 @@ def _result_facts(repo: Repository, season_id: int,
         res_home_half=row["home_half_score"], res_away_half=row["away_half_score"],
         res_late_home_goals=int(row["late_home"] or 0),
         res_late_away_goals=int(row["late_away"] or 0),
-        res_result_status=row["result_status"]) for row in rows)
+        res_result_status=row["result_status"]) for row in result_rows)
 
 
 def season_result_patterns(repo: Repository, season_id: int, *, as_of: str,
@@ -72,19 +89,19 @@ def season_result_patterns(repo: Repository, season_id: int, *, as_of: str,
     """Unusual scoreline patterns per played fixture."""
     checked_pattern_thresholds(blowout_margin=blowout_margin, outlier_bp=outlier_bp,
                                late_flurry_goals=late_flurry_goals)
-    facts = _result_facts(repo, season_id, as_of)
-    if not facts:
+    result_facts = _result_facts(repo, season_id, as_of)
+    if not result_facts:
         return season_board(season_id, as_of, blowout_margin=blowout_margin,
             outlier_bp=outlier_bp, late_flurry_goals=late_flurry_goals,
             fixtures=0, flagged=0, unmeasured=0, lines=[])
-    board = pattern_lines(facts,
+    result_board = pattern_lines(result_facts,
                           blowout_margin=blowout_margin, outlier_bp=outlier_bp,
                           late_flurry_goals=late_flurry_goals)
     return season_board(season_id, as_of, blowout_margin=blowout_margin,
         outlier_bp=outlier_bp, late_flurry_goals=late_flurry_goals,
-        fixtures=len(board), flagged=verdict_count(board, "pat_verdict", "flagged"),
-        unmeasured=verdict_count(board, "pat_verdict", "unmeasured"),
-        lines=board_lines(board, ("fixture_id", "pat_fixture_id"),
+        fixtures=len(result_board), flagged=verdict_count(result_board, "pat_verdict", "flagged"),
+        unmeasured=verdict_count(result_board, "pat_verdict", "unmeasured"),
+        lines=board_lines(result_board, ("fixture_id", "pat_fixture_id"),
             ("division", "pat_division"), ("home", "pat_home"), ("away", "pat_away"),
             ("on", lambda row: row.pat_on.isoformat()),
             ("home_score", "pat_home_score"), ("away_score", "pat_away_score"),
@@ -101,21 +118,16 @@ def season_official_pairings(repo: Repository, season_id: int, *, as_of: str,
                              concentrated_bp: int = 4000) -> dict[str, object]:
     """Referee-club repeat pairing concentration for the season."""
     _officialpairings_season, _officialpairings_day = repo.season_at(season_id, as_of)
-    rows = repo.store.query(
-        "SELECT o.id AS official_id, o.full_name,"
+    rows = repo.store.query("SELECT o.id AS official_id, o.full_name,"
         " COALESCE(t.club_name, t.name) AS club, COUNT(*) AS appointments,"
         " SUM(t.id = f.home_team_id) AS home_appointments,"
         " MAX(COALESCE(at.club_name, at.name) = COALESCE(t.club_name, t.name))"
-        " AS affiliated"
-        " FROM official_assignments a JOIN officials o ON o.id = a.official_id"
+        " AS affiliated" " FROM official_assignments a JOIN officials o ON o.id = a.official_id"
         " LEFT JOIN teams at ON at.id = o.affiliated_team_id"
-        " JOIN fixtures f ON f.id = a.fixture_id"
-        " JOIN divisions d ON d.id = f.division_id"
-        " JOIN teams t ON t.id IN (f.home_team_id, f.away_team_id)"
-        " WHERE d.season_id = ? AND f.scheduled_on <= ?"
-        " AND a.assignment_role = 'referee'"
-        " AND a.status IN ('offered', 'confirmed', 'completed')"
-        " GROUP BY o.id, club ORDER BY o.full_name, club", (season_id, as_of))
+        + ASSIGNMENT_FIXTURE_JOIN + FIXTURE_DIVISION_JOIN
+        + " JOIN teams t ON t.id IN (f.home_team_id, f.away_team_id)"
+        " WHERE d.season_id = ? AND f.scheduled_on <= ?" + _REFEREE_SCOPE
+        + " GROUP BY o.id, club ORDER BY o.full_name, club", (season_id, as_of))
     if not rows:
         return season_board(season_id, as_of, min_appointments=min_appointments,
             concentrated_bp=concentrated_bp, pairings=0, flagged=0, lines=[])
@@ -145,13 +157,8 @@ def season_discipline_anomalies(repo: Repository, season_id: int, *, as_of: str,
     _disciplineanomalies_season, _disciplineanomalies_day = repo.season_at(season_id, as_of)
     club_rows = repo.store.query(
         "SELECT COALESCE(t.club_name, t.name) AS club,"
-        " COUNT(DISTINCT c.id) AS cases,"
-        " COUNT(DISTINCT CASE WHEN c.status = 'decided' THEN c.id END) AS decided,"
-        " COUNT(DISTINCT CASE WHEN c.status IN ('reported','charged','hearing','appealed')"
-        " THEN c.id END) AS open_cases,"
-        " COALESCE(SUM(c.points_deducted), 0) AS points,"
-        " COALESCE(SUM(c.fine_cents), 0) AS fines,"
-        " (SELECT COUNT(*) FROM fixtures f JOIN divisions fd ON fd.id = f.division_id"
+        " COUNT(DISTINCT c.id) AS cases," + _DISCIPLINE_COUNTS
+        + " (SELECT COUNT(*) FROM fixtures f JOIN divisions fd ON fd.id = f.division_id"
         " JOIN teams ft ON ft.id IN (f.home_team_id, f.away_team_id)"
         " WHERE fd.season_id = ? AND COALESCE(ft.club_name, ft.name)"
         " = COALESCE(t.club_name, t.name) AND f.scheduled_on <= ?) AS fixtures"
@@ -164,20 +171,12 @@ def season_discipline_anomalies(repo: Repository, season_id: int, *, as_of: str,
                            f"season {season_id} has no clubs")
     official_rows = repo.store.query(
         "SELECT o.full_name AS official, COUNT(DISTINCT c.id) AS cases,"
-        " COUNT(DISTINCT CASE WHEN c.status = 'decided' THEN c.id END) AS decided,"
-        " COUNT(DISTINCT CASE WHEN c.status IN ('reported','charged','hearing','appealed')"
-        " THEN c.id END) AS open_cases,"
-        " COALESCE(SUM(c.points_deducted), 0) AS points,"
-        " COALESCE(SUM(c.fine_cents), 0) AS fines,"
-        " COUNT(DISTINCT a.fixture_id) AS fixtures"
+        + _DISCIPLINE_COUNTS + " COUNT(DISTINCT a.fixture_id) AS fixtures"
         " FROM official_assignments a JOIN officials o ON o.id = a.official_id"
-        " JOIN fixtures f ON f.id = a.fixture_id"
-        " JOIN divisions d ON d.id = f.division_id"
-        " LEFT JOIN discipline_cases c ON c.fixture_id = f.id AND c.reported_on <= ?"
-        " WHERE d.season_id = ? AND f.scheduled_on <= ?"
-        " AND a.assignment_role = 'referee'"
-        " AND a.status IN ('offered','confirmed','completed')"
-        " GROUP BY o.id ORDER BY o.full_name", (as_of, season_id, as_of))
+        + ASSIGNMENT_FIXTURE_JOIN + FIXTURE_DIVISION_JOIN
+        + " LEFT JOIN discipline_cases c ON c.fixture_id = f.id AND c.reported_on <= ?"
+        " WHERE d.season_id = ? AND f.scheduled_on <= ?" + _REFEREE_SCOPE
+        + " GROUP BY o.id ORDER BY o.full_name", (as_of, season_id, as_of))
 
     def facts(rows: list[Row], key: str) -> tuple[DisciplineFact, ...]:
         return tuple(DisciplineFact(disc_subject=str(row[key]),
@@ -215,7 +214,7 @@ def season_movement_patterns(repo: Repository, season_id: int, *, as_of: str,
                              disruption_bp: int = 2500) -> dict[str, object]:
     """Postponement and forfeit pattern per club."""
     _movementpatterns_season, _movementpatterns_day = repo.season_at(season_id, as_of)
-    rows = repo.store.query(
+    movement_rows = repo.store.query(
         "SELECT COALESCE(t.club_name, t.name) AS club, COUNT(*) AS fixtures,"
         " SUM(f.status = 'postponed') AS postponed,"
         " SUM(f.status = 'forfeited') AS forfeited,"
@@ -223,27 +222,26 @@ def season_movement_patterns(repo: Repository, season_id: int, *, as_of: str,
         " SUM(f.originally_on IS NOT NULL AND f.originally_on != f.scheduled_on)"
         " AS moved,"
         " SUM(f.status = 'postponed' AND (f.postponed_reason IS NULL"
-        " OR TRIM(f.postponed_reason) = '')) AS reason_missing"
-        " FROM fixtures f JOIN divisions d ON d.id = f.division_id"
-        " JOIN teams t ON t.id IN (f.home_team_id, f.away_team_id)"
+        " OR TRIM(f.postponed_reason) = '')) AS reason_missing" + FIXTURES_WITH_DIVISION
+        + " JOIN teams t ON t.id IN (f.home_team_id, f.away_team_id)"
         " WHERE d.season_id = ? AND f.scheduled_on <= ?"
         " AND f.status != 'cancelled' GROUP BY club ORDER BY club",
         (season_id, as_of))
-    if not rows:
+    if not movement_rows:
         return season_board(season_id, as_of, min_disrupted=min_disrupted,
             disruption_bp=disruption_bp, clubs=0, flagged=0, lines=[])
-    board = movement_lines(tuple(MovementFact(move_club=str(row["club"]),
+    movement_board = movement_lines(tuple(MovementFact(move_club=str(row["club"]),
         move_fixtures=int(row["fixtures"] or 0),
         move_postponed=int(row["postponed"] or 0),
         move_forfeited=int(row["forfeited"] or 0),
         move_abandoned=int(row["abandoned"] or 0),
         move_moved=int(row["moved"] or 0),
-        move_reason_missing=int(row["reason_missing"] or 0)) for row in rows),
+        move_reason_missing=int(row["reason_missing"] or 0)) for row in movement_rows),
         min_disrupted=min_disrupted, disruption_bp=disruption_bp)
     return season_board(season_id, as_of, min_disrupted=min_disrupted,
-        disruption_bp=disruption_bp, clubs=len(board),
-        flagged=verdict_count(board, "move_verdict", "flagged"),
-        lines=board_lines(board, ("club", "move_club"), ("fixtures", "move_fixtures"),
+        disruption_bp=disruption_bp, clubs=len(movement_board),
+        flagged=verdict_count(movement_board, "move_verdict", "flagged"),
+        lines=board_lines(movement_board, ("club", "move_club"), ("fixtures", "move_fixtures"),
             ("postponed", "move_postponed"), ("forfeited", "move_forfeited"),
             ("abandoned", "move_abandoned"), ("moved", "move_moved"),
             ("disrupted", "move_disrupted"), ("disruption_basis_points", "move_disruption_bp"),
@@ -260,8 +258,7 @@ def season_conflict_register(repo: Repository, season_id: int, *, as_of: str,
     its exact coverage of the panel rather than stored here.
     """
     _conflictregister_season, _conflictregister_day = repo.season_at(season_id, as_of)
-    rows = repo.store.query(
-        "SELECT o.id AS official_id, o.full_name,"
+    conflict_rows = repo.store.query("SELECT o.id AS official_id, o.full_name,"
         " COALESCE(at.club_name, at.name) AS affiliated_club,"
         " COUNT(DISTINCT a.id) AS appointments,"
         " COUNT(DISTINCT CASE WHEN COALESCE(t.club_name, t.name)"
@@ -275,23 +272,23 @@ def season_conflict_register(repo: Repository, season_id: int, *, as_of: str,
         " LEFT JOIN teams t ON t.id IN (f.home_team_id, f.away_team_id)"
         " WHERE o.status = 'active' AND (a.id IS NULL OR d.id IS NOT NULL)"
         " GROUP BY o.id ORDER BY o.full_name", (as_of, season_id))
-    if not rows:
+    if not conflict_rows:
         raise RefusalError("conflict_register_no_officials",
                            "no active officials on the panel")
-    board = conflict_lines(tuple(ConflictFact(
+    conflict_board = conflict_lines(tuple(ConflictFact(
         conf_official_id=int(row["official_id"]), conf_official=str(row["full_name"]),
         conf_affiliated_club=row["affiliated_club"],
         conf_appointments=int(row["appointments"] or 0),
         conf_affiliated_appointments=int(row["affiliated_appointments"] or 0))
-        for row in rows))
-    coverage, coverage_verdict = declaration_coverage(len(board), declared_declarations)
+        for row in conflict_rows))
+    coverage, coverage_verdict = declaration_coverage(len(conflict_board), declared_declarations)
     return season_board(season_id, as_of,
         declared_declarations=declared_declarations,
-        declarations_basis="declared_not_stored", officials=len(board),
-        affiliated=sum(1 for row in board if row.conf_affiliated_club),
-        flagged=verdict_count(board, "conf_verdict", "flagged"),
+        declarations_basis="declared_not_stored", officials=len(conflict_board),
+        affiliated=sum(1 for row in conflict_board if row.conf_affiliated_club),
+        flagged=verdict_count(conflict_board, "conf_verdict", "flagged"),
         coverage_basis_points=coverage, coverage_verdict=coverage_verdict,
-        lines=board_lines(board, ("official_id", "conf_official_id"),
+        lines=board_lines(conflict_board, ("official_id", "conf_official_id"),
             ("official", "conf_official"), ("affiliated_club", "conf_affiliated_club"),
             ("appointments", "conf_appointments"),
             ("affiliated_appointments", "conf_affiliated_appointments"),

@@ -10,6 +10,27 @@ this is the one construction, so a board cannot forget either.
 from __future__ import annotations
 
 
+def _headed_board(header: dict[str, object], counts: dict[str, object], *,
+                  season_id: int | None = None, as_of: str | None = None,
+                  lines: list[dict[str, object]] | None = None) -> dict[str, object]:
+    """Header, then optional season/as_of, then counts, lines last.
+
+    The one construction behind the season, team and division
+    boards: optional scope keys are omitted only when the board
+    is not read in that scope, count order is the caller's
+    declaration order, and ``lines`` always closes the board.
+    """
+    headed_board = dict(header)
+    if season_id is not None:
+        headed_board["season_id"] = season_id
+    if as_of is not None:
+        headed_board["as_of"] = as_of
+    headed_board.update(counts)
+    if lines is not None:
+        headed_board["lines"] = lines
+    return headed_board
+
+
 def season_board(season_id: int, as_of: str | None = None,
                  lines: list[dict[str, object]] | None = None,
                  **counts: object) -> dict[str, object]:
@@ -17,44 +38,24 @@ def season_board(season_id: int, as_of: str | None = None,
 
     ``as_of`` is omitted only for boards read over a named span
     (``from_on``/``to_on`` ride in ``counts``); ``lines`` is
-    omitted only for summary boards with no row detail.  Count
-    order is the caller's declaration order, preserved exactly.
+    omitted only for summary boards with no row detail.
     """
-    board: dict[str, object] = {"season_id": season_id}
-    if as_of is not None:
-        board["as_of"] = as_of
-    board.update(counts)
-    if lines is not None:
-        board["lines"] = lines
-    return board
+    return _headed_board({"season_id": season_id}, counts, as_of=as_of,
+                         lines=lines)
 
 
 def team_board(team_id: int, team: object, season_id: int | None = None,
                as_of: str | None = None, **counts: object) -> dict[str, object]:
-    """Team board dict: team header, then season/as_of, then counts.
-
-    Team-scoped boards opened with the same team/season/as_of
-    header spelled per adapter; this keeps the key order one
-    construction, omitting season or as_of only when the board
-    is not read in that scope.
-    """
-    board: dict[str, object] = {"team_id": team_id, "team": team}
-    if season_id is not None:
-        board["season_id"] = season_id
-    if as_of is not None:
-        board["as_of"] = as_of
-    board.update(counts)
-    return board
+    """Team board dict: team header, then season/as_of, then counts."""
+    return _headed_board({"team_id": team_id, "team": team}, counts,
+                         season_id=season_id, as_of=as_of)
 
 
 def division_board(division_id: int, division: object,
                    as_of: str | None = None, **counts: object) -> dict[str, object]:
     """Division board dict: division header, then as_of, then counts."""
-    board: dict[str, object] = {"division_id": division_id, "division": division}
-    if as_of is not None:
-        board["as_of"] = as_of
-    board.update(counts)
-    return board
+    return _headed_board({"division_id": division_id, "division": division},
+                         counts, as_of=as_of)
 
 
 def board_lines(rows: object, *fields: tuple[str, object]) -> list[dict[str, object]]:
@@ -69,10 +70,10 @@ def board_lines(rows: object, *fields: tuple[str, object]) -> list[dict[str, obj
         return []
     lines: list[dict[str, object]] = []
     for row in rows:
-        line: dict[str, object] = {}
+        board_line: dict[str, object] = {}
         for key, source in fields:
-            line[key] = source(row) if callable(source) else getattr(row, str(source))
-        lines.append(line)
+            board_line[key] = source(row) if callable(source) else getattr(row, str(source))
+        lines.append(board_line)
     return lines
 
 

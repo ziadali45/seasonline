@@ -19,7 +19,6 @@ from seasonline.official_appointment import (
 )
 from seasonline.repository import Repository
 from seasonline.sql_shapes import assignment_fixture_join
-from seasonline.timeutil import parse_date
 
 AssessmentBoard = dict[str, object]
 
