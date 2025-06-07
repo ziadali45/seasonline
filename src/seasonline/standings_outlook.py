@@ -20,7 +20,6 @@ from seasonline.standings_form import (
     remaining_counts,
     strength_of_schedule,
 )
-
 from seasonline.standings_projection import (
     DEFAULT_SCORING,
     ProjectionRow,
@@ -90,10 +89,10 @@ def magic_number(rows: Sequence[ProjectionRow], remaining: Mapping[int, int], te
     """
     require_top_n(top_n, len(rows), "magic number")
     by_id = row_index(rows)
-    counts = checked_remaining(by_id, remaining)
+    magic_counts = checked_remaining(by_id, remaining)
     subject = subject_row(by_id, team_id)
-    ceilings = sorted((range_of(rival, counts[rival.team_id], scoring).maximum
+    ceilings = sorted((range_of(rival, magic_counts[rival.team_id], scoring).maximum
                        for rival in rows if rival.team_id != team_id), reverse=True)
     needed = 0 if len(ceilings) < top_n else max(0, ceilings[top_n - 1] - subject.points + 1)
-    max_gain = counts[team_id] * scoring.win
+    max_gain = magic_counts[team_id] * scoring.win
     return MagicNumber(team_id, top_n, needed, needed <= max_gain, max_gain)
