@@ -12,6 +12,7 @@ finding against a club or official.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass as _monitor_dc
 from datetime import date
 from typing import NamedTuple
 
@@ -56,6 +57,10 @@ def checked_results(facts: Sequence[ResultFact]) -> tuple[ResultFact, ...]:
                "result division and clubs must be named")
     _watch_bad(any(row.res_home == row.res_away for row in facts), "watch_club_self",
                "a club cannot play itself in a monitored result")
+    _watch_bad(any(not row.res_status.strip()
+                   or (row.res_result_status is not None
+                       and not row.res_result_status.strip()) for row in facts),
+               "watch_status_blank", "fixture and result statuses must be named")
     _watch_bad(any((row.res_home_score is None) != (row.res_away_score is None)
                    for row in facts), "watch_score_partial",
                "a stored scoreline names both scores or neither")
@@ -92,6 +97,9 @@ class PatternLine(NamedTuple):
     pat_median_total: int
     pat_median_margin: int
     pat_late_goals: int
+    pat_late_share_bp: int
+    pat_second_half_home: int | None
+    pat_second_half_away: int | None
     pat_half_recorded: bool
     pat_flags: tuple[str, ...]
     pat_severity: int
@@ -99,7 +107,8 @@ class PatternLine(NamedTuple):
 
 
 _FLAG_WEIGHTS = {"blowout": 3, "scoreline_outlier": 2, "late_swing": 3,
-                 "late_flurry": 2, "disputed_result": 2}
+                 "late_flurry": 2, "disputed_result": 2,
+                 "draw_from_two_down": 2}
 
 
 def _leader(home: int, away: int) -> int:
@@ -129,57 +138,70 @@ def pattern_lines(facts: Sequence[ResultFact], *, blowout_margin: int = 4,
     high-scoring division is not flagged for being itself); a
     late swing needs stored half scores whose leader differs
     from the final leader, and a late flurry counts stored
-    match-event goals from the seventy-fifth minute.  A missing
-    half score is reported unmeasured, never read as level.
+    match-event goals from the seventy-fifth minute, and a draw
+    rescued from two goals down at half time flags as its own
+    comeback pattern.  Second-half goals and the late-goal share
+    of the total ride beside the flags; a missing half score is
+    reported unmeasured, never read as level.
     """
     checked_pattern_thresholds(blowout_margin=blowout_margin, outlier_bp=outlier_bp,
                                late_flurry_goals=late_flurry_goals)
-    played = [row for row in checked_results(facts)
-              if row.res_status == "played" and row.res_home_score is not None
-              and row.res_result_status != "void"]
-    totals: dict[str, list[int]] = {}
-    margins: dict[str, list[int]] = {}
-    for row in played:
-        totals.setdefault(row.res_division, []).append(
-            (row.res_home_score or 0) + (row.res_away_score or 0))
-        margins.setdefault(row.res_division, []).append(
-            abs((row.res_home_score or 0) - (row.res_away_score or 0)))
+    played = [result for result in checked_results(facts)
+              if result.res_status == "played" and result.res_home_score is not None
+              and result.res_result_status != "void"]
+    division_totals: dict[str, list[int]] = {}
+    division_margins: dict[str, list[int]] = {}
+    for played_result in played:
+        division_totals.setdefault(played_result.res_division, []).append(
+            (played_result.res_home_score or 0) + (played_result.res_away_score or 0))
+        division_margins.setdefault(played_result.res_division, []).append(
+            abs((played_result.res_home_score or 0)
+                - (played_result.res_away_score or 0)))
     found: list[PatternLine] = []
-    for row in played:
-        home = row.res_home_score or 0
-        away = row.res_away_score or 0
+    for result in played:
+        home = result.res_home_score or 0
+        away = result.res_away_score or 0
         margin = abs(home - away)
         total = home + away
-        median_total = lower_median(totals[row.res_division]) or 0
-        median_margin = lower_median(margins[row.res_division]) or 0
-        late = row.res_late_home_goals + row.res_late_away_goals
-        half_recorded = row.res_home_half is not None and row.res_away_half is not None
+        median_total = lower_median(division_totals[result.res_division]) or 0
+        median_margin = lower_median(division_margins[result.res_division]) or 0
+        late = result.res_late_home_goals + result.res_late_away_goals
+        half_recorded = result.res_home_half is not None and result.res_away_half is not None
         pattern_flags: list[str] = []
         if margin >= blowout_margin:
             pattern_flags.append("blowout")
         if median_total and total * 10000 >= median_total * outlier_bp and total > median_total:
             pattern_flags.append("scoreline_outlier")
-        if half_recorded and _leader(row.res_home_half or 0, row.res_away_half or 0) \
+        if half_recorded and _leader(result.res_home_half or 0, result.res_away_half or 0) \
                 != _leader(home, away):
             pattern_flags.append("late_swing")
+        if half_recorded and home == away and abs(
+                (result.res_home_half or 0) - (result.res_away_half or 0)) >= 2:
+            pattern_flags.append("draw_from_two_down")
         if late >= late_flurry_goals:
             pattern_flags.append("late_flurry")
-        if row.res_result_status == "disputed":
+        if result.res_result_status == "disputed":
             pattern_flags.append("disputed_result")
         severity = sum(_FLAG_WEIGHTS[flag] for flag in pattern_flags)
-        found.append(PatternLine(pat_fixture_id=row.res_fixture_id,
-            pat_division=row.res_division, pat_home=row.res_home, pat_away=row.res_away,
-            pat_on=row.res_on, pat_home_score=home, pat_away_score=away,
+        found.append(PatternLine(pat_fixture_id=result.res_fixture_id,
+            pat_division=result.res_division, pat_home=result.res_home, pat_away=result.res_away,
+            pat_on=result.res_on, pat_home_score=home, pat_away_score=away,
             pat_margin=margin, pat_total_goals=total, pat_median_total=median_total,
             pat_median_margin=median_margin, pat_late_goals=late,
+            pat_late_share_bp=basis_points_of(late, total),
+            pat_second_half_home=(home - (result.res_home_half or 0)
+                                  if half_recorded else None),
+            pat_second_half_away=(away - (result.res_away_half or 0)
+                                  if half_recorded else None),
             pat_half_recorded=half_recorded, pat_flags=tuple(pattern_flags),
             pat_severity=severity,
             pat_verdict="flagged" if pattern_flags else "clear" if half_recorded else "unmeasured"))
-    return tuple(sorted(found, key=lambda row: (-row.pat_severity, -row.pat_margin,
-                                                row.pat_on, row.pat_fixture_id)))
+    return tuple(sorted(found, key=lambda result: (-result.pat_severity, -result.pat_margin,
+                                                result.pat_on, result.pat_fixture_id)))
 
 
-class PairingFact(NamedTuple):
+@_monitor_dc(frozen=True, slots=True)
+class PairingFact:
     """One official's stored appointments involving one club."""
 
     pair_official_id: int
@@ -190,19 +212,17 @@ class PairingFact(NamedTuple):
     pair_affiliated: bool = False
 
 
-class PairingLine(NamedTuple):
+@_monitor_dc(frozen=True, slots=True)
+class PairingLine(PairingFact):
     """One official-club pairing against the official's total."""
 
-    pair_official_id: int
-    pair_official: str
-    pair_club: str
-    pair_appointments: int
-    pair_official_total: int
-    pair_share_basis_points: int
-    pair_home_share_basis_points: int
-    pair_affiliated: bool
-    pair_flags: tuple[str, ...]
-    pair_verdict: str
+    pair_official_total: int = 0
+    pair_share_basis_points: int = 0
+    pair_home_share_basis_points: int = 0
+    pair_away_appointments: int = 0
+    pair_away_share_basis_points: int = 0
+    pair_flags: tuple[str, ...] = ()
+    pair_verdict: str = "routine"
 
 
 def pairing_lines(facts: Sequence[PairingFact], *, min_appointments: int = 3,
@@ -214,45 +234,56 @@ def pairing_lines(facts: Sequence[PairingFact], *, min_appointments: int = 3,
     floor and share of that official's season; an affiliated
     club pairing is flagged at any count because assignment
     rules already refuse it, so its presence is drift to audit.
+    A pairing seen only away from the club flags as the mirror
+    of the home-only pattern, with exact away counts beside it.
     """
     _watch_bad(not facts, "watch_pairings_empty", "at least one pairing fact is required")
     _watch_bad(not 1 <= min_appointments <= 100, "watch_pairing_floor",
                "pairing floor must lie in 1..100 appointments")
     _watch_bad(not 1 <= concentrated_bp <= 10000, "watch_pairing_share",
                "concentrated share must lie in 1..10000 basis points")
-    _watch_bad(any(row.pair_official_id < 1 or not row.pair_official.strip()
-                   or not row.pair_club.strip() for row in facts), "watch_pairing_names",
+    _watch_bad(any(pairing.pair_official_id < 1 or not pairing.pair_official.strip()
+                   or not pairing.pair_club.strip() for pairing in facts), "watch_pairing_names",
                "pairing official and club must be named")
-    _watch_bad(any(row.pair_appointments < 1 or row.pair_home_appointments < 0
-                   or row.pair_home_appointments > row.pair_appointments
-                   for row in facts), "watch_pairing_counts",
+    _watch_bad(any(pairing.pair_appointments < 1 or pairing.pair_home_appointments < 0
+                   or pairing.pair_home_appointments > pairing.pair_appointments
+                   for pairing in facts), "watch_pairing_counts",
                "pairing appointments must be positive and home within total")
-    _watch_bad(len({(row.pair_official_id, row.pair_club) for row in facts}) != len(facts),
+    _watch_bad(len({(pairing.pair_official_id, pairing.pair_club)
+                    for pairing in facts}) != len(facts),
                "watch_pairing_duplicate", "official-club pairings must be unique")
-    totals: dict[int, int] = {}
-    for row in facts:
-        totals[row.pair_official_id] = totals.get(row.pair_official_id, 0) \
-            + row.pair_appointments
+    official_totals: dict[int, int] = {}
+    for counted in facts:
+        official_totals[counted.pair_official_id] = \
+            official_totals.get(counted.pair_official_id, 0) + counted.pair_appointments
     found: list[PairingLine] = []
-    for row in facts:
-        total = totals[row.pair_official_id]
-        share = basis_points_of(row.pair_appointments, total)
+    for pairing in facts:
+        total = official_totals[pairing.pair_official_id]
+        share = basis_points_of(pairing.pair_appointments, total)
         pairing_flags: list[str] = []
-        if row.pair_affiliated:
+        if pairing.pair_affiliated:
             pairing_flags.append("affiliated_pairing")
-        if row.pair_appointments >= min_appointments and share >= concentrated_bp:
+        if pairing.pair_appointments >= min_appointments and share >= concentrated_bp:
             pairing_flags.append("repeat_concentration")
-        if row.pair_appointments >= min_appointments \
-                and row.pair_home_appointments == row.pair_appointments:
-            pairing_flags.append("home_only_pairing")
-        found.append(PairingLine(pair_official_id=row.pair_official_id,
-            pair_official=row.pair_official, pair_club=row.pair_club,
-            pair_appointments=row.pair_appointments, pair_official_total=total,
+        if pairing.pair_appointments >= min_appointments:
+            if pairing.pair_home_appointments == pairing.pair_appointments:
+                pairing_flags.append("home_only_pairing")
+            if not pairing.pair_home_appointments:
+                pairing_flags.append("away_only_pairing")
+        found.append(PairingLine(pair_official_id=pairing.pair_official_id,
+            pair_official=pairing.pair_official, pair_club=pairing.pair_club,
+            pair_appointments=pairing.pair_appointments, pair_official_total=total,
             pair_share_basis_points=share,
+            pair_home_appointments=pairing.pair_home_appointments,
             pair_home_share_basis_points=basis_points_of(
-                row.pair_home_appointments, row.pair_appointments),
-            pair_affiliated=row.pair_affiliated, pair_flags=tuple(pairing_flags),
+                pairing.pair_home_appointments, pairing.pair_appointments),
+            pair_away_appointments=(pairing.pair_appointments
+                                    - pairing.pair_home_appointments),
+            pair_away_share_basis_points=basis_points_of(
+                pairing.pair_appointments - pairing.pair_home_appointments,
+                pairing.pair_appointments),
+            pair_affiliated=pairing.pair_affiliated, pair_flags=tuple(pairing_flags),
             pair_verdict="flagged" if pairing_flags else "routine"))
-    return tuple(sorted(found, key=lambda row: (-len(row.pair_flags),
-        -row.pair_share_basis_points, -row.pair_appointments, row.pair_official,
-        row.pair_club)))
+    return tuple(sorted(found, key=lambda pairing: (-len(pairing.pair_flags),
+        -pairing.pair_share_basis_points, -pairing.pair_appointments, pairing.pair_official,
+        pairing.pair_club)))
