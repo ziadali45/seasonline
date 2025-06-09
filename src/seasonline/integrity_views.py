@@ -22,13 +22,32 @@ from seasonline.repository import Repository
 from seasonline.timeutil import parse_date
 from seasonline.verdicts import board_str_list
 
+# Fixture-to-division left join: cases and incidents may carry no
+# fixture, so the season scope must survive a missing fixture row.
+_FIXTURE_DIVISION_LEFT_JOIN = " LEFT JOIN divisions d ON d.id = f.division_id"
+
 
 def _flagged(board: dict[str, object]) -> list[dict[str, object]]:
-    lines = board.get("lines")
-    if not isinstance(lines, list):
+    flagged_lines = board.get("lines")
+    if not isinstance(flagged_lines, list):
         return []
-    return [row for row in lines if isinstance(row, dict)
+    return [row for row in flagged_lines if isinstance(row, dict)
             and row.get("verdict") == "flagged"]
+
+
+def _club_flag_facts(board: dict[str, object], kind: str,
+                     key: str) -> list[TriageFact]:
+    """Flagged club board lines as triage facts, severity per flag.
+
+    Discipline-anomaly and movement-pattern boards both name the
+    club in one key and carry flag codes; composing their queue
+    items in one place keeps severity and ref spelling identical
+    for the two club-scoped sources.
+    """
+    return [TriageFact(kind, f"club:{row[key]}", str(row[key]),
+                       len(board_str_list(row.get("flags"))) * 2, 0, "flagged",
+                       tuple(board_str_list(row.get("flags"))))
+            for row in _flagged(board)]
 
 
 def season_integrity_triage(repo: Repository, season_id: int, *, as_of: str,
@@ -48,14 +67,9 @@ def season_integrity_triage(repo: Repository, season_id: int, *, as_of: str,
             f"{row['official']} / {row['club']}", len(board_str_list(row.get("flags"))) * 2,
             0, "flagged", tuple(board_str_list(row.get("flags")))))
     discipline = season_discipline_anomalies(repo, season_id, as_of=as_of)
-    for row in _flagged(discipline):
-        facts.append(TriageFact("discipline_anomaly", f"club:{row['subject']}",
-            str(row["subject"]), len(board_str_list(row.get("flags"))) * 2,
-            0, "flagged", tuple(board_str_list(row.get("flags")))))
-    for row in _flagged(season_movement_patterns(repo, season_id, as_of=as_of)):
-        facts.append(TriageFact("movement_pattern", f"club:{row['club']}",
-            str(row["club"]), len(board_str_list(row.get("flags"))) * 2,
-            0, "flagged", tuple(board_str_list(row.get("flags")))))
+    facts.extend(_club_flag_facts(discipline, "discipline_anomaly", "subject"))
+    movement = season_movement_patterns(repo, season_id, as_of=as_of)
+    facts.extend(_club_flag_facts(movement, "movement_pattern", "club"))
     for row in _flagged(season_conflict_register(repo, season_id, as_of=as_of)):
         facts.append(TriageFact("conflict", f"official:{row['official_id']}",
             str(row["official"]), 4, 0, "flagged",
@@ -65,9 +79,8 @@ def season_integrity_triage(repo: Repository, season_id: int, *, as_of: str,
         " COALESCE(t.club_name, t.name, p.full_name, 'unattributed') AS subject"
         " FROM discipline_cases c LEFT JOIN teams t ON t.id = c.team_id"
         " LEFT JOIN players p ON p.id = c.player_id"
-        " LEFT JOIN fixtures f ON f.id = c.fixture_id"
-        " LEFT JOIN divisions d ON d.id = f.division_id"
-        " WHERE c.reported_on <= ? AND c.status IN"
+        " LEFT JOIN fixtures f ON f.id = c.fixture_id" + _FIXTURE_DIVISION_LEFT_JOIN
+        + " WHERE c.reported_on <= ? AND c.status IN"
         " ('reported','charged','hearing','appealed')"
         " AND (d.season_id = ? OR c.fixture_id IS NULL)"
         " ORDER BY c.reported_on, c.id", (as_of, season_id))
@@ -80,8 +93,8 @@ def season_integrity_triage(repo: Repository, season_id: int, *, as_of: str,
     incident_rows = repo.store.query(
         "SELECT i.id, i.severity, i.status, i.occurred_on, i.description"
         " FROM incidents i LEFT JOIN fixtures f ON f.id = i.fixture_id"
-        " LEFT JOIN divisions d ON d.id = f.division_id"
-        " WHERE i.occurred_on <= ? AND i.status IN ('reported','investigating')"
+        + _FIXTURE_DIVISION_LEFT_JOIN
+        + " WHERE i.occurred_on <= ? AND i.status IN ('reported','investigating')"
         " AND (d.season_id = ? OR i.fixture_id IS NULL)"
         " ORDER BY i.occurred_on, i.id", (as_of, season_id))
     severity_points = {"minor": 1, "moderate": 3, "serious": 5, "critical": 8}

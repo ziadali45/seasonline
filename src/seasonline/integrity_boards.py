@@ -11,15 +11,17 @@ in the board, never a register invented here.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
-from typing import NamedTuple
+from dataclasses import dataclass as _conflict_dc
+from dataclasses import dataclass as _discipline_dc
+from dataclasses import dataclass as _movement_dc
 
 from seasonline.board_shapes import lower_median
 from seasonline.errors import refuse_input_if as _board_bad
 from seasonline.money import basis_points_of
 
 
-class DisciplineFact(NamedTuple):
+@_discipline_dc(frozen=True, slots=True)
+class DisciplineFact:
     """Stored discipline totals for one club or official."""
 
     disc_subject: str
@@ -31,33 +33,35 @@ class DisciplineFact(NamedTuple):
     disc_fixtures: int = 0
 
 
-class DisciplineLine(NamedTuple):
+@_discipline_dc(frozen=True, slots=True)
+class DisciplineLine(DisciplineFact):
     """One subject's discipline load against the season median."""
 
-    disc_subject: str
-    disc_cases: int
-    disc_decided: int
-    disc_open: int
-    disc_points_deducted: int
-    disc_fine_cents: int
-    disc_cases_per_fixture_bp: int | None
-    disc_median_cases: int
-    disc_share_basis_points: int
-    disc_flags: tuple[str, ...]
-    disc_verdict: str
+    disc_cases_per_fixture_bp: int | None = None
+    disc_median_cases: int = 0
+    disc_share_basis_points: int = 0
+    disc_decided_bp: int = 0
+    disc_open_bp: int = 0
+    disc_fine_per_case_cents: int | None = None
+    disc_flags: tuple[str, ...] = ()
+    disc_verdict: str = "routine"
 
 
 def discipline_lines(facts: Sequence[DisciplineFact], *, min_cases: int = 3,
-                     anomaly_bp: int = 20000, open_floor: int = 2
+                     anomaly_bp: int = 20000, open_floor: int = 2,
+                     fine_floor_cents: int = 50000
                      ) -> tuple[DisciplineLine, ...]:
     """Discipline anomaly per subject, heaviest case load first.
 
     An anomaly needs both the declared case floor and the
     declared multiple of the subjects' own median, so a league
     where every club carries cases is not flagged wholesale.
-    Open-case backlog and deducted points flag separately: a
-    subject can be routine on volume and still carry the
-    season's unresolved or sanctioned tail.
+    Open-case backlog, deducted points and a fine total at the
+    declared floor flag separately: a subject can be routine on
+    volume and still carry the season's unresolved, sanctioned
+    or heavily fined tail.  Decided/open shares and the exact
+    fine per case ride beside the flags so the board reader
+    never re-derives them from the counts.
     """
     _board_bad(not facts, "watch_discipline_empty",
                "at least one discipline fact is required")
@@ -67,44 +71,53 @@ def discipline_lines(facts: Sequence[DisciplineFact], *, min_cases: int = 3,
                "anomaly multiple must lie in 10000..100000 basis points")
     _board_bad(not 1 <= open_floor <= 100, "watch_discipline_open",
                "open-case floor must lie in 1..100 cases")
-    _board_bad(any(not row.disc_subject.strip() for row in facts),
+    _board_bad(not 0 <= fine_floor_cents <= 100000000, "watch_discipline_fine",
+               "fine floor must lie in 0..100000000 cents")
+    _board_bad(any(not subject.disc_subject.strip() for subject in facts),
                "watch_discipline_names", "discipline subjects must be named")
-    _board_bad(len({row.disc_subject for row in facts}) != len(facts),
+    _board_bad(len({subject.disc_subject for subject in facts}) != len(facts),
                "watch_discipline_duplicate", "discipline subjects must be unique")
-    _board_bad(any(min(row.disc_cases, row.disc_decided, row.disc_open,
-                       row.disc_points_deducted, row.disc_fine_cents,
-                       row.disc_fixtures) < 0
-                   or row.disc_decided + row.disc_open > row.disc_cases
-                   for row in facts), "watch_discipline_counts",
+    _board_bad(any(min(subject.disc_cases, subject.disc_decided, subject.disc_open,
+                       subject.disc_points_deducted, subject.disc_fine_cents,
+                       subject.disc_fixtures) < 0
+                   or subject.disc_decided + subject.disc_open > subject.disc_cases
+                   for subject in facts), "watch_discipline_counts",
                "discipline counts must be non-negative and within cases")
-    median_cases = lower_median([row.disc_cases for row in facts]) or 0
-    total_cases = sum(row.disc_cases for row in facts)
+    median_cases = lower_median([subject.disc_cases for subject in facts]) or 0
+    total_cases = sum(subject.disc_cases for subject in facts)
     found: list[DisciplineLine] = []
-    for row in facts:
+    for subject in facts:
         discipline_flags: list[str] = []
-        if row.disc_cases >= min_cases and median_cases \
-                and row.disc_cases * 10000 >= median_cases * anomaly_bp \
-                and row.disc_cases > median_cases:
+        if subject.disc_cases >= min_cases and median_cases \
+                and subject.disc_cases * 10000 >= median_cases * anomaly_bp \
+                and subject.disc_cases > median_cases:
             discipline_flags.append("case_anomaly")
-        if row.disc_open >= open_floor:
+        if subject.disc_open >= open_floor:
             discipline_flags.append("open_backlog")
-        if row.disc_points_deducted:
+        if subject.disc_points_deducted:
             discipline_flags.append("points_deducted")
-        found.append(DisciplineLine(disc_subject=row.disc_subject,
-            disc_cases=row.disc_cases, disc_decided=row.disc_decided,
-            disc_open=row.disc_open, disc_points_deducted=row.disc_points_deducted,
-            disc_fine_cents=row.disc_fine_cents,
-            disc_cases_per_fixture_bp=(basis_points_of(row.disc_cases, row.disc_fixtures)
-                                       if row.disc_fixtures else None),
-            disc_median_cases=median_cases,
-            disc_share_basis_points=basis_points_of(row.disc_cases, total_cases),
+        if fine_floor_cents and subject.disc_fine_cents >= fine_floor_cents:
+            discipline_flags.append("fine_heavy")
+        found.append(DisciplineLine(disc_subject=subject.disc_subject,
+            disc_cases=subject.disc_cases, disc_decided=subject.disc_decided,
+            disc_open=subject.disc_open, disc_points_deducted=subject.disc_points_deducted,
+            disc_fine_cents=subject.disc_fine_cents,
+            disc_cases_per_fixture_bp=(basis_points_of(subject.disc_cases, subject.disc_fixtures)
+                                       if subject.disc_fixtures else None),
+            disc_fixtures=subject.disc_fixtures, disc_median_cases=median_cases,
+            disc_share_basis_points=basis_points_of(subject.disc_cases, total_cases),
+            disc_decided_bp=basis_points_of(subject.disc_decided, subject.disc_cases),
+            disc_open_bp=basis_points_of(subject.disc_open, subject.disc_cases),
+            disc_fine_per_case_cents=(subject.disc_fine_cents // subject.disc_cases
+                                      if subject.disc_cases else None),
             disc_flags=tuple(discipline_flags),
             disc_verdict="flagged" if discipline_flags else "routine"))
-    return tuple(sorted(found, key=lambda row: (-len(row.disc_flags), -row.disc_cases,
-                                                -row.disc_fine_cents, row.disc_subject)))
+    return tuple(sorted(found, key=lambda subject: (-len(subject.disc_flags), -subject.disc_cases,
+                                                -subject.disc_fine_cents, subject.disc_subject)))
 
 
-class MovementFact(NamedTuple):
+@_movement_dc(frozen=True, slots=True)
+class MovementFact:
     """Stored fixture-movement totals for one club."""
 
     move_club: str
@@ -116,19 +129,17 @@ class MovementFact(NamedTuple):
     move_reason_missing: int = 0
 
 
-class MovementLine(NamedTuple):
+@_movement_dc(frozen=True, slots=True)
+class MovementLine(MovementFact):
     """One club's postponement and forfeit pattern."""
 
-    move_club: str
-    move_fixtures: int
-    move_postponed: int
-    move_forfeited: int
-    move_abandoned: int
-    move_moved: int
-    move_disrupted: int
-    move_disruption_bp: int
-    move_flags: tuple[str, ...]
-    move_verdict: str
+    move_disrupted: int = 0
+    move_disruption_bp: int = 0
+    move_postponed_bp: int = 0
+    move_forfeited_bp: int = 0
+    move_reason_missing_bp: int | None = None
+    move_flags: tuple[str, ...] = ()
+    move_verdict: str = "routine"
 
 
 def movement_lines(facts: Sequence[MovementFact], *, min_disrupted: int = 2,
@@ -139,47 +150,59 @@ def movement_lines(facts: Sequence[MovementFact], *, min_disrupted: int = 2,
     once each; a club movement_flags at both the declared count floor and
     share of its own fixtures, so a short cup run is not judged
     like a season.  A postponed fixture with no stored reason
-    movement_flags separately -- the audit trail gap is the finding.
+    flags separately -- the audit trail gap is the finding --
+    and any abandoned fixture flags on its own, because a match
+    that started and did not finish is never routine movement.
+    Postponed, forfeited and reason-missing shares are exact
+    basis points beside the disrupted share.
     """
     _board_bad(not facts, "watch_movement_empty", "at least one movement fact is required")
     _board_bad(not 1 <= min_disrupted <= 100, "watch_movement_floor",
                "disrupted floor must lie in 1..100 fixtures")
     _board_bad(not 1 <= disruption_bp <= 10000, "watch_movement_share",
                "disruption share must lie in 1..10000 basis points")
-    _board_bad(any(not row.move_club.strip() for row in facts), "watch_movement_names",
+    _board_bad(any(not club.move_club.strip() for club in facts), "watch_movement_names",
                "movement clubs must be named")
-    _board_bad(len({row.move_club for row in facts}) != len(facts),
+    _board_bad(len({club.move_club for club in facts}) != len(facts),
                "watch_movement_duplicate", "movement clubs must be unique")
-    _board_bad(any(min(row.move_fixtures, row.move_postponed, row.move_forfeited,
-                       row.move_abandoned, row.move_moved,
-                       row.move_reason_missing) < 0
-                   or row.move_postponed + row.move_forfeited + row.move_abandoned
-                   > row.move_fixtures or row.move_moved > row.move_fixtures
-                   or row.move_reason_missing > row.move_postponed for row in facts),
+    _board_bad(any(min(club.move_fixtures, club.move_postponed, club.move_forfeited,
+                       club.move_abandoned, club.move_moved,
+                       club.move_reason_missing) < 0
+                   or club.move_postponed + club.move_forfeited + club.move_abandoned
+                   > club.move_fixtures or club.move_moved > club.move_fixtures
+                   or club.move_reason_missing > club.move_postponed for club in facts),
                "watch_movement_counts",
                "movement counts must be non-negative and within fixtures")
     found: list[MovementLine] = []
-    for row in facts:
-        disrupted = row.move_postponed + row.move_forfeited + row.move_abandoned
-        share = basis_points_of(disrupted, row.move_fixtures)
+    for club in facts:
+        disrupted = club.move_postponed + club.move_forfeited + club.move_abandoned
+        share = basis_points_of(disrupted, club.move_fixtures)
         movement_flags: list[str] = []
         if disrupted >= min_disrupted and share >= disruption_bp:
             movement_flags.append("disruption_pattern")
-        if row.move_forfeited >= 2:
+        if club.move_forfeited >= 2:
             movement_flags.append("repeat_forfeit")
-        if row.move_reason_missing:
+        if club.move_reason_missing:
             movement_flags.append("postponement_reason_missing")
-        found.append(MovementLine(move_club=row.move_club, move_fixtures=row.move_fixtures,
-            move_postponed=row.move_postponed, move_forfeited=row.move_forfeited,
-            move_abandoned=row.move_abandoned, move_moved=row.move_moved,
+        if club.move_abandoned:
+            movement_flags.append("abandoned_fixture")
+        found.append(MovementLine(move_club=club.move_club, move_fixtures=club.move_fixtures,
+            move_postponed=club.move_postponed, move_forfeited=club.move_forfeited,
+            move_abandoned=club.move_abandoned, move_moved=club.move_moved,
+            move_reason_missing=club.move_reason_missing,
             move_disrupted=disrupted, move_disruption_bp=share,
+            move_postponed_bp=basis_points_of(club.move_postponed, club.move_fixtures),
+            move_forfeited_bp=basis_points_of(club.move_forfeited, club.move_fixtures),
+            move_reason_missing_bp=(basis_points_of(club.move_reason_missing,
+                                                    club.move_postponed)
+                                    if club.move_postponed else None),
             move_flags=tuple(movement_flags),
             move_verdict="flagged" if movement_flags else "routine"))
-    return tuple(sorted(found, key=lambda row: (-len(row.move_flags),
-        -row.move_disruption_bp, -row.move_disrupted, row.move_club)))
+    return tuple(sorted(found, key=lambda club: (-len(club.move_flags),
+        -club.move_disruption_bp, -club.move_disrupted, club.move_club)))
 
 
-@dataclass(frozen=True, slots=True)
+@_conflict_dc(frozen=True, slots=True)
 class ConflictFact:
     """One appointed official's stored affiliation facts."""
 
@@ -190,10 +213,11 @@ class ConflictFact:
     conf_affiliated_appointments: int = 0
 
 
-@dataclass(frozen=True, slots=True)
+@_conflict_dc(frozen=True, slots=True)
 class ConflictLine(ConflictFact):
     """One official's conflict-register line."""
 
+    conf_affiliated_share_bp: int = 0
     conf_flags: tuple[str, ...] = ()
     conf_verdict: str = "clear"
 
@@ -206,37 +230,44 @@ def conflict_lines(facts: Sequence[ConflictFact]) -> tuple[ConflictLine, ...]:
     appointment is drift.  Betting and interest declarations
     are not stored at all: this engine never marks an official
     declared or undeclared, and the adapter echoes the declared
-    declaration count beside the panel size instead.
+    declaration count beside the panel size instead.  An official
+    whose affiliated appointments are the majority of their
+    season flags separately from a single drifted appointment,
+    with the exact affiliated share beside the flags.
     """
     _board_bad(not facts, "watch_conflicts_empty", "at least one conflict fact is required")
-    _board_bad(any(row.conf_official_id < 1 or not row.conf_official.strip()
-                   for row in facts), "watch_conflict_names",
+    _board_bad(any(official.conf_official_id < 1 or not official.conf_official.strip()
+                   for official in facts), "watch_conflict_names",
                "conflict officials must be named")
-    _board_bad(len({row.conf_official_id for row in facts}) != len(facts),
+    _board_bad(len({official.conf_official_id for official in facts}) != len(facts),
                "watch_conflict_duplicate", "conflict officials must be unique")
-    _board_bad(any(row.conf_appointments < 0 or row.conf_affiliated_appointments < 0
-                   or row.conf_affiliated_appointments > row.conf_appointments
-                   or (row.conf_affiliated_appointments
-                       and not row.conf_affiliated_club) for row in facts),
+    _board_bad(any(official.conf_appointments < 0 or official.conf_affiliated_appointments < 0
+                   or official.conf_affiliated_appointments > official.conf_appointments
+                   or (official.conf_affiliated_appointments
+                       and not official.conf_affiliated_club) for official in facts),
                "watch_conflict_counts",
                "affiliated appointments need an affiliated club within appointments")
     found: list[ConflictLine] = []
-    for row in facts:
+    for official in facts:
         conflict_flags: list[str] = []
-        if row.conf_affiliated_appointments:
+        if official.conf_affiliated_appointments:
             conflict_flags.append("affiliated_appointment")
-        if row.conf_affiliated_club and row.conf_appointments:
+        if official.conf_affiliated_club and official.conf_appointments:
             conflict_flags.append("affiliation_declared_on_row")
-        found.append(ConflictLine(conf_official_id=row.conf_official_id,
-            conf_official=row.conf_official,
-            conf_affiliated_club=row.conf_affiliated_club,
-            conf_appointments=row.conf_appointments,
-            conf_affiliated_appointments=row.conf_affiliated_appointments,
+        if official.conf_affiliated_appointments * 2 > official.conf_appointments:
+            conflict_flags.append("affiliated_majority")
+        found.append(ConflictLine(conf_official_id=official.conf_official_id,
+            conf_official=official.conf_official,
+            conf_affiliated_club=official.conf_affiliated_club,
+            conf_appointments=official.conf_appointments,
+            conf_affiliated_appointments=official.conf_affiliated_appointments,
+            conf_affiliated_share_bp=basis_points_of(
+                official.conf_affiliated_appointments, official.conf_appointments),
             conf_flags=tuple(conflict_flags),
-            conf_verdict="flagged" if row.conf_affiliated_appointments else "clear"))
-    return tuple(sorted(found, key=lambda row: (
-        -row.conf_affiliated_appointments, row.conf_affiliated_club is None,
-        -row.conf_appointments, row.conf_official)))
+            conf_verdict="flagged" if official.conf_affiliated_appointments else "clear"))
+    return tuple(sorted(found, key=lambda official: (
+        -official.conf_affiliated_appointments, official.conf_affiliated_club is None,
+        -official.conf_appointments, official.conf_official)))
 
 
 def declaration_coverage(officials: int, declared: int) -> tuple[int, str]:

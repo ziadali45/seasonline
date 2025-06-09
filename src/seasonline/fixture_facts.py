@@ -20,6 +20,10 @@ from seasonline.ticketing import GateFixture
 from seasonline.timeutil import minutes_of, parse_date, parse_time
 
 _LIVE = "('scheduled','confirmed','postponed','played','forfeited')"
+# Earned-points joins shared by the home and away halves of the
+# team-points union: season scoring values and the live result.
+_POINTS_JOINS = (" JOIN seasons s ON s.id = d.season_id"
+                 " JOIN results r ON r.fixture_id = f.id AND r.status != 'void'")
 
 
 def season_fixture_rows(repo: Repository, season_id: int, *,
@@ -33,8 +37,7 @@ def season_fixture_rows(repo: Repository, season_id: int, *,
         " a.name AS away_name, a.club_name AS away_club,"
         " v.name AS venue, v.capacity AS venue_capacity,"
         " v.floodlights AS venue_floodlights, v.status AS venue_status,"
-        " r.attendance AS attendance"
-        + FIXTURES_WITH_DIVISION + FIXTURE_TEAMS_JOIN
+        " r.attendance AS attendance" + FIXTURES_WITH_DIVISION + FIXTURE_TEAMS_JOIN
         + " LEFT JOIN venues v ON v.id = f.venue_id"
         " LEFT JOIN results r ON r.fixture_id = f.id AND r.status != 'void'"
         f" WHERE d.season_id = ? AND f.status IN {_LIVE}")
@@ -44,6 +47,16 @@ def season_fixture_rows(repo: Repository, season_id: int, *,
         fact_params = (season_id, parse_date(from_day, field="as_of").isoformat())
     return repo.store.query(fact_sql + " ORDER BY f.scheduled_on, f.kickoff_at, f.id",
                             fact_params)
+
+
+def _optional_int(row: Row, key: str) -> int | None:
+    """Stored optional integer column, None when the row lacks it.
+
+    Attendance and venue capacity are both nullable readings;
+    spelling the conversion once keeps a stored zero distinct
+    from a missing reading on gate and media boards alike.
+    """
+    return int(row[key]) if row[key] is not None else None
 
 
 def require_fixture_rows(rows: list[Row], code: str, season_id: int,
@@ -62,10 +75,8 @@ def gate_fixtures(rows: list[Row]) -> tuple[GateFixture, ...]:
         gate_away=str(row["away_club"] or row["away_name"]),
         gate_on=parse_date(str(row["scheduled_on"]), field="scheduled_on"),
         gate_status=str(row["status"]),
-        gate_attendance=(int(row["attendance"])
-                         if row["attendance"] is not None else None),
-        gate_capacity=(int(row["venue_capacity"])
-                       if row["venue_capacity"] is not None else None),
+        gate_attendance=_optional_int(row, "attendance"),
+        gate_capacity=_optional_int(row, "venue_capacity"),
         gate_venue=str(row["venue"]) if row["venue"] else None) for row in rows)
 
 
@@ -75,20 +86,16 @@ def team_points(repo: Repository, season_id: int) -> dict[int, int]:
         "SELECT team_id, SUM(points) AS points FROM ("
         " SELECT f.home_team_id AS team_id,"
         " CASE WHEN r.home_score > r.away_score THEN s.points_win"
-        " WHEN r.home_score = r.away_score THEN s.points_draw"
-        " ELSE s.points_loss END AS points"
+        " WHEN r.home_score = r.away_score THEN s.points_draw" " ELSE s.points_loss END AS points"
         + FIXTURES_WITH_DIVISION
-        + " JOIN seasons s ON s.id = d.season_id"
-        " JOIN results r ON r.fixture_id = f.id AND r.status != 'void'"
-        " WHERE d.season_id = ?"
+        + _POINTS_JOINS
+        + " WHERE d.season_id = ?"
         " UNION ALL SELECT f.away_team_id,"
         " CASE WHEN r.away_score > r.home_score THEN s.points_win"
         " WHEN r.away_score = r.home_score THEN s.points_draw"
-        " ELSE s.points_loss END"
-        + FIXTURES_WITH_DIVISION
-        + " JOIN seasons s ON s.id = d.season_id"
-        " JOIN results r ON r.fixture_id = f.id AND r.status != 'void'"
-        " WHERE d.season_id = ?) GROUP BY team_id", (season_id, season_id))
+        " ELSE s.points_loss END" + FIXTURES_WITH_DIVISION
+        + _POINTS_JOINS
+        + " WHERE d.season_id = ?) GROUP BY team_id", (season_id, season_id))
     return {int(row["team_id"]): int(row["points"] or 0) for row in point_rows}
 
 
@@ -105,8 +112,7 @@ def media_fixtures(rows: list[Row],
         media_match_minutes=int(row["match_minutes"]),
         media_status=str(row["status"]), media_round=int(row["round_number"]),
         media_venue=str(row["venue"]) if row["venue"] else None,
-        media_capacity=(int(row["venue_capacity"])
-                        if row["venue_capacity"] is not None else None),
+        media_capacity=_optional_int(row, "venue_capacity"),
         media_floodlights=bool(row["venue_floodlights"]),
         media_venue_status=(str(row["venue_status"])
                             if row["venue_status"] else None),
