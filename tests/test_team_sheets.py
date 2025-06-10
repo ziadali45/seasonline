@@ -206,3 +206,24 @@ def test_record_substitution_against_locked_sheet(
         from tests.factories import record_substitution
 
         record_substitution(repo, fixture, beta, test_pair[0], test_pair[1], 50)
+
+
+def test_malformed_stored_substitution_detail_refuses_typed(
+        repo: Repository, setup: dict, fixture: dict, alpha: dict) -> None:
+    from seasonline.errors import StorageError
+    from tests.factories import record_substitution
+
+    malformed_squad, _malformed_sheet = _locked_alpha_sheet(repo, fixture, alpha)
+    repo.create("match-event",
+        {"fixture_id": int(fixture["id"]), "team_id": int(alpha["id"]),
+         "player_id": int(malformed_squad[2]["id"]), "event_type": "substitution",
+         "minute": 55, "detail": "off=soon"}, actor=ACTOR, at=AT, status="recorded")
+    with refused("substitution_detail_malformed", StorageError, message="off=soon"):
+        record_substitution(repo, fixture, alpha, malformed_squad[0], malformed_squad[3], 63)
+
+
+def test_fixture_for_team_has_one_public_home() -> None:
+    from seasonline import domain_sheets, sheets_locking
+
+    assert domain_sheets.fixture_for_team is sheets_locking.fixture_for_team
+    assert "fixture_for_team" in sheets_locking.__all__
