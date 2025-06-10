@@ -9,16 +9,18 @@ Nothing here invents a ballot, a citation or a champion.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
-from typing import NamedTuple
+from dataclasses import dataclass as _honours_fact_dc
+from dataclasses import dataclass as _honours_line_dc
+from dataclasses import dataclass as _readiness_fact_dc
+from dataclasses import dataclass as _readiness_verdict_dc
 
 from seasonline.errors import refuse_input_if as _board_bad
 from seasonline.money import basis_points_of
+from seasonline.playoff_honours import CEREMONY_PHASES
 
-CEREMONY_PHASES = ("playoffs", "awards", "complete")
 
-
-class ReadinessFact(NamedTuple):
+@_readiness_fact_dc(frozen=True, slots=True)
+class ReadinessFact:
     """Stored awards and ceremony counts for one season."""
 
     ready_phase: str
@@ -34,14 +36,18 @@ class ReadinessFact(NamedTuple):
     ready_brackets_total: int = 0
 
 
-class ReadinessVerdict(NamedTuple):
+@_readiness_verdict_dc(frozen=True, slots=True)
+class ReadinessVerdict:
     """Ceremony readiness with every blocker named."""
 
-    ready_phase: str
-    ready_awards_total: int
-    ready_decided_basis_points: int
-    ready_blockers: tuple[str, ...]
-    ready_verdict: str
+    ready_season_phase: str
+    ready_awards_total: int = 0
+    ready_decided_basis_points: int = 0
+    ready_ceremony_bp: int = 0
+    ready_citation_bp: int = 0
+    ready_shortlist_bp: int = 0
+    ready_blockers: tuple[str, ...] = ()
+    ready_verdict: str = "blocked"
 
 
 def readiness_verdict(fact: ReadinessFact) -> ReadinessVerdict:
@@ -49,11 +55,14 @@ def readiness_verdict(fact: ReadinessFact) -> ReadinessVerdict:
 
     Ready needs the awards phase, at least one awarded honour
     with citation and date, no shortlist still undecided, and a
-    held ceremony for every complete bracket.  Each missing
-    piece is a stable blocker code, never a silent pass.
+    held ceremony for every complete bracket; nominations still
+    open once the season is complete block separately, because
+    the ceremony cannot honour a nominee nobody decided.  Each
+    missing piece is a stable blocker code, never a silent pass,
+    and ceremony, citation and shortlist shares are exact basis
+    points beside the decided share.
     """
-    _board_bad(not fact.ready_phase.strip(), "vote_readiness_phase",
-               "season phase must be named")
+    _board_bad(not fact.ready_phase.strip(), "vote_readiness_phase", "season phase must be named")
     _board_bad(min(fact.ready_nominated, fact.ready_shortlisted, fact.ready_awarded,
                    fact.ready_withdrawn, fact.ready_citation_missing,
                    fact.ready_date_missing, fact.ready_ceremonies_scheduled,
@@ -61,34 +70,39 @@ def readiness_verdict(fact: ReadinessFact) -> ReadinessVerdict:
                    fact.ready_brackets_total) < 0
                or fact.ready_brackets_complete > fact.ready_brackets_total
                or fact.ready_citation_missing > fact.ready_awarded
-               or fact.ready_date_missing > fact.ready_awarded,
-               "vote_readiness_counts",
+               or fact.ready_date_missing > fact.ready_awarded, "vote_readiness_counts",
                "readiness counts must be non-negative and within their totals")
     total = (fact.ready_nominated + fact.ready_shortlisted
              + fact.ready_awarded + fact.ready_withdrawn)
-    blockers: list[str] = []
+    readiness_blockers: list[str] = []
     if fact.ready_phase not in CEREMONY_PHASES:
-        blockers.append(f"season_phase:{fact.ready_phase}")
+        readiness_blockers.append(f"season_phase:{fact.ready_phase}")
     if not total:
-        blockers.append("no_awards")
+        readiness_blockers.append("no_awards")
     if fact.ready_shortlisted:
-        blockers.append(f"shortlist_undecided:{fact.ready_shortlisted}")
+        readiness_blockers.append(f"shortlist_undecided:{fact.ready_shortlisted}")
     if total and not fact.ready_awarded:
-        blockers.append("no_awarded_honours")
+        readiness_blockers.append("no_awarded_honours")
     if fact.ready_citation_missing:
-        blockers.append(f"citation_missing:{fact.ready_citation_missing}")
+        readiness_blockers.append(f"citation_missing:{fact.ready_citation_missing}")
     if fact.ready_date_missing:
-        blockers.append(f"awarded_on_missing:{fact.ready_date_missing}")
+        readiness_blockers.append(f"awarded_on_missing:{fact.ready_date_missing}")
+    if fact.ready_phase == "complete" and fact.ready_nominated:
+        readiness_blockers.append(f"nominations_undecided:{fact.ready_nominated}")
     if fact.ready_ceremonies_held < fact.ready_brackets_complete:
-        blockers.append(f"ceremonies_unheld:{fact.ready_brackets_complete}"
+        readiness_blockers.append(f"ceremonies_unheld:{fact.ready_brackets_complete}"
                         f"-{fact.ready_ceremonies_held}")
-    return ReadinessVerdict(ready_phase=fact.ready_phase, ready_awards_total=total,
+    return ReadinessVerdict(ready_season_phase=fact.ready_phase, ready_awards_total=total,
         ready_decided_basis_points=basis_points_of(fact.ready_awarded, total),
-        ready_blockers=tuple(blockers),
-        ready_verdict="ready" if not blockers else "blocked")
+        ready_ceremony_bp=basis_points_of(fact.ready_ceremonies_held, fact.ready_brackets_complete),
+        ready_citation_bp=basis_points_of(
+            fact.ready_awarded - fact.ready_citation_missing, fact.ready_awarded),
+        ready_shortlist_bp=basis_points_of(fact.ready_shortlisted, total),
+        ready_blockers=tuple(readiness_blockers),
+        ready_verdict="ready" if not readiness_blockers else "blocked")
 
 
-@dataclass(frozen=True, slots=True)
+@_honours_fact_dc(frozen=True, slots=True)
 class HonoursFact:
     """One podium place: decided team against stored honours."""
 
@@ -101,7 +115,7 @@ class HonoursFact:
     hon_ceremony_status: str | None
 
 
-@dataclass(frozen=True, slots=True)
+@_honours_line_dc(frozen=True, slots=True)
 class HonoursLine(HonoursFact):
     """One podium place judged for honours consistency."""
 
@@ -114,35 +128,39 @@ def honours_lines(facts: Sequence[HonoursFact]) -> tuple[HonoursLine, ...]:
 
     The expected team is the bracket's decided podium; the
     stored team is what the ceremony row names.  A held ceremony
-    without an awarded trophy, or a stored team differing from
-    the decided podium, is drift; a scheduled ceremony with the
+    without an awarded trophy, a held ceremony for a podium the
+    bracket never decided, or a stored team differing from the
+    decided podium, is drift; a scheduled ceremony with the
     right podium is pending, not inconsistent.
     """
     _board_bad(not facts, "vote_honours_empty", "at least one honours fact is required")
-    _board_bad(any(not row.hon_bracket.strip() or not row.hon_trophy.strip()
-                   or row.hon_place not in (1, 2, 3) for row in facts),
+    _board_bad(any(not placement.hon_bracket.strip() or not placement.hon_trophy.strip()
+                   or placement.hon_place not in (1, 2, 3) for placement in facts),
                "vote_honours_place", "honours bracket, trophy and place 1..3 required")
-    _board_bad(len({(row.hon_bracket, row.hon_place) for row in facts}) != len(facts),
+    _board_bad(len({(placement.hon_bracket, placement.hon_place)
+                    for placement in facts}) != len(facts),
                "vote_honours_duplicate", "honours places must be unique per bracket")
-    found: list[HonoursLine] = []
-    for row in facts:
+    placed: list[HonoursLine] = []
+    for placement in facts:
         honours_flags: list[str] = []
-        if row.hon_expected_team and row.hon_stored_team \
-                and row.hon_expected_team != row.hon_stored_team:
+        if placement.hon_expected_team and placement.hon_stored_team \
+                and placement.hon_expected_team != placement.hon_stored_team:
             honours_flags.append("podium_mismatch")
-        if row.hon_expected_team and not row.hon_stored_team:
+        if placement.hon_expected_team and not placement.hon_stored_team:
             honours_flags.append("ceremony_missing")
-        if row.hon_ceremony_status == "held" and row.hon_award_status != "awarded":
+        if placement.hon_ceremony_status == "held" and placement.hon_award_status != "awarded":
             honours_flags.append("trophy_not_awarded")
-        if row.hon_award_status == "awarded" and row.hon_ceremony_status != "held":
+        if placement.hon_ceremony_status == "held" and not placement.hon_expected_team:
+            honours_flags.append("ceremony_without_podium")
+        if placement.hon_award_status == "awarded" and placement.hon_ceremony_status != "held":
             honours_flags.append("award_before_ceremony")
         verdict = ("inconsistent" if honours_flags else
-                   "pending" if row.hon_ceremony_status != "held" else "consistent")
-        found.append(HonoursLine(hon_bracket=row.hon_bracket, hon_place=row.hon_place,
-            hon_trophy=row.hon_trophy, hon_expected_team=row.hon_expected_team,
-            hon_stored_team=row.hon_stored_team, hon_award_status=row.hon_award_status,
-            hon_ceremony_status=row.hon_ceremony_status, hon_flags=tuple(honours_flags),
+                   "pending" if placement.hon_ceremony_status != "held" else "consistent")
+        placed.append(HonoursLine(hon_bracket=placement.hon_bracket, hon_place=placement.hon_place,
+            hon_trophy=placement.hon_trophy, hon_expected_team=placement.hon_expected_team,
+            hon_stored_team=placement.hon_stored_team, hon_award_status=placement.hon_award_status,
+            hon_ceremony_status=placement.hon_ceremony_status, hon_flags=tuple(honours_flags),
             hon_verdict=verdict))
     rank = {"inconsistent": 0, "pending": 1, "consistent": 2}
-    return tuple(sorted(found, key=lambda row: (rank[row.hon_verdict],
-                                                row.hon_bracket, row.hon_place)))
+    return tuple(sorted(placed, key=lambda placement: (rank[placement.hon_verdict],
+                                                placement.hon_bracket, placement.hon_place)))
