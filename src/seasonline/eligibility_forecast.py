@@ -11,6 +11,7 @@ registrations and players into them.
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections.abc import Sequence
 from datetime import date
 from typing import NamedTuple
@@ -25,6 +26,7 @@ from seasonline.sql_shapes import (
     REGISTRATION_TEAM_JOIN,
     TEAM_DIVISION_JOIN,
 )
+from seasonline.store import Row
 from seasonline.timeutil import expiry_bucket, parse_date
 
 EXPIRY_BUCKETS = ("already_expired", "within_30_days", "within_90_days",
@@ -51,8 +53,7 @@ class ExpiryForecast(NamedTuple):
     forecast_blockers: tuple[str, ...]
 
 
-def registration_expiry_forecast(facts: Sequence[ExpiryFact], *,
-                                 as_of: str) -> ExpiryForecast:
+def registration_expiry_forecast(facts: Sequence[ExpiryFact], *, as_of: str) -> ExpiryForecast:
     """Forecast when approved registrations stop being eligible.
 
     Buckets are cumulative in effect but counted exclusively: a
@@ -63,7 +64,7 @@ def registration_expiry_forecast(facts: Sequence[ExpiryFact], *,
     registration is a census lie.  Teams at risk are those with an
     expiry inside ninety days, worst first.
     """
-    forecast_day = parse_date(as_of, field="as_of")
+    expiry_reading_day = parse_date(as_of, field="as_of")
     forecast_counts = dict.fromkeys(EXPIRY_BUCKETS, 0)
     forecast_risk: dict[str, int] = {}
     forecast_dates: list[date] = []
@@ -75,54 +76,45 @@ def registration_expiry_forecast(facts: Sequence[ExpiryFact], *,
         if forecast_fact.expiry_until is None:
             forecast_counts["no_expiry_recorded"] += 1
             continue
-        forecast_until = parse_date(forecast_fact.expiry_until,
-                                    field="eligible_until")
+        forecast_until = parse_date(forecast_fact.expiry_until, field="eligible_until")
         forecast_dates.append(forecast_until)
-        forecast_days = (forecast_until - forecast_day).days
-        forecast_bucket = expiry_bucket(
-            forecast_days, expired_label="already_expired",
+        forecast_days = (forecast_until - expiry_reading_day).days
+        forecast_bucket = expiry_bucket(forecast_days, expired_label="already_expired",
             none_label="no_expiry_recorded")
         forecast_counts[forecast_bucket] += 1
         if forecast_days <= 90:
             forecast_risk[forecast_fact.expiry_team] = \
                 forecast_risk.get(forecast_fact.expiry_team, 0) + 1
     forecast_expiring_90 = sum(forecast_counts[bucket] for bucket in
-                               ("already_expired", "within_30_days",
-                                "within_90_days"))
+                               ("already_expired", "within_30_days", "within_90_days"))
     forecast_blockers = tuple(blocker for blocker in (
             f"approved_but_expired:{forecast_counts['already_expired']}"
             if forecast_counts["already_expired"] else "",
             f"expiry_not_recorded:{forecast_counts['no_expiry_recorded']}"
             if forecast_counts["no_expiry_recorded"] else "") if blocker)
-    return ExpiryForecast(
-        forecast_buckets=tuple((bucket, forecast_counts[bucket])
-                               for bucket in EXPIRY_BUCKETS),
-        forecast_total=len(facts),
+    return ExpiryForecast(forecast_buckets=tuple((bucket, forecast_counts[bucket])
+                               for bucket in EXPIRY_BUCKETS), forecast_total=len(facts),
         forecast_expiring_90=forecast_expiring_90,
         forecast_share_90_bp=basis_points_of(forecast_expiring_90, len(facts)),
         forecast_earliest=(min(forecast_dates).isoformat()
-                           if forecast_dates else None),
-        forecast_teams_at_risk=tuple(sorted(
+                           if forecast_dates else None), forecast_teams_at_risk=tuple(sorted(
             forecast_risk.items(), key=lambda item: (-item[1], item[0]))),
         forecast_blockers=forecast_blockers)
+
+
+# Inclusive upper age of each census band but the last, in
+# AGE_BANDS order: under 16, 16-17, 18-20, 21-24, then 25 plus.
+_AGE_BAND_CEILINGS = (15, 17, 20, 24)
 
 
 def age_band_of(age: int) -> str:
     """Census age band for one age; shared with the transition view."""
     _forecast_bad(age < 0, "forecast_age", "age must not be negative")
-    if age < 16:
-        return AGE_BANDS[0]
-    if age <= 17:
-        return AGE_BANDS[1]
-    if age <= 20:
-        return AGE_BANDS[2]
-    if age <= 24:
-        return AGE_BANDS[3]
-    return AGE_BANDS[4]
+    return AGE_BANDS[bisect_left(_AGE_BAND_CEILINGS, age)]
 
 
-def season_registration_expiry(repo: Repository, *, season_id: int,
-                               as_of: str) -> dict[str, object]:
+def season_registration_expiry(repo: Repository, *, season_id: int, as_of: str
+                               ) -> dict[str, object]:
     """Expiry forecast over a season's approved registrations.
 
     Every approved registration contributes its recorded
@@ -131,20 +123,18 @@ def season_registration_expiry(repo: Repository, *, season_id: int,
     inside ninety days, so renewal work starts before eligibility
     lapses mid-season rather than after a protest.
     """
-    expiry_season = repo.get("season", season_id)
-    expiry_rows = repo.store.query(
-        "SELECT p.full_name AS player, t.name AS team, r.eligible_until"
+    expiry_season_row = repo.get("season", season_id)
+    expiry_rows = repo.store.query("SELECT p.full_name AS player, t.name AS team, r.eligible_until"
         + REGISTRATION_PLAYER_JOIN + REGISTRATION_TEAM_JOIN
         + " WHERE r.season_id = ? AND r.status = 'approved'"
         " ORDER BY r.eligible_until, p.full_name", (season_id,))
     expiry_verdict = registration_expiry_forecast(tuple(
-        ExpiryFact(expiry_player=str(expiry_row["player"]),
-                   expiry_team=str(expiry_row["team"]),
+        ExpiryFact(expiry_player=str(expiry_row["player"]), expiry_team=str(expiry_row["team"]),
                    expiry_until=(str(expiry_row["eligible_until"])
                                  if expiry_row["eligible_until"] is not None
                                  else None))
         for expiry_row in expiry_rows), as_of=as_of)
-    return season_board(season_id, as_of, season=expiry_season["name"],
+    return season_board(season_id, as_of, season=expiry_season_row["name"],
         total=expiry_verdict.forecast_total, buckets=dict(expiry_verdict.forecast_buckets),
         expiring_within_90_days=expiry_verdict.forecast_expiring_90,
         share_within_90_basis_points=expiry_verdict.forecast_share_90_bp,
@@ -175,8 +165,7 @@ class AgeTransition(NamedTuple):
     transition_blockers: tuple[str, ...]
 
 
-def age_band_transitions(facts: Sequence[TransitionFact], *, as_of: str,
-                         next_on: str,
+def age_band_transitions(facts: Sequence[TransitionFact], *, as_of: str, next_on: str,
                          max_age: int | None = None) -> AgeTransition:
     """Project age-band movement from ``as_of`` to ``next_on``.
 
@@ -200,14 +189,12 @@ def age_band_transitions(facts: Sequence[TransitionFact], *, as_of: str,
     for transition_fact in facts:
         _forecast_bad(not transition_fact.transition_player.strip(),
                       "transition_player", "transition fact must name a player")
-        transition_born = parse_date(transition_fact.transition_born,
-                                     field="date_of_birth")
+        transition_born = parse_date(transition_fact.transition_born, field="date_of_birth")
         _forecast_bad(transition_born > transition_day, "transition_born",
                       "player cannot be born after the reading date")
         transition_now_age = _age_at(transition_born, transition_day)
         transition_then_age = _age_at(transition_born, transition_next)
-        transition_pair = (age_band_of(transition_now_age),
-                           age_band_of(transition_then_age))
+        transition_pair = (age_band_of(transition_now_age), age_band_of(transition_then_age))
         transition_counts[transition_pair] = \
             transition_counts.get(transition_pair, 0) + 1
         if max_age is not None and transition_then_age > max_age:
@@ -215,16 +202,12 @@ def age_band_transitions(facts: Sequence[TransitionFact], *, as_of: str,
         if transition_pair[0] != "age_25_plus" \
                 and transition_pair[1] == "age_25_plus":
             transition_senior += 1
-    transition_matrix = tuple(
-        (transition_from_band, transition_to_band, transition_count)
+    transition_matrix = tuple((transition_from_band, transition_to_band, transition_count)
         for (transition_from_band, transition_to_band), transition_count
-        in sorted(transition_counts.items(),
-                  key=lambda item: (AGE_BANDS.index(item[0][0]),
+        in sorted(transition_counts.items(), key=lambda item: (AGE_BANDS.index(item[0][0]),
                                     AGE_BANDS.index(item[0][1]))))
-    return AgeTransition(
-        transition_from=transition_day.isoformat(),
-        transition_to=transition_next.isoformat(),
-        transition_matrix=transition_matrix,
+    return AgeTransition(transition_from=transition_day.isoformat(),
+        transition_to=transition_next.isoformat(), transition_matrix=transition_matrix,
         transition_moved=sum(transition_count for transition_from_band, transition_to_band,
                              transition_count in transition_matrix
                              if transition_from_band != transition_to_band),
@@ -242,6 +225,22 @@ def _age_at(born: date, on: date) -> int:
     return transition_years
 
 
+def _division_registration_rows(repo: Repository, division_id: int, *,
+                                with_expiry: bool = False) -> list[Row]:
+    """Approved registrations of one division, name order.
+
+    The transition view and the census follow-through judge the
+    same population; reading it in one place keeps the two views
+    reconciled player for player, with the expiry column read
+    only by the follow-through that buckets it.
+    """
+    expiry_column = ", r.eligible_until" if with_expiry else ""
+    return repo.store.query("SELECT p.full_name AS player, p.date_of_birth, t.name AS team"
+        + expiry_column + REGISTRATION_PLAYER_JOIN + REGISTRATION_TEAM_JOIN
+        + " WHERE t.division_id = ? AND r.status = 'approved'"
+        " ORDER BY p.full_name, p.id", (division_id,))
+
+
 def division_age_transition(repo: Repository, division_id: int, *,
                             as_of: str, next_on: str) -> dict[str, object]:
     """Age-band transitions for a division's approved players.
@@ -253,17 +252,12 @@ def division_age_transition(repo: Repository, division_id: int, *,
     two views reconcile player for player.
     """
     transition_division = repo.get("division", division_id)
-    transition_rows = repo.store.query(
-        "SELECT p.full_name AS player, p.date_of_birth, t.name AS team"
-        + REGISTRATION_PLAYER_JOIN + REGISTRATION_TEAM_JOIN
-        + " WHERE t.division_id = ? AND r.status = 'approved'"
-        " ORDER BY p.full_name, p.id", (division_id,))
+    transition_rows = _division_registration_rows(repo, division_id)
     transition_verdict = age_band_transitions(tuple(
         TransitionFact(transition_player=str(transition_row["player"]),
                        transition_team=str(transition_row["team"]),
                        transition_born=str(transition_row["date_of_birth"]))
-        for transition_row in transition_rows),
-        as_of=as_of, next_on=next_on,
+        for transition_row in transition_rows), as_of=as_of, next_on=next_on,
         max_age=(int(str(transition_division["max_age"]))
                  if transition_division["max_age"] is not None else None))
     return {"division_id": division_id, "division": transition_division["name"],
@@ -273,8 +267,7 @@ def division_age_transition(repo: Repository, division_id: int, *,
             "ageing_out": list(transition_verdict.transition_ageing_out),
             "entering_senior": transition_verdict.transition_entering_senior,
             "blockers": list(transition_verdict.transition_blockers),
-            "matrix": [{"from_band": transition_from_band,
-                        "to_band": transition_to_band,
+            "matrix": [{"from_band": transition_from_band, "to_band": transition_to_band,
                         "players": transition_count} for transition_from_band, transition_to_band,
                        transition_count in transition_verdict.transition_matrix]}
 
@@ -324,30 +317,27 @@ def homegrown_quota_board(facts: Sequence[HomegrownFact], *,
     for quota_fact in facts:
         _forecast_bad(not quota_fact.quota_team.strip(), "quota_team",
                       "quota fact must name a team")
-        _forecast_bad(quota_fact.quota_squad < 0, "quota_squad",
-                      "squad size must not be negative")
+        _forecast_bad(quota_fact.quota_squad < 0, "quota_squad", "squad size must not be negative")
         _forecast_bad(not 0 <= quota_fact.quota_homegrown <= quota_fact.quota_squad,
                       "quota_homegrown", "homegrown count lies within the squad")
         quota_shortfall = max(quota_minimum - quota_fact.quota_homegrown, 0)
         quota_lines.append(HomegrownLine(
             line_team=quota_fact.quota_team, line_squad=quota_fact.quota_squad,
-            line_homegrown=quota_fact.quota_homegrown,
-            line_shortfall=quota_shortfall,
-            line_share_bp=basis_points_of(quota_fact.quota_homegrown,
-                                          quota_fact.quota_squad),
+            line_homegrown=quota_fact.quota_homegrown, line_shortfall=quota_shortfall,
+            line_share_bp=basis_points_of(quota_fact.quota_homegrown, quota_fact.quota_squad),
             line_compliant=quota_shortfall == 0))
     quota_lines.sort(key=lambda line: (-line.line_shortfall, line.line_team))
     quota_total_shortfall = sum(line.line_shortfall for line in quota_lines)
-    return HomegrownBoard(
-        quota_lines=tuple(quota_lines), quota_minimum=quota_minimum,
+    return HomegrownBoard(quota_lines=tuple(quota_lines), quota_minimum=quota_minimum,
         quota_compliant_teams=sum(1 for line in quota_lines if line.line_compliant),
         quota_total_shortfall=quota_total_shortfall,
         quota_blockers=((f"homegrown_shortfall:{quota_total_shortfall}",)
                         if quota_total_shortfall else ()))
 
 
-def season_homegrown_board(repo: Repository, *, season_id: int, as_of: str, required_years: int = 3,
-                           quota_minimum: int = 8) -> dict[str, object]:
+def season_homegrown_board(repo: Repository, *, season_id: int, as_of: str,
+                           required_years: int = 3, quota_minimum: int = 8
+                           ) -> dict[str, object]:
     """Homegrown quota compliance for every team in a season.
 
     Training years read from approved registration history exactly
@@ -365,8 +355,7 @@ def season_homegrown_board(repo: Repository, *, season_id: int, as_of: str, requ
         "SELECT t.id, t.name, t.club_name FROM teams t" + TEAM_DIVISION_JOIN
         + " WHERE d.season_id = ?"
         " ORDER BY t.name, t.id", (season_id,))
-    quota_squad_rows = repo.store.query(
-        "SELECT r.team_id, r.player_id FROM registrations r"
+    quota_squad_rows = repo.store.query("SELECT r.team_id, r.player_id FROM registrations r"
         " WHERE r.season_id = ? AND r.status = 'approved'", (season_id,))
     quota_history_rows = repo.store.query(
         "SELECT r.player_id, r.season_id, t.club_name, t.name AS team_name"
@@ -392,10 +381,8 @@ def season_homegrown_board(repo: Repository, *, season_id: int, as_of: str, requ
     for quota_team in quota_team_rows:
         quota_team_id = int(str(quota_team["id"]))
         quota_squad = quota_squads.get(quota_team_id, [])
-        quota_homegrown = sum(
-            1 for quota_player in quota_squad
-            if len(quota_years.get(
-                (quota_player, quota_club_of_team[quota_team_id]), set()))
+        quota_homegrown = sum(1 for quota_player in quota_squad
+            if len(quota_years.get((quota_player, quota_club_of_team[quota_team_id]), set()))
             >= required_years
             or len(quota_assoc_years.get(quota_player, set())) >= required_years)
         quota_facts.append(HomegrownFact(
@@ -409,8 +396,7 @@ def season_homegrown_board(repo: Repository, *, season_id: int, as_of: str, requ
         blockers=list(quota_verdict.quota_blockers),
         lines=board_lines(quota_verdict.quota_lines, ("team", "line_team"),
             ("squad", "line_squad"), ("homegrown", "line_homegrown"),
-            ("shortfall", "line_shortfall"),
-            ("share_basis_points", "line_share_bp"),
+            ("shortfall", "line_shortfall"), ("share_basis_points", "line_share_bp"),
             ("compliant", "line_compliant")))
 
 
@@ -443,15 +429,12 @@ def squad_age_profile(ages: Sequence[int], *, youth_max_age: int = 20, veteran_m
                   "veteran minimum age must lie in 18..60")
     _forecast_bad(youth_max_age >= veteran_min_age, "profile_age_order",
                   "youth maximum must sit below veteran minimum")
-    _forecast_bad(not 1 <= min_squad <= 60, "profile_min_squad",
-                  "minimum squad must lie in 1..60")
+    _forecast_bad(not 1 <= min_squad <= 60, "profile_min_squad", "minimum squad must lie in 1..60")
     profile_ages = sorted(ages)
     for profile_age in profile_ages:
-        _forecast_bad(not 4 <= profile_age <= 70, "profile_age",
-                      "player age must lie in 4..70")
+        _forecast_bad(not 4 <= profile_age <= 70, "profile_age", "player age must lie in 4..70")
     profile_count = len(profile_ages)
-    return SquadAgeProfile(
-        profile_players=profile_count,
+    return SquadAgeProfile(profile_players=profile_count,
         profile_mean_age_bp=(sum(profile_ages) * 100 // profile_count
                              if profile_count else 0),
         profile_median_age=lower_median(profile_ages),
@@ -478,11 +461,7 @@ def division_census_followthrough(repo: Repository, division_id: int, *,
 
     follow_census = division_census(repo, division_id, as_of=as_of)
     follow_transition = division_age_transition(repo, division_id, as_of=as_of, next_on=next_on)
-    follow_rows = repo.store.query(
-        "SELECT p.full_name AS player, p.date_of_birth, t.name AS team,"
-        " r.eligible_until" + REGISTRATION_PLAYER_JOIN + REGISTRATION_TEAM_JOIN
-        + " WHERE t.division_id = ? AND r.status = 'approved'"
-        " ORDER BY p.full_name, p.id", (division_id,))
+    follow_rows = _division_registration_rows(repo, division_id, with_expiry=True)
     follow_day = parse_date(as_of, field="as_of")
     follow_ages = [_age_at(parse_date(str(row["date_of_birth"]),
                                       field="date_of_birth"), follow_day)

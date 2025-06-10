@@ -42,6 +42,20 @@ _ALTER_ADD_COLUMN = re.compile(r'ALTER TABLE "(\w+)" ADD COLUMN "(\w+)"')
 __all__ = ["AUDIT_DDL", "GENESIS_HASH", "META_DDL", "MIGRATIONS",
            "Row", "Store", "create_table_sql"]
 
+def _connect(target: str, *, uri: bool = False) -> sqlite3.Connection:
+    """SQLite connection with dict rows and foreign keys enforced.
+
+    Every store connection -- writable or read-only -- reads rows
+    as mappings and enforces foreign keys; spelling that once
+    keeps a read-only verification connection from quietly
+    accepting rows the writable store would refuse.
+    """
+    conn = sqlite3.connect(target, uri=uri, isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
 class Store:
     """Owns the SQLite connection; the only module that talks to sqlite3."""
 
@@ -56,9 +70,7 @@ class Store:
         db_path = Path(path)
         if str(db_path) != ":memory:":
             db_path.parent.mkdir(parents=True, exist_ok=True)
-        conn = sqlite3.connect(str(db_path), isolation_level=None)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys = ON")
+        conn = _connect(str(db_path))
         conn.execute("PRAGMA journal_mode = WAL")
         store = cls(conn, db_path)
         store._migrate()
@@ -83,10 +95,7 @@ class Store:
         """
         db_path = Path(path)
         uri = "file:" + quote(str(db_path)) + "?mode=ro"
-        conn = sqlite3.connect(uri, uri=True, isolation_level=None)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys = ON")
-        return cls(conn, db_path)
+        return cls(_connect(uri, uri=True), db_path)
 
     def close(self) -> None:
         if not self._closed:
@@ -154,24 +163,21 @@ class Store:
     @contextmanager
     def transaction(self) -> Iterator[None]:
         """One write boundary; nested blocks join the outer transaction."""
-        if self._depth > 0:
-            self._depth += 1
-            try:
-                yield
-            finally:
-                self._depth -= 1
-            return
-        self._conn.execute("BEGIN IMMEDIATE")
-        self._depth = 1
+        outer = self._depth == 0
+        if outer:
+            self._conn.execute("BEGIN IMMEDIATE")
+        self._depth += 1
         try:
             yield
         except BaseException:
-            self._conn.execute("ROLLBACK")
+            if outer:
+                self._conn.execute("ROLLBACK")
             raise
         else:
-            self._conn.execute("COMMIT")
+            if outer:
+                self._conn.execute("COMMIT")
         finally:
-            self._depth = 0
+            self._depth -= 1
 
     @contextmanager
     def savepoint(self, name: str) -> Iterator[None]:
@@ -183,15 +189,17 @@ class Store:
             yield
         except BaseException:
             self._conn.execute(f"ROLLBACK TO {name}")
-            self._conn.execute(f"RELEASE {name}")
             raise
-        else:
+        finally:
             self._conn.execute(f"RELEASE {name}")
 
     # -- queries --------------------------------------------------------
+    def _cursor(self, sql: str, params: Sequence[object]) -> sqlite3.Cursor:
+        """Bound-parameter cursor: values never interpolate into SQL."""
+        return self._conn.execute(sql, tuple(params))
+
     def query(self, sql: str, params: Sequence[object] = ()) -> list[Row]:
-        cursor = self._conn.execute(sql, tuple(params))
-        return [dict(row) for row in cursor.fetchall()]
+        return [dict(row) for row in self._cursor(sql, params).fetchall()]
 
     def query_one(self, sql: str, params: Sequence[object] = ()) -> Row | None:
         rows = self.query(sql, params)
@@ -207,8 +215,7 @@ class Store:
         return value if isinstance(value, int) else 0
 
     def execute(self, sql: str, params: Sequence[object] = ()) -> int:
-        cursor = self._conn.execute(sql, tuple(params))
-        return cursor.lastrowid or 0
+        return self._cursor(sql, params).lastrowid or 0
 
     def union_rows(self, parts: Sequence[tuple[str, Sequence[object]]]) -> list[Row]:
         """Run same-shaped SELECTs as one UNION ALL (catalogue scans)."""
@@ -249,13 +256,11 @@ class Store:
         rows = self.query("SELECT * FROM audit_log ORDER BY id")
         prev = GENESIS_HASH
         for audit_row in rows:
-            if audit_row["prev_hash"] != prev:
-                return False, int(audit_row["id"]), prev
             digest = self.audit_digest(at=str(audit_row["at"]), actor=str(audit_row["actor"]),
                 action=str(audit_row["action"]), entity=str(audit_row["entity"]),
                 entity_id=audit_row["entity_id"],
                 detail=json.loads(str(audit_row["detail"])), prev=prev)
-            if digest != audit_row["hash"]:
+            if audit_row["prev_hash"] != prev or digest != audit_row["hash"]:
                 return False, int(audit_row["id"]), prev
             prev = digest
         return True, len(rows), prev
