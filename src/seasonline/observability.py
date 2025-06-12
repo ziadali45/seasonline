@@ -20,16 +20,13 @@ from prometheus_client import CollectorRegistry, Counter, Gauge, generate_latest
 
 REGISTRY = CollectorRegistry()
 COMMANDS = Counter(
-    "seasonline_commands_total", "CLI commands executed", ["verb", "outcome"],
-    registry=REGISTRY,
+    "seasonline_commands_total", "CLI commands executed", ["verb", "outcome"], registry=REGISTRY,
 )
 COMMAND_SECONDS = Gauge(
-    "seasonline_last_command_seconds", "Duration of the last CLI command",
-    registry=REGISTRY,
+    "seasonline_last_command_seconds", "Duration of the last CLI command", registry=REGISTRY,
 )
 ENTITIES = Gauge(
-    "seasonline_entities", "Rows per entity at last health check", ["entity"],
-    registry=REGISTRY,
+    "seasonline_entities", "Rows per entity at last health check", ["entity"], registry=REGISTRY,
 )
 
 _configured = False
