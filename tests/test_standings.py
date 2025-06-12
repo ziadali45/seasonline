@@ -43,16 +43,14 @@ def test_difference_then_scores_for_then_disciplinary() -> None:
     test_table = compute_table(TEAMS, [(1, 2, 2, 2), (1, 3, 3, 0), (2, 4, 1, 0)])
     assert [test_line.name for test_line in test_table[:2]] == ["Alpha", "Beta"]
     # Identical everything except disciplinary points: fewer ranks first.
-    test_table = compute_table(
-        TEAMS, [(1, 2, 1, 1), (1, 3, 2, 0), (2, 4, 2, 0)],
+    test_table = compute_table(TEAMS, [(1, 2, 1, 1), (1, 3, 2, 0), (2, 4, 2, 0)],
         disciplinary={1: 5, 2: 2},
     )
     assert [test_line.name for test_line in test_table[:2]] == ["Beta", "Alpha"]
 
 
 def test_deduction_moves_team_down() -> None:
-    test_table = compute_table(
-        TEAMS, [(1, 2, 3, 0), (3, 4, 1, 0)], deductions={1: 3}
+    test_table = compute_table(TEAMS, [(1, 2, 3, 0), (3, 4, 1, 0)], deductions={1: 3}
     )
     assert test_table[0].name == "Gamma"
     test_alpha = next(test_line for test_line in test_table if test_line.name == "Alpha")
@@ -60,8 +58,7 @@ def test_deduction_moves_team_down() -> None:
 
 
 def test_custom_scoring_and_unknown_team() -> None:
-    test_table = compute_table(
-        TEAMS, [(1, 2, 1, 0), (3, 4, 2, 2)], scoring=Scoring(win=2, draw=1)
+    test_table = compute_table(TEAMS, [(1, 2, 1, 0), (3, 4, 2, 2)], scoring=Scoring(win=2, draw=1)
     )
     assert test_table[0].points == 2
     with refused("standings_team_outside_division", message="outside division"):

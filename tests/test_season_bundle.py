@@ -42,8 +42,7 @@ def test_write_season_bundle_mode_and_digest(repo: Repository, demo: dict, tmp_p
     from seasonline import portability
 
     target = tmp_path / "season-1.json"
-    written = season_bundle.write_season_bundle(
-        repo, int(demo["season_id"]), target,
+    written = season_bundle.write_season_bundle(repo, int(demo["season_id"]), target,
         exported_at="2026-12-26T00:00:00Z")
     assert stat.S_IMODE(target.stat().st_mode) == 0o600
     assert written["season_id"] == demo["season_id"]
@@ -56,8 +55,7 @@ def test_write_season_bundle_mode_and_digest(repo: Repository, demo: dict, tmp_p
 
 def _exported(repo: Repository, demo: dict, tmp_path) -> object:
     target = tmp_path / "archive.json"
-    season_bundle.write_season_bundle(
-        repo, int(demo["season_id"]), target,
+    season_bundle.write_season_bundle(repo, int(demo["season_id"]), target,
         exported_at="2026-12-26T00:00:00Z")
     return target
 
@@ -78,8 +76,7 @@ def test_verify_names_missing_and_wrong_scope(repo: Repository, demo: dict, tmp_
     dropped = bundle["tables"]["fixture"].pop()
     bundle["scope"]["season_id"] = 999
     clean_archive.write_text(json.dumps(bundle), encoding="utf-8")
-    report = season_bundle.verify_season_bundle(
-        repo, int(demo["season_id"]), clean_archive)
+    report = season_bundle.verify_season_bundle(repo, int(demo["season_id"]), clean_archive)
     assert report["ok"] is False and report["scope_ok"] is False
     assert report["claimed_season_id"] == 999
     assert report["missing"]["fixture"] == [dropped["id"]]

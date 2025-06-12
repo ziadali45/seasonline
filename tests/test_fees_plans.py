@@ -13,8 +13,7 @@ from tests.factories import (
 
 def _status(repo: Repository, invoice: dict, as_of: str) -> dict:
     return fees_plans.plan_status(
-        repo, int(invoice["id"]), count=3, first_due="2026-09-01",
-        as_of=as_of)
+        repo, int(invoice["id"]), count=3, first_due="2026-09-01", as_of=as_of)
 
 
 def test_plan_status_missed_and_catch_up(repo: Repository) -> None:
@@ -46,8 +45,7 @@ def test_plan_status_completes_when_covered(repo: Repository) -> None:
 def test_reschedule_remaining_balance(repo: Repository) -> None:
     resched_setup = league_setup(repo)
     resched_invoice = issued_invoice(repo, resched_setup, 10001, "2026-09-01")
-    team_payment(repo, resched_setup, 4000,
-                 invoice_id=int(resched_invoice["id"]))
+    team_payment(repo, resched_setup, 4000, invoice_id=int(resched_invoice["id"]))
     outcome = reschedule_invoice_plan(repo, resched_invoice)
     assert outcome["catch_up_cents"] == 6001
     assert outcome["rescheduled_cents"] == 6001
@@ -57,7 +55,6 @@ def test_reschedule_remaining_balance(repo: Repository) -> None:
     with refused("plan_reschedule_past"):
         reschedule_invoice_plan(repo, resched_invoice,
                                 new_first_due="2026-11-01")
-    team_payment(repo, resched_setup, 6001,
-                 invoice_id=int(resched_invoice["id"]))
+    team_payment(repo, resched_setup, 6001, invoice_id=int(resched_invoice["id"]))
     with refused("plan_already_complete"):
         reschedule_invoice_plan(repo, resched_invoice)
