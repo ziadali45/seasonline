@@ -10,8 +10,17 @@ from datetime import date
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _tr_bad
-from seasonline.lazy_exports import make_lazy_getattr
 from seasonline.timeutil import add_months
+from seasonline.transfer_clauses import (
+    SellOn,
+    TrainingCompensation,
+    buy_back_price,
+    sell_on_amount,
+    training_compensation,
+)
+
+__all__ = ["SellOn", "TrainingCompensation", "buy_back_price",
+           "sell_on_amount", "training_compensation"]
 
 
 class TransferPackage(NamedTuple):
@@ -150,12 +159,3 @@ def registration_impact(squad_size: int, squad_limit: int, homegrown_count: int,
         squad_limit - size_after, max(homegrown_minimum - homegrown_after, 0),
         squad_size <= squad_limit and homegrown_count >= homegrown_minimum,
         size_after <= squad_limit and homegrown_after >= homegrown_minimum)
-
-
-_CLAUSE_NAMES = (
-    "SellOn", "TrainingCompensation", "buy_back_price", "sell_on_amount",
-    "training_compensation",
-)
-
-
-__getattr__ = make_lazy_getattr("seasonline.transfer_clauses", _CLAUSE_NAMES, __name__)

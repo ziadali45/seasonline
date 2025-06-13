@@ -14,8 +14,14 @@ from datetime import date
 from typing import NamedTuple
 
 from seasonline.board_shapes import season_board, verdict_count
+from seasonline.eligibility_census import (
+    AGE_BANDS,
+    AgeBandLine,
+    DivisionCensus,
+    assess_division_census,
+    division_census,
+)
 from seasonline.errors import require_input
-from seasonline.lazy_exports import make_lazy_getattr
 from seasonline.repository import Repository
 from seasonline.sql_shapes import (
     APPROVED_SEASON_REGISTRATIONS,
@@ -24,6 +30,9 @@ from seasonline.sql_shapes import (
 from seasonline.store import Row
 from seasonline.timeutil import as_of_date, parse_date
 from seasonline.verdicts import BlockerVerdict
+
+__all__ = ["AGE_BANDS", "AgeBandLine", "DivisionCensus",
+           "assess_division_census", "division_census"]
 
 
 class ExpiryFacts(NamedTuple):
@@ -153,8 +162,3 @@ def season_expiry_horizon(repo: Repository, season_id: int, *, as_of: str,
                    "days_remaining": line.days_remaining,
                    "state": line.expiry_state} for line in horizon.expiry_lines])
     return horizon_board  # expiry horizon reading
-
-
-__getattr__ = make_lazy_getattr("seasonline.eligibility_census",
-    ("AGE_BANDS", "AgeBandLine", "DivisionCensus", "assess_division_census",
-     "division_census"), __name__)
