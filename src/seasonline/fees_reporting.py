@@ -14,6 +14,13 @@ from datetime import date
 
 from seasonline.board_shapes import season_board
 from seasonline.errors import require_input
+from seasonline.fees_concentration import (
+    PartyBalance,
+    PayerConcentration,
+    PayerConcentrationLine,
+    assess_payer_concentration,
+    season_payer_concentration,
+)
 from seasonline.fees_horizon import (
     InvoiceFacts,
     assess_due_horizon,
@@ -21,7 +28,6 @@ from seasonline.fees_horizon import (
     season_due_horizon,
     season_invoice_rows,
 )
-from seasonline.lazy_exports import make_lazy_getattr
 from seasonline.money import basis_points_of
 from seasonline.repository import Repository
 from seasonline.timeutil import as_of_date
@@ -145,8 +151,7 @@ def season_collection(repo: Repository, season_id: int, *,
     return curve_board
 
 
-__getattr__ = make_lazy_getattr("seasonline.fees_concentration",
-    ("PartyBalance", "PayerConcentration", "PayerConcentrationLine",
-     "assess_payer_concentration", "season_payer_concentration"), __name__)
-
-__all__ = ["InvoiceFacts", "assess_due_horizon", "season_due_horizon"]
+__all__ = ["InvoiceFacts", "PartyBalance", "PayerConcentration",
+           "PayerConcentrationLine", "assess_due_horizon",
+           "assess_payer_concentration", "season_due_horizon",
+           "season_payer_concentration"]

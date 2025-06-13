@@ -14,11 +14,17 @@ from datetime import date
 from typing import NamedTuple
 
 from seasonline.errors import require_input
-from seasonline.lazy_exports import make_lazy_getattr
 from seasonline.money import basis_points_of
 from seasonline.repository import Repository
+from seasonline.season_forecast import (
+    DivisionForecast,
+    assess_division_forecast,
+    division_forecast,
+)
 from seasonline.timeutil import as_of_date, parse_date
 from seasonline.verdicts import BlockerVerdict
+
+__all__ = ["DivisionForecast", "assess_division_forecast", "division_forecast"]
 
 
 class DivisionFixtureCounts(NamedTuple):
@@ -163,7 +169,3 @@ def season_pace(repo: Repository, season_id: int, *, as_of: str,
             "state": line.state} for line in assessment.lines],
     }
     return pace_board
-
-
-__getattr__ = make_lazy_getattr("seasonline.season_forecast",
-    ("DivisionForecast", "assess_division_forecast", "division_forecast"), __name__)

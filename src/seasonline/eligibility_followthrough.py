@@ -13,6 +13,14 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass as _eligibility_dc
 
+from seasonline.clearance_followthrough import (
+    ClearanceCompletionVerdict,
+    ClearanceExpiryPlan,
+    assess_clearance_completion,
+    complete_clearance,
+    expire_clearances,
+    plan_clearance_expiry,
+)
 from seasonline.domain_eligibility import (
     eligibility_findings,
     is_youth_division,
@@ -20,10 +28,13 @@ from seasonline.domain_eligibility import (
     shirt_holder,
 )
 from seasonline.errors import require_input
-from seasonline.lazy_exports import make_lazy_getattr
 from seasonline.repository import Repository, atomic
 from seasonline.timeutil import parse_date
 from seasonline.verdicts import BlockerVerdict
+
+__all__ = ["ClearanceCompletionVerdict", "ClearanceExpiryPlan", "assess_clearance_completion",
+           "complete_clearance", "expire_clearances", "plan_clearance_expiry"]
+
 
 REINSTATABLE_STATUSES = ("released", "rejected", "expired")
 REGISTRATION_STATUSES = (
@@ -133,8 +144,3 @@ def reinstate_registration(
     refresh_team_counts(repo, team_id, at=at)
     return {"registration": reinstated, "eligible_from": verdict.eligible_from,
             "waived_codes": list(verdict.waived_codes), "reason": reason.strip()}
-
-
-__getattr__ = make_lazy_getattr("seasonline.clearance_followthrough",
-    ("ClearanceCompletionVerdict", "ClearanceExpiryPlan", "assess_clearance_completion",
-     "complete_clearance", "expire_clearances", "plan_clearance_expiry"), __name__)
