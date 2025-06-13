@@ -106,3 +106,22 @@ def test_restore_refuses_broken_audit(
     with refused("backup_audit_broken", StorageError):
         portability.restore_database(backup, tmp_path / "live.db")
     assert not (tmp_path / "live.db").exists()
+
+
+def test_import_sqlite_row_failure_is_partial_not_escaped(
+        repo: Repository, tmp_path: Path, demo: dict) -> None:
+    storage_bundle = portability.export_bundle(repo, exported_at=AT)
+    # An unbindable derived value raises sqlite3.InterfaceError inside
+    # set_derived, past the repository's IntegrityError translation.
+    storage_bundle["tables"]["team"][0]["registered_players"] = ["many"]
+    with Store.open(tmp_path / "storage-row.db") as storage_store:
+        storage_target = Repository(storage_store)
+        storage_outcome = portability.import_bundle(
+            storage_target, storage_bundle, actor=ACTOR, at=AT)
+        assert storage_outcome["partial"] is True
+        assert storage_outcome["complete"] is False
+        assert [(row["entity"], row["index"], row["error"])
+                for row in storage_outcome["failures"]] == [("team", 0, "row_storage_error")]
+        assert {"entity": "team", "index": 0} in storage_outcome["retry"]
+        assert storage_outcome["failed_rows"] == 1
+        assert storage_target.count("team") == 3  # rolled-back row absent, rest landed
