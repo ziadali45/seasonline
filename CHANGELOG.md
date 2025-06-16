@@ -4,7 +4,7 @@ All notable changes to Seasonline are recorded here. Versions follow
 semantic versioning; the version in `pyproject.toml` and
 `seasonline.__version__` move together with release tags.
 
-## Unreleased
+## 0.7.0 — 2026-12-27
 
 Calendar harmonisation, player welfare, official pathway, club licensing, gate, broadcast and
 integrity and awards depth (500 commands; 38 entities, 23 reports, 20 checks).
