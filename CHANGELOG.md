@@ -4,6 +4,73 @@ All notable changes to Seasonline are recorded here. Versions follow
 semantic versioning; the version in `pyproject.toml` and
 `seasonline.__version__` move together with release tags.
 
+## 0.7.0 — 2026-12-27
+
+Calendar harmonisation, player welfare, official pathway, club licensing, gate, broadcast and
+integrity and awards depth (500 commands; 38 entities, 23 reports, 20 checks).
+
+- `season calendar-clashes`, `season protected-dates`,
+  `season calendar-density`, `season free-dates`,
+  `season postponement-displacement` and
+  `season phase-overlap` judge the combined league, cup and
+  playoff calendar: same-day collisions over clubs, venues and
+  officials, protected windows with buffers, density per club,
+  harmonised free dates, postponement knock-on and division
+  span overlap against the season window.
+- `season result-patterns`, `season official-pairings`,
+  `season discipline-anomalies`, `season movement-patterns`,
+  `season conflict-register` and `season integrity-triage`
+  monitor integrity from stored scores, half scores, late
+  events, assignments, cases, incidents and fixture statuses;
+  declaration coverage is a declared parameter, never stored.
+- `season award-shortlist`, `season award-turnout`,
+  `season award-tally`, `season awards-readiness` and
+  `season honours-audit` judge stored nominations, ceremonies
+  and podium honours; ballots and minutes are declared or
+  modelled parameters, echoed as not stored.
+- `season official-progression`, `season official-fatigue`,
+  `season official-mentors`, `season official-observation`,
+  `season official-reliability` and `season official-pathway`
+  judge the referee development pathway from stored
+  appointments: grade-review readiness on completed and
+  assessor-observed matches (no stored mark is invented),
+  rolling load and rest, mentor pairings, observation trend,
+  offer reliability and a pathway blockers summary.
+- `season club-licence`, `season club-renewal`,
+  `season compliance-horizon`, `season club-risk`,
+  `season club-evidence` and `season club-audit` audit club
+  licensing from stored facts: venue certification, squad,
+  overdue fees, licence/insurance/constitution documents and
+  contact on a weighted checklist, renewal readiness,
+  deadline escalation, a fees/discipline/eligibility risk
+  rating, evidence completeness and a composite audit.
+- `season gate-capacity`, `season ticket-mix`,
+  `season gate-split`, `season complimentary-audit`,
+  `season turnstile-variance`, `season gate-concentration`
+  and `season gate-forecast` reconcile matchday gates from
+  stored attendance and venue capacity at declared prices
+  and shares (no ticket or receipt row is stored or
+  invented): fill and over-capacity, category mix and yield,
+  exact home/away/levy split, complimentary cap excess,
+  no-show variance, home-club concentration and median-crowd
+  forecast.
+- `season broadcast-slots`, `season kickoff-windows`,
+  `season media-blackout`, `season featured-fixtures`,
+  `season broadcast-displacement`, `season
+  evening-floodlights` and `season slot-balance` judge media
+  fixture windows from stored kickoffs, match minutes, venue
+  floodlights/capacity/status, original dates and earned
+  points: slot clashes, window compliance, blackout
+  intrusions, featured readiness, displacement knock-on,
+  evening floodlight audit and prime-slot balance.
+- `season player-load`, `season player-congestion`,
+  `season player-rest`, `team rotation-depth`,
+  `season youth-load` and `season return-readiness` judge
+  player welfare from locked sheets, division match lengths and
+  substitution events: derived minutes over rolling windows,
+  match-span congestion, rest compliance, rotation depth, youth
+  caps and return blockers from suspensions and clearances.
+
 ## 0.6.0 — 2026-12-26
 
 Emergency-loan, recall, archive and safeguarding boards wired as

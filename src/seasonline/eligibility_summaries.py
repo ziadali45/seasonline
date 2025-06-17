@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from seasonline.board_shapes import division_board, season_board
 from seasonline.eligibility_depth import (
     availability_depth,
     homegrown_pathway_forecast,
@@ -175,26 +176,25 @@ def census_followthrough_summary(repo: Repository, division_id: int, *, as_of: s
     census_profile = census_board["profile"]
     census_transition = census_board["transition"]
     census_expiry = census_board["expiry"]
-    return {"division_id": division_id, "division": census_board["division"],
-            "players": census_board["players"],
-            "median_age": (census_profile["median_age"]
-                           if isinstance(census_profile, dict) else None),
-            "moved": (census_transition["moved"]
-                      if isinstance(census_transition, dict) else None),
-            "expiring_within_90_days": (
-                census_expiry["expiring_within_90_days"]
-                if isinstance(census_expiry, dict) else None),
-            "blockers": census_board["blockers"]}
+    return division_board(division_id, census_board["division"],
+        players=census_board["players"],
+        median_age=(census_profile["median_age"]
+                    if isinstance(census_profile, dict) else None),
+        moved=(census_transition["moved"]
+               if isinstance(census_transition, dict) else None),
+        expiring_within_90_days=(census_expiry["expiring_within_90_days"]
+                                 if isinstance(census_expiry, dict) else None),
+        blockers=census_board["blockers"])
 
 
 def season_expiry_summary(repo: Repository, *, season_id: int, as_of: str) -> dict[str, object]:
     """One-row season registration expiry verdict for boards."""
-    season_board = season_registration_expiry(repo, season_id=season_id, as_of=as_of)
-    return {"season_id": season_id, "season": season_board["season"],
-            "as_of": as_of, "total": season_board["total"], "expiring_within_90_days":
-                season_board["expiring_within_90_days"],
-            "earliest_expiry": season_board["earliest_expiry"],
-            "teams_at_risk": season_board["teams_at_risk"], "blockers": season_board["blockers"]}
+    expiry_board = season_registration_expiry(repo, season_id=season_id, as_of=as_of)
+    return season_board(season_id, as_of, season=expiry_board["season"],
+        total=expiry_board["total"],
+        expiring_within_90_days=expiry_board["expiring_within_90_days"],
+        earliest_expiry=expiry_board["earliest_expiry"],
+        teams_at_risk=expiry_board["teams_at_risk"], blockers=expiry_board["blockers"])
 
 
 def season_homegrown_summary(repo: Repository, *, season_id: int,
@@ -203,11 +203,9 @@ def season_homegrown_summary(repo: Repository, *, season_id: int,
     """One-row season homegrown quota verdict for boards."""
     homegrown_board = season_homegrown_board(repo, season_id=season_id, as_of=as_of,
         required_years=required_years, quota_minimum=quota_minimum)
-    return {"season_id": season_id, "season": homegrown_board["season"],
-            "as_of": as_of, "quota_minimum": quota_minimum,
-            "compliant_teams": homegrown_board["compliant_teams"],
-            "total_shortfall": homegrown_board["total_shortfall"],
-            "blockers": homegrown_board["blockers"]}
+    return season_board(season_id, as_of, season=homegrown_board["season"],
+        quota_minimum=quota_minimum, compliant_teams=homegrown_board["compliant_teams"],
+        total_shortfall=homegrown_board["total_shortfall"], blockers=homegrown_board["blockers"])
 
 
 def team_depth_summary(repo: Repository, team_id: int, *,
@@ -215,26 +213,22 @@ def team_depth_summary(repo: Repository, team_id: int, *,
     """One-row team squad depth verdict for boards."""
     depth_board = team_squad_depth(repo, team_id, season_id=season_id, as_of=as_of)
     depth_window = depth_board["window"]
-    return {"team_id": team_id, "team": depth_board["team"], "season_id": season_id, "as_of": as_of,
-            "squad": depth_board["squad"],
-            "counts": depth_board["counts"],
-            "thin_groups": depth_board["thin_groups"],
-            "expiring_before_season_end": (
-                depth_window["expiring_before_season_end"]
-                if isinstance(depth_window, dict) else None),
-            "blockers": depth_board["blockers"]}
+    return season_board(season_id, as_of, team_id=team_id, team=depth_board["team"],
+        squad=depth_board["squad"], counts=depth_board["counts"],
+        thin_groups=depth_board["thin_groups"], blockers=depth_board["blockers"],
+        expiring_before_season_end=depth_window["expiring_before_season_end"]
+                if isinstance(depth_window, dict) else None)
 
 
 def division_transition_summary(repo: Repository, division_id: int, *, as_of: str,
                                 next_on: str) -> dict[str, object]:
     """One-row division age-transition verdict for boards."""
     transition_board = division_age_transition(repo, division_id, as_of=as_of, next_on=next_on)
-    return {"division_id": division_id, "division": transition_board["division"],
-            "as_of": as_of, "next_on": next_on, "players": transition_board["players"],
-            "moved": transition_board["moved"],
-            "ageing_out": transition_board["ageing_out"],
-            "entering_senior": transition_board["entering_senior"],
-            "blockers": transition_board["blockers"]}
+    return division_board(division_id, transition_board["division"], as_of,
+        next_on=next_on, players=transition_board["players"],
+        moved=transition_board["moved"], ageing_out=transition_board["ageing_out"],
+        entering_senior=transition_board["entering_senior"],
+        blockers=transition_board["blockers"])
 
 
 def division_eligibility_summary(repo: Repository, division_id: int, *, as_of: str,
@@ -243,17 +237,15 @@ def division_eligibility_summary(repo: Repository, division_id: int, *, as_of: s
     eligibility_board = division_census_followthrough(
         repo, division_id, as_of=as_of, next_on=next_on)
     eligibility_blockers = eligibility_board["blockers"]
-    return {"division_id": division_id, "division": eligibility_board["division"],
-            "as_of": as_of, "next_on": next_on, "players": eligibility_board["players"],
-            "bands": eligibility_board["bands"],
-            "outside_band_count": eligibility_board["outside_band_count"],
-            "profile": eligibility_board["profile"],
-            "transition": eligibility_board["transition"],
-            "expiry": eligibility_board["expiry"],
-            "blocker_count": (len(eligibility_blockers)
-                              if isinstance(eligibility_blockers, list)
-                              else 0),
-            "blockers": eligibility_blockers}
+    return division_board(division_id, eligibility_board["division"], as_of,
+        next_on=next_on, players=eligibility_board["players"],
+        bands=eligibility_board["bands"],
+        outside_band_count=eligibility_board["outside_band_count"],
+        profile=eligibility_board["profile"],
+        transition=eligibility_board["transition"], expiry=eligibility_board["expiry"],
+        blocker_count=len(eligibility_blockers)
+        if isinstance(eligibility_blockers, list) else 0,
+        blockers=eligibility_blockers)
 
 
 def season_eligibility_summary(repo: Repository, *, season_id: int, as_of: str,
@@ -262,11 +254,10 @@ def season_eligibility_summary(repo: Repository, *, season_id: int, as_of: str,
     season_expiry = season_registration_expiry(repo, season_id=season_id, as_of=as_of)
     season_quota = season_homegrown_board(
         repo, season_id=season_id, as_of=as_of, quota_minimum=quota_minimum)
-    return {"season_id": season_id, "season": season_expiry["season"],
-            "as_of": as_of,
-            "registrations": season_expiry["total"], "expiring_within_90_days":
-                season_expiry["expiring_within_90_days"],
-            "compliant_teams": season_quota["compliant_teams"],
-            "homegrown_shortfall": season_quota["total_shortfall"],
-            "blockers": board_str_list(season_expiry["blockers"])
-            + board_str_list(season_quota["blockers"])}
+    return season_board(season_id, as_of, season=season_expiry["season"],
+        registrations=season_expiry["total"],
+        expiring_within_90_days=season_expiry["expiring_within_90_days"],
+        compliant_teams=season_quota["compliant_teams"],
+        homegrown_shortfall=season_quota["total_shortfall"],
+        blockers=board_str_list(season_expiry["blockers"])
+            + board_str_list(season_quota["blockers"]))

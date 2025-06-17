@@ -10,6 +10,7 @@ rather than reporting an empty panel as assessed.
 
 from __future__ import annotations
 
+from seasonline.board_shapes import season_board
 from seasonline.errors import RefusalError
 from seasonline.official_appointment import (
     OfferRecord,
@@ -18,7 +19,6 @@ from seasonline.official_appointment import (
 )
 from seasonline.repository import Repository
 from seasonline.sql_shapes import assignment_fixture_join
-from seasonline.timeutil import parse_date
 
 AssessmentBoard = dict[str, object]
 
@@ -34,8 +34,8 @@ def season_official_assessment(repo: Repository, season_id: int, *,
     response date.  Officials with no offers still appear, with
     zeroed pattern counts, because an unused official is a finding.
     """
-    assessed_season = repo.get("season", season_id)
-    judged_until = parse_date(as_of, field="as_of").isoformat()
+    assessed_season, judged_day = repo.season_at(season_id, as_of)
+    judged_until = judged_day.isoformat()
     panel_rows = repo.store.query(
         "SELECT o.id, o.full_name, o.role, o.qualification_level, o.status,"
         " t.club_name AS affiliated_club, t.name AS affiliated_team"
@@ -73,9 +73,8 @@ def season_official_assessment(repo: Repository, season_id: int, *,
             "no_shows": pattern.pattern_no_shows if pattern else 0,
             "completed": pattern.pattern_completed if pattern else 0,
             "flags": list(pattern.pattern_flags) if pattern else []})
-    return {"season_id": int(assessed_season["id"]), "as_of": as_of,
-            "officials": assessed_officials,
-            "panel_size": len(assessed_officials),
-            "flagged": sum(1 for entry in assessed_officials if entry["flags"]),
-            "unused": sum(1 for entry in assessed_officials
-                          if entry["offers"] == 0)}
+    return season_board(int(assessed_season["id"]), as_of,
+        officials=assessed_officials, panel_size=len(assessed_officials),
+        flagged=sum(1 for entry in assessed_officials if entry["flags"]),
+        unused=sum(1 for entry in assessed_officials
+                          if entry["offers"] == 0))

@@ -10,6 +10,7 @@ squad depth, batch-counted in one grouped query; nothing writes.
 
 from __future__ import annotations
 
+from seasonline.board_shapes import board_lines, season_board
 from seasonline.cup_draw import pot_group_draw, preliminary_draw
 from seasonline.cup_entry import (
     CupEntrant,
@@ -74,15 +75,14 @@ def season_cup_entry(repo: Repository, season_id: int, *, as_of: str,
     """Cup entry field for a season: eligible seeds and named refusals."""
     field = _judged_entry_field(repo, season_id, as_of=as_of, min_tier=min_tier, max_tier=max_tier,
         min_registered_players=min_registered_players)
-    return {"season_id": season_id, "as_of": as_of, "min_tier": min_tier, "max_tier": max_tier,
-            "min_registered_players": min_registered_players,
-            "eligible": field.field_eligible, "refused": field.field_refused,
-            "eligible_basis_points": field.field_eligible_basis_points,
-            "tiers_present": list(field.field_tiers_present),
-            "teams": [{"team_id": line.entry_team_id, "team": line.entry_name,
-                       "tier": line.entry_tier, "eligible": line.entry_eligible,
-                       "blockers": list(line.entry_blockers), "seed_rank": line.entry_seed_rank}
-                      for line in field.field_lines]}
+    return season_board(season_id, as_of, min_tier=min_tier,
+        max_tier=max_tier, min_registered_players=min_registered_players,
+        eligible=field.field_eligible, refused=field.field_refused,
+        eligible_basis_points=field.field_eligible_basis_points,
+        tiers_present=list(field.field_tiers_present),
+        teams=board_lines(field.field_lines, ("team_id", "entry_team_id"), ("team", "entry_name"),
+            ("tier", "entry_tier"), ("eligible", "entry_eligible"),
+            ("blockers", lambda line: list(line.entry_blockers)), ("seed_rank", "entry_seed_rank")))
 
 
 PotsBoard = dict[str, object]
@@ -104,17 +104,19 @@ def season_cup_pots(repo: Repository, season_id: int, *, as_of: str,
     allocation = bye_allocation(pots_field)
     names = {line.entry_team_id: line.entry_name
              for line in pots_field.field_lines}
-    return {"season_id": season_id, "as_of": as_of, "pot_count": pot_count,
-            "eligible": pots_field.field_eligible, "refused": pots_field.field_refused,
-            "pots": [{"pot": pot.pot_number, "teams": list(pot.pot_names),
+    return season_board(season_id, as_of, pot_count=pot_count,
+        eligible=pots_field.field_eligible, refused=pots_field.field_refused,
+        bracket_size=allocation.bye_bracket_size,
+        pots=[{"pot": pot.pot_number, "teams": list(pot.pot_names),
                       "best_rank": pot.pot_best_rank,
                       "worst_rank": pot.pot_worst_rank} for pot in pots],
-            "bracket_size": allocation.bye_bracket_size, "bye_teams": [names[team_id]
-                          for team_id in allocation.bye_team_ids], "preliminary_ties": [{
+        bye_teams=[names[team_id]
+                          for team_id in allocation.bye_team_ids],
+        preliminary_ties=[{
                 "tie": tie.tie_number, "home": tie.tie_home_name,
                 "home_rank": tie.tie_home_rank, "away": tie.tie_away_name,
                 "away_rank": tie.tie_away_rank, "rank_gap": tie.tie_rank_gap}
-                for tie in preliminary_draw(pots_field)]}
+                for tie in preliminary_draw(pots_field)])
 
 # Movement boards live in movement_adapters; re-exported here so
 # competition callers keep the one import home they already use.
@@ -139,10 +141,10 @@ def season_cup_groups(repo: Repository, season_id: int, *, as_of: str,
     groups = pot_group_draw(groups_field, group_count=group_count)
     rank_sums = [group.group_rank_sum for group in groups]
     mean_sum = sum(rank_sums) // len(rank_sums)
-    return {"season_id": int(season_id), "as_of": as_of, "group_count": group_count,
-            "eligible": groups_field.field_eligible, "refused": groups_field.field_refused,
-            "rank_sum_spread": max(rank_sums) - min(rank_sums),
-            "spread_basis_points": basis_points_of(max(rank_sums) - min(rank_sums), mean_sum),
-            "groups": [{"group": group.group_number, "teams": list(group.group_names),
+    return season_board(int(season_id), as_of,
+        group_count=group_count, eligible=groups_field.field_eligible,
+        refused=groups_field.field_refused, rank_sum_spread=max(rank_sums) - min(rank_sums),
+        spread_basis_points=basis_points_of(max(rank_sums) - min(rank_sums), mean_sum),
+        groups=[{"group": group.group_number, "teams": list(group.group_names),
                         "rank_sum": group.group_rank_sum}
-                       for group in groups]}
+                       for group in groups])

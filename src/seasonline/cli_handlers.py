@@ -47,7 +47,12 @@ _ARG_ALIASES = {"amount_cents": "amount", "base_fee_cents": "base_fee",
 # against the verb registry so a renamed flag cannot silently mis-bind.
 BOUND: dict[str, Callable[..., Any]] = {}
 _KEEP_FALSY = {"warn_days", "min_registered_players", "playoff_places",
-               "promotion_places", "relegation_places"}  # 0 is a real value
+               "promotion_places", "relegation_places", "window_days",
+               "min_completed", "min_observed", "max_in_window", "min_rest_days",
+               "mentee_max_grade", "min_grade_gap", "max_mentees",
+               "min_observed_share_bp", "late_confirm_days", "licence_warn_days",
+               "pass_score_bp", "changing_rooms", "horizon_days", "high_score",
+               "medium_score"}  # 0 is a real value, judged by the domain
 
 
 def bind(name: str, func: Callable[..., Any]) -> Handler:

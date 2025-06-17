@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from seasonline import portability
+from seasonline.board_shapes import season_board
 from seasonline.errors import RefusalError, refuse_input_if
 from seasonline.repository import Repository
 from seasonline.specs import all_entities
@@ -86,9 +87,10 @@ def _expected(repo: Repository, season_id: int
 
 def _summary(season_id: int, included: dict[str, set[int]]) -> dict[str, Any]:
     counts = {name: len(ids) for name, ids in sorted(included.items())}
-    return {"season_id": season_id, "counts": counts, "rows": sum(counts.values()),
-            "excluded_entities": [name for name, count in counts.items()
-                                  if count == 0], "reference_entities": sorted(REFERENCE_ENTITIES)}
+    return season_board(season_id, None, counts=counts, rows=sum(counts.values()),
+        reference_entities=sorted(REFERENCE_ENTITIES),
+        excluded_entities=[name for name, count in counts.items()
+                                  if count == 0])
 
 
 def season_expected_counts(repo: Repository, season_id: int) -> dict[str, int]:
@@ -106,9 +108,10 @@ def season_expected_counts(repo: Repository, season_id: int) -> dict[str, int]:
 def season_scope(repo: Repository, season_id: int) -> dict[str, Any]:
     """Counts and exclusions for one season's archive scope."""
     counts = season_expected_counts(repo, season_id)
-    return {"season_id": season_id, "counts": counts, "rows": sum(counts.values()),
-            "excluded_entities": [name for name, count in counts.items()
-                                  if count == 0], "reference_entities": sorted(REFERENCE_ENTITIES)}
+    return season_board(season_id, None, counts=counts, rows=sum(counts.values()),
+        reference_entities=sorted(REFERENCE_ENTITIES),
+        excluded_entities=[name for name, count in counts.items()
+                                  if count == 0])
 
 
 def season_bundle(repo: Repository, season_id: int, *, exported_at: str) -> dict[str, Any]:
@@ -161,13 +164,12 @@ def verify_season_bundle(repo: Repository, season_id: int, path: Path) -> dict[s
     verdict = bundle_views.validate_bundle_data(
         verified_bundle, current_schema=repo.store.schema_version(),
         existing_ids=bundle_views.live_ids(repo))
-    return {"season_id": season_id, "path": str(path),
-            "digest": portability.bundle_digest(verified_bundle),
-            "scope_ok": scope_ok, "claimed_season_id": claimed,
-            "validation_ok": verdict["ok"], "problem_count": verdict["problem_count"],
-            "missing": missing, "extra": extra,
-            "expected_rows": sum(len(ids) for ids in expected.values()),
-            "ok": scope_ok and verdict["ok"] and not missing and not extra}
+    return season_board(season_id, None, path=str(path),
+        digest=portability.bundle_digest(verified_bundle), scope_ok=scope_ok,
+        claimed_season_id=claimed, validation_ok=verdict["ok"],
+        problem_count=verdict["problem_count"], missing=missing, extra=extra,
+        expected_rows=sum(len(ids) for ids in expected.values()),
+        ok=scope_ok and verdict["ok"] and not missing and not extra)
 
 
 def archive_summary(path: Path) -> dict[str, Any]:
@@ -233,14 +235,10 @@ def archive_readiness(repo: Repository, season_id: int, path: Path) -> dict[str,
         archive_blockers.append("missing_rows:" + ",".join(sorted(live_verification["missing"])))
     if live_verification["extra"]:
         archive_blockers.append("extra_rows:" + ",".join(sorted(live_verification["extra"])))
-    return {"season_id": season_id, "path": str(path),
-            "digest": archive_claim["digest"], "ready": not archive_blockers,
-            "blockers": archive_blockers, "rows": archive_claim["rows"],
-            "expected_rows": live_verification["expected_rows"],
-            "consistent": archive_claim["consistent"],
-            "scope_ok": live_verification["scope_ok"],
-            "validation_ok": live_verification["validation_ok"],
-            "missing": live_verification["missing"],
-            "extra": live_verification["extra"],
-            "count_mismatches": archive_claim["count_mismatches"],
-            "excluded_entities": archive_claim["excluded_entities"]}
+    return season_board(season_id, None, path=str(path), digest=archive_claim["digest"],
+        ready=not archive_blockers, blockers=archive_blockers,
+        rows=archive_claim["rows"], expected_rows=live_verification["expected_rows"],
+        consistent=archive_claim["consistent"], scope_ok=live_verification["scope_ok"],
+        validation_ok=live_verification["validation_ok"], missing=live_verification["missing"],
+        extra=live_verification["extra"], count_mismatches=archive_claim["count_mismatches"],
+        excluded_entities=archive_claim["excluded_entities"])

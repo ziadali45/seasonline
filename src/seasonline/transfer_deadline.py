@@ -8,6 +8,7 @@ level.  ``transfer_adapters`` re-exports both names.
 
 from __future__ import annotations
 
+from seasonline.board_shapes import season_board, verdict_count
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
 from seasonline.sql_shapes import REGISTRATION_PLAYER_JOIN
@@ -48,13 +49,13 @@ def season_deadline_queue(repo: Repository, season_id: int, *,
               bool(row["medical"]), bool(row["cleared"]),
               bool(row["paperwork"])) for row in deal_rows]
     queue = deadline_day_queue(deals)
-    return {"season_id": int(queue_season["id"]), "deadline_on": deadline_on,
-            "ready": sum(1 for entry in queue if entry.status == "ready"),
-            "blocked": sum(1 for entry in queue if entry.status == "blocked"),
-            "deals": [{"transfer_id": int(entry.deal_id),
+    return season_board(int(queue_season["id"]), None, deadline_on=deadline_on,
+        ready=verdict_count(queue, "status", "ready"),
+        blocked=verdict_count(queue, "status", "blocked"),
+        deals=[{"transfer_id": int(entry.deal_id),
                        "position": entry.position, "status": entry.status,
                        "missing_gates": list(entry.missing_gates)}
-                      for entry in queue]}
+                      for entry in queue])
 
 
 def team_registration_impact(repo: Repository, team_id: int, *,
@@ -80,12 +81,9 @@ def team_registration_impact(repo: Repository, team_id: int, *,
     impact = registration_impact(
         len(squad_rows), squad_limit, homegrown, homegrown_minimum,
         incoming_homegrown=incoming_homegrown)
-    return {"team_id": team_id, "team": impact_team["name"],
-            "season_id": int(impact_season["id"]),
-            "size_before": impact.size_before, "size_after": impact.size_after,
-            "homegrown_before": impact.homegrown_before,
-            "homegrown_after": impact.homegrown_after,
-            "slots_free_after": impact.slots_free_after,
-            "homegrown_shortfall_after": impact.homegrown_shortfall_after,
-            "compliant_before": impact.compliant_before,
-            "compliant_after": impact.compliant_after}
+    return season_board(int(impact_season["id"]), None, team_id=team_id,
+        team=impact_team["name"], size_before=impact.size_before, size_after=impact.size_after,
+        homegrown_before=impact.homegrown_before, homegrown_after=impact.homegrown_after,
+        slots_free_after=impact.slots_free_after,
+        homegrown_shortfall_after=impact.homegrown_shortfall_after,
+        compliant_before=impact.compliant_before, compliant_after=impact.compliant_after)

@@ -190,6 +190,14 @@ def _import_row(repo: Repository, name: str, index: int, row: object, spec: Any,
     except SeasonlineError as exc:
         failures.append({"entity": name, "index": index, "error": exc.code, "message": exc.message})
         return 0
+    except sqlite3.Error as exc:
+        # A storage-level failure (e.g. an unbindable derived value)
+        # rolled back to the savepoint like any refused row: account it
+        # as a failed row so the import stays partial with a retry entry
+        # instead of escaping and losing the whole accounting.
+        failures.append({"entity": name, "index": index,
+                         "error": "row_storage_error", "message": str(exc)})
+        return 0
     return 1
 
 

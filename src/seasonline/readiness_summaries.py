@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from seasonline.board_shapes import division_board
 from seasonline.readiness_forecast import (
     CertFact,
     DivisionVenueRollup,
@@ -117,16 +118,14 @@ def division_readiness_board(repo: Repository, division_id: int, *,
             readiness_venues["blockers"])]
         + [f"official:{blocker}" for blocker in board_str_list(
             readiness_officials["blockers"])])
-    return {"division_id": division_id, "division": readiness_venues["division"],
-            "tier": readiness_venues["tier"], "as_of": as_of,
-            "ready": not readiness_blockers,
-            "venues": readiness_venues["venues"],
-            "ready_venues": readiness_venues["ready_venues"],
-            "blocked_venues": readiness_venues["blocked_venues"],
-            "required_level": readiness_officials["required_level"],
-            "eligible_officials": readiness_officials["eligible_officials"],
-            "official_shortfall": readiness_officials["shortfall"],
-            "blockers": readiness_blockers}
+    return division_board(division_id, readiness_venues["division"], as_of,
+        tier=readiness_venues["tier"], ready=not readiness_blockers,
+        venues=readiness_venues["venues"], ready_venues=readiness_venues["ready_venues"],
+        blocked_venues=readiness_venues["blocked_venues"],
+        required_level=readiness_officials["required_level"],
+        eligible_officials=readiness_officials["eligible_officials"],
+        official_shortfall=readiness_officials["shortfall"],
+        blockers=readiness_blockers)
 
 
 def certification_board_summary(repo: Repository, *, as_of: str,

@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from itertools import takewhile
 
+from seasonline.board_shapes import team_board
 from seasonline.domain_standings import (
     counted_results,
     division_season,
@@ -175,12 +176,12 @@ def team_form_splits(repo: Repository, team_id: int, *, as_of: str,
             "scored": scored, "conceded": conceded,
             "letter": "W" if scored > conceded else "L" if scored < conceded else "D",})
     letters = [str(team_entry["letter"]) for team_entry in team_entries]
-    return {"team_id": team_id, "team": team_team["name"], "division_id": division_id,
-            "as_of": as_of, "window": window, "splits": [
-                _split_line(team_entries, scoring, "all"),
+    return team_board(team_id, team_team["name"], None, as_of,
+        division_id=division_id, window=window,
+        splits=[_split_line(team_entries, scoring, "all"),
                 _split_line([e for e in team_entries if e["venue"] == "home"], scoring, "home"),
                 _split_line([e for e in team_entries if e["venue"] == "away"], scoring, "away"),
-                _split_line(team_entries[-window:], scoring, f"last_{window}"),],
-            "streaks": _streaks(letters), "results": team_entries}
+                _split_line(team_entries[-window:], scoring, f"last_{window}")],
+        streaks=_streaks(letters), results=team_entries)
 
 

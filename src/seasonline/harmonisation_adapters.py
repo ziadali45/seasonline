@@ -1,0 +1,207 @@
+"""Live harmonisation boards over a season's combined calendar.
+
+The pure engines judge dated fixtures; this module reads every
+division of a season into those fixtures -- clubs keyed by
+``club_name`` falling back to team name, exactly as the
+congestion boards key them, venues by name, and officials from
+confirmed or completed appointments.  Nothing here writes.
+"""
+
+from __future__ import annotations
+
+from seasonline.board_shapes import board_lines, season_board, verdict_count
+from seasonline.errors import RefusalError
+from seasonline.fixture_facts import season_fixture_rows
+from seasonline.harmonisation import (
+    DatedFixture,
+    ProtectedWindow,
+    clash_lines,
+    density_lines,
+    protected_verdict,
+)
+from seasonline.harmonisation_dates import displacement_lines, free_date_lines, phase_lines
+from seasonline.repository import Repository
+from seasonline.sql_shapes import ASSIGNMENT_FIXTURE_JOIN, FIXTURE_DIVISION_JOIN
+from seasonline.timeutil import parse_date
+
+
+def _dated_fixtures(repo: Repository, season_id: int, *,
+                    from_day: str | None = None) -> list[DatedFixture]:
+    """Season fixtures as dated fixtures, optionally from a day.
+
+    Cancelled and abandoned fixtures leave the calendar;
+    postponed fixtures stay, on their rescheduled date, because
+    that is the date the other competitions must harmonise with.
+    """
+    dated_rows = season_fixture_rows(repo, season_id, from_day=from_day)
+    dated_officials: dict[int, list[str]] = {}
+    for official_row in repo.store.query(
+            "SELECT a.fixture_id, o.full_name FROM official_assignments a"
+            " JOIN officials o ON o.id = a.official_id"
+            + ASSIGNMENT_FIXTURE_JOIN + FIXTURE_DIVISION_JOIN +
+            " WHERE d.season_id = ? AND a.status IN ('confirmed','completed')"
+            " ORDER BY a.fixture_id, o.full_name", (season_id,)):
+        dated_officials.setdefault(int(official_row["fixture_id"]),
+                                   []).append(str(official_row["full_name"]))
+    return [DatedFixture(harm_fixture_id=int(row["fixture_id"]),
+        harm_competition=str(row["competition"]),
+        harm_on=parse_date(str(row["scheduled_on"]), field="scheduled_on"),
+        harm_home_club=str(row["home_club"] or row["home_name"]),
+        harm_away_club=str(row["away_club"] or row["away_name"]),
+        harm_venue=str(row["venue"]) if row["venue"] else None,
+        harm_officials=tuple(dated_officials.get(int(row["fixture_id"]), ())),
+        harm_status=str(row["status"])) for row in dated_rows]
+
+
+def _require_fixtures(fixtures: list[DatedFixture], code: str, season_id: int,
+                      as_of: str) -> list[DatedFixture]:
+    """Refuse an empty calendar rather than reporting it clear."""
+    if not fixtures:
+        raise RefusalError(code, f"season {season_id} has no fixtures from {as_of}")
+    return fixtures
+
+
+def season_calendar_clashes(repo: Repository, season_id: int, *, as_of: str) -> dict[str, object]:
+    """Cross-competition same-day clashes from ``as_of``."""
+    clash_fixtures = _require_fixtures(_dated_fixtures(repo, season_id, from_day=as_of),
+                                       "calendar_clashes_no_fixtures", season_id, as_of)
+    clash_found = clash_lines(clash_fixtures)
+    return season_board(season_id, as_of, fixtures=len(clash_fixtures), clashes=len(clash_found),
+        club_clashes=verdict_count(clash_found, "clash_kind", "club"),
+        venue_clashes=verdict_count(clash_found, "clash_kind", "venue"),
+        official_clashes=verdict_count(clash_found, "clash_kind", "official"),
+        lines=board_lines(clash_found, ("kind", "clash_kind"), ("resource", "clash_resource"),
+            ("on", lambda row: row.clash_on.isoformat()),
+            ("competitions", lambda row: list(row.clash_competitions)),
+            ("fixture_ids", lambda row: list(row.clash_fixture_ids)), ("verdict", "clash_verdict")))
+
+
+def season_protected_dates(repo: Repository, season_id: int, *, as_of: str,
+                           protected_starts_on: str, protected_ends_on: str,
+                           protected_label: str = "protected window", buffer_days: int = 0,
+                           exempt_competition: str = "") -> dict[str, object]:
+    """Fixtures intruding on a protected window from ``as_of``."""
+    protected_fixtures = _require_fixtures(
+        _dated_fixtures(repo, season_id, from_day=as_of),
+        "protected_dates_no_fixtures", season_id, as_of)
+    protected_window = ProtectedWindow(protected_label,
+        parse_date(protected_starts_on, field="protected_starts_on"),
+        parse_date(protected_ends_on, field="protected_ends_on"))
+    protected_result = protected_verdict(protected_fixtures, protected_window,
+        buffer_days=buffer_days,
+        exempt_competitions=(exempt_competition,) if exempt_competition else ())
+    return season_board(season_id, as_of, label=protected_label,
+        protected_starts_on=protected_starts_on,
+        protected_ends_on=protected_ends_on, buffer_days=buffer_days, ok=protected_result.ok,
+        checked=protected_result.protected_checked, exempt=protected_result.protected_exempt,
+        blockers=list(protected_result.blockers),
+        lines=board_lines(protected_result.protected_lines, ("fixture_id", "breach_fixture_id"),
+            ("competition", "breach_competition"), ("on", lambda row: row.breach_on.isoformat()),
+            ("home_club", "breach_home_club"), ("away_club", "breach_away_club"),
+            ("zone", "breach_zone")))
+
+
+def season_calendar_density(repo: Repository, season_id: int, *, as_of: str,
+                            window_days: int = 14,
+                            max_in_window: int = 4) -> dict[str, object]:
+    """Combined-calendar density per club from ``as_of``."""
+    density_fixtures = _require_fixtures(_dated_fixtures(repo, season_id, from_day=as_of),
+                                         "calendar_density_no_fixtures", season_id, as_of)
+    density_board = density_lines(density_fixtures, window_days=window_days,
+                                  max_in_window=max_in_window)
+    return season_board(season_id, as_of, window_days=window_days, max_in_window=max_in_window,
+        clubs=len(density_board),
+        dense_clubs=verdict_count(density_board, "density_verdict", "dense"),
+        lines=board_lines(density_board, ("club", "density_club"),
+            ("fixtures", "density_fixtures"),
+            ("competitions", lambda row: list(row.density_competitions)),
+            ("first_on", lambda row: row.density_first_on.isoformat()),
+            ("last_on", lambda row: row.density_last_on.isoformat()),
+            ("span_days", "density_span_days"), ("busiest_window", "density_busiest_window"),
+            ("busiest_starts_on", lambda row: row.density_busiest_starts_on.isoformat()),
+            ("cross_share_basis_points", "density_cross_share_basis_points"),
+            ("verdict", "density_verdict")))
+
+
+def season_free_dates(repo: Repository, season_id: int, *, from_on: str, to_on: str,
+                      club: str = "", other_club: str = "", min_rest_days: int = 2,
+                      limit: int = 10) -> dict[str, object]:
+    """Harmonised candidate dates clear of every competition.
+
+    The whole season calendar is judged, not only fixtures
+    inside the range, because a fixture just outside it still
+    binds the rest rule at the range edge.
+    """
+    free_fixtures = _require_fixtures(_dated_fixtures(repo, season_id),
+                                      "free_dates_no_fixtures", season_id, from_on)
+    free_clubs = tuple(name for name in (club, other_club) if name)
+    free_board = free_date_lines(free_fixtures,
+        from_on=parse_date(from_on, field="from_on"),
+        to_on=parse_date(to_on, field="to_on"), clubs=free_clubs,
+        min_rest_days=min_rest_days, limit=limit)
+    return season_board(season_id, None, from_on=from_on, to_on=to_on,
+        clubs=list(free_clubs), min_rest_days=min_rest_days,
+        free_dates=len(free_board),
+        lines=board_lines(free_board, ("on", lambda row: row.free_on.isoformat()),
+            ("weekday", "free_weekday"), ("clearance_days", "free_clearance_days"),
+            ("nearest_on", lambda row: row.free_nearest_on.isoformat()),
+            ("verdict", "free_verdict")))
+
+
+def season_postponement_displacement(repo: Repository, season_id: int, *, as_of: str,
+                                     min_gap_days: int = 3) -> dict[str, object]:
+    """Postponed fixtures and their cross-competition knock-on.
+
+    A fixture carrying an original date different from its
+    scheduled date was displaced, whether it still sits
+    postponed or was rescheduled onto the new date; a season
+    with none refuses rather than reporting a clear board.
+    """
+    displaced_calendar = _require_fixtures(_dated_fixtures(repo, season_id),
+        "displacement_no_fixtures", season_id, as_of)
+    displaced_originals = {int(row["id"]): str(row["originally_on"]) for row in
+        repo.store.query(
+            "SELECT f.id, f.originally_on FROM fixtures f"
+            + FIXTURE_DIVISION_JOIN
+            + " WHERE d.season_id = ? AND f.originally_on IS NOT NULL"
+            " AND f.originally_on != f.scheduled_on"
+            " AND f.status NOT IN ('cancelled','abandoned')", (season_id,))}
+    displaced_postponed = [(row, parse_date(displaced_originals[row.harm_fixture_id],
+                                            field="originally_on"))
+                           for row in displaced_calendar
+                           if row.harm_fixture_id in displaced_originals
+                           and row.harm_on.isoformat() >= as_of]
+    if not displaced_postponed:
+        raise RefusalError("displacement_no_postponed",
+            f"season {season_id} has no postponed fixtures from {as_of}")
+    displaced_found = displacement_lines(displaced_postponed, displaced_calendar,
+                                         min_gap_days=min_gap_days)
+    return season_board(season_id, as_of, min_gap_days=min_gap_days, postponed=len(displaced_found),
+        clashing=verdict_count(displaced_found, "displaced_verdict", "clashing"),
+        squeezed=verdict_count(displaced_found, "displaced_verdict", "squeezed"),
+        lines=board_lines(displaced_found, ("fixture_id", "displaced_fixture_id"),
+            ("competition", "displaced_competition"),
+            ("originally_on", lambda row: row.displaced_originally_on.isoformat()),
+            ("scheduled_on", lambda row: row.displaced_scheduled_on.isoformat()),
+            ("delay_days", "displaced_delay_days"), ("knock_on", "displaced_knock_on"),
+            ("nearest_gap_days", "displaced_nearest_gap_days"), ("verdict", "displaced_verdict")))
+
+
+def season_phase_overlap(repo: Repository, season_id: int, *, as_of: str) -> dict[str, object]:
+    """Competition spans against the season window at ``as_of``."""
+    phase_season = repo.get("season", season_id)
+    phase_fixtures = _require_fixtures(_dated_fixtures(repo, season_id),
+                                       "phase_overlap_no_fixtures", season_id, as_of)
+    phase_board = phase_lines(phase_fixtures,
+        season_starts_on=parse_date(str(phase_season["starts_on"]), field="starts_on"),
+        season_ends_on=parse_date(str(phase_season["ends_on"]), field="ends_on"))
+    return season_board(season_id, as_of, season_starts_on=str(phase_season["starts_on"]),
+        season_ends_on=str(phase_season["ends_on"]), competitions=len(phase_board),
+        outside_window=verdict_count(phase_board, "phase_verdict", "outside_window"),
+        lines=board_lines(phase_board, ("competition", "phase_competition"),
+            ("fixtures", "phase_fixtures"),
+            ("first_on", lambda row: row.phase_first_on.isoformat()),
+            ("last_on", lambda row: row.phase_last_on.isoformat()),
+            ("span_days", "phase_span_days"), ("outside_window", "phase_outside_window"),
+            ("max_overlap_days", "phase_max_overlap_days"),
+            ("overlaps_with", "phase_overlaps_with"), ("verdict", "phase_verdict")))

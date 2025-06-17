@@ -57,8 +57,7 @@ def test_odd_team_count_mirrors_with_byes() -> None:
 
 def test_calendar_input_refusals() -> None:
     assert_refusals([("calendar_gap", lambda: plan.mirrored_calendar(
-            TEAMS, VENUES, first_round_on=date(2026, 9, 5), kickoff_minutes=900,
-            round_gap_days=0)),
+            TEAMS, VENUES, first_round_on=date(2026, 9, 5), kickoff_minutes=900, round_gap_days=0)),
         ("calendar_kickoff", lambda: plan.mirrored_calendar(
             TEAMS, VENUES, first_round_on=date(2026, 9, 5), kickoff_minutes=1440)),
         ("calendar_venue_team", lambda: plan.mirrored_calendar(
@@ -91,10 +90,8 @@ BLACKOUTS = (rules.Blackout(101, date(2026, 9, 5), reason="reseeding"),
 @pytest.mark.parametrize(("venue", "day", "kickoff", "expected"), [
     (101, date(2026, 9, 5), 900, ("venue_blackout:reseeding:0-1440",)),
     (102, date(2026, 9, 5), 900, ("venue_blackout:school fair:720-1080",)),
-    (102, date(2026, 9, 5), 1080, ()),
-    (101, date(2026, 9, 6), 900, ()),
-    (103, date(2026, 9, 5), 900, ()),
-    (None, date(2026, 9, 5), 900, ()),])
+    (102, date(2026, 9, 5), 1080, ()), (101, date(2026, 9, 6), 900, ()),
+    (103, date(2026, 9, 5), 900, ()), (None, date(2026, 9, 5), 900, ()),])
 def test_blackout_blockers_table(venue: int | None, day: date, kickoff: int,
                                  expected: tuple[str, ...]) -> None:
     assert rules.blackout_blockers(venue, day, kickoff, 120, BLACKOUTS) == expected
@@ -108,8 +105,7 @@ def _moment(fixture_id: int, team: int, day: date, kickoff: int) -> rules.TeamFi
 def test_rest_hours_and_double_header_rules() -> None:
     saturday = _moment(1, 11, date(2026, 9, 5), 900)
     evening = _moment(2, 11, date(2026, 9, 5), 1200)
-    assert rules.rest_blockers(evening, [saturday], min_rest_hours=2) == (
-        "double_header:1",)
+    assert rules.rest_blockers(evening, [saturday], min_rest_hours=2) == ("double_header:1",)
     assert rules.rest_blockers(evening, [saturday], min_rest_hours=2,
                               allow_double_header=True) == ()
     monday = _moment(3, 11, date(2026, 9, 7), 900)
@@ -138,14 +134,12 @@ def test_required_official_level_table(tier: int, role: str, level: int) -> None
 
 def test_official_blockers_accumulate_every_rule() -> None:
     official_facts = rules.OfficialFacts(7, "suspended", 2, 11, 3)
-    found = rules.official_blockers(official_facts, division_tier=1,
-                                   assignment_role="referee",
-                                   home_team_id=11, away_team_id=22)
-    assert found == ("official_not_active:suspended", "official_grade:2<5",
+    official_found = rules.official_blockers(official_facts, division_tier=1,
+                                   assignment_role="referee", home_team_id=11, away_team_id=22)
+    assert official_found == ("official_not_active:suspended", "official_grade:2<5",
                      "official_affiliated:11", "official_daily_cap:3>=2")
     clear = rules.OfficialFacts(8, "active", 5, 33, 1)
-    assert rules.official_blockers(clear, division_tier=1,
-                                  assignment_role="referee",
+    assert rules.official_blockers(clear, division_tier=1, assignment_role="referee",
                                   home_team_id=11, away_team_id=22) == ()
     capped = rules.OfficialFacts(9, "active", 9, None, 1)
     assert rules.official_blockers(capped, division_tier=4,
@@ -165,8 +159,7 @@ def test_official_constraint_input_refusals() -> None:
 
 
 def _cascade_calendar() -> tuple[rules.CascadeFixture, ...]:
-    return (
-        rules.CascadeFixture(1, 11, 22, 101, 1, date(2026, 9, 5), 900, (7,)),
+    return (rules.CascadeFixture(1, 11, 22, 101, 1, date(2026, 9, 5), 900, (7,)),
         rules.CascadeFixture(2, 11, 33, 102, 1, date(2026, 9, 12), 900, (8,)),
         rules.CascadeFixture(3, 44, 55, 101, 1, date(2026, 9, 19), 900, (7,)),
         rules.CascadeFixture(4, 66, 77, 103, 1, date(2026, 11, 1), 900, (9,)),
@@ -177,8 +170,7 @@ def test_cascade_lists_downstream_and_audience() -> None:
     calendar = _cascade_calendar()
     moved = rules.reschedule_cascade(
         calendar[0], new_day=date(2026, 9, 19), new_kickoff_minutes=1200,
-        new_venue_id=101, new_pitch=1, calendar=calendar,
-        duration_minutes=120, min_rest_hours=48)
+        new_venue_id=101, new_pitch=1, calendar=calendar, duration_minutes=120, min_rest_hours=48)
     assert moved.blockers == ()
     assert moved.affected == ((2, ("shared_team:11",)),
                               (3, ("shared_official:7", "same_venue_day")))
@@ -188,25 +180,25 @@ def test_cascade_lists_downstream_and_audience() -> None:
 
 
 def test_cascade_blockers_blackout_pitch_and_rest() -> None:
-    calendar = _cascade_calendar()
-    moved = rules.reschedule_cascade(
-        calendar[0], new_day=date(2026, 9, 12), new_kickoff_minutes=930,
-        new_venue_id=102, new_pitch=1, calendar=calendar,
+    cascade_calendar = _cascade_calendar()
+    cascade_moved = rules.reschedule_cascade(
+        cascade_calendar[0], new_day=date(2026, 9, 12), new_kickoff_minutes=930,
+        new_venue_id=102, new_pitch=1, calendar=cascade_calendar,
         duration_minutes=120, min_rest_hours=48,
         blackouts=(rules.Blackout(102, date(2026, 9, 12), reason="closed"),))
-    assert "venue_blackout:closed:0-1440" in moved.blockers
-    assert "venue_pitch_booked:2" in moved.blockers
+    assert "venue_blackout:closed:0-1440" in cascade_moved.blockers
+    assert "venue_pitch_booked:2" in cascade_moved.blockers
     assert any(blocker.startswith("team11:double_header")
-               for blocker in moved.blockers)
+               for blocker in cascade_moved.blockers)
 
 
 def test_cascade_input_refusals() -> None:
-    calendar = _cascade_calendar()
+    planning_calendar = _cascade_calendar()
     assert_refusals([("cascade_window", lambda: rules.reschedule_cascade(
-            calendar[0], new_day=date(2026, 9, 19), new_kickoff_minutes=900,
-            new_venue_id=101, new_pitch=1, calendar=calendar,
+            planning_calendar[0], new_day=date(2026, 9, 19), new_kickoff_minutes=900,
+            new_venue_id=101, new_pitch=1, calendar=planning_calendar,
             duration_minutes=120, min_rest_hours=0, cascade_days=-1)),
         ("cascade_pitch", lambda: rules.reschedule_cascade(
-            calendar[0], new_day=date(2026, 9, 19), new_kickoff_minutes=900,
-            new_venue_id=101, new_pitch=0, calendar=calendar,
+            planning_calendar[0], new_day=date(2026, 9, 19), new_kickoff_minutes=900,
+            new_venue_id=101, new_pitch=0, calendar=planning_calendar,
             duration_minutes=120, min_rest_hours=0)),], InputError)

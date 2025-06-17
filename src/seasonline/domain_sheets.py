@@ -9,7 +9,7 @@ locked sheet is the record the substitution rules reason over.
 
 from __future__ import annotations
 
-from seasonline.errors import RefusalError, require_status
+from seasonline.errors import RefusalError, StorageError, require_status
 from seasonline.matchday_changes import (
     ChangeState,
     SubstitutionLimits,
@@ -24,7 +24,7 @@ from seasonline.matchday_sheets import (
 )
 from seasonline.repository import Repository, atomic
 from seasonline.sheets_locking import (
-    _fixture_for_team,
+    fixture_for_team,
     lineup_check,
     lock_team_sheet,
     require_playing_team,
@@ -58,7 +58,7 @@ def submit_team_sheet(repo: Repository, fixture_id: int, *, team_id: int, starte
     captain_player_id: int | None = None, formation: str | None = None, notes: str = "") -> Row:
     """Lodge one team's sheet for a submitted_fixture, shape judged exactly."""
     parse_date(submitted_on, field="submitted_on")
-    submitted_fixture, submitted_division = _fixture_for_team(repo, fixture_id, team_id)
+    submitted_fixture, submitted_division = fixture_for_team(repo, fixture_id, team_id)
     require_status(submitted_fixture, ("scheduled", "confirmed"),
                    "fixture_not_sheetable", "fixture")
     if submitted_on > str(submitted_fixture["scheduled_on"]):
@@ -89,6 +89,22 @@ def submit_team_sheet(repo: Repository, fixture_id: int, *, team_id: int, starte
     return repo.create("team-sheet", payload, actor=actor, at=at, status="submitted")
 
 
+def _stored_substitution_ids(detail: str) -> tuple[int, int]:
+    """Player ids from a stored substitution detail, refusing corrupt rows.
+
+    The detail is written by ``record_substitution`` as ``off=<id>
+    on=<id>``; anything else in storage is corruption, so it refuses
+    typed (``substitution_detail_malformed``) instead of leaking a bare
+    ``KeyError``/``ValueError`` or guessing a player.
+    """
+    detail_parts = dict(part.split("=", 1) for part in detail.split() if "=" in part)
+    try:
+        return int(detail_parts["off"]), int(detail_parts["on"])
+    except (KeyError, ValueError):
+        raise StorageError("substitution_detail_malformed",
+            f"stored substitution detail {detail!r} lacks integer off=/on= ids") from None
+
+
 def _change_state(repo: Repository, sheet: Row, fixture_id: int,
                   team_id: int, match_minutes: int) -> ChangeState:
     """Current substitution state from the locked sheet and its events."""
@@ -98,10 +114,8 @@ def _change_state(repo: Repository, sheet: Row, fixture_id: int,
         " AND team_id = ? AND event_type = 'substitution'"
         " AND status != 'void' ORDER BY minute, id", (fixture_id, team_id))
     for event in events:
-        detail = str(event["detail"] or "")
-        parts = dict(part.split("=", 1) for part in detail.split()
-                     if "=" in part)
-        state = apply_change(state, off_id=int(parts["off"]), on_id=int(parts["on"]),
+        stored_off_id, stored_on_id = _stored_substitution_ids(str(event["detail"] or ""))
+        state = apply_change(state, off_id=stored_off_id, on_id=stored_on_id,
             minute=int(event["minute"]),
             limits=SubstitutionLimits(rolling=True, max_substitutions=99, max_windows=99,
                                       match_minutes=match_minutes))
@@ -119,7 +133,7 @@ def record_substitution(repo: Repository, fixture_id: int, *, team_id: int,
     substitution_division match length with the standard five-change, three-window
     limits unless the competition plays rolling substitutions.
     """
-    substitution_fixture, substitution_division = _fixture_for_team(repo, fixture_id, team_id)
+    substitution_fixture, substitution_division = fixture_for_team(repo, fixture_id, team_id)
     require_status(substitution_fixture, ("confirmed", "played"), "fixture_not_in_play", "fixture")
     substitution_sheet = sheet_for(repo, fixture_id, team_id)
     if substitution_sheet is None or substitution_sheet["status"] != "locked":

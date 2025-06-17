@@ -178,8 +178,7 @@ def test_double_duty_rest_profile_exact(repo: Repository) -> None:
     respond_assignment(repo, assign_official(
         repo, rest_setup["fixtures"][2], rest_official))
     respond_assignment(repo, assign_official(
-        repo, rest_setup["fixtures"][3], rest_official,
-        assignment_role="assistant-1"))
+        repo, rest_setup["fixtures"][3], rest_official, assignment_role="assistant-1"))
     rest_board = season_official_double_duty(
         repo, rest_season_id, as_of="2026-09-01")
     assert [(rest_row["official"], rest_row["duties"],

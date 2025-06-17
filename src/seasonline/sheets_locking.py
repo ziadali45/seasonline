@@ -18,6 +18,9 @@ from seasonline.matchday_sheets import (
 from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 
+__all__ = ["fixture_for_team", "lineup_check", "lock_team_sheet",
+           "require_playing_team", "sheet_for", "withdraw_team_sheet"]
+
 
 def require_playing_team(fixture: Row, team_id: int, code: str) -> None:
     """Refuse unless ``team_id`` is one of the fixture's two teams."""
@@ -25,7 +28,7 @@ def require_playing_team(fixture: Row, team_id: int, code: str) -> None:
         raise RefusalError(code, f"team {team_id} is not playing this fixture")
 
 
-def _fixture_for_team(repo: Repository, fixture_id: int,
+def fixture_for_team(repo: Repository, fixture_id: int,
                       team_id: int) -> tuple[Row, Row]:
     """Fixture and division, refusing a team that is not playing."""
     fixture, division = repo.fixture_and_division(fixture_id)
@@ -101,7 +104,7 @@ def _covering_ids(repo: Repository, select_covering: str, fixture_on: str,
 
 def lineup_check(repo: Repository, fixture_id: int, *, team_id: int) -> dict[str, object]:
     """Kickoff eligibility verdict for one team's checked_sheet on a checked_fixture."""
-    checked_fixture, checked_division = _fixture_for_team(repo, fixture_id, team_id)
+    checked_fixture, checked_division = fixture_for_team(repo, fixture_id, team_id)
     fixture_on = str(checked_fixture["scheduled_on"])
     checked_sheet = sheet_for(repo, fixture_id, team_id)
     base: dict[str, object] = {"fixture_id": fixture_id, "team_id": team_id,

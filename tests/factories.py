@@ -43,6 +43,7 @@ from seasonline.repository import Repository
 from seasonline.timeutil import parse_date
 
 ACTOR = "secretary"
+SEASON_AS_OF_ARGS = ("--season-id", "1", "--as-of", "2026-09-01")
 AT = "2026-08-01T09:00:00Z"
 
 def catalogue_commands() -> int:
@@ -61,6 +62,12 @@ def catalogue_commands() -> int:
     assert match is not None, "canonical catalogue line missing"
     return int(match.group(4))
 
+
+def board_lines(board: dict[str, Any]) -> list[dict[str, Any]]:
+    """A board's ``lines`` rows, asserted a list once for every suite."""
+    lines = board["lines"]
+    assert isinstance(lines, list), "board lines must be a list"
+    return lines
 
 @contextmanager
 def refused(code: str, exc: type[SeasonlineError] = RefusalError,

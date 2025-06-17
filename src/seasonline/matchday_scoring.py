@@ -19,6 +19,7 @@ from typing import NamedTuple
 from seasonline.errors import require_input
 from seasonline.money import basis_points_of
 from seasonline.repository import Repository
+from seasonline.sql_shapes import RESULT_FIXTURE_JOIN
 from seasonline.timeutil import parse_date
 from seasonline.verdicts import BlockerVerdict
 
@@ -102,8 +103,7 @@ def matchday_scoring(repo: Repository, *, on: str,
     if division_id is not None:  # scoring scoped to one division
         repo.get("division", division_id)  # refuse unknown scoring division
     result_rows = repo.store.query("SELECT r.fixture_id, r.home_score, r.away_score, r.attendance,"
-        " r.status AS result_status FROM results r"
-        " JOIN fixtures f ON f.id = r.fixture_id"  # fixture date scope
+        " r.status AS result_status FROM results r" + RESULT_FIXTURE_JOIN +
         " WHERE f.scheduled_on = ? AND r.status != 'void'"
         " AND (? IS NULL OR f.division_id = ?) ORDER BY f.kickoff_at, f.id",
         (scoring_day.isoformat(), division_id, division_id))
@@ -149,16 +149,16 @@ def assess_team_workload(*, as_of: str, fixture_dates: Iterable[str],
     """
     require_input(window_days >= 1, "workload_window", "workload window must be at least one day")
     require_input(min_rest_days >= 0, "workload_rest", "minimum rest days must not be negative")
-    reading_day = parse_date(as_of, field="as_of")
+    assess_reading_day = parse_date(as_of, field="as_of")
     ordered_dates = sorted(parse_date(value, field="scheduled_on")
                            for value in fixture_dates)
     in_window = [day for day in ordered_dates
-                 if reading_day <= day
-                 < reading_day + timedelta(days=window_days)]
+                 if assess_reading_day <= day
+                 < assess_reading_day + timedelta(days=window_days)]
     gaps = [(later - earlier).days
             for earlier, later in pairwise(ordered_dates)]
     congested = sum(1 for gap in gaps if gap < min_rest_days)
-    future_dates = [day for day in ordered_dates if day >= reading_day]
+    future_dates = [day for day in ordered_dates if day >= assess_reading_day]
     return TeamWorkload(fixtures_in_window=len(in_window),
         shortest_rest_days=min(gaps) if gaps else None, congested_pairs=congested,
         next_fixture_on=(future_dates[0].isoformat()
