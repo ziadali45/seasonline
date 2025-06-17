@@ -42,8 +42,7 @@ def test_cup_round_order_and_findings() -> None:
     cup_early = (("groups", 12, 10), ("quarter-final", 4, 1))
     assert cup_order_findings(cup_early) == (
         "round_started_before_groups_complete:quarter-final",)
-    assert_refusals((
-        ("handoff_per_group", lambda: audit_group_handoff(
+    assert_refusals((("handoff_per_group", lambda: audit_group_handoff(
             (), (), qualifiers_per_group=0)),
         ("cup_round_counts", lambda: cup_round_order((("final", 1, 2),))),), InputError)
 
@@ -94,8 +93,7 @@ def test_playoff_integrity_summaries() -> None:
     )
     from seasonline.playoff_integrity import SlotFact, TieRecord
 
-    summary_facts = (
-        SlotFact("semi-final", 1, "decided", "Alpha", "Delta", "Alpha", 1, 4),
+    summary_facts = (SlotFact("semi-final", 1, "decided", "Alpha", "Delta", "Alpha", 1, 4),
         SlotFact("semi-final", 2, "decided", "Beta", "Gamma", "Beta", 2, 3),
         SlotFact("final", 1, "decided", "Alpha", "Beta", "Alpha", 1, 2))
     progression_row = progression_summary(summary_facts)
@@ -120,8 +118,7 @@ def test_seeding_advancement_completion_summaries() -> None:
     )
     from seasonline.playoff_integrity import SlotFact
 
-    summary_facts = (
-        SlotFact("semi-final", 1, "decided", "Alpha", "Delta", "Alpha", 1, 4),
+    summary_facts = (SlotFact("semi-final", 1, "decided", "Alpha", "Delta", "Alpha", 1, 4),
         SlotFact("semi-final", 2, "decided", "Beta", "Gamma", "Beta", 2, 3),
         SlotFact("final", 1, "decided", "Alpha", "Beta", "Alpha", 1, 2))
     seeding_row = seeding_summary(summary_facts, entrants=4)

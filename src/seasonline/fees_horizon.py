@@ -15,6 +15,7 @@ from dataclasses import dataclass as _horizon_dataclass
 from datetime import date
 from typing import NamedTuple
 
+from seasonline.board_shapes import season_board
 from seasonline.errors import require_input
 from seasonline.repository import Repository
 from seasonline.store import Row
@@ -136,19 +137,18 @@ def season_due_horizon(repo: Repository, season_id: int, *, as_of: str,
     horizon = assess_due_horizon(
         as_of=horizon_day, horizon_days=horizon_days,
         invoices=invoice_facts(horizon_invoice_rows))
-    horizon_board: dict[str, object] = {
-        "season_id": season_id, "season": horizon_season["name"],
-        "as_of": horizon_day.isoformat(), "horizon_days": horizon_days,
-        "due_within_horizon_cents": horizon.due_within_horizon_cents,
-        "overdue_balance_cents": horizon.overdue_balance_cents,
-        "largest_due_cents": horizon.largest_due_cents,
-        "next_due_on": (horizon.next_due_on.isoformat()
+    horizon_board = season_board(season_id, horizon_day.isoformat(),
+        season=horizon_season["name"], horizon_days=horizon_days,
+        due_within_horizon_cents=horizon.due_within_horizon_cents,
+        overdue_balance_cents=horizon.overdue_balance_cents,
+        largest_due_cents=horizon.largest_due_cents,
+        next_due_on=(horizon.next_due_on.isoformat()
                         if horizon.next_due_on else None),
-        "blockers": list(horizon.blockers),  # overdue balance blocker
-        "buckets": [{# weekly horizon buckets
+        blockers=list(horizon.blockers),  # overdue balance blocker
+        buckets=[{# weekly horizon buckets
             "bucket": bucket.horizon_bucket,
             "invoice_count": bucket.horizon_invoice_count,
             "balance_cents": bucket.horizon_balance_cents}
             for bucket in horizon.horizon_buckets],
-    }
+        )
     return horizon_board

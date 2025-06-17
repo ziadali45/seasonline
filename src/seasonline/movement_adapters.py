@@ -11,6 +11,7 @@ previewed and refused before any team row changes division.
 
 from __future__ import annotations
 
+from seasonline.board_shapes import season_board
 from seasonline.errors import RefusalError
 from seasonline.movement_planning import (
     MovementPlan,
@@ -146,10 +147,10 @@ def season_composition(repo: Repository, season_id: int, *, as_of: str,
             "next_season": list(preview.composition_next_names),
             "next_size": preview.composition_next_size, "balance_verdict": balance.balance_verdict,
             "headroom": balance.balance_headroom})
-    return {"season_id": int(composition_season["id"]), "as_of": as_of,
-            "playoff_places": playoff_places, "tiers": tiers,
-            "balanced": all(tier["balance_verdict"] in
-                            ("exact", "within_capacity") for tier in tiers)}
+    return season_board(int(composition_season["id"]), as_of, playoff_places=playoff_places,
+        tiers=tiers,
+        balanced=all(tier["balance_verdict"] in
+                            ("exact", "within_capacity") for tier in tiers))
 
 
 PlayoffBoard = dict[str, object]

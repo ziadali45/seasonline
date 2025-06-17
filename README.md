@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-38 entities, 23 reports, 20 integrity checks, 451 commands.
+38 entities, 23 reports, 20 integrity checks, 500 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
@@ -123,6 +123,14 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    official-assessment` reads the panel back: grade against the tiers
    it covers, season offers, declines and no-shows with chronic-
    decliner and unreliable flags, and declared club affiliation.
+   `season official-progression` judges grade-review readiness
+   from completed and assessor-observed appointments (observer
+   marks are not stored and are named as such), with fatigue,
+   mentor, observation, reliability and pathway boards beside
+   it; `season club-licence` audits each club's venue, squad,
+   fees, documents and contact, with renewal, compliance
+   horizon, risk, evidence and audit boards composing the
+   licensing picture.
 5. **Matchday and results** — `team-sheet submit` lodges a side's
    starters, substitutes, captain and formation for a fixture (shape is
    judged exactly against the division roster limits); `fixture
@@ -152,6 +160,52 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    reopens as disputed for re-verification. `fixture forfeit`,
    `fixture abandon`, and match events (goals, cards) that require an
    approved registration complete the picture.
+   Gate and media boards read the same stored rows without
+   inventing receipts: `season gate-capacity` reconciles
+   recorded attendance against venue capacity at a declared
+   ticket price, `season ticket-mix` models adult, concession
+   and complimentary shares of the recorded crowd exactly,
+   `season gate-split` divides each modelled gate home, away
+   and league levy to the cent, `season complimentary-audit`
+   judges a declared allocation against a capacity-share cap,
+   `season turnstile-variance` compares the turnstile count
+   with a declared expected fill, `season gate-concentration`
+   ranks home clubs by share of the season gate, and
+   `season gate-forecast` projects remaining fixtures at each
+   division's median crowd.  No ticket or receipt row is
+   stored, so every price and share is echoed as a declared
+   model.  Broadcast windows judge stored kickoffs:
+   `season broadcast-slots` groups overlapping fixture
+   windows, `season kickoff-windows` checks allowed and prime
+   windows, `season media-blackout` names fixtures inside a
+   protected window, `season featured-fixtures` ranks
+   readiness from venue, floodlights, capacity and earned
+   points, `season broadcast-displacement` reads moved
+   fixtures and their slot knock-on, `season
+   evening-floodlights` audits evening kickoffs under lights,
+   and `season slot-balance` balances prime-slot exposure
+   per club.  Integrity monitoring judges stored rows only:
+   `season result-patterns` flags blowouts, scoreline outliers
+   against each division's median, late swings from stored
+   half scores and late-goal flurries, `season
+   official-pairings` measures referee-club repeat
+   concentration, `season discipline-anomalies` compares club
+   and referee case loads with the season median, `season
+   movement-patterns` audits postponement and forfeit patterns
+   per club, `season conflict-register` checks stored official
+   affiliation against appointments (betting declarations are
+   not stored, so their count is a declared parameter echoed
+   with exact panel coverage), and `season integrity-triage`
+   orders open cases, incidents and anomaly flags into one
+   scored queue.  Flags are triage prompts, never findings.
+   Awards voting reads stored nominations: `season
+   award-shortlist` gates appearances, modelled minutes and
+   discipline, `season award-turnout` and `season award-tally`
+   take declared ballot parameters (ballots are not stored)
+   with exact weighted points and shared tie ranks, `season
+   awards-readiness` composites ceremony blockers, and
+   `season honours-audit` checks stored honours against the
+   decided podium.
 6. **Read the table** — `standings` computes the table as a pure function of
    played results: points, head-to-head points among tied teams, head-to-head
    difference, overall difference, scores for, disciplinary points, then
@@ -207,8 +261,30 @@ play and playoffs phases, and bracket seeding to play and playoffs.
    promotion-playoff slots and relegation with reprieves when a side
    withdraws, `division promotion-playoff` seeds those slots, and
    `season composition` previews next season's membership tier by tier
-   with the capacity balance each charter leaves behind. All of these
-   are computed previews: nothing moves until an operator acts.
+   with the capacity balance each charter leaves behind. Harmonising
+   the combined calendar is its own board set: `season
+   calendar-clashes` names same-day cross-competition collisions over
+   clubs, venues and officials, `season protected-dates` judges
+   fixtures against a protected window and its buffer with named
+   exemptions counted, `season calendar-density` ranks each club's
+   busiest rolling span across competitions, `season free-dates`
+   finds candidate dates clear of every competition and the rest
+   rule, `season postponement-displacement` measures a moved
+   fixture's knock-on in the other competitions, and `season
+   phase-overlap` audits each division's span against the season
+   window. Player welfare reads the same combined calendar from
+   locked sheets: minutes are derived from starters, bench,
+   division match length and substitution minutes, never stored.
+   `season player-load` totals them over a rolling window,
+   `season player-congestion` finds each player's busiest match
+   span, `season player-rest` judges gaps against the rest rule
+   with cross-competition breaches counted apart, `team
+   rotation-depth` says whether starts are shared widely enough
+   to absorb an injury, `season youth-load` audits youth players
+   against minutes and appearances caps, and `season
+   return-readiness` names every blocker between a player and a
+   return from suspension or injury. All of these are computed
+   previews: nothing moves until an operator acts.
 10. **Money** — `fees generate` / `fees generate-players` issue invoices in exact
    instalments (no cent created or destroyed), `fees prorate` charges a
    mid-season joiner the remaining-days share in exact cents,

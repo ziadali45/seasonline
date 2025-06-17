@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from seasonline.board_shapes import season_board, team_board
 from seasonline.errors import InputError, RefusalError
 from seasonline.loan_rules import (
     LoanEntry,
@@ -20,6 +21,7 @@ from seasonline.loan_rules import (
     recall_activation,
 )
 from seasonline.repository import Repository
+from seasonline.sql_shapes import REGISTRATION_PLAYER_JOIN
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 from seasonline.transfer_adapters import (
@@ -84,10 +86,10 @@ def team_loan_board(repo: Repository, team_id: int, *, season_id: int,
     loan_team = repo.get("team", team_id)
     parse_date(as_of, field="as_of")  # reading date validated
     entries = _loan_entries(repo, team_id, season_id)
-    return {"team_id": team_id, "team": loan_team["name"],
-            "season_id": int(season_id), "as_of": as_of,
-            **_loan_board_fields(entries, str(loan_team["name"]), max_in=max_in, max_out=max_out,
-                                 max_same_division_in=max_same_division_in)}
+    return team_board(team_id, loan_team["name"], int(season_id), as_of,
+        **_loan_board_fields(entries, str(loan_team["name"]), max_in=max_in,
+                             max_out=max_out,
+                             max_same_division_in=max_same_division_in))
 
 
 def team_loan_cover(repo: Repository, team_id: int, *, season_id: int,
@@ -116,16 +118,14 @@ def team_loan_cover(repo: Repository, team_id: int, *, season_id: int,
         cover_blockers.extend(f"caps:{blocker}" for blocker in
                         (cover_cap_blockers
                          if isinstance(cover_cap_blockers, list) else []))
-    return {"team_id": team_id, "team": cover_emergency["team"],
-            "season_id": season_id, "as_of": as_of,
-            "emergency_eligible": cover_emergency["eligible"],
-            "fit_goalkeepers": cover_emergency["fit_goalkeepers"],
-            "window_open": cover_emergency["window_open"], "loan_verdict": cover_caps["verdict"],
-            "loans_in": cover_caps["loans_in"], "loans_out": cover_caps["loans_out"],
-            "same_division_in": cover_caps["same_division_in"], "usable_now": not cover_blockers,
-            "blockers": cover_blockers,
-            "squad_size": len(_approved_squad(repo, team_id, season_id)),
-            "goalkeepers": cover_emergency["goalkeepers"], "loans": cover_caps["loans"]}
+    return season_board(season_id, as_of, team_id=team_id, team=cover_emergency["team"],
+        emergency_eligible=cover_emergency["eligible"],
+        fit_goalkeepers=cover_emergency["fit_goalkeepers"],
+        window_open=cover_emergency["window_open"], loan_verdict=cover_caps["verdict"],
+        loans_in=cover_caps["loans_in"], loans_out=cover_caps["loans_out"],
+        same_division_in=cover_caps["same_division_in"], usable_now=not cover_blockers,
+        blockers=cover_blockers, squad_size=len(_approved_squad(repo, team_id, season_id)),
+        goalkeepers=cover_emergency["goalkeepers"], loans=cover_caps["loans"])
 
 
 GOALKEEPER_POSITIONS = ("goalkeeper", "gk", "keeper")
@@ -153,8 +153,7 @@ def _goalkeeper_rows(repo: Repository, team_id: int | None, season_id: int,
     keeper_rows = repo.store.query("SELECT p.id, p.full_name, p.position, p.status, r.team_id,"
         " EXISTS (SELECT 1 FROM suspensions s WHERE s.player_id = p.id"
         "   AND s.status = 'active' AND s.starts_on <= ?"
-        "   AND (s.ends_on IS NULL OR s.ends_on >= ?)) AS suspended"
-        " FROM registrations r JOIN players p ON p.id = r.player_id"
+        "   AND (s.ends_on IS NULL OR s.ends_on >= ?)) AS suspended" + REGISTRATION_PLAYER_JOIN +
         " WHERE r.season_id = ? AND r.status = 'approved'"
         " AND lower(coalesce(p.position, '')) IN (?, ?, ?)"
         " ORDER BY r.team_id, p.full_name", (reading_day.isoformat(), reading_day.isoformat(),
@@ -185,16 +184,16 @@ def season_goalkeeper_cover(repo: Repository, season_id: int, *, as_of: str) -> 
     keeper are named, not omitted.  A cover_season with no teams
     refuses rather than reporting an empty board as covered.
     """
-    cover_season = repo.get("season", season_id)
-    cover_day = parse_date(as_of, field="as_of")
+    cover_season, cover_day = repo.season_at(season_id, as_of)
     cover_lines, cover_window = _cover_lines(repo, cover_season, season_id, cover_day)
-    return {"season_id": season_id, "as_of": as_of, "window_open": cover_window is not None,
-            "open_window": (cover_window.transfer_window_name
-                            if cover_window else None), "teams": len(cover_lines),
-            "eligible_teams": [line["team"] for line in cover_lines
+    return season_board(season_id, as_of, window_open=cover_window is not None,
+        teams=len(cover_lines), cover=cover_lines,
+        open_window=cover_window.transfer_window_name
+                            if cover_window else None,
+        eligible_teams=[line["team"] for line in cover_lines
                                if line["eligible"]],
-            "crisis_teams": [line["team"] for line in cover_lines
-                             if int(str(line["fit_goalkeepers"])) < 2], "cover": cover_lines}
+        crisis_teams=[line["team"] for line in cover_lines
+                             if int(str(line["fit_goalkeepers"])) < 2])
 
 
 def _cover_lines(repo: Repository, season: Row, season_id: int, reading_day: date
@@ -237,8 +236,7 @@ def team_emergency_candidates(repo: Repository, team_id: int, *, season_id: int,
     if not 1 <= min_surplus <= 5:
         raise InputError("emergency_min_surplus", "minimum keeper_surplus must lie in 1..5")
     candidate_emergency = team_emergency_loan(repo, team_id, season_id=season_id, as_of=as_of)
-    candidate_season = repo.get("season", season_id)
-    candidate_day = parse_date(as_of, field="as_of")
+    candidate_season, candidate_day = repo.season_at(season_id, as_of)
     candidate_lines, _window = _cover_lines(repo, candidate_season, season_id, candidate_day)
     candidate_clubs = []
     for candidate_line in candidate_lines:
@@ -258,11 +256,10 @@ def team_emergency_candidates(repo: Repository, team_id: int, *, season_id: int,
             "cover_after_lending": int(str(candidate_line["fit_goalkeepers"])) - 1,
             "candidates": fit_candidates})
     candidate_clubs.sort(key=lambda row: (-int(str(row["surplus"])), str(row["team"])))
-    return {"team_id": team_id, "team": candidate_emergency["team"],
-            "season_id": season_id, "as_of": as_of,
-            "emergency_eligible": candidate_emergency["eligible"],
-            "fit_goalkeepers": candidate_emergency["fit_goalkeepers"], "min_surplus": min_surplus,
-            "candidate_clubs": len(candidate_clubs), "candidates": candidate_clubs}
+    return season_board(season_id, as_of, team_id=team_id, team=candidate_emergency["team"],
+        emergency_eligible=candidate_emergency["eligible"],
+        fit_goalkeepers=candidate_emergency["fit_goalkeepers"], min_surplus=min_surplus,
+        candidate_clubs=len(candidate_clubs), candidates=candidate_clubs)
 
 
 def team_emergency_loan(repo: Repository, team_id: int, *,
@@ -278,8 +275,7 @@ def team_emergency_loan(repo: Repository, team_id: int, *,
     judging another emergency_season's squad by accident.
     """
     emergency_team = repo.get("team", team_id)
-    emergency_season = repo.get("season", season_id)
-    emergency_day = parse_date(as_of, field="as_of")
+    emergency_season, emergency_day = repo.season_at(season_id, as_of)
     emergency_team_season = repo.store.scalar_int("SELECT d.season_id FROM teams t"
         " JOIN divisions d ON d.id = t.division_id WHERE t.id = ?", (team_id,))
     if emergency_team_season != season_id:
@@ -289,12 +285,11 @@ def team_emergency_loan(repo: Repository, team_id: int, *,
                 if key != "team_id"}
                for keeper in _goalkeeper_rows(repo, team_id, season_id, emergency_day)]
     emergency_window = _open_window(emergency_season, emergency_day)
-    return {"team_id": team_id, "team": emergency_team["name"],
-            "season_id": season_id, "as_of": as_of, "window_open": emergency_window is not None,
-            "open_window": (emergency_window.transfer_window_name
-                            if emergency_window else None),
-            **_emergency_line(emergency_keepers, emergency_window is not None),
-            "goalkeepers": emergency_keepers}
+    return team_board(team_id, emergency_team["name"], season_id, as_of,
+        window_open=emergency_window is not None,
+        open_window=(emergency_window.transfer_window_name if emergency_window else None),
+        **_emergency_line(emergency_keepers, emergency_window is not None),
+        goalkeepers=emergency_keepers)
 
 
 def _loan_appearances(repo: Repository, player_id: int, team_id: int, reading_day: date) -> int:
@@ -386,8 +381,7 @@ def season_recall_queue(repo: Repository, season_id: int, *, as_of: str,
     the order a parent club would act on it.  A queue_season with
     no live loans reports an empty queue, not a refusal -- no loans is a true answer here.
     """
-    queue_season = repo.get("season", season_id)
-    queue_day = parse_date(as_of, field="as_of")
+    queue_season, queue_day = repo.season_at(season_id, as_of)
     queue_loans = repo.store.query("SELECT tr.id, tr.player_id, tr.from_team_id, tr.to_team_id,"
         " p.full_name AS player, ft.name AS parent_team,"
         " tt.name AS borrowing_team FROM transfers tr"
@@ -412,10 +406,10 @@ def season_recall_queue(repo: Repository, season_id: int, *, as_of: str,
             **_recall_line(queue_count, queue_windows, queue_day, min_appearances)})
     queue_rank = {"active": 0, "appearances_short": 1, "outside_window": 2}
     queue_lines.sort(key=lambda line: (queue_rank[str(line["status"])], line["transfer_id"]))
-    return {"season_id": season_id, "as_of": as_of,
-            "window_basis": queue_basis, "windows": _window_lines(queue_windows),
-            "loans": len(queue_lines), "active_recalls": [line["player"] for line in queue_lines
-                               if line["active"]], "queue": queue_lines}
+    return season_board(season_id, as_of, window_basis=queue_basis,
+        windows=_window_lines(queue_windows), loans=len(queue_lines), queue=queue_lines,
+        active_recalls=[line["player"] for line in queue_lines
+                               if line["active"]])
 
 
 def _approved_squad(repo: Repository, team_id: int, season_id: int) -> list[Row]:

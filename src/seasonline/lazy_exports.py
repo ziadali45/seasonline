@@ -1,11 +1,15 @@
-"""Lazy re-exports for split engine modules.
+"""Lazy re-exports for the genuinely circular split modules.
 
-When a module splits at a seam, the new half imports the old half
-for shared types while old callers still import the moved names
-from the old half.  An eager re-export is circular whichever half
-loads first, so the old half resolves moved names through this
-helper from its module ``__getattr__`` -- one spelling of that
-dance instead of a copy per split.
+Only splits where the new half imports the old half for shared
+types while old callers still import the moved names from the old
+half belong here: ``cup_entry``/``cup_draw``,
+``cup_planning``/``cup_rest`` and
+``movement_planning``/``movement_preview``.  An eager re-export
+there is circular whichever half loads first, so the old half
+resolves moved names through this helper from its module
+``__getattr__``.  Splits whose new half does not import back
+re-export eagerly with a spelled ``__all__`` instead; do not add
+a lazy re-export without that import cycle.
 """
 
 import importlib

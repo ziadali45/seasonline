@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from seasonline.board_shapes import team_board
 from seasonline.domain_eligibility import (
     eligibility_findings,
     registration_window_dates,
@@ -144,17 +145,17 @@ def team_squad_readiness(repo: Repository, team_id: int, *, as_of: str,
         blockers.append({"code": "no_available_goalkeeper",
                          "available_goalkeepers": 0, "required": 1})
     squad_shortfall = max(0, squad_size - available)
-    return {"team_id": team_id, "team": ready_team["name"], "season_id": squad_season_id,
-            "as_of": as_of, "squad_size": squad_size,
-            "roster_min": roster_min, "roster_max": roster_max,
-            "approved": len(players), "pending": pending,
-            "available": available, "suspended": len(suspended_ids),
-            "places_left": roster_max - len(players),
-            "available_positions": dict(sorted(positions.items())),
-            "available_goalkeepers": available_keepers, "goalkeeper_cover": available_keepers > 0,
-            "squad_shortfall": squad_shortfall,
-            "pending_can_fill_shortfall": pending >= squad_shortfall > 0,
-            "ready": not blockers, "blockers": blockers, "players": players}
+    return team_board(team_id, ready_team["name"], squad_season_id, as_of,
+        squad_size=squad_size,
+        roster_min=roster_min, roster_max=roster_max,
+        approved=len(players), pending=pending,
+        available=available, suspended=len(suspended_ids),
+        places_left=roster_max - len(players),
+        available_positions=dict(sorted(positions.items())),
+        available_goalkeepers=available_keepers, goalkeeper_cover=available_keepers > 0,
+        squad_shortfall=squad_shortfall,
+        pending_can_fill_shortfall=pending >= squad_shortfall > 0,
+        ready=not blockers, blockers=blockers, players=players)
 
 
 def player_transfer_check(repo: Repository, player_id: int, *, to_team_id: int, on: str,

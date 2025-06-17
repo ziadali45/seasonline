@@ -118,6 +118,12 @@ REGISTRATION_PLAYER_JOIN = " FROM registrations r JOIN players p ON p.id = r.pla
 REGISTRATION_COUNT = "SELECT COUNT(*) FROM registrations r"
 # Registration alias ``r`` to its team alias ``t``.
 REGISTRATION_TEAM_JOIN = " JOIN teams t ON t.id = r.team_id"
+# Discipline case alias ``c`` to its optional fixture alias ``f``.
+CASE_FIXTURE_LEFT_JOIN = " LEFT JOIN fixtures f ON f.id = c.fixture_id"
+# Result alias ``r`` up to its fixture alias ``f``.
+RESULT_FIXTURE_JOIN = " JOIN fixtures f ON f.id = r.fixture_id"
+# Invoice alias ``i`` to its team alias ``t`` (inner).
+INVOICE_TEAM_JOIN = " JOIN teams t ON t.id = i.team_id"
 # Fixture alias ``f`` to its live (non-void) result alias ``r``.
 FIXTURE_LIVE_RESULT_JOIN = " JOIN results r ON r.fixture_id = f.id AND r.status != 'void'"
 # Open invoice alias ``i`` past due at a bound date.

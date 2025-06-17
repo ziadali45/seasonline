@@ -13,8 +13,15 @@ from dataclasses import dataclass as _eligibility_dataclass
 from datetime import date
 from typing import NamedTuple
 
+from seasonline.board_shapes import season_board, verdict_count
+from seasonline.eligibility_census import (
+    AGE_BANDS,
+    AgeBandLine,
+    DivisionCensus,
+    assess_division_census,
+    division_census,
+)
 from seasonline.errors import require_input
-from seasonline.lazy_exports import make_lazy_getattr
 from seasonline.repository import Repository
 from seasonline.sql_shapes import (
     APPROVED_SEASON_REGISTRATIONS,
@@ -23,6 +30,9 @@ from seasonline.sql_shapes import (
 from seasonline.store import Row
 from seasonline.timeutil import as_of_date, parse_date
 from seasonline.verdicts import BlockerVerdict
+
+__all__ = ["AGE_BANDS", "AgeBandLine", "DivisionCensus",
+           "assess_division_census", "division_census"]
 
 
 class ExpiryFacts(NamedTuple):
@@ -96,12 +106,9 @@ def assess_expiry_horizon(*, as_of: date, expiries: Iterable[ExpiryFacts],
                        if line.days_remaining >= 0]
     return ExpiryHorizon(
         expiry_lines=tuple(expiry_lines),
-        expired_count=sum(1 for line in expiry_lines
-                          if line.expiry_state == "expired"),
-        expiring_count=sum(1 for line in expiry_lines
-                           if line.expiry_state == "expiring"),
-        current_count=sum(1 for line in expiry_lines
-                          if line.expiry_state == "current"),
+        expired_count=verdict_count(expiry_lines, "expiry_state", "expired"),
+        expiring_count=verdict_count(expiry_lines, "expiry_state", "expiring"),
+        current_count=verdict_count(expiry_lines, "expiry_state", "current"),
         next_expiry_on=min(future_expiries) if future_expiries else None,
         blockers=tuple(expiry_blockers))
 
@@ -142,25 +149,16 @@ def season_expiry_horizon(repo: Repository, season_id: int, *, as_of: str,
         as_of=expiry_day, warn_days=warn_days,
         expiries=[*expiry_facts(registration_rows, "registration"),
                   *expiry_facts(clearance_rows, "clearance")])
-    horizon_board: dict[str, object] = {# expiry horizon board
-        "season_id": season_id, "season": expiry_season["name"],
-        "as_of": expiry_day.isoformat(), "warn_days": warn_days,
-        "expired_count": horizon.expired_count,
-        "expiring_count": horizon.expiring_count,
-        "current_count": horizon.current_count,
-        "next_expiry_on": (horizon.next_expiry_on.isoformat()
-                           if horizon.next_expiry_on else None),
-        "blockers": list(horizon.blockers),  # expired eligibility blockers
-        "expiries": [{
-            "player_id": line.expiry_player_id,
-            "player": line.expiry_player_name, "kind": line.expiry_kind,
-            "expires_on": line.expires_on.isoformat(),
-            "days_remaining": line.days_remaining,
-            "state": line.expiry_state} for line in horizon.expiry_lines],
-    }
+    horizon_board = season_board(season_id, expiry_day.isoformat(),
+        season=expiry_season["name"], warn_days=warn_days,
+        expired_count=horizon.expired_count, expiring_count=horizon.expiring_count,
+        current_count=horizon.current_count,
+        next_expiry_on=(horizon.next_expiry_on.isoformat()
+                        if horizon.next_expiry_on else None),
+        blockers=list(horizon.blockers),
+        expiries=[{"player_id": line.expiry_player_id,
+                   "player": line.expiry_player_name, "kind": line.expiry_kind,
+                   "expires_on": line.expires_on.isoformat(),
+                   "days_remaining": line.days_remaining,
+                   "state": line.expiry_state} for line in horizon.expiry_lines])
     return horizon_board  # expiry horizon reading
-
-
-__getattr__ = make_lazy_getattr("seasonline.eligibility_census",
-    ("AGE_BANDS", "AgeBandLine", "DivisionCensus", "assess_division_census",
-     "division_census"), __name__)

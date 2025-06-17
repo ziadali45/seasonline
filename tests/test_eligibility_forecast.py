@@ -112,8 +112,7 @@ def test_division_age_transition_board(repo: Repository) -> None:
     division_player = make_player(repo, "Transition Ana", date_of_birth="2010-09-02")
     register_for(repo, division_player, division_setup["teams"][0])
     division_board = division_age_transition(
-        repo, int(division_setup["division"]["id"]), as_of="2026-09-01",
-        next_on="2027-09-01")
+        repo, int(division_setup["division"]["id"]), as_of="2026-09-01", next_on="2027-09-01")
     assert division_board["players"] == 1 and division_board["moved"] == 1
     assert division_board["matrix"] == [{"from_band": "under_16",
                                 "to_band": "age_16_17", "players": 1}]
@@ -188,8 +187,7 @@ def test_division_census_followthrough_board(repo: Repository) -> None:
     follow_player = make_player(repo, "Follow Ana", date_of_birth="2010-09-02")
     register_for(repo, follow_player, follow_setup["teams"][0])
     follow_board = division_census_followthrough(
-        repo, int(follow_setup["division"]["id"]), as_of="2026-09-01",
-        next_on="2027-09-01")
+        repo, int(follow_setup["division"]["id"]), as_of="2026-09-01", next_on="2027-09-01")
     assert follow_board["players"] == 1
     assert follow_board["transition"]["moved"] == 1
     assert follow_board["profile"]["median_age"] == 15
@@ -242,18 +240,15 @@ def test_census_followthrough_summary_row(repo: Repository) -> None:
     from tests.factories import league_setup, make_player, register_for
 
     census_setup = league_setup(repo)
-    census_player = make_player(repo, "Census Ana",
-                                date_of_birth="2010-09-02")
+    census_player = make_player(repo, "Census Ana", date_of_birth="2010-09-02")
     register_for(repo, census_player, census_setup["teams"][0])
     census_row = census_followthrough_summary(
-        repo, int(census_setup["division"]["id"]), as_of="2026-09-01",
-        next_on="2027-09-01")
+        repo, int(census_setup["division"]["id"]), as_of="2026-09-01", next_on="2027-09-01")
     assert census_row["players"] == 1
     assert census_row["median_age"] == 15
 
 
-def test_season_expiry_and_homegrown_summaries(
-        repo: Repository) -> None:
+def test_season_expiry_and_homegrown_summaries(repo: Repository) -> None:
     from seasonline.eligibility_summaries import (
         season_expiry_summary,
         season_homegrown_summary,
@@ -274,8 +269,7 @@ def test_season_expiry_and_homegrown_summaries(
     assert isinstance(homegrown_row["total_shortfall"], int)
 
 
-def test_division_and_season_eligibility_summaries(
-        repo: Repository) -> None:
+def test_division_and_season_eligibility_summaries(repo: Repository) -> None:
     from seasonline.eligibility_summaries import (
         division_eligibility_summary,
         season_eligibility_summary,
@@ -283,8 +277,7 @@ def test_division_and_season_eligibility_summaries(
     from tests.factories import league_setup, make_player, register_for
 
     eligibility_setup = league_setup(repo)
-    eligibility_player = make_player(repo, "Eligibility Ana",
-                                     date_of_birth="2010-09-02")
+    eligibility_player = make_player(repo, "Eligibility Ana", date_of_birth="2010-09-02")
     register_for(repo, eligibility_player, eligibility_setup["teams"][0])
     division_row = division_eligibility_summary(
         repo, int(eligibility_setup["division"]["id"]),

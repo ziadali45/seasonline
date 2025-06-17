@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import NamedTuple
 
+from seasonline.board_shapes import team_board
 from seasonline.errors import refuse_input_if as _depth_bad
 from seasonline.money import basis_points_of
 from seasonline.repository import Repository
@@ -142,8 +143,7 @@ def team_squad_depth(repo: Repository, team_id: int, *, season_id: int,
     rather than refusing: the emptiness is the finding.
     """
     depth_team = repo.get("team", team_id)
-    depth_season = repo.get("season", season_id)
-    parse_date(as_of, field="as_of")
+    depth_season, _depth_day = repo.season_at(season_id, as_of)
     depth_rows = repo.store.query(
         "SELECT p.position, r.eligible_until FROM registrations r"
         " JOIN players p ON p.id = r.player_id"
@@ -157,19 +157,16 @@ def team_squad_depth(repo: Repository, team_id: int, *, season_id: int,
         for row in depth_rows),
         registration_closes_on=str(depth_season["registration_closes_on"]),
         season_ends_on=str(depth_season["ends_on"]))
-    return {"team_id": team_id, "team": depth_team["name"],
-            "season_id": season_id, "season": depth_season["name"],
-            "as_of": as_of, "squad": depth_verdict.depth_total,
-            "counts": dict(depth_verdict.depth_counts),
-            "thin_groups": list(depth_verdict.depth_thin_groups), "window": {
-                "expiring_before_season_end":
-                    depth_window.window_expiring_before_end,
+    return team_board(team_id, depth_team["name"], season_id, as_of,
+        season=depth_season["name"], squad=depth_verdict.depth_total,
+        counts=dict(depth_verdict.depth_counts),
+        thin_groups=list(depth_verdict.depth_thin_groups),
+        window={"expiring_before_season_end": depth_window.window_expiring_before_end,
                 "expiring_before_registration_close":
                     depth_window.window_expiring_before_close,
-                "share_before_end_basis_points":
-                    depth_window.window_share_before_end_bp},
-            "blockers": list(depth_verdict.depth_blockers)
-            + list(depth_window.window_blockers)}
+                "share_before_end_basis_points": depth_window.window_share_before_end_bp},
+        blockers=list(depth_verdict.depth_blockers)
+        + list(depth_window.window_blockers))
 
 
 class AvailabilityDepth(NamedTuple):

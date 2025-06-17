@@ -9,6 +9,7 @@ dropped, and every bucket reconciles to the season invoice totals.
 
 from __future__ import annotations
 
+from seasonline.board_shapes import season_board
 from seasonline.repository import Repository
 from seasonline.sql_shapes import (
     APPROVED_SEASON_REGISTRATIONS,
@@ -84,8 +85,6 @@ def season_fee_rollup(repo: Repository, *, season_id: int, as_of: str) -> dict[s
         "combined": _combined(team_buckets.get(team_id, _blank()),
                               player_buckets.get(team_id, _blank()))}
         for team_id in sorted(names, key=lambda item: names[item])]
-    return {"season_id": season_id, "as_of": rollup_day.isoformat(),
-            "teams": teams,
-            "team_totals": team_totals, "player_totals": player_totals,
-            "unassigned_players": unassigned,
-            "season_totals": _combined(team_totals, player_totals)}
+    return season_board(season_id, rollup_day.isoformat(), teams=teams,
+        team_totals=team_totals, player_totals=player_totals, unassigned_players=unassigned,
+        season_totals=_combined(team_totals, player_totals))

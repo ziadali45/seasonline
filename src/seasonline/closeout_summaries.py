@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from seasonline.board_shapes import season_board
 from seasonline.repository import Repository
 from seasonline.season_closeout import (
     DisciplineFact,
@@ -83,12 +84,10 @@ def archive_summary(*, fixtures_total: int, fixtures_unsettled: int,
 def season_closeout_summary(repo: Repository, *, season_id: int, as_of: str) -> dict[str, object]:
     """One-row season closeout readiness verdict for boards."""
     closeout_board = season_closeout_readiness(repo, season_id=season_id, as_of=as_of)
-    return {"season_id": season_id, "season": closeout_board["season"],
-            "as_of": as_of, "ready": closeout_board["ready"],
-            "score_basis_points": closeout_board["score_basis_points"],
-            "next_section": closeout_board["next_section"],
-            "sections": closeout_board["sections"],
-            "blockers": closeout_board["blockers"]}
+    return season_board(season_id, as_of, season=closeout_board["season"],
+        ready=closeout_board["ready"], score_basis_points=closeout_board["score_basis_points"],
+        next_section=closeout_board["next_section"], sections=closeout_board["sections"],
+        blockers=closeout_board["blockers"])
 
 
 def closeout_blocker_summary(repo: Repository, *, season_id: int, as_of: str) -> dict[str, object]:
@@ -102,29 +101,25 @@ def closeout_blocker_summary(repo: Repository, *, season_id: int, as_of: str) ->
                     for row in blocker_sections}
     blocker_worst = (max(blocker_open, key=lambda name: blocker_open[name])
                      if blocker_open else None)
-    return {"season_id": season_id, "as_of": as_of, "ready": blocker_board["ready"],
-            "open_by_section": blocker_open,
-            "worst_section": blocker_worst,
-            "next_section": blocker_board["next_section"],
-            "blockers": blocker_board["blockers"]}
+    return season_board(season_id, as_of, ready=blocker_board["ready"],
+        open_by_section=blocker_open, worst_section=blocker_worst,
+        next_section=blocker_board["next_section"], blockers=blocker_board["blockers"])
 
 
 def closeout_score_summary(repo: Repository, *, season_id: int, as_of: str) -> dict[str, object]:
     """Closeout score beside the blockers it must not hide."""
     score_board = season_closeout_readiness(repo, season_id=season_id, as_of=as_of)
     score_blockers = score_board["blockers"]
-    return {"season_id": season_id, "as_of": as_of,
-            "score_basis_points": score_board["score_basis_points"],
-            "blocker_count": (len(score_blockers)
-                              if isinstance(score_blockers, list) else 0),
-            "ready": score_board["ready"],
-            "next_section": score_board["next_section"]}
+    return season_board(season_id, as_of, score_basis_points=score_board["score_basis_points"],
+        ready=score_board["ready"], next_section=score_board["next_section"],
+        blocker_count=len(score_blockers)
+                              if isinstance(score_blockers, list) else 0)
 
 
 def closeout_ready_summary(repo: Repository, *, season_id: int, as_of: str) -> dict[str, object]:
     """Ready or not, with the first section to clear named."""
     ready_board = season_closeout_readiness(
         repo, season_id=season_id, as_of=as_of)
-    return {"season_id": season_id, "as_of": as_of, "ready": ready_board["ready"],
-            "next_section": ready_board["next_section"],
-            "score_basis_points": ready_board["score_basis_points"]}
+    return season_board(season_id, as_of, ready=ready_board["ready"],
+        next_section=ready_board["next_section"],
+        score_basis_points=ready_board["score_basis_points"])

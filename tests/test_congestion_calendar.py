@@ -255,23 +255,19 @@ def test_month_load_lines_exact() -> None:
     from seasonline.congestion_spans import month_load_lines
 
     monthload_lines = month_load_lines(SLOTS)
-    assert [(monthload_row.monthload_start.isoformat(),
-             monthload_row.monthload_fixtures,
-             monthload_row.monthload_clubs,
-             monthload_row.monthload_competitions,
-             monthload_row.monthload_share_basis_points,
-             monthload_row.monthload_busiest_club_fixtures,
-             monthload_row.monthload_verdict)
-            for monthload_row in monthload_lines] == [
+    assert [(summary_row.monthload_start.isoformat(), summary_row.monthload_fixtures,
+             summary_row.monthload_clubs,
+             summary_row.monthload_competitions,
+             summary_row.monthload_share_basis_points,
+             summary_row.monthload_busiest_club_fixtures, summary_row.monthload_verdict)
+            for summary_row in monthload_lines] == [
         ("2026-09-01", 7, 2,
-         ("Championship", "Cup", "Playoffs", "Premier"),
-         10_000, 5, "peak")]
+         ("Championship", "Cup", "Playoffs", "Premier"), 10_000, 5, "peak")]
     monthload_two = month_load_lines((
         _slot(1, "Premier", date(2026, 9, 26)),
         _slot(1, "Cup", date(2026, 10, 3)),
         _slot(2, "Premier", date(2026, 10, 3))))
-    assert [(monthload_row.monthload_start.isoformat(),
-             monthload_row.monthload_fixtures,
-             monthload_row.monthload_verdict)
-            for monthload_row in monthload_two] == [
+    assert [(summary_row.monthload_start.isoformat(), summary_row.monthload_fixtures,
+             summary_row.monthload_verdict)
+            for summary_row in monthload_two] == [
         ("2026-09-01", 1, "standard"), ("2026-10-01", 2, "peak")]

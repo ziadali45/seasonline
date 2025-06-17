@@ -13,6 +13,7 @@ import functools
 import json
 import sqlite3
 from collections.abc import Callable, Sequence
+from datetime import date
 from typing import Any, ParamSpec, TypeVar
 
 from seasonline.errors import InputError, RefusalError, require_reason, require_status
@@ -72,6 +73,15 @@ class Repository:
         if row is None:
             raise RefusalError("not_found", f"{entity_name} {row_id} does not exist")
         return row
+
+    def season_at(self, season_id: int, as_of: str) -> tuple[Row, date]:
+        """Season row read at an explicit ``as_of`` day, validated.
+
+        Season boards all open by fetching the season and proving
+        the reading date is a real day; one spelling keeps a board
+        from judging a missing season or a malformed date.
+        """
+        return self.get("season", season_id), parse_date(as_of, field="as_of")
 
     def fixture_and_division(self, fixture_id: int) -> tuple[Row, Row]:
         """Fixture plus its division: the pair scheduling rules reason over."""

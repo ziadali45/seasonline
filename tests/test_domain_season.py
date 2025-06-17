@@ -187,8 +187,7 @@ def test_full_walk_playoffs_awards_complete_archive(
     assert test_archived["phase"] == "archive"
 
 
-def test_result_recording_requires_play_phase(
-        repo: Repository, setup: dict, fixture: dict) -> None:
+def test_result_recording_requires_play_phase(repo: Repository, setup: dict, fixture: dict) -> None:
     test_result_recording_ids = setup_ids(setup)
     with repo.store.transaction():
         repo.store.execute("UPDATE seasons SET status = 'fixtures' WHERE id = ?",

@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from datetime import date, timedelta
 from typing import NamedTuple
 
+from seasonline.board_shapes import verdict_count
 from seasonline.cup_planning import CupFixtureSlot, _checked_slots
 from seasonline.errors import refuse_input_if as _load_bad
 from seasonline.money import basis_points_of
@@ -114,14 +115,14 @@ def weekly_load_summaries(slots: Sequence[CupFixtureSlot], *, cup_competition: s
     without beating it, and ``clear`` otherwise.
     """
     weekly_board = weekly_load_board(slots, cup_competition=cup_competition,
-        playoff_competition=playoff_competition, max_per_week=max_per_week)
+        max_per_week=max_per_week, playoff_competition=playoff_competition)
     weekly_summaries: list[WeeklyLoadSummary] = []
     for weekly_team in sorted({row.load_team_id for row in weekly_board}):
         weekly_mine = [row for row in weekly_board
                        if row.load_team_id == weekly_team]
         weekly_busiest = max(weekly_mine, key=lambda row: (
             row.load_total, -row.load_week_start.toordinal()))
-        weekly_over = sum(1 for row in weekly_mine if row.load_verdict == "overloaded")
+        weekly_over = verdict_count(weekly_mine, "load_verdict", "overloaded")
         weekly_multi = sum(1 for row in weekly_mine
                            if len(row.load_competitions) > 1)
         weekly_verdict = ("overloaded" if weekly_over
@@ -183,7 +184,7 @@ def congestion_risk_lines(slots: Sequence[CupFixtureSlot], *,
     from seasonline.cup_rest import rest_violations
 
     risk_summaries = weekly_load_summaries(slots, cup_competition=cup_competition,
-        playoff_competition=playoff_competition, max_per_week=max_per_week)
+        max_per_week=max_per_week, playoff_competition=playoff_competition)
     risk_breaches = rest_violations(slots, min_rest_days=min_rest_days)
     risk_lines: list[CongestionRiskLine] = []
     for risk_summary in risk_summaries:
@@ -231,7 +232,7 @@ def congestion_streak_lines(slots: Sequence[CupFixtureSlot], *, cup_competition:
     _load_bad(not 1 <= streak_limit <= 52, "load_streak_limit",
               "streak limit must lie in 1..52 weeks")
     streak_board = weekly_load_board(slots, cup_competition=cup_competition,
-        playoff_competition=playoff_competition, max_per_week=max_per_week)
+        max_per_week=max_per_week, playoff_competition=playoff_competition)
     streak_lines: list[CongestionStreakLine] = []
     for streak_team in sorted({row.load_team_id for row in streak_board}):
         streak_mine = [row for row in streak_board
@@ -394,11 +395,11 @@ def congestion_summary(slots: Sequence[CupFixtureSlot], *,
     """
     summary_board = weekly_load_board(slots, cup_competition=cup_competition,
         playoff_competition=playoff_competition, max_per_week=max_per_week)
-    summary_risk = congestion_risk_lines(
-        slots, min_rest_days=min_rest_days, max_per_week=max_per_week,
-        cup_competition=cup_competition, playoff_competition=playoff_competition)
+    summary_risk = congestion_risk_lines(slots, min_rest_days=min_rest_days,
+        max_per_week=max_per_week, cup_competition=cup_competition,
+        playoff_competition=playoff_competition)
     summary_worst = max(summary_risk, key=lambda row: (row.risk_score, -row.risk_team_id))
-    summary_overloaded_weeks = sum(1 for row in summary_board if row.load_verdict == "overloaded")
+    summary_overloaded_weeks = verdict_count(summary_board, "load_verdict", "overloaded")
     summary_cross = sum(row.risk_cross_breaches for row in summary_risk)
     summary_at_risk = sum(1 for row in summary_risk
                           if row.risk_verdict == "postpone")

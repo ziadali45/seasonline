@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from seasonline.cup_planning import CupFixtureSlot
 from seasonline.cup_rebooking import LeagueFixture, rebooking_plan
 from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import SEASON_AS_OF_ARGS, assert_refusals
 
 SAT = date(2026, 9, 5)
 
@@ -86,8 +86,7 @@ def test_season_cup_displacement_board(repo, setup) -> None:
 def test_cup_displacement_cli_verb(capsys, demo_db: str) -> None:
     from tests.factories import cli_json
 
-    payload = cli_json(capsys, demo_db, "season", "cup-displacement",
-                       "--season-id", "1", "--as-of", "2026-09-01")
+    payload = cli_json(capsys, demo_db, "season", "cup-displacement", *SEASON_AS_OF_ARGS)
     assert payload["league_fixtures"] >= 1
     assert payload["displaced"] == payload["rebooked"] + payload["no_slot"]
 

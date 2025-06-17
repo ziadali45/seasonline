@@ -9,6 +9,7 @@ and the domain verbs own writes.
 
 from __future__ import annotations
 
+from seasonline.board_shapes import team_board
 from seasonline.eligibility_rules import (
     AgeBand,
     RosterPlayer,
@@ -80,12 +81,13 @@ def team_roster_audit(repo: Repository, team_id: int, *, min_goalkeepers: int = 
         min_size=int(team_division["roster_min"]), max_size=int(team_division["roster_max"]),
         min_goalkeepers=min_goalkeepers, shirt_min=1, shirt_max=99))
     team_issues = [*team_audit.issues, *team_age_issues]
-    return {"team_id": team_id, "team": team["name"], "division_id": int(team_division["id"]),
-            "season_id": int(season["id"]), "age_band": None if team_band is None else {
-                "min_age": team_band.min_age, "max_age": team_band.max_age},
-            "size": team_audit.size, "goalkeepers": team_audit.goalkeepers,
-            "ok": not team_issues, "issues": team_issues,
-            "group_counts": [list(pair) for pair in team_audit.group_counts], "players": players}
+    return team_board(team_id, team["name"], int(season["id"]),
+        division_id=int(team_division["id"]),
+        age_band=None if team_band is None else {"min_age": team_band.min_age,
+                                                 "max_age": team_band.max_age},
+        size=team_audit.size, goalkeepers=team_audit.goalkeepers,
+        ok=not team_issues, issues=team_issues,
+        group_counts=[list(pair) for pair in team_audit.group_counts], players=players)
 
 
 def _calendar_slices(

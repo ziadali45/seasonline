@@ -14,13 +14,23 @@ from collections.abc import Iterable
 from dataclasses import dataclass as _discipline_dc
 from typing import NamedTuple
 
+from seasonline.appeal_followthrough import (
+    APPEAL_OUTCOMES,
+    AppealEffects,
+    appeal_effects,
+    assess_appeal_effects,
+    withdraw_appeal,
+)
 from seasonline.errors import require_input, require_positive
-from seasonline.lazy_exports import make_lazy_getattr
 from seasonline.repository import Repository, json_ids
 from seasonline.sql_shapes import SUSPENSION_CASE_JOINS, json_in
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 from seasonline.verdicts import BlockerVerdict
+
+__all__ = ["APPEAL_OUTCOMES", "AppealEffects", "appeal_effects",
+           "assess_appeal_effects", "withdraw_appeal"]
+
 
 SERVED_FIXTURE_STATUSES = ("played", "forfeited")
 UPCOMING_FIXTURE_STATUSES = ("scheduled", "confirmed")
@@ -192,8 +202,3 @@ def suspension_serving(
         "by_division": [row._asdict() for row in ledger.by_division],
         "entries": [entry._asdict() for entry in ledger.entries],
     }
-
-
-__getattr__ = make_lazy_getattr("seasonline.appeal_followthrough",
-    ("APPEAL_OUTCOMES", "AppealEffects", "appeal_effects", "assess_appeal_effects",
-     "withdraw_appeal"), __name__)

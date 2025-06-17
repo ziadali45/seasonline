@@ -10,6 +10,7 @@ such; nothing here writes.
 
 from __future__ import annotations
 
+from seasonline.board_shapes import board_lines, team_board
 from seasonline.errors import RefusalError
 from seasonline.pathway_credits import CreditEntry, homegrown_credit_board
 from seasonline.repository import Repository
@@ -21,7 +22,6 @@ from seasonline.sql_shapes import (
     TEAM_DIVISION_JOIN,
 )
 from seasonline.store import Row
-from seasonline.timeutil import parse_date
 
 PathwayBoard = dict[str, object]
 
@@ -42,8 +42,7 @@ def _approved_squad(repo: Repository, team_id: int, season_id: int) -> list[Row]
 def _checked_squad(repo: Repository, team_id: int, season_id: int,
                    as_of: str, empty_code: str) -> list[Row]:
     """Season and date validated, squad present or typed refusal."""
-    repo.get("season", season_id)
-    parse_date(as_of, field="as_of")
+    _checkedsquad_season, _checkedsquad_day = repo.season_at(season_id, as_of)
     squad = _approved_squad(repo, team_id, season_id)
     if not squad:
         raise RefusalError(empty_code, "team has no approved squad this season")
@@ -74,18 +73,17 @@ def team_homegrown_credits(repo: Repository, team_id: int, *, season_id: int, as
         credit_club_years=len(club_years.get(int(row["player_id"]), set())),
         credit_association_years=len(association_years.get(int(row["player_id"]), set())))
         for row in squad_rows], required_years=required_years, quota_minimum=quota_minimum)
-    return {"team_id": team_id, "team": credit_team["name"],
-            "club": club_name, "season_id": season_id, "as_of": as_of,
-            "required_years": required_years, "quota_minimum": quota_minimum,
-            "club_trained": board.credit_club_trained,
-            "association_trained": board.credit_association_trained,
-            "not_homegrown": board.credit_not_homegrown,
-            "total_credit_basis_points": board.credit_total_bp, "shortfall": board.credit_shortfall,
-            "verdict": board.credit_verdict, "players": [{"player_id": line.credit_line_player_id,
-                         "player": line.credit_line_name, "status": line.credit_line_status,
-                         "credit_basis_points": line.credit_line_credit_bp,
-                         "years_short": line.credit_line_years_short}
-                        for line in board.credit_lines]}
+    return team_board(team_id, credit_team["name"], season_id, as_of,
+        club=club_name, required_years=required_years, quota_minimum=quota_minimum,
+        club_trained=board.credit_club_trained,
+        association_trained=board.credit_association_trained,
+        not_homegrown=board.credit_not_homegrown,
+        total_credit_basis_points=board.credit_total_bp, shortfall=board.credit_shortfall,
+        verdict=board.credit_verdict,
+        players=board_lines(board.credit_lines, ("player_id", "credit_line_player_id"),
+            ("player", "credit_line_name"), ("status", "credit_line_status"),
+            ("credit_basis_points", "credit_line_credit_bp"),
+            ("years_short", "credit_line_years_short")))
 
 
 def team_reserve_callup(repo: Repository, team_id: int, *, season_id: int, as_of: str,
@@ -122,12 +120,11 @@ def team_reserve_callup(repo: Repository, team_id: int, *, season_id: int, as_of
         callup_senior_appearances=senior_apps.get(int(row["player_id"]), 0),
         callup_senior_registered=int(row["player_id"]) in senior_registered)
         for row in squad_rows], senior_cap=senior_cap)
-    return {"team_id": team_id, "team": reserve_team["name"],
-            "season_id": season_id, "as_of": as_of, "senior_cap": senior_cap,
-            "within_cap": board.callup_within_cap, "at_cap": board.callup_at_cap,
-            "over_cap": board.callup_over_cap, "registered": board.callup_registered,
-            "players": [{"player_id": line.callup_line_player_id, "player": line.callup_line_name,
-                         "senior_appearances":
-                             line.callup_line_senior_appearances,
-                         "remaining": line.callup_line_remaining, "status": line.callup_line_status}
-                        for line in board.callup_lines]}
+    return team_board(team_id, reserve_team["name"], season_id, as_of,
+        senior_cap=senior_cap, within_cap=board.callup_within_cap,
+        at_cap=board.callup_at_cap, over_cap=board.callup_over_cap,
+        registered=board.callup_registered,
+        players=board_lines(board.callup_lines, ("player_id", "callup_line_player_id"),
+            ("player", "callup_line_name"),
+            ("senior_appearances", "callup_line_senior_appearances"),
+            ("remaining", "callup_line_remaining"), ("status", "callup_line_status")))

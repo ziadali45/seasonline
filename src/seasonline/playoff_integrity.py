@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import NamedTuple
 
+from seasonline.board_shapes import verdict_count
 from seasonline.errors import refuse_input_if as _audit_bad
 from seasonline.money import basis_points_of
 from seasonline.playoff_aggregate import Leg, aggregate_outcome
@@ -140,8 +141,8 @@ def audit_progression(facts: Sequence[SlotFact]) -> ProgressionAudit:
                            if fact.fact_status == "decided"), None)
     return ProgressionAudit(audit_findings=tuple(audit_findings), audit_slots=len(facts),
         audit_decided=audit_decided_count, audit_pending=len(facts) - audit_decided_count
-        - sum(1 for fact in facts if fact.fact_status == "empty"),
-        audit_byes=sum(1 for fact in facts if fact.fact_status == "bye"),
+        - verdict_count(facts, "fact_status", "empty"),
+        audit_byes=verdict_count(facts, "fact_status", "bye"),
         audit_completion_bp=basis_points_of(audit_decided_count, len(facts)),
         audit_champion=audit_champion, audit_sound=not audit_findings)
 
