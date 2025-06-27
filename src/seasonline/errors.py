@@ -106,6 +106,17 @@ def refuse_input_if(bad: bool, code: str, message: str) -> None:
     require_input(not bad, code, message)
 
 
+def refuse_negative(code: str, label: str, *values: int) -> None:
+    """Refuse when any declared count is negative, naming the owner.
+
+    Planning engines each re-spelled ``min(...) < 0`` guards with
+    their own code; one home keeps the shape (and the message)
+    identical while each engine keeps its stable code.
+    """
+    if values and min(values) < 0:
+        raise InputError(code, f"{label} carries a negative count")
+
+
 def is_blank(value: object) -> bool:
     """True unless ``value`` is a string with non-space content."""
     return not isinstance(value, str) or not value.strip()
