@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _dual_bad
+from seasonline.errors import refuse_negative
 from seasonline.money import basis_points_of
 
 __all__ = ("DualBoard", "DualLine", "DualPlayer", "dual_board")
@@ -57,11 +58,11 @@ def dual_board(players: Sequence[DualPlayer], *, max_combined_minutes: int,
     lines: list[DualLine] = []
     over = senior_only = 0
     for player in players:
-        _dual_bad(min(player.dual_youth_minutes, player.dual_senior_minutes,
-                      player.dual_youth_appearances,
-                      player.dual_senior_appearances) < 0,
-                  "dual_count_negative",
-                  f"player {player.dual_player_id} carries a negative count")
+        refuse_negative("dual_count_negative",
+                        f"player {player.dual_player_id}",
+                        player.dual_youth_minutes, player.dual_senior_minutes,
+                        player.dual_youth_appearances,
+                        player.dual_senior_appearances)
         combined = player.dual_youth_minutes + player.dual_senior_minutes
         appearances = (player.dual_youth_appearances
                        + player.dual_senior_appearances)

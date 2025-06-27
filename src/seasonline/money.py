@@ -68,6 +68,16 @@ def basis_points_of(numerator: int, denominator: int) -> int:
     return numerator * 10000 // denominator if denominator else 0
 
 
+def per_hundred_bp(numerator: int, units: int) -> int:
+    """Rate per hundred units in basis points (players per coach).
+
+    ``basis_points_of(n, units * 100)`` was re-spelled at ratio
+    boards; naming it keeps the per-hundred reading explicit and
+    the zero-units case at the shared zero.
+    """
+    return basis_points_of(numerator, units * 100)
+
+
 def percent_cents(amount_cents: int, basis_points: int) -> int:
     """Return ``basis_points`` of ``amount_cents``, floored toward zero.
 

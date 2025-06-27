@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _return_bad
+from seasonline.errors import refuse_negative
 
 __all__ = ("ReturnBoard", "ReturnLine", "ReturnPlayer", "return_board")
 
@@ -66,11 +67,11 @@ def return_board(players: Sequence[ReturnPlayer], *,
     lines: list[ReturnLine] = []
     managed = rested = 0
     for player in players:
-        _return_bad(min(player.ret_window_minutes, player.ret_appearances,
+        refuse_negative("return_count_negative",
+                        f"player {player.ret_player_id}",
+                        player.ret_window_minutes, player.ret_appearances,
                         player.ret_travel_hours,
-                        player.ret_days_since_last_match) < 0,
-                    "return_count_negative",
-                    f"player {player.ret_player_id} carries a negative count")
+                        player.ret_days_since_last_match)
         burden = burden_minutes(player)
         if burden >= rest_threshold or (
                 player.ret_days_since_last_match < min_days_since_match

@@ -12,7 +12,8 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _parity_bad
-from seasonline.money import basis_points_of
+from seasonline.errors import refuse_negative
+from seasonline.money import basis_points_of, per_hundred_bp
 
 __all__ = ("CategoryFact", "ParityBoard", "ParityLine", "parity_board")
 
@@ -61,9 +62,9 @@ def parity_board(categories: Sequence[CategoryFact], *,
     _parity_bad(len(set(names)) != len(names), "parity_category_duplicate",
                 "a pathway category is declared twice")
     for cat in categories:
-        _parity_bad(min(cat.cat_teams, cat.cat_players, cat.cat_fixtures) < 0,
-                    "parity_count_negative",
-                    f"category {cat.cat_name!r} carries a negative count")
+        refuse_negative("parity_count_negative",
+                        f"category {cat.cat_name!r}",
+                        cat.cat_teams, cat.cat_players, cat.cat_fixtures)
         _parity_bad(not 0 <= cat.cat_target_basis_points <= 10000,
                     "parity_target_out_of_range",
                     f"category {cat.cat_name!r} target share out of range")
@@ -90,7 +91,7 @@ def parity_board(categories: Sequence[CategoryFact], *,
         lines.append(ParityLine(
             cat.cat_name, cat.cat_teams, cat.cat_players, cat.cat_fixtures,
             share, fixture_share,
-            basis_points_of(cat.cat_players, cat.cat_teams * 100)
+            per_hundred_bp(cat.cat_players, cat.cat_teams)
             if cat.cat_teams else 0,
             gap, verdict))
     lines.sort(key=lambda line: line.line_gap_bp)

@@ -10,7 +10,8 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _ratio_bad
-from seasonline.money import basis_points_of
+from seasonline.errors import refuse_negative
+from seasonline.money import per_hundred_bp
 
 __all__ = ("BandStaffing", "RatioBoard", "RatioLine", "ratio_board")
 
@@ -56,10 +57,9 @@ def ratio_board(bands: Sequence[BandStaffing]) -> RatioBoard:
     lines: list[RatioLine] = []
     action = 0
     for band in bands:
-        _ratio_bad(min(band.staff_players, band.staff_coaches,
-                       band.staff_qualified_leads) < 0,
-                   "ratio_count_negative",
-                   f"band {band.staff_band!r} carries a negative count")
+        refuse_negative("ratio_count_negative", f"band {band.staff_band!r}",
+                        band.staff_players, band.staff_coaches,
+                        band.staff_qualified_leads)
         _ratio_bad(band.staff_max_players_per_coach <= 0,
                    "ratio_cap_not_positive",
                    f"band {band.staff_band!r} ratio cap must be positive")
@@ -81,7 +81,7 @@ def ratio_board(bands: Sequence[BandStaffing]) -> RatioBoard:
         action += verdict != "staffed"
         lines.append(RatioLine(
             band.staff_band, band.staff_players, band.staff_coaches,
-            basis_points_of(band.staff_players, band.staff_coaches * 100)
+            per_hundred_bp(band.staff_players, band.staff_coaches)
             if band.staff_coaches else 0,
             coaches_short, leads_short, verdict))
     lines.sort(key=lambda line: (-line.line_coaches_short, line.line_band))

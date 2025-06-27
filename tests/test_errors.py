@@ -114,3 +114,11 @@ def test_require_positive_never_clamps_to_zero() -> None:
         with refused("kit_quantity", InputError, "issue quantity"):
             require_positive(bad_value, "kit_quantity",
                              "issue quantity must be positive")
+
+
+def test_refuse_negative_names_owner_and_code() -> None:
+    from seasonline.errors import refuse_negative
+
+    refuse_negative("x_negative", "band 'U12'", 0, 3)
+    with refused("x_negative", InputError):
+        refuse_negative("x_negative", "band 'U12'", 3, -1)
