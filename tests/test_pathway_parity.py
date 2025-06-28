@@ -11,16 +11,16 @@ def test_parity_shares_gaps_and_verdicts() -> None:
         CategoryFact("men", 12, 300, 132, 5000),
         CategoryFact("girls", 4, 0, 0, 1000),
     ])
-    by_name = {line.line_name: line for line in board.board_lines}
-    assert board.board_total_players == 500
-    assert by_name["women"].line_player_share_bp == 4000
-    assert by_name["women"].line_verdict == "at_target"
-    assert by_name["men"].line_player_share_bp == 6000
-    assert by_name["men"].line_verdict == "above_target"
-    assert by_name["girls"].line_verdict == "teams_without_fixtures"
-    assert by_name["girls"].line_gap_bp == -1000
-    assert board.board_below_target == 1
-    assert board.board_lines[0].line_name == "girls"
+    by_name = {line.parity_line_name: line for line in board.parity_board_lines}
+    assert board.parity_board_total_players == 500
+    assert by_name["women"].parity_line_player_share_bp == 4000
+    assert by_name["women"].parity_line_verdict == "at_target"
+    assert by_name["men"].parity_line_player_share_bp == 6000
+    assert by_name["men"].parity_line_verdict == "above_target"
+    assert by_name["girls"].parity_line_verdict == "teams_without_fixtures"
+    assert by_name["girls"].parity_line_gap_bp == -1000
+    assert board.parity_board_below_target == 1
+    assert board.parity_board_lines[0].parity_line_name == "girls"
 
 
 def test_parity_refusals() -> None:

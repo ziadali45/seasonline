@@ -22,18 +22,18 @@ def test_callup_verdicts_and_missed_fixtures() -> None:
         _call(3, None),
         _call(4, date(2026, 9, 3), date(2026, 9, 18)),
     ], window_starts_on=START, window_ends_on=END)
-    by_id = {line.line_player_id: line for line in board.board_lines}
-    assert by_id[1].line_verdict == "compliant"
-    assert by_id[1].line_release_due_on == date(2026, 9, 4)
-    assert by_id[1].line_fixtures_missed == 1
-    assert by_id[2].line_verdict == "late_release"
-    assert by_id[2].line_release_late_days == 2
-    assert by_id[3].line_verdict == "unreleased"
-    assert by_id[4].line_verdict == "late_return"
-    assert by_id[4].line_release_late_days == 2
-    assert (board.board_compliant, board.board_late,
-            board.board_unreleased) == (1, 2, 1)
-    assert board.board_fixtures_missed == 1
+    by_id = {line.call_line_player_id: line for line in board.call_board_lines}
+    assert by_id[1].call_line_verdict == "compliant"
+    assert by_id[1].call_line_release_due_on == date(2026, 9, 4)
+    assert by_id[1].call_line_fixtures_missed == 1
+    assert by_id[2].call_line_verdict == "late_release"
+    assert by_id[2].call_line_release_late_days == 2
+    assert by_id[3].call_line_verdict == "unreleased"
+    assert by_id[4].call_line_verdict == "late_return"
+    assert by_id[4].call_line_release_late_days == 2
+    assert (board.call_board_compliant, board.call_board_late,
+            board.call_board_unreleased) == (1, 2, 1)
+    assert board.call_board_fixtures_missed == 1
 
 
 def test_callup_refusals() -> None:

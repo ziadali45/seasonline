@@ -30,23 +30,23 @@ class CallupFact(NamedTuple):
 class CallupLine(NamedTuple):
     """Release verdict for one call-up."""
 
-    line_player_id: int
-    line_player_name: str
-    line_club: str
-    line_release_due_on: date
-    line_release_late_days: int
-    line_fixtures_missed: int
-    line_verdict: str
+    call_line_player_id: int
+    call_line_player_name: str
+    call_line_club: str
+    call_line_release_due_on: date
+    call_line_release_late_days: int
+    call_line_fixtures_missed: int
+    call_line_verdict: str
 
 
 class CallupBoard(NamedTuple):
     """All call-ups for one window with compliance counts."""
 
-    board_lines: tuple[CallupLine, ...]
-    board_compliant: int
-    board_late: int
-    board_unreleased: int
-    board_fixtures_missed: int
+    call_board_lines: tuple[CallupLine, ...]
+    call_board_compliant: int
+    call_board_late: int
+    call_board_unreleased: int
+    call_board_fixtures_missed: int
 
 
 def callup_board(callups: Sequence[CallupFact], *, window_starts_on: date,
@@ -82,6 +82,6 @@ def callup_board(callups: Sequence[CallupFact], *, window_starts_on: date,
             compliant += 1
         lines.append(CallupLine(call.call_player_id, call.call_player_name,
                                 call.call_club, due, late_days, missed, verdict))
-    lines.sort(key=lambda line: (line.line_verdict == "compliant",
-                                 line.line_player_id))
+    lines.sort(key=lambda line: (line.call_line_verdict == "compliant",
+                                 line.call_line_player_id))
     return CallupBoard(tuple(lines), compliant, late, unreleased, missed_total)

@@ -49,11 +49,11 @@ class BreakClash(NamedTuple):
 class BreakBoard(NamedTuple):
     """Every clash, plus the clean-fixture count."""
 
-    board_clashes: tuple[BreakClash, ...]
-    board_fixtures: int
-    board_clean: int
-    board_inside_break: int
-    board_in_shoulder: int
+    break_board_clashes: tuple[BreakClash, ...]
+    break_board_fixtures: int
+    break_board_clean: int
+    break_board_inside_break: int
+    break_board_in_shoulder: int
 
 
 def release_span(window: BreakFact, *, release_days: int,
@@ -109,8 +109,8 @@ def break_board(fixtures: Sequence[BreakFixture],
                 clash_break_name=window.break_name, clash_kind=kind,
                 clash_days_from_break=distance))
     clashes.sort(key=lambda clash: (clash.clash_on, clash.clash_fixture_id))
-    return BreakBoard(board_clashes=tuple(clashes),
-                      board_fixtures=len(fixtures),
-                      board_clean=len(fixtures) - len(clashed),
-                      board_inside_break=inside,
-                      board_in_shoulder=shoulder)
+    return BreakBoard(break_board_clashes=tuple(clashes),
+                      break_board_fixtures=len(fixtures),
+                      break_board_clean=len(fixtures) - len(clashed),
+                      break_board_inside_break=inside,
+                      break_board_in_shoulder=shoulder)
