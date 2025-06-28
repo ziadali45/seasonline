@@ -27,16 +27,16 @@ def test_transition_destinations_and_counts() -> None:
         _player(3, date(2009, 1, 20), "U18"),   # 18, graduates
         _player(4, date(2011, 9, 1), "U16"),    # exactly 16, moves U18
     ], BANDS, next_cutoff=CUTOFF)
-    by_id = {line.line_player_id: line for line in board.board_lines}
-    assert by_id[1].line_verdict == "retained"
-    assert by_id[2].line_to_band == "U16"
-    assert by_id[3].line_verdict == "graduating"
-    assert by_id[3].line_to_band is None
-    assert by_id[4].line_age_next == 16 and by_id[4].line_to_band == "U18"
-    assert (board.board_retained, board.board_moving_up,
-            board.board_graduating) == (1, 2, 1)
-    assert board.board_retention_basis_points == 7500
-    assert board.board_destination_counts == (("U14", 1), ("U16", 1), ("U18", 1))
+    by_id = {line.trans_line_player_id: line for line in board.trans_board_lines}
+    assert by_id[1].trans_line_verdict == "retained"
+    assert by_id[2].trans_line_to_band == "U16"
+    assert by_id[3].trans_line_verdict == "graduating"
+    assert by_id[3].trans_line_to_band is None
+    assert by_id[4].trans_line_age_next == 16 and by_id[4].trans_line_to_band == "U18"
+    assert (board.trans_board_retained, board.trans_board_moving_up,
+            board.trans_board_graduating) == (1, 2, 1)
+    assert board.trans_board_retention_basis_points == 7500
+    assert board.trans_board_destination_counts == (("U14", 1), ("U16", 1), ("U18", 1))
 
 
 def test_transition_refusals() -> None:
@@ -61,4 +61,4 @@ def test_transition_refusals() -> None:
 def test_transition_cutoff_boundary(born: date, expected: str) -> None:
     board = transition_board([_player(9, born, "U14")], BANDS,
                              next_cutoff=CUTOFF)
-    assert board.board_lines[0].line_to_band == expected
+    assert board.trans_board_lines[0].trans_line_to_band == expected

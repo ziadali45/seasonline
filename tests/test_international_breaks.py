@@ -28,12 +28,12 @@ def test_break_clashes_kinds_and_counts() -> None:
         _fixture(5, date(2026, 10, 13)),  # inside October
     ], WINDOWS, release_days=2, return_days=1)
     kinds = {clash.clash_fixture_id: clash.clash_kind
-             for clash in board.board_clashes}
+             for clash in board.break_board_clashes}
     assert kinds == {1: "release_shoulder", 2: "inside_break",
                      3: "return_shoulder", 5: "inside_break"}
-    assert board.board_clean == 1 and board.board_fixtures == 5
-    assert board.board_inside_break == 2 and board.board_in_shoulder == 2
-    first = board.board_clashes[0]
+    assert board.break_board_clean == 1 and board.break_board_fixtures == 5
+    assert board.break_board_inside_break == 2 and board.break_board_in_shoulder == 2
+    first = board.break_board_clashes[0]
     assert first.clash_days_from_break == 2
     assert first.clash_break_name == "September"
 

@@ -31,24 +31,24 @@ class CategoryFact(NamedTuple):
 class ParityLine(NamedTuple):
     """One category measured against its declared target share."""
 
-    line_name: str
-    line_teams: int
-    line_players: int
-    line_fixtures: int
-    line_player_share_bp: int
-    line_fixture_share_bp: int
-    line_players_per_team_bp: int
-    line_gap_bp: int
-    line_verdict: str
+    parity_line_name: str
+    parity_line_teams: int
+    parity_line_players: int
+    parity_line_fixtures: int
+    parity_line_player_share_bp: int
+    parity_line_fixture_share_bp: int
+    parity_line_players_per_team_bp: int
+    parity_line_gap_bp: int
+    parity_line_verdict: str
 
 
 class ParityBoard(NamedTuple):
     """All categories with totals and below-target count."""
 
-    board_lines: tuple[ParityLine, ...]
-    board_total_players: int
-    board_total_fixtures: int
-    board_below_target: int
+    parity_board_lines: tuple[ParityLine, ...]
+    parity_board_total_players: int
+    parity_board_total_fixtures: int
+    parity_board_below_target: int
 
 
 def parity_board(categories: Sequence[CategoryFact], *,
@@ -94,5 +94,5 @@ def parity_board(categories: Sequence[CategoryFact], *,
             per_hundred_bp(cat.cat_players, cat.cat_teams)
             if cat.cat_teams else 0,
             gap, verdict))
-    lines.sort(key=lambda line: line.line_gap_bp)
+    lines.sort(key=lambda line: line.parity_line_gap_bp)
     return ParityBoard(tuple(lines), total_players, total_fixtures, below)

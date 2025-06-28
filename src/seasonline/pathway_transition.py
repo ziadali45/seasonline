@@ -38,23 +38,23 @@ class TransitionPlayer(NamedTuple):
 class TransitionLine(NamedTuple):
     """Where one player lands at next season's cutoff."""
 
-    line_player_id: int
-    line_name: str
-    line_age_next: int
-    line_from_band: str
-    line_to_band: str | None
-    line_verdict: str
+    trans_line_player_id: int
+    trans_line_name: str
+    trans_line_age_next: int
+    trans_line_from_band: str
+    trans_line_to_band: str | None
+    trans_line_verdict: str
 
 
 class TransitionBoard(NamedTuple):
     """Whole-squad transition picture for pathway planning."""
 
-    board_lines: tuple[TransitionLine, ...]
-    board_retained: int
-    board_moving_up: int
-    board_graduating: int
-    board_retention_basis_points: int
-    board_destination_counts: tuple[tuple[str, int], ...]
+    trans_board_lines: tuple[TransitionLine, ...]
+    trans_board_retained: int
+    trans_board_moving_up: int
+    trans_board_graduating: int
+    trans_board_retention_basis_points: int
+    trans_board_destination_counts: tuple[tuple[str, int], ...]
 
 
 def transition_board(players: Sequence[TransitionPlayer],
@@ -99,16 +99,16 @@ def transition_board(players: Sequence[TransitionPlayer],
         if destination is not None:
             destinations[destination] = destinations.get(destination, 0) + 1
         lines.append(TransitionLine(
-            line_player_id=player.trans_player_id, line_name=player.trans_name,
-            line_age_next=age_next, line_from_band=player.trans_current_band,
-            line_to_band=destination, line_verdict=verdict))
-    lines.sort(key=lambda line: (line.line_to_band is None,
-                                 line.line_age_next, line.line_player_id))
+            trans_line_player_id=player.trans_player_id, trans_line_name=player.trans_name,
+            trans_line_age_next=age_next, trans_line_from_band=player.trans_current_band,
+            trans_line_to_band=destination, trans_line_verdict=verdict))
+    lines.sort(key=lambda line: (line.trans_line_to_band is None,
+                                 line.trans_line_age_next, line.trans_line_player_id))
     return TransitionBoard(
-        board_lines=tuple(lines), board_retained=retained,
-        board_moving_up=moving, board_graduating=graduating,
-        board_retention_basis_points=basis_points_of(
+        trans_board_lines=tuple(lines), trans_board_retained=retained,
+        trans_board_moving_up=moving, trans_board_graduating=graduating,
+        trans_board_retention_basis_points=basis_points_of(
             retained + moving, len(players)),
-        board_destination_counts=tuple(
+        trans_board_destination_counts=tuple(
             (band.band_name, destinations.get(band.band_name, 0))
             for band in ordered))
