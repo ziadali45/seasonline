@@ -20,21 +20,21 @@ __all__ = ("AgeBalanceBoard", "AgeYearLine", "balance_board")
 class AgeYearLine(NamedTuple):
     """One single year of age inside the band."""
 
-    line_age: int
-    line_players: int
-    line_quota: int
-    line_share_bp: int
-    line_verdict: str
+    balance_line_age: int
+    balance_line_players: int
+    balance_line_quota: int
+    balance_line_share_bp: int
+    balance_line_verdict: str
 
 
 class AgeBalanceBoard(NamedTuple):
     """Whole-squad age shape against the declared quotas."""
 
-    board_lines: tuple[AgeYearLine, ...]
-    board_squad: int
-    board_outside_band: int
-    board_oldest_year_share_bp: int
-    board_verdict: str
+    balance_board_lines: tuple[AgeYearLine, ...]
+    balance_board_squad: int
+    balance_board_outside_band: int
+    balance_board_oldest_year_share_bp: int
+    balance_board_verdict: str
 
 
 def balance_board(birth_dates: Sequence[date], *, as_of: date,
@@ -71,7 +71,7 @@ def balance_board(birth_dates: Sequence[date], *, as_of: date,
         verdict = "outside_band_present"
     elif oldest_share > oldest_share_cap_bp:
         verdict = "oldest_year_stacked"
-    elif any(line.line_verdict == "over_quota" for line in lines):
+    elif any(line.balance_line_verdict == "over_quota" for line in lines):
         verdict = "quota_breach"
     else:
         verdict = "balanced"

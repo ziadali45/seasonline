@@ -17,23 +17,23 @@ def _born(age: int) -> date:
 def test_balance_counts_and_stacked_verdict() -> None:
     squad = [_born(12)] * 2 + [_born(13)] * 2 + [_born(14)] * 8
     board = balance_board(squad, as_of=AS_OF, quotas=QUOTAS)
-    assert board.board_squad == 12 and board.board_outside_band == 0
-    assert board.board_oldest_year_share_bp == 6666
-    assert board.board_verdict == "oldest_year_stacked"
-    oldest = board.board_lines[-1]
-    assert oldest.line_age == 14 and oldest.line_players == 8
-    assert oldest.line_verdict == "over_quota"
+    assert board.balance_board_squad == 12 and board.balance_board_outside_band == 0
+    assert board.balance_board_oldest_year_share_bp == 6666
+    assert board.balance_board_verdict == "oldest_year_stacked"
+    oldest = board.balance_board_lines[-1]
+    assert oldest.balance_line_age == 14 and oldest.balance_line_players == 8
+    assert oldest.balance_line_verdict == "over_quota"
 
 
 def test_balance_balanced_and_outside() -> None:
     board = balance_board([_born(12), _born(13), _born(14)],
                           as_of=AS_OF, quotas=QUOTAS)
-    assert board.board_verdict == "balanced"
+    assert board.balance_board_verdict == "balanced"
     outside = balance_board([_born(12), _born(16)], as_of=AS_OF,
                             quotas=QUOTAS)
-    assert outside.board_outside_band == 1
-    assert outside.board_verdict == "outside_band_present"
-    assert outside.board_lines[1].line_verdict == "empty"
+    assert outside.balance_board_outside_band == 1
+    assert outside.balance_board_verdict == "outside_band_present"
+    assert outside.balance_board_lines[1].balance_line_verdict == "empty"
 
 
 def test_balance_refusals() -> None:
