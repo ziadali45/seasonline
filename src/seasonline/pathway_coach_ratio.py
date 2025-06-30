@@ -30,21 +30,21 @@ class BandStaffing(NamedTuple):
 class RatioLine(NamedTuple):
     """One band judged against its ratio and lead floor."""
 
-    line_band: str
-    line_players: int
-    line_coaches: int
-    line_players_per_coach_bp: int
-    line_coaches_short: int
-    line_leads_short: int
-    line_verdict: str
+    ratio_line_band: str
+    ratio_line_players: int
+    ratio_line_coaches: int
+    ratio_line_players_per_coach_bp: int
+    ratio_line_coaches_short: int
+    ratio_line_leads_short: int
+    ratio_line_verdict: str
 
 
 class RatioBoard(NamedTuple):
     """All bands with the count needing staff action."""
 
-    board_lines: tuple[RatioLine, ...]
-    board_bands: int
-    board_action_needed: int
+    ratio_board_lines: tuple[RatioLine, ...]
+    ratio_board_bands: int
+    ratio_board_action_needed: int
 
 
 def _coaches_needed(players: int, max_per_coach: int) -> int:
@@ -84,5 +84,5 @@ def ratio_board(bands: Sequence[BandStaffing]) -> RatioBoard:
             per_hundred_bp(band.staff_players, band.staff_coaches)
             if band.staff_coaches else 0,
             coaches_short, leads_short, verdict))
-    lines.sort(key=lambda line: (-line.line_coaches_short, line.line_band))
+    lines.sort(key=lambda line: (-line.ratio_line_coaches_short, line.ratio_line_band))
     return RatioBoard(tuple(lines), len(bands), action)

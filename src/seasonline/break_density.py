@@ -20,20 +20,20 @@ __all__ = ("DensityBoard", "DensityWeekend", "density_board")
 class DensityWeekend(NamedTuple):
     """One Saturday-anchored weekend of the season span."""
 
-    line_saturday: date
-    line_reason: str
+    density_line_saturday: date
+    density_line_reason: str
 
 
 class DensityBoard(NamedTuple):
     """Weekend supply against the rounds that must fit."""
 
-    board_weekends: tuple[DensityWeekend, ...]
-    board_total_weekends: int
-    board_available_weekends: int
-    board_rounds: int
-    board_rounds_per_weekend_bp: int
-    board_spare_weekends: int
-    board_verdict: str
+    density_board_weekends: tuple[DensityWeekend, ...]
+    density_board_total_weekends: int
+    density_board_available_weekends: int
+    density_board_rounds: int
+    density_board_rounds_per_weekend_bp: int
+    density_board_spare_weekends: int
+    density_board_verdict: str
 
 
 def _saturdays(starts_on: date, ends_on: date) -> list[date]:

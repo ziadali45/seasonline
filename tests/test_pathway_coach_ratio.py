@@ -11,14 +11,14 @@ def test_ratio_verdicts_and_shortfalls() -> None:
         BandStaffing("U14", 30, 3, 0, 8, 1),
         BandStaffing("U16", 18, 0, 0, 10, 1),
     ])
-    by_band = {line.line_band: line for line in board.board_lines}
-    assert by_band["U12"].line_verdict == "staffed"
-    assert by_band["U12"].line_players_per_coach_bp == 800
-    assert by_band["U14"].line_coaches_short == 1
-    assert by_band["U14"].line_leads_short == 1
-    assert by_band["U14"].line_verdict == "short_coaches_and_leads"
-    assert by_band["U16"].line_verdict == "uncoached"
-    assert board.board_action_needed == 2
+    by_band = {line.ratio_line_band: line for line in board.ratio_board_lines}
+    assert by_band["U12"].ratio_line_verdict == "staffed"
+    assert by_band["U12"].ratio_line_players_per_coach_bp == 800
+    assert by_band["U14"].ratio_line_coaches_short == 1
+    assert by_band["U14"].ratio_line_leads_short == 1
+    assert by_band["U14"].ratio_line_verdict == "short_coaches_and_leads"
+    assert by_band["U16"].ratio_line_verdict == "uncoached"
+    assert board.ratio_board_action_needed == 2
 
 
 def test_ratio_refusals() -> None:
