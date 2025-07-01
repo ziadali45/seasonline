@@ -33,18 +33,18 @@ class ReturnPlayer(NamedTuple):
 class ReturnLine(NamedTuple):
     """Burden score and verdict for one returning player."""
 
-    line_player_id: int
-    line_name: str
-    line_burden_minutes: int
-    line_verdict: str
+    return_line_player_id: int
+    return_line_name: str
+    return_line_burden_minutes: int
+    return_line_verdict: str
 
 
 class ReturnBoard(NamedTuple):
     """All returnees with the count needing managed minutes."""
 
-    board_lines: tuple[ReturnLine, ...]
-    board_managed: int
-    board_rested: int
+    return_board_lines: tuple[ReturnLine, ...]
+    return_board_managed: int
+    return_board_rested: int
 
 
 def burden_minutes(player: ReturnPlayer) -> int:
@@ -85,5 +85,5 @@ def return_board(players: Sequence[ReturnPlayer], *,
             verdict = "full_training"
         lines.append(ReturnLine(player.ret_player_id, player.ret_name,
                                 burden, verdict))
-    lines.sort(key=lambda line: -line.line_burden_minutes)
+    lines.sort(key=lambda line: -line.return_line_burden_minutes)
     return ReturnBoard(tuple(lines), managed, rested)

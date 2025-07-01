@@ -12,16 +12,16 @@ def test_dual_combined_caps() -> None:
         DualPlayer(3, "Cal", 0, 90, 0, 1),
         DualPlayer(4, "Dee", 30, 30, 4, 4),
     ], max_combined_minutes=180, max_combined_appearances=6)
-    by_id = {line.line_player_id: line for line in board.board_lines}
-    assert by_id[1].line_combined_minutes == 210
-    assert by_id[1].line_minutes_over == 30
-    assert by_id[1].line_verdict == "over_minutes_cap"
-    assert by_id[2].line_verdict == "within_caps"
-    assert by_id[2].line_senior_share_bp == 5000
-    assert by_id[3].line_verdict == "senior_only"
-    assert by_id[4].line_verdict == "over_appearances_cap"
-    assert board.board_over_cap == 2 and board.board_senior_only == 1
-    assert board.board_lines[0].line_player_id == 1
+    by_id = {line.dual_line_player_id: line for line in board.dual_board_lines}
+    assert by_id[1].dual_line_combined_minutes == 210
+    assert by_id[1].dual_line_minutes_over == 30
+    assert by_id[1].dual_line_verdict == "over_minutes_cap"
+    assert by_id[2].dual_line_verdict == "within_caps"
+    assert by_id[2].dual_line_senior_share_bp == 5000
+    assert by_id[3].dual_line_verdict == "senior_only"
+    assert by_id[4].dual_line_verdict == "over_appearances_cap"
+    assert board.dual_board_over_cap == 2 and board.dual_board_senior_only == 1
+    assert board.dual_board_lines[0].dual_line_player_id == 1
 
 
 def test_dual_refusals() -> None:

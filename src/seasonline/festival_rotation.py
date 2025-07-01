@@ -19,20 +19,20 @@ __all__ = ("FestivalBoard", "FestivalLine", "festival_board")
 class FestivalLine(NamedTuple):
     """One team's festival experience across the rounds."""
 
-    line_team: str
-    line_matches: int
-    line_byes: int
-    line_repeat_opponents: int
-    line_back_to_back_byes: int
-    line_verdict: str
+    festival_line_team: str
+    festival_line_matches: int
+    festival_line_byes: int
+    festival_line_repeat_opponents: int
+    festival_line_back_to_back_byes: int
+    festival_line_verdict: str
 
 
 class FestivalBoard(NamedTuple):
     """All teams with the count needing a rota fix."""
 
-    board_lines: tuple[FestivalLine, ...]
-    board_rounds: int
-    board_action_needed: int
+    festival_board_lines: tuple[FestivalLine, ...]
+    festival_board_rounds: int
+    festival_board_action_needed: int
 
 
 def festival_board(teams: Sequence[str],
@@ -82,6 +82,6 @@ def festival_board(teams: Sequence[str],
         action += verdict != "fair_rotation"
         lines.append(FestivalLine(team, len(faced), len(bye_rounds[team]),
                                   repeats, back_to_back, verdict))
-    lines.sort(key=lambda line: (line.line_verdict == "fair_rotation",
-                                 line.line_team))
+    lines.sort(key=lambda line: (line.festival_line_verdict == "fair_rotation",
+                                 line.festival_line_team))
     return FestivalBoard(tuple(lines), len(rounds), action)
