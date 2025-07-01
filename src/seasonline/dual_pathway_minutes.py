@@ -30,22 +30,22 @@ class DualPlayer(NamedTuple):
 class DualLine(NamedTuple):
     """Combined load verdict for one dual-registered player."""
 
-    line_player_id: int
-    line_name: str
-    line_combined_minutes: int
-    line_combined_appearances: int
-    line_senior_share_bp: int
-    line_minutes_over: int
-    line_verdict: str
+    dual_line_player_id: int
+    dual_line_name: str
+    dual_line_combined_minutes: int
+    dual_line_combined_appearances: int
+    dual_line_senior_share_bp: int
+    dual_line_minutes_over: int
+    dual_line_verdict: str
 
 
 class DualBoard(NamedTuple):
     """All dual-registered players with over-cap count."""
 
-    board_lines: tuple[DualLine, ...]
-    board_players: int
-    board_over_cap: int
-    board_senior_only: int
+    dual_board_lines: tuple[DualLine, ...]
+    dual_board_players: int
+    dual_board_over_cap: int
+    dual_board_senior_only: int
 
 
 def dual_board(players: Sequence[DualPlayer], *, max_combined_minutes: int,
@@ -81,5 +81,5 @@ def dual_board(players: Sequence[DualPlayer], *, max_combined_minutes: int,
             basis_points_of(player.dual_senior_minutes, combined)
             if combined else 0,
             max(0, combined - max_combined_minutes), verdict))
-    lines.sort(key=lambda line: -line.line_combined_minutes)
+    lines.sort(key=lambda line: -line.dual_line_combined_minutes)
     return DualBoard(tuple(lines), len(players), over, senior_only)
