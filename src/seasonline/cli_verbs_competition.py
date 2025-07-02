@@ -167,6 +167,8 @@ COMPETITION_VERBS: tuple[Verb, ...] = (
          args=(*SEASON_AS_OF, A("min_age", "int", default=12),
                A("max_age", "int", default=13), A("cutoff_on", "date"),
                A("band_step", "int", default=2))),
+    D("season band-transition", "Next-cutoff destination band per pathway player",
+         args=(*SEASON_AS_OF, A("cutoff_on", "date"))),
     D("season dual-registration", "Dual youth/senior registrations at caps",
          args=(*SEASON_AS_OF, A("combined_cap", "int", default=30),
                A("senior_share_cap_bp", "int", default=6000))),
