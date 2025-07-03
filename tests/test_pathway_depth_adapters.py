@@ -40,3 +40,23 @@ def test_band_transition_refuses_without_bands(
     with refused("transition_no_bands_declared"):
         season_band_transition(repo, int(setup["season"]["id"]),
                                as_of="2026-09-01")
+
+
+def test_pathway_parity_board_over_divisions(
+        repo: Repository, setup: dict) -> None:
+    from seasonline.pathway_depth_adapters import season_pathway_parity
+    from tests.factories import make_fixture
+
+    season_id = int(setup["season"]["id"])
+    make_division(repo, season_id, name="Reserve", tier=2)
+    player = make_player(repo, "Parity One", date_of_birth="2004-03-10")
+    register_approved(repo, int(player["id"]), int(setup["teams"][0]["id"]))
+    make_fixture(repo, setup)
+    board = season_pathway_parity(repo, season_id, as_of="2026-09-01")
+    assert board["target_basis_points"] == 5000
+    assert board["total_players"] == 1 and board["total_fixtures"] == 1
+    by_division = {row["division"]: row for row in board_lines(board)}
+    assert by_division["Premier"]["player_share_bp"] == 10000
+    assert by_division["Premier"]["verdict"] == "above_target"
+    assert by_division["Reserve"]["verdict"] == "below_target"
+    assert board["below_target"] == 1
