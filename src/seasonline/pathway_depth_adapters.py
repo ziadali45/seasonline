@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from seasonline.board_shapes import board_lines, season_board
 from seasonline.errors import RefusalError
+from seasonline.pathway_parity import CategoryFact, parity_board
 from seasonline.pathway_transition import (
     BandFact,
     TransitionPlayer,
@@ -69,3 +70,50 @@ def season_band_transition(repo: Repository, season_id: int, *, as_of: str,
             ("from_band", "trans_line_from_band"),
             ("to_band", "trans_line_to_band"),
             ("verdict", "trans_line_verdict")))
+
+
+def season_pathway_parity(repo: Repository, season_id: int, *, as_of: str,
+                          tolerance_bp: int = 200) -> dict[str, object]:
+    """Division shares of players/fixtures against equal-share parity.
+
+    Categories are the season's divisions as stored; the target
+    is the equal share across them, declared in the board, so a
+    division with teams but no fixtures reads as the gap it is.
+    """
+    repo.season_at(season_id, as_of)
+    rows = repo.store.query(
+        "SELECT d.name AS division,"
+        " (SELECT COUNT(*) FROM teams t WHERE t.division_id = d.id"
+        "  AND t.status = 'active') AS teams,"
+        " (SELECT COUNT(*) FROM registrations r"
+        "  JOIN teams t ON t.id = r.team_id"
+        "  WHERE t.division_id = d.id AND r.season_id = d.season_id"
+        "  AND r.status = 'approved') AS players,"
+        " (SELECT COUNT(*) FROM fixtures f WHERE f.division_id = d.id"
+        "  AND f.status IN ('scheduled', 'confirmed', 'played')) AS fixtures"
+        " FROM divisions d WHERE d.season_id = ? ORDER BY d.tier, d.id",
+        (season_id,))
+    if not rows:
+        raise RefusalError("parity_no_divisions",
+            f"season {season_id} has no divisions for parity")
+    target = 10000 // len(rows)
+    board = parity_board(
+        [CategoryFact(str(row["division"]), int(row["teams"]),
+                      int(row["players"]), int(row["fixtures"]), target)
+         for row in rows],
+        tolerance_bp=tolerance_bp)
+    return season_board(
+        season_id, as_of, tolerance_bp=tolerance_bp,
+        target_basis_points=target,
+        total_players=board.parity_board_total_players,
+        total_fixtures=board.parity_board_total_fixtures,
+        below_target=board.parity_board_below_target,
+        lines=board_lines(board.parity_board_lines,
+            ("division", "parity_line_name"),
+            ("teams", "parity_line_teams"),
+            ("players", "parity_line_players"),
+            ("fixtures", "parity_line_fixtures"),
+            ("player_share_bp", "parity_line_player_share_bp"),
+            ("fixture_share_bp", "parity_line_fixture_share_bp"),
+            ("gap_bp", "parity_line_gap_bp"),
+            ("verdict", "parity_line_verdict")))
