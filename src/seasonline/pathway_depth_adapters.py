@@ -8,7 +8,7 @@ silently dropped.  Nothing here writes.
 
 from __future__ import annotations
 
-from seasonline.board_shapes import board_lines, season_board
+from seasonline.board_shapes import board_lines, season_board, team_board
 from seasonline.errors import RefusalError
 from seasonline.pathway_parity import CategoryFact, parity_board
 from seasonline.pathway_transition import (
@@ -17,6 +17,7 @@ from seasonline.pathway_transition import (
     transition_board,
 )
 from seasonline.repository import Repository
+from seasonline.squad_age_balance import balance_board
 from seasonline.timeutil import parse_date
 
 
@@ -117,3 +118,41 @@ def season_pathway_parity(repo: Repository, season_id: int, *, as_of: str,
             ("fixture_share_bp", "parity_line_fixture_share_bp"),
             ("gap_bp", "parity_line_gap_bp"),
             ("verdict", "parity_line_verdict")))
+
+
+def team_age_balance(repo: Repository, team_id: int, *, season_id: int,
+                     as_of: str, quota_per_year: int | None = None,
+                     oldest_share_cap_bp: int = 5000) -> dict[str, object]:
+    """Squad age shape against the division's declared age band."""
+    team, division, _season = repo.team_context(team_id)
+    repo.season_at(season_id, as_of)
+    if division["min_age"] is None or division["max_age"] is None:
+        raise RefusalError("balance_no_age_band",
+            f"division {division['name']} declares no age band")
+    years = list(range(int(division["min_age"]), int(division["max_age"]) + 1))
+    quota = quota_per_year or -(-int(division["roster_max"]) // len(years))
+    births = [parse_date(str(row["date_of_birth"]), field="date_of_birth")
+              for row in repo.store.query(
+                  "SELECT p.date_of_birth FROM registrations r"
+                  " JOIN players p ON p.id = r.player_id"
+                  " WHERE r.team_id = ? AND r.season_id = ?"
+                  " AND r.status = 'approved' ORDER BY r.player_id",
+                  (team_id, season_id))]
+    if not births:
+        raise RefusalError("balance_no_registered",
+            f"team {team_id} has no approved registrations in season {season_id}")
+    board = balance_board(births, as_of=parse_date(as_of, field="as_of"),
+                          quotas={year: quota for year in years},
+                          oldest_share_cap_bp=oldest_share_cap_bp)
+    result = team_board(team_id, team["name"], season_id=season_id,
+                        as_of=as_of, quota_per_year=quota,
+                        squad=board.balance_board_squad,
+                        outside_band=board.balance_board_outside_band,
+                        oldest_year_share_bp=(
+                            board.balance_board_oldest_year_share_bp),
+                        verdict=board.balance_board_verdict)
+    result["lines"] = board_lines(board.balance_board_lines,
+        ("age", "balance_line_age"), ("players", "balance_line_players"),
+        ("quota", "balance_line_quota"), ("share_bp", "balance_line_share_bp"),
+        ("verdict", "balance_line_verdict"))
+    return result
