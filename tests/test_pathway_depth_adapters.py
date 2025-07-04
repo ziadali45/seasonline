@@ -60,3 +60,32 @@ def test_pathway_parity_board_over_divisions(
     assert by_division["Premier"]["verdict"] == "above_target"
     assert by_division["Reserve"]["verdict"] == "below_target"
     assert board["below_target"] == 1
+
+
+def test_team_age_balance_board(repo: Repository, setup: dict) -> None:
+    from seasonline.pathway_depth_adapters import team_age_balance
+
+    season_id = int(setup["season"]["id"])
+    repo.update("division", int(setup["division"]["id"]),
+                {"min_age": 12, "max_age": 14},
+                actor="secretary", at="2026-08-01T09:00:00Z")
+    for name, born in (("Young A", "2014-03-10"), ("Mid A", "2013-03-10"),
+                       ("Old A", "2012-03-10")):
+        player = make_player(repo, name, date_of_birth=born)
+        register_approved(repo, int(player["id"]),
+                          int(setup["teams"][0]["id"]))
+    board = team_age_balance(repo, int(setup["teams"][0]["id"]),
+                             season_id=season_id, as_of="2026-09-01")
+    assert board["squad"] == 3 and board["outside_band"] == 0
+    assert board["verdict"] == "balanced"
+    assert [row["age"] for row in board_lines(board)] == [12, 13, 14]
+
+
+def test_team_age_balance_refuses_without_band(
+        repo: Repository, setup: dict) -> None:
+    from seasonline.pathway_depth_adapters import team_age_balance
+
+    with refused("balance_no_age_band"):
+        team_age_balance(repo, int(setup["teams"][0]["id"]),
+                         season_id=int(setup["season"]["id"]),
+                         as_of="2026-09-01")

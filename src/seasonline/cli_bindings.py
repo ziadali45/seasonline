@@ -98,6 +98,7 @@ BOUND_TABLE: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("season_youth_load", welfare_adapters.season_youth_load),
     ("season_band_transition", pathway_depth_adapters.season_band_transition),
     ("season_pathway_parity", pathway_depth_adapters.season_pathway_parity),
+    ("team_age_balance", pathway_depth_adapters.team_age_balance),
     ("season_return_readiness", welfare_adapters.season_return_readiness),
     ("season_official_double_duty", congestion_adapters.season_official_double_duty),
     ("season_official_progression",
