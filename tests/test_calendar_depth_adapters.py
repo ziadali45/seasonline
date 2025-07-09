@@ -8,8 +8,7 @@ from seasonline.repository import Repository
 from tests.factories import board_lines, make_fixture, refused
 
 
-def test_break_clashes_board(repo: Repository, setup: dict) -> None:
-    season_id = int(setup["season"]["id"])
+def test_break_clashes_board(repo: Repository, setup: dict, season_id: int) -> None:
     make_fixture(repo, setup)  # 2026-09-05 Alpha v Beta
     board = season_break_clashes(
         repo, season_id, as_of="2026-09-01",
@@ -22,8 +21,7 @@ def test_break_clashes_board(repo: Repository, setup: dict) -> None:
     assert lines[0]["days_from_break"] == 2
 
 
-def test_weekend_density_board(repo: Repository, setup: dict) -> None:
-    season_id = int(setup["season"]["id"])
+def test_weekend_density_board(repo: Repository, setup: dict, season_id: int) -> None:
     make_fixture(repo, setup)
     board = season_weekend_density(
         repo, season_id, as_of="2026-09-01",
@@ -34,7 +32,7 @@ def test_weekend_density_board(repo: Repository, setup: dict) -> None:
 
 
 def test_weekend_density_refuses_partial_span(
-        repo: Repository, setup: dict) -> None:
+        repo: Repository, setup: dict, season_id: int) -> None:
     make_fixture(repo, setup)
     with refused("density_break_span_partial"):
         season_weekend_density(repo, int(setup["season"]["id"]),

@@ -13,8 +13,7 @@ from tests.factories import (
 
 
 def test_band_transition_board_over_banded_divisions(
-        repo: Repository, setup: dict) -> None:
-    season_id = int(setup["season"]["id"])
+        repo: Repository, setup: dict, season_id: int) -> None:
     repo.update("division", int(setup["division"]["id"]),
                 {"max_age": 13}, actor="secretary", at="2026-08-01T09:00:00Z")
     older = make_division(repo, season_id, name="U16", max_age=15)
@@ -36,18 +35,17 @@ def test_band_transition_board_over_banded_divisions(
 
 
 def test_band_transition_refuses_without_bands(
-        repo: Repository, setup: dict) -> None:
+        repo: Repository, setup: dict, season_id: int) -> None:
     with refused("transition_no_bands_declared"):
         season_band_transition(repo, int(setup["season"]["id"]),
                                as_of="2026-09-01")
 
 
 def test_pathway_parity_board_over_divisions(
-        repo: Repository, setup: dict) -> None:
+        repo: Repository, setup: dict, season_id: int) -> None:
     from seasonline.pathway_depth_adapters import season_pathway_parity
     from tests.factories import make_fixture
 
-    season_id = int(setup["season"]["id"])
     make_division(repo, season_id, name="Reserve", tier=2)
     player = make_player(repo, "Parity One", date_of_birth="2004-03-10")
     register_approved(repo, int(player["id"]), int(setup["teams"][0]["id"]))
@@ -62,10 +60,9 @@ def test_pathway_parity_board_over_divisions(
     assert board["below_target"] == 1
 
 
-def test_team_age_balance_board(repo: Repository, setup: dict) -> None:
+def test_team_age_balance_board(repo: Repository, setup: dict, season_id: int) -> None:
     from seasonline.pathway_depth_adapters import team_age_balance
 
-    season_id = int(setup["season"]["id"])
     repo.update("division", int(setup["division"]["id"]),
                 {"min_age": 12, "max_age": 14},
                 actor="secretary", at="2026-08-01T09:00:00Z")
@@ -82,7 +79,7 @@ def test_team_age_balance_board(repo: Repository, setup: dict) -> None:
 
 
 def test_team_age_balance_refuses_without_band(
-        repo: Repository, setup: dict) -> None:
+        repo: Repository, setup: dict, season_id: int) -> None:
     from seasonline.pathway_depth_adapters import team_age_balance
 
     with refused("balance_no_age_band"):
