@@ -16,6 +16,7 @@ from typing import NamedTuple
 
 from seasonline.board_shapes import season_board
 from seasonline.errors import refuse_input_if as _close_bad
+from seasonline.errors import refuse_negative
 from seasonline.money import basis_points_of
 from seasonline.repository import Repository
 from seasonline.sql_shapes import CASE_FIXTURE_LEFT_JOIN
@@ -179,9 +180,9 @@ def honours_closeout(*, brackets_total: int, brackets_complete: int,
     an undecided award loses the decision.  A season with no
     brackets and no awards is clean, not blocked.
     """
-    _close_bad(min(brackets_total, brackets_complete, ceremonies_held,
-                   awards_open, awards_total) < 0,
-               "honours_counts", "honours counts must not be negative")
+    refuse_negative("honours_counts", "honours", brackets_total,
+                    brackets_complete, ceremonies_held, awards_open,
+                    awards_total)
     _close_bad(brackets_complete > brackets_total
                or ceremonies_held > brackets_total
                or awards_open > awards_total, "honours_counts_order",
@@ -223,9 +224,9 @@ def archive_closeout(*, fixtures_total: int, fixtures_unsettled: int,
     not final.  Pending registrations block because a decision
     owed to a player must not vanish into an archive.
     """
-    _close_bad(min(fixtures_total, fixtures_unsettled, results_unverified,
-                   registrations_pending) < 0,
-               "archive_counts", "archive counts must not be negative")
+    refuse_negative("archive_counts", "archive", fixtures_total,
+                    fixtures_unsettled, results_unverified,
+                    registrations_pending)
     _close_bad(fixtures_unsettled > fixtures_total, "archive_counts_order",
                "unsettled fixtures lie within the fixture total")
     archive_blockers = tuple(blocker for blocker in (
@@ -432,9 +433,9 @@ def fees_closeout_section(*, open_balance_cents: int, overdue_cents: int,
     collected after archive.  All figures are exact cents, never
     rounded to a presentable number.
     """
-    _close_bad(min(open_balance_cents, overdue_cents, draft_invoices,
-                   open_invoices, total_invoices) < 0,
-               "fees_counts", "fees figures must not be negative")
+    refuse_negative("fees_counts", "fees", open_balance_cents,
+                    overdue_cents, draft_invoices, open_invoices,
+                    total_invoices)
     _close_bad(overdue_cents > open_balance_cents
                or open_invoices > total_invoices,
                "fees_counts_order",
