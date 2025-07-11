@@ -344,6 +344,28 @@ from registration history against the quota, and `team
 reserve-callup` names reserves at or over the senior-appearance cap
 before the next call-up needs senior registration.
 
+Pathway depth continues the same computed-board pattern.
+`season band-transition` judges every approved pathway player at
+next season's cutoff against the divisions carrying a declared
+`max_age`, naming retained, moving-up and graduating players;
+players in unbanded divisions are counted outside the pathway,
+never dropped. `season pathway-parity` measures each division's
+share of registered players and live fixtures against the
+equal-share target, so a division with teams but no fixtures
+reads as the gap it is. `team age-balance` counts a squad into
+single years of age inside its division band against per-year
+quotas and flags oldest-year stacking. International breaks are
+declared per call, never inferred from fixture gaps: `season
+break-clashes` names fixtures inside a declared window or its
+release/return shoulders, and `season weekend-density` counts
+the weekends left for league rounds once break weekends come
+out. Library engines cover the declared-fact side -- call-up
+release compliance and club impact, dual-pathway combined
+minutes, return-from-break burden, festival rotation fairness,
+coach ratios by band, new-team formation viability, youth
+travel caps and education-calendar clashes -- each refusing
+out-of-rule input with a stable code.
+
 ## Officials, venues and sponsorship
 
 Assessment depth judges officials beyond appointment: observer marks
