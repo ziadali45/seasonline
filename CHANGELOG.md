@@ -4,6 +4,25 @@ All notable changes to Seasonline are recorded here. Versions follow
 semantic versioning; the version in `pyproject.toml` and
 `seasonline.__version__` move together with release tags.
 
+## Unreleased
+
+Women's/youth pathway and international-break depth
+(505 commands; 38 entities, 23 reports, 20 checks).
+
+- `season band-transition`, `season pathway-parity` and
+  `team age-balance` judge pathway squads at next season's
+  cutoff, division shares against equal-share parity, and
+  single-year age shape inside the division band.
+- `season break-clashes` and `season weekend-density` judge
+  fixtures against declared international windows and their
+  release/return shoulders, and count weekends left for
+  league rounds once break weekends come out.
+- Library engines: call-up release compliance and club
+  impact, dual-pathway combined minutes, return-from-break
+  burden, festival rotation fairness, coach ratios by band,
+  new-team formation viability, youth travel caps and
+  education-calendar clashes.
+
 ## 0.7.0 — 2026-12-27
 
 Calendar harmonisation, player welfare, official pathway, club licensing, gate, broadcast and
