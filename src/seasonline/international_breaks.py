@@ -13,6 +13,7 @@ from datetime import date, timedelta
 from itertools import pairwise
 from typing import NamedTuple
 
+from seasonline.errors import refuse_empty
 from seasonline.errors import refuse_input_if as _break_bad
 
 __all__ = ("BreakBoard", "BreakClash", "BreakFact", "BreakFixture",
@@ -73,8 +74,7 @@ def break_board(fixtures: Sequence[BreakFixture],
                 windows: Sequence[BreakFact], *, release_days: int = 2,
                 return_days: int = 1) -> BreakBoard:
     """Clashes of domestic fixtures with breaks and shoulders."""
-    _break_bad(not windows, "break_no_windows",
-               "no international windows declared")
+    refuse_empty(windows, "break_no_windows", "no international windows declared")
     spans = [(window, *release_span(window, release_days=release_days,
                                      return_days=return_days))
              for window in windows]

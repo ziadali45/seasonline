@@ -11,8 +11,8 @@ reads as the gap it is.
 from collections.abc import Sequence
 from typing import NamedTuple
 
+from seasonline.errors import refuse_empty, refuse_negative
 from seasonline.errors import refuse_input_if as _parity_bad
-from seasonline.errors import refuse_negative
 from seasonline.money import basis_points_of, per_hundred_bp
 
 __all__ = ("CategoryFact", "ParityBoard", "ParityLine", "parity_board")
@@ -54,8 +54,7 @@ class ParityBoard(NamedTuple):
 def parity_board(categories: Sequence[CategoryFact], *,
                  tolerance_bp: int = 200) -> ParityBoard:
     """Share of players/fixtures per category vs declared target."""
-    _parity_bad(not categories, "parity_no_categories",
-                "no pathway categories declared")
+    refuse_empty(categories, "parity_no_categories", "no pathway categories declared")
     _parity_bad(tolerance_bp < 0, "parity_tolerance_negative",
                 "parity tolerance cannot be negative")
     names = [cat.cat_name for cat in categories]

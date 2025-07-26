@@ -9,8 +9,8 @@ per pathway and judged combined against one declared cap.
 from collections.abc import Sequence
 from typing import NamedTuple
 
+from seasonline.errors import refuse_empty, refuse_negative
 from seasonline.errors import refuse_input_if as _dual_bad
-from seasonline.errors import refuse_negative
 from seasonline.money import basis_points_of
 
 __all__ = ("DualBoard", "DualLine", "DualPlayer", "dual_board")
@@ -51,8 +51,7 @@ class DualBoard(NamedTuple):
 def dual_board(players: Sequence[DualPlayer], *, max_combined_minutes: int,
                max_combined_appearances: int) -> DualBoard:
     """Combined youth+senior load against declared caps."""
-    _dual_bad(not players, "dual_no_players",
-              "no dual-registered players supplied")
+    refuse_empty(players, "dual_no_players", "no dual-registered players supplied")
     _dual_bad(max_combined_minutes <= 0 or max_combined_appearances <= 0,
               "dual_cap_not_positive", "combined caps must be positive")
     lines: list[DualLine] = []

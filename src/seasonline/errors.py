@@ -106,6 +106,17 @@ def refuse_input_if(bad: bool, code: str, message: str) -> None:
     require_input(not bad, code, message)
 
 
+def refuse_empty(values: object, code: str, message: str) -> None:
+    """Refuse an empty declared collection with a stable code.
+
+    Planning engines each re-spelled ``_bad(not xs, code, msg)``;
+    one home keeps the empty-input shape identical while each
+    engine keeps its own code and wording.
+    """
+    if not values:
+        raise InputError(code, message)
+
+
 def refuse_negative(code: str, label: str, *values: int) -> None:
     """Refuse when any declared count is negative, naming the owner.
 

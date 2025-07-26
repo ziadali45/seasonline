@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from datetime import date
 from typing import NamedTuple
 
+from seasonline.errors import refuse_empty
 from seasonline.errors import refuse_input_if as _trans_bad
 from seasonline.money import basis_points_of
 from seasonline.timeutil import age_on
@@ -66,10 +67,8 @@ def transition_board(players: Sequence[TransitionPlayer],
     age at the cutoff is the destination; a player older than
     every ceiling graduates out of the pathway entirely.
     """
-    _trans_bad(not players, "transition_no_players",
-               "no players supplied for the transition board")
-    _trans_bad(not bands, "transition_no_bands",
-               "no age bands declared for the transition board")
+    refuse_empty(players, "transition_no_players", "no players supplied for the transition board")
+    refuse_empty(bands, "transition_no_bands", "no age bands declared for the transition board")
     ordered = sorted(bands, key=lambda band: band.band_max_age)
     ceilings = [band.band_max_age for band in ordered]
     _trans_bad(len(set(ceilings)) != len(ceilings),

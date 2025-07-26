@@ -9,8 +9,8 @@ names bands that are short of coaches or of qualified leads.
 from collections.abc import Sequence
 from typing import NamedTuple
 
+from seasonline.errors import refuse_empty, refuse_negative
 from seasonline.errors import refuse_input_if as _ratio_bad
-from seasonline.errors import refuse_negative
 from seasonline.money import per_hundred_bp
 
 __all__ = ("BandStaffing", "RatioBoard", "RatioLine", "ratio_board")
@@ -53,7 +53,7 @@ def _coaches_needed(players: int, max_per_coach: int) -> int:
 
 def ratio_board(bands: Sequence[BandStaffing]) -> RatioBoard:
     """Ratio and qualified-lead verdict per declared band."""
-    _ratio_bad(not bands, "ratio_no_bands", "no pathway bands declared")
+    refuse_empty(bands, "ratio_no_bands", "no pathway bands declared")
     lines: list[RatioLine] = []
     action = 0
     for band in bands:

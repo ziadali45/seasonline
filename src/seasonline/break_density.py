@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from datetime import date, timedelta
 from typing import NamedTuple
 
+from seasonline.errors import refuse_empty
 from seasonline.errors import refuse_input_if as _density_bad
 from seasonline.money import basis_points_of
 
@@ -75,8 +76,7 @@ def density_board(*, starts_on: date, ends_on: date, rounds: int,
             reason = "available"
             available += 1
         weekends.append(DensityWeekend(saturday, reason))
-    _density_bad(not weekends, "density_no_weekends",
-                 "season span contains no weekend")
+    refuse_empty(weekends, "density_no_weekends", "season span contains no weekend")
     spare = available - rounds
     verdict = ("overfull" if spare < 0
                else "exact_fit" if spare == 0 else "roomy")
