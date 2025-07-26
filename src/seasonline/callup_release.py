@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from datetime import date, timedelta
 from typing import NamedTuple
 
+from seasonline.errors import refuse_empty
 from seasonline.errors import refuse_input_if as _call_bad
 
 __all__ = ("CallupBoard", "CallupFact", "CallupLine", "callup_board")
@@ -53,7 +54,7 @@ def callup_board(callups: Sequence[CallupFact], *, window_starts_on: date,
                  window_ends_on: date, release_days_before: int = 3,
                  return_days_after: int = 1) -> CallupBoard:
     """Judge releases against the deadline and club fixtures."""
-    _call_bad(not callups, "callup_none", "no call-ups supplied")
+    refuse_empty(callups, "callup_none", "no call-ups supplied")
     _call_bad(window_ends_on < window_starts_on, "callup_window_inverted",
               "international window ends before it starts")
     _call_bad(release_days_before < 0 or return_days_after < 0,

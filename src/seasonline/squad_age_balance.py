@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from datetime import date
 from typing import NamedTuple
 
+from seasonline.errors import refuse_empty
 from seasonline.errors import refuse_input_if as _balance_bad
 from seasonline.money import basis_points_of
 from seasonline.timeutil import age_on
@@ -41,10 +42,8 @@ def balance_board(birth_dates: Sequence[date], *, as_of: date,
                   quotas: dict[int, int],
                   oldest_share_cap_bp: int = 5000) -> AgeBalanceBoard:
     """Count a squad into declared age years at ``as_of``."""
-    _balance_bad(not birth_dates, "balance_no_players",
-                 "no squad birth dates supplied")
-    _balance_bad(not quotas, "balance_no_quotas",
-                 "no age-year quotas declared")
+    refuse_empty(birth_dates, "balance_no_players", "no squad birth dates supplied")
+    refuse_empty(quotas, "balance_no_quotas", "no age-year quotas declared")
     _balance_bad(any(quota < 0 for quota in quotas.values()),
                  "balance_quota_negative", "an age quota is negative")
     counts: dict[int, int] = {}
