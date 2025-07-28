@@ -9,8 +9,8 @@ share cap, with the exact players-remaining count stated.
 from collections.abc import Sequence
 from typing import NamedTuple
 
+from seasonline.errors import refuse_empty, refuse_negative
 from seasonline.errors import refuse_input_if as _impact_bad
-from seasonline.errors import refuse_negative
 from seasonline.money import basis_points_of
 
 __all__ = ("ClubImpact", "ImpactBoard", "ImpactLine", "impact_board")
@@ -46,7 +46,7 @@ class ImpactBoard(NamedTuple):
 def impact_board(clubs: Sequence[ClubImpact], *,
                  share_cap_bp: int = 3000) -> ImpactBoard:
     """Called-up share per club against the declared cap."""
-    _impact_bad(not clubs, "impact_no_clubs", "no clubs supplied")
+    refuse_empty(clubs, "impact_no_clubs", "no clubs supplied")
     _impact_bad(not 0 < share_cap_bp <= 10000, "impact_cap_out_of_range",
                 "call-up share cap must lie in 1..10000 basis points")
     lines: list[ImpactLine] = []

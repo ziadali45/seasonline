@@ -10,8 +10,7 @@ declared per proposal, counts are declared facts.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_input_if as _form_bad
-from seasonline.errors import refuse_negative
+from seasonline.errors import refuse_empty, refuse_negative
 
 __all__ = ("FormationBoard", "FormationLine", "TeamProposal", "formation_board")
 
@@ -48,8 +47,7 @@ class FormationBoard(NamedTuple):
 
 def formation_board(proposals: Sequence[TeamProposal]) -> FormationBoard:
     """Judge each proposal against its declared requirements."""
-    _form_bad(not proposals, "formation_no_proposals",
-              "no team proposals supplied")
+    refuse_empty(proposals, "formation_no_proposals", "no team proposals supplied")
     lines: list[FormationLine] = []
     viable = 0
     for proposal in proposals:

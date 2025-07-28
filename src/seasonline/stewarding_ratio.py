@@ -9,8 +9,8 @@ heads, never percentages alone.
 from collections.abc import Sequence
 from typing import NamedTuple
 
+from seasonline.errors import refuse_empty, refuse_negative
 from seasonline.errors import refuse_input_if as _steward_bad
-from seasonline.errors import refuse_negative
 from seasonline.money import basis_points_of
 
 __all__ = ("StewardBoard", "StewardLine", "StewardStand", "steward_board")
@@ -47,7 +47,7 @@ class StewardBoard(NamedTuple):
 
 def steward_board(stands: Sequence[StewardStand]) -> StewardBoard:
     """Ratio and qualified-share verdict per stand."""
-    _steward_bad(not stands, "steward_no_stands", "no stands declared")
+    refuse_empty(stands, "steward_no_stands", "no stands declared")
     lines: list[StewardLine] = []
     total_short = action = 0
     for stand in stands:

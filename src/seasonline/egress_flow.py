@@ -9,8 +9,8 @@ the board names the binding stand and its exact shortfall.
 from collections.abc import Sequence
 from typing import NamedTuple
 
+from seasonline.errors import refuse_empty, refuse_negative
 from seasonline.errors import refuse_input_if as _egress_bad
-from seasonline.errors import refuse_negative
 
 __all__ = ("EgressBoard", "EgressLine", "StandFact", "egress_board")
 
@@ -44,7 +44,7 @@ class EgressBoard(NamedTuple):
 def egress_board(stands: Sequence[StandFact], *,
                  max_minutes: int = 8) -> EgressBoard:
     """Evacuation minutes per stand against the declared limit."""
-    _egress_bad(not stands, "egress_no_stands", "no stands declared")
+    refuse_empty(stands, "egress_no_stands", "no stands declared")
     _egress_bad(max_minutes <= 0, "egress_limit_not_positive",
                 "egress minute limit must be positive")
     lines: list[EgressLine] = []

@@ -9,8 +9,8 @@ family as surely as one long one.
 from collections.abc import Sequence
 from typing import NamedTuple
 
+from seasonline.errors import refuse_empty, refuse_negative
 from seasonline.errors import refuse_input_if as _travel_bad
-from seasonline.errors import refuse_negative
 from seasonline.money import basis_points_of
 
 __all__ = ("TravelBoard", "TravelLine", "TravelTeam", "travel_board")
@@ -46,8 +46,8 @@ class TravelBoard(NamedTuple):
 def travel_board(teams: Sequence[TravelTeam], *,
                  caps_km: dict[str, tuple[int, int]]) -> TravelBoard:
     """Longest-trip and season-total caps per declared band."""
-    _travel_bad(not teams, "travel_no_teams", "no youth teams supplied")
-    _travel_bad(not caps_km, "travel_no_caps", "no band travel caps declared")
+    refuse_empty(teams, "travel_no_teams", "no youth teams supplied")
+    refuse_empty(caps_km, "travel_no_caps", "no band travel caps declared")
     lines: list[TravelLine] = []
     over = 0
     for team in teams:

@@ -9,8 +9,7 @@ lead -- with exact shortfalls per role.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_input_if as _shift_bad
-from seasonline.errors import refuse_negative
+from seasonline.errors import refuse_empty, refuse_negative
 from seasonline.money import basis_points_of
 
 __all__ = ("ShiftBoard", "ShiftLine", "ShiftRole", "shift_board")
@@ -46,7 +45,7 @@ class ShiftBoard(NamedTuple):
 
 def shift_board(roles: Sequence[ShiftRole]) -> ShiftBoard:
     """Coverage per declared matchday role."""
-    _shift_bad(not roles, "shift_no_roles", "no volunteer roles declared")
+    refuse_empty(roles, "shift_no_roles", "no volunteer roles declared")
     lines: list[ShiftLine] = []
     critical_gaps = total_short = 0
     for role in roles:
