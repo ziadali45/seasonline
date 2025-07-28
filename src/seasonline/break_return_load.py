@@ -10,8 +10,8 @@ the score formula is stated here, never hidden in a verdict.
 from collections.abc import Sequence
 from typing import NamedTuple
 
+from seasonline.errors import refuse_empty, refuse_negative
 from seasonline.errors import refuse_input_if as _return_bad
-from seasonline.errors import refuse_negative
 
 __all__ = ("ReturnBoard", "ReturnLine", "ReturnPlayer", "return_board")
 
@@ -59,8 +59,7 @@ def return_board(players: Sequence[ReturnPlayer], *,
                  rest_threshold: int = 240,
                  min_days_since_match: int = 2) -> ReturnBoard:
     """Managed-minutes verdict per returning player."""
-    _return_bad(not players, "return_no_players",
-                "no returning players supplied")
+    refuse_empty(players, "return_no_players", "no returning players supplied")
     _return_bad(rest_threshold < managed_threshold,
                 "return_thresholds_inverted",
                 "rest threshold sits below the managed threshold")

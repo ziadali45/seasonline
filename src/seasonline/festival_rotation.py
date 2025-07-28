@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from itertools import combinations
 from typing import NamedTuple
 
+from seasonline.errors import refuse_empty
 from seasonline.errors import refuse_input_if as _fest_bad
 
 __all__ = ("FestivalBoard", "FestivalLine", "festival_board")
@@ -40,7 +41,7 @@ def festival_board(teams: Sequence[str],
     """Judge declared festival pairings round by round."""
     _fest_bad(len(teams) < 2, "festival_too_few_teams",
               "a festival needs at least two teams")
-    _fest_bad(not rounds, "festival_no_rounds", "no festival rounds declared")
+    refuse_empty(rounds, "festival_no_rounds", "no festival rounds declared")
     known = set(teams)
     _fest_bad(len(known) != len(teams), "festival_team_duplicate",
               "a festival team is declared twice")

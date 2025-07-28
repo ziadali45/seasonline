@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from datetime import date
 from typing import NamedTuple
 
+from seasonline.errors import refuse_empty
 from seasonline.errors import refuse_input_if as _edu_bad
 
 __all__ = ("EducationBoard", "EducationFixture", "EducationLine",
@@ -55,8 +56,7 @@ def education_board(fixtures: Sequence[EducationFixture],
                     spans: Sequence[EducationSpan], *,
                     holiday_fixtures_allowed: bool = True) -> EducationBoard:
     """Exam clashes and holiday fixtures, judged separately."""
-    _edu_bad(not spans, "education_no_spans",
-             "no education spans declared")
+    refuse_empty(spans, "education_no_spans", "no education spans declared")
     for span in spans:
         _edu_bad(span.span_kind not in ("exam", "holiday"),
                  "education_span_kind_unknown",
