@@ -384,6 +384,24 @@ invoicing, late terms and renewal uplift; sponsor invoices link to
 the sponsor, so `sponsor board` reconciles package, invoiced and
 paid from the ledger itself.
 
+Stadium safety and volunteer depth are declared-fact boards:
+egress flow per stand with the binding stand named, stewarding
+ratios with qualified-share floors, medical cover scaled by
+crowd, floodlight uniformity bound by the darkest reading,
+safety-derated capacity, barrier load against rated strength,
+pitch hardness/moisture bands, incident severity trend weighted
+so fewer minor incidents cannot mask rising serious ones,
+turnstile throughput against the arrival peak, safety
+certificate currency through the season end, accessible
+provision per item, and evacuation drill recency with timed
+clearance. Volunteer boards cover matchday shift coverage with
+critical gaps named, hours concentration and burnout caps,
+training currency at matchday, retention and recruitment gap,
+safeguarding lead cover with double-booking named, recognition
+milestones crossed this season, expense claims split payable
+versus excess against policy, and briefing completeness with
+missing topics named.
+
 ## Playoff honours and fees closeout
 
 A decided bracket becomes stored honours through the ceremony, not by
