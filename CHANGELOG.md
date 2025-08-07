@@ -23,6 +23,13 @@ Women's/youth pathway and international-break depth
   new-team formation viability, youth travel caps and
   education-calendar clashes.
 
+- Library engines: stadium safety (egress, stewarding,
+  medical cover, floodlight uniformity, derated capacity,
+  barrier load, pitch surface, incident trend, turnstiles,
+  safety certificates, accessibility, evacuation drills)
+  and volunteers (shifts, hours, training, retention,
+  safeguarding cover, recognition, expenses, briefing).
+
 ## 0.7.0 — 2026-12-27
 
 Calendar harmonisation, player welfare, official pathway, club licensing, gate, broadcast and
