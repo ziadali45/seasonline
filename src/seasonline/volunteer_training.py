@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from datetime import date
 from typing import NamedTuple
 
+from seasonline.errors import refuse_empty
 from seasonline.errors import refuse_input_if as _train_bad
 
 __all__ = ("TrainingBoard", "TrainingLine", "VolunteerCert", "training_board")
@@ -45,8 +46,7 @@ class TrainingBoard(NamedTuple):
 def training_board(certs: Sequence[VolunteerCert], *, matchday: date,
                    warning_days: int = 30) -> TrainingBoard:
     """Certificate currency at one explicit matchday."""
-    _train_bad(not certs, "training_no_certs",
-               "no volunteer certificates supplied")
+    refuse_empty(certs, "training_no_certs", "no volunteer certificates supplied")
     _train_bad(warning_days < 0, "training_warning_negative",
                "renewal warning window cannot be negative")
     lines: list[TrainingLine] = []

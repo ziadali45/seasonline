@@ -9,8 +9,8 @@ no rated strength refuses rather than reading as safe.
 from collections.abc import Sequence
 from typing import NamedTuple
 
+from seasonline.errors import refuse_empty, refuse_negative
 from seasonline.errors import refuse_input_if as _barrier_bad
-from seasonline.errors import refuse_negative
 
 __all__ = ("BarrierBoard", "BarrierLine", "BarrierRun", "barrier_board")
 
@@ -42,7 +42,7 @@ class BarrierBoard(NamedTuple):
 
 def barrier_board(runs: Sequence[BarrierRun]) -> BarrierBoard:
     """Persons-per-metre load against each run's rating."""
-    _barrier_bad(not runs, "barrier_no_runs", "no barrier runs declared")
+    refuse_empty(runs, "barrier_no_runs", "no barrier runs declared")
     lines: list[BarrierLine] = []
     over = 0
     for run in runs:

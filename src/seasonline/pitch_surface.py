@@ -9,8 +9,8 @@ rather than averages.
 from collections.abc import Sequence
 from typing import NamedTuple
 
+from seasonline.errors import refuse_empty, refuse_negative
 from seasonline.errors import refuse_input_if as _pitch_bad
-from seasonline.errors import refuse_negative
 
 __all__ = ("PitchBoard", "PitchReading", "pitch_board")
 
@@ -39,8 +39,7 @@ def pitch_board(readings: Sequence[PitchReading], *,
                 max_hardness: int, min_moisture_bp: int,
                 max_moisture_bp: int) -> PitchBoard:
     """Hardness/moisture bands judged at the extremes."""
-    _pitch_bad(not readings, "pitch_no_readings",
-               "no surface readings declared")
+    refuse_empty(readings, "pitch_no_readings", "no surface readings declared")
     _pitch_bad(min_moisture_bp > max_moisture_bp,
                "pitch_moisture_band_inverted",
                "moisture band minimum sits above its maximum")

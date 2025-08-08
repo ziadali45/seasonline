@@ -9,8 +9,8 @@ caps and the count carrying a sustainable load.
 from collections.abc import Sequence
 from typing import NamedTuple
 
+from seasonline.errors import refuse_empty, refuse_negative
 from seasonline.errors import refuse_input_if as _hours_bad
-from seasonline.errors import refuse_negative
 from seasonline.money import basis_points_of
 
 __all__ = ("HoursBoard", "HoursLine", "VolunteerHours", "hours_board")
@@ -47,8 +47,7 @@ def hours_board(volunteers: Sequence[VolunteerHours], *,
                 max_hours: int = 200,
                 concentration_cap_bp: int = 5000) -> HoursBoard:
     """Concentration and cap verdicts over declared hours."""
-    _hours_bad(not volunteers, "hours_no_volunteers",
-               "no volunteers supplied")
+    refuse_empty(volunteers, "hours_no_volunteers", "no volunteers supplied")
     _hours_bad(max_hours <= 0, "hours_cap_not_positive",
                "volunteer hour cap must be positive")
     total = 0
@@ -57,8 +56,7 @@ def hours_board(volunteers: Sequence[VolunteerHours], *,
                         f"volunteer {volunteer.hours_name!r}",
                         volunteer.hours_total, volunteer.hours_shifts)
         total += volunteer.hours_total
-    _hours_bad(not total, "hours_none_recorded",
-               "no volunteer hours recorded")
+    refuse_empty(total, "hours_none_recorded", "no volunteer hours recorded")
     ordered = sorted(volunteers, key=lambda vol: -vol.hours_total)
     top_two = sum(vol.hours_total for vol in ordered[:2])
     top_two_bp = basis_points_of(top_two, total)
