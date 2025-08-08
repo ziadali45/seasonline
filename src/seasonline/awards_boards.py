@@ -14,6 +14,7 @@ from dataclasses import dataclass as _honours_line_dc
 from dataclasses import dataclass as _readiness_fact_dc
 from dataclasses import dataclass as _readiness_verdict_dc
 
+from seasonline.errors import refuse_empty
 from seasonline.errors import refuse_input_if as _board_bad
 from seasonline.money import basis_points_of
 from seasonline.playoff_honours import CEREMONY_PHASES
@@ -133,7 +134,7 @@ def honours_lines(facts: Sequence[HonoursFact]) -> tuple[HonoursLine, ...]:
     decided podium, is drift; a scheduled ceremony with the
     right podium is pending, not inconsistent.
     """
-    _board_bad(not facts, "vote_honours_empty", "at least one honours fact is required")
+    refuse_empty(facts, "vote_honours_empty", "at least one honours fact is required")
     _board_bad(any(not placement.hon_bracket.strip() or not placement.hon_trophy.strip()
                    or placement.hon_place not in (1, 2, 3) for placement in facts),
                "vote_honours_place", "honours bracket, trophy and place 1..3 required")

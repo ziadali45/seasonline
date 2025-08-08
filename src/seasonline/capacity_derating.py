@@ -9,8 +9,8 @@ binding stand's lost seats named.
 from collections.abc import Sequence
 from typing import NamedTuple
 
+from seasonline.errors import refuse_empty, refuse_negative
 from seasonline.errors import refuse_input_if as _derate_bad
-from seasonline.errors import refuse_negative
 from seasonline.money import basis_points_of, percent_cents
 
 __all__ = ("DeratingBoard", "DeratingLine", "DeratingStand", "derating_board")
@@ -47,7 +47,7 @@ class DeratingBoard(NamedTuple):
 
 def derating_board(stands: Sequence[DeratingStand]) -> DeratingBoard:
     """Safe capacity per stand after declared derating."""
-    _derate_bad(not stands, "derating_no_stands", "no stands declared")
+    refuse_empty(stands, "derating_no_stands", "no stands declared")
     lines: list[DeratingLine] = []
     for stand in stands:
         refuse_negative("derating_count_negative",

@@ -9,8 +9,8 @@ lamp counts.
 from collections.abc import Sequence
 from typing import NamedTuple
 
+from seasonline.errors import refuse_empty, refuse_negative
 from seasonline.errors import refuse_input_if as _lux_bad
-from seasonline.errors import refuse_negative
 from seasonline.money import basis_points_of
 
 __all__ = ("LuxBoard", "lux_board")
@@ -32,7 +32,7 @@ def lux_board(readings: Sequence[int], *, min_average_lux: int,
               min_uniformity_bp: int = 6000,
               min_single_lux: int = 0) -> LuxBoard:
     """Average, uniformity and darkest-point verdicts."""
-    _lux_bad(not readings, "lux_no_readings", "no lux readings declared")
+    refuse_empty(readings, "lux_no_readings", "no lux readings declared")
     refuse_negative("lux_reading_negative", "lux grid", *readings)
     _lux_bad(min_average_lux <= 0, "lux_average_not_positive",
              "minimum average lux must be positive")
