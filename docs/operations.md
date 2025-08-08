@@ -991,3 +991,28 @@ census-followthrough`, `team squad-depth`) and readiness boards
 `division official-coverage`, `venue readiness`, `division
 venue-rollup`) forecast expiry, transitions, quotas, paperwork
 and cover before they bite.
+
+## Pathway, calendar, safety and volunteer boards
+
+Pathway boards read stored registrations and divisions:
+`season band-transition` at next season's cutoff, `season
+pathway-parity` against equal-share division parity, and
+`team age-balance` inside the division age band. Calendar
+boards take declared international windows per call:
+`season break-clashes` names fixtures inside the window or
+its release/return shoulders, and `season weekend-density`
+counts weekends left for league rounds. Declared-fact library
+engines cover call-up release and club impact, dual-pathway
+combined minutes, return-from-break burden, festival
+rotation, coach ratios, team formation, youth travel and
+education clashes. Stadium safety engines judge egress,
+stewarding, medical cover, floodlight uniformity, derated
+capacity, barrier load, pitch surface, incident trend,
+turnstiles, safety certificates, accessibility, evacuation
+drills and crowd density from declared facts; volunteer
+engines cover shifts, hours, training currency, retention,
+safeguarding cover, recognition, expenses and briefing
+completeness. Every board refuses out-of-rule input with a
+stable code and names shortfalls in heads, days or cents --
+never an average that hides the binding stand, role or
+player.
