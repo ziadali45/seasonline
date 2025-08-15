@@ -2,7 +2,7 @@
 
 from seasonline.errors import InputError
 from seasonline.stewarding_ratio import StewardStand, steward_board
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 
 def test_steward_shortfalls_and_qualified_share() -> None:
@@ -24,7 +24,8 @@ def test_steward_shortfalls_and_qualified_share() -> None:
 
 
 def test_steward_refusals() -> None:
-    with refused("steward_no_stands", InputError):
-        steward_board([])
-    with refused("steward_ratio_not_positive", InputError):
-        steward_board([StewardStand("North", 100, 1, 1, 0, 0)])
+    assert_refusals([
+        ("steward_no_stands", lambda: steward_board([])),
+        ("steward_ratio_not_positive",
+         lambda: steward_board([StewardStand('North', 100, 1, 1, 0, 0)])),
+    ], InputError)

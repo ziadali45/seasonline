@@ -4,7 +4,7 @@ from datetime import date
 
 from seasonline.errors import InputError
 from seasonline.volunteer_training import VolunteerCert, training_board
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 MATCHDAY = date(2026, 9, 12)
 
@@ -32,8 +32,10 @@ def test_training_currency_verdicts() -> None:
 
 
 def test_training_refusals() -> None:
-    with refused("training_no_certs", InputError):
-        training_board([], matchday=MATCHDAY)
-    with refused("training_warning_negative", InputError):
-        training_board([VolunteerCert("Alex", "lead", "cert", MATCHDAY)],
-                       matchday=MATCHDAY, warning_days=-1)
+    assert_refusals([
+        ("training_no_certs", lambda: training_board([], matchday=MATCHDAY)),
+        ("training_warning_negative",
+         lambda: training_board(
+             [VolunteerCert('Alex', 'lead', 'cert', MATCHDAY)],
+             matchday=MATCHDAY, warning_days=-1)),
+    ], InputError)

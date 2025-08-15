@@ -2,7 +2,7 @@
 
 from seasonline.errors import InputError
 from seasonline.volunteer_shifts import ShiftRole, shift_board
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 
 def test_shift_coverage_and_critical_gaps() -> None:
@@ -22,7 +22,7 @@ def test_shift_coverage_and_critical_gaps() -> None:
 
 
 def test_shift_refusals() -> None:
-    with refused("shift_no_roles", InputError):
-        shift_board([])
-    with refused("shift_count_negative", InputError):
-        shift_board([ShiftRole("turnstile", -1, 0, False)])
+    assert_refusals([
+        ("shift_no_roles", lambda: shift_board([])),
+        ("shift_count_negative", lambda: shift_board([ShiftRole('turnstile', -1, 0, False)])),
+    ], InputError)
