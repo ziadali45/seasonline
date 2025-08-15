@@ -2,7 +2,7 @@
 
 from seasonline.egress_flow import StandFact, egress_board
 from seasonline.errors import InputError
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 
 def test_egress_binding_stand_and_verdicts() -> None:
@@ -22,9 +22,9 @@ def test_egress_binding_stand_and_verdicts() -> None:
 
 
 def test_egress_refusals() -> None:
-    with refused("egress_no_stands", InputError):
-        egress_board([])
-    with refused("egress_limit_not_positive", InputError):
-        egress_board([StandFact("North", 1, 1, 1)], max_minutes=0)
-    with refused("egress_count_negative", InputError):
-        egress_board([StandFact("North", -1, 1, 1)])
+    assert_refusals([
+        ("egress_no_stands", lambda: egress_board([])),
+        ("egress_limit_not_positive",
+         lambda: egress_board([StandFact('North', 1, 1, 1)], max_minutes=0)),
+        ("egress_count_negative", lambda: egress_board([StandFact('North', -1, 1, 1)])),
+    ], InputError)
