@@ -1016,3 +1016,13 @@ completeness. Every board refuses out-of-rule input with a
 stable code and names shortfalls in heads, days or cents --
 never an average that hides the binding stand, role or
 player.
+Academy engines judge progression, scholarships, minutes
+guarantees, education hours, coach licences, loan
+development, trial conversion, training compensation,
+welfare checks and release support; commercial engines
+judge rights inventory and exclusivity, media make-good,
+hospitality, activation, retail, rate-card authority,
+sponsor pipeline, kit stock, matchday revenue, commercial
+yield and membership churn. Shortfalls are named in
+players, minutes or cents, never netted across categories.
+

@@ -29,6 +29,14 @@ Women's/youth pathway and international-break depth
   safety certificates, accessibility, evacuation drills)
   and volunteers (shifts, hours, training, retention,
   safeguarding cover, recognition, expenses, briefing).
+- Library engines: academy progression, scholarship terms
+  and cohort cost, minutes guarantees, education hours,
+  coach licences, loan development, trial funnel, training
+  compensation, welfare checks and release support;
+  commercial rights inventory and exclusivity, media
+  make-good, hospitality, activation, retail, rate card,
+  sponsor pipeline, kit supply, matchday revenue,
+  commercial yield and fan membership.
 
 ## 0.7.0 — 2026-12-27
 
