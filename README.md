@@ -402,6 +402,25 @@ milestones crossed this season, expense claims split payable
 versus excess against policy, and briefing completeness with
 missing topics named.
 
+Academy and commercial depth are declared-fact boards too:
+progression rates by stage with retention judged beside
+promotion, scholarship terms and cohort cost against budget,
+minutes guarantees priced as shortfall, education hours
+against the dual-career floor, coach licence levels by stage,
+loan minutes and level judged together, trial conversion by
+source, training compensation priced per category year,
+welfare-check cadence for host-family players, and release
+decisions that read complete only with a declared next step.
+Commercial boards value rights inventory sold against
+available with expiry pressure, name category exclusivity
+conflicts, price media audience make-good, judge hospitality
+occupancy and unsold value, activation delivery per asset,
+retail sell-through and dead stock, rate-card bundles against
+discount authority, renewal pipeline weighted by stage,
+kit stock per size, matchday revenue mix and per-attendee
+yield, commercial yield per available unit, and membership
+churn with renewal value at risk.
+
 ## Playoff honours and fees closeout
 
 A decided bracket becomes stored honours through the ceremony, not by
