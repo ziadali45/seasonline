@@ -21,6 +21,15 @@ ENGINES = (
     "safety_certificate", "safeguarding_cover",
     "volunteer_recognition", "accessibility_provision",
     "evacuation_drill", "volunteer_expenses", "matchday_briefing",
+    "academy_progression", "scholarship_terms", "minutes_guarantee",
+    "education_hours", "rights_inventory", "rights_exclusivity",
+    "media_rights_value", "hospitality_inventory",
+    "academy_coach_licence", "academy_loan_minutes",
+    "sponsor_activation", "retail_inventory", "academy_trials",
+    "training_compensation", "rate_card", "sponsor_pipeline",
+    "academy_welfare", "academy_release", "kit_supply",
+    "matchday_revenue", "academy_scholarship_cost",
+    "commercial_yield", "fan_membership",
 )
 
 
@@ -39,7 +48,12 @@ def test_engine_refusal_codes_are_unique() -> None:
                         "training", "retention", "derating", "barrier",
                         "pitch", "trend", "gate", "certificate", "cover",
                         "recognition", "access", "drill", "expense",
-                        "briefing")):
+                        "briefing", "progression", "scholarship",
+                        "guarantee", "rights", "exclusivity", "media",
+                        "hospitality", "licence", "loan", "activation",
+                        "retail", "trial", "compensation", "rate",
+                        "pipeline", "welfare", "release", "kit",
+                        "revenue", "yield", "membership")):
                 assert code not in seen, f"{code} in {engine} and {seen[code]}"
                 seen[code] = engine
-    assert len(seen) >= 80
+    assert len(seen) >= 130
