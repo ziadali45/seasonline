@@ -2,7 +2,7 @@
 
 from seasonline.crowd_density import DensityStand, density_board
 from seasonline.errors import InputError
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 
 def test_density_verdicts_and_binding() -> None:
@@ -22,9 +22,9 @@ def test_density_verdicts_and_binding() -> None:
 
 
 def test_density_refusals() -> None:
-    with refused("density_no_stands", InputError):
-        density_board([])
-    with refused("density_area_not_positive", InputError):
-        density_board([DensityStand("North", 100, 0)])
-    with refused("density_cap_not_positive", InputError):
-        density_board([DensityStand("North", 100, 100)], cap_per_m2_bp=0)
+    assert_refusals([
+        ("density_no_stands", lambda: density_board([])),
+        ("density_area_not_positive", lambda: density_board([DensityStand('North', 100, 0)])),
+        ("density_cap_not_positive",
+         lambda: density_board([DensityStand('North', 100, 100)], cap_per_m2_bp=0)),
+    ], InputError)

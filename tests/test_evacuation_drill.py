@@ -4,7 +4,7 @@ from datetime import date
 
 from seasonline.errors import InputError
 from seasonline.evacuation_drill import DrillFact, drill_board
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 AS_OF = date(2026, 9, 1)
 
@@ -25,7 +25,8 @@ def test_drill_latest_per_stand_verdicts() -> None:
 
 
 def test_drill_refusals() -> None:
-    with refused("drill_no_drills", InputError):
-        drill_board([], as_of=AS_OF)
-    with refused("drill_clearance_negative", InputError):
-        drill_board([DrillFact("North", AS_OF, -1, 8)], as_of=AS_OF)
+    assert_refusals([
+        ("drill_no_drills", lambda: drill_board([], as_of=AS_OF)),
+        ("drill_clearance_negative",
+         lambda: drill_board([DrillFact('North', AS_OF, -1, 8)], as_of=AS_OF)),
+    ], InputError)

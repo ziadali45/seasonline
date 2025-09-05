@@ -2,7 +2,7 @@
 
 from seasonline.barrier_load import BarrierRun, barrier_board
 from seasonline.errors import InputError
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 
 def test_barrier_load_verdicts() -> None:
@@ -22,9 +22,8 @@ def test_barrier_load_verdicts() -> None:
 
 
 def test_barrier_refusals() -> None:
-    with refused("barrier_no_runs", InputError):
-        barrier_board([])
-    with refused("barrier_rating_not_positive", InputError):
-        barrier_board([BarrierRun("North", 0, 100, 10)])
-    with refused("barrier_count_negative", InputError):
-        barrier_board([BarrierRun("North", 50, -1, 10)])
+    assert_refusals([
+        ("barrier_no_runs", lambda: barrier_board([])),
+        ("barrier_rating_not_positive", lambda: barrier_board([BarrierRun('North', 0, 100, 10)])),
+        ("barrier_count_negative", lambda: barrier_board([BarrierRun('North', 50, -1, 10)])),
+    ], InputError)

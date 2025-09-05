@@ -2,7 +2,7 @@
 
 from seasonline.errors import InputError
 from seasonline.incident_trend import IncidentPeriod, trend_board
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 
 def test_trend_worsening_despite_fewer_minor() -> None:
@@ -34,11 +34,12 @@ def test_trend_improving_and_stable() -> None:
 
 
 def test_trend_refusals() -> None:
-    with refused("trend_too_few_periods", InputError):
-        trend_board([IncidentPeriod("Sep", {"minor": 1}, 10)])
-    with refused("trend_severity_unknown", InputError):
-        trend_board([IncidentPeriod("Sep", {"grave": 1}, 10),
-                     IncidentPeriod("Oct", {"minor": 1}, 10)])
-    with refused("trend_fixtures_not_positive", InputError):
-        trend_board([IncidentPeriod("Sep", {"minor": 1}, 0),
-                     IncidentPeriod("Oct", {"minor": 1}, 10)])
+    assert_refusals([
+        ("trend_too_few_periods", lambda: trend_board([IncidentPeriod('Sep', {'minor': 1}, 10)])),
+        ("trend_severity_unknown",
+         lambda: trend_board(
+             [IncidentPeriod('Sep', {'grave': 1}, 10), IncidentPeriod('Oct', {'minor': 1}, 10)])),
+        ("trend_fixtures_not_positive",
+         lambda: trend_board(
+             [IncidentPeriod('Sep', {'minor': 1}, 0), IncidentPeriod('Oct', {'minor': 1}, 10)])),
+    ], InputError)

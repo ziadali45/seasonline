@@ -2,7 +2,7 @@
 
 from seasonline.errors import InputError
 from seasonline.pitch_surface import PitchReading, pitch_board
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 BANDS = {"max_hardness": 120, "min_moisture_bp": 1500,
          "max_moisture_bp": 3500}
@@ -31,8 +31,10 @@ def test_pitch_too_hard_and_moisture() -> None:
 
 
 def test_pitch_refusals() -> None:
-    with refused("pitch_no_readings", InputError):
-        pitch_board([], **BANDS)
-    with refused("pitch_moisture_band_inverted", InputError):
-        pitch_board([PitchReading("centre", 90, 2200)], max_hardness=120,
-                    min_moisture_bp=3500, max_moisture_bp=1500)
+    assert_refusals([
+        ("pitch_no_readings", lambda: pitch_board([], **BANDS)),
+        ("pitch_moisture_band_inverted",
+         lambda: pitch_board(
+             [PitchReading('centre', 90, 2200)], max_hardness=120, min_moisture_bp=3500,
+             max_moisture_bp=1500)),
+    ], InputError)

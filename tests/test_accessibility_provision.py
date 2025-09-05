@@ -2,7 +2,7 @@
 
 from seasonline.accessibility_provision import AccessRequirement, access_board
 from seasonline.errors import InputError
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 REQ = AccessRequirement(500, 2000, 4)
 
@@ -31,10 +31,13 @@ def test_access_minimum_bays_and_loop() -> None:
 
 
 def test_access_refusals() -> None:
-    with refused("access_count_negative", InputError):
-        access_board(crowd=-1, wheelchair_bays=0, accessible_toilets=0,
-                     hearing_loop=True, requirement=REQ)
-    with refused("access_ratio_not_positive", InputError):
-        access_board(crowd=100, wheelchair_bays=1, accessible_toilets=1,
-                     hearing_loop=True,
-                     requirement=AccessRequirement(0, 2000, 4))
+    assert_refusals([
+        ("access_count_negative",
+         lambda: access_board(
+             crowd=-1, wheelchair_bays=0, accessible_toilets=0, hearing_loop=True,
+             requirement=REQ)),
+        ("access_ratio_not_positive",
+         lambda: access_board(
+             crowd=100, wheelchair_bays=1, accessible_toilets=1, hearing_loop=True,
+             requirement=AccessRequirement(0, 2000, 4))),
+    ], InputError)

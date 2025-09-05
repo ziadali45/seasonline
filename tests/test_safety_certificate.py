@@ -4,7 +4,7 @@ from datetime import date
 
 from seasonline.errors import InputError
 from seasonline.safety_certificate import StandCertificate, certificate_board
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 AS_OF, END = date(2026, 9, 1), date(2027, 5, 29)
 
@@ -27,8 +27,9 @@ def test_certificate_verdicts() -> None:
 
 
 def test_certificate_refusals() -> None:
-    with refused("certificate_no_stands", InputError):
-        certificate_board([], as_of=AS_OF, season_ends_on=END)
-    with refused("certificate_season_inverted", InputError):
-        certificate_board([StandCertificate("North", "SC-1", END)],
-                          as_of=END, season_ends_on=AS_OF)
+    assert_refusals([
+        ("certificate_no_stands", lambda: certificate_board([], as_of=AS_OF, season_ends_on=END)),
+        ("certificate_season_inverted",
+         lambda: certificate_board(
+             [StandCertificate('North', 'SC-1', END)], as_of=END, season_ends_on=AS_OF)),
+    ], InputError)
