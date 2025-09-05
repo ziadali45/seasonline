@@ -2,7 +2,7 @@
 
 from seasonline.capacity_derating import DeratingStand, derating_board
 from seasonline.errors import InputError
-from tests.factories import refused
+from tests.factories import assert_refusals
 
 
 def test_derating_totals_and_binding_stand() -> None:
@@ -20,9 +20,9 @@ def test_derating_totals_and_binding_stand() -> None:
 
 
 def test_derating_refusals() -> None:
-    with refused("derating_no_stands", InputError):
-        derating_board([])
-    with refused("derating_bp_out_of_range", InputError):
-        derating_board([DeratingStand("North", 100, 10001, "x")])
-    with refused("derating_count_negative", InputError):
-        derating_board([DeratingStand("North", -1, 0, "x")])
+    assert_refusals([
+        ("derating_no_stands", lambda: derating_board([])),
+        ("derating_bp_out_of_range",
+         lambda: derating_board([DeratingStand('North', 100, 10001, 'x')])),
+        ("derating_count_negative", lambda: derating_board([DeratingStand('North', -1, 0, 'x')])),
+    ], InputError)
