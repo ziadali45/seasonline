@@ -37,6 +37,15 @@ Women's/youth pathway and international-break depth
   make-good, hospitality, activation, retail, rate card,
   sponsor pipeline, kit supply, matchday revenue,
   commercial yield and fan membership.
+- Library engines: consent coverage and withdrawal,
+  retention schedule, subject access, breach notification,
+  data minimisation, processor register, privacy training,
+  photography consent, medical data access, safeguarding
+  sharing and archive anonymisation; venue energy and
+  water, waste diversion, travel emissions, carbon budget,
+  single-use plastics, fan travel, biodiversity,
+  sustainability certification, catering sourcing, pitch
+  chemicals, floodlight energy and renewable generation.
 
 ## 0.7.0 — 2026-12-27
 

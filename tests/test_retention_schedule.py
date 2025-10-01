@@ -37,7 +37,7 @@ def test_retention_month_end_clamped() -> None:
 def test_retention_refusals() -> None:
     assert_refusals([
         ("retention_no_classes", lambda: retention_board([], as_of=AS_OF)),
-        ("retention_count_negative",
+        ("record_retention_count_negative",
          lambda: retention_board(
              [RetentionClass("x", AS_OF, -1, 0, 0)], as_of=AS_OF)),
     ], InputError)

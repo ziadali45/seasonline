@@ -29,7 +29,16 @@ ENGINES = (
     "training_compensation", "rate_card", "sponsor_pipeline",
     "academy_welfare", "academy_release", "kit_supply",
     "matchday_revenue", "academy_scholarship_cost",
-    "commercial_yield", "fan_membership",
+    "commercial_yield", "fan_membership", "consent_coverage",
+    "retention_schedule", "subject_access", "breach_notification",
+    "consent_withdrawal", "data_minimisation", "processor_register",
+    "privacy_training", "venue_energy", "water_use",
+    "waste_diversion", "travel_emissions", "carbon_budget",
+    "single_use_plastics", "fan_travel_mode", "venue_biodiversity",
+    "photo_consent", "medical_data_access", "safeguarding_sharing",
+    "archive_anonymisation", "sustainability_certification",
+    "catering_sourcing", "pitch_chemicals", "floodlight_energy",
+    "renewable_generation",
 )
 
 
@@ -53,7 +62,14 @@ def test_engine_refusal_codes_are_unique() -> None:
                         "hospitality", "licence", "loan", "activation",
                         "retail", "trial", "compensation", "rate",
                         "pipeline", "welfare", "release", "kit",
-                        "revenue", "yield", "membership")):
+                        "revenue", "yield", "membership", "consent",
+                        "retention", "access", "breach", "withdrawal",
+                        "minimisation", "processor", "privacy",
+                        "energy", "water", "waste", "carbon",
+                        "plastic", "fan", "biodiversity", "photo",
+                        "medical", "sharing", "archive",
+                        "certification", "catering", "chemical",
+                        "floodlight", "generation")):
                 assert code not in seen, f"{code} in {engine} and {seen[code]}"
                 seen[code] = engine
-    assert len(seen) >= 130
+    assert len(seen) >= 180
