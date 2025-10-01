@@ -1025,4 +1025,12 @@ hospitality, activation, retail, rate-card authority,
 sponsor pipeline, kit stock, matchday revenue, commercial
 yield and membership churn. Shortfalls are named in
 players, minutes or cents, never netted across categories.
+Privacy engines judge consent, retention, access and
+breach clocks, minimisation, processors, training,
+photography scope, medical ceilings, safeguarding shares
+and archive anonymisation; sustainability engines judge
+energy, water, waste, travel, carbon, plastics,
+biodiversity, certification, catering, pitch chemicals,
+floodlights and renewable generation. Shortfalls are
+named per purpose, processor, venue or source.
 

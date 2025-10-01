@@ -60,7 +60,7 @@ def retention_board(classes: Sequence[RetentionClass], *, as_of: date,
     lines: list[RetentionLine] = []
     overdue_records = 0
     for record_class in classes:
-        refuse_negative("retention_count_negative",
+        refuse_negative("record_retention_count_negative",
                         f"class {record_class.retention_class!r}",
                         record_class.retention_months,
                         record_class.retention_records,

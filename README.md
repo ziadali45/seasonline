@@ -421,6 +421,21 @@ kit stock per size, matchday revenue mix and per-attendee
 yield, commercial yield per available unit, and membership
 churn with renewal value at risk.
 
+Data protection and venue sustainability depth close the
+round: consent coverage and withdrawal propagation by
+purpose and processor, retention due dates with legal holds
+excluded, subject-access and breach-notification clocks,
+field minimisation, processor contracts and transfer
+safeguards, privacy training currency, photography consent
+scope for minors, medical access role ceilings, safeguarding
+share recording, and archive identifier removal. Sustainability
+boards judge venue energy and water intensity, waste
+diversion, team and fan travel emissions, season carbon
+budget by source, single-use plastics, biodiversity actions,
+certification criteria with mandatory gates, catering
+sourcing floors, pitch chemical caps and buffers, floodlight
+retrofit payback, and renewable self-consumption.
+
 ## Playoff honours and fees closeout
 
 A decided bracket becomes stored honours through the ceremony, not by
