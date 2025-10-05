@@ -434,7 +434,9 @@ diversion, team and fan travel emissions, season carbon
 budget by source, single-use plastics, biodiversity actions,
 certification criteria with mandatory gates, catering
 sourcing floors, pitch chemical caps and buffers, floodlight
-retrofit payback, and renewable self-consumption.
+retrofit payback, renewable self-consumption, impact
+assessment residual risk with a consultation gate, and a
+season sustainability report judged per metric direction.
 
 ## Playoff honours and fees closeout
 

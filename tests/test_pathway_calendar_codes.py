@@ -38,7 +38,8 @@ ENGINES = (
     "photo_consent", "medical_data_access", "safeguarding_sharing",
     "archive_anonymisation", "sustainability_certification",
     "catering_sourcing", "pitch_chemicals", "floodlight_energy",
-    "renewable_generation",
+    "renewable_generation", "data_protection_impact",
+    "sustainability_report",
 )
 
 
@@ -69,7 +70,8 @@ def test_engine_refusal_codes_are_unique() -> None:
                         "plastic", "fan", "biodiversity", "photo",
                         "medical", "sharing", "archive",
                         "certification", "catering", "chemical",
-                        "floodlight", "generation")):
+                        "floodlight", "generation", "impact",
+                        "report")):
                 assert code not in seen, f"{code} in {engine} and {seen[code]}"
                 seen[code] = engine
     assert len(seen) >= 180

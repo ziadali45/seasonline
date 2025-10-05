@@ -17,8 +17,6 @@ __all__ = ("ConsentBoard", "ConsentLine", "ConsentPurpose",
            "consent_board", "withdrawal_board")
 
 
-
-
 class ConsentPurpose(NamedTuple):
     """Declared consent counts for one processing purpose."""
 
@@ -70,8 +68,6 @@ def consent_board(purposes: Sequence[ConsentPurpose]) -> ConsentBoard:
             missing, verdict))
     lines.sort(key=lambda line: line.consent_line_coverage_bp)
     return ConsentBoard(tuple(lines), gaps, missing_total)
-
-
 
 
 class WithdrawalFact(NamedTuple):
