@@ -45,7 +45,8 @@ Women's/youth pathway and international-break depth
   water, waste diversion, travel emissions, carbon budget,
   single-use plastics, fan travel, biodiversity,
   sustainability certification, catering sourcing, pitch
-  chemicals, floodlight energy and renewable generation.
+  chemicals, floodlight energy, renewable generation,
+  data protection impact and sustainability report.
 
 ## 0.7.0 — 2026-12-27
 
