@@ -1033,4 +1033,12 @@ energy, water, waste, travel, carbon, plastics,
 biodiversity, certification, catering, pitch chemicals,
 floodlights and renewable generation. Shortfalls are
 named per purpose, processor, venue or source.
+Impact assessment boards score residual risk per factor
+with mitigations counted only when declared in place, and
+high residual risk or a high total requires consultation
+before launch. The season sustainability report judges
+each declared metric in its own direction -- energy and
+carbon must fall, diversion and renewable share must rise
+-- and names missed targets rather than averaging unlike
+units into one score.
 
