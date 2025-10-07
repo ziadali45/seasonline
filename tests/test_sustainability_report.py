@@ -101,3 +101,18 @@ def test_report_missed_by_direction_counts() -> None:
     assert board.report_missed_higher_better == 1
     assert board.report_met == 0
     assert board.report_met_share_bp == 0
+
+
+def test_report_progress_bp_direction_symmetry() -> None:
+    lower = report_board([
+        ReportMetric("energy", "kwh", "lower_better", 80, 100)])
+    higher = report_board([
+        ReportMetric("diversion", "bp", "higher_better", 100, 80)])
+    assert lower.report_lines[0].report_line_progress_bp == 8000
+    assert higher.report_lines[0].report_line_progress_bp == 8000
+    assert lower.report_lines[0].report_line_gap == 20
+    assert higher.report_lines[0].report_line_gap == 20
+    assert lower.report_missed == ("energy",)
+    assert higher.report_missed == ("diversion",)
+    assert lower.report_closest_miss == "energy"
+    assert higher.report_closest_miss == "diversion"
