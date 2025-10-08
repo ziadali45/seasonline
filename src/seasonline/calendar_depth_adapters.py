@@ -8,6 +8,8 @@ fixtures across every division.  Nothing here writes.
 
 from __future__ import annotations
 
+from datetime import date
+
 from seasonline.board_shapes import board_lines, season_board
 from seasonline.break_density import density_board
 from seasonline.errors import RefusalError
@@ -68,7 +70,7 @@ def season_weekend_density(repo: Repository, season_id: int, *,
     if not rounds:
         raise RefusalError("density_no_rounds",
             f"season {season_id} has no fixtures to count rounds from")
-    spans = ()
+    spans: tuple[tuple[date, date], ...] = ()
     if break_starts_on or break_ends_on:
         if not (break_starts_on and break_ends_on):
             raise RefusalError("density_break_span_partial",

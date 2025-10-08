@@ -31,7 +31,7 @@ def _headed_board(header: dict[str, object], counts: dict[str, object], *,
     return headed_board
 
 
-def season_board(season_id: int, as_of: str | None = None,
+def season_board(season_id: int, as_of: str | None = None, *,
                  lines: list[dict[str, object]] | None = None,
                  **counts: object) -> dict[str, object]:
     """Season board dict: header, then counts, then ``lines``.
