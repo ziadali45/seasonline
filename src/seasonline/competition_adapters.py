@@ -113,9 +113,14 @@ def season_cup_displacement(repo: Repository, season_id: int, *,
                           horizon_days=horizon_days)
     displacement_lines = _displacement_lines(displacement_plan, club_names, fixture_divisions)
     summary = _displacement_summary(displacement_lines)
-    return season_board(season_id, as_of, cup_competition=cup_competition,
+    return season_board(
+        season_id, as_of, cup_competition=cup_competition,
         min_gap_days=min_gap_days, horizon_days=horizon_days,
-        fixtures=displacement_lines, **summary)
+        league_fixtures=summary["league_fixtures"],
+        displaced=summary["displaced"], rebooked=summary["rebooked"],
+        no_slot=summary["no_slot"],
+        worst_delay_days=summary["worst_delay_days"],
+        divisions=summary["divisions"], fixtures=displacement_lines)
 
 
 def _displacement_lines(plan: tuple[RebookLine, ...], club_names: dict[int, str],
