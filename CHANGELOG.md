@@ -4,7 +4,7 @@ All notable changes to Seasonline are recorded here. Versions follow
 semantic versioning; the version in `pyproject.toml` and
 `seasonline.__version__` move together with release tags.
 
-## Unreleased
+## 0.8.0 — 2026-12-27
 
 Women's/youth pathway and international-break depth
 (505 commands; 38 entities, 23 reports, 20 checks).
