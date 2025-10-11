@@ -4,6 +4,50 @@ All notable changes to Seasonline are recorded here. Versions follow
 semantic versioning; the version in `pyproject.toml` and
 `seasonline.__version__` move together with release tags.
 
+## 0.8.0 — 2026-12-27
+
+Women's/youth pathway and international-break depth
+(505 commands; 38 entities, 23 reports, 20 checks).
+
+- `season band-transition`, `season pathway-parity` and
+  `team age-balance` judge pathway squads at next season's
+  cutoff, division shares against equal-share parity, and
+  single-year age shape inside the division band.
+- `season break-clashes` and `season weekend-density` judge
+  fixtures against declared international windows and their
+  release/return shoulders, and count weekends left for
+  league rounds once break weekends come out.
+- Library engines: call-up release compliance and club
+  impact, dual-pathway combined minutes, return-from-break
+  burden, festival rotation fairness, coach ratios by band,
+  new-team formation viability, youth travel caps and
+  education-calendar clashes.
+
+- Library engines: stadium safety (egress, stewarding,
+  medical cover, floodlight uniformity, derated capacity,
+  barrier load, pitch surface, incident trend, turnstiles,
+  safety certificates, accessibility, evacuation drills)
+  and volunteers (shifts, hours, training, retention,
+  safeguarding cover, recognition, expenses, briefing).
+- Library engines: academy progression, scholarship terms
+  and cohort cost, minutes guarantees, education hours,
+  coach licences, loan development, trial funnel, training
+  compensation, welfare checks and release support;
+  commercial rights inventory and exclusivity, media
+  make-good, hospitality, activation, retail, rate card,
+  sponsor pipeline, kit supply, matchday revenue,
+  commercial yield and fan membership.
+- Library engines: consent coverage and withdrawal,
+  retention schedule, subject access, breach notification,
+  data minimisation, processor register, privacy training,
+  photography consent, medical data access, safeguarding
+  sharing and archive anonymisation; venue energy and
+  water, waste diversion, travel emissions, carbon budget,
+  single-use plastics, fan travel, biodiversity,
+  sustainability certification, catering sourcing, pitch
+  chemicals, floodlight energy, renewable generation,
+  data protection impact and sustainability report.
+
 ## 0.7.0 — 2026-12-27
 
 Calendar harmonisation, player welfare, official pathway, club licensing, gate, broadcast and

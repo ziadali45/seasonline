@@ -107,3 +107,11 @@ def test_split_cents_always_sums_to_total() -> None:
             assert len(shares) == parts
             assert sum(shares) == total
             assert max(shares) - min(shares) <= 1
+
+
+def test_per_hundred_bp_exact_and_zero_units() -> None:
+    from seasonline.money import per_hundred_bp
+
+    assert per_hundred_bp(24, 3) == 800
+    assert per_hundred_bp(25, 3) == 833
+    assert per_hundred_bp(10, 0) == 0

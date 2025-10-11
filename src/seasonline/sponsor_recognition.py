@@ -14,6 +14,7 @@ from datetime import date
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _recognition_bad
+from seasonline.errors import refuse_negative
 from seasonline.money import basis_points_of
 from seasonline.timeutil import parse_date
 
@@ -186,8 +187,8 @@ def reconciliation_exceptions(sponsors: Sequence[tuple[str, int, int, int, str, 
          exception_paid, exception_starts, exception_ends) in sponsors:
         _recognition_bad(not exception_name.strip(),
                          "exceptions_sponsor_blank", "sponsor must be named")
-        _recognition_bad(min(exception_package, exception_invoiced, exception_paid) < 0,
-                         "exceptions_amount_negative", "sponsor amounts must not be negative")
+        refuse_negative("exceptions_amount_negative", "sponsor",
+                        exception_package, exception_invoiced, exception_paid)
         if exception_package == 0 and exception_invoiced > 0:
             exception_lines.append(ReconciliationException(
                 exception_name, "no_package_billing", exception_invoiced,

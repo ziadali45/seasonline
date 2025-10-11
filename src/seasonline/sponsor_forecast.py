@@ -12,6 +12,7 @@ from datetime import date
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _recognition_bad
+from seasonline.errors import refuse_negative
 from seasonline.money import basis_points_of
 from seasonline.sponsor_recognition import (
     recognition_schedule,
@@ -241,9 +242,8 @@ def package_coverage_lines(
                          "coverage_sponsor_blank", "sponsor must be named")
         _recognition_bad(coverage_package <= 0, "coverage_package",
                          "package must be positive")
-        _recognition_bad(min(coverage_invoiced, coverage_paid) < 0,
-                         "coverage_amount_negative",
-                         "coverage amounts must not be negative")
+        refuse_negative("coverage_amount_negative", "coverage",
+                        coverage_invoiced, coverage_paid)
         coverage_invoiced_bp = basis_points_of(coverage_invoiced, coverage_package)
         coverage_paid_bp = basis_points_of(coverage_paid,
                                            coverage_package)
