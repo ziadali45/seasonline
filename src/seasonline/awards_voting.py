@@ -17,6 +17,7 @@ from dataclasses import dataclass as _tally_fact_dc
 from dataclasses import dataclass as _tally_line_dc
 from typing import NamedTuple
 
+from seasonline.errors import refuse_empty
 from seasonline.errors import refuse_input_if as _vote_bad
 from seasonline.money import basis_points_of
 from seasonline.timeutil import parse_date
@@ -64,7 +65,7 @@ def shortlist_lines(facts: Sequence[NomineeFact], *, min_appearances: int = 5,
     appearances.  Start share and per-appearance goal and card
     rates are exact basis points beside the blockers.
     """
-    _vote_bad(not facts, "vote_nominees_empty", "at least one nominee is required")
+    refuse_empty(facts, "vote_nominees_empty", "at least one nominee is required")
     _vote_bad(not 0 <= min_appearances <= 200, "vote_min_appearances",
               "minimum appearances must lie in 0..200")
     _vote_bad(not 1 <= minutes_per_start <= 300, "vote_minutes_per_start",
@@ -208,7 +209,7 @@ def tally_lines(facts: Sequence[TallyFact], *, player_weight: int = 3,
     margin to the leader and its share of each voter bloc, so a
     bloc-driven result is visible beside the weighted points.
     """
-    _vote_bad(not facts, "vote_tally_empty", "at least one tally fact is required")
+    refuse_empty(facts, "vote_tally_empty", "at least one tally fact is required")
     _vote_bad(min(player_weight, coach_weight, media_weight) < 0
               or player_weight + coach_weight + media_weight == 0, "vote_weights",
               "tally weights must be non-negative and not all zero")

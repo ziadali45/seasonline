@@ -1,0 +1,29 @@
+"""Academy release outcomes board."""
+
+from seasonline.academy_release import ReleaseDecision, release_board
+from seasonline.errors import InputError
+from tests.factories import assert_refusals
+
+
+def test_release_support_coverage() -> None:
+    board = release_board([
+        ReleaseDecision("Alex", "retained", False),
+        ReleaseDecision("Ben", "scholarship_offered", True),
+        ReleaseDecision("Cal", "released", True),
+        ReleaseDecision("Dan", "released", False),
+    ])
+    assert board.release_retained == 1
+    assert board.release_scholarships == 1
+    assert board.release_released == 2
+    assert board.release_unsupported == ("Dan",)
+    assert board.release_verdict == "unsupported_releases"
+
+
+def test_release_supported_and_refusals() -> None:
+    board = release_board([ReleaseDecision("Alex", "released", True)])
+    assert board.release_verdict == "decisions_supported"
+    assert_refusals([
+        ("release_no_decisions", lambda: release_board([])),
+        ("release_outcome_unknown",
+         lambda: release_board([ReleaseDecision("Alex", "pending", True)])),
+    ], InputError)

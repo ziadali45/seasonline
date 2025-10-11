@@ -19,7 +19,7 @@ uv run seasonline --db league.db --actor secretary health
 
 ## Catalogue
 
-38 entities, 23 reports, 20 integrity checks, 500 commands.
+38 entities, 23 reports, 20 integrity checks, 505 commands.
 
 The counts above are the canonical catalogue line; a drift-guard test compares
 them with the live registries.
@@ -344,6 +344,28 @@ from registration history against the quota, and `team
 reserve-callup` names reserves at or over the senior-appearance cap
 before the next call-up needs senior registration.
 
+Pathway depth continues the same computed-board pattern.
+`season band-transition` judges every approved pathway player at
+next season's cutoff against the divisions carrying a declared
+`max_age`, naming retained, moving-up and graduating players;
+players in unbanded divisions are counted outside the pathway,
+never dropped. `season pathway-parity` measures each division's
+share of registered players and live fixtures against the
+equal-share target, so a division with teams but no fixtures
+reads as the gap it is. `team age-balance` counts a squad into
+single years of age inside its division band against per-year
+quotas and flags oldest-year stacking. International breaks are
+declared per call, never inferred from fixture gaps: `season
+break-clashes` names fixtures inside a declared window or its
+release/return shoulders, and `season weekend-density` counts
+the weekends left for league rounds once break weekends come
+out. Library engines cover the declared-fact side -- call-up
+release compliance and club impact, dual-pathway combined
+minutes, return-from-break burden, festival rotation fairness,
+coach ratios by band, new-team formation viability, youth
+travel caps and education-calendar clashes -- each refusing
+out-of-rule input with a stable code.
+
 ## Officials, venues and sponsorship
 
 Assessment depth judges officials beyond appointment: observer marks
@@ -361,6 +383,60 @@ pro-rated over the season, with category exclusivity, instalment
 invoicing, late terms and renewal uplift; sponsor invoices link to
 the sponsor, so `sponsor board` reconciles package, invoiced and
 paid from the ledger itself.
+
+Stadium safety and volunteer depth are declared-fact boards:
+egress flow per stand with the binding stand named, stewarding
+ratios with qualified-share floors, medical cover scaled by
+crowd, floodlight uniformity bound by the darkest reading,
+safety-derated capacity, barrier load against rated strength,
+pitch hardness/moisture bands, incident severity trend weighted
+so fewer minor incidents cannot mask rising serious ones,
+turnstile throughput against the arrival peak, safety
+certificate currency through the season end, accessible
+provision per item, and evacuation drill recency with timed
+clearance. Volunteer boards cover matchday shift coverage with
+critical gaps named, hours concentration and burnout caps,
+training currency at matchday, retention and recruitment gap,
+safeguarding lead cover with double-booking named, recognition
+milestones crossed this season, expense claims split payable
+versus excess against policy, and briefing completeness with
+missing topics named.
+
+Academy and commercial depth are declared-fact boards too:
+progression rates by stage with retention judged beside
+promotion, scholarship terms and cohort cost against budget,
+minutes guarantees priced as shortfall, education hours
+against the dual-career floor, coach licence levels by stage,
+loan minutes and level judged together, trial conversion by
+source, training compensation priced per category year,
+welfare-check cadence for host-family players, and release
+decisions that read complete only with a declared next step.
+Commercial boards value rights inventory sold against
+available with expiry pressure, name category exclusivity
+conflicts, price media audience make-good, judge hospitality
+occupancy and unsold value, activation delivery per asset,
+retail sell-through and dead stock, rate-card bundles against
+discount authority, renewal pipeline weighted by stage,
+kit stock per size, matchday revenue mix and per-attendee
+yield, commercial yield per available unit, and membership
+churn with renewal value at risk.
+
+Data protection and venue sustainability depth close the
+round: consent coverage and withdrawal propagation by
+purpose and processor, retention due dates with legal holds
+excluded, subject-access and breach-notification clocks,
+field minimisation, processor contracts and transfer
+safeguards, privacy training currency, photography consent
+scope for minors, medical access role ceilings, safeguarding
+share recording, and archive identifier removal. Sustainability
+boards judge venue energy and water intensity, waste
+diversion, team and fan travel emissions, season carbon
+budget by source, single-use plastics, biodiversity actions,
+certification criteria with mandatory gates, catering
+sourcing floors, pitch chemical caps and buffers, floodlight
+retrofit payback, renewable self-consumption, impact
+assessment residual risk with a consultation gate, and a
+season sustainability report judged per metric direction.
 
 ## Playoff honours and fees closeout
 

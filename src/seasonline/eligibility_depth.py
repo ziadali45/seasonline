@@ -15,6 +15,7 @@ from typing import NamedTuple
 
 from seasonline.board_shapes import team_board
 from seasonline.errors import refuse_input_if as _depth_bad
+from seasonline.errors import refuse_negative
 from seasonline.money import basis_points_of
 from seasonline.repository import Repository
 from seasonline.timeutil import parse_date
@@ -190,8 +191,8 @@ def availability_depth(*, squad: int, suspended: int, no_clearance: int,
     Below ``min_available`` the team cannot field a side with
     cover, and the board blocks in exact player counts.
     """
-    _depth_bad(min(squad, suspended, no_clearance) < 0,
-               "availability_counts", "availability counts must not be negative")
+    refuse_negative("availability_counts", "availability",
+                    squad, suspended, no_clearance)
     _depth_bad(suspended + no_clearance > squad,
                "availability_order",
                "unavailable players lie within the squad")

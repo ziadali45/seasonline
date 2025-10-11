@@ -53,6 +53,12 @@ def setup(repo: Repository) -> dict:
 
 
 @pytest.fixture()
+def season_id(setup: dict) -> int:
+    """Seeded season id, instead of unpacking it per test."""
+    return int(setup["season"]["id"])
+
+
+@pytest.fixture()
 def setup3(repo: Repository) -> dict:
     """Three-team league (Alpha/Beta/Gamma) for odd-count calendars."""
     return league_setup(repo, ("Alpha", "Beta", "Gamma"))
