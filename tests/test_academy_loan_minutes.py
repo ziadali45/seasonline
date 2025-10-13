@@ -1,8 +1,7 @@
 """Academy loan minutes board."""
 
 from seasonline.academy_loan_minutes import LoanSpell, loan_board
-from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_loan_development_verdicts() -> None:
@@ -21,9 +20,8 @@ def test_loan_development_verdicts() -> None:
 
 
 def test_loan_refusals() -> None:
-    assert_refusals([
-        ("loan_no_spells", lambda: loan_board([], min_level=5)),
-        ("loan_count_negative",
+    with refusal_batch("loan_refusals") as batch:
+        batch.case("loan_no_spells", lambda: loan_board([], min_level=5))
+        batch.case("loan_count_negative",
          lambda: loan_board([LoanSpell("Alex", "Rovers", 4, -1, 0, 1)],
-                            min_level=5)),
-    ], InputError)
+                            min_level=5))
