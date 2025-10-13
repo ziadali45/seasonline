@@ -1,8 +1,7 @@
 """Academy cohort progression board."""
 
 from seasonline.academy_progression import CohortStage, progression_board
-from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_progression_rates_and_binding_stage() -> None:
@@ -20,8 +19,7 @@ def test_progression_rates_and_binding_stage() -> None:
 
 
 def test_progression_refusals() -> None:
-    assert_refusals([
-        ("progression_no_stages", lambda: progression_board([])),
-        ("progression_count_negative",
-         lambda: progression_board([CohortStage("foundation", -1, 0, 0)])),
-    ], InputError)
+    with refusal_batch("progression_refusals") as batch:
+        batch.case("progression_no_stages", lambda: progression_board([]))
+        batch.case("progression_count_negative",
+         lambda: progression_board([CohortStage("foundation", -1, 0, 0)]))
