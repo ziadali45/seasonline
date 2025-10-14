@@ -1,8 +1,7 @@
 """Academy trial funnel board."""
 
 from seasonline.academy_trials import TrialSource, trial_board
-from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_trial_conversion_per_source() -> None:
@@ -22,8 +21,7 @@ def test_trial_conversion_per_source() -> None:
 
 
 def test_trial_refusals() -> None:
-    assert_refusals([
-        ("trial_no_sources", lambda: trial_board([])),
-        ("trial_count_negative",
-         lambda: trial_board([TrialSource("scouted", -1, 0, 0)])),
-    ], InputError)
+    with refusal_batch("trial_refusals") as batch:
+        batch.case("trial_no_sources", lambda: trial_board([]))
+        batch.case("trial_count_negative",
+         lambda: trial_board([TrialSource("scouted", -1, 0, 0)]))

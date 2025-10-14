@@ -1,8 +1,7 @@
 """Archive anonymisation board."""
 
 from seasonline.archive_anonymisation import ArchiveClass, archive_board
-from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_archive_identifiers_judged_by_age() -> None:
@@ -37,9 +36,8 @@ def test_archive_window_declared() -> None:
 
 
 def test_archive_refusals() -> None:
-    assert_refusals([
-        ("archive_no_classes", lambda: archive_board([], current_year=2026)),
-        ("archive_count_negative",
+    with refusal_batch("archive_refusals") as batch:
+        batch.case("archive_no_classes", lambda: archive_board([], current_year=2026))
+        batch.case("archive_count_negative",
          lambda: archive_board([ArchiveClass("x", 2020, -1, True, False)],
-                               current_year=2026)),
-    ], InputError)
+                               current_year=2026))
