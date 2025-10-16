@@ -1,8 +1,7 @@
 """Data protection impact assessment board."""
 
 from seasonline.data_protection_impact import ImpactFactor, impact_board
-from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_impact_residual_risk_and_gate() -> None:
@@ -52,15 +51,14 @@ def test_impact_undeclared_mitigation_ignored() -> None:
 
 
 def test_impact_refusals() -> None:
-    assert_refusals([
-        ("impact_no_factors", lambda: impact_board([])),
-        ("impact_score_out_of_range",
-         lambda: impact_board([ImpactFactor("x", 6, 1, False, 0)])),
-        ("impact_score_out_of_range",
-         lambda: impact_board([ImpactFactor("x", 1, 0, False, 0)])),
-        ("impact_reduction_negative",
-         lambda: impact_board([ImpactFactor("x", 1, 1, True, -1)])),
-    ], InputError)
+    with refusal_batch("impact_refusals") as case:
+        case("impact_no_factors", lambda: impact_board([]))
+        case("impact_score_out_of_range",
+         lambda: impact_board([ImpactFactor("x", 6, 1, False, 0)]))
+        case("impact_score_out_of_range",
+         lambda: impact_board([ImpactFactor("x", 1, 0, False, 0)]))
+        case("impact_reduction_negative",
+         lambda: impact_board([ImpactFactor("x", 1, 1, True, -1)]))
 
 
 def test_impact_consultation_on_total_alone() -> None:
