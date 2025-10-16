@@ -1,8 +1,7 @@
 """Commercial yield board."""
 
 from seasonline.commercial_yield import YieldClass, yield_board
-from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_yield_per_unit_ranking() -> None:
@@ -20,8 +19,7 @@ def test_yield_per_unit_ranking() -> None:
 
 
 def test_yield_refusals() -> None:
-    assert_refusals([
-        ("yield_no_classes", lambda: yield_board([])),
-        ("yield_count_negative",
-         lambda: yield_board([YieldClass("boards", -1, 1, 1)])),
-    ], InputError)
+    with refusal_batch("yield_refusals") as case:
+        case("yield_no_classes", lambda: yield_board([]))
+        case("yield_count_negative",
+         lambda: yield_board([YieldClass("boards", -1, 1, 1)]))

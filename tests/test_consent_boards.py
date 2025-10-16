@@ -8,8 +8,7 @@ from seasonline.consent_boards import (
     consent_board,
     withdrawal_board,
 )
-from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_consent_coverage_per_purpose() -> None:
@@ -39,11 +38,10 @@ def test_consent_over_recorded_named() -> None:
 
 
 def test_consent_refusals() -> None:
-    assert_refusals([
-        ("consent_no_purposes", lambda: consent_board([])),
-        ("consent_count_negative",
-         lambda: consent_board([ConsentPurpose("registration", -1, 0, True)])),
-    ], InputError)
+    with refusal_batch("consent_refusals") as case:
+        case("consent_no_purposes", lambda: consent_board([]))
+        case("consent_count_negative",
+         lambda: consent_board([ConsentPurpose("registration", -1, 0, True)]))
 
 
 AS_OF = date(2026, 11, 1)
@@ -76,9 +74,8 @@ def test_withdrawal_over_confirmed_named() -> None:
 
 
 def test_withdrawal_refusals() -> None:
-    assert_refusals([
-        ("withdrawal_no_requests", lambda: withdrawal_board([], as_of=AS_OF)),
-        ("withdrawal_count_negative",
+    with refusal_batch("withdrawal_refusals") as case:
+        case("withdrawal_no_requests", lambda: withdrawal_board([], as_of=AS_OF))
+        case("withdrawal_count_negative",
          lambda: withdrawal_board([WithdrawalFact("WD-1", AS_OF, -1, 0)],
-                                  as_of=AS_OF)),
-    ], InputError)
+                                  as_of=AS_OF))
