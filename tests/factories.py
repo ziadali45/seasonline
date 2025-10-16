@@ -98,7 +98,7 @@ def assert_refusals(cases: Iterable[tuple[object, object]],
 class RefusalBatch:
     """Refusal cases declared as statements under one labelled batch.
 
-    ``with refusal_batch("loan_rules") as batch: batch.case(code, call)``
+    ``with refusal_batch("loan_rules") as case: case(code, call)``
     replaces a tuple table plus a separate assert line: the label names
     the batch in failure output, and each case keeps its exact code and
     call.  Cases run on clean exit; an error inside the block propagates
@@ -117,6 +117,8 @@ class RefusalBatch:
     def case(self, code: str, call: Any) -> RefusalBatch:
         self._cases.append((code, call))
         return self
+
+    __call__ = case
 
     def __exit__(self, exc_type: object, exc: object,
                  traceback: object) -> bool:

@@ -1,8 +1,7 @@
 """Catering sourcing board."""
 
 from seasonline.catering_sourcing import CateringSpend, catering_board
-from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_catering_sourcing_shares_exact() -> None:
@@ -40,8 +39,7 @@ def test_catering_floors_declared() -> None:
 
 
 def test_catering_refusals() -> None:
-    assert_refusals([
-        ("catering_no_categories", lambda: catering_board([])),
-        ("catering_spend_negative",
-         lambda: catering_board([CateringSpend("kiosks", -1, 0, 0, 0)])),
-    ], InputError)
+    with refusal_batch("catering_refusals") as case:
+        case("catering_no_categories", lambda: catering_board([]))
+        case("catering_spend_negative",
+         lambda: catering_board([CateringSpend("kiosks", -1, 0, 0, 0)]))

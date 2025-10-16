@@ -1,8 +1,7 @@
 """Season carbon budget board."""
 
 from seasonline.carbon_budget import CarbonSource, carbon_board
-from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_carbon_budget_per_source() -> None:
@@ -33,8 +32,7 @@ def test_carbon_season_over_budget() -> None:
 
 
 def test_carbon_refusals() -> None:
-    assert_refusals([
-        ("carbon_no_sources", lambda: carbon_board([])),
-        ("carbon_count_negative",
-         lambda: carbon_board([CarbonSource("travel", -1, 0)])),
-    ], InputError)
+    with refusal_batch("carbon_refusals") as case:
+        case("carbon_no_sources", lambda: carbon_board([]))
+        case("carbon_count_negative",
+         lambda: carbon_board([CarbonSource("travel", -1, 0)]))
