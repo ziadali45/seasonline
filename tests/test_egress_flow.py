@@ -1,8 +1,7 @@
 """Egress flow board."""
 
 from seasonline.egress_flow import StandFact, egress_board
-from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_egress_binding_stand_and_verdicts() -> None:
@@ -22,9 +21,8 @@ def test_egress_binding_stand_and_verdicts() -> None:
 
 
 def test_egress_refusals() -> None:
-    assert_refusals([
-        ("egress_no_stands", lambda: egress_board([])),
-        ("egress_limit_not_positive",
-         lambda: egress_board([StandFact('North', 1, 1, 1)], max_minutes=0)),
-        ("egress_count_negative", lambda: egress_board([StandFact('North', -1, 1, 1)])),
-    ], InputError)
+    with refusal_batch("egress_refusals") as case:
+        case("egress_no_stands", lambda: egress_board([]))
+        case("egress_limit_not_positive",
+         lambda: egress_board([StandFact('North', 1, 1, 1)], max_minutes=0))
+        case("egress_count_negative", lambda: egress_board([StandFact('North', -1, 1, 1)]))

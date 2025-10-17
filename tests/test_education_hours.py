@@ -1,8 +1,7 @@
 """Dual-career education hours board."""
 
 from seasonline.education_hours import ScholarHours, education_hours_board
-from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_education_hours_attendance() -> None:
@@ -22,9 +21,8 @@ def test_education_hours_attendance() -> None:
 
 
 def test_education_hours_refusals() -> None:
-    assert_refusals([
-        ("education_hours_no_scholars",
-         lambda: education_hours_board([])),
-        ("education_hours_negative",
-         lambda: education_hours_board([ScholarHours("Alex", -1, 0, 0)])),
-    ], InputError)
+    with refusal_batch("education_hours_refusals") as case:
+        case("education_hours_no_scholars",
+         lambda: education_hours_board([]))
+        case("education_hours_negative",
+         lambda: education_hours_board([ScholarHours("Alex", -1, 0, 0)]))
