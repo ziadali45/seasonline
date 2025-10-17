@@ -7,7 +7,7 @@ from seasonline.eligibility_depth import (
 )
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import assert_refusals
+from tests.factories import assert_refusals, refusal_batch
 
 
 def test_position_group_normalisation() -> None:
@@ -31,9 +31,9 @@ def test_squad_position_depth_names_thin_groups() -> None:
     depth_custom = squad_position_depth(
         depth_positions, minimums={"goalkeeper": 1})
     assert depth_custom.depth_thin_groups == ()
-    assert_refusals((("depth_group", lambda: squad_position_depth([], minimums={"coach": 1})),
-        ("depth_minimum", lambda: squad_position_depth(
-            [], minimums={"forward": 31})), ), InputError)
+    with refusal_batch("squad_position_depth_names_thin_groups") as case:
+        case('depth_group', lambda: squad_position_depth([], minimums={'coach': 1}))
+        case('depth_minimum', lambda: squad_position_depth([], minimums={'forward': 31}))
 
 
 def test_registration_window_risk_against_season_dates() -> None:
@@ -78,8 +78,8 @@ def test_availability_depth_exact_counts() -> None:
                                            no_clearance=0)
     assert availability_thin.availability_blockers[0] == (
         "available_below_minimum:10/11")
-    assert_refusals((("availability_order", lambda: availability_depth(
-            squad=5, suspended=4, no_clearance=2)), ), InputError)
+    with refusal_batch("availability_depth_exact_counts") as case:
+        case('availability_order', lambda: availability_depth(squad=5, suspended=4, no_clearance=2))
 
 
 def test_homegrown_pathway_forecast_projects_next_season() -> None:
