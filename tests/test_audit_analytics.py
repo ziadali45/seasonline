@@ -18,7 +18,7 @@ from seasonline.audit_analytics import chain_gaps as chain
 from seasonline.audit_analytics import entity_history as history
 from seasonline.audit_analytics import reversal_patterns as reversals
 from seasonline.audit_analytics import velocity_bursts as bursts
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 AT = "2026-09-07T09:00:00Z"
 GENESIS = "0" * 64
@@ -180,33 +180,34 @@ def test_chain_duplicate_link_and_duplicate_hash() -> None:
         (("h2", (2, 3)),), "h2")
 
 def test_audit_refusals() -> None:
-    assert_refusals([("reversal_window_invalid", lambda: reversals([], window_minutes=-1)),
-        ("off_hours_time_aware", lambda: off_hours(
-            [], day_start=time(9, tzinfo=timezone.utc), day_end=CLOSE, workdays=range(5))),
-        ("off_hours_window_invalid", lambda: off_hours(
-            [], day_start=OPEN, day_end=OPEN, workdays=range(5))),
-        ("off_hours_weekday_invalid", lambda: off_hours(
-            [], day_start=OPEN, day_end=CLOSE, workdays=(0, 7))),
-        ("velocity_threshold_invalid", lambda: bursts([], threshold=0)),
-        ("velocity_window_invalid", lambda: bursts([], threshold=1, window_minutes=0)),
-        ("history_entity_blank", lambda: history([], " ", 7)),
-        ("history_entity_id_invalid", lambda: history([], "team", 0)),
-        ("audit_create_detail", lambda: history(
-            [_row(1, AT, action="create", detail={"status": 7})], "team", 7)),
-        ("audit_transition_detail", lambda: history(
-            [_row(1, AT, action="transition", detail={"from": "draft"})], "team", 7)),
-        ("chain_genesis_bad", lambda: chain([], genesis=" ")),
-        ("audit_field_missing", lambda: summary(
-            [{k: v for k, v in _row(1, AT).items() if k != "hash"}])),
-        ("audit_row_shape", lambda: summary([("only",)])),
-        ("audit_id_invalid", lambda: summary([_row(0, AT)])),
-        ("audit_entity_id_invalid", lambda: summary([_row(1, AT, entity_id=-1)])),
-        ("audit_prev_hash_invalid", lambda: summary([_row(1, AT, prev="")])),
-        ("audit_hash_invalid", lambda: summary([_row(1, AT, digest=" ")])),
-        ("audit_actor_bad", lambda: summary([_row(1, AT, actor=" ")])),
-        ("audit_action_bad", lambda: summary([_row(1, AT, action="")])),
-        ("audit_entity_bad", lambda: summary([_row(1, AT, entity=None)])),
-        ("audit_time_invalid", lambda: summary([_row(1, "yesterday")])),
-        ("audit_time_naive", lambda: summary([_row(1, "2026-09-07T09:00:00")])),
-        ("audit_detail_invalid", lambda: summary([_row(1, AT, detail="[1]")])),
-        ("audit_id_duplicate", lambda: summary([_row(1, AT), _row(1, AT)])),])
+    with refusal_batch("audit_refusals") as case:
+        case('reversal_window_invalid', lambda: reversals([], window_minutes=-1))
+        case("off_hours_time_aware", lambda: off_hours(
+            [], day_start=time(9, tzinfo=timezone.utc), day_end=CLOSE, workdays=range(5)))
+        case("off_hours_window_invalid", lambda: off_hours(
+            [], day_start=OPEN, day_end=OPEN, workdays=range(5)))
+        case("off_hours_weekday_invalid", lambda: off_hours(
+            [], day_start=OPEN, day_end=CLOSE, workdays=(0, 7)))
+        case("velocity_threshold_invalid", lambda: bursts([], threshold=0))
+        case("velocity_window_invalid", lambda: bursts([], threshold=1, window_minutes=0))
+        case("history_entity_blank", lambda: history([], " ", 7))
+        case("history_entity_id_invalid", lambda: history([], "team", 0))
+        case("audit_create_detail", lambda: history(
+            [_row(1, AT, action="create", detail={"status": 7})], "team", 7))
+        case("audit_transition_detail", lambda: history(
+            [_row(1, AT, action="transition", detail={"from": "draft"})], "team", 7))
+        case("chain_genesis_bad", lambda: chain([], genesis=" "))
+        case("audit_field_missing", lambda: summary(
+            [{k: v for k, v in _row(1, AT).items() if k != "hash"}]))
+        case("audit_row_shape", lambda: summary([("only",)]))
+        case("audit_id_invalid", lambda: summary([_row(0, AT)]))
+        case("audit_entity_id_invalid", lambda: summary([_row(1, AT, entity_id=-1)]))
+        case("audit_prev_hash_invalid", lambda: summary([_row(1, AT, prev="")]))
+        case("audit_hash_invalid", lambda: summary([_row(1, AT, digest=" ")]))
+        case("audit_actor_bad", lambda: summary([_row(1, AT, actor=" ")]))
+        case("audit_action_bad", lambda: summary([_row(1, AT, action="")]))
+        case("audit_entity_bad", lambda: summary([_row(1, AT, entity=None)]))
+        case("audit_time_invalid", lambda: summary([_row(1, "yesterday")]))
+        case("audit_time_naive", lambda: summary([_row(1, "2026-09-07T09:00:00")]))
+        case("audit_detail_invalid", lambda: summary([_row(1, AT, detail="[1]")]))
+        case('audit_id_duplicate', lambda: summary([_row(1, AT), _row(1, AT)]))

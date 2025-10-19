@@ -3,8 +3,7 @@
 from datetime import datetime
 
 from seasonline.breach_notification import BreachFact, breach_board
-from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 AS_OF = datetime(2026, 11, 5, 12, 0)
 
@@ -41,5 +40,5 @@ def test_breach_pending_regulator() -> None:
 
 
 def test_breach_refusals() -> None:
-    assert_refusals([("breach_no_breaches",
-                      lambda: breach_board([], as_of=AS_OF))], InputError)
+    with refusal_batch("breach_refusals") as case:
+        case('breach_no_breaches', lambda: breach_board([], as_of=AS_OF))

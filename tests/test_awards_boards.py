@@ -2,7 +2,7 @@
 
 from seasonline.awards_boards import ReadinessFact, readiness_verdict
 from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import assert_refusals, refusal_batch
 
 
 def test_readiness_verdict_ready_and_blocked() -> None:
@@ -23,12 +23,13 @@ def test_readiness_verdict_ready_and_blocked() -> None:
 
 
 def test_readiness_verdict_refuses_malformed_counts() -> None:
-    assert_refusals((("vote_readiness_phase", lambda: readiness_verdict(ReadinessFact(" "))),
-        ("vote_readiness_counts", lambda: readiness_verdict(
-            ReadinessFact("awards", ready_awarded=1, ready_citation_missing=2))),
-        ("vote_readiness_counts", lambda: readiness_verdict(
-            ReadinessFact("awards", ready_brackets_complete=2,
-                          ready_brackets_total=1))),), InputError)
+    with refusal_batch("readiness_verdict_refuses_malformed_counts") as case:
+        case('vote_readiness_phase', lambda: readiness_verdict(ReadinessFact(' ')))
+        case("vote_readiness_counts", lambda: readiness_verdict(
+            ReadinessFact("awards", ready_awarded=1, ready_citation_missing=2)))
+        case('vote_readiness_counts',
+             lambda: readiness_verdict(ReadinessFact('awards', ready_brackets_complete=2,
+             ready_brackets_total=1)))
 
 
 def test_honours_lines_flag_mismatch_and_missing_trophy() -> None:

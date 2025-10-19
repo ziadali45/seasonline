@@ -4,7 +4,7 @@ from dataclasses import replace
 
 from seasonline.awards_voting import NomineeFact, shortlist_lines
 from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import assert_refusals, refusal_batch
 
 
 def nominee_row(award_id: int = 1, **overrides: object) -> NomineeFact:
@@ -30,15 +30,16 @@ def test_shortlist_lines_gate_appearances_minutes_and_discipline() -> None:
 
 
 def test_shortlist_lines_refuse_malformed_facts() -> None:
-    assert_refusals((("vote_nominees_empty", lambda: shortlist_lines(())), ("vote_min_appearances",
-         lambda: shortlist_lines((nominee_row(),), min_appearances=-1)), ("vote_minutes_per_start",
-         lambda: shortlist_lines((nominee_row(),), minutes_per_start=0)),
-        ("vote_min_minutes", lambda: shortlist_lines((nominee_row(),), min_minutes=-1)),
-        ("vote_max_cases", lambda: shortlist_lines((nominee_row(),), max_cases=-1)),
-        ("vote_nominee_names", lambda: shortlist_lines((nominee_row(nom_subject=" "),))),
-        ("vote_nominee_duplicate", lambda: shortlist_lines((nominee_row(1), nominee_row(1)))),
-        ("vote_nominee_counts",
-         lambda: shortlist_lines((nominee_row(nom_starts=99),))),), InputError)
+    with refusal_batch("shortlist_lines_refuse_malformed_facts") as case:
+        case('vote_nominees_empty', lambda: shortlist_lines(()))
+        case('vote_min_appearances', lambda: shortlist_lines((nominee_row(),), min_appearances=-1))
+        case('vote_minutes_per_start',
+             lambda: shortlist_lines((nominee_row(),), minutes_per_start=0))
+        case("vote_min_minutes", lambda: shortlist_lines((nominee_row(),), min_minutes=-1))
+        case("vote_max_cases", lambda: shortlist_lines((nominee_row(),), max_cases=-1))
+        case("vote_nominee_names", lambda: shortlist_lines((nominee_row(nom_subject=" "),)))
+        case("vote_nominee_duplicate", lambda: shortlist_lines((nominee_row(1), nominee_row(1))))
+        case('vote_nominee_counts', lambda: shortlist_lines((nominee_row(nom_starts=99),)))
 
 
 def test_turnout_verdict_window_and_quorum() -> None:
@@ -80,13 +81,14 @@ def test_tally_lines_weighted_points_and_exact_ties() -> None:
     assert [row.tally_verdict for row in vote_tied] == [
         "tied_winner", "tied_winner", "placed"]
     assert all(row.tally_tied for row in vote_tied[:2])
-    assert_refusals((("vote_tally_empty", lambda: tally_lines(())),
-        ("vote_weights", lambda: tally_lines(
+    with refusal_batch("tally_lines_weighted_points_and_exact_ties") as case:
+        case('vote_tally_empty', lambda: tally_lines(()))
+        case("vote_weights", lambda: tally_lines(
             (TallyFact("Alex Star", 1),), player_weight=0, coach_weight=0,
-            media_weight=0)),
-        ("vote_tally_duplicate", lambda: tally_lines(
-            (TallyFact("Alex Star", 1), TallyFact("Alex Star", 2)))),
-        ("vote_tally_votes", lambda: tally_lines((TallyFact("Alex Star", -1),))),), InputError)
+            media_weight=0))
+        case("vote_tally_duplicate", lambda: tally_lines(
+            (TallyFact("Alex Star", 1), TallyFact("Alex Star", 2))))
+        case('vote_tally_votes', lambda: tally_lines((TallyFact('Alex Star', -1),)))
 
 
 def test_tally_ranks_are_dense_over_distinct_points() -> None:
@@ -112,8 +114,8 @@ def test_shortlist_card_cap_leg_and_exact_rates() -> None:
     vote_bench = next(row for row in vote_board if row.nom_award_id == 2)
     assert vote_bench.nom_start_share_bp == 0
     assert vote_bench.nom_goals_per_appearance_bp == 0
-    assert_refusals((("vote_max_cards",
-        lambda: shortlist_lines((nominee_row(),), max_cards=-1)),), InputError)
+    with refusal_batch("shortlist_card_cap_leg_and_exact_rates") as case:
+        case('vote_max_cards', lambda: shortlist_lines((nominee_row(),), max_cards=-1))
 
 
 def test_turnout_shortfall_and_elapsed_exact() -> None:
@@ -158,7 +160,6 @@ def test_declared_votes_refuse_duplicate_and_huge_counts() -> None:
 
     assert [fact.tally_subject for fact in parse_declared_votes(
         "Alex Star:4,2,1;Ben Bench:5,1,2")] == ["Alex Star", "Ben Bench"]
-    assert_refusals((("vote_tally_format",
-            lambda: parse_declared_votes("Alex Star:1,0,0;Alex Star:2,0,0")),
-        ("vote_tally_format",
-            lambda: parse_declared_votes("Alex Star:1000001,0,0"))), InputError)
+    with refusal_batch("declared_votes_refuse_duplicate_and_huge_counts") as case:
+        case('vote_tally_format', lambda: parse_declared_votes('Alex Star:1,0,0;Alex Star:2,0,0'))
+        case('vote_tally_format', lambda: parse_declared_votes('Alex Star:1000001,0,0'))
