@@ -7,7 +7,7 @@ from seasonline.eligibility_forecast import (
 )
 from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import assert_refusals
+from tests.factories import assert_refusals, refusal_batch
 
 FACTS = (
     ExpiryFact("Ana", "Alpha", "2026-08-15"),
@@ -133,11 +133,11 @@ def test_homegrown_quota_board_ranks_shortfalls() -> None:
     beta = next(homegrown_line for homegrown_line in homegrown_board.quota_lines
                 if homegrown_line.line_team == "Beta")
     assert beta.line_share_bp == 2777 and beta.line_compliant is False
-    assert_refusals((("quota_minimum", lambda: homegrown_quota_board((), quota_minimum=41)),
-        ("quota_homegrown", lambda: homegrown_quota_board(
-            (HomegrownFact("Alpha", 5, 6),))),
-        ("quota_squad", lambda: homegrown_quota_board(
-            (HomegrownFact("Alpha", -1, 0),))),), InputError)
+    with refusal_batch("homegrown_quota_board_ranks_shortfalls") as case:
+        case('quota_minimum', lambda: homegrown_quota_board((), quota_minimum=41))
+        case("quota_homegrown", lambda: homegrown_quota_board(
+            (HomegrownFact("Alpha", 5, 6),)))
+        case('quota_squad', lambda: homegrown_quota_board((HomegrownFact('Alpha', -1, 0),)))
 
 
 def test_season_homegrown_board_counts_history_years(repo: Repository) -> None:
@@ -174,9 +174,10 @@ def test_squad_age_profile_exact_values() -> None:
     thin = squad_age_profile([20, 22])
     assert thin.profile_blockers == ("squad_below_minimum:2/11",)
     assert squad_age_profile([]).profile_median_age is None
-    assert_refusals((("profile_age", lambda: squad_age_profile([3])),
-        ("profile_age_order", lambda: squad_age_profile(
-            [20], youth_max_age=30, veteran_min_age=30)),), InputError)
+    with refusal_batch("squad_age_profile_exact_values") as case:
+        case('profile_age', lambda: squad_age_profile([3]))
+        case('profile_age_order',
+             lambda: squad_age_profile([20], youth_max_age=30, veteran_min_age=30))
 
 
 def test_division_census_followthrough_board(repo: Repository) -> None:

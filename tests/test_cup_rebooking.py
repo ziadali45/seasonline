@@ -4,8 +4,7 @@ from datetime import date, timedelta
 
 from seasonline.cup_planning import CupFixtureSlot
 from seasonline.cup_rebooking import LeagueFixture, rebooking_plan
-from seasonline.errors import InputError
-from tests.factories import SEASON_AS_OF_ARGS, assert_refusals
+from tests.factories import SEASON_AS_OF_ARGS, refusal_batch
 
 SAT = date(2026, 9, 5)
 
@@ -49,14 +48,12 @@ def test_cascade_reservations_do_not_collide() -> None:
 
 def test_rebooking_refusals() -> None:
     fixture = LeagueFixture(1, 10, 20, SAT)
-    cases = (
-        ("rebook_fixtures_empty", lambda: rebooking_plan([], [])), ("rebook_fixture_self",
-         lambda: rebooking_plan([LeagueFixture(1, 10, 10, SAT)], [])), ("rebook_fixture_duplicate",
-         lambda: rebooking_plan([fixture, fixture], [])),
-        ("rebook_gap", lambda: rebooking_plan([fixture], [], min_gap_days=15)),
-        ("rebook_horizon", lambda: rebooking_plan([fixture], [], horizon_days=0)),
-    )
-    assert_refusals(cases, InputError)
+    with refusal_batch("rebooking_refusals_cases") as case:
+        case('rebook_fixtures_empty', lambda: rebooking_plan([], []))
+        case('rebook_fixture_self', lambda: rebooking_plan([LeagueFixture(1, 10, 10, SAT)], []))
+        case('rebook_fixture_duplicate', lambda: rebooking_plan([fixture, fixture], []))
+        case("rebook_gap", lambda: rebooking_plan([fixture], [], min_gap_days=15))
+        case("rebook_horizon", lambda: rebooking_plan([fixture], [], horizon_days=0))
 
 
 def test_season_cup_displacement_board(repo, setup) -> None:
@@ -151,16 +148,15 @@ def test_rebooking_horizon_boundary() -> None:
 
 def test_rebooking_competition_name_refusals() -> None:
     named_fixture = LeagueFixture(14, 170, 180, SAT)
-    name_cases = (
-        ("rebook_competition_names", lambda: rebooking_plan([named_fixture], [],
-                                cup_competition="league")),
-        ("rebook_competition_names", lambda: rebooking_plan([named_fixture], [],
-                                cup_competition="  ")),
-        ("rebook_competition_names", lambda: rebooking_plan([named_fixture], [],
-                                league_competition="")), ("rebook_gap",
-         lambda: rebooking_plan([named_fixture], [], min_gap_days=-1)), ("rebook_horizon",
-         lambda: rebooking_plan([named_fixture], [], horizon_days=121)),)
-    assert_refusals(name_cases, InputError)
+    with refusal_batch("rebooking_competition_name_refusals_name_cases") as case:
+        case("rebook_competition_names", lambda: rebooking_plan([named_fixture], [],
+                                cup_competition="league"))
+        case("rebook_competition_names", lambda: rebooking_plan([named_fixture], [],
+                                cup_competition="  "))
+        case('rebook_competition_names',
+             lambda: rebooking_plan([named_fixture], [], league_competition=''))
+        case('rebook_gap', lambda: rebooking_plan([named_fixture], [], min_gap_days=-1))
+        case('rebook_horizon', lambda: rebooking_plan([named_fixture], [], horizon_days=121))
     trophy_slots = [_slot(170, "Trophy", 1), _slot(170, "league", 0)]
     trophy_lines = rebooking_plan([named_fixture], trophy_slots,
                                    cup_competition="Trophy", min_gap_days=3)

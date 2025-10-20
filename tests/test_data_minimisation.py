@@ -1,8 +1,7 @@
 """Data minimisation audit board."""
 
 from seasonline.data_minimisation import FieldFact, minimisation_board
-from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_minimisation_fields_judged() -> None:
@@ -29,5 +28,5 @@ def test_minimisation_clean_and_refusal() -> None:
     board = minimisation_board(
         [FieldFact("full_name", "registration", False, True, 10)])
     assert board.minimisation_unjustified == 0
-    assert_refusals([("minimisation_no_fields",
-                      lambda: minimisation_board([]))], InputError)
+    with refusal_batch("minimisation_clean_and_refusal") as case:
+        case('minimisation_no_fields', lambda: minimisation_board([]))
