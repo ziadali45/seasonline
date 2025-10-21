@@ -1,8 +1,7 @@
 """Fan travel mode board."""
 
-from seasonline.errors import InputError
 from seasonline.fan_travel_mode import FanTravelMode, fan_travel_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_fan_mode_share_and_footprint() -> None:
@@ -34,10 +33,9 @@ def test_fan_mode_balanced() -> None:
 
 
 def test_fan_travel_refusals() -> None:
-    assert_refusals([
-        ("fan_travel_no_modes", lambda: fan_travel_board([])),
-        ("fan_travel_mode_unknown",
-         lambda: fan_travel_board([FanTravelMode("scooter", 10, 5)])),
-        ("fan_travel_count_negative",
-         lambda: fan_travel_board([FanTravelMode("car", -1, 5)])),
-    ], InputError)
+    with refusal_batch("fan_travel_refusals") as case:
+        case("fan_travel_no_modes", lambda: fan_travel_board([]))
+        case("fan_travel_mode_unknown",
+         lambda: fan_travel_board([FanTravelMode("scooter", 10, 5)]))
+        case("fan_travel_count_negative",
+         lambda: fan_travel_board([FanTravelMode("car", -1, 5)]))

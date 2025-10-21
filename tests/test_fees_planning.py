@@ -8,7 +8,7 @@ from seasonline.fees_planning import (
     team_fee_forecast,
     waiver_application,
 )
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 TIERS = [(1, 100), (31, 250), (61, 500)]
 
@@ -106,32 +106,33 @@ def test_team_forecast_discount_floors_per_player() -> None:
 
 
 def test_fees_planning_refusal_codes() -> None:
-    assert_refusals([("plan_total", lambda: instalment_plan(0, 3, date(2026, 1, 1))),
-        ("plan_count", lambda: instalment_plan(1000, 0, date(2026, 1, 1))),
-        ("plan_cadence", lambda: instalment_plan(1000, 3, date(2026, 1, 1), cadence="daily")),
-        ("plan_uplift", lambda: instalment_plan(1000, 3, date(2026, 1, 1),
-                                                first_uplift_cents=-1)),
-        ("plan_uplift_too_large", lambda: instalment_plan(1000, 2, date(2026, 1, 1),
-                                                          first_uplift_cents=500)),
-        ("plan_uplift_single", lambda: instalment_plan(1000, 1, date(2026, 1, 1),
-                                                       first_uplift_cents=1)),
-        ("late_principal", lambda: late_fee(-1, 5, tiers=TIERS)),
-        ("late_days", lambda: late_fee(1000, -1, tiers=TIERS)),
-        ("late_flat", lambda: late_fee(1000, 5, tiers=TIERS, flat_fee_cents=-1)),
-        ("late_cap", lambda: late_fee(1000, 5, tiers=TIERS, cap_cents=-1)),
-        ("late_tiers", lambda: late_fee(1000, 5, tiers=[(31, 100), (1, 50)])),
-        ("late_tier_bp", lambda: late_fee(1000, 5, tiers=[(1, 10001)])),
-        ("waiver_fee", lambda: waiver_application(-100, 1000)),
-        ("waiver_bp", lambda: waiver_application(1000, 10001)),
-        ("waiver_cap", lambda: waiver_application(1000, 1000, cap_cents=-1)),
-        ("waiver_scholarship", lambda: waiver_application(1000, 0, scholarship_cents=-1)),
-        ("waiver_over_applied", lambda: waiver_application(1000, 5000, scholarship_cents=501)),
-        ("forecast_roster", lambda: team_fee_forecast(0, 1000)),
-        ("forecast_per_player", lambda: team_fee_forecast(5, -1)),
-        ("forecast_fixed", lambda: team_fee_forecast(5, 1000, fixed_fee_cents=-1)),
-        ("forecast_discount_bp", lambda: team_fee_forecast(
-            5, 1000, sibling_discount_basis_points=10001)),
-        ("forecast_sibling_group", lambda: team_fee_forecast(5, 1000, sibling_groups=[1])),
-        ("forecast_siblings_exceed_roster", lambda: team_fee_forecast(
-            3, 1000, sibling_groups=[2, 2])),
-    ("forecast_instalments", lambda: team_fee_forecast(5, 1000, instalments=0))])
+    with refusal_batch("fees_planning_refusal_codes") as case:
+        case('plan_total', lambda: instalment_plan(0, 3, date(2026, 1, 1)))
+        case("plan_count", lambda: instalment_plan(1000, 0, date(2026, 1, 1)))
+        case("plan_cadence", lambda: instalment_plan(1000, 3, date(2026, 1, 1), cadence="daily"))
+        case("plan_uplift", lambda: instalment_plan(1000, 3, date(2026, 1, 1),
+                                                first_uplift_cents=-1))
+        case("plan_uplift_too_large", lambda: instalment_plan(1000, 2, date(2026, 1, 1),
+                                                          first_uplift_cents=500))
+        case("plan_uplift_single", lambda: instalment_plan(1000, 1, date(2026, 1, 1),
+                                                       first_uplift_cents=1))
+        case("late_principal", lambda: late_fee(-1, 5, tiers=TIERS))
+        case("late_days", lambda: late_fee(1000, -1, tiers=TIERS))
+        case("late_flat", lambda: late_fee(1000, 5, tiers=TIERS, flat_fee_cents=-1))
+        case("late_cap", lambda: late_fee(1000, 5, tiers=TIERS, cap_cents=-1))
+        case("late_tiers", lambda: late_fee(1000, 5, tiers=[(31, 100), (1, 50)]))
+        case("late_tier_bp", lambda: late_fee(1000, 5, tiers=[(1, 10001)]))
+        case("waiver_fee", lambda: waiver_application(-100, 1000))
+        case("waiver_bp", lambda: waiver_application(1000, 10001))
+        case("waiver_cap", lambda: waiver_application(1000, 1000, cap_cents=-1))
+        case("waiver_scholarship", lambda: waiver_application(1000, 0, scholarship_cents=-1))
+        case("waiver_over_applied", lambda: waiver_application(1000, 5000, scholarship_cents=501))
+        case("forecast_roster", lambda: team_fee_forecast(0, 1000))
+        case("forecast_per_player", lambda: team_fee_forecast(5, -1))
+        case("forecast_fixed", lambda: team_fee_forecast(5, 1000, fixed_fee_cents=-1))
+        case("forecast_discount_bp", lambda: team_fee_forecast(
+            5, 1000, sibling_discount_basis_points=10001))
+        case("forecast_sibling_group", lambda: team_fee_forecast(5, 1000, sibling_groups=[1]))
+        case("forecast_siblings_exceed_roster", lambda: team_fee_forecast(
+            3, 1000, sibling_groups=[2, 2]))
+        case('forecast_instalments', lambda: team_fee_forecast(5, 1000, instalments=0))

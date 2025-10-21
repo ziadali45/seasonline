@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 from seasonline.errors import InputError
 from seasonline.fees_reporting import InvoiceFacts, assess_collection_curve
-from tests.factories import assert_refusals
+from tests.factories import assert_refusals, refusal_batch
 
 AS_OF = date(2026, 12, 1)
 
@@ -149,9 +149,8 @@ def test_due_horizon_exact_buckets() -> None:
 def test_due_horizon_refusals_and_property() -> None:
     from seasonline.fees_reporting import assess_due_horizon
 
-    horizon_cases = (("horizon_days", lambda: assess_due_horizon(
-            as_of=AS_OF, invoices=(), horizon_days=0)),)
-    assert_refusals(horizon_cases, InputError)
+    with refusal_batch("due_horizon_refusals_and_property_horizon_cases") as case:
+        case('horizon_days', lambda: assess_due_horizon(as_of=AS_OF, invoices=(), horizon_days=0))
     horizon_rng = random.Random(20270102)
     for _horizon_trial in range(150):
         due_rows = tuple(_invoice(# horizon property rows
