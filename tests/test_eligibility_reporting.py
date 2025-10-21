@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 from seasonline.eligibility_reporting import ExpiryFacts, assess_expiry_horizon
 from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import assert_refusals, refusal_batch
 
 AS_OF = date(2026, 10, 1)
 
@@ -83,12 +83,11 @@ def test_division_census_exact_bands() -> None:
 def test_division_census_refusals_and_property() -> None:
     from seasonline.eligibility_reporting import assess_division_census
 
-    census_cases = (("census_min_age", lambda: assess_division_census(
-            ages=(), min_age=-1)), ("census_max_age", lambda: assess_division_census(
-            ages=(), max_age=-1)), ("census_age_band", lambda: assess_division_census(
-            ages=(), min_age=20, max_age=18)),
-        ("census_age", lambda: assess_division_census(ages=(-3,))),)
-    assert_refusals(census_cases, InputError)
+    with refusal_batch("division_census_refusals_and_property_census_cases") as case:
+        case('census_min_age', lambda: assess_division_census(ages=(), min_age=-1))
+        case('census_max_age', lambda: assess_division_census(ages=(), max_age=-1))
+        case('census_age_band', lambda: assess_division_census(ages=(), min_age=20, max_age=18))
+        case('census_age', lambda: assess_division_census(ages=(-3,)))
     census_rng = random.Random(20270104)
     for _census_trial in range(150):
         ages = tuple(census_rng.randint(10, 40)

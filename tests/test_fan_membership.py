@@ -1,8 +1,7 @@
 """Fan membership board."""
 
-from seasonline.errors import InputError
 from seasonline.fan_membership import MembershipTier, membership_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_membership_churn_and_value_at_risk() -> None:
@@ -22,8 +21,7 @@ def test_membership_churn_and_value_at_risk() -> None:
 
 
 def test_membership_refusals() -> None:
-    assert_refusals([
-        ("membership_no_tiers", lambda: membership_board([])),
-        ("membership_count_negative",
-         lambda: membership_board([MembershipTier("standard", -1, 0, 0, 1)])),
-    ], InputError)
+    with refusal_batch("membership_refusals") as case:
+        case("membership_no_tiers", lambda: membership_board([]))
+        case("membership_count_negative",
+         lambda: membership_board([MembershipTier("standard", -1, 0, 0, 1)]))
