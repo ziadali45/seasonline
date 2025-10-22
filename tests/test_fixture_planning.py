@@ -7,7 +7,7 @@ import pytest
 from seasonline import fixture_constraints as rules
 from seasonline import fixture_planning as plan
 from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import assert_refusals, refusal_batch
 
 TEAMS = (11, 22, 33, 44)
 VENUES = {11: 101, 22: 102, 33: 101, 44: None}
@@ -56,14 +56,17 @@ def test_odd_team_count_mirrors_with_byes() -> None:
 
 
 def test_calendar_input_refusals() -> None:
-    assert_refusals([("calendar_gap", lambda: plan.mirrored_calendar(
-            TEAMS, VENUES, first_round_on=date(2026, 9, 5), kickoff_minutes=900, round_gap_days=0)),
-        ("calendar_kickoff", lambda: plan.mirrored_calendar(
-            TEAMS, VENUES, first_round_on=date(2026, 9, 5), kickoff_minutes=1440)),
-        ("calendar_venue_team", lambda: plan.mirrored_calendar(
-            TEAMS, {99: 101}, first_round_on=date(2026, 9, 5), kickoff_minutes=900)),
-        ("round_robin_teams", lambda: plan.mirrored_calendar(
-            (11,), {}, first_round_on=date(2026, 9, 5), kickoff_minutes=900)),], InputError)
+    with refusal_batch("calendar_input_refusals") as case:
+        case('calendar_gap',
+             lambda: plan.mirrored_calendar(TEAMS, VENUES, first_round_on=date(2026, 9, 5),
+             kickoff_minutes=900, round_gap_days=0))
+        case("calendar_kickoff", lambda: plan.mirrored_calendar(
+            TEAMS, VENUES, first_round_on=date(2026, 9, 5), kickoff_minutes=1440))
+        case("calendar_venue_team", lambda: plan.mirrored_calendar(
+            TEAMS, {99: 101}, first_round_on=date(2026, 9, 5), kickoff_minutes=900))
+        case('round_robin_teams',
+             lambda: plan.mirrored_calendar((11,), {}, first_round_on=date(2026, 9, 5),
+             kickoff_minutes=900))
 
 
 @pytest.mark.parametrize("broken", ["leg", "swap", "date"])
@@ -117,11 +120,13 @@ def test_rest_hours_and_double_header_rules() -> None:
 
 
 def test_blackout_and_rest_input_refusals() -> None:
-    assert_refusals([("blackout_window", lambda: rules.Blackout(1, date(2026, 9, 5), 900, 900)),
-        ("blackout_duration", lambda: rules.blackout_blockers(
-            101, date(2026, 9, 5), 900, 0, BLACKOUTS)),
-        ("rest_hours_negative", lambda: rules.rest_blockers(
-            _moment(9, 11, date(2026, 9, 5), 900), [], min_rest_hours=-1)),], InputError)
+    with refusal_batch("blackout_and_rest_input_refusals") as case:
+        case('blackout_window', lambda: rules.Blackout(1, date(2026, 9, 5), 900, 900))
+        case("blackout_duration", lambda: rules.blackout_blockers(
+            101, date(2026, 9, 5), 900, 0, BLACKOUTS))
+        case('rest_hours_negative',
+             lambda: rules.rest_blockers(_moment(9, 11, date(2026, 9, 5), 900), [],
+             min_rest_hours=-1))
 
 
 @pytest.mark.parametrize(("tier", "role", "level"), [
@@ -194,11 +199,12 @@ def test_cascade_blockers_blackout_pitch_and_rest() -> None:
 
 def test_cascade_input_refusals() -> None:
     planning_calendar = _cascade_calendar()
-    assert_refusals([("cascade_window", lambda: rules.reschedule_cascade(
-            planning_calendar[0], new_day=date(2026, 9, 19), new_kickoff_minutes=900,
-            new_venue_id=101, new_pitch=1, calendar=planning_calendar,
-            duration_minutes=120, min_rest_hours=0, cascade_days=-1)),
-        ("cascade_pitch", lambda: rules.reschedule_cascade(
-            planning_calendar[0], new_day=date(2026, 9, 19), new_kickoff_minutes=900,
-            new_venue_id=101, new_pitch=0, calendar=planning_calendar,
-            duration_minutes=120, min_rest_hours=0)),], InputError)
+    with refusal_batch("cascade_input_refusals") as case:
+        case('cascade_window',
+             lambda: rules.reschedule_cascade(planning_calendar[0], new_day=date(2026, 9, 19),
+             new_kickoff_minutes=900, new_venue_id=101, new_pitch=1, calendar=planning_calendar,
+             duration_minutes=120, min_rest_hours=0, cascade_days=-1))
+        case('cascade_pitch',
+             lambda: rules.reschedule_cascade(planning_calendar[0], new_day=date(2026, 9, 19),
+             new_kickoff_minutes=900, new_venue_id=101, new_pitch=0, calendar=planning_calendar,
+             duration_minutes=120, min_rest_hours=0))

@@ -3,7 +3,7 @@
 from datetime import date
 
 from seasonline.harmonisation import DatedFixture, clash_lines
-from tests.factories import assert_refusals
+from tests.factories import assert_refusals, refusal_batch
 
 SEP5 = date(2026, 9, 5)
 SEP6 = date(2026, 9, 6)
@@ -40,18 +40,19 @@ def test_clash_board_ignores_same_competition_double_headers() -> None:
 
 
 def test_clash_inputs_refuse_typed() -> None:
-    assert_refusals((("harm_fixtures_empty", lambda: clash_lines(())),
-        ("harm_fixture_id", lambda: clash_lines((_harm_fixture(0, "Cup", SEP5, "A", "B"),))),
-        ("harm_fixture_duplicate", lambda: clash_lines((
-            _harm_fixture(8, "Cup", SEP5, "A", "B"), _harm_fixture(8, "Cup", SEP6, "A", "C")))),
-        ("harm_competition_blank", lambda: clash_lines((_harm_fixture(9, " ", SEP5, "A", "B"),))),
-        ("harm_club_blank", lambda: clash_lines((_harm_fixture(10, "Cup", SEP5, "", "B"),))),
-        ("harm_club_self", lambda: clash_lines((_harm_fixture(11, "Cup", SEP5, "A", "A"),))),
-        ("harm_venue_blank", lambda: clash_lines((
-            _harm_fixture(12, "Cup", SEP5, "A", "B", venue=" "),))),
-        ("harm_officials_bad", lambda: clash_lines((
-            _harm_fixture(13, "Cup", SEP5, "A", "B", officials=("Ref", "Ref")),))),
-    ))
+    with refusal_batch("clash_inputs_refuse_typed") as case:
+        case('harm_fixtures_empty', lambda: clash_lines(()))
+        case("harm_fixture_id", lambda: clash_lines((_harm_fixture(0, "Cup", SEP5, "A", "B"),)))
+        case("harm_fixture_duplicate", lambda: clash_lines((
+            _harm_fixture(8, "Cup", SEP5, "A", "B"), _harm_fixture(8, "Cup", SEP6, "A", "C"))))
+        case("harm_competition_blank",
+             lambda: clash_lines((_harm_fixture(9, " ", SEP5, "A", "B"),)))
+        case("harm_club_blank", lambda: clash_lines((_harm_fixture(10, "Cup", SEP5, "", "B"),)))
+        case("harm_club_self", lambda: clash_lines((_harm_fixture(11, "Cup", SEP5, "A", "A"),)))
+        case("harm_venue_blank", lambda: clash_lines((
+            _harm_fixture(12, "Cup", SEP5, "A", "B", venue=" "),)))
+        case("harm_officials_bad", lambda: clash_lines((
+            _harm_fixture(13, "Cup", SEP5, "A", "B", officials=("Ref", "Ref")),)))
 
 
 def test_protected_window_and_buffer_breaches_are_distinct() -> None:
@@ -116,11 +117,11 @@ def test_density_bounds_refuse_typed() -> None:
     from seasonline.harmonisation import density_lines
 
     density_one = (_harm_fixture(35, "Cup", SEP5, "A", "B"),)
-    assert_refusals((("harm_density_window", lambda: density_lines(density_one, window_days=0)),
-        ("harm_density_window", lambda: density_lines(density_one, window_days=93)),
-        ("harm_density_cap", lambda: density_lines(density_one, max_in_window=0)),
-        ("harm_density_cap", lambda: density_lines(density_one, max_in_window=32)),
-    ))
+    with refusal_batch("density_bounds_refuse_typed") as case:
+        case('harm_density_window', lambda: density_lines(density_one, window_days=0))
+        case("harm_density_window", lambda: density_lines(density_one, window_days=93))
+        case("harm_density_cap", lambda: density_lines(density_one, max_in_window=0))
+        case("harm_density_cap", lambda: density_lines(density_one, max_in_window=32))
     density_single = density_lines(density_one, window_days=7, max_in_window=1)
     assert [row.density_verdict for row in density_single] == ["clear", "clear"]
 

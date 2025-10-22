@@ -1,8 +1,7 @@
 """Floodlight uniformity board."""
 
-from seasonline.errors import InputError
 from seasonline.floodlight_grid import lux_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_lux_uniform_grid() -> None:
@@ -25,7 +24,6 @@ def test_lux_dark_corner_fails_uniformity() -> None:
 
 
 def test_lux_refusals() -> None:
-    assert_refusals([
-        ("lux_no_readings", lambda: lux_board([], min_average_lux=750)),
-        ("lux_reading_negative", lambda: lux_board([800, -1], min_average_lux=750)),
-    ], InputError)
+    with refusal_batch("lux_refusals") as case:
+        case("lux_no_readings", lambda: lux_board([], min_average_lux=750))
+        case("lux_reading_negative", lambda: lux_board([800, -1], min_average_lux=750))

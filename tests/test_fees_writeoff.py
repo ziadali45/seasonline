@@ -2,9 +2,8 @@
 
 import random
 
-from seasonline.errors import InputError
 from seasonline.fees_writeoff import assess_write_off
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 BASE = {"invoice_status": "overdue", "balance_cents": 10000,
         "amount_cents": 4000, "reason": "hardship",
@@ -34,16 +33,15 @@ def test_write_off_blockers_accumulate() -> None:
 
 
 def test_write_off_input_refusals() -> None:
-    assert_refusals([("write_off_amount",
-                      lambda: assess_write_off(**{**BASE, "amount_cents": 0})),
-        ("write_off_balance",
-         lambda: assess_write_off(**{**BASE, "balance_cents": -1})),
-        ("write_off_reason",
-         lambda: assess_write_off(**{**BASE, "reason": "  "})),
-        ("write_off_requester",
-         lambda: assess_write_off(**{**BASE, "requested_by": ""})),
-        ("date_format",
-         lambda: assess_write_off(**{**BASE, "requested_on": "10/09/2026"}))],InputError)
+    with refusal_batch("write_off_input_refusals") as case:
+        case('write_off_amount', lambda: assess_write_off(**{**BASE, 'amount_cents': 0}))
+        case("write_off_balance",
+         lambda: assess_write_off(**{**BASE, "balance_cents": -1}))
+        case("write_off_reason",
+         lambda: assess_write_off(**{**BASE, "reason": "  "}))
+        case("write_off_requester",
+         lambda: assess_write_off(**{**BASE, "requested_by": ""}))
+        case('date_format', lambda: assess_write_off(**{**BASE, 'requested_on': '10/09/2026'}))
 
 
 def test_write_off_property_remaining_sums_to_balance() -> None:
