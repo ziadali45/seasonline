@@ -1,8 +1,7 @@
 """Incident severity trend board."""
 
-from seasonline.errors import InputError
 from seasonline.incident_trend import IncidentPeriod, trend_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_trend_worsening_despite_fewer_minor() -> None:
@@ -34,12 +33,12 @@ def test_trend_improving_and_stable() -> None:
 
 
 def test_trend_refusals() -> None:
-    assert_refusals([
-        ("trend_too_few_periods", lambda: trend_board([IncidentPeriod('Sep', {'minor': 1}, 10)])),
-        ("trend_severity_unknown",
+    with refusal_batch("trend_refusals") as case:
+        case("trend_too_few_periods",
+             lambda: trend_board([IncidentPeriod('Sep', {'minor': 1}, 10)]))
+        case("trend_severity_unknown",
          lambda: trend_board(
-             [IncidentPeriod('Sep', {'grave': 1}, 10), IncidentPeriod('Oct', {'minor': 1}, 10)])),
-        ("trend_fixtures_not_positive",
+             [IncidentPeriod('Sep', {'grave': 1}, 10), IncidentPeriod('Oct', {'minor': 1}, 10)]))
+        case("trend_fixtures_not_positive",
          lambda: trend_board(
-             [IncidentPeriod('Sep', {'minor': 1}, 0), IncidentPeriod('Oct', {'minor': 1}, 10)])),
-    ], InputError)
+             [IncidentPeriod('Sep', {'minor': 1}, 0), IncidentPeriod('Oct', {'minor': 1}, 10)]))
