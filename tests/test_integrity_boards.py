@@ -2,9 +2,8 @@
 
 from dataclasses import replace
 
-from seasonline.errors import InputError
 from seasonline.integrity_boards import DisciplineFact, discipline_lines
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_discipline_lines_flag_anomaly_backlog_and_points() -> None:
@@ -26,19 +25,20 @@ def test_discipline_lines_flag_anomaly_backlog_and_points() -> None:
 
 def test_discipline_lines_refuse_malformed_facts() -> None:
     watch_fact = DisciplineFact("Alpha", 2, 1, 1)
-    assert_refusals((("watch_discipline_empty", lambda: discipline_lines(())),
-        ("watch_discipline_floor",
-         lambda: discipline_lines((watch_fact,), min_cases=0)),
-        ("watch_discipline_multiple",
-         lambda: discipline_lines((watch_fact,), anomaly_bp=9999)),
-        ("watch_discipline_open",
-         lambda: discipline_lines((watch_fact,), open_floor=0)),
-        ("watch_discipline_names",
-         lambda: discipline_lines((replace(watch_fact, disc_subject=" "),))),
-        ("watch_discipline_duplicate",
-         lambda: discipline_lines((watch_fact, watch_fact))),
-        ("watch_discipline_counts",
-         lambda: discipline_lines((replace(watch_fact, disc_open=5),))),), InputError)
+    with refusal_batch("discipline_lines_refuse_malformed_facts") as case:
+        case('watch_discipline_empty', lambda: discipline_lines(()))
+        case("watch_discipline_floor",
+         lambda: discipline_lines((watch_fact,), min_cases=0))
+        case("watch_discipline_multiple",
+         lambda: discipline_lines((watch_fact,), anomaly_bp=9999))
+        case("watch_discipline_open",
+         lambda: discipline_lines((watch_fact,), open_floor=0))
+        case("watch_discipline_names",
+         lambda: discipline_lines((replace(watch_fact, disc_subject=" "),)))
+        case("watch_discipline_duplicate",
+         lambda: discipline_lines((watch_fact, watch_fact)))
+        case('watch_discipline_counts',
+             lambda: discipline_lines((replace(watch_fact, disc_open=5),)))
 
 
 def test_movement_lines_flag_disruption_and_missing_reason() -> None:
@@ -59,14 +59,15 @@ def test_movement_lines_refuse_malformed_facts() -> None:
     from seasonline.integrity_boards import MovementFact, movement_lines
 
     watch_fact = MovementFact("Alpha", 4, 1)
-    assert_refusals((("watch_movement_empty", lambda: movement_lines(())),
-        ("watch_movement_floor", lambda: movement_lines((watch_fact,), min_disrupted=0)),
-        ("watch_movement_share", lambda: movement_lines((watch_fact,), disruption_bp=0)),
-        ("watch_movement_names",
-         lambda: movement_lines((replace(watch_fact, move_club=" "),))),
-        ("watch_movement_duplicate", lambda: movement_lines((watch_fact, watch_fact))),
-        ("watch_movement_counts",
-         lambda: movement_lines((replace(watch_fact, move_postponed=5),))),), InputError)
+    with refusal_batch("movement_lines_refuse_malformed_facts") as case:
+        case('watch_movement_empty', lambda: movement_lines(()))
+        case("watch_movement_floor", lambda: movement_lines((watch_fact,), min_disrupted=0))
+        case("watch_movement_share", lambda: movement_lines((watch_fact,), disruption_bp=0))
+        case("watch_movement_names",
+         lambda: movement_lines((replace(watch_fact, move_club=" "),)))
+        case("watch_movement_duplicate", lambda: movement_lines((watch_fact, watch_fact)))
+        case('watch_movement_counts',
+             lambda: movement_lines((replace(watch_fact, move_postponed=5),)))
 
 
 def test_conflict_lines_flag_affiliated_appointments() -> None:
@@ -91,8 +92,9 @@ def test_declaration_coverage_is_exact_and_uncapped() -> None:
     assert declaration_coverage(4, 1) == (2500, "partial")
     assert declaration_coverage(4, 0) == (0, "none_declared")
     assert declaration_coverage(4, 5) == (12500, "excess_declarations")
-    assert_refusals((("watch_declaration_panel", lambda: declaration_coverage(0, 0)),
-        ("watch_declaration_count", lambda: declaration_coverage(4, -1)),), InputError)
+    with refusal_batch("declaration_coverage_is_exact_and_uncapped") as case:
+        case('watch_declaration_panel', lambda: declaration_coverage(0, 0))
+        case('watch_declaration_count', lambda: declaration_coverage(4, -1))
 
 
 def test_discipline_fine_heavy_leg_and_exact_shares() -> None:
@@ -111,9 +113,9 @@ def test_discipline_fine_heavy_leg_and_exact_shares() -> None:
     watch_gamma = next(row for row in watch_board if row.disc_subject == "Gamma")
     assert watch_gamma.disc_fine_per_case_cents is None
     assert watch_gamma.disc_decided_bp == 0 and watch_gamma.disc_share_basis_points == 0
-    assert_refusals((("watch_discipline_fine",
-        lambda: discipline_lines((DisciplineFact("Alpha", 1),),
-                                 fine_floor_cents=-1)),), InputError)
+    with refusal_batch("discipline_fine_heavy_leg_and_exact_shares") as case:
+        case('watch_discipline_fine',
+             lambda: discipline_lines((DisciplineFact('Alpha', 1),), fine_floor_cents=-1))
 
 
 def test_discipline_shares_never_exceed_whole() -> None:

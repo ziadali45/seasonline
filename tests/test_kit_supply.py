@@ -1,8 +1,7 @@
 """Kit supply board."""
 
-from seasonline.errors import InputError
 from seasonline.kit_supply import KitSize, kit_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_kit_shortfall_per_size() -> None:
@@ -19,8 +18,7 @@ def test_kit_shortfall_per_size() -> None:
 
 
 def test_kit_refusals() -> None:
-    assert_refusals([
-        ("kit_no_sizes", lambda: kit_board([])),
-        ("kit_count_negative",
-         lambda: kit_board([KitSize("M", -1, 0, 0)])),
-    ], InputError)
+    with refusal_batch("kit_refusals") as case:
+        case("kit_no_sizes", lambda: kit_board([]))
+        case("kit_count_negative",
+         lambda: kit_board([KitSize("M", -1, 0, 0)]))

@@ -3,9 +3,8 @@
 from dataclasses import replace
 from datetime import date
 
-from seasonline.errors import InputError
 from seasonline.integrity_monitor import ResultFact, checked_results
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def result_row(fixture_id: int = 1, **overrides: object) -> ResultFact:
@@ -26,22 +25,22 @@ def test_checked_results_sorts_by_date_then_id() -> None:
 
 
 def test_checked_results_refuses_malformed_facts() -> None:
-    assert_refusals((("watch_results_empty", lambda: checked_results(())),
-        ("watch_fixture_id", lambda: checked_results((result_row(0),))),
-        ("watch_fixture_duplicate",
-         lambda: checked_results((result_row(1), result_row(1)))),
-        ("watch_names_blank", lambda: checked_results((result_row(res_home=" "),))),
-        ("watch_club_self", lambda: checked_results((result_row(res_away="Alpha"),))),
-        ("watch_score_partial",
-         lambda: checked_results((result_row(res_away_score=None),))),
-        ("watch_score_negative",
-         lambda: checked_results((result_row(res_home_score=-1),))),
-        ("watch_half_above_final",
-         lambda: checked_results((result_row(res_home_half=3),))),
-        ("watch_late_goals",
-         lambda: checked_results((result_row(res_late_home_goals=3),))),
-        ("watch_status_blank",
-         lambda: checked_results((result_row(res_status=" "),))),), InputError)
+    with refusal_batch("checked_results_refuses_malformed_facts") as case:
+        case('watch_results_empty', lambda: checked_results(()))
+        case("watch_fixture_id", lambda: checked_results((result_row(0),)))
+        case("watch_fixture_duplicate",
+         lambda: checked_results((result_row(1), result_row(1))))
+        case("watch_names_blank", lambda: checked_results((result_row(res_home=" "),)))
+        case("watch_club_self", lambda: checked_results((result_row(res_away="Alpha"),)))
+        case("watch_score_partial",
+         lambda: checked_results((result_row(res_away_score=None),)))
+        case("watch_score_negative",
+         lambda: checked_results((result_row(res_home_score=-1),)))
+        case("watch_half_above_final",
+         lambda: checked_results((result_row(res_home_half=3),)))
+        case("watch_late_goals",
+         lambda: checked_results((result_row(res_late_home_goals=3),)))
+        case('watch_status_blank', lambda: checked_results((result_row(res_status=' '),)))
 
 
 def test_checked_results_keeps_missing_half_visible() -> None:
@@ -96,12 +95,11 @@ def test_pattern_lines_unmeasured_half_and_disputed() -> None:
 def test_pattern_lines_refuse_bad_thresholds() -> None:
     from seasonline.integrity_monitor import pattern_lines
 
-    assert_refusals((("watch_blowout_margin",
-         lambda: pattern_lines((result_row(),), blowout_margin=0)),
-        ("watch_outlier_bp",
-         lambda: pattern_lines((result_row(),), outlier_bp=9999)),
-        ("watch_late_flurry",
-         lambda: pattern_lines((result_row(),), late_flurry_goals=0)),), InputError)
+    with refusal_batch("pattern_lines_refuse_bad_thresholds") as case:
+        case('watch_blowout_margin', lambda: pattern_lines((result_row(),), blowout_margin=0))
+        case("watch_outlier_bp",
+         lambda: pattern_lines((result_row(),), outlier_bp=9999))
+        case('watch_late_flurry', lambda: pattern_lines((result_row(),), late_flurry_goals=0))
 
 
 def test_pattern_severity_is_monotone_in_margin() -> None:
@@ -139,17 +137,17 @@ def test_pairing_lines_refuse_malformed_facts() -> None:
     from seasonline.integrity_monitor import PairingFact, pairing_lines
 
     watch_fact = PairingFact(1, "Ref One", "Alpha", 2, 1)
-    assert_refusals((("watch_pairings_empty", lambda: pairing_lines(())),
-        ("watch_pairing_floor",
-         lambda: pairing_lines((watch_fact,), min_appointments=0)),
-        ("watch_pairing_share",
-         lambda: pairing_lines((watch_fact,), concentrated_bp=0)),
-        ("watch_pairing_names",
-         lambda: pairing_lines((replace(watch_fact, pair_club=" "),))),
-        ("watch_pairing_counts",
-         lambda: pairing_lines((replace(watch_fact, pair_home_appointments=3),))),
-        ("watch_pairing_duplicate",
-         lambda: pairing_lines((watch_fact, watch_fact))),), InputError)
+    with refusal_batch("pairing_lines_refuse_malformed_facts") as case:
+        case('watch_pairings_empty', lambda: pairing_lines(()))
+        case("watch_pairing_floor",
+         lambda: pairing_lines((watch_fact,), min_appointments=0))
+        case("watch_pairing_share",
+         lambda: pairing_lines((watch_fact,), concentrated_bp=0))
+        case("watch_pairing_names",
+         lambda: pairing_lines((replace(watch_fact, pair_club=" "),)))
+        case("watch_pairing_counts",
+         lambda: pairing_lines((replace(watch_fact, pair_home_appointments=3),)))
+        case('watch_pairing_duplicate', lambda: pairing_lines((watch_fact, watch_fact)))
 
 
 def test_pattern_board_is_order_independent() -> None:
