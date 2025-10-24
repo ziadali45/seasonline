@@ -1,8 +1,7 @@
 """Media rights delivery board."""
 
-from seasonline.errors import InputError
 from seasonline.media_rights_value import MediaPackage, media_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_media_make_good_exact() -> None:
@@ -22,8 +21,7 @@ def test_media_make_good_exact() -> None:
 
 
 def test_media_refusals() -> None:
-    assert_refusals([
-        ("media_no_packages", lambda: media_board([])),
-        ("media_count_negative",
-         lambda: media_board([MediaPackage("x", -1, 0, 1)])),
-    ], InputError)
+    with refusal_batch("media_refusals") as case:
+        case("media_no_packages", lambda: media_board([]))
+        case("media_count_negative",
+         lambda: media_board([MediaPackage("x", -1, 0, 1)]))
