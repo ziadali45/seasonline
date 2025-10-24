@@ -9,7 +9,7 @@ from seasonline.matchday_sheets import (
     parse_player_ids,
     validate_sheet_shape,
 )
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 FULL = SheetLimits(min_starters=7, max_starters=11, max_bench=7)
 ELEVEN = tuple(range(101, 112))
@@ -24,8 +24,8 @@ def test_parse_player_ids_accepts_canonical_lists(text, expected) -> None:
 
 @pytest.mark.parametrize("bad", ["0", "-3", "abc", "1,,2", "1.5", "1, x"])
 def test_parse_player_ids_refuses_non_ids(bad: str) -> None:
-    assert_refusals([("sheet_starters_invalid",
-                      lambda: parse_player_ids(bad, field="starters"))])
+    with refusal_batch("parse_player_ids_refuses_non_ids") as case:
+        case('sheet_starters_invalid', lambda: parse_player_ids(bad, field='starters'))
 
 
 def test_format_player_ids_round_trips() -> None:
@@ -44,8 +44,8 @@ def test_formation_lines_parse(formation: str, lines: tuple) -> None:
 
 @pytest.mark.parametrize("bad", ["442", "4-4-0", "4-4-7", "a-b-c", "1-1-1-1-1-1", ""])
 def test_formation_lines_refuse_malformed(bad: str) -> None:
-    assert_refusals([("sheet_formation_invalid",
-                      lambda: formation_lines(bad))])
+    with refusal_batch("formation_lines_refuse_malformed") as case:
+        case('sheet_formation_invalid', lambda: formation_lines(bad))
 
 
 def test_valid_full_sheet_has_no_blockers() -> None:
@@ -76,12 +76,13 @@ def test_sheet_shape_blockers_exact(starters, bench, captain,formation, blockers
 
 
 def test_sheet_limits_must_be_sane() -> None:
-    assert_refusals([("sheet_limits_invalid", lambda: validate_sheet_shape(
-            ELEVEN, (), None, None, SheetLimits(0, 11, 7))),
-        ("sheet_limits_invalid", lambda: validate_sheet_shape(
-            ELEVEN, (), None, None, SheetLimits(8, 7, 7))),
-        ("sheet_limits_invalid", lambda: validate_sheet_shape(
-            ELEVEN, (), None, None, SheetLimits(7, 11, -1))),])
+    with refusal_batch("sheet_limits_must_be_sane") as case:
+        case('sheet_limits_invalid',
+             lambda: validate_sheet_shape(ELEVEN, (), None, None, SheetLimits(0, 11, 7)))
+        case("sheet_limits_invalid", lambda: validate_sheet_shape(
+            ELEVEN, (), None, None, SheetLimits(8, 7, 7)))
+        case('sheet_limits_invalid',
+             lambda: validate_sheet_shape(ELEVEN, (), None, None, SheetLimits(7, 11, -1)))
 
 
 def test_small_sided_sheet_at_exact_limits() -> None:
@@ -152,5 +153,5 @@ def test_lineup_accumulates_every_blocker_in_order() -> None:
 def test_lineup_refuses_non_iso_fixture_date() -> None:
     from seasonline.matchday_sheets import lineup_eligibility
 
-    assert_refusals([("sheet_fixture_date_invalid",
-                      lambda: lineup_eligibility((), "05/09/2026"))])
+    with refusal_batch("lineup_refuses_non_iso_fixture_date") as case:
+        case('sheet_fixture_date_invalid', lambda: lineup_eligibility((), '05/09/2026'))

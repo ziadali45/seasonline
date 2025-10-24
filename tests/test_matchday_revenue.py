@@ -1,8 +1,7 @@
 """Matchday revenue mix board."""
 
-from seasonline.errors import InputError
 from seasonline.matchday_revenue import RevenueStream, revenue_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_revenue_mix_and_yield() -> None:
@@ -25,9 +24,8 @@ def test_revenue_concentration_and_refusals() -> None:
     ], attendance=10000)
     assert board.revenue_lines[0].revenue_line_verdict == "concentrated"
     assert board.revenue_verdict == "concentrated_mix"
-    assert_refusals([
-        ("revenue_no_streams", lambda: revenue_board([], attendance=1)),
-        ("revenue_amount_negative",
+    with refusal_batch("revenue_concentration_and_refusals") as case:
+        case("revenue_no_streams", lambda: revenue_board([], attendance=1))
+        case("revenue_amount_negative",
          lambda: revenue_board([RevenueStream("tickets", -1)],
-                               attendance=1)),
-    ], InputError)
+                               attendance=1))

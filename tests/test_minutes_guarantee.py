@@ -1,8 +1,7 @@
 """Minutes guarantee board."""
 
-from seasonline.errors import InputError
 from seasonline.minutes_guarantee import GuaranteePlayer, guarantee_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_guarantee_prorated_shortfalls() -> None:
@@ -23,13 +22,12 @@ def test_guarantee_prorated_shortfalls() -> None:
 
 
 def test_guarantee_refusals() -> None:
-    assert_refusals([
-        ("guarantee_no_players",
-         lambda: guarantee_board([], season_elapsed_bp=5000)),
-        ("guarantee_elapsed_out_of_range",
+    with refusal_batch("guarantee_refusals") as case:
+        case("guarantee_no_players",
+         lambda: guarantee_board([], season_elapsed_bp=5000))
+        case("guarantee_elapsed_out_of_range",
          lambda: guarantee_board([GuaranteePlayer("Alex", 1, 0, 0)],
-                                 season_elapsed_bp=10001)),
-        ("guarantee_count_negative",
+                                 season_elapsed_bp=10001))
+        case("guarantee_count_negative",
          lambda: guarantee_board([GuaranteePlayer("Alex", -1, 0, 0)],
-                                 season_elapsed_bp=5000)),
-    ], InputError)
+                                 season_elapsed_bp=5000))

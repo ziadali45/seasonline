@@ -1,8 +1,7 @@
 """Medical data access board."""
 
-from seasonline.errors import InputError
 from seasonline.medical_data_access import MedicalGrant, medical_access_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_medical_access_against_ceilings() -> None:
@@ -31,15 +30,14 @@ def test_medical_access_all_within() -> None:
 
 
 def test_medical_access_refusals() -> None:
-    assert_refusals([
-        ("medical_access_no_grants", lambda: medical_access_board([])),
-        ("medical_access_role_unknown",
+    with refusal_batch("medical_access_refusals") as case:
+        case("medical_access_no_grants", lambda: medical_access_board([]))
+        case("medical_access_role_unknown",
          lambda: medical_access_board(
-             [MedicalGrant("sponsor", "none", 0)])),
-        ("medical_access_level_unknown",
+             [MedicalGrant("sponsor", "none", 0)]))
+        case("medical_access_level_unknown",
          lambda: medical_access_board(
-             [MedicalGrant("coach", "everything", 0)])),
-        ("medical_access_count_negative",
+             [MedicalGrant("coach", "everything", 0)]))
+        case("medical_access_count_negative",
          lambda: medical_access_board(
-             [MedicalGrant("coach", "none", -1)])),
-    ], InputError)
+             [MedicalGrant("coach", "none", -1)]))
