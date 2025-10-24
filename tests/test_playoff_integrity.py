@@ -1,8 +1,7 @@
 """Bracket progression audit: impossible stored progression is named."""
 
-from seasonline.errors import InputError
 from seasonline.playoff_integrity import SlotFact, audit_progression
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def _sound_bracket() -> tuple[SlotFact, ...]:
@@ -64,15 +63,16 @@ def test_same_team_both_sides_and_multiple_finals() -> None:
 
 
 def test_audit_refusals_are_typed() -> None:
-    assert_refusals((("audit_empty", lambda: audit_progression(())),
-        ("audit_round", lambda: audit_progression((SlotFact("play-in", 1, "seeded", "A", "B"),))),
-        ("audit_status", lambda: audit_progression((SlotFact("final", 1, "played", "A", "B"),))),
-        ("audit_slot", lambda: audit_progression((SlotFact("final", 0, "seeded", "A", "B"),))),
-        ("audit_seed", lambda: audit_progression(
-            (SlotFact("final", 1, "seeded", "A", "B", None, 65),))),
-        ("audit_duplicate_slot", lambda: audit_progression(
-            (SlotFact("final", 1, "seeded", "A", "B"), SlotFact("final", 1, "seeded", "C", "D")))),
-    ), InputError)
+    with refusal_batch("audit_refusals_are_typed") as case:
+        case('audit_empty', lambda: audit_progression(()))
+        case("audit_round",
+             lambda: audit_progression((SlotFact("play-in", 1, "seeded", "A", "B"),)))
+        case("audit_status", lambda: audit_progression((SlotFact("final", 1, "played", "A", "B"),)))
+        case("audit_slot", lambda: audit_progression((SlotFact("final", 0, "seeded", "A", "B"),)))
+        case("audit_seed", lambda: audit_progression(
+            (SlotFact("final", 1, "seeded", "A", "B", None, 65),)))
+        case("audit_duplicate_slot", lambda: audit_progression(
+            (SlotFact("final", 1, "seeded", "A", "B"), SlotFact("final", 1, "seeded", "C", "D"))))
 
 
 def test_verify_tie_record_agrees_with_ladder() -> None:
