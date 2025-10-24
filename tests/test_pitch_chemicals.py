@@ -1,8 +1,7 @@
 """Pitch chemicals board."""
 
-from seasonline.errors import InputError
 from seasonline.pitch_chemicals import ChemicalPitch, chemical_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_chemical_caps_and_buffer_judged() -> None:
@@ -35,8 +34,7 @@ def test_chemical_caps_declared() -> None:
 
 
 def test_chemical_refusals() -> None:
-    assert_refusals([
-        ("chemical_no_pitches", lambda: chemical_board([])),
-        ("chemical_count_negative",
-         lambda: chemical_board([ChemicalPitch("main", -1, 0, True, 1)])),
-    ], InputError)
+    with refusal_batch("chemical_refusals") as case:
+        case("chemical_no_pitches", lambda: chemical_board([]))
+        case("chemical_count_negative",
+         lambda: chemical_board([ChemicalPitch("main", -1, 0, True, 1)]))

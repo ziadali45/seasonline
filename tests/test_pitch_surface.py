@@ -1,8 +1,7 @@
 """Pitch surface board."""
 
-from seasonline.errors import InputError
 from seasonline.pitch_surface import PitchReading, pitch_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 BANDS = {"max_hardness": 120, "min_moisture_bp": 1500,
          "max_moisture_bp": 3500}
@@ -31,10 +30,9 @@ def test_pitch_too_hard_and_moisture() -> None:
 
 
 def test_pitch_refusals() -> None:
-    assert_refusals([
-        ("pitch_no_readings", lambda: pitch_board([], **BANDS)),
-        ("pitch_moisture_band_inverted",
+    with refusal_batch("pitch_refusals") as case:
+        case("pitch_no_readings", lambda: pitch_board([], **BANDS))
+        case("pitch_moisture_band_inverted",
          lambda: pitch_board(
              [PitchReading('centre', 90, 2200)], max_hardness=120, min_moisture_bp=3500,
-             max_moisture_bp=1500)),
-    ], InputError)
+             max_moisture_bp=1500))
