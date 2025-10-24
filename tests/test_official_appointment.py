@@ -2,13 +2,12 @@
 
 import random
 
-from seasonline.errors import InputError
 from seasonline.official_appointment import (
     ConflictDeclaration,
     appointment_gate,
     eligible_tiers,
 )
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def _gate(grade: int, tier: int = 1, role: str = "referee", *,
@@ -60,20 +59,18 @@ def test_conflict_current_and_cooling_off() -> None:
 
 
 def test_appointment_refusals() -> None:
-    appointment_cases = (
-        ("appointment_grade_range", lambda: _gate(11)),
-        ("appointment_max_tier", lambda: eligible_tiers(5, "referee", max_tier=21)),
-        ("appointment_club_blank", lambda: _gate(6, home_club=" ")),
-        ("appointment_clubs_same", lambda: _gate(6, away_club="Alpha")),
-        ("appointment_cooling_off", lambda: _gate(6, cooling_off_days=3651)),
-        ("appointment_conflict_club",
-         lambda: _gate(6, declarations=(ConflictDeclaration(" ", "member"),))),
-        ("appointment_conflict_relation",
-         lambda: _gate(6, declarations=(ConflictDeclaration("Alpha", "fan"),))),
-        ("appointment_conflict_future", lambda: _gate(6, declarations=(
-            ConflictDeclaration("Alpha", "member", "2027-04-01"),))),
-    )
-    assert_refusals(appointment_cases, InputError)
+    with refusal_batch("appointment_refusals_appointment_cases") as case:
+        case("appointment_grade_range", lambda: _gate(11))
+        case("appointment_max_tier", lambda: eligible_tiers(5, "referee", max_tier=21))
+        case("appointment_club_blank", lambda: _gate(6, home_club=" "))
+        case("appointment_clubs_same", lambda: _gate(6, away_club="Alpha"))
+        case("appointment_cooling_off", lambda: _gate(6, cooling_off_days=3651))
+        case("appointment_conflict_club",
+         lambda: _gate(6, declarations=(ConflictDeclaration(" ", "member"),)))
+        case("appointment_conflict_relation",
+         lambda: _gate(6, declarations=(ConflictDeclaration("Alpha", "fan"),)))
+        case("appointment_conflict_future", lambda: _gate(6, declarations=(
+            ConflictDeclaration("Alpha", "member", "2027-04-01"),)))
 
 
 def test_appointment_property_grade_monotonicity() -> None:
@@ -128,24 +125,22 @@ def test_unavailable_ranges_inclusive_and_earliest_named() -> None:
 def test_decline_pattern_refusals() -> None:
     from seasonline.official_appointment import decline_patterns, unavailable_on
 
-    pattern_cases = (
-        ("appointment_offers_empty", lambda: decline_patterns([])),
-        ("appointment_late_decline_days",
-         lambda: decline_patterns([_offer(1, "completed")], late_decline_days=31)),
-        ("appointment_chronic_bp",
-         lambda: decline_patterns([_offer(1, "completed")], chronic_decline_bp=0)),
-        ("appointment_chronic_offers",
-         lambda: decline_patterns([_offer(1, "completed")], chronic_min_offers=0)),
-        ("appointment_offer_official",
-         lambda: decline_patterns([_offer(0, "completed")])),
-        ("appointment_offer_status",
-         lambda: decline_patterns([_offer(1, "maybe")])),
-        ("appointment_response_after_match", lambda: decline_patterns(
-            [_offer(1, "declined", responded_on="2027-03-07")])),
-        ("appointment_unavailable_span", lambda: unavailable_on(
-            (("2027-03-10", "2027-03-01"),), match_on="2027-03-05")),
-    )
-    assert_refusals(pattern_cases, InputError)
+    with refusal_batch("decline_pattern_refusals_pattern_cases") as case:
+        case("appointment_offers_empty", lambda: decline_patterns([]))
+        case("appointment_late_decline_days",
+         lambda: decline_patterns([_offer(1, "completed")], late_decline_days=31))
+        case("appointment_chronic_bp",
+         lambda: decline_patterns([_offer(1, "completed")], chronic_decline_bp=0))
+        case("appointment_chronic_offers",
+         lambda: decline_patterns([_offer(1, "completed")], chronic_min_offers=0))
+        case("appointment_offer_official",
+         lambda: decline_patterns([_offer(0, "completed")]))
+        case("appointment_offer_status",
+         lambda: decline_patterns([_offer(1, "maybe")]))
+        case("appointment_response_after_match", lambda: decline_patterns(
+            [_offer(1, "declined", responded_on="2027-03-07")]))
+        case("appointment_unavailable_span", lambda: unavailable_on(
+            (("2027-03-10", "2027-03-01"),), match_on="2027-03-05"))
 
 
 def test_season_official_assessment_board(repo, setup) -> None:
