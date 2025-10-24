@@ -2,13 +2,12 @@
 
 import random
 
-from seasonline.errors import InputError
 from seasonline.official_assessment import (
     ObserverMark,
     aggregate_marks,
     match_mark_milli,
 )
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 WEIGHTS = (("control", 5000), ("fitness", 2000), ("communication", 3000))
 
@@ -61,23 +60,23 @@ def test_aggregate_bands_at_boundaries() -> None:
 
 def test_assessment_refusals() -> None:
     good = _flat(1, 8000)
-    assessment_cases = (("assessment_weights_empty", lambda: match_mark_milli(good, ())),
-        ("assessment_criterion_blank", lambda: match_mark_milli(good, ((" ", 10000),))),
-        ("assessment_criterion_duplicate",
-         lambda: match_mark_milli(good, (("control", 5000), ("control", 5000)))),
-        ("assessment_weight_range",
-         lambda: match_mark_milli(good, (("control", 0), ("fitness", 10000)))),
-        ("assessment_weights_total", lambda: match_mark_milli(good, (("control", 9999),))),
-        ("assessment_match_id", lambda: match_mark_milli(_flat(0, 8000), WEIGHTS)),
-        ("assessment_observer_blank",
-         lambda: match_mark_milli(good._replace(mark_observer=" "), WEIGHTS)),
-        ("assessment_criteria_mismatch", lambda: match_mark_milli(good._replace(
-             mark_criteria=(("control", 8000),)), WEIGHTS)), ("assessment_mark_range",
-         lambda: match_mark_milli(_flat(1, 10001), WEIGHTS)),
-        ("assessment_marks_empty", lambda: aggregate_marks([], WEIGHTS)), ("assessment_trim_range",
-         lambda: aggregate_marks([good], WEIGHTS, trim_each_side=6)), ("assessment_match_duplicate",
-         lambda: aggregate_marks([good, good], WEIGHTS)),)
-    assert_refusals(assessment_cases, InputError)
+    with refusal_batch("assessment_refusals_assessment_cases") as case:
+        case('assessment_weights_empty', lambda: match_mark_milli(good, ()))
+        case("assessment_criterion_blank", lambda: match_mark_milli(good, ((" ", 10000),)))
+        case("assessment_criterion_duplicate",
+         lambda: match_mark_milli(good, (("control", 5000), ("control", 5000))))
+        case("assessment_weight_range",
+         lambda: match_mark_milli(good, (("control", 0), ("fitness", 10000))))
+        case("assessment_weights_total", lambda: match_mark_milli(good, (("control", 9999),)))
+        case("assessment_match_id", lambda: match_mark_milli(_flat(0, 8000), WEIGHTS))
+        case("assessment_observer_blank",
+         lambda: match_mark_milli(good._replace(mark_observer=" "), WEIGHTS))
+        case('assessment_criteria_mismatch',
+             lambda: match_mark_milli(good._replace(mark_criteria=(('control', 8000),)), WEIGHTS))
+        case('assessment_mark_range', lambda: match_mark_milli(_flat(1, 10001), WEIGHTS))
+        case('assessment_marks_empty', lambda: aggregate_marks([], WEIGHTS))
+        case('assessment_trim_range', lambda: aggregate_marks([good], WEIGHTS, trim_each_side=6))
+        case('assessment_match_duplicate', lambda: aggregate_marks([good, good], WEIGHTS))
 
 
 def test_aggregate_property_order_independent_and_bounded() -> None:
@@ -140,8 +139,8 @@ def test_grade_fitness_expiry_blocks_promotion_not_retention() -> None:
 
 
 def test_grade_refusals() -> None:
-    grade_cases = (("assessment_grade_range", lambda: _verdict(0, 9, 9000)),
-        ("assessment_fitness_validity", lambda: _verdict(5, 9, 9000, fitness_valid_months=37)),
-        ("assessment_fitness_future", lambda: _verdict(5, 9, 9000, fitness_passed_on="2027-06-01")),
-    )
-    assert_refusals(grade_cases, InputError)
+    with refusal_batch("grade_refusals_grade_cases") as case:
+        case('assessment_grade_range', lambda: _verdict(0, 9, 9000))
+        case("assessment_fitness_validity", lambda: _verdict(5, 9, 9000, fitness_valid_months=37))
+        case("assessment_fitness_future",
+             lambda: _verdict(5, 9, 9000, fitness_passed_on="2027-06-01"))
