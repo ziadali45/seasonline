@@ -1,8 +1,7 @@
 """Commercial rate card board."""
 
-from seasonline.errors import InputError
 from seasonline.rate_card import RateAsset, rate_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 ASSETS = (RateAsset("shirt front", 3000000),
           RateAsset("pitch boards", 2000000),
@@ -24,10 +23,9 @@ def test_rate_discount_over_authority_named() -> None:
 
 
 def test_rate_refusals() -> None:
-    assert_refusals([
-        ("rate_no_assets", lambda: rate_board([], discount_bp=0)),
-        ("rate_discount_out_of_range",
-         lambda: rate_board(ASSETS, discount_bp=10001)),
-        ("rate_price_negative",
-         lambda: rate_board([RateAsset("x", -1)], discount_bp=0)),
-    ], InputError)
+    with refusal_batch("rate_refusals") as case:
+        case("rate_no_assets", lambda: rate_board([], discount_bp=0))
+        case("rate_discount_out_of_range",
+         lambda: rate_board(ASSETS, discount_bp=10001))
+        case("rate_price_negative",
+         lambda: rate_board([RateAsset("x", -1)], discount_bp=0))
