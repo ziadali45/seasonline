@@ -2,9 +2,8 @@
 
 from datetime import date
 
-from seasonline.errors import InputError
 from seasonline.privacy_training import TrainingRole, training_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 AS_OF = date(2026, 11, 1)
 
@@ -27,9 +26,8 @@ def test_privacy_training_judged_per_role() -> None:
 
 
 def test_privacy_training_refusals() -> None:
-    assert_refusals([
-        ("privacy_no_roles", lambda: training_board([], as_of=AS_OF)),
-        ("privacy_count_negative",
+    with refusal_batch("privacy_training_refusals") as case:
+        case("privacy_no_roles", lambda: training_board([], as_of=AS_OF))
+        case("privacy_count_negative",
          lambda: training_board([TrainingRole("coach", -1, 0, None)],
-                                as_of=AS_OF)),
-    ], InputError)
+                                as_of=AS_OF))

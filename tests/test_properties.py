@@ -23,7 +23,7 @@ from seasonline.fixture_planning import (
     round_robin_rounds,
 )
 from seasonline.money import allocate_cents, format_cents, parse_cents, percent_cents, split_cents
-from tests.factories import assert_refusals, refused
+from tests.factories import refusal_batch, refused
 
 
 @pytest.mark.parametrize("total", [-10001, -999, -1, 0, 1, 7, 100, 9999, 123456])
@@ -47,10 +47,11 @@ def test_allocate_cents_exact_and_weight_fair(weights: list[int], total: int) ->
 
 
 def test_allocate_cents_refuses_degenerate_weights() -> None:
-    assert_refusals([("allocate_weights", lambda: allocate_cents(100, [])),
-                     ("allocate_weights", lambda: allocate_cents(100, [0, 0, 0])),
-                     ("allocate_weights", lambda: allocate_cents(100, [3, -1, 2])),
-                     ("split_parts", lambda: split_cents(100, 0))], InputError)
+    with refusal_batch("allocate_cents_refuses_degenerate_weights") as case:
+        case('allocate_weights', lambda: allocate_cents(100, []))
+        case("allocate_weights", lambda: allocate_cents(100, [0, 0, 0]))
+        case("allocate_weights", lambda: allocate_cents(100, [3, -1, 2]))
+        case('split_parts', lambda: split_cents(100, 0))
 
 
 @pytest.mark.parametrize("cents", [-123456, -100, -99, -1, 0, 1, 5, 50, 99, 100,

@@ -1,8 +1,7 @@
 """Processor register board."""
 
-from seasonline.errors import InputError
 from seasonline.processor_register import ProcessorFact, processor_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_processor_compliance_judged() -> None:
@@ -25,9 +24,8 @@ def test_processor_compliance_judged() -> None:
 
 
 def test_processor_refusals() -> None:
-    assert_refusals([
-        ("processor_no_processors", lambda: processor_board([])),
-        ("processor_count_negative",
+    with refusal_batch("processor_refusals") as case:
+        case("processor_no_processors", lambda: processor_board([]))
+        case("processor_count_negative",
          lambda: processor_board(
-             [ProcessorFact("x", -1, True, False, False)])),
-    ], InputError)
+             [ProcessorFact("x", -1, True, False, False)]))
