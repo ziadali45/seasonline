@@ -2,9 +2,8 @@
 
 from datetime import date
 
-from seasonline.errors import InputError
 from seasonline.rights_inventory import RightFact, rights_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 AS_OF = date(2026, 9, 1)
 
@@ -28,12 +27,11 @@ def test_rights_value_split_and_expiry() -> None:
 
 
 def test_rights_refusals() -> None:
-    assert_refusals([
-        ("rights_no_inventory", lambda: rights_board([], as_of=AS_OF)),
-        ("rights_status_unknown",
+    with refusal_batch("rights_refusals") as case:
+        case("rights_no_inventory", lambda: rights_board([], as_of=AS_OF))
+        case("rights_status_unknown",
          lambda: rights_board(
-             [RightFact("x", "media", "pending", 1, None)], as_of=AS_OF)),
-        ("rights_value_negative",
+             [RightFact("x", "media", "pending", 1, None)], as_of=AS_OF))
+        case("rights_value_negative",
          lambda: rights_board(
-             [RightFact("x", "media", "sold", -1, None)], as_of=AS_OF)),
-    ], InputError)
+             [RightFact("x", "media", "sold", -1, None)], as_of=AS_OF))

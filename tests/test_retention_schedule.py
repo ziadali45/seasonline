@@ -2,9 +2,8 @@
 
 from datetime import date
 
-from seasonline.errors import InputError
 from seasonline.retention_schedule import RetentionClass, retention_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 AS_OF = date(2026, 11, 1)
 
@@ -35,9 +34,8 @@ def test_retention_month_end_clamped() -> None:
 
 
 def test_retention_refusals() -> None:
-    assert_refusals([
-        ("retention_no_classes", lambda: retention_board([], as_of=AS_OF)),
-        ("record_retention_count_negative",
+    with refusal_batch("retention_refusals") as case:
+        case("retention_no_classes", lambda: retention_board([], as_of=AS_OF))
+        case("record_retention_count_negative",
          lambda: retention_board(
-             [RetentionClass("x", AS_OF, -1, 0, 0)], as_of=AS_OF)),
-    ], InputError)
+             [RetentionClass("x", AS_OF, -1, 0, 0)], as_of=AS_OF))

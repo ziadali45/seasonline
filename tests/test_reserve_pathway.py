@@ -2,14 +2,13 @@
 
 import random
 
-from seasonline.errors import InputError
 from seasonline.reserve_pathway import (
     CallUpEntry,
     DualEntry,
     dual_registration_board,
     reserve_callup_board,
 )
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_dual_board_exact_blockers_and_shares() -> None:
@@ -43,25 +42,26 @@ def test_callup_board_exact_statuses() -> None:
 def test_reserve_pathway_refusals() -> None:
     dual = DualEntry(1, "Kid", "Alpha U14", "Alpha", 1, 1)
     callup = CallUpEntry(1, "Reserve", 1, 1)
-    refusal_cases = (("dual_combined_cap", lambda: dual_registration_board(
-            [dual], combined_cap=0)), ("dual_senior_share_cap", lambda: dual_registration_board(
-            [dual], senior_share_cap_bp=10_001)),
-        ("dual_entries_empty", lambda: dual_registration_board([])),
-        ("dual_player_id", lambda: dual_registration_board([dual._replace(dual_player_id=0)])),
-        ("dual_player_name", lambda: dual_registration_board([dual._replace(dual_name=" ")])),
-        ("dual_team_name", lambda: dual_registration_board([dual._replace(dual_senior_team="")])),
-        ("dual_appearances", lambda: dual_registration_board(
-            [dual._replace(dual_youth_appearances=-1)])),
-        ("dual_player_duplicate", lambda: dual_registration_board([dual, dual])),
-        ("callup_senior_cap", lambda: reserve_callup_board([callup], senior_cap=0)),
-        ("callup_entries_empty", lambda: reserve_callup_board([])),
-        ("callup_player_id", lambda: reserve_callup_board([callup._replace(callup_player_id=0)])),
-        ("callup_player_name", lambda: reserve_callup_board([callup._replace(callup_name="")])),
-        ("callup_appearances", lambda: reserve_callup_board(
-            [callup._replace(callup_senior_appearances=-2)])),
-        ("callup_player_duplicate", lambda: reserve_callup_board([callup, callup])),
-    )
-    assert_refusals(refusal_cases, InputError)
+    with refusal_batch("reserve_pathway_refusals_refusal_cases") as case:
+        case('dual_combined_cap', lambda: dual_registration_board([dual], combined_cap=0))
+        case('dual_senior_share_cap',
+             lambda: dual_registration_board([dual], senior_share_cap_bp=10001))
+        case("dual_entries_empty", lambda: dual_registration_board([]))
+        case("dual_player_id", lambda: dual_registration_board([dual._replace(dual_player_id=0)]))
+        case("dual_player_name", lambda: dual_registration_board([dual._replace(dual_name=" ")]))
+        case("dual_team_name",
+             lambda: dual_registration_board([dual._replace(dual_senior_team="")]))
+        case("dual_appearances", lambda: dual_registration_board(
+            [dual._replace(dual_youth_appearances=-1)]))
+        case("dual_player_duplicate", lambda: dual_registration_board([dual, dual]))
+        case("callup_senior_cap", lambda: reserve_callup_board([callup], senior_cap=0))
+        case("callup_entries_empty", lambda: reserve_callup_board([]))
+        case("callup_player_id",
+             lambda: reserve_callup_board([callup._replace(callup_player_id=0)]))
+        case("callup_player_name", lambda: reserve_callup_board([callup._replace(callup_name="")]))
+        case("callup_appearances", lambda: reserve_callup_board(
+            [callup._replace(callup_senior_appearances=-2)]))
+        case("callup_player_duplicate", lambda: reserve_callup_board([callup, callup]))
 
 
 def test_reserve_pathway_property_partitions() -> None:
