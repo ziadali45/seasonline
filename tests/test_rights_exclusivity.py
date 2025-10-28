@@ -1,8 +1,7 @@
 """Rights exclusivity board."""
 
-from seasonline.errors import InputError
 from seasonline.rights_exclusivity import ExclusivityRight, exclusivity_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_exclusivity_conflict_named() -> None:
@@ -23,5 +22,5 @@ def test_exclusivity_clean_and_refusal() -> None:
     board = exclusivity_board([ExclusivityRight("banking", "First", True)])
     assert board.exclusivity_verdict == "clean"
     assert board.exclusivity_conflicts == ()
-    assert_refusals([("exclusivity_no_rights",
-                      lambda: exclusivity_board([]))], InputError)
+    with refusal_batch("exclusivity_clean_and_refusal") as case:
+        case('exclusivity_no_rights', lambda: exclusivity_board([]))
