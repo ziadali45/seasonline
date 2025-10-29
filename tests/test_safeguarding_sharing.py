@@ -2,9 +2,8 @@
 
 from datetime import date
 
-from seasonline.errors import InputError
 from seasonline.safeguarding_sharing import SharingFact, sharing_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_sharing_basis_and_recording_judged() -> None:
@@ -40,9 +39,8 @@ def test_sharing_all_recorded() -> None:
 
 
 def test_sharing_refusals() -> None:
-    assert_refusals([
-        ("sharing_no_shares", lambda: sharing_board([])),
-        ("sharing_basis_unknown",
+    with refusal_batch("sharing_refusals") as case:
+        case("sharing_no_shares", lambda: sharing_board([]))
+        case("sharing_basis_unknown",
          lambda: sharing_board([SharingFact(
-             "SG-1", "school", "goodwill", date(2026, 10, 1), None)])),
-    ], InputError)
+             "SG-1", "school", "goodwill", date(2026, 10, 1), None)]))

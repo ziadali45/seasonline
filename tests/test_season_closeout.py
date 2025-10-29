@@ -3,7 +3,7 @@
 from seasonline.errors import InputError
 from seasonline.repository import Repository
 from seasonline.season_closeout import SectionFact, closeout_composite
-from tests.factories import assert_refusals
+from tests.factories import assert_refusals, refusal_batch
 
 
 def _sections(fees_blockers: tuple[str, ...] = (),
@@ -89,9 +89,10 @@ def test_honours_closeout_blocks_unheld_ceremonies() -> None:
     assert honours_closeout(brackets_total=0, brackets_complete=0,
                             ceremonies_held=0, awards_open=0,
                             awards_total=0).honours_fact.section_open_items == 0
-    assert_refusals((("honours_counts_order", lambda: honours_closeout(
-            brackets_total=1, brackets_complete=2, ceremonies_held=0,
-            awards_open=0, awards_total=0)),), InputError)
+    with refusal_batch("honours_closeout_blocks_unheld_ceremonies") as case:
+        case('honours_counts_order',
+             lambda: honours_closeout(brackets_total=1, brackets_complete=2, ceremonies_held=0,
+             awards_open=0, awards_total=0))
 
 
 def test_archive_closeout_blocks_live_state() -> None:
