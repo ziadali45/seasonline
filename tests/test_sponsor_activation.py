@@ -1,8 +1,7 @@
 """Sponsor activation delivery board."""
 
-from seasonline.errors import InputError
 from seasonline.sponsor_activation import ActivationAsset, activation_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_activation_delivery_per_asset() -> None:
@@ -22,8 +21,7 @@ def test_activation_delivery_per_asset() -> None:
 
 
 def test_activation_refusals() -> None:
-    assert_refusals([
-        ("activation_no_assets", lambda: activation_board([])),
-        ("activation_count_negative",
-         lambda: activation_board([ActivationAsset("posts", -1, 0)])),
-    ], InputError)
+    with refusal_batch("activation_refusals") as case:
+        case("activation_no_assets", lambda: activation_board([]))
+        case("activation_count_negative",
+         lambda: activation_board([ActivationAsset("posts", -1, 0)]))
