@@ -1,8 +1,7 @@
 """Venue energy intensity board."""
 
-from seasonline.errors import InputError
 from seasonline.venue_energy import EnergyVenue, energy_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_energy_intensity_and_renewable_share() -> None:
@@ -34,8 +33,7 @@ def test_energy_thresholds_declared() -> None:
 
 
 def test_energy_refusals() -> None:
-    assert_refusals([
-        ("energy_no_venues", lambda: energy_board([])),
-        ("energy_count_negative",
-         lambda: energy_board([EnergyVenue("Arena", -1, 0, 1)])),
-    ], InputError)
+    with refusal_batch("energy_refusals") as case:
+        case("energy_no_venues", lambda: energy_board([]))
+        case("energy_count_negative",
+         lambda: energy_board([EnergyVenue("Arena", -1, 0, 1)]))

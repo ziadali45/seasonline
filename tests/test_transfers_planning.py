@@ -14,7 +14,7 @@ from seasonline.transfers_planning import (
     training_compensation,
     transfer_package,
 )
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_transfer_package_instalments_sum_exactly_with_bonus_cap():
@@ -149,66 +149,70 @@ LOAN = {"max_duration_days": 400, "weekly_wage_cents": 1000, "parent_share_bp": 
 RATES = {"youth_rate_cents": 1000, "senior_rate_cents": 2000}
 
 def test_transfer_refusal_codes_are_stable_and_distinct() -> None:
-    assert_refusals([("transfer_fee", lambda: transfer_package(0, 3, D(2026, 8, 1))),
-    ("transfer_instalments", lambda: transfer_package(1000, 21, D(2026, 8, 1))),
-    ("transfer_interval", lambda: transfer_package(1000, 3, D(2026, 8, 1), interval_months=0)),
-    ("transfer_bonus_cap", lambda: transfer_package(1000, 3, D(2026, 8, 1),
-                                                    appearance_bonus_cap_cents=-1)),
-    ("bonus_per_block", lambda: appearance_bonus_due(-1, 10, 20, 5000)),
-    ("bonus_block_size", lambda: appearance_bonus_due(1000, 0, 20, 5000)),
-    ("bonus_appearances", lambda: appearance_bonus_due(1000, 10, -1, 5000)),
-    ("bonus_cap_negative", lambda: appearance_bonus_due(1000, 10, 20, -1)),
-    ("sell_on_original", lambda: sell_on_amount(-1, 1000, 2000)),
-    ("sell_on_resale", lambda: sell_on_amount(1000, -1, 2000)),
-    ("sell_on_bp", lambda: sell_on_amount(1000, 2000, 10001)),
-    ("sell_on_basis", lambda: sell_on_amount(1000, 2000, 2000, basis="gross")),
-    ("buy_back_fee", lambda: buy_back_price(0, 1, 1000)),
-    ("buy_back_seasons", lambda: buy_back_price(100000, 21, 1000)),
-    ("buy_back_depreciation", lambda: buy_back_price(100000, 1, 10001)),
-    ("buy_back_floor", lambda: buy_back_price(100000, 1, 1000, floor_cents=-1)),
-    ("buy_back_floor_above_fee", lambda: buy_back_price(100000, 1, 1000, floor_cents=100001)),
-    ("buy_back_premium", lambda: buy_back_price(100000, 1, 1000, premium_bp=-1)),
-    ("loan_dates", lambda: loan_terms(D(2026, 8, 1), D(2026, 8, 1), **LOAN)),
-    ("loan_max_duration", lambda: loan_terms(D(2026, 8, 1), D(2026, 9, 1),
-                                             **{**LOAN, "max_duration_days": 0})),
-    ("loan_too_long", lambda: loan_terms(D(2026, 1, 1), D(2026, 2, 1),
-                                         **{**LOAN, "max_duration_days": 30})),
-    ("loan_wage", lambda: loan_terms(D(2026, 8, 1), D(2026, 9, 1),
-                                     **{**LOAN, "weekly_wage_cents": -1})),
-    ("loan_wage_share", lambda: loan_terms(D(2026, 8, 1), D(2026, 9, 1),
-                                           **{**LOAN, "parent_share_bp": 10001})),
-    ("loan_recall_span", lambda: loan_terms(D(2026, 8, 1), D(2027, 5, 31), **LOAN,
-                                            recall_windows=[(D(2027, 1, 31), D(2027, 1, 1))])),
-    ("loan_recall_outside", lambda: loan_terms(D(2026, 8, 1), D(2027, 5, 31), **LOAN,
-                                               recall_windows=[(D(2027, 5, 1), D(2027, 6, 15))])),
-    ("loan_recall_overlap", lambda: loan_terms(D(2026, 8, 1), D(2027, 5, 31), **LOAN,
-        recall_windows=[(D(2027, 1, 1), D(2027, 1, 31)), (D(2027, 1, 15), D(2027, 2, 15))])),
-    ("loan_fixture_duplicate", lambda: loan_terms(D(2026, 8, 1), D(2027, 5, 31), **LOAN,
-                                                  parent_fixtures=[D(2026, 9, 12)] * 2)),
-    ("training_age", lambda: training_compensation(11, 0, 0, **RATES)),
-    ("training_youth_years", lambda: training_compensation(18, -1, 0, **RATES)),
-    ("training_senior_years", lambda: training_compensation(18, 0, -1, **RATES)),
-    ("training_youth_band", lambda: training_compensation(21, 5, 0, **RATES)),
-    ("training_senior_band", lambda: training_compensation(23, 0, 9, **RATES)),
-    ("training_years_span", lambda: training_compensation(16, 4, 3, **RATES)),
-    ("training_youth_rate", lambda: training_compensation(18, 2, 1, youth_rate_cents=-1,
-                                                           senior_rate_cents=2000)),
-    ("training_senior_rate", lambda: training_compensation(18, 2, 1, youth_rate_cents=1000,
-                                                            senior_rate_cents=-1)),
-    ("training_cap", lambda: training_compensation(18, 2, 1, **RATES, cap_cents=-1)),
-    ("queue_empty", lambda: deadline_day_queue([])),
-    ("queue_deal_duplicate", lambda: deadline_day_queue([("a", 10, True, True, True),
-                                                         ("a", 20, True, True, True)])),
-    ("queue_deal_blank", lambda: deadline_day_queue([(" ", 10, True, True, True)])),
-    ("queue_after_deadline", lambda: deadline_day_queue([("late", -1, True, True, True)])),
-    ("squad_limit", lambda: registration_impact(0, 0, 0, 0, incoming_homegrown=True)),
-    ("squad_size", lambda: registration_impact(-1, 25, 0, 8, incoming_homegrown=True)),
-    ("squad_homegrown_negative", lambda: registration_impact(
-        20, 25, -1, 8, incoming_homegrown=True)),
-    ("squad_homegrown_above_size", lambda: registration_impact(
-        20, 25, 21, 8, incoming_homegrown=True)),
-    ("squad_homegrown_minimum", lambda: registration_impact(
-        20, 25, 8, 26, incoming_homegrown=True)),])
+    with refusal_batch("transfer_refusal_codes_are_stable_and_distinct") as case:
+        case('transfer_fee', lambda: transfer_package(0, 3, D(2026, 8, 1)))
+        case("transfer_instalments", lambda: transfer_package(1000, 21, D(2026, 8, 1)))
+        case("transfer_interval",
+             lambda: transfer_package(1000, 3, D(2026, 8, 1), interval_months=0))
+        case("transfer_bonus_cap", lambda: transfer_package(1000, 3, D(2026, 8, 1),
+                                                        appearance_bonus_cap_cents=-1))
+        case("bonus_per_block", lambda: appearance_bonus_due(-1, 10, 20, 5000))
+        case("bonus_block_size", lambda: appearance_bonus_due(1000, 0, 20, 5000))
+        case("bonus_appearances", lambda: appearance_bonus_due(1000, 10, -1, 5000))
+        case("bonus_cap_negative", lambda: appearance_bonus_due(1000, 10, 20, -1))
+        case("sell_on_original", lambda: sell_on_amount(-1, 1000, 2000))
+        case("sell_on_resale", lambda: sell_on_amount(1000, -1, 2000))
+        case("sell_on_bp", lambda: sell_on_amount(1000, 2000, 10001))
+        case("sell_on_basis", lambda: sell_on_amount(1000, 2000, 2000, basis="gross"))
+        case("buy_back_fee", lambda: buy_back_price(0, 1, 1000))
+        case("buy_back_seasons", lambda: buy_back_price(100000, 21, 1000))
+        case("buy_back_depreciation", lambda: buy_back_price(100000, 1, 10001))
+        case("buy_back_floor", lambda: buy_back_price(100000, 1, 1000, floor_cents=-1))
+        case("buy_back_floor_above_fee",
+             lambda: buy_back_price(100000, 1, 1000, floor_cents=100001))
+        case("buy_back_premium", lambda: buy_back_price(100000, 1, 1000, premium_bp=-1))
+        case("loan_dates", lambda: loan_terms(D(2026, 8, 1), D(2026, 8, 1), **LOAN))
+        case("loan_max_duration", lambda: loan_terms(D(2026, 8, 1), D(2026, 9, 1),
+                                                 **{**LOAN, "max_duration_days": 0}))
+        case("loan_too_long", lambda: loan_terms(D(2026, 1, 1), D(2026, 2, 1),
+                                             **{**LOAN, "max_duration_days": 30}))
+        case("loan_wage", lambda: loan_terms(D(2026, 8, 1), D(2026, 9, 1),
+                                         **{**LOAN, "weekly_wage_cents": -1}))
+        case("loan_wage_share", lambda: loan_terms(D(2026, 8, 1), D(2026, 9, 1),
+                                               **{**LOAN, "parent_share_bp": 10001}))
+        case("loan_recall_span", lambda: loan_terms(D(2026, 8, 1), D(2027, 5, 31), **LOAN,
+                                                recall_windows=[(D(2027, 1, 31), D(2027, 1, 1))]))
+        case("loan_recall_outside", lambda: loan_terms(D(2026, 8, 1), D(2027, 5, 31), **LOAN,
+                                                   recall_windows=[(D(2027, 5, 1),
+                                                                    D(2027, 6, 15))]))
+        case("loan_recall_overlap", lambda: loan_terms(D(2026, 8, 1), D(2027, 5, 31), **LOAN,
+            recall_windows=[(D(2027, 1, 1), D(2027, 1, 31)), (D(2027, 1, 15), D(2027, 2, 15))]))
+        case("loan_fixture_duplicate", lambda: loan_terms(D(2026, 8, 1), D(2027, 5, 31), **LOAN,
+                                                      parent_fixtures=[D(2026, 9, 12)] * 2))
+        case("training_age", lambda: training_compensation(11, 0, 0, **RATES))
+        case("training_youth_years", lambda: training_compensation(18, -1, 0, **RATES))
+        case("training_senior_years", lambda: training_compensation(18, 0, -1, **RATES))
+        case("training_youth_band", lambda: training_compensation(21, 5, 0, **RATES))
+        case("training_senior_band", lambda: training_compensation(23, 0, 9, **RATES))
+        case("training_years_span", lambda: training_compensation(16, 4, 3, **RATES))
+        case("training_youth_rate", lambda: training_compensation(18, 2, 1, youth_rate_cents=-1,
+                                                               senior_rate_cents=2000))
+        case("training_senior_rate", lambda: training_compensation(18, 2, 1, youth_rate_cents=1000,
+                                                                senior_rate_cents=-1))
+        case("training_cap", lambda: training_compensation(18, 2, 1, **RATES, cap_cents=-1))
+        case("queue_empty", lambda: deadline_day_queue([]))
+        case("queue_deal_duplicate", lambda: deadline_day_queue([("a", 10, True, True, True),
+                                                             ("a", 20, True, True, True)]))
+        case("queue_deal_blank", lambda: deadline_day_queue([(" ", 10, True, True, True)]))
+        case("queue_after_deadline", lambda: deadline_day_queue([("late", -1, True, True, True)]))
+        case("squad_limit", lambda: registration_impact(0, 0, 0, 0, incoming_homegrown=True))
+        case("squad_size", lambda: registration_impact(-1, 25, 0, 8, incoming_homegrown=True))
+        case("squad_homegrown_negative", lambda: registration_impact(
+            20, 25, -1, 8, incoming_homegrown=True))
+        case("squad_homegrown_above_size", lambda: registration_impact(
+            20, 25, 21, 8, incoming_homegrown=True))
+        case('squad_homegrown_minimum',
+             lambda: registration_impact(20, 25, 8, 26, incoming_homegrown=True))
 
 
 def test_clause_verbs_over_stored_rows(repo, setup) -> None:

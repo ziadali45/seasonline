@@ -1,8 +1,7 @@
 """Training compensation board."""
 
-from seasonline.errors import InputError
 from seasonline.training_compensation import TrainingYear, compensation_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 RATES = {"category-1": 9000000, "category-2": 6000000,
          "category-3": 3000000}
@@ -23,13 +22,12 @@ def test_compensation_priced_by_category_year() -> None:
 
 
 def test_compensation_refusals() -> None:
-    assert_refusals([
-        ("compensation_no_years",
-         lambda: compensation_board([], rates_cents=RATES)),
-        ("compensation_no_rates",
+    with refusal_batch("compensation_refusals") as case:
+        case("compensation_no_years",
+         lambda: compensation_board([], rates_cents=RATES))
+        case("compensation_no_rates",
          lambda: compensation_board([TrainingYear(12, "category-1")],
-                                    rates_cents={})),
-        ("compensation_category_unknown",
+                                    rates_cents={}))
+        case("compensation_category_unknown",
          lambda: compensation_board([TrainingYear(12, "category-9")],
-                                    rates_cents=RATES)),
-    ], InputError)
+                                    rates_cents=RATES))

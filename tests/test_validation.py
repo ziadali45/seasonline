@@ -1,7 +1,7 @@
 from seasonline.errors import InputError
 from seasonline.specs import F, choice, entity, req
 from seasonline.validation import coerce_value, validate_payload, validate_status
-from tests.factories import assert_refusals, refused
+from tests.factories import assert_refusals, refusal_batch, refused
 
 
 def test_text_choice_and_blank_rules() -> None:
@@ -29,26 +29,29 @@ def test_int_and_range_rules() -> None:
     tier = F("tier", "int", default=1, minimum=1, maximum=10)
     assert coerce_value(tier, "3") == 3
     assert coerce_value(tier, 3) == 3
-    assert_refusals([("field_int", lambda: coerce_value(tier, True)),
-        ("field_int", lambda: coerce_value(tier, "three")),
-        ("field_range", lambda: coerce_value(tier, 11)),
-        ("field_range", lambda: coerce_value(tier, 0))])
+    with refusal_batch("int_and_range_rules") as case:
+        case('field_int', lambda: coerce_value(tier, True))
+        case("field_int", lambda: coerce_value(tier, "three"))
+        case("field_range", lambda: coerce_value(tier, 11))
+        case('field_range', lambda: coerce_value(tier, 0))
 
 
 def test_cents_exactness() -> None:
     amount = req("amount_cents", "cents", minimum=0)
     assert coerce_value(amount, "12.34") == 1234
     assert coerce_value(amount, 1234) == 1234
-    assert_refusals([("amount_fractional_cents", lambda: coerce_value(amount, "12.345")),
-        ("field_cents", lambda: coerce_value(amount, 12.34)),
-        ("field_range", lambda: coerce_value(amount, -1))])
+    with refusal_batch("cents_exactness") as case:
+        case('amount_fractional_cents', lambda: coerce_value(amount, '12.345'))
+        case("field_cents", lambda: coerce_value(amount, 12.34))
+        case('field_range', lambda: coerce_value(amount, -1))
 
 
 def test_date_and_time_normalised() -> None:
     day = req("starts_on", "date")
     assert coerce_value(day, "2026-09-05") == "2026-09-05"
-    assert_refusals([("date_invalid", lambda: coerce_value(day, "2026-02-30")),
-        ("date_format", lambda: coerce_value(day, "05/09/2026"))])
+    with refusal_batch("date_and_time_normalised") as case:
+        case('date_invalid', lambda: coerce_value(day, '2026-02-30'))
+        case('date_format', lambda: coerce_value(day, '05/09/2026'))
     kickoff = req("kickoff_at", "time")
     assert coerce_value(kickoff, "15:00") == "15:00"
     with refused("time_invalid", InputError):

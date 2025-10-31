@@ -2,12 +2,11 @@
 
 from datetime import date
 
-from seasonline.errors import InputError
 from seasonline.venue_biodiversity import (
     BiodiversityAction,
     biodiversity_board,
 )
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 AS_OF = date(2026, 11, 1)
 
@@ -37,6 +36,5 @@ def test_biodiversity_actions_judged() -> None:
 
 
 def test_biodiversity_refusals() -> None:
-    assert_refusals([("biodiversity_no_actions",
-                      lambda: biodiversity_board([], as_of=AS_OF))],
-                    InputError)
+    with refusal_batch("biodiversity_refusals") as case:
+        case('biodiversity_no_actions', lambda: biodiversity_board([], as_of=AS_OF))
