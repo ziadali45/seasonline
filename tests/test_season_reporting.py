@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 from seasonline.errors import InputError
 from seasonline.season_reporting import DivisionFixtureCounts, assess_season_pace
-from tests.factories import assert_refusals
+from tests.factories import assert_refusals, refusal_batch
 
 START = date(2026, 9, 5)
 END = date(2026, 12, 12)  # 99-day season window
@@ -207,14 +207,15 @@ def test_season_milestones_exact_states() -> None:
 def test_season_milestones_refusals_and_property() -> None:
     from seasonline.season_milestones import SeasonMilestone, assess_season_milestones
 
-    milestone_cases = (("milestone_warn_days", lambda: assess_season_milestones(
-            as_of=date(2026, 9, 20), milestones=(), warn_days=-1)),
-        ("milestone_duplicate", lambda: assess_season_milestones(
+    with refusal_batch("season_milestones_refusals_and_property_milestone_cases") as case:
+        case('milestone_warn_days',
+             lambda: assess_season_milestones(as_of=date(2026, 9, 20), milestones=(), warn_days=-1))
+        case("milestone_duplicate", lambda: assess_season_milestones(
             as_of = date(2026, 9, 20), milestones=(SeasonMilestone("a", None, 0, 1),
-                SeasonMilestone("a", None, 0, 1)))),
-        ("milestone_counts", lambda: assess_season_milestones(as_of=date(2026, 9, 20), milestones=(
-                SeasonMilestone("b", None, 2, 1),))),)
-    assert_refusals(milestone_cases, InputError)
+                SeasonMilestone("a", None, 0, 1))))
+        case('milestone_counts',
+             lambda: assess_season_milestones(as_of=date(2026, 9, 20),
+             milestones=(SeasonMilestone('b', None, 2, 1),)))
     milestone_rng = random.Random(20261228)
     for _milestone_trial in range(150):
         season_total = milestone_rng.randint(0, 30)

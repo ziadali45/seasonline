@@ -1,8 +1,7 @@
 """Single-use plastics board."""
 
-from seasonline.errors import InputError
 from seasonline.single_use_plastics import PlasticsItem, plastics_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_plastics_phase_out_by_volume() -> None:
@@ -29,9 +28,8 @@ def test_plastics_all_addressed() -> None:
 
 
 def test_plastics_refusals() -> None:
-    assert_refusals([
-        ("plastic_no_items", lambda: plastics_board([], matchdays=1)),
-        ("plastic_count_negative",
+    with refusal_batch("plastics_refusals") as case:
+        case("plastic_no_items", lambda: plastics_board([], matchdays=1))
+        case("plastic_count_negative",
          lambda: plastics_board([PlasticsItem("cups", -1, True)],
-                                matchdays=1)),
-    ], InputError)
+                                matchdays=1))

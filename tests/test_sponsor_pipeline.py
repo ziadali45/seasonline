@@ -1,8 +1,7 @@
 """Sponsor renewal pipeline board."""
 
-from seasonline.errors import InputError
 from seasonline.sponsor_pipeline import PipelineDeal, pipeline_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_pipeline_weighted_value_and_risk() -> None:
@@ -21,10 +20,9 @@ def test_pipeline_healthy_and_refusals() -> None:
     board = pipeline_board([PipelineDeal("First", "verbal", 1000000, 9)])
     assert board.pipe_weighted_cents == 900000
     assert board.pipe_verdict == "pipeline_healthy"
-    assert_refusals([
-        ("pipeline_no_deals", lambda: pipeline_board([])),
-        ("pipeline_stage_unknown",
-         lambda: pipeline_board([PipelineDeal("X", "closing", 1, 1)])),
-        ("pipeline_count_negative",
-         lambda: pipeline_board([PipelineDeal("X", "verbal", -1, 1)])),
-    ], InputError)
+    with refusal_batch("pipeline_healthy_and_refusals") as case:
+        case("pipeline_no_deals", lambda: pipeline_board([]))
+        case("pipeline_stage_unknown",
+         lambda: pipeline_board([PipelineDeal("X", "closing", 1, 1)]))
+        case("pipeline_count_negative",
+         lambda: pipeline_board([PipelineDeal("X", "verbal", -1, 1)]))
