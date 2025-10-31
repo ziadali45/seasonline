@@ -1,8 +1,7 @@
 """Season sustainability report board."""
 
-from seasonline.errors import InputError
 from seasonline.sustainability_report import ReportMetric, report_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_report_metrics_judged_by_direction() -> None:
@@ -50,15 +49,14 @@ def test_report_all_targets_met() -> None:
 
 
 def test_report_refusals() -> None:
-    assert_refusals([
-        ("report_no_metrics", lambda: report_board([])),
-        ("report_direction_unknown",
+    with refusal_batch("report_refusals") as case:
+        case("report_no_metrics", lambda: report_board([]))
+        case("report_direction_unknown",
          lambda: report_board(
-             [ReportMetric("energy", "kwh", "sideways", 1, 1)])),
-        ("report_count_negative",
+             [ReportMetric("energy", "kwh", "sideways", 1, 1)]))
+        case("report_count_negative",
          lambda: report_board(
-             [ReportMetric("energy", "kwh", "lower_better", -1, 1)])),
-    ], InputError)
+             [ReportMetric("energy", "kwh", "lower_better", -1, 1)]))
 
 
 def test_report_exact_target_counts_as_met_both_directions() -> None:

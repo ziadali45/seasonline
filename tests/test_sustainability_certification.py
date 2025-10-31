@@ -1,11 +1,10 @@
 """Venue sustainability certification board."""
 
-from seasonline.errors import InputError
 from seasonline.sustainability_certification import (
     CertificationCriterion,
     certification_board,
 )
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 CRITERIA = (
     CertificationCriterion("energy metering", 20, True, True),
@@ -55,9 +54,8 @@ def test_certification_threshold_declared() -> None:
 
 
 def test_certification_refusals() -> None:
-    assert_refusals([
-        ("certification_no_criteria", lambda: certification_board([])),
-        ("certification_weight_negative",
+    with refusal_batch("certification_refusals") as case:
+        case("certification_no_criteria", lambda: certification_board([]))
+        case("certification_weight_negative",
          lambda: certification_board(
-             [CertificationCriterion("energy", -1, True, True)])),
-    ], InputError)
+             [CertificationCriterion("energy", -1, True, True)]))

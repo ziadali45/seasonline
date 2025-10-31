@@ -1,8 +1,7 @@
 """Season gate boards over stored attendance."""
 
-from seasonline.errors import InputError
 from seasonline.ticketing_boards import turn_lines
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 from tests.test_ticketing import gate_row
 
 
@@ -18,10 +17,9 @@ def test_turn_lines_exact_variance() -> None:
 
 
 def test_turn_lines_refuses_bad_fill() -> None:
-    assert_refusals((("gate_expected_fill",
-                      lambda: turn_lines((gate_row(),), expected_fill_bp=10001)),
-                     ("gate_turn_tolerance",
-                      lambda: turn_lines((gate_row(),), tolerance_bp=-1))), InputError)
+    with refusal_batch("turn_lines_refuses_bad_fill") as case:
+        case('gate_expected_fill', lambda: turn_lines((gate_row(),), expected_fill_bp=10001))
+        case('gate_turn_tolerance', lambda: turn_lines((gate_row(),), tolerance_bp=-1))
 
 
 def test_conc_lines_exact_shares_and_cumulative() -> None:
@@ -41,9 +39,9 @@ def test_conc_lines_exact_shares_and_cumulative() -> None:
 def test_conc_lines_refuses_bad_model() -> None:
     from seasonline.ticketing_boards import conc_lines
 
-    assert_refusals((("gate_conc_ticket", lambda: conc_lines((gate_row(),), ticket_cents=-1)),
-                     ("gate_conc_dominant",
-                      lambda: conc_lines((gate_row(),), dominant_bp=0))), InputError)
+    with refusal_batch("conc_lines_refuses_bad_model") as case:
+        case('gate_conc_ticket', lambda: conc_lines((gate_row(),), ticket_cents=-1))
+        case('gate_conc_dominant', lambda: conc_lines((gate_row(),), dominant_bp=0))
 
 
 def test_conc_shares_sum_to_season_gate() -> None:
@@ -77,9 +75,9 @@ def test_fcst_lines_exact_median_forecast() -> None:
 def test_fcst_lines_refuses_bad_evidence_floor() -> None:
     from seasonline.ticketing_boards import fcst_lines
 
-    assert_refusals((("gate_fcst_ticket", lambda: fcst_lines((gate_row(),), ticket_cents=-1)),
-                     ("gate_fcst_min_played",
-                      lambda: fcst_lines((gate_row(),), min_played=0))), InputError)
+    with refusal_batch("fcst_lines_refuses_bad_evidence_floor") as case:
+        case('gate_fcst_ticket', lambda: fcst_lines((gate_row(),), ticket_cents=-1))
+        case('gate_fcst_min_played', lambda: fcst_lines((gate_row(),), min_played=0))
 
 
 def test_turn_variance_signs_and_tolerance_edge() -> None:

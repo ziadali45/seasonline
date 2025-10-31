@@ -2,9 +2,8 @@
 
 from datetime import date
 
-from seasonline.errors import InputError
 from seasonline.subject_access import AccessRequest, access_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 AS_OF = date(2026, 11, 1)
 
@@ -41,9 +40,8 @@ def test_access_due_soon_and_overdue() -> None:
 
 
 def test_access_refusals() -> None:
-    assert_refusals([
-        ("access_no_requests", lambda: access_board([], as_of=AS_OF)),
-        ("access_extension_negative",
+    with refusal_batch("access_refusals") as case:
+        case("access_no_requests", lambda: access_board([], as_of=AS_OF))
+        case("access_extension_negative",
          lambda: access_board([AccessRequest("SAR-1", AS_OF, None, -1)],
-                              as_of=AS_OF)),
-    ], InputError)
+                              as_of=AS_OF))
