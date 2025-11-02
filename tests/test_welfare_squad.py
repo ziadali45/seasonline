@@ -1,7 +1,7 @@
 """Squad welfare engines: rotation, youth caps, return readiness."""
 
 from seasonline.welfare_squad import rotation_lines
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_rotation_depth_verdicts_and_shares_exactly() -> None:
@@ -27,13 +27,13 @@ def test_rotation_depth_verdicts_and_shares_exactly() -> None:
 
 
 def test_rotation_inputs_refuse_typed() -> None:
-    assert_refusals((("squad_registered_empty", lambda: rotation_lines({}, ())),
-        ("squad_thin_bound", lambda: rotation_lines({1: (1, 2)}, (), thin_starters=0)),
-        ("squad_registered_bad", lambda: rotation_lines({1: (1, 1)}, ())),
-        ("squad_sheet_team_unknown", lambda: rotation_lines({1: (1, 2)}, ((9, (1,)),))),
-        ("squad_sheet_starters_bad", lambda: rotation_lines({1: (1, 2)}, ((1, (1, 1)),))),
-        ("squad_starter_unregistered", lambda: rotation_lines({1: (1, 2)}, ((1, (3,)),))),
-    ))
+    with refusal_batch("rotation_inputs_refuse_typed") as case:
+        case('squad_registered_empty', lambda: rotation_lines({}, ()))
+        case("squad_thin_bound", lambda: rotation_lines({1: (1, 2)}, (), thin_starters=0))
+        case("squad_registered_bad", lambda: rotation_lines({1: (1, 1)}, ()))
+        case("squad_sheet_team_unknown", lambda: rotation_lines({1: (1, 2)}, ((9, (1,)),)))
+        case("squad_sheet_starters_bad", lambda: rotation_lines({1: (1, 2)}, ((1, (1, 1)),)))
+        case("squad_starter_unregistered", lambda: rotation_lines({1: (1, 2)}, ((1, (3,)),)))
 
 
 def test_youth_cap_audit_excludes_adults_and_names_excess() -> None:
@@ -56,14 +56,14 @@ def test_youth_cap_bounds_refuse_typed() -> None:
     from seasonline.welfare_squad import YouthLoadFact, youth_load_lines
 
     youth_adult = (YouthLoadFact(5, 24, 10, 900),)
-    assert_refusals((("squad_youth_empty", lambda: youth_load_lines(())),
-        ("squad_youth_age", lambda: youth_load_lines(youth_adult, youth_age=4)),
-        ("squad_youth_minutes_cap", lambda: youth_load_lines(youth_adult, max_minutes=0)),
-        ("squad_youth_fact_bad", lambda: youth_load_lines((YouthLoadFact(6, 17, -1, 0),))),
-        ("squad_youth_duplicate", lambda: youth_load_lines(
-            (YouthLoadFact(7, 17, 1, 90), YouthLoadFact(7, 17, 2, 180)))),
-        ("squad_youth_none", lambda: youth_load_lines(youth_adult)),
-    ))
+    with refusal_batch("youth_cap_bounds_refuse_typed") as case:
+        case('squad_youth_empty', lambda: youth_load_lines(()))
+        case("squad_youth_age", lambda: youth_load_lines(youth_adult, youth_age=4))
+        case("squad_youth_minutes_cap", lambda: youth_load_lines(youth_adult, max_minutes=0))
+        case("squad_youth_fact_bad", lambda: youth_load_lines((YouthLoadFact(6, 17, -1, 0),)))
+        case("squad_youth_duplicate", lambda: youth_load_lines(
+            (YouthLoadFact(7, 17, 1, 90), YouthLoadFact(7, 17, 2, 180))))
+        case("squad_youth_none", lambda: youth_load_lines(youth_adult))
 
 
 def test_return_board_blockers_in_declaration_order() -> None:
@@ -93,18 +93,18 @@ def test_return_facts_refuse_typed() -> None:
     from seasonline.welfare_squad import ReturnFact, return_board, return_verdict
 
     return_day = date(2026, 10, 1)
-    assert_refusals((("squad_return_empty", lambda: return_board((), as_of=return_day)),
-        ("squad_return_player", lambda: return_verdict(
-            ReturnFact(0, None, 0, 0, None, None), as_of=return_day)),
-        ("squad_return_suspension", lambda: return_verdict(
-            ReturnFact(1, "pending", 0, 0, None, None), as_of=return_day)),
-        ("squad_return_matches", lambda: return_verdict(
-            ReturnFact(1, "active", 2, 3, None, None), as_of=return_day)),
-        ("squad_return_clearance", lambda: return_verdict(
-            ReturnFact(1, None, 0, 0, "partial", return_day), as_of=return_day)),
-        ("squad_return_clearance_dates", lambda: return_verdict(
-            ReturnFact(1, None, 0, 0, "full", None), as_of=return_day)),
-    ))
+    with refusal_batch("return_facts_refuse_typed") as case:
+        case('squad_return_empty', lambda: return_board((), as_of=return_day))
+        case("squad_return_player", lambda: return_verdict(
+            ReturnFact(0, None, 0, 0, None, None), as_of=return_day))
+        case("squad_return_suspension", lambda: return_verdict(
+            ReturnFact(1, "pending", 0, 0, None, None), as_of=return_day))
+        case("squad_return_matches", lambda: return_verdict(
+            ReturnFact(1, "active", 2, 3, None, None), as_of=return_day))
+        case("squad_return_clearance", lambda: return_verdict(
+            ReturnFact(1, None, 0, 0, "partial", return_day), as_of=return_day))
+        case("squad_return_clearance_dates", lambda: return_verdict(
+            ReturnFact(1, None, 0, 0, "full", None), as_of=return_day))
 
 
 def test_rotation_deep_when_starts_shared_without_ever_present() -> None:

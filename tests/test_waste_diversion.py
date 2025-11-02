@@ -1,8 +1,7 @@
 """Matchday waste diversion board."""
 
-from seasonline.errors import InputError
 from seasonline.waste_diversion import WasteVenue, waste_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_waste_diversion_rate_exact() -> None:
@@ -31,8 +30,7 @@ def test_waste_no_waste_declared() -> None:
 
 
 def test_waste_refusals() -> None:
-    assert_refusals([
-        ("waste_no_venues", lambda: waste_board([])),
-        ("waste_count_negative",
-         lambda: waste_board([WasteVenue("Arena", -1, 0, 0, 1)])),
-    ], InputError)
+    with refusal_batch("waste_refusals") as case:
+        case("waste_no_venues", lambda: waste_board([]))
+        case("waste_count_negative",
+         lambda: waste_board([WasteVenue("Arena", -1, 0, 0, 1)]))

@@ -1,8 +1,7 @@
 """Venue water use board."""
 
-from seasonline.errors import InputError
 from seasonline.water_use import WaterVenue, water_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_water_intensity_and_recycling() -> None:
@@ -30,8 +29,7 @@ def test_water_low_recycling_named() -> None:
 
 
 def test_water_refusals() -> None:
-    assert_refusals([
-        ("water_no_venues", lambda: water_board([])),
-        ("water_count_negative",
-         lambda: water_board([WaterVenue("Arena", -1, 0, 1, 1, 0)])),
-    ], InputError)
+    with refusal_batch("water_refusals") as case:
+        case("water_no_venues", lambda: water_board([]))
+        case("water_count_negative",
+         lambda: water_board([WaterVenue("Arena", -1, 0, 1, 1, 0)]))
