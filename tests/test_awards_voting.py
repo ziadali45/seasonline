@@ -3,8 +3,7 @@
 from dataclasses import replace
 
 from seasonline.awards_voting import NomineeFact, shortlist_lines
-from seasonline.errors import InputError
-from tests.factories import assert_refusals, refusal_batch
+from tests.factories import refusal_batch
 
 
 def nominee_row(award_id: int = 1, **overrides: object) -> NomineeFact:
@@ -55,13 +54,32 @@ def test_turnout_verdict_window_and_quorum() -> None:
     assert vote_closed.vote_state == "closed"
     assert vote_closed.vote_verdict == "quorum_met"
     assert vote_closed.vote_turnout_basis_points == 6000
-    assert_refusals((("vote_window_order", lambda: turnout_verdict(
-            opens_on="2027-05-14", closes_on="2027-05-01", as_of="2027-05-10",
-            eligible_voters=40, ballots_cast=0)), ("vote_ballots_cast", lambda: turnout_verdict(
-            opens_on="2027-05-01", closes_on="2027-05-14", as_of="2027-05-10",
-            eligible_voters=40, ballots_cast=41)), ("vote_quorum", lambda: turnout_verdict(
-            opens_on="2027-05-01", closes_on="2027-05-14", as_of="2027-05-10",
-            eligible_voters=40, ballots_cast=0, quorum_bp=0)),), InputError)
+    with refusal_batch("turnout_verdict_window_and_quorum") as case:
+        case('vote_window_order',
+             lambda: turnout_verdict(
+                 opens_on='2027-05-14',
+                 closes_on='2027-05-01',
+                 as_of='2027-05-10',
+                 eligible_voters=40,
+                 ballots_cast=0,
+             ))
+        case('vote_ballots_cast',
+             lambda: turnout_verdict(
+                 opens_on='2027-05-01',
+                 closes_on='2027-05-14',
+                 as_of='2027-05-10',
+                 eligible_voters=40,
+                 ballots_cast=41,
+             ))
+        case('vote_quorum',
+             lambda: turnout_verdict(
+                 opens_on='2027-05-01',
+                 closes_on='2027-05-14',
+                 as_of='2027-05-10',
+                 eligible_voters=40,
+                 ballots_cast=0,
+                 quorum_bp=0,
+             ))
 
 
 def test_tally_lines_weighted_points_and_exact_ties() -> None:

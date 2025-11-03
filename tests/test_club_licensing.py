@@ -3,7 +3,7 @@
 from datetime import date
 
 from seasonline.club_licensing import ClubFact, LicDocument, checked_clubs, document_state
-from tests.factories import assert_refusals, refusal_batch
+from tests.factories import refusal_batch
 
 LIC_AS_OF = date(2026, 9, 1)
 
@@ -36,12 +36,15 @@ def test_checked_clubs_and_document_state_calendar_wins() -> None:
     assert document_state(lic_stale, "licence", as_of=LIC_AS_OF) == "expired"
     assert document_state(lic_stale, "insurance", as_of=LIC_AS_OF) == "expiring"
     assert document_state(lic_stale, "constitution", as_of=LIC_AS_OF) == "missing"
-    assert_refusals((("lic_clubs_empty", lambda: checked_clubs(())),
-        ("lic_club_duplicate", lambda: checked_clubs((lic_club(4, "A"), lic_club(4, "B")))),
-        ("lic_overdue_exceeds_open", lambda: checked_clubs(
-            (lic_club(5, "C", lic_open_cents=100, lic_overdue_cents=200),))),
-        ("lic_document_status", lambda: checked_clubs((lic_club(6, "D", lic_documents=(
-            lic_document("licence", status="pending"),)),)))))
+    with refusal_batch("checked_clubs_and_document_state_calendar_wins") as case:
+        case('lic_clubs_empty', lambda: checked_clubs(()))
+        case("lic_club_duplicate", lambda: checked_clubs((lic_club(4, "A"), lic_club(4, "B"))))
+        case("lic_overdue_exceeds_open", lambda: checked_clubs(
+            (lic_club(5, "C", lic_open_cents=100, lic_overdue_cents=200),)))
+        case('lic_document_status',
+             lambda: checked_clubs(
+                 (lic_club(6, 'D', lic_documents=(lic_document('licence', status='pending'),)),),
+             ))
 
 
 def test_licence_checklist_scores_criteria_and_names_blockers() -> None:
