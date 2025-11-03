@@ -5,9 +5,8 @@ from seasonline.eligibility_forecast import (
     age_band_of,
     registration_expiry_forecast,
 )
-from seasonline.errors import InputError
 from seasonline.repository import Repository
-from tests.factories import assert_refusals, refusal_batch
+from tests.factories import refusal_batch
 
 FACTS = (
     ExpiryFact("Ana", "Alpha", "2026-08-15"),
@@ -48,11 +47,15 @@ def test_age_band_of_matches_census_bands() -> None:
 
 
 def test_expiry_forecast_refusals() -> None:
-    assert_refusals((("expiry_player", lambda: registration_expiry_forecast(
-            (ExpiryFact(" ", "Alpha", None),), as_of="2026-09-01")),
-        ("expiry_team", lambda: registration_expiry_forecast(
-            (ExpiryFact("Ana", "", None),), as_of="2026-09-01")),
-        ("forecast_age", lambda: age_band_of(-1)),), InputError)
+    with refusal_batch("expiry_forecast_refusals") as case:
+        case('expiry_player',
+             lambda: registration_expiry_forecast(
+                 (ExpiryFact(' ', 'Alpha', None),),
+                 as_of='2026-09-01',
+             ))
+        case("expiry_team", lambda: registration_expiry_forecast(
+            (ExpiryFact("Ana", "", None),), as_of="2026-09-01"))
+        case('forecast_age', lambda: age_band_of(-1))
 
 
 def test_season_registration_expiry_board(repo: Repository) -> None:
@@ -95,13 +98,21 @@ def test_age_band_transitions_project_next_season() -> None:
 def test_age_band_transition_refusals() -> None:
     from seasonline.eligibility_forecast import TransitionFact, age_band_transitions
 
-    assert_refusals((("transition_order", lambda: age_band_transitions(
-            (), as_of="2027-09-01", next_on="2026-09-01")),
-        ("transition_max_age", lambda: age_band_transitions(
-            (), as_of="2026-09-01", next_on="2027-09-01", max_age=3)),
-        ("transition_born", lambda: age_band_transitions(
-            (TransitionFact("Ana", "Alpha", "2027-01-01"),),
-            as_of="2026-09-01", next_on="2027-09-01")),), InputError)
+    with refusal_batch("age_band_transition_refusals") as case:
+        case('transition_order',
+             lambda: age_band_transitions(
+                 (),
+                 as_of='2027-09-01',
+                 next_on='2026-09-01',
+             ))
+        case("transition_max_age", lambda: age_band_transitions(
+            (), as_of="2026-09-01", next_on="2027-09-01", max_age=3))
+        case('transition_born',
+             lambda: age_band_transitions(
+                 (TransitionFact('Ana', 'Alpha', '2027-01-01'),),
+                 as_of='2026-09-01',
+                 next_on='2027-09-01',
+             ))
 
 
 def test_division_age_transition_board(repo: Repository) -> None:

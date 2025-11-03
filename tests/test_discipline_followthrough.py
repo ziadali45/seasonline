@@ -6,8 +6,7 @@ from seasonline.discipline_followthrough import (
     ServingFixture,
     assess_serving_ledger,
 )
-from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 FIXTURES = (ServingFixture(1, 10, "2026-09-05", "played"),
     ServingFixture(2, 10, "2026-09-12", "played"), ServingFixture(3, 20, "2026-09-19", "played"),
@@ -49,13 +48,31 @@ def test_unscoped_ledger_counts_every_competition() -> None:
 
 
 def test_serving_ledger_input_refusals() -> None:
-    assert_refusals([("matches_banned", lambda: assess_serving_ledger(
-            matches_banned=0, starts_on="2026-09-01", scope_division_id=None,
-            fixtures=(), as_of="2026-10-01")), ("serving_as_of", lambda: assess_serving_ledger(
-            matches_banned=1, starts_on="2026-09-10", scope_division_id=None,
-            fixtures=(), as_of="2026-09-01")), ("date_format", lambda: assess_serving_ledger(
-            matches_banned=1, starts_on="01/09/2026", scope_division_id=None,
-            fixtures=(), as_of="2026-10-01")),], InputError)
+    with refusal_batch("serving_ledger_input_refusals") as case:
+        case('matches_banned',
+             lambda: assess_serving_ledger(
+                 matches_banned=0,
+                 starts_on='2026-09-01',
+                 scope_division_id=None,
+                 fixtures=(),
+                 as_of='2026-10-01',
+             ))
+        case('serving_as_of',
+             lambda: assess_serving_ledger(
+                 matches_banned=1,
+                 starts_on='2026-09-10',
+                 scope_division_id=None,
+                 fixtures=(),
+                 as_of='2026-09-01',
+             ))
+        case('date_format',
+             lambda: assess_serving_ledger(
+                 matches_banned=1,
+                 starts_on='01/09/2026',
+                 scope_division_id=None,
+                 fixtures=(),
+                 as_of='2026-10-01',
+             ))
     empty_ledger = assess_serving_ledger(
         matches_banned=3, starts_on="2026-09-01", scope_division_id=10,
         fixtures=(), as_of="2026-10-01")
@@ -184,11 +201,19 @@ def test_appeal_effects_over_served_and_refusals() -> None:
     over_served = assess_appeal_effects(**{
         **APPEAL_CASE, "outcome": "partially_upheld", "matches_served": 9})
     assert (over_served.remaining_before, over_served.remaining_after) == (0, 0)
-    assert_refusals([("unknown_appeal_outcome", lambda: assess_appeal_effects(
-            outcome="ignored", **APPEAL_CASE)), ("appeal_fine_cents", lambda: assess_appeal_effects(
-            outcome="upheld", **{**APPEAL_CASE, "fine_cents": -1})),
-        ("appeal_matches_served", lambda: assess_appeal_effects(
-            outcome="upheld", **{**APPEAL_CASE, "matches_served": -1})),], InputError)
+    with refusal_batch("appeal_effects_over_served_and_refusals") as case:
+        case('unknown_appeal_outcome',
+             lambda: assess_appeal_effects(outcome='ignored', **APPEAL_CASE))
+        case('appeal_fine_cents',
+             lambda: assess_appeal_effects(
+                 outcome='upheld',
+                 **{**APPEAL_CASE, 'fine_cents': -1},
+             ))
+        case('appeal_matches_served',
+             lambda: assess_appeal_effects(
+                 outcome='upheld',
+                 **{**APPEAL_CASE, 'matches_served': -1},
+             ))
 
 
 def test_appeal_effects_never_worsen_sanction_property() -> None:
