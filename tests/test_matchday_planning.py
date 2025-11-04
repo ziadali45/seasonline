@@ -4,7 +4,7 @@ import pytest as _pytest
 
 from seasonline import matchday_planning as _mp
 from seasonline.errors import InputError as _MatchdayError
-from tests.factories import assert_refusals, refused
+from tests.factories import refusal_batch, refused
 
 KICKOFF_AT = _dtm.datetime(2027, 3, 6, 15, 0)
 REPORTED_AT = _dtm.datetime(2027, 3, 6, 16, 20)
@@ -141,30 +141,49 @@ def test_critical_path_shapes(task_rows, expected_minutes, expected_critical, ex
 
 
 def test_matchday_planning_refusal_codes() -> None:
-    assert_refusals([(lambda: _mp.expiry_forecast((_mp.ExpiryItem(1, "passport", AS_OF),), AS_OF),
-     "unknown_expiry_kind"),
-    (lambda: _mp.expiry_forecast((_mp.ExpiryItem(0, "document", AS_OF),), AS_OF),
-     "invalid_expiry_item"),
-    (lambda: _mp.expiry_forecast((_mp.ExpiryItem(1, "document", AS_OF),
-                              _mp.ExpiryItem(1, "document", AS_OF)), AS_OF),
-     "duplicate_expiry_item"),
-    (lambda: _mp.expiry_forecast((), AS_OF, horizons=(30, 7)), "invalid_horizons"),
-    (lambda: _mp.expiry_forecast((), AS_OF, horizons=(7, 7)), "invalid_horizons"),
-    (lambda: _mp.expiry_forecast((), AS_OF, horizons=(0,)), "invalid_horizons"),
-    (lambda: _mp.expiry_forecast((), AS_OF, horizons=(-1,)), "invalid_horizons"),
-    (lambda: _mp.triage_incident("severe", REPORTED_AT), "unknown_severity"),
-    (lambda: _mp.critical_path((), REPORTED_AT), "empty_task_plan"),
-    (lambda: _mp.critical_path((_mp.PlanTask("A", 5), _mp.PlanTask("A", 5)), REPORTED_AT),
-     "duplicate_task"),
-    (lambda: _mp.critical_path((_mp.PlanTask(" ", 5),), REPORTED_AT), "invalid_task"),
-    (lambda: _mp.critical_path((_mp.PlanTask("A", 0),), REPORTED_AT), "invalid_task_duration"),
-    (lambda: _mp.critical_path((_mp.PlanTask("A", -5),), REPORTED_AT), "invalid_task_duration"),
-    (lambda: _mp.critical_path((_mp.PlanTask("A", 5, ("ghost",)),), REPORTED_AT),
-     "unknown_dependency"),
-    (lambda: _mp.critical_path((_mp.PlanTask("A", 5, ("A",)),), REPORTED_AT), "self_dependency"),
-    (lambda: _mp.critical_path((_mp.PlanTask("B", 5, ("A", "A")),
-                                _mp.PlanTask("A", 5)), REPORTED_AT),
-     "duplicate_dependency"),
-    (lambda: _mp.critical_path((_mp.PlanTask("A", 5, ("B",)),
-                                _mp.PlanTask("B", 5, ("A",))), REPORTED_AT),
-     "task_cycle"),])
+    with refusal_batch("matchday_planning_refusal_codes") as case:
+        case('unknown_expiry_kind',
+             lambda: _mp.expiry_forecast((_mp.ExpiryItem(1, 'passport', AS_OF),), AS_OF))
+        case('invalid_expiry_item',
+             lambda: _mp.expiry_forecast((_mp.ExpiryItem(0, 'document', AS_OF),), AS_OF))
+        case('duplicate_expiry_item',
+             lambda: _mp.expiry_forecast(
+                 (_mp.ExpiryItem(1, 'document', AS_OF), _mp.ExpiryItem(1, 'document', AS_OF)),
+                 AS_OF,
+             ))
+        case('invalid_horizons', lambda: _mp.expiry_forecast((), AS_OF, horizons=(30, 7)))
+        case('invalid_horizons', lambda: _mp.expiry_forecast((), AS_OF, horizons=(7, 7)))
+        case('invalid_horizons', lambda: _mp.expiry_forecast((), AS_OF, horizons=(0,)))
+        case('invalid_horizons', lambda: _mp.expiry_forecast((), AS_OF, horizons=(-1,)))
+        case('unknown_severity', lambda: _mp.triage_incident('severe', REPORTED_AT))
+        case('empty_task_plan', lambda: _mp.critical_path((), REPORTED_AT))
+        case('duplicate_task',
+             lambda: _mp.critical_path(
+                 (_mp.PlanTask('A', 5), _mp.PlanTask('A', 5)),
+                 REPORTED_AT,
+             ))
+        case('invalid_task', lambda: _mp.critical_path((_mp.PlanTask(' ', 5),), REPORTED_AT))
+        case('invalid_task_duration',
+             lambda: _mp.critical_path((_mp.PlanTask('A', 0),), REPORTED_AT))
+        case('invalid_task_duration',
+             lambda: _mp.critical_path((_mp.PlanTask('A', -5),), REPORTED_AT))
+        case('unknown_dependency',
+             lambda: _mp.critical_path(
+                 (_mp.PlanTask('A', 5, ('ghost',)),),
+                 REPORTED_AT,
+             ))
+        case('self_dependency',
+             lambda: _mp.critical_path(
+                 (_mp.PlanTask('A', 5, ('A',)),),
+                 REPORTED_AT,
+             ))
+        case('duplicate_dependency',
+             lambda: _mp.critical_path(
+                 (_mp.PlanTask('B', 5, ('A', 'A')), _mp.PlanTask('A', 5)),
+                 REPORTED_AT,
+             ))
+        case('task_cycle',
+             lambda: _mp.critical_path(
+                 (_mp.PlanTask('A', 5, ('B',)), _mp.PlanTask('B', 5, ('A',))),
+                 REPORTED_AT,
+             ))
