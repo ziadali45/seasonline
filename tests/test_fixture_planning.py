@@ -6,8 +6,7 @@ import pytest
 
 from seasonline import fixture_constraints as rules
 from seasonline import fixture_planning as plan
-from seasonline.errors import InputError
-from tests.factories import assert_refusals, refusal_batch
+from tests.factories import refusal_batch
 
 TEAMS = (11, 22, 33, 44)
 VENUES = {11: 101, 22: 102, 33: 101, 44: None}
@@ -155,12 +154,18 @@ def test_official_blockers_accumulate_every_rule() -> None:
 
 
 def test_official_constraint_input_refusals() -> None:
-    assert_refusals([("official_tier", lambda: rules.required_official_level(0, "referee")),
-        ("official_role", lambda: rules.required_official_level(1, "linesman")),
-        ("official_daily_cap", lambda: rules.official_blockers(
-            rules.OfficialFacts(1, "active", 5, None, 0), division_tier=1,
-            assignment_role="referee", home_team_id=11, away_team_id=22,
-            max_matches_per_day=0)),], InputError)
+    with refusal_batch("official_constraint_input_refusals") as case:
+        case('official_tier', lambda: rules.required_official_level(0, 'referee'))
+        case("official_role", lambda: rules.required_official_level(1, "linesman"))
+        case('official_daily_cap',
+             lambda: rules.official_blockers(
+                 rules.OfficialFacts(1, 'active', 5, None, 0),
+                 division_tier=1,
+                 assignment_role='referee',
+                 home_team_id=11,
+                 away_team_id=22,
+                 max_matches_per_day=0,
+             ))
 
 
 def _cascade_calendar() -> tuple[rules.CascadeFixture, ...]:

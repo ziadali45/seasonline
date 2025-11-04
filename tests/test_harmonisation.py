@@ -3,7 +3,7 @@
 from datetime import date
 
 from seasonline.harmonisation import DatedFixture, clash_lines
-from tests.factories import assert_refusals, refusal_batch
+from tests.factories import refusal_batch
 
 SEP5 = date(2026, 9, 5)
 SEP6 = date(2026, 9, 6)
@@ -82,14 +82,17 @@ def test_protected_window_inputs_refuse_typed() -> None:
     protected_one = (_harm_fixture(25, "Cup", SEP5, "A", "B"),)
     protected_span = ProtectedWindow("break", SEP6, SEP5)
     protected_named = ProtectedWindow("break", SEP5, SEP6)
-    assert_refusals((("harm_protected_label", lambda: protected_verdict(
-            protected_one, ProtectedWindow(" ", SEP5, SEP6))),
-        ("harm_protected_span", lambda: protected_verdict(protected_one, protected_span)),
-        ("harm_protected_buffer", lambda: protected_verdict(
-            protected_one, protected_named, buffer_days=61)),
-        ("harm_protected_exempt", lambda: protected_verdict(
-            protected_one, protected_named, exempt_competitions=("Cup", "Cup"))),
-    ))
+    with refusal_batch("protected_window_inputs_refuse_typed") as case:
+        case('harm_protected_label',
+             lambda: protected_verdict(
+                 protected_one,
+                 ProtectedWindow(' ', SEP5, SEP6),
+             ))
+        case("harm_protected_span", lambda: protected_verdict(protected_one, protected_span))
+        case("harm_protected_buffer", lambda: protected_verdict(
+            protected_one, protected_named, buffer_days=61))
+        case("harm_protected_exempt", lambda: protected_verdict(
+            protected_one, protected_named, exempt_competitions=("Cup", "Cup")))
 
 
 def test_density_board_ranks_combined_load_exactly() -> None:

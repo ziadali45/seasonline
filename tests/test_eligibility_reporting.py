@@ -4,8 +4,7 @@ import random
 from datetime import date, timedelta
 
 from seasonline.eligibility_reporting import ExpiryFacts, assess_expiry_horizon
-from seasonline.errors import InputError
-from tests.factories import assert_refusals, refusal_batch
+from tests.factories import refusal_batch
 
 AS_OF = date(2026, 10, 1)
 
@@ -26,11 +25,14 @@ def test_expiry_horizon_exact_states() -> None:
 
 
 def test_expiry_horizon_refusals_and_property() -> None:
-    expiry_cases = (("expiry_warn_days", lambda: assess_expiry_horizon(
-            as_of=AS_OF, expiries=(), warn_days=-1)), ("expiry_kind", lambda: assess_expiry_horizon(
-            as_of=AS_OF, expiries=(ExpiryFacts(1, "Alex", "passport", AS_OF),))),
-    )
-    assert_refusals(expiry_cases, InputError)
+    with refusal_batch("expiry_horizon_refusals_and_property_expiry_cases") as case:
+        case('expiry_warn_days',
+             lambda: assess_expiry_horizon(as_of=AS_OF, expiries=(), warn_days=-1))
+        case('expiry_kind',
+             lambda: assess_expiry_horizon(
+                 as_of=AS_OF,
+                 expiries=(ExpiryFacts(1, 'Alex', 'passport', AS_OF),),
+             ))
     expiry_rng = random.Random(20270103)
     for _expiry_trial in range(150):
         expiry_rows = tuple(ExpiryFacts(index + 1, f"Player {index + 1}",
