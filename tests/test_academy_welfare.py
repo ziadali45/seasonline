@@ -9,12 +9,12 @@ AS_OF = date(2026, 11, 1)
 
 
 def test_welfare_overdue_named_per_player() -> None:
-    board = welfare_board([
+    board = welfare_board((
         WelfarePlayer("Alex", True, date(2026, 10, 20)),
         WelfarePlayer("Ben", True, date(2026, 8, 15)),
         WelfarePlayer("Cal", True, None),
         WelfarePlayer("Dan", False, None),
-    ], as_of=AS_OF)
+    ), as_of=AS_OF)
     by_name = {line.welfare_line_player: line for line in board.welfare_lines}
     assert by_name["Alex"].welfare_line_days_since_check == 12
     assert by_name["Alex"].welfare_line_verdict == "current"

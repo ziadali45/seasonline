@@ -5,12 +5,12 @@ from tests.factories import refusal_batch
 
 
 def test_release_support_coverage() -> None:
-    board = release_board([
+    board = release_board((
         ReleaseDecision("Alex", "retained", False),
         ReleaseDecision("Ben", "scholarship_offered", True),
         ReleaseDecision("Cal", "released", True),
         ReleaseDecision("Dan", "released", False),
-    ])
+    ))
     assert board.release_retained == 1
     assert board.release_scholarships == 1
     assert board.release_released == 2

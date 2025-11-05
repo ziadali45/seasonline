@@ -5,11 +5,11 @@ from tests.factories import refusal_batch
 
 
 def test_licence_shortfalls_named() -> None:
-    board = licence_board([
+    board = licence_board((
         CoachLicence("foundation", "Alex", 2, 2),
         CoachLicence("youth development", "Ben", 2, 3),
         CoachLicence("professional development", "Cal", 4, 4),
-    ])
+    ))
     by_stage = {line.licence_line_stage: line for line in board.licence_lines}
     assert by_stage["foundation"].licence_line_verdict == "licensed"
     assert by_stage["youth development"].licence_line_levels_short == 1

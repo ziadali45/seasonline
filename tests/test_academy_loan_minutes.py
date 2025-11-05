@@ -5,11 +5,11 @@ from tests.factories import refusal_batch
 
 
 def test_loan_development_verdicts() -> None:
-    board = loan_board([
+    board = loan_board((
         LoanSpell("Alex", "Rovers", 4, 900, 12, 12),
         LoanSpell("Ben", "United", 5, 180, 6, 12),
         LoanSpell("Cal", "Town", 6, 800, 10, 12),
-    ], min_level=5)
+    ), min_level=5)
     by_name = {line.loan_line_player: line for line in board.loan_lines}
     assert by_name["Alex"].loan_line_verdict == "level_too_low"
     assert by_name["Alex"].loan_line_minutes_per_week_bp == 7500

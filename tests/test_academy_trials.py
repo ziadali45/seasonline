@@ -5,11 +5,11 @@ from tests.factories import refusal_batch
 
 
 def test_trial_conversion_per_source() -> None:
-    board = trial_board([
+    board = trial_board((
         TrialSource("scouted", 40, 16, 10),
         TrialSource("schools", 80, 12, 6),
         TrialSource("open day", 200, 10, 4),
-    ])
+    ))
     by_source = {line.trial_line_source: line for line in board.trial_lines}
     assert by_source["scouted"].trial_line_offer_rate_bp == 4000
     assert by_source["scouted"].trial_line_sign_rate_bp == 2500
