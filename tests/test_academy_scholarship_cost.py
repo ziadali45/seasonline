@@ -8,11 +8,11 @@ from tests.factories import refusal_batch
 
 
 def test_scholarship_cost_against_budget() -> None:
-    board = scholarship_board([
+    board = scholarship_board((
         ScholarshipPackage("Alex", 200000, 150000, 50000),
         ScholarshipPackage("Ben", 200000, 0, 50000),
         ScholarshipPackage("Cal", 200000, 150000, 50000),
-    ], budget_cents=1000000)
+    ), budget_cents=1000000)
     assert board.scholar_players == 3
     assert board.scholar_total_cents == 1050000
     assert board.scholar_budget_used_bp == 10500

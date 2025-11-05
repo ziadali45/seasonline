@@ -5,11 +5,11 @@ from tests.factories import refusal_batch
 
 
 def test_progression_rates_and_binding_stage() -> None:
-    board = progression_board([
+    board = progression_board((
         CohortStage("foundation", 60, 36, 24),
         CohortStage("youth development", 36, 18, 18),
         CohortStage("professional development", 18, 4, 14),
-    ])
+    ))
     rates = [line.progression_line_rate_bp
              for line in board.progression_lines]
     assert rates == [6000, 5000, 2222]
