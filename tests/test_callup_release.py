@@ -15,13 +15,13 @@ def _call(pid: int, released: date | None, returned: date | None = None,
 
 
 def test_callup_verdicts_and_missed_fixtures() -> None:
-    board = callup_board([
+    board = callup_board((
         _call(1, date(2026, 9, 4), date(2026, 9, 16),
               (date(2026, 9, 5), date(2026, 9, 19))),
         _call(2, date(2026, 9, 6)),
         _call(3, None),
         _call(4, date(2026, 9, 3), date(2026, 9, 18)),
-    ], window_starts_on=START, window_ends_on=END)
+    ), window_starts_on=START, window_ends_on=END)
     by_id = {line.call_line_player_id: line for line in board.call_board_lines}
     assert by_id[1].call_line_verdict == "compliant"
     assert by_id[1].call_line_release_due_on == date(2026, 9, 4)

@@ -5,11 +5,11 @@ from tests.factories import refusal_batch
 
 
 def test_derating_totals_and_binding_stand() -> None:
-    board = derating_board([
+    board = derating_board((
         DeratingStand("North", 4000, 500, "gangway width"),
         DeratingStand("South", 3000, 2000, "barrier condition"),
         DeratingStand("East", 2000, 0, "none"),
-    ])
+    ))
     assert board.derate_nominal_total == 9000
     assert board.derate_lost_total == 800
     assert board.derate_safe_total == 8200
