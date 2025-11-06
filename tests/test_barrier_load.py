@@ -5,11 +5,11 @@ from tests.factories import refusal_batch
 
 
 def test_barrier_load_verdicts() -> None:
-    board = barrier_board([
+    board = barrier_board((
         BarrierRun("North front", 50, 400, 10),
         BarrierRun("South front", 40, 460, 10),
         BarrierRun("East front", 30, 285, 10),
-    ])
+    ))
     by_name = {line.barrier_line_name: line for line in board.barrier_lines}
     assert by_name["North front"].barrier_line_load_bp == 8000
     assert by_name["North front"].barrier_line_verdict == "within_rating"

@@ -5,13 +5,13 @@ from tests.factories import refusal_batch
 
 
 def test_catering_sourcing_shares_exact() -> None:
-    board = catering_board([
+    board = catering_board((
         CateringSpend("hospitality dining", 1000000, 600000, 700000,
                       300000),
         CateringSpend("concourse kiosks", 2000000, 500000, 400000,
                       700000),
         CateringSpend("staff canteen", 500000, 300000, 350000, 100000),
-    ])
+    ))
     by_category = {line.catering_line_category: line
                    for line in board.catering_lines}
     dining = by_category["hospitality dining"]

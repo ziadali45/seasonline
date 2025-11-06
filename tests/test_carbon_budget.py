@@ -5,12 +5,12 @@ from tests.factories import refusal_batch
 
 
 def test_carbon_budget_per_source() -> None:
-    board = carbon_board([
+    board = carbon_board((
         CarbonSource("energy", 500000, 420000),
         CarbonSource("travel", 300000, 360000),
         CarbonSource("catering", 100000, 90000),
         CarbonSource("waste", 50000, 40000),
-    ])
+    ))
     by_source = {line.carbon_line_source: line
                  for line in board.carbon_lines}
     assert by_source["energy"].carbon_line_used_bp == 8400
