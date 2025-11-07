@@ -14,13 +14,13 @@ from tests.factories import refusal_batch
 
 
 def test_loan_limit_board_exact_caps() -> None:
-    board = loan_limit_board([
+    board = loan_limit_board((
         LoanEntry("Borrowed One", "in", "Beta", loan_same_division=True),
         LoanEntry("Borrowed Two", "in", "Gamma", loan_same_division=True),
         LoanEntry("Borrowed Three", "in", "Delta", loan_same_division=True),
         LoanEntry("Lent One", "out", "Epsilon"),
         LoanEntry("Lent Two", "out", "Zeta", loan_same_division=True),
-    ], club="Alpha", max_in=2, max_out=8, max_same_division_in=2)
+    ), club="Alpha", max_in=2, max_out=8, max_same_division_in=2)
     assert (board.loan_in_count, board.loan_out_count, board.loan_same_division_in) == (3, 2, 3)
     assert board.loan_blockers == ("loans_in_over_cap:3/2", "same_division_over_cap:3/2")
     assert board.loan_verdict == "blocked"

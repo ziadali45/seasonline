@@ -5,11 +5,11 @@ from tests.factories import refusal_batch
 
 
 def test_guarantee_prorated_shortfalls() -> None:
-    board = guarantee_board([
+    board = guarantee_board((
         GuaranteePlayer("Alex", 1800, 700, 0),
         GuaranteePlayer("Ben", 1800, 950, 0),
         GuaranteePlayer("Cal", 1800, 500, 10),
-    ], season_elapsed_bp=5000)
+    ), season_elapsed_bp=5000)
     by_name = {line.guarantee_line_player: line
                for line in board.guarantee_lines}
     assert by_name["Alex"].guarantee_line_due_by_now == 900

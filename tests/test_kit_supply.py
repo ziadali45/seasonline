@@ -5,10 +5,10 @@ from tests.factories import refusal_batch
 
 
 def test_kit_shortfall_per_size() -> None:
-    board = kit_board([
+    board = kit_board((
         KitSize("S", 12, 14, 0), KitSize("M", 24, 18, 10),
         KitSize("L", 24, 20, 2), KitSize("XL", 8, 8, 0),
-    ])
+    ))
     by_size = {line.kit_line_size: line for line in board.kit_lines}
     assert by_size["S"].kit_line_verdict == "covered"
     assert by_size["M"].kit_line_shortfall == 6

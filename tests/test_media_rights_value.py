@@ -5,11 +5,11 @@ from tests.factories import refusal_batch
 
 
 def test_media_make_good_exact() -> None:
-    board = media_board([
+    board = media_board((
         MediaPackage("live rights", 1000000, 850000, 2000),
         MediaPackage("highlights", 400000, 460000, 1000),
         MediaPackage("radio", 100000, 100000, 500),
-    ])
+    ))
     by_name = {line.media_line_name: line for line in board.media_lines}
     assert by_name["live rights"].media_line_shortfall_viewers == 150000
     assert by_name["live rights"].media_line_make_good_cents == 300000
