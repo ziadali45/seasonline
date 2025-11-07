@@ -5,11 +5,11 @@ from tests.factories import refusal_batch
 
 
 def test_yield_per_unit_ranking() -> None:
-    board = yield_board([
+    board = yield_board((
         YieldClass("pitch boards", 2000000, 100, 80),
         YieldClass("club seats", 5000000, 500, 400),
         YieldClass("programme ads", 300000, 20, 0),
-    ])
+    ))
     by_class = {line.yield_line_class: line for line in board.yield_lines}
     assert by_class["pitch boards"].yield_line_per_sold_cents == 25000
     assert by_class["pitch boards"].yield_line_per_available_cents == 20000

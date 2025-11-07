@@ -12,12 +12,12 @@ from tests.factories import refusal_batch
 
 
 def test_consent_coverage_per_purpose() -> None:
-    board = consent_board([
+    board = consent_board((
         ConsentPurpose("registration", 500, 500, True),
         ConsentPurpose("photography", 500, 430, True),
         ConsentPurpose("marketing", 500, 210, False),
         ConsentPurpose("medical sharing", 500, 495, True),
-    ])
+    ))
     by_purpose = {line.consent_line_purpose: line
                   for line in board.consent_lines}
     assert by_purpose["registration"].consent_line_verdict == "complete"
@@ -48,11 +48,11 @@ AS_OF = date(2026, 11, 1)
 
 
 def test_withdrawal_propagation_judged() -> None:
-    board = withdrawal_board([
+    board = withdrawal_board((
         WithdrawalFact("WD-1", date(2026, 10, 20), 4, 4),
         WithdrawalFact("WD-2", date(2026, 10, 25), 5, 3),
         WithdrawalFact("WD-3", date(2026, 9, 15), 3, 1),
-    ], as_of=AS_OF)
+    ), as_of=AS_OF)
     by_ref = {line.withdrawal_line_reference: line
               for line in board.withdrawal_lines}
     assert by_ref["WD-1"].withdrawal_line_verdict == "complete"
