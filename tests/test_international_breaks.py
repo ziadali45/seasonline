@@ -20,13 +20,13 @@ def _fixture(fid: int, on: date) -> BreakFixture:
 
 
 def test_break_clashes_kinds_and_counts() -> None:
-    board = break_board([
+    board = break_board((
         _fixture(1, date(2026, 9, 5)),    # release shoulder, 2 days out
         _fixture(2, date(2026, 9, 10)),   # inside
         _fixture(3, date(2026, 9, 16)),   # return shoulder, 1 day out
         _fixture(4, date(2026, 9, 20)),   # clean
         _fixture(5, date(2026, 10, 13)),  # inside October
-    ], WINDOWS, release_days=2, return_days=1)
+    ), WINDOWS, release_days=2, return_days=1)
     kinds = {clash.clash_fixture_id: clash.clash_kind
              for clash in board.break_board_clashes}
     assert kinds == {1: "release_shoulder", 2: "inside_break",

@@ -5,11 +5,11 @@ from tests.factories import refusal_batch
 
 
 def test_membership_churn_and_value_at_risk() -> None:
-    board = membership_board([
+    board = membership_board((
         MembershipTier("standard", 10000, 800, 1200, 5000),
         MembershipTier("premium", 2000, 500, 300, 20000),
         MembershipTier("junior", 5000, 250, 600, 1500),
-    ])
+    ))
     by_tier = {line.member_line_tier: line for line in board.member_lines}
     assert by_tier["standard"].member_line_churn_bp == 800
     assert by_tier["standard"].member_line_verdict == "stable"
