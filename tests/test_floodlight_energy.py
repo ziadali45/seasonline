@@ -5,11 +5,11 @@ from tests.factories import refusal_batch
 
 
 def test_floodlight_cost_and_payback_exact() -> None:
-    board = floodlight_board([
+    board = floodlight_board((
         FloodlightVenue("Arena", 200, 300, 120, 4000000),
         FloodlightVenue("Old Ground", 150, 200, 140, 3000000),
         FloodlightVenue("Dome", 80, 400, 80, 1000000),
-    ], tariff_cents_per_kwh=30)
+    ), tariff_cents_per_kwh=30)
     by_venue = {line.floodlight_line_venue: line
                 for line in board.floodlight_lines}
     arena = by_venue["Arena"]

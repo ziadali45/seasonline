@@ -5,12 +5,12 @@ from tests.factories import refusal_batch
 
 
 def test_fan_mode_share_and_footprint() -> None:
-    board = fan_travel_board([
+    board = fan_travel_board((
         FanTravelMode("car", 5000, 20),
         FanTravelMode("rail", 3000, 30),
         FanTravelMode("bus", 1000, 15),
         FanTravelMode("walk", 1000, 2),
-    ])
+    ))
     by_mode = {line.fan_line_mode: line for line in board.fan_lines}
     assert by_mode["car"].fan_line_share_bp == 5000
     assert by_mode["car"].fan_line_kg == 12000
@@ -24,10 +24,10 @@ def test_fan_mode_share_and_footprint() -> None:
 
 
 def test_fan_mode_balanced() -> None:
-    board = fan_travel_board([
+    board = fan_travel_board((
         FanTravelMode("car", 2000, 20),
         FanTravelMode("rail", 8000, 30),
-    ])
+    ))
     assert board.fan_car_share_bp == 2000
     assert board.fan_verdict == "mode_share_balanced"
 

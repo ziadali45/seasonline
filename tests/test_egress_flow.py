@@ -5,11 +5,11 @@ from tests.factories import refusal_batch
 
 
 def test_egress_binding_stand_and_verdicts() -> None:
-    board = egress_board([
+    board = egress_board((
         StandFact("North", 4000, 4, 200),
         StandFact("South", 3000, 2, 150),
         StandFact("East", 500, 0, 0),
-    ], max_minutes=8)
+    ), max_minutes=8)
     by_stand = {line.egress_line_stand: line for line in board.egress_lines}
     assert by_stand["North"].egress_line_minutes_bp == 50000
     assert by_stand["North"].egress_line_verdict == "within_limit"
