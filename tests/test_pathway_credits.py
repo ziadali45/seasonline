@@ -7,12 +7,12 @@ from tests.factories import refusal_batch
 
 
 def test_credit_board_exact_statuses_and_quota() -> None:
-    test_board = homegrown_credit_board([
+    test_board = homegrown_credit_board((
         CreditEntry(1, "Club Kid", 4, 4),
         CreditEntry(2, "Association Kid", 1, 3),
         CreditEntry(3, "Nearly", 2, 0),
         CreditEntry(4, "Import", 0, 1),
-    ], required_years=3, quota_minimum=3)
+    ), required_years=3, quota_minimum=3)
     assert (test_board.credit_club_trained, test_board.credit_association_trained,
             test_board.credit_not_homegrown) == (1, 1, 2)
     assert test_board.credit_total_bp == 10000 + 10000 + 6666 + 3333

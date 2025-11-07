@@ -5,13 +5,13 @@ from tests.factories import refusal_batch
 
 
 def test_medical_access_against_ceilings() -> None:
-    board = medical_access_board([
+    board = medical_access_board((
         MedicalGrant("physio", "full_notes", 120),
         MedicalGrant("coach", "full_notes", 500),
         MedicalGrant("manager", "summary", 500),
         MedicalGrant("registrar", "fitness_status", 500),
         MedicalGrant("safeguarding_lead", "summary", 40),
-    ])
+    ))
     by_role = {line.medical_line_role: line for line in board.medical_lines}
     assert by_role["physio"].medical_line_verdict == "within_ceiling"
     assert by_role["coach"].medical_line_verdict == "over_ceiling"

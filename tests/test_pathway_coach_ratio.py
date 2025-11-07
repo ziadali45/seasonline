@@ -6,11 +6,11 @@ from tests.factories import refused
 
 
 def test_ratio_verdicts_and_shortfalls() -> None:
-    board = ratio_board([
+    board = ratio_board((
         BandStaffing("U12", 24, 3, 1, 8, 1),
         BandStaffing("U14", 30, 3, 0, 8, 1),
         BandStaffing("U16", 18, 0, 0, 10, 1),
-    ])
+    ))
     by_band = {line.ratio_line_band: line for line in board.ratio_board_lines}
     assert by_band["U12"].ratio_line_verdict == "staffed"
     assert by_band["U12"].ratio_line_players_per_coach_bp == 800
