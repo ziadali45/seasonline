@@ -5,11 +5,11 @@ from tests.factories import refusal_batch
 
 
 def test_density_verdicts_and_binding() -> None:
-    board = density_board([
+    board = density_board((
         DensityStand("North terrace", 4000, 2500),
         DensityStand("South terrace", 3000, 1200),
         DensityStand("East seats", 2000, 2000),
-    ])
+    ))
     by_stand = {line.density_line_stand: line for line in board.density_lines}
     assert by_stand["North terrace"].density_line_per_m2_bp == 16000
     assert by_stand["North terrace"].density_line_verdict == "within_cap"

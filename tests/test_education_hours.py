@@ -5,11 +5,11 @@ from tests.factories import refusal_batch
 
 
 def test_education_hours_attendance() -> None:
-    board = education_hours_board([
+    board = education_hours_board((
         ScholarHours("Alex", 100, 92, 5),
         ScholarHours("Ben", 100, 70, 5),
         ScholarHours("Cal", 80, 80, 0),
-    ])
+    ))
     by_name = {line.education_line_name: line for line in board.education_lines}
     assert by_name["Alex"].education_line_attendance_bp == 9700
     assert by_name["Alex"].education_line_verdict == "compliant"

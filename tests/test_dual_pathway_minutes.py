@@ -6,12 +6,12 @@ from tests.factories import refused
 
 
 def test_dual_combined_caps() -> None:
-    board = dual_board([
+    board = dual_board((
         DualPlayer(1, "Alex", 120, 90, 2, 1),
         DualPlayer(2, "Ben", 60, 60, 1, 1),
         DualPlayer(3, "Cal", 0, 90, 0, 1),
         DualPlayer(4, "Dee", 30, 30, 4, 4),
-    ], max_combined_minutes=180, max_combined_appearances=6)
+    ), max_combined_minutes=180, max_combined_appearances=6)
     by_id = {line.dual_line_player_id: line for line in board.dual_board_lines}
     assert by_id[1].dual_line_combined_minutes == 210
     assert by_id[1].dual_line_minutes_over == 30

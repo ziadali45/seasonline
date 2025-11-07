@@ -5,13 +5,13 @@ from tests.factories import refusal_batch
 
 
 def test_minimisation_fields_judged() -> None:
-    board = minimisation_board([
+    board = minimisation_board((
         FieldFact("full_name", "registration", False, True, 500),
         FieldFact("date_of_birth", "eligibility", True, True, 500),
         FieldFact("medical_notes", "player safety", True, False, 120),
         FieldFact("favourite_colour", "", False, False, 300),
         FieldFact("marketing_opt_in", "marketing", False, True, 210),
-    ])
+    ))
     by_field = {line.minimisation_line_field: line
                 for line in board.minimisation_lines}
     assert by_field["full_name"].minimisation_line_verdict == "justified"
