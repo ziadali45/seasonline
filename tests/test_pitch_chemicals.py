@@ -5,12 +5,12 @@ from tests.factories import refusal_batch
 
 
 def test_chemical_caps_and_buffer_judged() -> None:
-    board = chemical_board([
+    board = chemical_board((
         ChemicalPitch("main pitch", 350, 3000, True, 6),
         ChemicalPitch("training pitch 1", 450, 2000, True, 8),
         ChemicalPitch("training pitch 2", 300, 6500, True, 10),
         ChemicalPitch("academy pitch", 200, 1000, False, 4),
-    ])
+    ))
     by_pitch = {line.chemical_line_pitch: line
                 for line in board.chemical_lines}
     assert by_pitch["main pitch"].chemical_line_verdict == "within_caps"

@@ -9,12 +9,12 @@ AS_OF = date(2026, 11, 1)
 
 
 def test_privacy_training_judged_per_role() -> None:
-    board = training_board([
+    board = training_board((
         TrainingRole("registrar", 3, 3, date(2026, 6, 1)),
         TrainingRole("coach", 24, 18, date(2026, 8, 1)),
         TrainingRole("photographer", 2, 0, None),
         TrainingRole("physio", 4, 4, date(2025, 8, 1)),
-    ], as_of=AS_OF)
+    ), as_of=AS_OF)
     by_role = {line.privacy_line_role: line for line in board.privacy_lines}
     assert by_role["registrar"].privacy_line_verdict == "current"
     assert by_role["coach"].privacy_line_untrained == 6

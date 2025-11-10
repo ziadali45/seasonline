@@ -21,12 +21,12 @@ def _player(pid: int, born: date, band: str) -> TransitionPlayer:
 
 
 def test_transition_destinations_and_counts() -> None:
-    board = transition_board([
+    board = transition_board((
         _player(1, date(2014, 10, 2), "U14"),   # 12 at cutoff, retained
         _player(2, date(2013, 5, 1), "U14"),    # 14, moves to U16
         _player(3, date(2009, 1, 20), "U18"),   # 18, graduates
         _player(4, date(2011, 9, 1), "U16"),    # exactly 16, moves U18
-    ], BANDS, next_cutoff=CUTOFF)
+    ), BANDS, next_cutoff=CUTOFF)
     by_id = {line.trans_line_player_id: line for line in board.trans_board_lines}
     assert by_id[1].trans_line_verdict == "retained"
     assert by_id[2].trans_line_to_band == "U16"

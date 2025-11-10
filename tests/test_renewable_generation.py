@@ -5,11 +5,11 @@ from tests.factories import refusal_batch
 
 
 def test_generation_self_sufficiency_judged() -> None:
-    board = generation_board([
+    board = generation_board((
         GenerationVenue("Arena", 500, 600000, 450000, 1200000, 8760),
         GenerationVenue("Old Ground", 200, 300000, 100000, 800000, 8760),
         GenerationVenue("Dome", 100, 90000, 85000, 500000, 8760),
-    ])
+    ))
     by_venue = {line.generation_line_venue: line
                 for line in board.generation_lines}
     arena = by_venue["Arena"]

@@ -8,11 +8,11 @@ BANDS = {"max_hardness": 120, "min_moisture_bp": 1500,
 
 
 def test_pitch_playable_and_extremes() -> None:
-    board = pitch_board([
+    board = pitch_board((
         PitchReading("centre", 90, 2200),
         PitchReading("north goal", 110, 1900),
         PitchReading("south goal", 95, 2600),
-    ], **BANDS)
+    ), **BANDS)
     assert board.pitch_hardest_point == "north goal"
     assert board.pitch_hardest == 110
     assert board.pitch_driest_bp == 1900
