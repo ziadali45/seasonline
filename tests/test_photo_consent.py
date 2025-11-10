@@ -5,13 +5,13 @@ from tests.factories import refusal_batch
 
 
 def test_photo_use_against_scope() -> None:
-    board = photo_board([
+    board = photo_board((
         PhotoUse("Alex", False, "sponsor", "club_media"),
         PhotoUse("Ben", True, "programme", "sponsor"),
         PhotoUse("Cal", True, "club_media", "programme"),
         PhotoUse("Dan", False, "none", "programme"),
         PhotoUse("Eli", True, "sponsor", "sponsor"),
-    ])
+    ))
     by_player = {line.photo_line_player: line for line in board.photo_lines}
     assert by_player["Alex"].photo_line_verdict == "within_scope"
     assert by_player["Ben"].photo_line_verdict == "beyond_scope"

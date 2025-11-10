@@ -5,12 +5,12 @@ from tests.factories import refusal_batch
 
 
 def test_processor_compliance_judged() -> None:
-    board = processor_board([
+    board = processor_board((
         ProcessorFact("registration platform", 500, True, False, False),
         ProcessorFact("photo host", 430, True, True, False),
         ProcessorFact("email sender", 210, False, True, True),
         ProcessorFact("analytics", 500, True, True, True),
-    ])
+    ))
     by_name = {line.processor_line_name: line
                for line in board.processor_lines}
     assert by_name["registration platform"].processor_line_verdict == (
