@@ -9,14 +9,14 @@ AS_OF = date(2026, 9, 1)
 
 
 def test_rights_value_split_and_expiry() -> None:
-    board = rights_board([
+    board = rights_board((
         RightFact("stadium naming", "naming", "sold", 5000000,
                   date(2028, 5, 31)),
         RightFact("shirt front", "shirt", "sold", 3000000,
                   date(2026, 11, 30)),
         RightFact("pitch boards", "boards", "available", 2000000, None),
         RightFact("programme", "media", "withdrawn", 500000, None),
-    ], as_of=AS_OF)
+    ), as_of=AS_OF)
     assert board.rights_sold_cents == 8000000
     assert board.rights_available_cents == 2000000
     assert board.rights_sold_share_bp == 8000

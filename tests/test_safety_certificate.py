@@ -9,11 +9,11 @@ AS_OF, END = date(2026, 9, 1), date(2027, 5, 29)
 
 
 def test_certificate_verdicts() -> None:
-    board = certificate_board([
+    board = certificate_board((
         StandCertificate("North", "SC-1", date(2026, 8, 1)),
         StandCertificate("South", "SC-2", date(2027, 1, 15)),
         StandCertificate("East", "SC-3", date(2027, 9, 1)),
-    ], as_of=AS_OF, season_ends_on=END)
+    ), as_of=AS_OF, season_ends_on=END)
     by_stand = {line.certificate_line_stand: line
                 for line in board.certificate_lines}
     assert by_stand["North"].certificate_line_verdict == "expired"

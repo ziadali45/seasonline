@@ -9,11 +9,11 @@ AS_OF = date(2026, 11, 1)
 
 
 def test_retention_due_and_overdue() -> None:
-    board = retention_board([
+    board = retention_board((
         RetentionClass("registrations", date(2025, 9, 1), 12, 800, 5),
         RetentionClass("medical notes", date(2026, 9, 1), 24, 300, 0),
         RetentionClass("photographs", date(2026, 8, 15), 2, 1200, 0),
-    ], as_of=AS_OF)
+    ), as_of=AS_OF)
     by_class = {line.retention_line_class: line
                 for line in board.retention_lines}
     assert by_class["registrations"].retention_line_due_on == date(2026, 9, 1)
