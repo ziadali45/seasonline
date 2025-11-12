@@ -5,11 +5,11 @@ from tests.factories import refusal_batch
 
 
 def test_pipeline_weighted_value_and_risk() -> None:
-    board = pipeline_board([
+    board = pipeline_board((
         PipelineDeal("First Bank", "negotiation", 4000000, 2),
         PipelineDeal("Air Example", "proposal", 2000000, 8),
         PipelineDeal("Shop Group", "prospect", 1000000, 12),
-    ])
+    ))
     assert board.pipe_gross_cents == 7000000
     assert board.pipe_weighted_cents == 3000000 + 1000000 + 100000
     assert board.pipe_at_risk_cents == 4000000

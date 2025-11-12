@@ -5,11 +5,11 @@ from tests.factories import refusal_batch
 
 
 def test_activation_delivery_per_asset() -> None:
-    board = activation_board([
+    board = activation_board((
         ActivationAsset("board minutes", 900, 720),
         ActivationAsset("social posts", 40, 48),
         ActivationAsset("player appearances", 6, 6),
-    ])
+    ))
     by_asset = {line.activation_line_asset: line
                 for line in board.activation_lines}
     assert by_asset["board minutes"].activation_line_delivery_bp == 8000

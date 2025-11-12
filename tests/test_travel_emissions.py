@@ -5,12 +5,12 @@ from tests.factories import refusal_batch
 
 
 def test_travel_emissions_by_mode() -> None:
-    board = travel_board([
+    board = travel_board((
         TravelLeg("Alpha", "coach", 200, 30),
         TravelLeg("Beta", "flight", 300, 30),
         TravelLeg("Gamma", "rail", 500, 30),
         TravelLeg("Delta", "flight", 1200, 30),
-    ])
+    ))
     by_team = {line.travel_line_team: line for line in board.travel_lines}
     assert by_team["Alpha"].travel_line_kg == 180
     assert by_team["Beta"].travel_line_kg == 2250

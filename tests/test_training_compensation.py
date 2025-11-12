@@ -8,11 +8,11 @@ RATES = {"category-1": 9000000, "category-2": 6000000,
 
 
 def test_compensation_priced_by_category_year() -> None:
-    board = compensation_board([
+    board = compensation_board((
         TrainingYear(10, "category-3"), TrainingYear(11, "category-3"),
         TrainingYear(12, "category-3"), TrainingYear(13, "category-2"),
         TrainingYear(14, "category-2"), TrainingYear(15, "category-1"),
-    ], rates_cents=RATES)
+    ), rates_cents=RATES)
     assert board.comp_years_counted == 4
     assert board.comp_years_excluded == 2
     assert board.comp_total_cents == 24000000
