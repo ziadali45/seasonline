@@ -5,11 +5,11 @@ from tests.factories import refusal_batch
 
 
 def test_steward_shortfalls_and_qualified_share() -> None:
-    board = steward_board([
+    board = steward_board((
         StewardStand("North", 4000, 20, 10, 250, 4000),
         StewardStand("South", 3000, 8, 2, 250, 4000),
         StewardStand("East", 1000, 10, 1, 250, 4000),
-    ])
+    ))
     by_stand = {line.steward_line_stand: line for line in board.steward_lines}
     assert by_stand["North"].steward_line_needed == 16
     assert by_stand["North"].steward_line_verdict == "staffed"
