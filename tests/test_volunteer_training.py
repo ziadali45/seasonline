@@ -9,14 +9,14 @@ MATCHDAY = date(2026, 9, 12)
 
 
 def test_training_currency_verdicts() -> None:
-    board = training_board([
+    board = training_board((
         VolunteerCert("Alex", "safeguarding lead", "safeguarding",
                       date(2026, 9, 1)),
         VolunteerCert("Ben", "first aider", "first aid", date(2026, 10, 1)),
         VolunteerCert("Cal", "turnstile", "safety briefing", None),
         VolunteerCert("Dee", "announcer", "safety briefing",
                       date(2027, 3, 1)),
-    ], matchday=MATCHDAY)
+    ), matchday=MATCHDAY)
     by_name = {line.training_line_volunteer: line
                for line in board.training_lines}
     assert by_name["Alex"].training_line_verdict == "expired"
