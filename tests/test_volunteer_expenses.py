@@ -6,10 +6,10 @@ from tests.factories import refused
 
 
 def test_expense_payable_excess_split() -> None:
-    board = expense_board([
+    board = expense_board((
         ClaimFact("Alex", 40, 1800, 0),
         ClaimFact("Ben", 10, 900, 500),
-    ], travel_rate_cents_per_km=45, meal_cap_cents=1200)
+    ), travel_rate_cents_per_km=45, meal_cap_cents=1200)
     by_name = {line.expense_line_volunteer: line
                for line in board.expense_lines}
     assert by_name["Alex"].expense_line_claimed_cents == 3600

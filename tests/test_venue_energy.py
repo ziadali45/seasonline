@@ -5,11 +5,11 @@ from tests.factories import refusal_batch
 
 
 def test_energy_intensity_and_renewable_share() -> None:
-    board = energy_board([
+    board = energy_board((
         EnergyVenue("Arena", 12000, 9000, 10000),
         EnergyVenue("Old Ground", 9000, 1000, 4000),
         EnergyVenue("Training Dome", 3000, 600, 5000),
-    ])
+    ))
     by_venue = {line.energy_line_venue: line for line in board.energy_lines}
     assert by_venue["Arena"].energy_line_kwh_per_attendee_bp == 12000
     assert by_venue["Arena"].energy_line_renewable_bp == 7500
