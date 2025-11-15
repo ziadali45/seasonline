@@ -5,11 +5,11 @@ from tests.factories import refusal_batch
 
 
 def test_waste_diversion_rate_exact() -> None:
-    board = waste_board([
+    board = waste_board((
         WasteVenue("Arena", 600, 300, 100, 10000),
         WasteVenue("Old Ground", 200, 100, 700, 4000),
         WasteVenue("Dome", 350, 350, 300, 5000),
-    ])
+    ))
     by_venue = {line.waste_line_venue: line for line in board.waste_lines}
     assert by_venue["Arena"].waste_line_diversion_bp == 9000
     assert by_venue["Arena"].waste_line_landfill_per_attendee_bp == 100

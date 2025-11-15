@@ -8,11 +8,11 @@ CAPS = {"U12": (40, 300), "U16": (80, 700)}
 
 
 def test_travel_caps_longest_and_total() -> None:
-    board = travel_board([
+    board = travel_board((
         TravelTeam("Alpha U12", "U12", (10, 20, 30)),
         TravelTeam("Beta U12", "U12", (10, 55)),
         TravelTeam("Gamma U16", "U16", (70,) * 11),
-    ], caps_km=CAPS)
+    ), caps_km=CAPS)
     by_team = {line.travel_line_team: line for line in board.travel_lines}
     assert by_team["Alpha U12"].travel_line_total_km == 60
     assert by_team["Alpha U12"].travel_line_verdict == "within_caps"
