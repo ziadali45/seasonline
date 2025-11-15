@@ -5,11 +5,11 @@ from tests.factories import refusal_batch
 
 
 def test_water_intensity_and_recycling() -> None:
-    board = water_board([
+    board = water_board((
         WaterVenue("Arena", 120000, 36000, 10000, 2, 40000),
         WaterVenue("Old Ground", 90000, 4500, 4000, 1, 30000),
         WaterVenue("Dome", 30000, 9000, 5000, 0, 0),
-    ])
+    ))
     by_venue = {line.water_line_venue: line for line in board.water_lines}
     assert by_venue["Arena"].water_line_litres_per_attendee_bp == 120000
     assert by_venue["Arena"].water_line_recycled_bp == 3000
