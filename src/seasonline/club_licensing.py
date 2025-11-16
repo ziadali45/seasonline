@@ -18,6 +18,7 @@ from datetime import date
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _lic_bad
+from seasonline.errors import refuse_range
 from seasonline.venue_certification import VenueFacts, certify_venue
 
 LIC_REQUIRED_DOCUMENTS = ("licence", "insurance", "constitution")
@@ -160,10 +161,8 @@ def licence_lines(facts: Sequence[ClubFact], *, as_of: date,
     score and no blocker; a passing score with blockers is
     ``conditional``; below it, ``refused``.
     """
-    _lic_bad(not 1 <= pass_score_bp <= 10_000, "lic_pass_score",
-             "licence pass score must lie in 1..10000bp")
-    _lic_bad(not 0 <= changing_rooms <= 40, "lic_changing_rooms",
-             "licence changing rooms must lie in 0..40")
+    refuse_range(pass_score_bp, 1, 10000, 'lic_pass_score', 'licence pass score', 'bp')
+    refuse_range(changing_rooms, 0, 40, 'lic_changing_rooms', 'licence changing rooms')
     licence_found: list[LicenceLine] = []
     for lic_fact in checked_clubs(facts):
         licence_blockers: list[str] = []

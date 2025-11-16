@@ -14,6 +14,7 @@ from typing import NamedTuple
 
 from seasonline.broadcast import MediaFixture, checked_media
 from seasonline.errors import refuse_input_if as _win_bad
+from seasonline.errors import refuse_range
 
 
 class WinLine(NamedTuple):
@@ -45,8 +46,7 @@ def win_lines(fixtures: Sequence[MediaFixture], *, earliest_minutes: int = 600,
              "allowed kickoff window must lie inside one day")
     _win_bad(not earliest_minutes <= prime_start_minutes <= latest_minutes,
              "media_prime_start", "prime window must start inside the allowed window")
-    _win_bad(not 1 <= prime_tier <= 20, "media_prime_tier",
-             "prime tier must lie in 1..20")
+    refuse_range(prime_tier, 1, 20, 'media_prime_tier', 'prime tier')
     win_found: list[WinLine] = []
     for win_row in checked_media(fixtures):
         if win_row.media_status not in ("scheduled", "confirmed", "postponed"):
@@ -97,8 +97,7 @@ def black_lines(fixtures: Sequence[MediaFixture], *, blackout_on: date,
     """
     _win_bad(not 0 <= blackout_start_minutes < blackout_end_minutes <= 1440,
              "media_blackout_span", "blackout window must lie inside one day")
-    _win_bad(not 0 <= buffer_minutes <= 720, "media_blackout_buffer",
-             "blackout buffer must lie in 0..720 minutes")
+    refuse_range(buffer_minutes, 0, 720, 'media_blackout_buffer', 'blackout buffer', ' minutes')
     black_found: list[BlackLine] = []
     for black_row in checked_media(fixtures):
         black_start = black_row.media_kickoff_minutes
@@ -208,8 +207,8 @@ def disp_lines(fixtures: Sequence[MediaFixture], *,
     how many fixtures the new window now overlaps -- the
     knock-on a broadcaster must re-plan around.
     """
-    _win_bad(not 0 <= turnaround_minutes <= 240, "media_disp_turnaround",
-             "displacement turnaround must lie in 0..240 minutes")
+    refuse_range(turnaround_minutes, 0, 240,
+                 'media_disp_turnaround', 'displacement turnaround', ' minutes')
     disp_all = checked_media(fixtures)
     disp_found: list[DispLine] = []
     for disp_row in disp_all:
