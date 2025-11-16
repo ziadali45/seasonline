@@ -15,6 +15,7 @@ from typing import NamedTuple
 from seasonline.board_shapes import verdict_count
 from seasonline.cup_planning import CupFixtureSlot, _checked_slots
 from seasonline.errors import refuse_input_if as _load_bad
+from seasonline.errors import refuse_range
 from seasonline.money import basis_points_of
 
 
@@ -61,7 +62,7 @@ def _checked_load_names(cup_competition: str, playoff_competition: str, max_per_
               "playoff competition name must be non-blank")
     _load_bad(cup_competition == playoff_competition, "load_names_clash",
               "cup and playoff competitions must differ")
-    _load_bad(not 1 <= max_per_week <= 14, "load_week_cap", "weekly fixture cap must lie in 1..14")
+    refuse_range(max_per_week, 1, 14, 'load_week_cap', 'weekly fixture cap')
 
 
 def weekly_load_board(slots: Sequence[CupFixtureSlot], *, cup_competition: str = "Cup",
@@ -229,8 +230,7 @@ def congestion_streak_lines(slots: Sequence[CupFixtureSlot], *, cup_competition:
     below that.  The streak start is the Monday the longest run
     began, earliest on ties, or ``None`` with no loaded week.
     """
-    _load_bad(not 1 <= streak_limit <= 52, "load_streak_limit",
-              "streak limit must lie in 1..52 weeks")
+    refuse_range(streak_limit, 1, 52, 'load_streak_limit', 'streak limit', ' weeks')
     streak_board = weekly_load_board(slots, cup_competition=cup_competition,
         max_per_week=max_per_week, playoff_competition=playoff_competition)
     streak_lines: list[CongestionStreakLine] = []
@@ -292,8 +292,7 @@ def competition_mix_lines(slots: Sequence[CupFixtureSlot], *, cup_competition: s
     differently from a league-only side.  Rows sort heaviest
     knockout share first, then club.
     """
-    _load_bad(not 0 <= heavy_bp <= 10_000, "load_mix_heavy",
-              "heavy share threshold must lie in 0..10000bp")
+    refuse_range(heavy_bp, 0, 10000, 'load_mix_heavy', 'heavy share threshold', 'bp')
     _checked_load_names(cup_competition, playoff_competition, 3)
     mix_ordered = _checked_slots(slots)
     mix_lines: list[CompetitionMixLine] = []
@@ -343,8 +342,7 @@ def rest_gap_lines(slots: Sequence[CupFixtureSlot], *,
     """
     from itertools import pairwise
 
-    _load_bad(not 0 <= min_rest_days <= 14, "load_gap_minimum",
-              "minimum rest must lie in 0..14 days")
+    refuse_range(min_rest_days, 0, 14, 'load_gap_minimum', 'minimum rest', ' days')
     gap_ordered = _checked_slots(slots)
     gap_lines: list[RestGapLine] = []
     for gap_team in sorted({slot.slot_team_id for slot in gap_ordered}):
@@ -442,7 +440,7 @@ def venue_clash_lines(fixtures: Sequence[tuple[str, str, date]], *,
     ``clear`` otherwise.  Exact duplicate fixtures refuse.
     """
     _load_bad(not fixtures, "venue_fixtures_empty", "at least one venue fixture is required")
-    _load_bad(not 1 <= max_per_week <= 21, "venue_week_cap", "venue weekly cap must lie in 1..21")
+    refuse_range(max_per_week, 1, 21, 'venue_week_cap', 'venue weekly cap')
     _load_bad(any(not venue.strip() or not competition.strip()
                   for venue, competition, _on in fixtures),
               "venue_fixture_blank", "venue and competition must be named")
@@ -500,7 +498,7 @@ def postponement_candidates(slots: Sequence[CupFixtureSlot], *, min_rest_days: i
     """
     from seasonline.cup_rest import rest_violations
 
-    _load_bad(not 1 <= limit <= 50, "load_candidate_limit", "candidate limit must lie in 1..50")
+    refuse_range(limit, 1, 50, 'load_candidate_limit', 'candidate limit')
     candidate_ordered = _checked_slots(slots)
     candidate_base_breaches = len(rest_violations(candidate_ordered, min_rest_days=min_rest_days))
     candidate_board = weekly_load_board(candidate_ordered, cup_competition=cup_competition,
