@@ -11,6 +11,7 @@ from typing import NamedTuple
 
 from seasonline.cup_entry import EntryField, _seeded_lines, bye_allocation, seeding_pots
 from seasonline.errors import refuse_input_if as _entry_bad
+from seasonline.errors import refuse_range
 
 
 class DrawTie(NamedTuple):
@@ -71,8 +72,7 @@ def pot_group_draw(field: EntryField, *, group_count: int) -> tuple[DrawGroup, .
     exactly into groups; a remainder refuses rather than leaving a
     short group to discover at the draw.
     """
-    _entry_bad(not 2 <= group_count <= 16, "cup_group_count",
-               "group count must lie in 2..16")
+    refuse_range(group_count, 2, 16, 'cup_group_count', 'group count')
     draw_seeded = _seeded_lines(field)
     _entry_bad(not draw_seeded, "cup_groups_no_field",
                "no eligible entrants to draw into groups")

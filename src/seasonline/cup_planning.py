@@ -14,6 +14,7 @@ from datetime import date, timedelta
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _cup_bad
+from seasonline.errors import refuse_range
 from seasonline.lazy_exports import make_lazy_getattr
 from seasonline.money import basis_points_of
 
@@ -73,10 +74,8 @@ def congestion_profile(slots: Sequence[CupFixtureSlot], *, window_days: int = 14
     count as a share of the limit, so 10000bp is exactly at limit
     and anything above it is overload by that margin.
     """
-    _cup_bad(not 1 <= window_days <= 62, "cup_window_days",
-             "congestion window must lie in 1..62 days")
-    _cup_bad(not 1 <= max_fixtures <= 31, "cup_window_limit",
-             "window fixture limit must lie in 1..31")
+    refuse_range(window_days, 1, 62, 'cup_window_days', 'congestion window', ' days')
+    refuse_range(max_fixtures, 1, 31, 'cup_window_limit', 'window fixture limit')
     _cup_bad(not cup_competition.strip(), "cup_competition_blank",
              "cup competition name must be non-blank")
     ordered = _checked_slots(slots)

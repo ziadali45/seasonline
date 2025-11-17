@@ -15,7 +15,7 @@ from typing import NamedTuple
 
 from seasonline.board_shapes import team_board
 from seasonline.errors import refuse_input_if as _depth_bad
-from seasonline.errors import refuse_negative
+from seasonline.errors import refuse_negative, refuse_range
 from seasonline.money import basis_points_of
 from seasonline.repository import Repository
 from seasonline.timeutil import parse_date
@@ -66,8 +66,7 @@ def squad_position_depth(positions: Sequence[str | None], *,
     for depth_group, depth_minimum in depth_minimums.items():
         _depth_bad(depth_group not in POSITION_GROUPS, "depth_group",
                    f"unknown position group {depth_group!r}")
-        _depth_bad(not 0 <= depth_minimum <= 30, "depth_minimum",
-                   "position minimum must lie in 0..30")
+        refuse_range(depth_minimum, 0, 30, 'depth_minimum', 'position minimum')
     depth_counts = dict.fromkeys(POSITION_GROUPS, 0)
     for depth_position in positions:
         depth_counts[position_group(depth_position)] += 1
@@ -196,8 +195,7 @@ def availability_depth(*, squad: int, suspended: int, no_clearance: int,
     _depth_bad(suspended + no_clearance > squad,
                "availability_order",
                "unavailable players lie within the squad")
-    _depth_bad(not 1 <= min_available <= 30, "availability_minimum",
-               "minimum available must lie in 1..30")
+    refuse_range(min_available, 1, 30, 'availability_minimum', 'minimum available')
     availability_available = squad - suspended - no_clearance
     return AvailabilityDepth(
         availability_squad=squad, availability_available=availability_available,
@@ -232,10 +230,8 @@ def homegrown_pathway_forecast(
     homegrown plus those, against the quota.  A projected
     shortfall blocks now, while recruitment can still fix it.
     """
-    _depth_bad(not 1 <= required_years <= 8, "pathway_required_years",
-               "required training years must lie in 1..8")
-    _depth_bad(not 0 <= quota_minimum <= 40, "pathway_quota",
-               "homegrown quota minimum must lie in 0..40")
+    refuse_range(required_years, 1, 8, 'pathway_required_years', 'required training years')
+    refuse_range(quota_minimum, 0, 40, 'pathway_quota', 'homegrown quota minimum')
     pathway_next: list[str] = []
     pathway_two_short = 0
     pathway_current = 0
