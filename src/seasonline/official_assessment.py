@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _assess_bad
+from seasonline.errors import refuse_range
 from seasonline.money import basis_points_of
 from seasonline.timeutil import add_months, parse_date
 
@@ -106,8 +107,7 @@ def aggregate_marks(marks: Sequence[ObserverMark],
     """
     _assess_bad(not marks, "assessment_marks_empty",
                 "at least one observer mark is required")
-    _assess_bad(not 0 <= trim_each_side <= 5, "assessment_trim_range",
-                "trim each side must lie in 0..5")
+    refuse_range(trim_each_side, 0, 5, 'assessment_trim_range', 'trim each side')
     match_ids = [mark.mark_match_id for mark in marks]
     _assess_bad(len(set(match_ids)) != len(match_ids),
                 "assessment_match_duplicate",
@@ -171,11 +171,9 @@ def grade_verdict(current_grade: int, aggregate: MarkAggregate, *,
     and changes nothing, however good or bad the marks look.  The
     top grade cannot promote and the bottom cannot relegate.
     """
-    _assess_bad(not 1 <= current_grade <= 10, "assessment_grade_range",
-                "official grade must lie in 1..10")
-    _assess_bad(not 1 <= fitness_valid_months <= 36,
-                "assessment_fitness_validity",
-                "fitness validity must lie in 1..36 months")
+    refuse_range(current_grade, 1, 10, 'assessment_grade_range', 'official grade')
+    refuse_range(fitness_valid_months, 1, 36,
+                 'assessment_fitness_validity', 'fitness validity', ' months')
     fitness_day = parse_date(fitness_passed_on, field="fitness_passed_on")
     judged_day = parse_date(as_of, field="as_of")
     _assess_bad(fitness_day > judged_day, "assessment_fitness_future",

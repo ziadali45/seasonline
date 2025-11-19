@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _move_bad
+from seasonline.errors import refuse_range
 from seasonline.movement_planning import (
     MovementPlan,
     MovementTeam,
@@ -54,7 +55,7 @@ def tier_balance(tier: int, *, current_size: int, arriving: int,
     capacity and ``within_capacity`` between -- because each asks
     for a different fix: extra relegations, reprieves, or nothing.
     """
-    _move_bad(not 1 <= tier <= 20, "movement_balance_tier", "balance tier must lie in 1..20")
+    refuse_range(tier, 1, 20, 'movement_balance_tier', 'balance tier')
     _move_bad(current_size < 0, "movement_balance_current",
               "current tier size must not be negative")
     _move_bad(arriving < 0, "movement_balance_arriving", "arriving teams must not be negative")
