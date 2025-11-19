@@ -18,6 +18,7 @@ from typing import NamedTuple
 
 from seasonline.board_shapes import lower_median
 from seasonline.errors import refuse_input_if as _watch_bad
+from seasonline.errors import refuse_range
 from seasonline.money import basis_points_of
 
 
@@ -119,12 +120,9 @@ def _leader(home: int, away: int) -> int:
 def checked_pattern_thresholds(*, blowout_margin: int, outlier_bp: int,
                                late_flurry_goals: int) -> None:
     """Declared pattern thresholds, refused outside their ranges."""
-    _watch_bad(not 1 <= blowout_margin <= 20, "watch_blowout_margin",
-               "blowout margin must lie in 1..20 goals")
-    _watch_bad(not 10000 <= outlier_bp <= 100000, "watch_outlier_bp",
-               "outlier multiple must lie in 10000..100000 basis points")
-    _watch_bad(not 1 <= late_flurry_goals <= 20, "watch_late_flurry",
-               "late flurry floor must lie in 1..20 goals")
+    refuse_range(blowout_margin, 1, 20, 'watch_blowout_margin', 'blowout margin', ' goals')
+    refuse_range(outlier_bp, 10000, 100000, 'watch_outlier_bp', 'outlier multiple', ' basis points')
+    refuse_range(late_flurry_goals, 1, 20, 'watch_late_flurry', 'late flurry floor', ' goals')
 
 
 def pattern_lines(facts: Sequence[ResultFact], *, blowout_margin: int = 4,
@@ -238,10 +236,9 @@ def pairing_lines(facts: Sequence[PairingFact], *, min_appointments: int = 3,
     of the home-only pattern, with exact away counts beside it.
     """
     _watch_bad(not facts, "watch_pairings_empty", "at least one pairing fact is required")
-    _watch_bad(not 1 <= min_appointments <= 100, "watch_pairing_floor",
-               "pairing floor must lie in 1..100 appointments")
-    _watch_bad(not 1 <= concentrated_bp <= 10000, "watch_pairing_share",
-               "concentrated share must lie in 1..10000 basis points")
+    refuse_range(min_appointments, 1, 100, 'watch_pairing_floor', 'pairing floor', ' appointments')
+    refuse_range(concentrated_bp, 1, 10000,
+                 'watch_pairing_share', 'concentrated share', ' basis points')
     _watch_bad(any(pairing.pair_official_id < 1 or not pairing.pair_official.strip()
                    or not pairing.pair_club.strip() for pairing in facts), "watch_pairing_names",
                "pairing official and club must be named")

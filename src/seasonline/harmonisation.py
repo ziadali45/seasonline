@@ -17,6 +17,7 @@ from datetime import date
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _harm_bad
+from seasonline.errors import refuse_range
 from seasonline.money import basis_points_of
 from seasonline.verdicts import BlockerVerdict
 
@@ -154,8 +155,7 @@ def protected_verdict(fixtures: Sequence[DatedFixture], window: ProtectedWindow,
               "protected window must be named")
     _harm_bad(window.protected_ends_on < window.protected_starts_on, "harm_protected_span",
               "protected window ends before it starts")
-    _harm_bad(not 0 <= buffer_days <= 60, "harm_protected_buffer",
-              "protected buffer must lie in 0..60 days")
+    refuse_range(buffer_days, 0, 60, 'harm_protected_buffer', 'protected buffer', ' days')
     _harm_bad(any(not name.strip() for name in exempt_competitions)
               or len(set(exempt_competitions)) != len(exempt_competitions),
               "harm_protected_exempt", "exempt competitions must be named once each")
@@ -208,10 +208,8 @@ def density_lines(fixtures: Sequence[DatedFixture], *, window_days: int = 14,
     ``stretched`` exactly on it across two competitions, and
     ``clear`` otherwise.  Rows sort densest first, then club.
     """
-    _harm_bad(not 1 <= window_days <= 92, "harm_density_window",
-              "density window must lie in 1..92 days")
-    _harm_bad(not 1 <= max_in_window <= 31, "harm_density_cap",
-              "density window cap must lie in 1..31 fixtures")
+    refuse_range(window_days, 1, 92, 'harm_density_window', 'density window', ' days')
+    refuse_range(max_in_window, 1, 31, 'harm_density_cap', 'density window cap', ' fixtures')
     density_by_club: dict[str, list[DatedFixture]] = {}
     for density_row in checked_fixtures(fixtures):
         for density_club in (density_row.harm_home_club, density_row.harm_away_club):
