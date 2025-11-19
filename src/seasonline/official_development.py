@@ -16,6 +16,7 @@ from itertools import pairwise
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _dev_bad
+from seasonline.errors import refuse_range
 from seasonline.money import basis_points_of
 
 DEV_ROLES = ("referee", "assistant", "fourth-official", "assessor")
@@ -139,10 +140,8 @@ def progression_lines(facts: Sequence[DevOfficialFact], *, min_completed: int = 
     non-active status block outright; grade 10 has nowhere to
     progress and verdicts ``top_grade`` instead of ready.
     """
-    _dev_bad(not 1 <= min_completed <= 200, "dev_min_completed",
-             "minimum completed appointments must lie in 1..200")
-    _dev_bad(not 0 <= min_observed <= 100, "dev_min_observed",
-             "minimum observed appointments must lie in 0..100")
+    refuse_range(min_completed, 1, 200, 'dev_min_completed', 'minimum completed appointments')
+    refuse_range(min_observed, 0, 100, 'dev_min_observed', 'minimum observed appointments')
     prog_found: list[ProgressionLine] = []
     for prog_fact in checked_officials(facts):
         prog_done = completed_rows(prog_fact)
@@ -209,12 +208,9 @@ def fatigue_lines(facts: Sequence[DevOfficialFact], *, as_of: date,
     window cap, or with two rest breaches, an official is
     ``fatigued``; on the cap or with one breach, ``stretched``.
     """
-    _dev_bad(not 1 <= window_days <= 92, "dev_fatigue_window",
-             "fatigue window must lie in 1..92 days")
-    _dev_bad(not 1 <= max_in_window <= 31, "dev_fatigue_cap",
-             "fatigue window cap must lie in 1..31 duties")
-    _dev_bad(not 0 <= min_rest_days <= 14, "dev_fatigue_rest",
-             "fatigue rest rule must lie in 0..14 days")
+    refuse_range(window_days, 1, 92, 'dev_fatigue_window', 'fatigue window', ' days')
+    refuse_range(max_in_window, 1, 31, 'dev_fatigue_cap', 'fatigue window cap', ' duties')
+    refuse_range(min_rest_days, 0, 14, 'dev_fatigue_rest', 'fatigue rest rule', ' days')
     fat_found: list[FatigueLine] = []
     for fat_fact in checked_officials(facts):
         fat_duties = tuple(sorted((row for row in fat_fact.dev_assignments

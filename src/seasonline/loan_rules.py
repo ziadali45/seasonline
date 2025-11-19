@@ -14,6 +14,7 @@ from typing import NamedTuple
 
 from seasonline.board_shapes import verdict_count
 from seasonline.errors import refuse_input_if as _loan_bad
+from seasonline.errors import refuse_range
 
 
 class LoanEntry(NamedTuple):
@@ -97,8 +98,7 @@ def emergency_loan_verdict(*, registered_goalkeepers: int,
     applies -- sign normally -- so an open window is itself a
     blocker, keeping the exception from becoming a shortcut.
     """
-    _loan_bad(not 0 <= registered_goalkeepers <= 10, "loan_goalkeepers",
-              "registered goalkeepers must lie in 0..10")
+    refuse_range(registered_goalkeepers, 0, 10, 'loan_goalkeepers', 'registered goalkeepers')
     _loan_bad(not 0 <= unavailable_goalkeepers <= registered_goalkeepers,
               "loan_goalkeepers_unavailable",
               "unavailable goalkeepers cannot exceed registered")
@@ -139,8 +139,7 @@ def recall_activation(windows: Sequence[tuple[date, date]], *,
               "recall_window_span", "recall window opens after it closes")
     _loan_bad(appearances < 0, "recall_appearances",
               "appearances must not be negative")
-    _loan_bad(not 0 <= min_appearances <= 60, "recall_min_appearances",
-              "minimum appearances must lie in 0..60")
+    refuse_range(min_appearances, 0, 60, 'recall_min_appearances', 'minimum appearances')
     for open_on, close_on in windows:
         if open_on <= as_of <= close_on:
             status = ("active" if appearances >= min_appearances
