@@ -16,6 +16,7 @@ from datetime import date
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _path_bad
+from seasonline.errors import refuse_range
 from seasonline.official_development import FatigueLine, ProgressionLine
 from seasonline.official_development_boards import ReliabilityLine
 from seasonline.verdicts import BlockerVerdict
@@ -59,8 +60,7 @@ def pathway_lines(progression: Sequence[ProgressionLine],
     else is ``watch``.  No licence document is a blocker named
     ``licence:missing``, never a silent pass.
     """
-    _path_bad(not 0 <= licence_warn_days <= 365, "dev_licence_warn",
-              "licence warning window must lie in 0..365 days")
+    refuse_range(licence_warn_days, 0, 365, 'dev_licence_warn', 'licence warning window', ' days')
     path_fatigue = {row.fat_official_id: row for row in fatigue}
     path_reliability = {row.rel_official_id: row for row in reliability}
     path_licences = {row.licence_official_id: row.licence_expires_on for row in licences}
