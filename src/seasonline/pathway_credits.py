@@ -13,6 +13,7 @@ from typing import NamedTuple
 
 from seasonline.board_shapes import verdict_count
 from seasonline.errors import refuse_input_if as _credit_bad
+from seasonline.errors import refuse_range
 from seasonline.money import basis_points_of
 
 
@@ -62,10 +63,8 @@ def homegrown_credit_board(entries: Sequence[CreditEntry], *,
     """
     _credit_bad(not entries, "credit_entries_empty",
                 "at least one player history is required")
-    _credit_bad(not 1 <= required_years <= 8, "credit_required_years",
-                "required training years must lie in 1..8")
-    _credit_bad(not 0 <= quota_minimum <= 40, "credit_quota_minimum",
-                "homegrown quota minimum must lie in 0..40")
+    refuse_range(required_years, 1, 8, 'credit_required_years', 'required training years')
+    refuse_range(quota_minimum, 0, 40, 'credit_quota_minimum', 'homegrown quota minimum')
     _credit_bad(any(entry.credit_player_id < 1 for entry in entries),
                 "credit_player_id", "credit player id must be positive")
     _credit_bad(any(not entry.credit_name.strip() for entry in entries),

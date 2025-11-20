@@ -14,6 +14,7 @@ from itertools import pairwise
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _duty_bad
+from seasonline.errors import refuse_range
 
 
 class DutySlot(NamedTuple):
@@ -70,9 +71,8 @@ def double_duty_lines(duties: Sequence[DutySlot], *, min_rest_days: int = 1,
     or a week exactly at the cap, and ``clear`` otherwise.  Rows
     sort worst verdict first, then most duties, then official.
     """
-    _duty_bad(not 0 <= min_rest_days <= 14, "duty_rest_minimum",
-              "minimum duty rest must lie in 0..14 days")
-    _duty_bad(not 1 <= max_per_week <= 14, "duty_week_cap", "weekly duty cap must lie in 1..14")
+    refuse_range(min_rest_days, 0, 14, 'duty_rest_minimum', 'minimum duty rest', ' days')
+    refuse_range(max_per_week, 1, 14, 'duty_week_cap', 'weekly duty cap')
     duty_ordered = _checked_duties(duties)
     duty_lines: list[DoubleDutyLine] = []
     for duty_official in sorted({slot.duty_official_id
@@ -129,7 +129,7 @@ def duty_week_lines(duties: Sequence[DutySlot], *,
     the weekly load board, so both calendars read alike.  Rows
     sort by week, then heaviest load, then official.
     """
-    _duty_bad(not 1 <= max_per_week <= 14, "duty_week_cap", "weekly duty cap must lie in 1..14")
+    refuse_range(max_per_week, 1, 14, 'duty_week_cap', 'weekly duty cap')
     dutyweek_ordered = _checked_duties(duties)
     dutyweek_buckets: dict[tuple[int, date], list[DutySlot]] = {}
     for dutyweek_slot in dutyweek_ordered:
@@ -288,8 +288,7 @@ def official_rest_lines(duties: Sequence[DutySlot], *, min_rest_days: int = 2
 
     from seasonline.money import basis_points_of
 
-    _duty_bad(not 0 <= min_rest_days <= 14, "restline_minimum",
-              "minimum rest must lie in 0..14 days")
+    refuse_range(min_rest_days, 0, 14, 'restline_minimum', 'minimum rest', ' days')
     restline_ordered = _checked_duties(duties)
     restline_lines: list[OfficialRestLine] = []
     for restline_official_id in sorted({slot.duty_official_id for slot in restline_ordered}):
