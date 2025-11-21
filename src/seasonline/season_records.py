@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _record_bad
+from seasonline.errors import refuse_range
 from seasonline.money import basis_points_of
 
 
@@ -71,8 +72,7 @@ def record_book(lines: Sequence[PlayerSeasonLine], *,
     """
     _record_bad(not lines, "record_lines_empty",
                 "at least one archived season line is required")
-    _record_bad(not 1 <= limit <= 500, "record_limit",
-                "record book limit must lie in 1..500")
+    refuse_range(limit, 1, 500, 'record_limit', 'record book limit')
     _record_bad(any(not line.line_player.strip()
                     or not line.line_team.strip()
                     or not line.line_season_label.strip()

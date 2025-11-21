@@ -14,6 +14,7 @@ from datetime import date, timedelta
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _concern_bad
+from seasonline.errors import refuse_range
 from seasonline.money import basis_points_of
 
 CONCERN_SEVERITIES = ("low", "medium", "high", "critical")
@@ -185,8 +186,7 @@ def referral_escalation(current_rung: str, severity: str, *, as_of: date, days_w
                  f"unknown referral rung {current_rung!r}")
     _concern_bad(severity not in CONCERN_SEVERITIES, "referral_severity",
                  f"unknown referral severity {severity!r}")
-    _concern_bad(not 0 <= days_waiting <= 3650, "referral_waiting",
-                 "days waiting must lie in 0..3650")
+    refuse_range(days_waiting, 0, 3650, 'referral_waiting', 'days waiting')
     rung_index = REFERRAL_LADDER.index(current_rung)
     climb_reasons: list[str] = []
     if immediate_danger is True:
@@ -358,8 +358,7 @@ def closure_checklist(facts: ClosureFacts) -> ClosureVerdict:
                  "closure_severity", "closure severity is not on scale")
     _concern_bad(facts.closure_status not in CONCERN_STATUSES,
                  "closure_status", "closure status is not a concern status")
-    _concern_bad(not 0 <= facts.closure_days_open <= 3650,
-                 "closure_days_open", "days open must lie in 0..3650")
+    refuse_range(facts.closure_days_open, 0, 3650, 'closure_days_open', 'days open')
     serious = facts.closure_severity in ("high", "critical")
     checklist = (
         ("actions_complete", facts.closure_actions_complete, True),

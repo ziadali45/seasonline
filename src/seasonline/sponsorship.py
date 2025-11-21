@@ -14,6 +14,7 @@ from datetime import date
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _sponsor_bad
+from seasonline.errors import refuse_range
 from seasonline.money import basis_points_of, split_cents
 from seasonline.sponsorship_renewal import (
     InvoicedReconciliation,
@@ -167,10 +168,9 @@ def sponsor_instalments(total_cents: int, count: int, *,
     """
     _sponsor_bad(total_cents <= 0, "sponsor_instalment_total",
                  "package price must be positive cents")
-    _sponsor_bad(not 1 <= count <= 24, "sponsor_instalment_count",
-                 "instalment count must lie in 1..24")
-    _sponsor_bad(not 1 <= interval_months <= 12, "sponsor_instalment_interval",
-                 "instalment interval must lie in 1..12 months")
+    refuse_range(count, 1, 24, 'sponsor_instalment_count', 'instalment count')
+    refuse_range(interval_months, 1, 12,
+                 'sponsor_instalment_interval', 'instalment interval', ' months')
     first_due = parse_date(first_due_on, field="first_due_on")
     sponsor_amounts = split_cents(total_cents, count)
     return tuple(SponsorInstalment(
@@ -192,10 +192,8 @@ def sponsor_late_charge(amount_cents: int, *, due_on: str, as_of: str,
     """
     _sponsor_bad(amount_cents <= 0, "sponsor_late_amount",
                  "late charge needs a positive instalment")
-    _sponsor_bad(not 0 <= grace_days <= 90, "sponsor_late_grace",
-                 "grace window must lie in 0..90 days")
-    _sponsor_bad(not 0 <= late_bp_per_month <= 2000, "sponsor_late_rate",
-                 "late rate must lie in 0..2000bp per month")
+    refuse_range(grace_days, 0, 90, 'sponsor_late_grace', 'grace window', ' days')
+    refuse_range(late_bp_per_month, 0, 2000, 'sponsor_late_rate', 'late rate', 'bp per month')
     due_day = parse_date(due_on, field="due_on")
     late_reading_day = parse_date(as_of, field="as_of")
     overdue_days = (late_reading_day - due_day).days - grace_days
