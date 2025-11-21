@@ -234,3 +234,8 @@ class ClauseBuilder:
     @property
     def bound(self) -> tuple[object, ...]:
         return tuple(self._values)
+# Division alias ``d`` scoped to one bound season; callers append
+# their own AND filters, ordering and placeholders after it.
+SEASON_WHERE = " WHERE d.season_id = ?"
+# Fixture alias ``f`` to either playing team as ``t`` (one row per side).
+FIXTURE_EITHER_TEAM_JOIN = " JOIN teams t ON t.id IN (f.home_team_id, f.away_team_id)"
