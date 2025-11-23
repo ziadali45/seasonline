@@ -32,8 +32,10 @@ from seasonline.repository import Repository
 from seasonline.sql_shapes import (
     ASSIGNMENT_FIXTURE_JOIN,
     FIXTURE_DIVISION_JOIN,
+    FIXTURE_EITHER_TEAM_JOIN,
     FIXTURE_TEAMS_JOIN,
     FIXTURES_WITH_DIVISION,
+    SEASON_WHERE,
 )
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
@@ -68,7 +70,7 @@ def _result_facts(repo: Repository, season_id: int,
         + FIXTURES_WITH_DIVISION + FIXTURE_TEAMS_JOIN
         + " LEFT JOIN results r ON r.fixture_id = f.id AND r.status != 'void'"
         " LEFT JOIN match_events e ON e.fixture_id = f.id AND e.status != 'void'"
-        " WHERE d.season_id = ? AND f.scheduled_on <= ?"
+        + SEASON_WHERE + " AND f.scheduled_on <= ?"
         " GROUP BY f.id ORDER BY f.scheduled_on, f.id", (season_id, as_of))
     return tuple(ResultFact(res_fixture_id=int(row["fixture_id"]),
         res_division=str(row["division"]),
@@ -125,8 +127,8 @@ def season_official_pairings(repo: Repository, season_id: int, *, as_of: str,
         " AS affiliated" " FROM official_assignments a JOIN officials o ON o.id = a.official_id"
         " LEFT JOIN teams at ON at.id = o.affiliated_team_id"
         + ASSIGNMENT_FIXTURE_JOIN + FIXTURE_DIVISION_JOIN
-        + " JOIN teams t ON t.id IN (f.home_team_id, f.away_team_id)"
-        " WHERE d.season_id = ? AND f.scheduled_on <= ?" + _REFEREE_SCOPE
+        + FIXTURE_EITHER_TEAM_JOIN
+        + SEASON_WHERE + " AND f.scheduled_on <= ?" + _REFEREE_SCOPE
         + " GROUP BY o.id, club ORDER BY o.full_name, club", (season_id, as_of))
     if not rows:
         return season_board(season_id, as_of, min_appointments=min_appointments,
@@ -164,7 +166,7 @@ def season_discipline_anomalies(repo: Repository, season_id: int, *, as_of: str,
         " = COALESCE(t.club_name, t.name) AND f.scheduled_on <= ?) AS fixtures"
         " FROM teams t JOIN divisions d ON d.id = t.division_id"
         " LEFT JOIN discipline_cases c ON c.team_id = t.id AND c.reported_on <= ?"
-        " WHERE d.season_id = ? GROUP BY club ORDER BY club",
+        + SEASON_WHERE + " GROUP BY club ORDER BY club",
         (season_id, as_of, as_of, season_id))
     if not club_rows:
         raise RefusalError("discipline_anomalies_no_clubs",
@@ -175,7 +177,7 @@ def season_discipline_anomalies(repo: Repository, season_id: int, *, as_of: str,
         " FROM official_assignments a JOIN officials o ON o.id = a.official_id"
         + ASSIGNMENT_FIXTURE_JOIN + FIXTURE_DIVISION_JOIN
         + " LEFT JOIN discipline_cases c ON c.fixture_id = f.id AND c.reported_on <= ?"
-        " WHERE d.season_id = ? AND f.scheduled_on <= ?" + _REFEREE_SCOPE
+        + SEASON_WHERE + " AND f.scheduled_on <= ?" + _REFEREE_SCOPE
         + " GROUP BY o.id ORDER BY o.full_name", (as_of, season_id, as_of))
 
     def facts(rows: list[Row], key: str) -> tuple[DisciplineFact, ...]:
@@ -223,8 +225,8 @@ def season_movement_patterns(repo: Repository, season_id: int, *, as_of: str,
         " AS moved,"
         " SUM(f.status = 'postponed' AND (f.postponed_reason IS NULL"
         " OR TRIM(f.postponed_reason) = '')) AS reason_missing" + FIXTURES_WITH_DIVISION
-        + " JOIN teams t ON t.id IN (f.home_team_id, f.away_team_id)"
-        " WHERE d.season_id = ? AND f.scheduled_on <= ?"
+        + FIXTURE_EITHER_TEAM_JOIN
+        + SEASON_WHERE + " AND f.scheduled_on <= ?"
         " AND f.status != 'cancelled' GROUP BY club ORDER BY club",
         (season_id, as_of))
     if not movement_rows:
