@@ -35,7 +35,7 @@ from seasonline.movement_adapters import (
     season_composition,
 )
 from seasonline.repository import Repository
-from seasonline.sql_shapes import FIXTURE_TEAMS_JOIN, FIXTURES_WITH_DIVISION
+from seasonline.sql_shapes import FIXTURE_TEAMS_JOIN, FIXTURES_WITH_DIVISION, SEASON_WHERE
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
@@ -54,7 +54,7 @@ def _season_fixture_rows(repo: Repository, season_id: int, *, as_of: str) -> lis
         " h.id AS home_id, h.name AS home_name, h.club_name AS home_club,"
         " a.id AS away_id, a.name AS away_name, a.club_name AS away_club"
         + FIXTURES_WITH_DIVISION + FIXTURE_TEAMS_JOIN
-        + " WHERE d.season_id = ? AND f.scheduled_on >= ?"
+        + SEASON_WHERE + " AND f.scheduled_on >= ?"
         " AND f.status IN ('scheduled','confirmed','postponed',"
         " 'played','forfeited') ORDER BY f.scheduled_on, f.id", (season_id, season_from_day))
 

@@ -22,6 +22,7 @@ from seasonline.cup_entry import (
 from seasonline.errors import RefusalError
 from seasonline.money import basis_points_of
 from seasonline.repository import Repository
+from seasonline.sql_shapes import TEAM_DIVISION_JOIN
 
 
 def _season_entrants(repo: Repository, season_id: int, *, as_of: str) -> list[CupEntrant]:
@@ -46,7 +47,7 @@ def _season_entrants(repo: Repository, season_id: int, *, as_of: str) -> list[Cu
                         (season_id,))}
     team_status = {int(row["id"]): str(row["status"]) for row in repo.store.query(
         "SELECT t.id, t.status FROM teams t"
-        " JOIN divisions d ON d.id = t.division_id WHERE d.season_id = ?",
+        + TEAM_DIVISION_JOIN + " WHERE d.season_id = ?",
         (int(entry_season["id"]),))}
     entrants: list[CupEntrant] = []
     for division in entry_divisions:

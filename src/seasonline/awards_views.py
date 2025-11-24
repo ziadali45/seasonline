@@ -15,7 +15,7 @@ from seasonline.errors import InputError, refuse_input_if
 from seasonline.playoff_honours import SlotOutcome, allocate_honours
 from seasonline.repository import Repository
 from seasonline.season_lifecycle import phase_of_status
-from seasonline.sql_shapes import BRACKET_DIVISION_JOIN
+from seasonline.sql_shapes import BRACKET_DIVISION_JOIN, SEASON_WHERE
 
 
 def parse_declared_votes(votes: str) -> tuple[TallyFact, ...]:
@@ -86,7 +86,7 @@ def season_awards_readiness(repo: Repository, season_id: int, *, as_of: str) -> 
     brackets = repo.store.query_one("SELECT COUNT(*) AS total,"
         " SUM(CASE WHEN b.status = 'complete' THEN 1 ELSE 0 END) AS complete"
         " FROM playoff_brackets b" + BRACKET_DIVISION_JOIN
-        + " WHERE d.season_id = ?", (season_id,))
+        + SEASON_WHERE, (season_id,))
     if awards_counts is None or ceremonies is None or brackets is None:
         raise InputError("vote_readiness_counts", "award counts are unavailable")
     awards_verdict = readiness_verdict(ReadinessFact(
@@ -120,12 +120,12 @@ def _honours_facts(repo: Repository, season_id: int, as_of: str) -> tuple[Honour
     """
     _honoursfacts_season, _honoursfacts_day = repo.season_at(season_id, as_of)
     brackets = repo.store.query("SELECT b.id, b.name, b.status FROM playoff_brackets b"
-        + BRACKET_DIVISION_JOIN + " WHERE d.season_id = ?"
+        + BRACKET_DIVISION_JOIN + SEASON_WHERE +
         " ORDER BY b.name, b.id", (season_id,))
     slot_rows = repo.store.query("SELECT s.bracket_id, s.round_name, s.status, s.home_team_id,"
         " s.away_team_id, s.winner_team_id FROM bracket_slots s"
         " JOIN playoff_brackets b ON b.id = s.bracket_id" + BRACKET_DIVISION_JOIN
-        + " WHERE d.season_id = ?"
+        + SEASON_WHERE +
         " ORDER BY s.bracket_id, s.id", (season_id,))
     slots_by_bracket: dict[int, list[SlotOutcome]] = {}
     for slot_row in slot_rows:

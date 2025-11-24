@@ -17,6 +17,7 @@ from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import (
     APPROVED_SEASON_REGISTRATIONS,
     OPEN_INVOICE_STATUSES,
+    SEASON_WHERE,
 )
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
@@ -149,7 +150,7 @@ def issue_schedule_invoice(repo: Repository, schedule: Row, *, party_name: str, 
 _PARTIES = {"team": ("team_id",
         "SELECT t.id, t.name FROM teams t JOIN divisions d"
         " ON d.id = t.division_id"
-        " WHERE d.season_id = ? AND t.status = 'active' ORDER BY t.name",),
+        + SEASON_WHERE + " AND t.status = 'active' ORDER BY t.name",),
     "player": ("player_id",
         "SELECT DISTINCT p.id, p.full_name AS name FROM players p"
         " JOIN registrations r ON r.player_id = p.id" + APPROVED_SEASON_REGISTRATIONS +
