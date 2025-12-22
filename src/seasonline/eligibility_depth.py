@@ -18,6 +18,7 @@ from seasonline.errors import refuse_input_if as _depth_bad
 from seasonline.errors import refuse_negative, refuse_range
 from seasonline.money import basis_points_of
 from seasonline.repository import Repository
+from seasonline.sql_shapes import REGISTRATION_PLAYER_NAME_JOIN
 from seasonline.timeutil import parse_date
 
 POSITION_GROUPS = ("goalkeeper", "defender", "midfielder", "forward",
@@ -145,8 +146,7 @@ def team_squad_depth(repo: Repository, team_id: int, *, season_id: int,
     depth_team = repo.get("team", team_id)
     depth_season, _depth_day = repo.season_at(season_id, as_of)
     depth_rows = repo.store.query(
-        "SELECT p.position, r.eligible_until FROM registrations r"
-        " JOIN players p ON p.id = r.player_id"
+        "SELECT p.position, r.eligible_until FROM registrations r" + REGISTRATION_PLAYER_NAME_JOIN +
         " WHERE r.team_id = ? AND r.season_id = ? AND r.status = 'approved'"
         " ORDER BY p.full_name, p.id", (team_id, season_id))
     depth_verdict = squad_position_depth(tuple(

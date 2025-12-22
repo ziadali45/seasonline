@@ -21,6 +21,7 @@ from seasonline.sql_shapes import (
     CASE_TEAM_LEFT_JOIN,
     FIXTURE_DIVISION_JOIN,
     OPEN_INVOICE_SQL,
+    SEASON_WHERE,
 )
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
@@ -67,7 +68,7 @@ def season_facts(repo: Repository, season_id: int) -> life.SeasonFacts:
         ("active_suspensions", "(SELECT COUNT(*) FROM suspensions s"
          " JOIN discipline_cases c ON c.id = s.case_id"
          " JOIN fixtures f ON f.id = c.fixture_id"
-         + FIXTURE_DIVISION_JOIN + " WHERE d.season_id = ? AND s.status = 'active')"),
+         + FIXTURE_DIVISION_JOIN + SEASON_WHERE + " AND s.status = 'active')"),
         ("played_fixtures", _fixture_count("f.status IN ('played','forfeited')")),
     )
     sql = "SELECT " + ", ".join(f"{season_expr} AS {name}" for name, season_expr in season_counts)
