@@ -25,6 +25,7 @@ from seasonline.repository import Repository
 from seasonline.sql_shapes import (
     REGISTRATION_PLAYER_JOIN,
     REGISTRATION_TEAM_JOIN,
+    SEASON_WHERE,
     TEAM_DIVISION_JOIN,
 )
 from seasonline.store import Row
@@ -352,7 +353,7 @@ def season_homegrown_board(repo: Repository, *, season_id: int, as_of: str,
     refuse_range(required_years, 1, 8, 'quota_required_years', 'required training years')
     quota_team_rows = repo.store.query(
         "SELECT t.id, t.name, t.club_name FROM teams t" + TEAM_DIVISION_JOIN
-        + " WHERE d.season_id = ?"
+        + SEASON_WHERE +
         " ORDER BY t.name, t.id", (season_id,))
     quota_squad_rows = repo.store.query("SELECT r.team_id, r.player_id FROM registrations r"
         " WHERE r.season_id = ? AND r.status = 'approved'", (season_id,))
