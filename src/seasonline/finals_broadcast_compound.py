@@ -8,11 +8,10 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
-__all__ = ("CompoundfitBoard", "CompoundfitLine", "CompoundfitRow", "CompoundfitSummary",
-           "compoundfit_board", "compoundfit_summary")
+__all__ = ("CompoundfitBoard", "CompoundfitLine", "CompoundfitRow",
+           "CompoundfitSummary", "compoundfit_board", "compoundfit_summary")
 
 
 class CompoundfitRow(NamedTuple):
@@ -54,39 +53,20 @@ class CompoundfitSummary(NamedTuple):
 def compoundfit_board(rows: Sequence[CompoundfitRow], *,
                    compoundfit_floor_bp: int = 8500) -> CompoundfitBoard:
     """Judge finals broadcast compound space fit row by row against the floor."""
-    refuse_empty(rows, "compoundfit_no_rows", "no compoundfit rows declared")
-    refuse_range(compoundfit_floor_bp, 0, 10000, "compoundfit_floor_range",
-                 "compoundfit floor", " basis points")
-    judged: list[CompoundfitLine] = []
-    for row in rows:
-        refuse_negative("compoundfit_count_negative",
-                        f"compoundfit row {row.compoundfit_row_name!r}",
-                        row.compoundfit_row_slots, row.compoundfit_row_occupied)
-        compoundfit_rate = basis_points_of(row.compoundfit_row_occupied,
-                                        row.compoundfit_row_slots)
-        compoundfit_diff = row.compoundfit_row_slots - row.compoundfit_row_occupied
-        compoundfit_verdict = ("compoundfit_empty" if not row.compoundfit_row_slots
-                            else "compoundfit_cramped" if compoundfit_rate < compoundfit_floor_bp
-                            else "compoundfit_fitted")
-        judged.append(CompoundfitLine(row.compoundfit_row_name,
-                                row.compoundfit_row_slots,
-                                row.compoundfit_row_occupied, compoundfit_rate,
-                                compoundfit_diff, compoundfit_verdict))
-    compoundfit_binding_line = max(
-        judged, key=lambda line: line.compoundfit_line_rate_bp)
-    compoundfit_overall = basis_points_of(
-        sum(row.compoundfit_row_occupied for row in rows),
-        sum(row.compoundfit_row_slots for row in rows))
-    return CompoundfitBoard(tuple(judged),
-                       compoundfit_binding_line.compoundfit_line_name,
-                       compoundfit_overall,
-                       sum(line.compoundfit_line_spare for line in judged))
+    compoundfit_judged = judge_board(
+        tuple((row.compoundfit_row_name, row.compoundfit_row_slots,
+               row.compoundfit_row_occupied) for row in rows),
+        floor_bp=compoundfit_floor_bp,
+        verdicts=("compoundfit_empty", "compoundfit_cramped", "compoundfit_fitted"),
+        prefix="compoundfit", binding_by_rate=True)
+    return CompoundfitBoard(
+        tuple(CompoundfitLine(*line) for line in compoundfit_judged.judged_lines),
+        compoundfit_judged.judged_binding, compoundfit_judged.judged_overall_bp,
+        compoundfit_judged.judged_total_diff)
 
 
 def compoundfit_summary(board: CompoundfitBoard) -> CompoundfitSummary:
     """Headline verdict: overall rate against the declared floor."""
-    compoundfit_headline = ("compoundfit_summary_strong"
-                         if board.compoundfit_overall_bp >= 8500
-                         else "compoundfit_summary_watch")
-    return CompoundfitSummary(compoundfit_headline, board.compoundfit_binding,
-                        board.compoundfit_overall_bp)
+    return CompoundfitSummary(
+        summary_verdict("compoundfit", board.compoundfit_overall_bp, 8500),
+        board.compoundfit_binding, board.compoundfit_overall_bp)
