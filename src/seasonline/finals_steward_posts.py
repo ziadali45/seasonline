@@ -8,11 +8,10 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
-__all__ = ("PostfillBoard", "PostfillLine", "PostfillRow", "PostfillSummary",
-           "postfill_board", "postfill_summary")
+__all__ = ("PostfillBoard", "PostfillLine", "PostfillRow",
+           "PostfillSummary", "postfill_board", "postfill_summary")
 
 
 class PostfillRow(NamedTuple):
@@ -54,39 +53,20 @@ class PostfillSummary(NamedTuple):
 def postfill_board(rows: Sequence[PostfillRow], *,
                    postfill_floor_bp: int = 9000) -> PostfillBoard:
     """Judge finals steward post fill by sector row by row against the floor."""
-    refuse_empty(rows, "postfill_no_rows", "no postfill rows declared")
-    refuse_range(postfill_floor_bp, 0, 10000, "postfill_floor_range",
-                 "postfill floor", " basis points")
-    judged: list[PostfillLine] = []
-    for row in rows:
-        refuse_negative("postfill_count_negative",
-                        f"postfill row {row.postfill_row_name!r}",
-                        row.postfill_row_posts, row.postfill_row_stewards)
-        postfill_rate = basis_points_of(row.postfill_row_stewards,
-                                        row.postfill_row_posts)
-        postfill_diff = row.postfill_row_posts - row.postfill_row_stewards
-        postfill_verdict = ("postfill_unmanned" if not row.postfill_row_posts
-                            else "postfill_thin" if postfill_rate < postfill_floor_bp
-                            else "postfill_covered")
-        judged.append(PostfillLine(row.postfill_row_name,
-                                row.postfill_row_posts,
-                                row.postfill_row_stewards, postfill_rate,
-                                postfill_diff, postfill_verdict))
-    postfill_binding_line = max(
-        judged, key=lambda line: line.postfill_line_rate_bp)
-    postfill_overall = basis_points_of(
-        sum(row.postfill_row_stewards for row in rows),
-        sum(row.postfill_row_posts for row in rows))
-    return PostfillBoard(tuple(judged),
-                       postfill_binding_line.postfill_line_name,
-                       postfill_overall,
-                       sum(line.postfill_line_spare for line in judged))
+    postfill_judged = judge_board(
+        tuple((row.postfill_row_name, row.postfill_row_posts,
+               row.postfill_row_stewards) for row in rows),
+        floor_bp=postfill_floor_bp,
+        verdicts=("postfill_unmanned", "postfill_thin", "postfill_covered"),
+        prefix="postfill", binding_by_rate=True)
+    return PostfillBoard(
+        tuple(PostfillLine(*line) for line in postfill_judged.judged_lines),
+        postfill_judged.judged_binding, postfill_judged.judged_overall_bp,
+        postfill_judged.judged_total_diff)
 
 
 def postfill_summary(board: PostfillBoard) -> PostfillSummary:
     """Headline verdict: overall rate against the declared floor."""
-    postfill_headline = ("postfill_summary_strong"
-                         if board.postfill_overall_bp >= 9000
-                         else "postfill_summary_watch")
-    return PostfillSummary(postfill_headline, board.postfill_binding,
-                        board.postfill_overall_bp)
+    return PostfillSummary(
+        summary_verdict("postfill", board.postfill_overall_bp, 9000),
+        board.postfill_binding, board.postfill_overall_bp)

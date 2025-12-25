@@ -8,11 +8,10 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
-__all__ = ("MedicfillBoard", "MedicfillLine", "MedicfillRow", "MedicfillSummary",
-           "medicfill_board", "medicfill_summary")
+__all__ = ("MedicfillBoard", "MedicfillLine", "MedicfillRow",
+           "MedicfillSummary", "medicfill_board", "medicfill_summary")
 
 
 class MedicfillRow(NamedTuple):
@@ -54,39 +53,20 @@ class MedicfillSummary(NamedTuple):
 def medicfill_board(rows: Sequence[MedicfillRow], *,
                    medicfill_floor_bp: int = 9500) -> MedicfillBoard:
     """Judge finals medical post fill by zone row by row against the floor."""
-    refuse_empty(rows, "medicfill_no_rows", "no medicfill rows declared")
-    refuse_range(medicfill_floor_bp, 0, 10000, "medicfill_floor_range",
-                 "medicfill floor", " basis points")
-    judged: list[MedicfillLine] = []
-    for row in rows:
-        refuse_negative("medicfill_count_negative",
-                        f"medicfill row {row.medicfill_row_name!r}",
-                        row.medicfill_row_posts, row.medicfill_row_medics)
-        medicfill_rate = basis_points_of(row.medicfill_row_medics,
-                                        row.medicfill_row_posts)
-        medicfill_diff = row.medicfill_row_posts - row.medicfill_row_medics
-        medicfill_verdict = ("medicfill_unmanned" if not row.medicfill_row_posts
-                            else "medicfill_thin" if medicfill_rate < medicfill_floor_bp
-                            else "medicfill_covered")
-        judged.append(MedicfillLine(row.medicfill_row_name,
-                                row.medicfill_row_posts,
-                                row.medicfill_row_medics, medicfill_rate,
-                                medicfill_diff, medicfill_verdict))
-    medicfill_binding_line = max(
-        judged, key=lambda line: line.medicfill_line_rate_bp)
-    medicfill_overall = basis_points_of(
-        sum(row.medicfill_row_medics for row in rows),
-        sum(row.medicfill_row_posts for row in rows))
-    return MedicfillBoard(tuple(judged),
-                       medicfill_binding_line.medicfill_line_name,
-                       medicfill_overall,
-                       sum(line.medicfill_line_spare for line in judged))
+    medicfill_judged = judge_board(
+        tuple((row.medicfill_row_name, row.medicfill_row_posts,
+               row.medicfill_row_medics) for row in rows),
+        floor_bp=medicfill_floor_bp,
+        verdicts=("medicfill_unmanned", "medicfill_thin", "medicfill_covered"),
+        prefix="medicfill", binding_by_rate=True)
+    return MedicfillBoard(
+        tuple(MedicfillLine(*line) for line in medicfill_judged.judged_lines),
+        medicfill_judged.judged_binding, medicfill_judged.judged_overall_bp,
+        medicfill_judged.judged_total_diff)
 
 
 def medicfill_summary(board: MedicfillBoard) -> MedicfillSummary:
     """Headline verdict: overall rate against the declared floor."""
-    medicfill_headline = ("medicfill_summary_strong"
-                         if board.medicfill_overall_bp >= 9500
-                         else "medicfill_summary_watch")
-    return MedicfillSummary(medicfill_headline, board.medicfill_binding,
-                        board.medicfill_overall_bp)
+    return MedicfillSummary(
+        summary_verdict("medicfill", board.medicfill_overall_bp, 9500),
+        board.medicfill_binding, board.medicfill_overall_bp)

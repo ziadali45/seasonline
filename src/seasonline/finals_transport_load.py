@@ -8,11 +8,10 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
-__all__ = ("CoachloadBoard", "CoachloadLine", "CoachloadRow", "CoachloadSummary",
-           "coachload_board", "coachload_summary")
+__all__ = ("CoachloadBoard", "CoachloadLine", "CoachloadRow",
+           "CoachloadSummary", "coachload_board", "coachload_summary")
 
 
 class CoachloadRow(NamedTuple):
@@ -54,39 +53,20 @@ class CoachloadSummary(NamedTuple):
 def coachload_board(rows: Sequence[CoachloadRow], *,
                    coachload_floor_bp: int = 8000) -> CoachloadBoard:
     """Judge finals supporter coach loading by route row by row against the floor."""
-    refuse_empty(rows, "coachload_no_rows", "no coachload rows declared")
-    refuse_range(coachload_floor_bp, 0, 10000, "coachload_floor_range",
-                 "coachload floor", " basis points")
-    judged: list[CoachloadLine] = []
-    for row in rows:
-        refuse_negative("coachload_count_negative",
-                        f"coachload row {row.coachload_row_name!r}",
-                        row.coachload_row_seats, row.coachload_row_passengers)
-        coachload_rate = basis_points_of(row.coachload_row_passengers,
-                                        row.coachload_row_seats)
-        coachload_diff = row.coachload_row_seats - row.coachload_row_passengers
-        coachload_verdict = ("coachload_idle" if not row.coachload_row_seats
-                            else "coachload_light" if coachload_rate < coachload_floor_bp
-                            else "coachload_full")
-        judged.append(CoachloadLine(row.coachload_row_name,
-                                row.coachload_row_seats,
-                                row.coachload_row_passengers, coachload_rate,
-                                coachload_diff, coachload_verdict))
-    coachload_binding_line = max(
-        judged, key=lambda line: line.coachload_line_rate_bp)
-    coachload_overall = basis_points_of(
-        sum(row.coachload_row_passengers for row in rows),
-        sum(row.coachload_row_seats for row in rows))
-    return CoachloadBoard(tuple(judged),
-                       coachload_binding_line.coachload_line_name,
-                       coachload_overall,
-                       sum(line.coachload_line_spare for line in judged))
+    coachload_judged = judge_board(
+        tuple((row.coachload_row_name, row.coachload_row_seats,
+               row.coachload_row_passengers) for row in rows),
+        floor_bp=coachload_floor_bp,
+        verdicts=("coachload_idle", "coachload_light", "coachload_full"),
+        prefix="coachload", binding_by_rate=True)
+    return CoachloadBoard(
+        tuple(CoachloadLine(*line) for line in coachload_judged.judged_lines),
+        coachload_judged.judged_binding, coachload_judged.judged_overall_bp,
+        coachload_judged.judged_total_diff)
 
 
 def coachload_summary(board: CoachloadBoard) -> CoachloadSummary:
     """Headline verdict: overall rate against the declared floor."""
-    coachload_headline = ("coachload_summary_strong"
-                         if board.coachload_overall_bp >= 8000
-                         else "coachload_summary_watch")
-    return CoachloadSummary(coachload_headline, board.coachload_binding,
-                        board.coachload_overall_bp)
+    return CoachloadSummary(
+        summary_verdict("coachload", board.coachload_overall_bp, 8000),
+        board.coachload_binding, board.coachload_overall_bp)

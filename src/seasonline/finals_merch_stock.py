@@ -8,11 +8,10 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
-__all__ = ("MerchcoverBoard", "MerchcoverLine", "MerchcoverRow", "MerchcoverSummary",
-           "merchcover_board", "merchcover_summary")
+__all__ = ("MerchcoverBoard", "MerchcoverLine", "MerchcoverRow",
+           "MerchcoverSummary", "merchcover_board", "merchcover_summary")
 
 
 class MerchcoverRow(NamedTuple):
@@ -54,39 +53,20 @@ class MerchcoverSummary(NamedTuple):
 def merchcover_board(rows: Sequence[MerchcoverRow], *,
                    merchcover_floor_bp: int = 9000) -> MerchcoverBoard:
     """Judge finals merchandise stock cover by line row by row against the floor."""
-    refuse_empty(rows, "merchcover_no_rows", "no merchcover rows declared")
-    refuse_range(merchcover_floor_bp, 0, 10000, "merchcover_floor_range",
-                 "merchcover floor", " basis points")
-    judged: list[MerchcoverLine] = []
-    for row in rows:
-        refuse_negative("merchcover_count_negative",
-                        f"merchcover row {row.merchcover_row_name!r}",
-                        row.merchcover_row_demand_cents, row.merchcover_row_stocked_cents)
-        merchcover_rate = basis_points_of(row.merchcover_row_stocked_cents,
-                                        row.merchcover_row_demand_cents)
-        merchcover_diff = row.merchcover_row_demand_cents - row.merchcover_row_stocked_cents
-        merchcover_verdict = ("merchcover_empty" if not row.merchcover_row_demand_cents
-                            else "merchcover_short" if merchcover_rate < merchcover_floor_bp
-                            else "merchcover_stocked")
-        judged.append(MerchcoverLine(row.merchcover_row_name,
-                                row.merchcover_row_demand_cents,
-                                row.merchcover_row_stocked_cents, merchcover_rate,
-                                merchcover_diff, merchcover_verdict))
-    merchcover_binding_line = max(
-        judged, key=lambda line: line.merchcover_line_gap_cents)
-    merchcover_overall = basis_points_of(
-        sum(row.merchcover_row_stocked_cents for row in rows),
-        sum(row.merchcover_row_demand_cents for row in rows))
-    return MerchcoverBoard(tuple(judged),
-                       merchcover_binding_line.merchcover_line_name,
-                       merchcover_overall,
-                       sum(line.merchcover_line_gap_cents for line in judged))
+    merchcover_judged = judge_board(
+        tuple((row.merchcover_row_name, row.merchcover_row_demand_cents,
+               row.merchcover_row_stocked_cents) for row in rows),
+        floor_bp=merchcover_floor_bp,
+        verdicts=("merchcover_empty", "merchcover_short", "merchcover_stocked"),
+        prefix="merchcover")
+    return MerchcoverBoard(
+        tuple(MerchcoverLine(*line) for line in merchcover_judged.judged_lines),
+        merchcover_judged.judged_binding, merchcover_judged.judged_overall_bp,
+        merchcover_judged.judged_total_diff)
 
 
 def merchcover_summary(board: MerchcoverBoard) -> MerchcoverSummary:
     """Headline verdict: overall rate against the declared floor."""
-    merchcover_headline = ("merchcover_summary_strong"
-                         if board.merchcover_overall_bp >= 9000
-                         else "merchcover_summary_watch")
-    return MerchcoverSummary(merchcover_headline, board.merchcover_binding,
-                        board.merchcover_overall_bp)
+    return MerchcoverSummary(
+        summary_verdict("merchcover", board.merchcover_overall_bp, 9000),
+        board.merchcover_binding, board.merchcover_overall_bp)
