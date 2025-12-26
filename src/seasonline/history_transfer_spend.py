@@ -8,11 +8,10 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
-__all__ = ("SpendcoverBoard", "SpendcoverLine", "SpendcoverRow", "SpendcoverSummary",
-           "spendcover_board", "spendcover_summary")
+__all__ = ("SpendcoverBoard", "SpendcoverLine", "SpendcoverRow",
+           "SpendcoverSummary", "spendcover_board", "spendcover_summary")
 
 
 class SpendcoverRow(NamedTuple):
@@ -54,41 +53,20 @@ class SpendcoverSummary(NamedTuple):
 def spendcover_board(rows: Sequence[SpendcoverRow], *,
                    spendcover_floor_bp: int = 9000) -> SpendcoverBoard:
     """Judge historical transfer spend against budget row by row against the floor."""
-    refuse_empty(rows, "spendcover_no_rows", "no spendcover rows declared")
-    refuse_range(spendcover_floor_bp, 0, 10000, "spendcover_floor_range",
-                 "spendcover floor", " basis points")
-    judged: list[SpendcoverLine] = []
-    for row in rows:
-        refuse_negative("spendcover_count_negative",
-                        f"spendcover row {row.spendcover_row_name!r}",
-                        row.spendcover_row_budget_cents, row.spendcover_row_spent_cents)
-        spendcover_rate = basis_points_of(row.spendcover_row_spent_cents,
-                                        row.spendcover_row_budget_cents)
-        spendcover_diff = (row.spendcover_row_budget_cents
-                         - row.spendcover_row_spent_cents)
-        spendcover_verdict = (
-            "spendcover_unspent" if not row.spendcover_row_budget_cents
-            else "spendcover_cautious" if spendcover_rate < spendcover_floor_bp
-            else "spendcover_committed")
-        judged.append(SpendcoverLine(row.spendcover_row_name,
-                                row.spendcover_row_budget_cents,
-                                row.spendcover_row_spent_cents, spendcover_rate,
-                                spendcover_diff, spendcover_verdict))
-    spendcover_binding_line = max(
-        judged, key=lambda line: line.spendcover_line_gap_cents)
-    spendcover_overall = basis_points_of(
-        sum(row.spendcover_row_spent_cents for row in rows),
-        sum(row.spendcover_row_budget_cents for row in rows))
-    return SpendcoverBoard(tuple(judged),
-                       spendcover_binding_line.spendcover_line_name,
-                       spendcover_overall,
-                       sum(line.spendcover_line_gap_cents for line in judged))
+    spendcover_judged = judge_board(
+        tuple((row.spendcover_row_name, row.spendcover_row_budget_cents,
+               row.spendcover_row_spent_cents) for row in rows),
+        floor_bp=spendcover_floor_bp,
+        verdicts=("spendcover_unspent", "spendcover_cautious", "spendcover_committed"),
+        prefix="spendcover")
+    return SpendcoverBoard(
+        tuple(SpendcoverLine(*line) for line in spendcover_judged.judged_lines),
+        spendcover_judged.judged_binding, spendcover_judged.judged_overall_bp,
+        spendcover_judged.judged_total_diff)
 
 
 def spendcover_summary(board: SpendcoverBoard) -> SpendcoverSummary:
     """Headline verdict: overall rate against the declared floor."""
-    spendcover_headline = ("spendcover_summary_strong"
-                         if board.spendcover_overall_bp >= 9000
-                         else "spendcover_summary_watch")
-    return SpendcoverSummary(spendcover_headline, board.spendcover_binding,
-                        board.spendcover_overall_bp)
+    return SpendcoverSummary(
+        summary_verdict("spendcover", board.spendcover_overall_bp, 9000),
+        board.spendcover_binding, board.spendcover_overall_bp)

@@ -8,11 +8,10 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
-__all__ = ("SheetrateBoard", "SheetrateLine", "SheetrateRow", "SheetrateSummary",
-           "sheetrate_board", "sheetrate_summary")
+__all__ = ("SheetrateBoard", "SheetrateLine", "SheetrateRow",
+           "SheetrateSummary", "sheetrate_board", "sheetrate_summary")
 
 
 class SheetrateRow(NamedTuple):
@@ -54,41 +53,20 @@ class SheetrateSummary(NamedTuple):
 def sheetrate_board(rows: Sequence[SheetrateRow], *,
                    sheetrate_floor_bp: int = 3000) -> SheetrateBoard:
     """Judge clean sheet rate by defensive era row by row against the floor."""
-    refuse_empty(rows, "sheetrate_no_rows", "no sheetrate rows declared")
-    refuse_range(sheetrate_floor_bp, 0, 10000, "sheetrate_floor_range",
-                 "sheetrate floor", " basis points")
-    judged: list[SheetrateLine] = []
-    for row in rows:
-        refuse_negative("sheetrate_count_negative",
-                        f"sheetrate row {row.sheetrate_row_name!r}",
-                        row.sheetrate_row_matches, row.sheetrate_row_clean_sheets)
-        sheetrate_rate = basis_points_of(row.sheetrate_row_clean_sheets,
-                                        row.sheetrate_row_matches)
-        sheetrate_diff = (row.sheetrate_row_matches
-                         - row.sheetrate_row_clean_sheets)
-        sheetrate_verdict = (
-            "sheetrate_leaking" if not row.sheetrate_row_matches
-            else "sheetrate_open" if sheetrate_rate < sheetrate_floor_bp
-            else "sheetrate_solid")
-        judged.append(SheetrateLine(row.sheetrate_row_name,
-                                row.sheetrate_row_matches,
-                                row.sheetrate_row_clean_sheets, sheetrate_rate,
-                                sheetrate_diff, sheetrate_verdict))
-    sheetrate_binding_line = max(
-        judged, key=lambda line: line.sheetrate_line_failed)
-    sheetrate_overall = basis_points_of(
-        sum(row.sheetrate_row_clean_sheets for row in rows),
-        sum(row.sheetrate_row_matches for row in rows))
-    return SheetrateBoard(tuple(judged),
-                       sheetrate_binding_line.sheetrate_line_name,
-                       sheetrate_overall,
-                       sum(line.sheetrate_line_failed for line in judged))
+    sheetrate_judged = judge_board(
+        tuple((row.sheetrate_row_name, row.sheetrate_row_matches,
+               row.sheetrate_row_clean_sheets) for row in rows),
+        floor_bp=sheetrate_floor_bp,
+        verdicts=("sheetrate_leaking", "sheetrate_open", "sheetrate_solid"),
+        prefix="sheetrate")
+    return SheetrateBoard(
+        tuple(SheetrateLine(*line) for line in sheetrate_judged.judged_lines),
+        sheetrate_judged.judged_binding, sheetrate_judged.judged_overall_bp,
+        sheetrate_judged.judged_total_diff)
 
 
 def sheetrate_summary(board: SheetrateBoard) -> SheetrateSummary:
     """Headline verdict: overall rate against the declared floor."""
-    sheetrate_headline = ("sheetrate_summary_strong"
-                         if board.sheetrate_overall_bp >= 3000
-                         else "sheetrate_summary_watch")
-    return SheetrateSummary(sheetrate_headline, board.sheetrate_binding,
-                        board.sheetrate_overall_bp)
+    return SheetrateSummary(
+        summary_verdict("sheetrate", board.sheetrate_overall_bp, 3000),
+        board.sheetrate_binding, board.sheetrate_overall_bp)

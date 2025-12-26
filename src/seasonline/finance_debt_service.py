@@ -8,11 +8,10 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
-__all__ = ("DebtcoverBoard", "DebtcoverLine", "DebtcoverRow", "DebtcoverSummary",
-           "debtcover_board", "debtcover_summary")
+__all__ = ("DebtcoverBoard", "DebtcoverLine", "DebtcoverRow",
+           "DebtcoverSummary", "debtcover_board", "debtcover_summary")
 
 
 class DebtcoverRow(NamedTuple):
@@ -54,41 +53,20 @@ class DebtcoverSummary(NamedTuple):
 def debtcover_board(rows: Sequence[DebtcoverRow], *,
                    debtcover_floor_bp: int = 9000) -> DebtcoverBoard:
     """Judge debt service cover by facility row by row against the floor."""
-    refuse_empty(rows, "debtcover_no_rows", "no debtcover rows declared")
-    refuse_range(debtcover_floor_bp, 0, 10000, "debtcover_floor_range",
-                 "debtcover floor", " basis points")
-    judged: list[DebtcoverLine] = []
-    for row in rows:
-        refuse_negative("debtcover_count_negative",
-                        f"debtcover row {row.debtcover_row_name!r}",
-                        row.debtcover_row_due_cents, row.debtcover_row_paid_cents)
-        debtcover_rate = basis_points_of(row.debtcover_row_paid_cents,
-                                        row.debtcover_row_due_cents)
-        debtcover_diff = (row.debtcover_row_due_cents
-                         - row.debtcover_row_paid_cents)
-        debtcover_verdict = (
-            "debtcover_unpaid" if not row.debtcover_row_due_cents
-            else "debtcover_tight" if debtcover_rate < debtcover_floor_bp
-            else "debtcover_serviced")
-        judged.append(DebtcoverLine(row.debtcover_row_name,
-                                row.debtcover_row_due_cents,
-                                row.debtcover_row_paid_cents, debtcover_rate,
-                                debtcover_diff, debtcover_verdict))
-    debtcover_binding_line = max(
-        judged, key=lambda line: line.debtcover_line_gap_cents)
-    debtcover_overall = basis_points_of(
-        sum(row.debtcover_row_paid_cents for row in rows),
-        sum(row.debtcover_row_due_cents for row in rows))
-    return DebtcoverBoard(tuple(judged),
-                       debtcover_binding_line.debtcover_line_name,
-                       debtcover_overall,
-                       sum(line.debtcover_line_gap_cents for line in judged))
+    debtcover_judged = judge_board(
+        tuple((row.debtcover_row_name, row.debtcover_row_due_cents,
+               row.debtcover_row_paid_cents) for row in rows),
+        floor_bp=debtcover_floor_bp,
+        verdicts=("debtcover_unpaid", "debtcover_tight", "debtcover_serviced"),
+        prefix="debtcover")
+    return DebtcoverBoard(
+        tuple(DebtcoverLine(*line) for line in debtcover_judged.judged_lines),
+        debtcover_judged.judged_binding, debtcover_judged.judged_overall_bp,
+        debtcover_judged.judged_total_diff)
 
 
 def debtcover_summary(board: DebtcoverBoard) -> DebtcoverSummary:
     """Headline verdict: overall rate against the declared floor."""
-    debtcover_headline = ("debtcover_summary_strong"
-                         if board.debtcover_overall_bp >= 9000
-                         else "debtcover_summary_watch")
-    return DebtcoverSummary(debtcover_headline, board.debtcover_binding,
-                        board.debtcover_overall_bp)
+    return DebtcoverSummary(
+        summary_verdict("debtcover", board.debtcover_overall_bp, 9000),
+        board.debtcover_binding, board.debtcover_overall_bp)
