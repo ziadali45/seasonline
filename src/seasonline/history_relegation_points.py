@@ -8,11 +8,10 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
-__all__ = ("SafetymarginBoard", "SafetymarginLine", "SafetymarginRow", "SafetymarginSummary",
-           "safetymargin_board", "safetymargin_summary")
+__all__ = ("SafetymarginBoard", "SafetymarginLine", "SafetymarginRow",
+           "SafetymarginSummary", "safetymargin_board", "safetymargin_summary")
 
 
 class SafetymarginRow(NamedTuple):
@@ -54,41 +53,20 @@ class SafetymarginSummary(NamedTuple):
 def safetymargin_board(rows: Sequence[SafetymarginRow], *,
                    safetymargin_floor_bp: int = 5000) -> SafetymarginBoard:
     """Judge relegation safety margin by season band row by row against the floor."""
-    refuse_empty(rows, "safetymargin_no_rows", "no safetymargin rows declared")
-    refuse_range(safetymargin_floor_bp, 0, 10000, "safetymargin_floor_range",
-                 "safetymargin floor", " basis points")
-    judged: list[SafetymarginLine] = []
-    for row in rows:
-        refuse_negative("safetymargin_count_negative",
-                        f"safetymargin row {row.safetymargin_row_name!r}",
-                        row.safetymargin_row_points_available, row.safetymargin_row_points_won)
-        safetymargin_rate = basis_points_of(row.safetymargin_row_points_won,
-                                        row.safetymargin_row_points_available)
-        safetymargin_diff = (row.safetymargin_row_points_available
-                         - row.safetymargin_row_points_won)
-        safetymargin_verdict = (
-            "safetymargin_down" if not row.safetymargin_row_points_available
-            else "safetymargin_tight" if safetymargin_rate < safetymargin_floor_bp
-            else "safetymargin_safe")
-        judged.append(SafetymarginLine(row.safetymargin_row_name,
-                                row.safetymargin_row_points_available,
-                                row.safetymargin_row_points_won, safetymargin_rate,
-                                safetymargin_diff, safetymargin_verdict))
-    safetymargin_binding_line = max(
-        judged, key=lambda line: line.safetymargin_line_failed)
-    safetymargin_overall = basis_points_of(
-        sum(row.safetymargin_row_points_won for row in rows),
-        sum(row.safetymargin_row_points_available for row in rows))
-    return SafetymarginBoard(tuple(judged),
-                       safetymargin_binding_line.safetymargin_line_name,
-                       safetymargin_overall,
-                       sum(line.safetymargin_line_failed for line in judged))
+    safetymargin_judged = judge_board(
+        tuple((row.safetymargin_row_name, row.safetymargin_row_points_available,
+               row.safetymargin_row_points_won) for row in rows),
+        floor_bp=safetymargin_floor_bp,
+        verdicts=("safetymargin_down", "safetymargin_tight", "safetymargin_safe"),
+        prefix="safetymargin")
+    return SafetymarginBoard(
+        tuple(SafetymarginLine(*line) for line in safetymargin_judged.judged_lines),
+        safetymargin_judged.judged_binding, safetymargin_judged.judged_overall_bp,
+        safetymargin_judged.judged_total_diff)
 
 
 def safetymargin_summary(board: SafetymarginBoard) -> SafetymarginSummary:
     """Headline verdict: overall rate against the declared floor."""
-    safetymargin_headline = ("safetymargin_summary_strong"
-                         if board.safetymargin_overall_bp >= 5000
-                         else "safetymargin_summary_watch")
-    return SafetymarginSummary(safetymargin_headline, board.safetymargin_binding,
-                        board.safetymargin_overall_bp)
+    return SafetymarginSummary(
+        summary_verdict("safetymargin", board.safetymargin_overall_bp, 5000),
+        board.safetymargin_binding, board.safetymargin_overall_bp)

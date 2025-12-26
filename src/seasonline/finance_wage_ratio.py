@@ -8,11 +8,10 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
-__all__ = ("WageratioBoard", "WageratioLine", "WageratioRow", "WageratioSummary",
-           "wageratio_board", "wageratio_summary")
+__all__ = ("WageratioBoard", "WageratioLine", "WageratioRow",
+           "WageratioSummary", "wageratio_board", "wageratio_summary")
 
 
 class WageratioRow(NamedTuple):
@@ -54,41 +53,20 @@ class WageratioSummary(NamedTuple):
 def wageratio_board(rows: Sequence[WageratioRow], *,
                    wageratio_floor_bp: int = 7000) -> WageratioBoard:
     """Judge club wage bill against revenue by stream row by row against the floor."""
-    refuse_empty(rows, "wageratio_no_rows", "no wageratio rows declared")
-    refuse_range(wageratio_floor_bp, 0, 10000, "wageratio_floor_range",
-                 "wageratio floor", " basis points")
-    judged: list[WageratioLine] = []
-    for row in rows:
-        refuse_negative("wageratio_count_negative",
-                        f"wageratio row {row.wageratio_row_name!r}",
-                        row.wageratio_row_revenue_cents, row.wageratio_row_wages_cents)
-        wageratio_rate = basis_points_of(row.wageratio_row_wages_cents,
-                                        row.wageratio_row_revenue_cents)
-        wageratio_diff = (row.wageratio_row_revenue_cents
-                         - row.wageratio_row_wages_cents)
-        wageratio_verdict = (
-            "wageratio_unfunded" if not row.wageratio_row_revenue_cents
-            else "wageratio_stretched" if wageratio_rate < wageratio_floor_bp
-            else "wageratio_balanced")
-        judged.append(WageratioLine(row.wageratio_row_name,
-                                row.wageratio_row_revenue_cents,
-                                row.wageratio_row_wages_cents, wageratio_rate,
-                                wageratio_diff, wageratio_verdict))
-    wageratio_binding_line = max(
-        judged, key=lambda line: line.wageratio_line_gap_cents)
-    wageratio_overall = basis_points_of(
-        sum(row.wageratio_row_wages_cents for row in rows),
-        sum(row.wageratio_row_revenue_cents for row in rows))
-    return WageratioBoard(tuple(judged),
-                       wageratio_binding_line.wageratio_line_name,
-                       wageratio_overall,
-                       sum(line.wageratio_line_gap_cents for line in judged))
+    wageratio_judged = judge_board(
+        tuple((row.wageratio_row_name, row.wageratio_row_revenue_cents,
+               row.wageratio_row_wages_cents) for row in rows),
+        floor_bp=wageratio_floor_bp,
+        verdicts=("wageratio_unfunded", "wageratio_stretched", "wageratio_balanced"),
+        prefix="wageratio")
+    return WageratioBoard(
+        tuple(WageratioLine(*line) for line in wageratio_judged.judged_lines),
+        wageratio_judged.judged_binding, wageratio_judged.judged_overall_bp,
+        wageratio_judged.judged_total_diff)
 
 
 def wageratio_summary(board: WageratioBoard) -> WageratioSummary:
     """Headline verdict: overall rate against the declared floor."""
-    wageratio_headline = ("wageratio_summary_strong"
-                         if board.wageratio_overall_bp >= 7000
-                         else "wageratio_summary_watch")
-    return WageratioSummary(wageratio_headline, board.wageratio_binding,
-                        board.wageratio_overall_bp)
+    return WageratioSummary(
+        summary_verdict("wageratio", board.wageratio_overall_bp, 7000),
+        board.wageratio_binding, board.wageratio_overall_bp)
