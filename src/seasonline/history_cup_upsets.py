@@ -8,11 +8,10 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
-__all__ = ("UpsetrateBoard", "UpsetrateLine", "UpsetrateRow", "UpsetrateSummary",
-           "upsetrate_board", "upsetrate_summary")
+__all__ = ("UpsetrateBoard", "UpsetrateLine", "UpsetrateRow",
+           "UpsetrateSummary", "upsetrate_board", "upsetrate_summary")
 
 
 class UpsetrateRow(NamedTuple):
@@ -54,40 +53,20 @@ class UpsetrateSummary(NamedTuple):
 def upsetrate_board(rows: Sequence[UpsetrateRow], *,
                    upsetrate_floor_bp: int = 2000) -> UpsetrateBoard:
     """Judge cup upset rate by round across seasons row by row against the floor."""
-    refuse_empty(rows, "upsetrate_no_rows", "no upsetrate rows declared")
-    refuse_range(upsetrate_floor_bp, 0, 10000, "upsetrate_floor_range",
-                 "upsetrate floor", " basis points")
-    judged: list[UpsetrateLine] = []
-    for row in rows:
-        refuse_negative("upsetrate_count_negative",
-                        f"upsetrate row {row.upsetrate_row_name!r}",
-                        row.upsetrate_row_ties, row.upsetrate_row_upsets)
-        upsetrate_rate = basis_points_of(row.upsetrate_row_upsets,
-                                        row.upsetrate_row_ties)
-        upsetrate_diff = (row.upsetrate_row_ties
-                         - row.upsetrate_row_upsets)
-        upsetrate_verdict = ("upsetrate_none" if not row.upsetrate_row_ties
-                            else "upsetrate_rare" if upsetrate_rate < upsetrate_floor_bp
-                            else "upsetrate_volatile")
-        judged.append(UpsetrateLine(row.upsetrate_row_name,
-                                row.upsetrate_row_ties,
-                                row.upsetrate_row_upsets, upsetrate_rate,
-                                upsetrate_diff, upsetrate_verdict))
-    upsetrate_binding_line = max(
-        judged, key=lambda line: line.upsetrate_line_failed)
-    upsetrate_overall = basis_points_of(
-        sum(row.upsetrate_row_upsets for row in rows),
-        sum(row.upsetrate_row_ties for row in rows))
-    return UpsetrateBoard(tuple(judged),
-                       upsetrate_binding_line.upsetrate_line_name,
-                       upsetrate_overall,
-                       sum(line.upsetrate_line_failed for line in judged))
+    upsetrate_judged = judge_board(
+        tuple((row.upsetrate_row_name, row.upsetrate_row_ties,
+               row.upsetrate_row_upsets) for row in rows),
+        floor_bp=upsetrate_floor_bp,
+        verdicts=("upsetrate_none", "upsetrate_rare", "upsetrate_volatile"),
+        prefix="upsetrate")
+    return UpsetrateBoard(
+        tuple(UpsetrateLine(*line) for line in upsetrate_judged.judged_lines),
+        upsetrate_judged.judged_binding, upsetrate_judged.judged_overall_bp,
+        upsetrate_judged.judged_total_diff)
 
 
 def upsetrate_summary(board: UpsetrateBoard) -> UpsetrateSummary:
     """Headline verdict: overall rate against the declared floor."""
-    upsetrate_headline = ("upsetrate_summary_strong"
-                         if board.upsetrate_overall_bp >= 2000
-                         else "upsetrate_summary_watch")
-    return UpsetrateSummary(upsetrate_headline, board.upsetrate_binding,
-                        board.upsetrate_overall_bp)
+    return UpsetrateSummary(
+        summary_verdict("upsetrate", board.upsetrate_overall_bp, 2000),
+        board.upsetrate_binding, board.upsetrate_overall_bp)

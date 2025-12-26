@@ -8,11 +8,10 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
-__all__ = ("StormwatchBoard", "StormwatchLine", "StormwatchRow", "StormwatchSummary",
-           "stormwatch_board", "stormwatch_summary")
+__all__ = ("StormwatchBoard", "StormwatchLine", "StormwatchRow",
+           "StormwatchSummary", "stormwatch_board", "stormwatch_summary")
 
 
 class StormwatchRow(NamedTuple):
@@ -54,40 +53,20 @@ class StormwatchSummary(NamedTuple):
 def stormwatch_board(rows: Sequence[StormwatchRow], *,
                    stormwatch_floor_bp: int = 9000) -> StormwatchBoard:
     """Judge finals weather watch readings within limits row by row against the floor."""
-    refuse_empty(rows, "stormwatch_no_rows", "no stormwatch rows declared")
-    refuse_range(stormwatch_floor_bp, 0, 10000, "stormwatch_floor_range",
-                 "stormwatch floor", " basis points")
-    judged: list[StormwatchLine] = []
-    for row in rows:
-        refuse_negative("stormwatch_count_negative",
-                        f"stormwatch row {row.stormwatch_row_name!r}",
-                        row.stormwatch_row_readings, row.stormwatch_row_in_limit)
-        stormwatch_rate = basis_points_of(row.stormwatch_row_in_limit,
-                                        row.stormwatch_row_readings)
-        stormwatch_diff = (row.stormwatch_row_readings
-                         - row.stormwatch_row_in_limit)
-        stormwatch_verdict = ("stormwatch_blind" if not row.stormwatch_row_readings
-                            else "stormwatch_exposed" if stormwatch_rate < stormwatch_floor_bp
-                            else "stormwatch_watched")
-        judged.append(StormwatchLine(row.stormwatch_row_name,
-                                row.stormwatch_row_readings,
-                                row.stormwatch_row_in_limit, stormwatch_rate,
-                                stormwatch_diff, stormwatch_verdict))
-    stormwatch_binding_line = max(
-        judged, key=lambda line: line.stormwatch_line_failed)
-    stormwatch_overall = basis_points_of(
-        sum(row.stormwatch_row_in_limit for row in rows),
-        sum(row.stormwatch_row_readings for row in rows))
-    return StormwatchBoard(tuple(judged),
-                       stormwatch_binding_line.stormwatch_line_name,
-                       stormwatch_overall,
-                       sum(line.stormwatch_line_failed for line in judged))
+    stormwatch_judged = judge_board(
+        tuple((row.stormwatch_row_name, row.stormwatch_row_readings,
+               row.stormwatch_row_in_limit) for row in rows),
+        floor_bp=stormwatch_floor_bp,
+        verdicts=("stormwatch_blind", "stormwatch_exposed", "stormwatch_watched"),
+        prefix="stormwatch")
+    return StormwatchBoard(
+        tuple(StormwatchLine(*line) for line in stormwatch_judged.judged_lines),
+        stormwatch_judged.judged_binding, stormwatch_judged.judged_overall_bp,
+        stormwatch_judged.judged_total_diff)
 
 
 def stormwatch_summary(board: StormwatchBoard) -> StormwatchSummary:
     """Headline verdict: overall rate against the declared floor."""
-    stormwatch_headline = ("stormwatch_summary_strong"
-                         if board.stormwatch_overall_bp >= 9000
-                         else "stormwatch_summary_watch")
-    return StormwatchSummary(stormwatch_headline, board.stormwatch_binding,
-                        board.stormwatch_overall_bp)
+    return StormwatchSummary(
+        summary_verdict("stormwatch", board.stormwatch_overall_bp, 9000),
+        board.stormwatch_binding, board.stormwatch_overall_bp)
