@@ -8,11 +8,10 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
-__all__ = ("PremiumcoverBoard", "PremiumcoverLine", "PremiumcoverRow", "PremiumcoverSummary",
-           "premiumcover_board", "premiumcover_summary")
+__all__ = ("PremiumcoverBoard", "PremiumcoverLine", "PremiumcoverRow",
+           "PremiumcoverSummary", "premiumcover_board", "premiumcover_summary")
 
 
 class PremiumcoverRow(NamedTuple):
@@ -54,41 +53,20 @@ class PremiumcoverSummary(NamedTuple):
 def premiumcover_board(rows: Sequence[PremiumcoverRow], *,
                    premiumcover_floor_bp: int = 9500) -> PremiumcoverBoard:
     """Judge insurance premium cover by policy row by row against the floor."""
-    refuse_empty(rows, "premiumcover_no_rows", "no premiumcover rows declared")
-    refuse_range(premiumcover_floor_bp, 0, 10000, "premiumcover_floor_range",
-                 "premiumcover floor", " basis points")
-    judged: list[PremiumcoverLine] = []
-    for row in rows:
-        refuse_negative("premiumcover_count_negative",
-                        f"premiumcover row {row.premiumcover_row_name!r}",
-                        row.premiumcover_row_premium_cents, row.premiumcover_row_funded_cents)
-        premiumcover_rate = basis_points_of(row.premiumcover_row_funded_cents,
-                                        row.premiumcover_row_premium_cents)
-        premiumcover_diff = (row.premiumcover_row_premium_cents
-                         - row.premiumcover_row_funded_cents)
-        premiumcover_verdict = (
-            "premiumcover_uninsured" if not row.premiumcover_row_premium_cents
-            else "premiumcover_partial" if premiumcover_rate < premiumcover_floor_bp
-            else "premiumcover_covered")
-        judged.append(PremiumcoverLine(row.premiumcover_row_name,
-                                row.premiumcover_row_premium_cents,
-                                row.premiumcover_row_funded_cents, premiumcover_rate,
-                                premiumcover_diff, premiumcover_verdict))
-    premiumcover_binding_line = max(
-        judged, key=lambda line: line.premiumcover_line_gap_cents)
-    premiumcover_overall = basis_points_of(
-        sum(row.premiumcover_row_funded_cents for row in rows),
-        sum(row.premiumcover_row_premium_cents for row in rows))
-    return PremiumcoverBoard(tuple(judged),
-                       premiumcover_binding_line.premiumcover_line_name,
-                       premiumcover_overall,
-                       sum(line.premiumcover_line_gap_cents for line in judged))
+    premiumcover_judged = judge_board(
+        tuple((row.premiumcover_row_name, row.premiumcover_row_premium_cents,
+               row.premiumcover_row_funded_cents) for row in rows),
+        floor_bp=premiumcover_floor_bp,
+        verdicts=("premiumcover_uninsured", "premiumcover_partial", "premiumcover_covered"),
+        prefix="premiumcover")
+    return PremiumcoverBoard(
+        tuple(PremiumcoverLine(*line) for line in premiumcover_judged.judged_lines),
+        premiumcover_judged.judged_binding, premiumcover_judged.judged_overall_bp,
+        premiumcover_judged.judged_total_diff)
 
 
 def premiumcover_summary(board: PremiumcoverBoard) -> PremiumcoverSummary:
     """Headline verdict: overall rate against the declared floor."""
-    premiumcover_headline = ("premiumcover_summary_strong"
-                         if board.premiumcover_overall_bp >= 9500
-                         else "premiumcover_summary_watch")
-    return PremiumcoverSummary(premiumcover_headline, board.premiumcover_binding,
-                        board.premiumcover_overall_bp)
+    return PremiumcoverSummary(
+        summary_verdict("premiumcover", board.premiumcover_overall_bp, 9500),
+        board.premiumcover_binding, board.premiumcover_overall_bp)
