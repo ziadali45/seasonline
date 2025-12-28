@@ -8,11 +8,10 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
-__all__ = ("AcademycostBoard", "AcademycostLine", "AcademycostRow", "AcademycostSummary",
-           "academycost_board", "academycost_summary")
+__all__ = ("AcademycostBoard", "AcademycostLine", "AcademycostRow",
+           "AcademycostSummary", "academycost_board", "academycost_summary")
 
 
 class AcademycostRow(NamedTuple):
@@ -54,41 +53,20 @@ class AcademycostSummary(NamedTuple):
 def academycost_board(rows: Sequence[AcademycostRow], *,
                    academycost_floor_bp: int = 6000) -> AcademycostBoard:
     """Judge academy cost recovery by age group row by row against the floor."""
-    refuse_empty(rows, "academycost_no_rows", "no academycost rows declared")
-    refuse_range(academycost_floor_bp, 0, 10000, "academycost_floor_range",
-                 "academycost floor", " basis points")
-    judged: list[AcademycostLine] = []
-    for row in rows:
-        refuse_negative("academycost_count_negative",
-                        f"academycost row {row.academycost_row_name!r}",
-                        row.academycost_row_cost_cents, row.academycost_row_recovered_cents)
-        academycost_rate = basis_points_of(row.academycost_row_recovered_cents,
-                                        row.academycost_row_cost_cents)
-        academycost_diff = (row.academycost_row_cost_cents
-                         - row.academycost_row_recovered_cents)
-        academycost_verdict = (
-            "academycost_unfunded" if not row.academycost_row_cost_cents
-            else "academycost_subsidised" if academycost_rate < academycost_floor_bp
-            else "academycost_recovering")
-        judged.append(AcademycostLine(row.academycost_row_name,
-                                row.academycost_row_cost_cents,
-                                row.academycost_row_recovered_cents, academycost_rate,
-                                academycost_diff, academycost_verdict))
-    academycost_binding_line = max(
-        judged, key=lambda line: line.academycost_line_gap_cents)
-    academycost_overall = basis_points_of(
-        sum(row.academycost_row_recovered_cents for row in rows),
-        sum(row.academycost_row_cost_cents for row in rows))
-    return AcademycostBoard(tuple(judged),
-                       academycost_binding_line.academycost_line_name,
-                       academycost_overall,
-                       sum(line.academycost_line_gap_cents for line in judged))
+    academycost_judged = judge_board(
+        tuple((row.academycost_row_name, row.academycost_row_cost_cents,
+               row.academycost_row_recovered_cents) for row in rows),
+        floor_bp=academycost_floor_bp,
+        verdicts=("academycost_unfunded", "academycost_subsidised", "academycost_recovering"),
+        prefix="academycost")
+    return AcademycostBoard(
+        tuple(AcademycostLine(*line) for line in academycost_judged.judged_lines),
+        academycost_judged.judged_binding, academycost_judged.judged_overall_bp,
+        academycost_judged.judged_total_diff)
 
 
 def academycost_summary(board: AcademycostBoard) -> AcademycostSummary:
     """Headline verdict: overall rate against the declared floor."""
-    academycost_headline = ("academycost_summary_strong"
-                         if board.academycost_overall_bp >= 6000
-                         else "academycost_summary_watch")
-    return AcademycostSummary(academycost_headline, board.academycost_binding,
-                        board.academycost_overall_bp)
+    return AcademycostSummary(
+        summary_verdict("academycost", board.academycost_overall_bp, 6000),
+        board.academycost_binding, board.academycost_overall_bp)

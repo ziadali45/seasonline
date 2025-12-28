@@ -8,11 +8,10 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
-__all__ = ("AmortcoverBoard", "AmortcoverLine", "AmortcoverRow", "AmortcoverSummary",
-           "amortcover_board", "amortcover_summary")
+__all__ = ("AmortcoverBoard", "AmortcoverLine", "AmortcoverRow",
+           "AmortcoverSummary", "amortcover_board", "amortcover_summary")
 
 
 class AmortcoverRow(NamedTuple):
@@ -54,41 +53,20 @@ class AmortcoverSummary(NamedTuple):
 def amortcover_board(rows: Sequence[AmortcoverRow], *,
                    amortcover_floor_bp: int = 7500) -> AmortcoverBoard:
     """Judge transfer fee amortisation cover by cohort row by row against the floor."""
-    refuse_empty(rows, "amortcover_no_rows", "no amortcover rows declared")
-    refuse_range(amortcover_floor_bp, 0, 10000, "amortcover_floor_range",
-                 "amortcover floor", " basis points")
-    judged: list[AmortcoverLine] = []
-    for row in rows:
-        refuse_negative("amortcover_count_negative",
-                        f"amortcover row {row.amortcover_row_name!r}",
-                        row.amortcover_row_fee_cents, row.amortcover_row_amortised_cents)
-        amortcover_rate = basis_points_of(row.amortcover_row_amortised_cents,
-                                        row.amortcover_row_fee_cents)
-        amortcover_diff = (row.amortcover_row_fee_cents
-                         - row.amortcover_row_amortised_cents)
-        amortcover_verdict = (
-            "amortcover_unbooked" if not row.amortcover_row_fee_cents
-            else "amortcover_backloaded" if amortcover_rate < amortcover_floor_bp
-            else "amortcover_even")
-        judged.append(AmortcoverLine(row.amortcover_row_name,
-                                row.amortcover_row_fee_cents,
-                                row.amortcover_row_amortised_cents, amortcover_rate,
-                                amortcover_diff, amortcover_verdict))
-    amortcover_binding_line = max(
-        judged, key=lambda line: line.amortcover_line_gap_cents)
-    amortcover_overall = basis_points_of(
-        sum(row.amortcover_row_amortised_cents for row in rows),
-        sum(row.amortcover_row_fee_cents for row in rows))
-    return AmortcoverBoard(tuple(judged),
-                       amortcover_binding_line.amortcover_line_name,
-                       amortcover_overall,
-                       sum(line.amortcover_line_gap_cents for line in judged))
+    amortcover_judged = judge_board(
+        tuple((row.amortcover_row_name, row.amortcover_row_fee_cents,
+               row.amortcover_row_amortised_cents) for row in rows),
+        floor_bp=amortcover_floor_bp,
+        verdicts=("amortcover_unbooked", "amortcover_backloaded", "amortcover_even"),
+        prefix="amortcover")
+    return AmortcoverBoard(
+        tuple(AmortcoverLine(*line) for line in amortcover_judged.judged_lines),
+        amortcover_judged.judged_binding, amortcover_judged.judged_overall_bp,
+        amortcover_judged.judged_total_diff)
 
 
 def amortcover_summary(board: AmortcoverBoard) -> AmortcoverSummary:
     """Headline verdict: overall rate against the declared floor."""
-    amortcover_headline = ("amortcover_summary_strong"
-                         if board.amortcover_overall_bp >= 7500
-                         else "amortcover_summary_watch")
-    return AmortcoverSummary(amortcover_headline, board.amortcover_binding,
-                        board.amortcover_overall_bp)
+    return AmortcoverSummary(
+        summary_verdict("amortcover", board.amortcover_overall_bp, 7500),
+        board.amortcover_binding, board.amortcover_overall_bp)

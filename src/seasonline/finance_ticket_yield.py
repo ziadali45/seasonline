@@ -8,11 +8,10 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
-__all__ = ("TicketyieldBoard", "TicketyieldLine", "TicketyieldRow", "TicketyieldSummary",
-           "ticketyield_board", "ticketyield_summary")
+__all__ = ("TicketyieldBoard", "TicketyieldLine", "TicketyieldRow",
+           "TicketyieldSummary", "ticketyield_board", "ticketyield_summary")
 
 
 class TicketyieldRow(NamedTuple):
@@ -54,41 +53,20 @@ class TicketyieldSummary(NamedTuple):
 def ticketyield_board(rows: Sequence[TicketyieldRow], *,
                    ticketyield_floor_bp: int = 8000) -> TicketyieldBoard:
     """Judge ticket yield against face value by stand row by row against the floor."""
-    refuse_empty(rows, "ticketyield_no_rows", "no ticketyield rows declared")
-    refuse_range(ticketyield_floor_bp, 0, 10000, "ticketyield_floor_range",
-                 "ticketyield floor", " basis points")
-    judged: list[TicketyieldLine] = []
-    for row in rows:
-        refuse_negative("ticketyield_count_negative",
-                        f"ticketyield row {row.ticketyield_row_name!r}",
-                        row.ticketyield_row_face_cents, row.ticketyield_row_taken_cents)
-        ticketyield_rate = basis_points_of(row.ticketyield_row_taken_cents,
-                                        row.ticketyield_row_face_cents)
-        ticketyield_diff = (row.ticketyield_row_face_cents
-                         - row.ticketyield_row_taken_cents)
-        ticketyield_verdict = (
-            "ticketyield_empty" if not row.ticketyield_row_face_cents
-            else "ticketyield_discounted" if ticketyield_rate < ticketyield_floor_bp
-            else "ticketyield_full")
-        judged.append(TicketyieldLine(row.ticketyield_row_name,
-                                row.ticketyield_row_face_cents,
-                                row.ticketyield_row_taken_cents, ticketyield_rate,
-                                ticketyield_diff, ticketyield_verdict))
-    ticketyield_binding_line = max(
-        judged, key=lambda line: line.ticketyield_line_gap_cents)
-    ticketyield_overall = basis_points_of(
-        sum(row.ticketyield_row_taken_cents for row in rows),
-        sum(row.ticketyield_row_face_cents for row in rows))
-    return TicketyieldBoard(tuple(judged),
-                       ticketyield_binding_line.ticketyield_line_name,
-                       ticketyield_overall,
-                       sum(line.ticketyield_line_gap_cents for line in judged))
+    ticketyield_judged = judge_board(
+        tuple((row.ticketyield_row_name, row.ticketyield_row_face_cents,
+               row.ticketyield_row_taken_cents) for row in rows),
+        floor_bp=ticketyield_floor_bp,
+        verdicts=("ticketyield_empty", "ticketyield_discounted", "ticketyield_full"),
+        prefix="ticketyield")
+    return TicketyieldBoard(
+        tuple(TicketyieldLine(*line) for line in ticketyield_judged.judged_lines),
+        ticketyield_judged.judged_binding, ticketyield_judged.judged_overall_bp,
+        ticketyield_judged.judged_total_diff)
 
 
 def ticketyield_summary(board: TicketyieldBoard) -> TicketyieldSummary:
     """Headline verdict: overall rate against the declared floor."""
-    ticketyield_headline = ("ticketyield_summary_strong"
-                         if board.ticketyield_overall_bp >= 8000
-                         else "ticketyield_summary_watch")
-    return TicketyieldSummary(ticketyield_headline, board.ticketyield_binding,
-                        board.ticketyield_overall_bp)
+    return TicketyieldSummary(
+        summary_verdict("ticketyield", board.ticketyield_overall_bp, 8000),
+        board.ticketyield_binding, board.ticketyield_overall_bp)
