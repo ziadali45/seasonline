@@ -8,8 +8,7 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
 __all__ = ("ChangingcoverBoard", "ChangingcoverLine", "ChangingcoverRow",
            "ChangingcoverSummary", "changingcover_board", "changingcover_summary")
@@ -54,41 +53,20 @@ class ChangingcoverSummary(NamedTuple):
 def changingcover_board(rows: Sequence[ChangingcoverRow], *,
                    changingcover_floor_bp: int = 9500) -> ChangingcoverBoard:
     """Judge changing room supervision cover by venue row by row against the floor."""
-    refuse_empty(rows, "changingcover_no_rows", "no changingcover rows declared")
-    refuse_range(changingcover_floor_bp, 0, 10000, "changingcover_floor_range",
-                 "changingcover floor", " basis points")
-    judged: list[ChangingcoverLine] = []
-    for row in rows:
-        refuse_negative("changingcover_count_negative",
-                        f"changingcover row {row.changingcover_row_name!r}",
-                        row.changingcover_row_sessions, row.changingcover_row_supervised)
-        changingcover_rate = basis_points_of(row.changingcover_row_supervised,
-                                        row.changingcover_row_sessions)
-        changingcover_diff = (row.changingcover_row_sessions
-                         - row.changingcover_row_supervised)
-        changingcover_verdict = (
-            "changingcover_unwatched" if not row.changingcover_row_sessions
-            else "changingcover_gaps" if changingcover_rate < changingcover_floor_bp
-            else "changingcover_watched")
-        judged.append(ChangingcoverLine(row.changingcover_row_name,
-                                row.changingcover_row_sessions,
-                                row.changingcover_row_supervised, changingcover_rate,
-                                changingcover_diff, changingcover_verdict))
-    changingcover_binding_line = max(
-        judged, key=lambda line: line.changingcover_line_rate_bp)
-    changingcover_overall = basis_points_of(
-        sum(row.changingcover_row_supervised for row in rows),
-        sum(row.changingcover_row_sessions for row in rows))
-    return ChangingcoverBoard(tuple(judged),
-                       changingcover_binding_line.changingcover_line_name,
-                       changingcover_overall,
-                       sum(line.changingcover_line_spare for line in judged))
+    changingcover_judged = judge_board(
+        tuple((row.changingcover_row_name, row.changingcover_row_sessions,
+               row.changingcover_row_supervised) for row in rows),
+        floor_bp=changingcover_floor_bp,
+        verdicts=("changingcover_unwatched", "changingcover_gaps", "changingcover_watched"),
+        prefix="changingcover", binding_by_rate=True)
+    return ChangingcoverBoard(
+        tuple(ChangingcoverLine(*line) for line in changingcover_judged.judged_lines),
+        changingcover_judged.judged_binding, changingcover_judged.judged_overall_bp,
+        changingcover_judged.judged_total_diff)
 
 
 def changingcover_summary(board: ChangingcoverBoard) -> ChangingcoverSummary:
     """Headline verdict: overall rate against the declared floor."""
-    changingcover_headline = ("changingcover_summary_strong"
-                         if board.changingcover_overall_bp >= 9500
-                         else "changingcover_summary_watch")
-    return ChangingcoverSummary(changingcover_headline, board.changingcover_binding,
-                        board.changingcover_overall_bp)
+    return ChangingcoverSummary(
+        summary_verdict("changingcover", board.changingcover_overall_bp, 9500),
+        board.changingcover_binding, board.changingcover_overall_bp)

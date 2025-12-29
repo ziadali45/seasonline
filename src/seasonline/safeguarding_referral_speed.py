@@ -8,8 +8,7 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
 __all__ = ("ReferralclockBoard", "ReferralclockLine", "ReferralclockRow",
            "ReferralclockSummary", "referralclock_board", "referralclock_summary")
@@ -54,41 +53,20 @@ class ReferralclockSummary(NamedTuple):
 def referralclock_board(rows: Sequence[ReferralclockRow], *,
                    referralclock_floor_bp: int = 10000) -> ReferralclockBoard:
     """Judge safeguarding referral speed against target row by row against the floor."""
-    refuse_empty(rows, "referralclock_no_rows", "no referralclock rows declared")
-    refuse_range(referralclock_floor_bp, 0, 10000, "referralclock_floor_range",
-                 "referralclock floor", " basis points")
-    judged: list[ReferralclockLine] = []
-    for row in rows:
-        refuse_negative("referralclock_count_negative",
-                        f"referralclock row {row.referralclock_row_name!r}",
-                        row.referralclock_row_target_days, row.referralclock_row_actual_days)
-        referralclock_rate = basis_points_of(row.referralclock_row_actual_days,
-                                        row.referralclock_row_target_days)
-        referralclock_diff = (row.referralclock_row_actual_days
-                         - row.referralclock_row_target_days)
-        referralclock_verdict = (
-            "referralclock_fast" if referralclock_diff < 0
-            else "referralclock_slow" if referralclock_diff > 0
-            else "referralclock_prompt")
-        judged.append(ReferralclockLine(row.referralclock_row_name,
-                                row.referralclock_row_target_days,
-                                row.referralclock_row_actual_days, referralclock_rate,
-                                referralclock_diff, referralclock_verdict))
-    referralclock_binding_line = max(
-        judged, key=lambda line: line.referralclock_line_variance)
-    referralclock_overall = basis_points_of(
-        sum(row.referralclock_row_actual_days for row in rows),
-        sum(row.referralclock_row_target_days for row in rows))
-    return ReferralclockBoard(tuple(judged),
-                       referralclock_binding_line.referralclock_line_name,
-                       referralclock_overall,
-                       sum(line.referralclock_line_variance for line in judged))
+    referralclock_judged = judge_board(
+        tuple((row.referralclock_row_name, row.referralclock_row_target_days,
+               row.referralclock_row_actual_days) for row in rows),
+        floor_bp=referralclock_floor_bp,
+        verdicts=("referralclock_fast", "referralclock_slow", "referralclock_prompt"),
+        prefix="referralclock", against_plan=True)
+    return ReferralclockBoard(
+        tuple(ReferralclockLine(*line) for line in referralclock_judged.judged_lines),
+        referralclock_judged.judged_binding, referralclock_judged.judged_overall_bp,
+        referralclock_judged.judged_total_diff)
 
 
 def referralclock_summary(board: ReferralclockBoard) -> ReferralclockSummary:
     """Headline verdict: overall rate against the declared floor."""
-    referralclock_headline = ("referralclock_summary_strong"
-                         if board.referralclock_overall_bp >= 10000
-                         else "referralclock_summary_watch")
-    return ReferralclockSummary(referralclock_headline, board.referralclock_binding,
-                        board.referralclock_overall_bp)
+    return ReferralclockSummary(
+        summary_verdict("referralclock", board.referralclock_overall_bp, 10000),
+        board.referralclock_binding, board.referralclock_overall_bp)
