@@ -8,8 +8,7 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
 __all__ = ("TravelcoverBoard", "TravelcoverLine", "TravelcoverRow",
            "TravelcoverSummary", "travelcover_board", "travelcover_summary")
@@ -54,41 +53,20 @@ class TravelcoverSummary(NamedTuple):
 def travelcover_board(rows: Sequence[TravelcoverRow], *,
                    travelcover_floor_bp: int = 9000) -> TravelcoverBoard:
     """Judge youth travel supervision ratio cover row by row against the floor."""
-    refuse_empty(rows, "travelcover_no_rows", "no travelcover rows declared")
-    refuse_range(travelcover_floor_bp, 0, 10000, "travelcover_floor_range",
-                 "travelcover floor", " basis points")
-    judged: list[TravelcoverLine] = []
-    for row in rows:
-        refuse_negative("travelcover_count_negative",
-                        f"travelcover row {row.travelcover_row_name!r}",
-                        row.travelcover_row_journeys, row.travelcover_row_supervised)
-        travelcover_rate = basis_points_of(row.travelcover_row_supervised,
-                                        row.travelcover_row_journeys)
-        travelcover_diff = (row.travelcover_row_journeys
-                         - row.travelcover_row_supervised)
-        travelcover_verdict = (
-            "travelcover_unsupervised" if not row.travelcover_row_journeys
-            else "travelcover_thin" if travelcover_rate < travelcover_floor_bp
-            else "travelcover_supervised")
-        judged.append(TravelcoverLine(row.travelcover_row_name,
-                                row.travelcover_row_journeys,
-                                row.travelcover_row_supervised, travelcover_rate,
-                                travelcover_diff, travelcover_verdict))
-    travelcover_binding_line = max(
-        judged, key=lambda line: line.travelcover_line_rate_bp)
-    travelcover_overall = basis_points_of(
-        sum(row.travelcover_row_supervised for row in rows),
-        sum(row.travelcover_row_journeys for row in rows))
-    return TravelcoverBoard(tuple(judged),
-                       travelcover_binding_line.travelcover_line_name,
-                       travelcover_overall,
-                       sum(line.travelcover_line_spare for line in judged))
+    travelcover_judged = judge_board(
+        tuple((row.travelcover_row_name, row.travelcover_row_journeys,
+               row.travelcover_row_supervised) for row in rows),
+        floor_bp=travelcover_floor_bp,
+        verdicts=("travelcover_unsupervised", "travelcover_thin", "travelcover_supervised"),
+        prefix="travelcover", binding_by_rate=True)
+    return TravelcoverBoard(
+        tuple(TravelcoverLine(*line) for line in travelcover_judged.judged_lines),
+        travelcover_judged.judged_binding, travelcover_judged.judged_overall_bp,
+        travelcover_judged.judged_total_diff)
 
 
 def travelcover_summary(board: TravelcoverBoard) -> TravelcoverSummary:
     """Headline verdict: overall rate against the declared floor."""
-    travelcover_headline = ("travelcover_summary_strong"
-                         if board.travelcover_overall_bp >= 9000
-                         else "travelcover_summary_watch")
-    return TravelcoverSummary(travelcover_headline, board.travelcover_binding,
-                        board.travelcover_overall_bp)
+    return TravelcoverSummary(
+        summary_verdict("travelcover", board.travelcover_overall_bp, 9000),
+        board.travelcover_binding, board.travelcover_overall_bp)

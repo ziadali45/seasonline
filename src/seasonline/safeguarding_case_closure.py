@@ -8,8 +8,7 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
 __all__ = ("CaseclosureBoard", "CaseclosureLine", "CaseclosureRow",
            "CaseclosureSummary", "caseclosure_board", "caseclosure_summary")
@@ -54,40 +53,20 @@ class CaseclosureSummary(NamedTuple):
 def caseclosure_board(rows: Sequence[CaseclosureRow], *,
                    caseclosure_floor_bp: int = 8000) -> CaseclosureBoard:
     """Judge safeguarding case closure by category row by row against the floor."""
-    refuse_empty(rows, "caseclosure_no_rows", "no caseclosure rows declared")
-    refuse_range(caseclosure_floor_bp, 0, 10000, "caseclosure_floor_range",
-                 "caseclosure floor", " basis points")
-    judged: list[CaseclosureLine] = []
-    for row in rows:
-        refuse_negative("caseclosure_count_negative",
-                        f"caseclosure row {row.caseclosure_row_name!r}",
-                        row.caseclosure_row_opened, row.caseclosure_row_closed)
-        caseclosure_rate = basis_points_of(row.caseclosure_row_closed,
-                                        row.caseclosure_row_opened)
-        caseclosure_diff = (row.caseclosure_row_opened
-                         - row.caseclosure_row_closed)
-        caseclosure_verdict = (
-            "caseclosure_open" if not row.caseclosure_row_opened
-            else "caseclosure_slow" if caseclosure_rate < caseclosure_floor_bp
-            else "caseclosure_closing")
-        judged.append(CaseclosureLine(row.caseclosure_row_name,
-                                row.caseclosure_row_opened,
-                                row.caseclosure_row_closed, caseclosure_rate,
-                                caseclosure_diff, caseclosure_verdict))
-    caseclosure_binding_line = max(
-        judged, key=lambda line: line.caseclosure_line_shortfall)
-    caseclosure_overall = basis_points_of(rows[-1].caseclosure_row_closed,
-                                       rows[0].caseclosure_row_opened)
-    return CaseclosureBoard(tuple(judged),
-                       caseclosure_binding_line.caseclosure_line_name,
-                       caseclosure_overall,
-                       sum(line.caseclosure_line_shortfall for line in judged))
+    caseclosure_judged = judge_board(
+        tuple((row.caseclosure_row_name, row.caseclosure_row_opened,
+               row.caseclosure_row_closed) for row in rows),
+        floor_bp=caseclosure_floor_bp,
+        verdicts=("caseclosure_open", "caseclosure_slow", "caseclosure_closing"),
+        prefix="caseclosure", end_to_end=True)
+    return CaseclosureBoard(
+        tuple(CaseclosureLine(*line) for line in caseclosure_judged.judged_lines),
+        caseclosure_judged.judged_binding, caseclosure_judged.judged_overall_bp,
+        caseclosure_judged.judged_total_diff)
 
 
 def caseclosure_summary(board: CaseclosureBoard) -> CaseclosureSummary:
     """Headline verdict: overall rate against the declared floor."""
-    caseclosure_headline = ("caseclosure_summary_strong"
-                         if board.caseclosure_overall_bp >= 8000
-                         else "caseclosure_summary_watch")
-    return CaseclosureSummary(caseclosure_headline, board.caseclosure_binding,
-                        board.caseclosure_overall_bp)
+    return CaseclosureSummary(
+        summary_verdict("caseclosure", board.caseclosure_overall_bp, 8000),
+        board.caseclosure_binding, board.caseclosure_overall_bp)

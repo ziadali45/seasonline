@@ -8,8 +8,7 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
 __all__ = ("AuditclosureBoard", "AuditclosureLine", "AuditclosureRow",
            "AuditclosureSummary", "auditclosure_board", "auditclosure_summary")
@@ -54,40 +53,20 @@ class AuditclosureSummary(NamedTuple):
 def auditclosure_board(rows: Sequence[AuditclosureRow], *,
                    auditclosure_floor_bp: int = 8500) -> AuditclosureBoard:
     """Judge safeguarding audit action closure by theme row by row against the floor."""
-    refuse_empty(rows, "auditclosure_no_rows", "no auditclosure rows declared")
-    refuse_range(auditclosure_floor_bp, 0, 10000, "auditclosure_floor_range",
-                 "auditclosure floor", " basis points")
-    judged: list[AuditclosureLine] = []
-    for row in rows:
-        refuse_negative("auditclosure_count_negative",
-                        f"auditclosure row {row.auditclosure_row_name!r}",
-                        row.auditclosure_row_actions, row.auditclosure_row_closed)
-        auditclosure_rate = basis_points_of(row.auditclosure_row_closed,
-                                        row.auditclosure_row_actions)
-        auditclosure_diff = (row.auditclosure_row_actions
-                         - row.auditclosure_row_closed)
-        auditclosure_verdict = (
-            "auditclosure_open" if not row.auditclosure_row_actions
-            else "auditclosure_dragging" if auditclosure_rate < auditclosure_floor_bp
-            else "auditclosure_closing")
-        judged.append(AuditclosureLine(row.auditclosure_row_name,
-                                row.auditclosure_row_actions,
-                                row.auditclosure_row_closed, auditclosure_rate,
-                                auditclosure_diff, auditclosure_verdict))
-    auditclosure_binding_line = max(
-        judged, key=lambda line: line.auditclosure_line_shortfall)
-    auditclosure_overall = basis_points_of(rows[-1].auditclosure_row_closed,
-                                       rows[0].auditclosure_row_actions)
-    return AuditclosureBoard(tuple(judged),
-                       auditclosure_binding_line.auditclosure_line_name,
-                       auditclosure_overall,
-                       sum(line.auditclosure_line_shortfall for line in judged))
+    auditclosure_judged = judge_board(
+        tuple((row.auditclosure_row_name, row.auditclosure_row_actions,
+               row.auditclosure_row_closed) for row in rows),
+        floor_bp=auditclosure_floor_bp,
+        verdicts=("auditclosure_open", "auditclosure_dragging", "auditclosure_closing"),
+        prefix="auditclosure", end_to_end=True)
+    return AuditclosureBoard(
+        tuple(AuditclosureLine(*line) for line in auditclosure_judged.judged_lines),
+        auditclosure_judged.judged_binding, auditclosure_judged.judged_overall_bp,
+        auditclosure_judged.judged_total_diff)
 
 
 def auditclosure_summary(board: AuditclosureBoard) -> AuditclosureSummary:
     """Headline verdict: overall rate against the declared floor."""
-    auditclosure_headline = ("auditclosure_summary_strong"
-                         if board.auditclosure_overall_bp >= 8500
-                         else "auditclosure_summary_watch")
-    return AuditclosureSummary(auditclosure_headline, board.auditclosure_binding,
-                        board.auditclosure_overall_bp)
+    return AuditclosureSummary(
+        summary_verdict("auditclosure", board.auditclosure_overall_bp, 8500),
+        board.auditclosure_binding, board.auditclosure_overall_bp)
