@@ -8,8 +8,7 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
 __all__ = ("GraphicsrateBoard", "GraphicsrateLine", "GraphicsrateRow",
            "GraphicsrateSummary", "graphicsrate_board", "graphicsrate_summary")
@@ -54,41 +53,20 @@ class GraphicsrateSummary(NamedTuple):
 def graphicsrate_board(rows: Sequence[GraphicsrateRow], *,
                    graphicsrate_floor_bp: int = 9800) -> GraphicsrateBoard:
     """Judge broadcast graphics accuracy by package row by row against the floor."""
-    refuse_empty(rows, "graphicsrate_no_rows", "no graphicsrate rows declared")
-    refuse_range(graphicsrate_floor_bp, 0, 10000, "graphicsrate_floor_range",
-                 "graphicsrate floor", " basis points")
-    judged: list[GraphicsrateLine] = []
-    for row in rows:
-        refuse_negative("graphicsrate_count_negative",
-                        f"graphicsrate row {row.graphicsrate_row_name!r}",
-                        row.graphicsrate_row_graphics, row.graphicsrate_row_correct)
-        graphicsrate_rate = basis_points_of(row.graphicsrate_row_correct,
-                                        row.graphicsrate_row_graphics)
-        graphicsrate_diff = (row.graphicsrate_row_graphics
-                         - row.graphicsrate_row_correct)
-        graphicsrate_verdict = (
-            "graphicsrate_blank" if not row.graphicsrate_row_graphics
-            else "graphicsrate_erring" if graphicsrate_rate < graphicsrate_floor_bp
-            else "graphicsrate_exact")
-        judged.append(GraphicsrateLine(row.graphicsrate_row_name,
-                                row.graphicsrate_row_graphics,
-                                row.graphicsrate_row_correct, graphicsrate_rate,
-                                graphicsrate_diff, graphicsrate_verdict))
-    graphicsrate_binding_line = max(
-        judged, key=lambda line: line.graphicsrate_line_failed)
-    graphicsrate_overall = basis_points_of(
-        sum(row.graphicsrate_row_correct for row in rows),
-        sum(row.graphicsrate_row_graphics for row in rows))
-    return GraphicsrateBoard(tuple(judged),
-                       graphicsrate_binding_line.graphicsrate_line_name,
-                       graphicsrate_overall,
-                       sum(line.graphicsrate_line_failed for line in judged))
+    graphicsrate_judged = judge_board(
+        tuple((row.graphicsrate_row_name, row.graphicsrate_row_graphics,
+               row.graphicsrate_row_correct) for row in rows),
+        floor_bp=graphicsrate_floor_bp,
+        verdicts=("graphicsrate_blank", "graphicsrate_erring", "graphicsrate_exact"),
+        prefix="graphicsrate")
+    return GraphicsrateBoard(
+        tuple(GraphicsrateLine(*line) for line in graphicsrate_judged.judged_lines),
+        graphicsrate_judged.judged_binding, graphicsrate_judged.judged_overall_bp,
+        graphicsrate_judged.judged_total_diff)
 
 
 def graphicsrate_summary(board: GraphicsrateBoard) -> GraphicsrateSummary:
     """Headline verdict: overall rate against the declared floor."""
-    graphicsrate_headline = ("graphicsrate_summary_strong"
-                         if board.graphicsrate_overall_bp >= 9800
-                         else "graphicsrate_summary_watch")
-    return GraphicsrateSummary(graphicsrate_headline, board.graphicsrate_binding,
-                        board.graphicsrate_overall_bp)
+    return GraphicsrateSummary(
+        summary_verdict("graphicsrate", board.graphicsrate_overall_bp, 9800),
+        board.graphicsrate_binding, board.graphicsrate_overall_bp)

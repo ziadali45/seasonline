@@ -8,8 +8,7 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
 __all__ = ("FibrecovBoard", "FibrecovLine", "FibrecovRow",
            "FibrecovSummary", "fibrecov_board", "fibrecov_summary")
@@ -54,41 +53,20 @@ class FibrecovSummary(NamedTuple):
 def fibrecov_board(rows: Sequence[FibrecovRow], *,
                    fibrecov_floor_bp: int = 9000) -> FibrecovBoard:
     """Judge broadcast fibre path redundancy by route row by row against the floor."""
-    refuse_empty(rows, "fibrecov_no_rows", "no fibrecov rows declared")
-    refuse_range(fibrecov_floor_bp, 0, 10000, "fibrecov_floor_range",
-                 "fibrecov floor", " basis points")
-    judged: list[FibrecovLine] = []
-    for row in rows:
-        refuse_negative("fibrecov_count_negative",
-                        f"fibrecov row {row.fibrecov_row_name!r}",
-                        row.fibrecov_row_paths, row.fibrecov_row_live)
-        fibrecov_rate = basis_points_of(row.fibrecov_row_live,
-                                        row.fibrecov_row_paths)
-        fibrecov_diff = (row.fibrecov_row_paths
-                         - row.fibrecov_row_live)
-        fibrecov_verdict = (
-            "fibrecov_dark" if not row.fibrecov_row_paths
-            else "fibrecov_single" if fibrecov_rate < fibrecov_floor_bp
-            else "fibrecov_redundant")
-        judged.append(FibrecovLine(row.fibrecov_row_name,
-                                row.fibrecov_row_paths,
-                                row.fibrecov_row_live, fibrecov_rate,
-                                fibrecov_diff, fibrecov_verdict))
-    fibrecov_binding_line = max(
-        judged, key=lambda line: line.fibrecov_line_failed)
-    fibrecov_overall = basis_points_of(
-        sum(row.fibrecov_row_live for row in rows),
-        sum(row.fibrecov_row_paths for row in rows))
-    return FibrecovBoard(tuple(judged),
-                       fibrecov_binding_line.fibrecov_line_name,
-                       fibrecov_overall,
-                       sum(line.fibrecov_line_failed for line in judged))
+    fibrecov_judged = judge_board(
+        tuple((row.fibrecov_row_name, row.fibrecov_row_paths,
+               row.fibrecov_row_live) for row in rows),
+        floor_bp=fibrecov_floor_bp,
+        verdicts=("fibrecov_dark", "fibrecov_single", "fibrecov_redundant"),
+        prefix="fibrecov")
+    return FibrecovBoard(
+        tuple(FibrecovLine(*line) for line in fibrecov_judged.judged_lines),
+        fibrecov_judged.judged_binding, fibrecov_judged.judged_overall_bp,
+        fibrecov_judged.judged_total_diff)
 
 
 def fibrecov_summary(board: FibrecovBoard) -> FibrecovSummary:
     """Headline verdict: overall rate against the declared floor."""
-    fibrecov_headline = ("fibrecov_summary_strong"
-                         if board.fibrecov_overall_bp >= 9000
-                         else "fibrecov_summary_watch")
-    return FibrecovSummary(fibrecov_headline, board.fibrecov_binding,
-                        board.fibrecov_overall_bp)
+    return FibrecovSummary(
+        summary_verdict("fibrecov", board.fibrecov_overall_bp, 9000),
+        board.fibrecov_binding, board.fibrecov_overall_bp)

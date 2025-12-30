@@ -8,8 +8,7 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
 __all__ = ("ReportcoverBoard", "ReportcoverLine", "ReportcoverRow",
            "ReportcoverSummary", "reportcover_board", "reportcover_summary")
@@ -54,41 +53,20 @@ class ReportcoverSummary(NamedTuple):
 def reportcover_board(rows: Sequence[ReportcoverRow], *,
                    reportcover_floor_bp: int = 9000) -> ReportcoverBoard:
     """Judge incident reporting completeness by venue row by row against the floor."""
-    refuse_empty(rows, "reportcover_no_rows", "no reportcover rows declared")
-    refuse_range(reportcover_floor_bp, 0, 10000, "reportcover_floor_range",
-                 "reportcover floor", " basis points")
-    judged: list[ReportcoverLine] = []
-    for row in rows:
-        refuse_negative("reportcover_count_negative",
-                        f"reportcover row {row.reportcover_row_name!r}",
-                        row.reportcover_row_incidents, row.reportcover_row_reported)
-        reportcover_rate = basis_points_of(row.reportcover_row_reported,
-                                        row.reportcover_row_incidents)
-        reportcover_diff = (row.reportcover_row_incidents
-                         - row.reportcover_row_reported)
-        reportcover_verdict = (
-            "reportcover_silent" if not row.reportcover_row_incidents
-            else "reportcover_partial" if reportcover_rate < reportcover_floor_bp
-            else "reportcover_complete")
-        judged.append(ReportcoverLine(row.reportcover_row_name,
-                                row.reportcover_row_incidents,
-                                row.reportcover_row_reported, reportcover_rate,
-                                reportcover_diff, reportcover_verdict))
-    reportcover_binding_line = max(
-        judged, key=lambda line: line.reportcover_line_failed)
-    reportcover_overall = basis_points_of(
-        sum(row.reportcover_row_reported for row in rows),
-        sum(row.reportcover_row_incidents for row in rows))
-    return ReportcoverBoard(tuple(judged),
-                       reportcover_binding_line.reportcover_line_name,
-                       reportcover_overall,
-                       sum(line.reportcover_line_failed for line in judged))
+    reportcover_judged = judge_board(
+        tuple((row.reportcover_row_name, row.reportcover_row_incidents,
+               row.reportcover_row_reported) for row in rows),
+        floor_bp=reportcover_floor_bp,
+        verdicts=("reportcover_silent", "reportcover_partial", "reportcover_complete"),
+        prefix="reportcover")
+    return ReportcoverBoard(
+        tuple(ReportcoverLine(*line) for line in reportcover_judged.judged_lines),
+        reportcover_judged.judged_binding, reportcover_judged.judged_overall_bp,
+        reportcover_judged.judged_total_diff)
 
 
 def reportcover_summary(board: ReportcoverBoard) -> ReportcoverSummary:
     """Headline verdict: overall rate against the declared floor."""
-    reportcover_headline = ("reportcover_summary_strong"
-                         if board.reportcover_overall_bp >= 9000
-                         else "reportcover_summary_watch")
-    return ReportcoverSummary(reportcover_headline, board.reportcover_binding,
-                        board.reportcover_overall_bp)
+    return ReportcoverSummary(
+        summary_verdict("reportcover", board.reportcover_overall_bp, 9000),
+        board.reportcover_binding, board.reportcover_overall_bp)
