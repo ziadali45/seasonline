@@ -8,8 +8,7 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
 __all__ = ("OnlinecoverBoard", "OnlinecoverLine", "OnlinecoverRow",
            "OnlinecoverSummary", "onlinecover_board", "onlinecover_summary")
@@ -54,41 +53,20 @@ class OnlinecoverSummary(NamedTuple):
 def onlinecover_board(rows: Sequence[OnlinecoverRow], *,
                    onlinecover_floor_bp: int = 9000) -> OnlinecoverBoard:
     """Judge online safety moderation cover by channel row by row against the floor."""
-    refuse_empty(rows, "onlinecover_no_rows", "no onlinecover rows declared")
-    refuse_range(onlinecover_floor_bp, 0, 10000, "onlinecover_floor_range",
-                 "onlinecover floor", " basis points")
-    judged: list[OnlinecoverLine] = []
-    for row in rows:
-        refuse_negative("onlinecover_count_negative",
-                        f"onlinecover row {row.onlinecover_row_name!r}",
-                        row.onlinecover_row_channels, row.onlinecover_row_moderated)
-        onlinecover_rate = basis_points_of(row.onlinecover_row_moderated,
-                                        row.onlinecover_row_channels)
-        onlinecover_diff = (row.onlinecover_row_channels
-                         - row.onlinecover_row_moderated)
-        onlinecover_verdict = (
-            "onlinecover_unmoderated" if not row.onlinecover_row_channels
-            else "onlinecover_exposed" if onlinecover_rate < onlinecover_floor_bp
-            else "onlinecover_moderated")
-        judged.append(OnlinecoverLine(row.onlinecover_row_name,
-                                row.onlinecover_row_channels,
-                                row.onlinecover_row_moderated, onlinecover_rate,
-                                onlinecover_diff, onlinecover_verdict))
-    onlinecover_binding_line = max(
-        judged, key=lambda line: line.onlinecover_line_failed)
-    onlinecover_overall = basis_points_of(
-        sum(row.onlinecover_row_moderated for row in rows),
-        sum(row.onlinecover_row_channels for row in rows))
-    return OnlinecoverBoard(tuple(judged),
-                       onlinecover_binding_line.onlinecover_line_name,
-                       onlinecover_overall,
-                       sum(line.onlinecover_line_failed for line in judged))
+    onlinecover_judged = judge_board(
+        tuple((row.onlinecover_row_name, row.onlinecover_row_channels,
+               row.onlinecover_row_moderated) for row in rows),
+        floor_bp=onlinecover_floor_bp,
+        verdicts=("onlinecover_unmoderated", "onlinecover_exposed", "onlinecover_moderated"),
+        prefix="onlinecover")
+    return OnlinecoverBoard(
+        tuple(OnlinecoverLine(*line) for line in onlinecover_judged.judged_lines),
+        onlinecover_judged.judged_binding, onlinecover_judged.judged_overall_bp,
+        onlinecover_judged.judged_total_diff)
 
 
 def onlinecover_summary(board: OnlinecoverBoard) -> OnlinecoverSummary:
     """Headline verdict: overall rate against the declared floor."""
-    onlinecover_headline = ("onlinecover_summary_strong"
-                         if board.onlinecover_overall_bp >= 9000
-                         else "onlinecover_summary_watch")
-    return OnlinecoverSummary(onlinecover_headline, board.onlinecover_binding,
-                        board.onlinecover_overall_bp)
+    return OnlinecoverSummary(
+        summary_verdict("onlinecover", board.onlinecover_overall_bp, 9000),
+        board.onlinecover_binding, board.onlinecover_overall_bp)

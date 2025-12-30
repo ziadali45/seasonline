@@ -8,8 +8,7 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
 __all__ = ("WelfarecoverBoard", "WelfarecoverLine", "WelfarecoverRow",
            "WelfarecoverSummary", "welfarecover_board", "welfarecover_summary")
@@ -54,41 +53,20 @@ class WelfarecoverSummary(NamedTuple):
 def welfarecover_board(rows: Sequence[WelfarecoverRow], *,
                    welfarecover_floor_bp: int = 9500) -> WelfarecoverBoard:
     """Judge welfare check completion by squad row by row against the floor."""
-    refuse_empty(rows, "welfarecover_no_rows", "no welfarecover rows declared")
-    refuse_range(welfarecover_floor_bp, 0, 10000, "welfarecover_floor_range",
-                 "welfarecover floor", " basis points")
-    judged: list[WelfarecoverLine] = []
-    for row in rows:
-        refuse_negative("welfarecover_count_negative",
-                        f"welfarecover row {row.welfarecover_row_name!r}",
-                        row.welfarecover_row_players, row.welfarecover_row_checked)
-        welfarecover_rate = basis_points_of(row.welfarecover_row_checked,
-                                        row.welfarecover_row_players)
-        welfarecover_diff = (row.welfarecover_row_players
-                         - row.welfarecover_row_checked)
-        welfarecover_verdict = (
-            "welfarecover_missed" if not row.welfarecover_row_players
-            else "welfarecover_patchy" if welfarecover_rate < welfarecover_floor_bp
-            else "welfarecover_complete")
-        judged.append(WelfarecoverLine(row.welfarecover_row_name,
-                                row.welfarecover_row_players,
-                                row.welfarecover_row_checked, welfarecover_rate,
-                                welfarecover_diff, welfarecover_verdict))
-    welfarecover_binding_line = max(
-        judged, key=lambda line: line.welfarecover_line_failed)
-    welfarecover_overall = basis_points_of(
-        sum(row.welfarecover_row_checked for row in rows),
-        sum(row.welfarecover_row_players for row in rows))
-    return WelfarecoverBoard(tuple(judged),
-                       welfarecover_binding_line.welfarecover_line_name,
-                       welfarecover_overall,
-                       sum(line.welfarecover_line_failed for line in judged))
+    welfarecover_judged = judge_board(
+        tuple((row.welfarecover_row_name, row.welfarecover_row_players,
+               row.welfarecover_row_checked) for row in rows),
+        floor_bp=welfarecover_floor_bp,
+        verdicts=("welfarecover_missed", "welfarecover_patchy", "welfarecover_complete"),
+        prefix="welfarecover")
+    return WelfarecoverBoard(
+        tuple(WelfarecoverLine(*line) for line in welfarecover_judged.judged_lines),
+        welfarecover_judged.judged_binding, welfarecover_judged.judged_overall_bp,
+        welfarecover_judged.judged_total_diff)
 
 
 def welfarecover_summary(board: WelfarecoverBoard) -> WelfarecoverSummary:
     """Headline verdict: overall rate against the declared floor."""
-    welfarecover_headline = ("welfarecover_summary_strong"
-                         if board.welfarecover_overall_bp >= 9500
-                         else "welfarecover_summary_watch")
-    return WelfarecoverSummary(welfarecover_headline, board.welfarecover_binding,
-                        board.welfarecover_overall_bp)
+    return WelfarecoverSummary(
+        summary_verdict("welfarecover", board.welfarecover_overall_bp, 9500),
+        board.welfarecover_binding, board.welfarecover_overall_bp)
