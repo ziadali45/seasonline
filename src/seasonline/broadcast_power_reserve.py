@@ -8,8 +8,7 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
 __all__ = ("PowercoverBoard", "PowercoverLine", "PowercoverRow",
            "PowercoverSummary", "powercover_board", "powercover_summary")
@@ -54,41 +53,20 @@ class PowercoverSummary(NamedTuple):
 def powercover_board(rows: Sequence[PowercoverRow], *,
                    powercover_floor_bp: int = 9000) -> PowercoverBoard:
     """Judge broadcast power reserve against load row by row against the floor."""
-    refuse_empty(rows, "powercover_no_rows", "no powercover rows declared")
-    refuse_range(powercover_floor_bp, 0, 10000, "powercover_floor_range",
-                 "powercover floor", " basis points")
-    judged: list[PowercoverLine] = []
-    for row in rows:
-        refuse_negative("powercover_count_negative",
-                        f"powercover row {row.powercover_row_name!r}",
-                        row.powercover_row_load_cents, row.powercover_row_reserved_cents)
-        powercover_rate = basis_points_of(row.powercover_row_reserved_cents,
-                                        row.powercover_row_load_cents)
-        powercover_diff = (row.powercover_row_load_cents
-                         - row.powercover_row_reserved_cents)
-        powercover_verdict = (
-            "powercover_unpowered" if not row.powercover_row_load_cents
-            else "powercover_tight" if powercover_rate < powercover_floor_bp
-            else "powercover_reserved")
-        judged.append(PowercoverLine(row.powercover_row_name,
-                                row.powercover_row_load_cents,
-                                row.powercover_row_reserved_cents, powercover_rate,
-                                powercover_diff, powercover_verdict))
-    powercover_binding_line = max(
-        judged, key=lambda line: line.powercover_line_gap_cents)
-    powercover_overall = basis_points_of(
-        sum(row.powercover_row_reserved_cents for row in rows),
-        sum(row.powercover_row_load_cents for row in rows))
-    return PowercoverBoard(tuple(judged),
-                       powercover_binding_line.powercover_line_name,
-                       powercover_overall,
-                       sum(line.powercover_line_gap_cents for line in judged))
+    powercover_judged = judge_board(
+        tuple((row.powercover_row_name, row.powercover_row_load_cents,
+               row.powercover_row_reserved_cents) for row in rows),
+        floor_bp=powercover_floor_bp,
+        verdicts=("powercover_unpowered", "powercover_tight", "powercover_reserved"),
+        prefix="powercover")
+    return PowercoverBoard(
+        tuple(PowercoverLine(*line) for line in powercover_judged.judged_lines),
+        powercover_judged.judged_binding, powercover_judged.judged_overall_bp,
+        powercover_judged.judged_total_diff)
 
 
 def powercover_summary(board: PowercoverBoard) -> PowercoverSummary:
     """Headline verdict: overall rate against the declared floor."""
-    powercover_headline = ("powercover_summary_strong"
-                         if board.powercover_overall_bp >= 9000
-                         else "powercover_summary_watch")
-    return PowercoverSummary(powercover_headline, board.powercover_binding,
-                        board.powercover_overall_bp)
+    return PowercoverSummary(
+        summary_verdict("powercover", board.powercover_overall_bp, 9000),
+        board.powercover_binding, board.powercover_overall_bp)
