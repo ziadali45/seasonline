@@ -8,8 +8,7 @@ nothing is estimated or silently corrected.
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.judged_board import judge_board, summary_verdict
 
 __all__ = ("InterviewfillBoard", "InterviewfillLine", "InterviewfillRow",
            "InterviewfillSummary", "interviewfill_board", "interviewfill_summary")
@@ -54,41 +53,20 @@ class InterviewfillSummary(NamedTuple):
 def interviewfill_board(rows: Sequence[InterviewfillRow], *,
                    interviewfill_floor_bp: int = 8000) -> InterviewfillBoard:
     """Judge broadcast interview slot fill by window row by row against the floor."""
-    refuse_empty(rows, "interviewfill_no_rows", "no interviewfill rows declared")
-    refuse_range(interviewfill_floor_bp, 0, 10000, "interviewfill_floor_range",
-                 "interviewfill floor", " basis points")
-    judged: list[InterviewfillLine] = []
-    for row in rows:
-        refuse_negative("interviewfill_count_negative",
-                        f"interviewfill row {row.interviewfill_row_name!r}",
-                        row.interviewfill_row_slots, row.interviewfill_row_filled)
-        interviewfill_rate = basis_points_of(row.interviewfill_row_filled,
-                                        row.interviewfill_row_slots)
-        interviewfill_diff = (row.interviewfill_row_slots
-                         - row.interviewfill_row_filled)
-        interviewfill_verdict = (
-            "interviewfill_empty" if not row.interviewfill_row_slots
-            else "interviewfill_quiet" if interviewfill_rate < interviewfill_floor_bp
-            else "interviewfill_full")
-        judged.append(InterviewfillLine(row.interviewfill_row_name,
-                                row.interviewfill_row_slots,
-                                row.interviewfill_row_filled, interviewfill_rate,
-                                interviewfill_diff, interviewfill_verdict))
-    interviewfill_binding_line = max(
-        judged, key=lambda line: line.interviewfill_line_rate_bp)
-    interviewfill_overall = basis_points_of(
-        sum(row.interviewfill_row_filled for row in rows),
-        sum(row.interviewfill_row_slots for row in rows))
-    return InterviewfillBoard(tuple(judged),
-                       interviewfill_binding_line.interviewfill_line_name,
-                       interviewfill_overall,
-                       sum(line.interviewfill_line_spare for line in judged))
+    interviewfill_judged = judge_board(
+        tuple((row.interviewfill_row_name, row.interviewfill_row_slots,
+               row.interviewfill_row_filled) for row in rows),
+        floor_bp=interviewfill_floor_bp,
+        verdicts=("interviewfill_empty", "interviewfill_quiet", "interviewfill_full"),
+        prefix="interviewfill", binding_by_rate=True)
+    return InterviewfillBoard(
+        tuple(InterviewfillLine(*line) for line in interviewfill_judged.judged_lines),
+        interviewfill_judged.judged_binding, interviewfill_judged.judged_overall_bp,
+        interviewfill_judged.judged_total_diff)
 
 
 def interviewfill_summary(board: InterviewfillBoard) -> InterviewfillSummary:
     """Headline verdict: overall rate against the declared floor."""
-    interviewfill_headline = ("interviewfill_summary_strong"
-                         if board.interviewfill_overall_bp >= 8000
-                         else "interviewfill_summary_watch")
-    return InterviewfillSummary(interviewfill_headline, board.interviewfill_binding,
-                        board.interviewfill_overall_bp)
+    return InterviewfillSummary(
+        summary_verdict("interviewfill", board.interviewfill_overall_bp, 8000),
+        board.interviewfill_binding, board.interviewfill_overall_bp)
