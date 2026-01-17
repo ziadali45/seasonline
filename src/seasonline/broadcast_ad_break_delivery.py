@@ -65,8 +65,10 @@ def adbreakfill_board(rows: Sequence[AdbreakfillRow], *,
         adbreakfill_judged.judged_total_diff)
 
 
-def adbreakfill_summary(board: AdbreakfillBoard) -> AdbreakfillSummary:
+def adbreakfill_summary(board: AdbreakfillBoard, *,
+                   adbreakfill_floor_bp: int = 9500) -> AdbreakfillSummary:
     """Headline verdict: overall rate against the declared floor."""
     return AdbreakfillSummary(
-        summary_verdict("adbreakfill", board.adbreakfill_overall_bp, 9500),
+        summary_verdict("adbreakfill", board.adbreakfill_overall_bp,
+                        adbreakfill_floor_bp),
         board.adbreakfill_binding, board.adbreakfill_overall_bp)

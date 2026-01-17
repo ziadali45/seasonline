@@ -65,8 +65,10 @@ def ingestrate_board(rows: Sequence[IngestrateRow], *,
         ingestrate_judged.judged_total_diff)
 
 
-def ingestrate_summary(board: IngestrateBoard) -> IngestrateSummary:
+def ingestrate_summary(board: IngestrateBoard, *,
+                   ingestrate_floor_bp: int = 9000) -> IngestrateSummary:
     """Headline verdict: overall rate against the declared floor."""
     return IngestrateSummary(
-        summary_verdict("ingestrate", board.ingestrate_overall_bp, 9000),
+        summary_verdict("ingestrate", board.ingestrate_overall_bp,
+                        ingestrate_floor_bp),
         board.ingestrate_binding, board.ingestrate_overall_bp)

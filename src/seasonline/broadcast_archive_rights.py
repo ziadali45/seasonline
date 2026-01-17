@@ -65,8 +65,10 @@ def rightscover_board(rows: Sequence[RightscoverRow], *,
         rightscover_judged.judged_total_diff)
 
 
-def rightscover_summary(board: RightscoverBoard) -> RightscoverSummary:
+def rightscover_summary(board: RightscoverBoard, *,
+                   rightscover_floor_bp: int = 8500) -> RightscoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return RightscoverSummary(
-        summary_verdict("rightscover", board.rightscover_overall_bp, 8500),
+        summary_verdict("rightscover", board.rightscover_overall_bp,
+                        rightscover_floor_bp),
         board.rightscover_binding, board.rightscover_overall_bp)

@@ -65,8 +65,10 @@ def droneclock_board(rows: Sequence[DroneclockRow], *,
         droneclock_judged.judged_total_diff)
 
 
-def droneclock_summary(board: DroneclockBoard) -> DroneclockSummary:
+def droneclock_summary(board: DroneclockBoard, *,
+                   droneclock_floor_bp: int = 10000) -> DroneclockSummary:
     """Headline verdict: overall rate against the declared floor."""
     return DroneclockSummary(
-        summary_verdict("droneclock", board.droneclock_overall_bp, 10000),
+        summary_verdict("droneclock", board.droneclock_overall_bp,
+                        droneclock_floor_bp),
         board.droneclock_binding, board.droneclock_overall_bp)

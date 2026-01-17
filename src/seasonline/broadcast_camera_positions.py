@@ -65,8 +65,10 @@ def camerafit_board(rows: Sequence[CamerafitRow], *,
         camerafit_judged.judged_total_diff)
 
 
-def camerafit_summary(board: CamerafitBoard) -> CamerafitSummary:
+def camerafit_summary(board: CamerafitBoard, *,
+                   camerafit_floor_bp: int = 9000) -> CamerafitSummary:
     """Headline verdict: overall rate against the declared floor."""
     return CamerafitSummary(
-        summary_verdict("camerafit", board.camerafit_overall_bp, 9000),
+        summary_verdict("camerafit", board.camerafit_overall_bp,
+                        camerafit_floor_bp),
         board.camerafit_binding, board.camerafit_overall_bp)
