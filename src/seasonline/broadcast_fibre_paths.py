@@ -65,8 +65,10 @@ def fibrecov_board(rows: Sequence[FibrecovRow], *,
         fibrecov_judged.judged_total_diff)
 
 
-def fibrecov_summary(board: FibrecovBoard) -> FibrecovSummary:
+def fibrecov_summary(board: FibrecovBoard, *,
+                   fibrecov_floor_bp: int = 9000) -> FibrecovSummary:
     """Headline verdict: overall rate against the declared floor."""
     return FibrecovSummary(
-        summary_verdict("fibrecov", board.fibrecov_overall_bp, 9000),
+        summary_verdict("fibrecov", board.fibrecov_overall_bp,
+                        fibrecov_floor_bp),
         board.fibrecov_binding, board.fibrecov_overall_bp)

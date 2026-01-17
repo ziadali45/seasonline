@@ -65,8 +65,10 @@ def commentaryfill_board(rows: Sequence[CommentaryfillRow], *,
         commentaryfill_judged.judged_total_diff)
 
 
-def commentaryfill_summary(board: CommentaryfillBoard) -> CommentaryfillSummary:
+def commentaryfill_summary(board: CommentaryfillBoard, *,
+                   commentaryfill_floor_bp: int = 9000) -> CommentaryfillSummary:
     """Headline verdict: overall rate against the declared floor."""
     return CommentaryfillSummary(
-        summary_verdict("commentaryfill", board.commentaryfill_overall_bp, 9000),
+        summary_verdict("commentaryfill", board.commentaryfill_overall_bp,
+                        commentaryfill_floor_bp),
         board.commentaryfill_binding, board.commentaryfill_overall_bp)
