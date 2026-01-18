@@ -65,8 +65,10 @@ def powercover_board(rows: Sequence[PowercoverRow], *,
         powercover_judged.judged_total_diff)
 
 
-def powercover_summary(board: PowercoverBoard) -> PowercoverSummary:
+def powercover_summary(board: PowercoverBoard, *,
+                   powercover_floor_bp: int = 9000) -> PowercoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return PowercoverSummary(
-        summary_verdict("powercover", board.powercover_overall_bp, 9000),
+        summary_verdict("powercover", board.powercover_overall_bp,
+                        powercover_floor_bp),
         board.powercover_binding, board.powercover_overall_bp)

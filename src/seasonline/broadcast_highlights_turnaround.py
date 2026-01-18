@@ -65,8 +65,10 @@ def highlightclock_board(rows: Sequence[HighlightclockRow], *,
         highlightclock_judged.judged_total_diff)
 
 
-def highlightclock_summary(board: HighlightclockBoard) -> HighlightclockSummary:
+def highlightclock_summary(board: HighlightclockBoard, *,
+                   highlightclock_floor_bp: int = 10000) -> HighlightclockSummary:
     """Headline verdict: overall rate against the declared floor."""
     return HighlightclockSummary(
-        summary_verdict("highlightclock", board.highlightclock_overall_bp, 10000),
+        summary_verdict("highlightclock", board.highlightclock_overall_bp,
+                        highlightclock_floor_bp),
         board.highlightclock_binding, board.highlightclock_overall_bp)

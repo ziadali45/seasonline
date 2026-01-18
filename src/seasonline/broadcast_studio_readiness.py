@@ -65,8 +65,10 @@ def studiofit_board(rows: Sequence[StudiofitRow], *,
         studiofit_judged.judged_total_diff)
 
 
-def studiofit_summary(board: StudiofitBoard) -> StudiofitSummary:
+def studiofit_summary(board: StudiofitBoard, *,
+                   studiofit_floor_bp: int = 9000) -> StudiofitSummary:
     """Headline verdict: overall rate against the declared floor."""
     return StudiofitSummary(
-        summary_verdict("studiofit", board.studiofit_overall_bp, 9000),
+        summary_verdict("studiofit", board.studiofit_overall_bp,
+                        studiofit_floor_bp),
         board.studiofit_binding, board.studiofit_overall_bp)

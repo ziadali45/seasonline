@@ -65,8 +65,10 @@ def interviewfill_board(rows: Sequence[InterviewfillRow], *,
         interviewfill_judged.judged_total_diff)
 
 
-def interviewfill_summary(board: InterviewfillBoard) -> InterviewfillSummary:
+def interviewfill_summary(board: InterviewfillBoard, *,
+                   interviewfill_floor_bp: int = 8000) -> InterviewfillSummary:
     """Headline verdict: overall rate against the declared floor."""
     return InterviewfillSummary(
-        summary_verdict("interviewfill", board.interviewfill_overall_bp, 8000),
+        summary_verdict("interviewfill", board.interviewfill_overall_bp,
+                        interviewfill_floor_bp),
         board.interviewfill_binding, board.interviewfill_overall_bp)
