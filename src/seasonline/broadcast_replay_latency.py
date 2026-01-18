@@ -65,8 +65,10 @@ def replayclock_board(rows: Sequence[ReplayclockRow], *,
         replayclock_judged.judged_total_diff)
 
 
-def replayclock_summary(board: ReplayclockBoard) -> ReplayclockSummary:
+def replayclock_summary(board: ReplayclockBoard, *,
+                   replayclock_floor_bp: int = 10000) -> ReplayclockSummary:
     """Headline verdict: overall rate against the declared floor."""
     return ReplayclockSummary(
-        summary_verdict("replayclock", board.replayclock_overall_bp, 10000),
+        summary_verdict("replayclock", board.replayclock_overall_bp,
+                        replayclock_floor_bp),
         board.replayclock_binding, board.replayclock_overall_bp)

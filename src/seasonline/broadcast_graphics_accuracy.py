@@ -65,8 +65,10 @@ def graphicsrate_board(rows: Sequence[GraphicsrateRow], *,
         graphicsrate_judged.judged_total_diff)
 
 
-def graphicsrate_summary(board: GraphicsrateBoard) -> GraphicsrateSummary:
+def graphicsrate_summary(board: GraphicsrateBoard, *,
+                   graphicsrate_floor_bp: int = 9800) -> GraphicsrateSummary:
     """Headline verdict: overall rate against the declared floor."""
     return GraphicsrateSummary(
-        summary_verdict("graphicsrate", board.graphicsrate_overall_bp, 9800),
+        summary_verdict("graphicsrate", board.graphicsrate_overall_bp,
+                        graphicsrate_floor_bp),
         board.graphicsrate_binding, board.graphicsrate_overall_bp)

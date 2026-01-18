@@ -65,8 +65,10 @@ def subtitlerate_board(rows: Sequence[SubtitlerateRow], *,
         subtitlerate_judged.judged_total_diff)
 
 
-def subtitlerate_summary(board: SubtitlerateBoard) -> SubtitlerateSummary:
+def subtitlerate_summary(board: SubtitlerateBoard, *,
+                   subtitlerate_floor_bp: int = 9700) -> SubtitlerateSummary:
     """Headline verdict: overall rate against the declared floor."""
     return SubtitlerateSummary(
-        summary_verdict("subtitlerate", board.subtitlerate_overall_bp, 9700),
+        summary_verdict("subtitlerate", board.subtitlerate_overall_bp,
+                        subtitlerate_floor_bp),
         board.subtitlerate_binding, board.subtitlerate_overall_bp)
