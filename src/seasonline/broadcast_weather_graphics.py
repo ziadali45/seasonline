@@ -65,8 +65,10 @@ def weathergraphics_board(rows: Sequence[WeathergraphicsRow], *,
         weathergraphics_judged.judged_total_diff)
 
 
-def weathergraphics_summary(board: WeathergraphicsBoard) -> WeathergraphicsSummary:
+def weathergraphics_summary(board: WeathergraphicsBoard, *,
+                   weathergraphics_floor_bp: int = 9500) -> WeathergraphicsSummary:
     """Headline verdict: overall rate against the declared floor."""
     return WeathergraphicsSummary(
-        summary_verdict("weathergraphics", board.weathergraphics_overall_bp, 9500),
+        summary_verdict("weathergraphics", board.weathergraphics_overall_bp,
+                        weathergraphics_floor_bp),
         board.weathergraphics_binding, board.weathergraphics_overall_bp)

@@ -65,8 +65,10 @@ def compoundfit_board(rows: Sequence[CompoundfitRow], *,
         compoundfit_judged.judged_total_diff)
 
 
-def compoundfit_summary(board: CompoundfitBoard) -> CompoundfitSummary:
+def compoundfit_summary(board: CompoundfitBoard, *,
+                   compoundfit_floor_bp: int = 8500) -> CompoundfitSummary:
     """Headline verdict: overall rate against the declared floor."""
     return CompoundfitSummary(
-        summary_verdict("compoundfit", board.compoundfit_overall_bp, 8500),
+        summary_verdict("compoundfit", board.compoundfit_overall_bp,
+                        compoundfit_floor_bp),
         board.compoundfit_binding, board.compoundfit_overall_bp)

@@ -65,8 +65,10 @@ def accessfill_board(rows: Sequence[AccessfillRow], *,
         accessfill_judged.judged_total_diff)
 
 
-def accessfill_summary(board: AccessfillBoard) -> AccessfillSummary:
+def accessfill_summary(board: AccessfillBoard, *,
+                   accessfill_floor_bp: int = 8000) -> AccessfillSummary:
     """Headline verdict: overall rate against the declared floor."""
     return AccessfillSummary(
-        summary_verdict("accessfill", board.accessfill_overall_bp, 8000),
+        summary_verdict("accessfill", board.accessfill_overall_bp,
+                        accessfill_floor_bp),
         board.accessfill_binding, board.accessfill_overall_bp)

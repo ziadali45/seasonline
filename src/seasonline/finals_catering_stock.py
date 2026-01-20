@@ -65,8 +65,10 @@ def caterstock_board(rows: Sequence[CaterstockRow], *,
         caterstock_judged.judged_total_diff)
 
 
-def caterstock_summary(board: CaterstockBoard) -> CaterstockSummary:
+def caterstock_summary(board: CaterstockBoard, *,
+                   caterstock_floor_bp: int = 9000) -> CaterstockSummary:
     """Headline verdict: overall rate against the declared floor."""
     return CaterstockSummary(
-        summary_verdict("caterstock", board.caterstock_overall_bp, 9000),
+        summary_verdict("caterstock", board.caterstock_overall_bp,
+                        caterstock_floor_bp),
         board.caterstock_binding, board.caterstock_overall_bp)

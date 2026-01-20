@@ -65,8 +65,10 @@ def cueclock_board(rows: Sequence[CueclockRow], *,
         cueclock_judged.judged_total_diff)
 
 
-def cueclock_summary(board: CueclockBoard) -> CueclockSummary:
+def cueclock_summary(board: CueclockBoard, *,
+                   cueclock_floor_bp: int = 10000) -> CueclockSummary:
     """Headline verdict: overall rate against the declared floor."""
     return CueclockSummary(
-        summary_verdict("cueclock", board.cueclock_overall_bp, 10000),
+        summary_verdict("cueclock", board.cueclock_overall_bp,
+                        cueclock_floor_bp),
         board.cueclock_binding, board.cueclock_overall_bp)
