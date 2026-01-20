@@ -65,8 +65,10 @@ def accreditationfill_board(rows: Sequence[AccreditationfillRow], *,
         accreditationfill_judged.judged_total_diff)
 
 
-def accreditationfill_summary(board: AccreditationfillBoard) -> AccreditationfillSummary:
+def accreditationfill_summary(board: AccreditationfillBoard, *,
+                   accreditationfill_floor_bp: int = 9000) -> AccreditationfillSummary:
     """Headline verdict: overall rate against the declared floor."""
     return AccreditationfillSummary(
-        summary_verdict("accreditationfill", board.accreditationfill_overall_bp, 9000),
+        summary_verdict("accreditationfill", board.accreditationfill_overall_bp,
+                        accreditationfill_floor_bp),
         board.accreditationfill_binding, board.accreditationfill_overall_bp)
