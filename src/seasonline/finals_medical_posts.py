@@ -65,8 +65,10 @@ def medicfill_board(rows: Sequence[MedicfillRow], *,
         medicfill_judged.judged_total_diff)
 
 
-def medicfill_summary(board: MedicfillBoard) -> MedicfillSummary:
+def medicfill_summary(board: MedicfillBoard, *,
+                   medicfill_floor_bp: int = 9500) -> MedicfillSummary:
     """Headline verdict: overall rate against the declared floor."""
     return MedicfillSummary(
-        summary_verdict("medicfill", board.medicfill_overall_bp, 9500),
+        summary_verdict("medicfill", board.medicfill_overall_bp,
+                        medicfill_floor_bp),
         board.medicfill_binding, board.medicfill_overall_bp)

@@ -64,8 +64,10 @@ def gateflow_board(rows: Sequence[GateflowRow], *,
                        gateflow_judged.judged_total_diff)
 
 
-def gateflow_summary(board: GateflowBoard) -> GateflowSummary:
+def gateflow_summary(board: GateflowBoard, *,
+                   gateflow_floor_bp: int = 8500) -> GateflowSummary:
     """Headline verdict: overall rate against the declared floor."""
     return GateflowSummary(
-        summary_verdict("gateflow", board.gateflow_overall_bp, 8500),
+        summary_verdict("gateflow", board.gateflow_overall_bp,
+                        gateflow_floor_bp),
         board.gateflow_binding, board.gateflow_overall_bp)

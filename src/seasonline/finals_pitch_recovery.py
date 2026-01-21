@@ -65,8 +65,10 @@ def turfrecover_board(rows: Sequence[TurfrecoverRow], *,
         turfrecover_judged.judged_total_diff)
 
 
-def turfrecover_summary(board: TurfrecoverBoard) -> TurfrecoverSummary:
+def turfrecover_summary(board: TurfrecoverBoard, *,
+                   turfrecover_floor_bp: int = 9000) -> TurfrecoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return TurfrecoverSummary(
-        summary_verdict("turfrecover", board.turfrecover_overall_bp, 9000),
+        summary_verdict("turfrecover", board.turfrecover_overall_bp,
+                        turfrecover_floor_bp),
         board.turfrecover_binding, board.turfrecover_overall_bp)
