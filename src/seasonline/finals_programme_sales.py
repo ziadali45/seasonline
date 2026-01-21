@@ -65,8 +65,10 @@ def programmesell_board(rows: Sequence[ProgrammesellRow], *,
         programmesell_judged.judged_total_diff)
 
 
-def programmesell_summary(board: ProgrammesellBoard) -> ProgrammesellSummary:
+def programmesell_summary(board: ProgrammesellBoard, *,
+                   programmesell_floor_bp: int = 8500) -> ProgrammesellSummary:
     """Headline verdict: overall rate against the declared floor."""
     return ProgrammesellSummary(
-        summary_verdict("programmesell", board.programmesell_overall_bp, 8500),
+        summary_verdict("programmesell", board.programmesell_overall_bp,
+                        programmesell_floor_bp),
         board.programmesell_binding, board.programmesell_overall_bp)

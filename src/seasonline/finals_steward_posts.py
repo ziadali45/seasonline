@@ -65,8 +65,10 @@ def postfill_board(rows: Sequence[PostfillRow], *,
         postfill_judged.judged_total_diff)
 
 
-def postfill_summary(board: PostfillBoard) -> PostfillSummary:
+def postfill_summary(board: PostfillBoard, *,
+                   postfill_floor_bp: int = 9000) -> PostfillSummary:
     """Headline verdict: overall rate against the declared floor."""
     return PostfillSummary(
-        summary_verdict("postfill", board.postfill_overall_bp, 9000),
+        summary_verdict("postfill", board.postfill_overall_bp,
+                        postfill_floor_bp),
         board.postfill_binding, board.postfill_overall_bp)

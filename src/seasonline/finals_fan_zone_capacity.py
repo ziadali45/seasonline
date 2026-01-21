@@ -65,8 +65,10 @@ def fanzonefill_board(rows: Sequence[FanzonefillRow], *,
         fanzonefill_judged.judged_total_diff)
 
 
-def fanzonefill_summary(board: FanzonefillBoard) -> FanzonefillSummary:
+def fanzonefill_summary(board: FanzonefillBoard, *,
+                   fanzonefill_floor_bp: int = 8000) -> FanzonefillSummary:
     """Headline verdict: overall rate against the declared floor."""
     return FanzonefillSummary(
-        summary_verdict("fanzonefill", board.fanzonefill_overall_bp, 8000),
+        summary_verdict("fanzonefill", board.fanzonefill_overall_bp,
+                        fanzonefill_floor_bp),
         board.fanzonefill_binding, board.fanzonefill_overall_bp)

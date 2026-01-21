@@ -65,8 +65,10 @@ def merchcover_board(rows: Sequence[MerchcoverRow], *,
         merchcover_judged.judged_total_diff)
 
 
-def merchcover_summary(board: MerchcoverBoard) -> MerchcoverSummary:
+def merchcover_summary(board: MerchcoverBoard, *,
+                   merchcover_floor_bp: int = 9000) -> MerchcoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return MerchcoverSummary(
-        summary_verdict("merchcover", board.merchcover_overall_bp, 9000),
+        summary_verdict("merchcover", board.merchcover_overall_bp,
+                        merchcover_floor_bp),
         board.merchcover_binding, board.merchcover_overall_bp)
