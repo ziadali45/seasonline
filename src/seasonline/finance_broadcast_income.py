@@ -65,8 +65,10 @@ def broadcastyield_board(rows: Sequence[BroadcastyieldRow], *,
         broadcastyield_judged.judged_total_diff)
 
 
-def broadcastyield_summary(board: BroadcastyieldBoard) -> BroadcastyieldSummary:
+def broadcastyield_summary(board: BroadcastyieldBoard, *,
+                   broadcastyield_floor_bp: int = 9000) -> BroadcastyieldSummary:
     """Headline verdict: overall rate against the declared floor."""
     return BroadcastyieldSummary(
-        summary_verdict("broadcastyield", board.broadcastyield_overall_bp, 9000),
+        summary_verdict("broadcastyield", board.broadcastyield_overall_bp,
+                        broadcastyield_floor_bp),
         board.broadcastyield_binding, board.broadcastyield_overall_bp)

@@ -65,8 +65,10 @@ def presentationclock_board(rows: Sequence[PresentationclockRow], *,
         presentationclock_judged.judged_total_diff)
 
 
-def presentationclock_summary(board: PresentationclockBoard) -> PresentationclockSummary:
+def presentationclock_summary(board: PresentationclockBoard, *,
+                   presentationclock_floor_bp: int = 10000) -> PresentationclockSummary:
     """Headline verdict: overall rate against the declared floor."""
     return PresentationclockSummary(
-        summary_verdict("presentationclock", board.presentationclock_overall_bp, 10000),
+        summary_verdict("presentationclock", board.presentationclock_overall_bp,
+                        presentationclock_floor_bp),
         board.presentationclock_binding, board.presentationclock_overall_bp)

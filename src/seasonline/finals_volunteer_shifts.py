@@ -65,8 +65,10 @@ def volunteerfill_board(rows: Sequence[VolunteerfillRow], *,
         volunteerfill_judged.judged_total_diff)
 
 
-def volunteerfill_summary(board: VolunteerfillBoard) -> VolunteerfillSummary:
+def volunteerfill_summary(board: VolunteerfillBoard, *,
+                   volunteerfill_floor_bp: int = 9000) -> VolunteerfillSummary:
     """Headline verdict: overall rate against the declared floor."""
     return VolunteerfillSummary(
-        summary_verdict("volunteerfill", board.volunteerfill_overall_bp, 9000),
+        summary_verdict("volunteerfill", board.volunteerfill_overall_bp,
+                        volunteerfill_floor_bp),
         board.volunteerfill_binding, board.volunteerfill_overall_bp)

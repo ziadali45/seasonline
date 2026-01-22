@@ -65,8 +65,10 @@ def stormwatch_board(rows: Sequence[StormwatchRow], *,
         stormwatch_judged.judged_total_diff)
 
 
-def stormwatch_summary(board: StormwatchBoard) -> StormwatchSummary:
+def stormwatch_summary(board: StormwatchBoard, *,
+                   stormwatch_floor_bp: int = 9000) -> StormwatchSummary:
     """Headline verdict: overall rate against the declared floor."""
     return StormwatchSummary(
-        summary_verdict("stormwatch", board.stormwatch_overall_bp, 9000),
+        summary_verdict("stormwatch", board.stormwatch_overall_bp,
+                        stormwatch_floor_bp),
         board.stormwatch_binding, board.stormwatch_overall_bp)

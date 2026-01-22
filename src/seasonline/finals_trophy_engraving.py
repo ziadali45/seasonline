@@ -65,8 +65,10 @@ def engraveclock_board(rows: Sequence[EngraveclockRow], *,
         engraveclock_judged.judged_total_diff)
 
 
-def engraveclock_summary(board: EngraveclockBoard) -> EngraveclockSummary:
+def engraveclock_summary(board: EngraveclockBoard, *,
+                   engraveclock_floor_bp: int = 10000) -> EngraveclockSummary:
     """Headline verdict: overall rate against the declared floor."""
     return EngraveclockSummary(
-        summary_verdict("engraveclock", board.engraveclock_overall_bp, 10000),
+        summary_verdict("engraveclock", board.engraveclock_overall_bp,
+                        engraveclock_floor_bp),
         board.engraveclock_binding, board.engraveclock_overall_bp)

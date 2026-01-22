@@ -64,8 +64,10 @@ def scanrate_board(rows: Sequence[ScanrateRow], *,
                        scanrate_judged.judged_total_diff)
 
 
-def scanrate_summary(board: ScanrateBoard) -> ScanrateSummary:
+def scanrate_summary(board: ScanrateBoard, *,
+                   scanrate_floor_bp: int = 9500) -> ScanrateSummary:
     """Headline verdict: overall rate against the declared floor."""
     return ScanrateSummary(
-        summary_verdict("scanrate", board.scanrate_overall_bp, 9500),
+        summary_verdict("scanrate", board.scanrate_overall_bp,
+                        scanrate_floor_bp),
         board.scanrate_binding, board.scanrate_overall_bp)
