@@ -65,8 +65,10 @@ def coachload_board(rows: Sequence[CoachloadRow], *,
         coachload_judged.judged_total_diff)
 
 
-def coachload_summary(board: CoachloadBoard) -> CoachloadSummary:
+def coachload_summary(board: CoachloadBoard, *,
+                   coachload_floor_bp: int = 8000) -> CoachloadSummary:
     """Headline verdict: overall rate against the declared floor."""
     return CoachloadSummary(
-        summary_verdict("coachload", board.coachload_overall_bp, 8000),
+        summary_verdict("coachload", board.coachload_overall_bp,
+                        coachload_floor_bp),
         board.coachload_binding, board.coachload_overall_bp)

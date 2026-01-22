@@ -65,8 +65,10 @@ def academycost_board(rows: Sequence[AcademycostRow], *,
         academycost_judged.judged_total_diff)
 
 
-def academycost_summary(board: AcademycostBoard) -> AcademycostSummary:
+def academycost_summary(board: AcademycostBoard, *,
+                   academycost_floor_bp: int = 6000) -> AcademycostSummary:
     """Headline verdict: overall rate against the declared floor."""
     return AcademycostSummary(
-        summary_verdict("academycost", board.academycost_overall_bp, 6000),
+        summary_verdict("academycost", board.academycost_overall_bp,
+                        academycost_floor_bp),
         board.academycost_binding, board.academycost_overall_bp)
