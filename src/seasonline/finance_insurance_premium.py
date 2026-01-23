@@ -65,8 +65,10 @@ def premiumcover_board(rows: Sequence[PremiumcoverRow], *,
         premiumcover_judged.judged_total_diff)
 
 
-def premiumcover_summary(board: PremiumcoverBoard) -> PremiumcoverSummary:
+def premiumcover_summary(board: PremiumcoverBoard, *,
+                   premiumcover_floor_bp: int = 9500) -> PremiumcoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return PremiumcoverSummary(
-        summary_verdict("premiumcover", board.premiumcover_overall_bp, 9500),
+        summary_verdict("premiumcover", board.premiumcover_overall_bp,
+                        premiumcover_floor_bp),
         board.premiumcover_binding, board.premiumcover_overall_bp)

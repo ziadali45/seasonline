@@ -65,8 +65,10 @@ def grantdraw_board(rows: Sequence[GrantdrawRow], *,
         grantdraw_judged.judged_total_diff)
 
 
-def grantdraw_summary(board: GrantdrawBoard) -> GrantdrawSummary:
+def grantdraw_summary(board: GrantdrawBoard, *,
+                   grantdraw_floor_bp: int = 8000) -> GrantdrawSummary:
     """Headline verdict: overall rate against the declared floor."""
     return GrantdrawSummary(
-        summary_verdict("grantdraw", board.grantdraw_overall_bp, 8000),
+        summary_verdict("grantdraw", board.grantdraw_overall_bp,
+                        grantdraw_floor_bp),
         board.grantdraw_binding, board.grantdraw_overall_bp)

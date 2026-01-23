@@ -65,8 +65,10 @@ def energycover_board(rows: Sequence[EnergycoverRow], *,
         energycover_judged.judged_total_diff)
 
 
-def energycover_summary(board: EnergycoverBoard) -> EnergycoverSummary:
+def energycover_summary(board: EnergycoverBoard, *,
+                   energycover_floor_bp: int = 9000) -> EnergycoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return EnergycoverSummary(
-        summary_verdict("energycover", board.energycover_overall_bp, 9000),
+        summary_verdict("energycover", board.energycover_overall_bp,
+                        energycover_floor_bp),
         board.energycover_binding, board.energycover_overall_bp)
