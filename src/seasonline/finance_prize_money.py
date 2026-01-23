@@ -65,8 +65,10 @@ def prizecover_board(rows: Sequence[PrizecoverRow], *,
         prizecover_judged.judged_total_diff)
 
 
-def prizecover_summary(board: PrizecoverBoard) -> PrizecoverSummary:
+def prizecover_summary(board: PrizecoverBoard, *,
+                   prizecover_floor_bp: int = 9500) -> PrizecoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return PrizecoverSummary(
-        summary_verdict("prizecover", board.prizecover_overall_bp, 9500),
+        summary_verdict("prizecover", board.prizecover_overall_bp,
+                        prizecover_floor_bp),
         board.prizecover_binding, board.prizecover_overall_bp)

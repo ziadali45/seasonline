@@ -65,8 +65,10 @@ def ticketyield_board(rows: Sequence[TicketyieldRow], *,
         ticketyield_judged.judged_total_diff)
 
 
-def ticketyield_summary(board: TicketyieldBoard) -> TicketyieldSummary:
+def ticketyield_summary(board: TicketyieldBoard, *,
+                   ticketyield_floor_bp: int = 8000) -> TicketyieldSummary:
     """Headline verdict: overall rate against the declared floor."""
     return TicketyieldSummary(
-        summary_verdict("ticketyield", board.ticketyield_overall_bp, 8000),
+        summary_verdict("ticketyield", board.ticketyield_overall_bp,
+                        ticketyield_floor_bp),
         board.ticketyield_binding, board.ticketyield_overall_bp)

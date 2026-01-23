@@ -65,8 +65,10 @@ def matchcost_board(rows: Sequence[MatchcostRow], *,
         matchcost_judged.judged_total_diff)
 
 
-def matchcost_summary(board: MatchcostBoard) -> MatchcostSummary:
+def matchcost_summary(board: MatchcostBoard, *,
+                   matchcost_floor_bp: int = 9000) -> MatchcostSummary:
     """Headline verdict: overall rate against the declared floor."""
     return MatchcostSummary(
-        summary_verdict("matchcost", board.matchcost_overall_bp, 9000),
+        summary_verdict("matchcost", board.matchcost_overall_bp,
+                        matchcost_floor_bp),
         board.matchcost_binding, board.matchcost_overall_bp)

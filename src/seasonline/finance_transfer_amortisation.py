@@ -65,8 +65,10 @@ def amortcover_board(rows: Sequence[AmortcoverRow], *,
         amortcover_judged.judged_total_diff)
 
 
-def amortcover_summary(board: AmortcoverBoard) -> AmortcoverSummary:
+def amortcover_summary(board: AmortcoverBoard, *,
+                   amortcover_floor_bp: int = 7500) -> AmortcoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return AmortcoverSummary(
-        summary_verdict("amortcover", board.amortcover_overall_bp, 7500),
+        summary_verdict("amortcover", board.amortcover_overall_bp,
+                        amortcover_floor_bp),
         board.amortcover_binding, board.amortcover_overall_bp)

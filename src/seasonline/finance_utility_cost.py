@@ -65,8 +65,10 @@ def utilitycover_board(rows: Sequence[UtilitycoverRow], *,
         utilitycover_judged.judged_total_diff)
 
 
-def utilitycover_summary(board: UtilitycoverBoard) -> UtilitycoverSummary:
+def utilitycover_summary(board: UtilitycoverBoard, *,
+                   utilitycover_floor_bp: int = 9000) -> UtilitycoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return UtilitycoverSummary(
-        summary_verdict("utilitycover", board.utilitycover_overall_bp, 9000),
+        summary_verdict("utilitycover", board.utilitycover_overall_bp,
+                        utilitycover_floor_bp),
         board.utilitycover_binding, board.utilitycover_overall_bp)
