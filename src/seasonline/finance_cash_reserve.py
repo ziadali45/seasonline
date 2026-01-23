@@ -65,8 +65,10 @@ def reservecover_board(rows: Sequence[ReservecoverRow], *,
         reservecover_judged.judged_total_diff)
 
 
-def reservecover_summary(board: ReservecoverBoard) -> ReservecoverSummary:
+def reservecover_summary(board: ReservecoverBoard, *,
+                   reservecover_floor_bp: int = 9000) -> ReservecoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return ReservecoverSummary(
-        summary_verdict("reservecover", board.reservecover_overall_bp, 9000),
+        summary_verdict("reservecover", board.reservecover_overall_bp,
+                        reservecover_floor_bp),
         board.reservecover_binding, board.reservecover_overall_bp)

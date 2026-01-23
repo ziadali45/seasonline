@@ -65,8 +65,10 @@ def cateringmargin_board(rows: Sequence[CateringmarginRow], *,
         cateringmargin_judged.judged_total_diff)
 
 
-def cateringmargin_summary(board: CateringmarginBoard) -> CateringmarginSummary:
+def cateringmargin_summary(board: CateringmarginBoard, *,
+                   cateringmargin_floor_bp: int = 6000) -> CateringmarginSummary:
     """Headline verdict: overall rate against the declared floor."""
     return CateringmarginSummary(
-        summary_verdict("cateringmargin", board.cateringmargin_overall_bp, 6000),
+        summary_verdict("cateringmargin", board.cateringmargin_overall_bp,
+                        cateringmargin_floor_bp),
         board.cateringmargin_binding, board.cateringmargin_overall_bp)

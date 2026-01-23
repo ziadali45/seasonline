@@ -65,8 +65,10 @@ def debtcover_board(rows: Sequence[DebtcoverRow], *,
         debtcover_judged.judged_total_diff)
 
 
-def debtcover_summary(board: DebtcoverBoard) -> DebtcoverSummary:
+def debtcover_summary(board: DebtcoverBoard, *,
+                   debtcover_floor_bp: int = 9000) -> DebtcoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return DebtcoverSummary(
-        summary_verdict("debtcover", board.debtcover_overall_bp, 9000),
+        summary_verdict("debtcover", board.debtcover_overall_bp,
+                        debtcover_floor_bp),
         board.debtcover_binding, board.debtcover_overall_bp)
