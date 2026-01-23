@@ -66,8 +66,10 @@ def maintenancecover_board(rows: Sequence[MaintenancecoverRow], *,
         maintenancecover_judged.judged_total_diff)
 
 
-def maintenancecover_summary(board: MaintenancecoverBoard) -> MaintenancecoverSummary:
+def maintenancecover_summary(board: MaintenancecoverBoard, *,
+                   maintenancecover_floor_bp: int = 8500) -> MaintenancecoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return MaintenancecoverSummary(
-        summary_verdict("maintenancecover", board.maintenancecover_overall_bp, 8500),
+        summary_verdict("maintenancecover", board.maintenancecover_overall_bp,
+                        maintenancecover_floor_bp),
         board.maintenancecover_binding, board.maintenancecover_overall_bp)
