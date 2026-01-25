@@ -65,8 +65,10 @@ def sharehistory_board(rows: Sequence[SharehistoryRow], *,
         sharehistory_judged.judged_total_diff)
 
 
-def sharehistory_summary(board: SharehistoryBoard) -> SharehistorySummary:
+def sharehistory_summary(board: SharehistoryBoard, *,
+                   sharehistory_floor_bp: int = 8000) -> SharehistorySummary:
     """Headline verdict: overall rate against the declared floor."""
     return SharehistorySummary(
-        summary_verdict("sharehistory", board.sharehistory_overall_bp, 8000),
+        summary_verdict("sharehistory", board.sharehistory_overall_bp,
+                        sharehistory_floor_bp),
         board.sharehistory_binding, board.sharehistory_overall_bp)

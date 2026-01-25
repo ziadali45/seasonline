@@ -65,8 +65,10 @@ def gatehistory_board(rows: Sequence[GatehistoryRow], *,
         gatehistory_judged.judged_total_diff)
 
 
-def gatehistory_summary(board: GatehistoryBoard) -> GatehistorySummary:
+def gatehistory_summary(board: GatehistoryBoard, *,
+                   gatehistory_floor_bp: int = 7000) -> GatehistorySummary:
     """Headline verdict: overall rate against the declared floor."""
     return GatehistorySummary(
-        summary_verdict("gatehistory", board.gatehistory_overall_bp, 7000),
+        summary_verdict("gatehistory", board.gatehistory_overall_bp,
+                        gatehistory_floor_bp),
         board.gatehistory_binding, board.gatehistory_overall_bp)

@@ -65,8 +65,10 @@ def wageratio_board(rows: Sequence[WageratioRow], *,
         wageratio_judged.judged_total_diff)
 
 
-def wageratio_summary(board: WageratioBoard) -> WageratioSummary:
+def wageratio_summary(board: WageratioBoard, *,
+                   wageratio_floor_bp: int = 7000) -> WageratioSummary:
     """Headline verdict: overall rate against the declared floor."""
     return WageratioSummary(
-        summary_verdict("wageratio", board.wageratio_overall_bp, 7000),
+        summary_verdict("wageratio", board.wageratio_overall_bp,
+                        wageratio_floor_bp),
         board.wageratio_binding, board.wageratio_overall_bp)

@@ -66,8 +66,10 @@ def foreignshare_board(rows: Sequence[ForeignshareRow], *,
         foreignshare_judged.judged_total_diff)
 
 
-def foreignshare_summary(board: ForeignshareBoard) -> ForeignshareSummary:
+def foreignshare_summary(board: ForeignshareBoard, *,
+                   foreignshare_floor_bp: int = 4000) -> ForeignshareSummary:
     """Headline verdict: overall rate against the declared floor."""
     return ForeignshareSummary(
-        summary_verdict("foreignshare", board.foreignshare_overall_bp, 4000),
+        summary_verdict("foreignshare", board.foreignshare_overall_bp,
+                        foreignshare_floor_bp),
         board.foreignshare_binding, board.foreignshare_overall_bp)

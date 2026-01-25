@@ -65,8 +65,10 @@ def derbybalance_board(rows: Sequence[DerbybalanceRow], *,
         derbybalance_judged.judged_total_diff)
 
 
-def derbybalance_summary(board: DerbybalanceBoard) -> DerbybalanceSummary:
+def derbybalance_summary(board: DerbybalanceBoard, *,
+                   derbybalance_floor_bp: int = 4000) -> DerbybalanceSummary:
     """Headline verdict: overall rate against the declared floor."""
     return DerbybalanceSummary(
-        summary_verdict("derbybalance", board.derbybalance_overall_bp, 4000),
+        summary_verdict("derbybalance", board.derbybalance_overall_bp,
+                        derbybalance_floor_bp),
         board.derbybalance_binding, board.derbybalance_overall_bp)
