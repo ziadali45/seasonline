@@ -65,8 +65,10 @@ def euroqual_board(rows: Sequence[EuroqualRow], *,
         euroqual_judged.judged_total_diff)
 
 
-def euroqual_summary(board: EuroqualBoard) -> EuroqualSummary:
+def euroqual_summary(board: EuroqualBoard, *,
+                   euroqual_floor_bp: int = 4000) -> EuroqualSummary:
     """Headline verdict: overall rate against the declared floor."""
     return EuroqualSummary(
-        summary_verdict("euroqual", board.euroqual_overall_bp, 4000),
+        summary_verdict("euroqual", board.euroqual_overall_bp,
+                        euroqual_floor_bp),
         board.euroqual_binding, board.euroqual_overall_bp)

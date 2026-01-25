@@ -65,8 +65,10 @@ def sheetrate_board(rows: Sequence[SheetrateRow], *,
         sheetrate_judged.judged_total_diff)
 
 
-def sheetrate_summary(board: SheetrateBoard) -> SheetrateSummary:
+def sheetrate_summary(board: SheetrateBoard, *,
+                   sheetrate_floor_bp: int = 3000) -> SheetrateSummary:
     """Headline verdict: overall rate against the declared floor."""
     return SheetrateSummary(
-        summary_verdict("sheetrate", board.sheetrate_overall_bp, 3000),
+        summary_verdict("sheetrate", board.sheetrate_overall_bp,
+                        sheetrate_floor_bp),
         board.sheetrate_binding, board.sheetrate_overall_bp)

@@ -65,8 +65,10 @@ def upsetrate_board(rows: Sequence[UpsetrateRow], *,
         upsetrate_judged.judged_total_diff)
 
 
-def upsetrate_summary(board: UpsetrateBoard) -> UpsetrateSummary:
+def upsetrate_summary(board: UpsetrateBoard, *,
+                   upsetrate_floor_bp: int = 2000) -> UpsetrateSummary:
     """Headline verdict: overall rate against the declared floor."""
     return UpsetrateSummary(
-        summary_verdict("upsetrate", board.upsetrate_overall_bp, 2000),
+        summary_verdict("upsetrate", board.upsetrate_overall_bp,
+                        upsetrate_floor_bp),
         board.upsetrate_binding, board.upsetrate_overall_bp)
