@@ -65,8 +65,10 @@ def safetymargin_board(rows: Sequence[SafetymarginRow], *,
         safetymargin_judged.judged_total_diff)
 
 
-def safetymargin_summary(board: SafetymarginBoard) -> SafetymarginSummary:
+def safetymargin_summary(board: SafetymarginBoard, *,
+                   safetymargin_floor_bp: int = 5000) -> SafetymarginSummary:
     """Headline verdict: overall rate against the declared floor."""
     return SafetymarginSummary(
-        summary_verdict("safetymargin", board.safetymargin_overall_bp, 5000),
+        summary_verdict("safetymargin", board.safetymargin_overall_bp,
+                        safetymargin_floor_bp),
         board.safetymargin_binding, board.safetymargin_overall_bp)

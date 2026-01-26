@@ -65,8 +65,10 @@ def tenureclock_board(rows: Sequence[TenureclockRow], *,
         tenureclock_judged.judged_total_diff)
 
 
-def tenureclock_summary(board: TenureclockBoard) -> TenureclockSummary:
+def tenureclock_summary(board: TenureclockBoard, *,
+                   tenureclock_floor_bp: int = 10000) -> TenureclockSummary:
     """Headline verdict: overall rate against the declared floor."""
     return TenureclockSummary(
-        summary_verdict("tenureclock", board.tenureclock_overall_bp, 10000),
+        summary_verdict("tenureclock", board.tenureclock_overall_bp,
+                        tenureclock_floor_bp),
         board.tenureclock_binding, board.tenureclock_overall_bp)

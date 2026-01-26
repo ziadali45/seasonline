@@ -65,8 +65,10 @@ def goalhistory_board(rows: Sequence[GoalhistoryRow], *,
         goalhistory_judged.judged_total_diff)
 
 
-def goalhistory_summary(board: GoalhistoryBoard) -> GoalhistorySummary:
+def goalhistory_summary(board: GoalhistoryBoard, *,
+                   goalhistory_floor_bp: int = 2500) -> GoalhistorySummary:
     """Headline verdict: overall rate against the declared floor."""
     return GoalhistorySummary(
-        summary_verdict("goalhistory", board.goalhistory_overall_bp, 2500),
+        summary_verdict("goalhistory", board.goalhistory_overall_bp,
+                        goalhistory_floor_bp),
         board.goalhistory_binding, board.goalhistory_overall_bp)

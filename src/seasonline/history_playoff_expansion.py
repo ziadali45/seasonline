@@ -65,8 +65,10 @@ def playoffgrowth_board(rows: Sequence[PlayoffgrowthRow], *,
         playoffgrowth_judged.judged_total_diff)
 
 
-def playoffgrowth_summary(board: PlayoffgrowthBoard) -> PlayoffgrowthSummary:
+def playoffgrowth_summary(board: PlayoffgrowthBoard, *,
+                   playoffgrowth_floor_bp: int = 8000) -> PlayoffgrowthSummary:
     """Headline verdict: overall rate against the declared floor."""
     return PlayoffgrowthSummary(
-        summary_verdict("playoffgrowth", board.playoffgrowth_overall_bp, 8000),
+        summary_verdict("playoffgrowth", board.playoffgrowth_overall_bp,
+                        playoffgrowth_floor_bp),
         board.playoffgrowth_binding, board.playoffgrowth_overall_bp)

@@ -65,8 +65,10 @@ def survivalrate_board(rows: Sequence[SurvivalrateRow], *,
         survivalrate_judged.judged_total_diff)
 
 
-def survivalrate_summary(board: SurvivalrateBoard) -> SurvivalrateSummary:
+def survivalrate_summary(board: SurvivalrateBoard, *,
+                   survivalrate_floor_bp: int = 5000) -> SurvivalrateSummary:
     """Headline verdict: overall rate against the declared floor."""
     return SurvivalrateSummary(
-        summary_verdict("survivalrate", board.survivalrate_overall_bp, 5000),
+        summary_verdict("survivalrate", board.survivalrate_overall_bp,
+                        survivalrate_floor_bp),
         board.survivalrate_binding, board.survivalrate_overall_bp)
