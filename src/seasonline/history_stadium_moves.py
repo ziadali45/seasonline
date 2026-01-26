@@ -65,8 +65,10 @@ def groundmove_board(rows: Sequence[GroundmoveRow], *,
         groundmove_judged.judged_total_diff)
 
 
-def groundmove_summary(board: GroundmoveBoard) -> GroundmoveSummary:
+def groundmove_summary(board: GroundmoveBoard, *,
+                   groundmove_floor_bp: int = 8000) -> GroundmoveSummary:
     """Headline verdict: overall rate against the declared floor."""
     return GroundmoveSummary(
-        summary_verdict("groundmove", board.groundmove_overall_bp, 8000),
+        summary_verdict("groundmove", board.groundmove_overall_bp,
+                        groundmove_floor_bp),
         board.groundmove_binding, board.groundmove_overall_bp)
