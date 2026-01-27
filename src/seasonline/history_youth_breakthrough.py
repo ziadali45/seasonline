@@ -65,8 +65,10 @@ def breakthrough_board(rows: Sequence[BreakthroughRow], *,
         breakthrough_judged.judged_total_diff)
 
 
-def breakthrough_summary(board: BreakthroughBoard) -> BreakthroughSummary:
+def breakthrough_summary(board: BreakthroughBoard, *,
+                   breakthrough_floor_bp: int = 2000) -> BreakthroughSummary:
     """Headline verdict: overall rate against the declared floor."""
     return BreakthroughSummary(
-        summary_verdict("breakthrough", board.breakthrough_overall_bp, 2000),
+        summary_verdict("breakthrough", board.breakthrough_overall_bp,
+                        breakthrough_floor_bp),
         board.breakthrough_binding, board.breakthrough_overall_bp)

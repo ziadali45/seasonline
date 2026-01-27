@@ -65,8 +65,10 @@ def caseclosure_board(rows: Sequence[CaseclosureRow], *,
         caseclosure_judged.judged_total_diff)
 
 
-def caseclosure_summary(board: CaseclosureBoard) -> CaseclosureSummary:
+def caseclosure_summary(board: CaseclosureBoard, *,
+                   caseclosure_floor_bp: int = 8000) -> CaseclosureSummary:
     """Headline verdict: overall rate against the declared floor."""
     return CaseclosureSummary(
-        summary_verdict("caseclosure", board.caseclosure_overall_bp, 8000),
+        summary_verdict("caseclosure", board.caseclosure_overall_bp,
+                        caseclosure_floor_bp),
         board.caseclosure_binding, board.caseclosure_overall_bp)

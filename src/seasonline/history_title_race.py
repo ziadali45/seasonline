@@ -65,8 +65,10 @@ def titlerace_board(rows: Sequence[TitleraceRow], *,
         titlerace_judged.judged_total_diff)
 
 
-def titlerace_summary(board: TitleraceBoard) -> TitleraceSummary:
+def titlerace_summary(board: TitleraceBoard, *,
+                   titlerace_floor_bp: int = 3000) -> TitleraceSummary:
     """Headline verdict: overall rate against the declared floor."""
     return TitleraceSummary(
-        summary_verdict("titlerace", board.titlerace_overall_bp, 3000),
+        summary_verdict("titlerace", board.titlerace_overall_bp,
+                        titlerace_floor_bp),
         board.titlerace_binding, board.titlerace_overall_bp)

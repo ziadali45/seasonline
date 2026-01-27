@@ -65,8 +65,10 @@ def spendcover_board(rows: Sequence[SpendcoverRow], *,
         spendcover_judged.judged_total_diff)
 
 
-def spendcover_summary(board: SpendcoverBoard) -> SpendcoverSummary:
+def spendcover_summary(board: SpendcoverBoard, *,
+                   spendcover_floor_bp: int = 9000) -> SpendcoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return SpendcoverSummary(
-        summary_verdict("spendcover", board.spendcover_overall_bp, 9000),
+        summary_verdict("spendcover", board.spendcover_overall_bp,
+                        spendcover_floor_bp),
         board.spendcover_binding, board.spendcover_overall_bp)

@@ -65,8 +65,10 @@ def changingcover_board(rows: Sequence[ChangingcoverRow], *,
         changingcover_judged.judged_total_diff)
 
 
-def changingcover_summary(board: ChangingcoverBoard) -> ChangingcoverSummary:
+def changingcover_summary(board: ChangingcoverBoard, *,
+                   changingcover_floor_bp: int = 9500) -> ChangingcoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return ChangingcoverSummary(
-        summary_verdict("changingcover", board.changingcover_overall_bp, 9500),
+        summary_verdict("changingcover", board.changingcover_overall_bp,
+                        changingcover_floor_bp),
         board.changingcover_binding, board.changingcover_overall_bp)

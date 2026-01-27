@@ -65,8 +65,10 @@ def womensgrowth_board(rows: Sequence[WomensgrowthRow], *,
         womensgrowth_judged.judged_total_diff)
 
 
-def womensgrowth_summary(board: WomensgrowthBoard) -> WomensgrowthSummary:
+def womensgrowth_summary(board: WomensgrowthBoard, *,
+                   womensgrowth_floor_bp: int = 5000) -> WomensgrowthSummary:
     """Headline verdict: overall rate against the declared floor."""
     return WomensgrowthSummary(
-        summary_verdict("womensgrowth", board.womensgrowth_overall_bp, 5000),
+        summary_verdict("womensgrowth", board.womensgrowth_overall_bp,
+                        womensgrowth_floor_bp),
         board.womensgrowth_binding, board.womensgrowth_overall_bp)
