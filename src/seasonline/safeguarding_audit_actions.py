@@ -65,8 +65,10 @@ def auditclosure_board(rows: Sequence[AuditclosureRow], *,
         auditclosure_judged.judged_total_diff)
 
 
-def auditclosure_summary(board: AuditclosureBoard) -> AuditclosureSummary:
+def auditclosure_summary(board: AuditclosureBoard, *,
+                   auditclosure_floor_bp: int = 8500) -> AuditclosureSummary:
     """Headline verdict: overall rate against the declared floor."""
     return AuditclosureSummary(
-        summary_verdict("auditclosure", board.auditclosure_overall_bp, 8500),
+        summary_verdict("auditclosure", board.auditclosure_overall_bp,
+                        auditclosure_floor_bp),
         board.auditclosure_binding, board.auditclosure_overall_bp)

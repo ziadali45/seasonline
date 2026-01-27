@@ -65,8 +65,10 @@ def pricehistory_board(rows: Sequence[PricehistoryRow], *,
         pricehistory_judged.judged_total_diff)
 
 
-def pricehistory_summary(board: PricehistoryBoard) -> PricehistorySummary:
+def pricehistory_summary(board: PricehistoryBoard, *,
+                   pricehistory_floor_bp: int = 6000) -> PricehistorySummary:
     """Headline verdict: overall rate against the declared floor."""
     return PricehistorySummary(
-        summary_verdict("pricehistory", board.pricehistory_overall_bp, 6000),
+        summary_verdict("pricehistory", board.pricehistory_overall_bp,
+                        pricehistory_floor_bp),
         board.pricehistory_binding, board.pricehistory_overall_bp)
