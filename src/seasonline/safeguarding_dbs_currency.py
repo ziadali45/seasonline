@@ -65,8 +65,10 @@ def dbscover_board(rows: Sequence[DbscoverRow], *,
         dbscover_judged.judged_total_diff)
 
 
-def dbscover_summary(board: DbscoverBoard) -> DbscoverSummary:
+def dbscover_summary(board: DbscoverBoard, *,
+                   dbscover_floor_bp: int = 9800) -> DbscoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return DbscoverSummary(
-        summary_verdict("dbscover", board.dbscover_overall_bp, 9800),
+        summary_verdict("dbscover", board.dbscover_overall_bp,
+                        dbscover_floor_bp),
         board.dbscover_binding, board.dbscover_overall_bp)

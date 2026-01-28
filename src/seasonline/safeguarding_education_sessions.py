@@ -65,8 +65,10 @@ def educationcover_board(rows: Sequence[EducationcoverRow], *,
         educationcover_judged.judged_total_diff)
 
 
-def educationcover_summary(board: EducationcoverBoard) -> EducationcoverSummary:
+def educationcover_summary(board: EducationcoverBoard, *,
+                   educationcover_floor_bp: int = 9000) -> EducationcoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return EducationcoverSummary(
-        summary_verdict("educationcover", board.educationcover_overall_bp, 9000),
+        summary_verdict("educationcover", board.educationcover_overall_bp,
+                        educationcover_floor_bp),
         board.educationcover_binding, board.educationcover_overall_bp)

@@ -65,8 +65,10 @@ def reportcover_board(rows: Sequence[ReportcoverRow], *,
         reportcover_judged.judged_total_diff)
 
 
-def reportcover_summary(board: ReportcoverBoard) -> ReportcoverSummary:
+def reportcover_summary(board: ReportcoverBoard, *,
+                   reportcover_floor_bp: int = 9000) -> ReportcoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return ReportcoverSummary(
-        summary_verdict("reportcover", board.reportcover_overall_bp, 9000),
+        summary_verdict("reportcover", board.reportcover_overall_bp,
+                        reportcover_floor_bp),
         board.reportcover_binding, board.reportcover_overall_bp)
