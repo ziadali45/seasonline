@@ -65,8 +65,10 @@ def onlinecover_board(rows: Sequence[OnlinecoverRow], *,
         onlinecover_judged.judged_total_diff)
 
 
-def onlinecover_summary(board: OnlinecoverBoard) -> OnlinecoverSummary:
+def onlinecover_summary(board: OnlinecoverBoard, *,
+                   onlinecover_floor_bp: int = 9000) -> OnlinecoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return OnlinecoverSummary(
-        summary_verdict("onlinecover", board.onlinecover_overall_bp, 9000),
+        summary_verdict("onlinecover", board.onlinecover_overall_bp,
+                        onlinecover_floor_bp),
         board.onlinecover_binding, board.onlinecover_overall_bp)

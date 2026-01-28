@@ -66,8 +66,10 @@ def nutritioncover_board(rows: Sequence[NutritioncoverRow], *,
         nutritioncover_judged.judged_total_diff)
 
 
-def nutritioncover_summary(board: NutritioncoverBoard) -> NutritioncoverSummary:
+def nutritioncover_summary(board: NutritioncoverBoard, *,
+                   nutritioncover_floor_bp: int = 9000) -> NutritioncoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return NutritioncoverSummary(
-        summary_verdict("nutritioncover", board.nutritioncover_overall_bp, 9000),
+        summary_verdict("nutritioncover", board.nutritioncover_overall_bp,
+                        nutritioncover_floor_bp),
         board.nutritioncover_binding, board.nutritioncover_overall_bp)

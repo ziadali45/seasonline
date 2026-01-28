@@ -65,8 +65,10 @@ def mentorcover_board(rows: Sequence[MentorcoverRow], *,
         mentorcover_judged.judged_total_diff)
 
 
-def mentorcover_summary(board: MentorcoverBoard) -> MentorcoverSummary:
+def mentorcover_summary(board: MentorcoverBoard, *,
+                   mentorcover_floor_bp: int = 9000) -> MentorcoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return MentorcoverSummary(
-        summary_verdict("mentorcover", board.mentorcover_overall_bp, 9000),
+        summary_verdict("mentorcover", board.mentorcover_overall_bp,
+                        mentorcover_floor_bp),
         board.mentorcover_binding, board.mentorcover_overall_bp)

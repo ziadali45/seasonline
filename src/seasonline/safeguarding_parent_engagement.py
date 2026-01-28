@@ -65,8 +65,10 @@ def parentreach_board(rows: Sequence[ParentreachRow], *,
         parentreach_judged.judged_total_diff)
 
 
-def parentreach_summary(board: ParentreachBoard) -> ParentreachSummary:
+def parentreach_summary(board: ParentreachBoard, *,
+                   parentreach_floor_bp: int = 7000) -> ParentreachSummary:
     """Headline verdict: overall rate against the declared floor."""
     return ParentreachSummary(
-        summary_verdict("parentreach", board.parentreach_overall_bp, 7000),
+        summary_verdict("parentreach", board.parentreach_overall_bp,
+                        parentreach_floor_bp),
         board.parentreach_binding, board.parentreach_overall_bp)

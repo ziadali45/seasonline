@@ -65,8 +65,10 @@ def consentcover_board(rows: Sequence[ConsentcoverRow], *,
         consentcover_judged.judged_total_diff)
 
 
-def consentcover_summary(board: ConsentcoverBoard) -> ConsentcoverSummary:
+def consentcover_summary(board: ConsentcoverBoard, *,
+                   consentcover_floor_bp: int = 9800) -> ConsentcoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return ConsentcoverSummary(
-        summary_verdict("consentcover", board.consentcover_overall_bp, 9800),
+        summary_verdict("consentcover", board.consentcover_overall_bp,
+                        consentcover_floor_bp),
         board.consentcover_binding, board.consentcover_overall_bp)
