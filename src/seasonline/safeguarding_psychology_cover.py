@@ -65,8 +65,10 @@ def psychcover_board(rows: Sequence[PsychcoverRow], *,
         psychcover_judged.judged_total_diff)
 
 
-def psychcover_summary(board: PsychcoverBoard) -> PsychcoverSummary:
+def psychcover_summary(board: PsychcoverBoard, *,
+                   psychcover_floor_bp: int = 9000) -> PsychcoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return PsychcoverSummary(
-        summary_verdict("psychcover", board.psychcover_overall_bp, 9000),
+        summary_verdict("psychcover", board.psychcover_overall_bp,
+                        psychcover_floor_bp),
         board.psychcover_binding, board.psychcover_overall_bp)

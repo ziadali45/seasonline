@@ -65,8 +65,10 @@ def travelcover_board(rows: Sequence[TravelcoverRow], *,
         travelcover_judged.judged_total_diff)
 
 
-def travelcover_summary(board: TravelcoverBoard) -> TravelcoverSummary:
+def travelcover_summary(board: TravelcoverBoard, *,
+                   travelcover_floor_bp: int = 9000) -> TravelcoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return TravelcoverSummary(
-        summary_verdict("travelcover", board.travelcover_overall_bp, 9000),
+        summary_verdict("travelcover", board.travelcover_overall_bp,
+                        travelcover_floor_bp),
         board.travelcover_binding, board.travelcover_overall_bp)

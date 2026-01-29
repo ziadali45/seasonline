@@ -65,8 +65,10 @@ def transportcover_board(rows: Sequence[TransportcoverRow], *,
         transportcover_judged.judged_total_diff)
 
 
-def transportcover_summary(board: TransportcoverBoard) -> TransportcoverSummary:
+def transportcover_summary(board: TransportcoverBoard, *,
+                   transportcover_floor_bp: int = 9500) -> TransportcoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return TransportcoverSummary(
-        summary_verdict("transportcover", board.transportcover_overall_bp, 9500),
+        summary_verdict("transportcover", board.transportcover_overall_bp,
+                        transportcover_floor_bp),
         board.transportcover_binding, board.transportcover_overall_bp)

@@ -65,8 +65,10 @@ def referralclock_board(rows: Sequence[ReferralclockRow], *,
         referralclock_judged.judged_total_diff)
 
 
-def referralclock_summary(board: ReferralclockBoard) -> ReferralclockSummary:
+def referralclock_summary(board: ReferralclockBoard, *,
+                   referralclock_floor_bp: int = 10000) -> ReferralclockSummary:
     """Headline verdict: overall rate against the declared floor."""
     return ReferralclockSummary(
-        summary_verdict("referralclock", board.referralclock_overall_bp, 10000),
+        summary_verdict("referralclock", board.referralclock_overall_bp,
+                        referralclock_floor_bp),
         board.referralclock_binding, board.referralclock_overall_bp)

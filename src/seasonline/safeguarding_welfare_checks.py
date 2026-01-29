@@ -65,8 +65,10 @@ def welfarecover_board(rows: Sequence[WelfarecoverRow], *,
         welfarecover_judged.judged_total_diff)
 
 
-def welfarecover_summary(board: WelfarecoverBoard) -> WelfarecoverSummary:
+def welfarecover_summary(board: WelfarecoverBoard, *,
+                   welfarecover_floor_bp: int = 9500) -> WelfarecoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return WelfarecoverSummary(
-        summary_verdict("welfarecover", board.welfarecover_overall_bp, 9500),
+        summary_verdict("welfarecover", board.welfarecover_overall_bp,
+                        welfarecover_floor_bp),
         board.welfarecover_binding, board.welfarecover_overall_bp)
