@@ -65,8 +65,10 @@ def trainingcover_board(rows: Sequence[TrainingcoverRow], *,
         trainingcover_judged.judged_total_diff)
 
 
-def trainingcover_summary(board: TrainingcoverBoard) -> TrainingcoverSummary:
+def trainingcover_summary(board: TrainingcoverBoard, *,
+                   trainingcover_floor_bp: int = 9500) -> TrainingcoverSummary:
     """Headline verdict: overall rate against the declared floor."""
     return TrainingcoverSummary(
-        summary_verdict("trainingcover", board.trainingcover_overall_bp, 9500),
+        summary_verdict("trainingcover", board.trainingcover_overall_bp,
+                        trainingcover_floor_bp),
         board.trainingcover_binding, board.trainingcover_overall_bp)
