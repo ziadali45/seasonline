@@ -23,6 +23,12 @@ def test_gateflow_rates_binding_and_summary() -> None:
     assert summary.gateflow_summary_verdict == "gateflow_summary_watch"
     assert summary.gateflow_summary_binding == "east gate"
     assert summary.gateflow_summary_overall_bp == 8444
+    assert gateflow_summary(
+        board, gateflow_floor_bp=8000).gateflow_summary_verdict == (
+        "gateflow_summary_strong")
+    assert gateflow_summary(
+        board, gateflow_floor_bp=9000).gateflow_summary_verdict == (
+        "gateflow_summary_watch")
 
 
 def test_gateflow_refusals() -> None:
