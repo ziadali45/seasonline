@@ -163,9 +163,10 @@ def test_refusal_batch_runs_cases_and_labels_failures() -> None:
     with refusal_batch("probe_batch") as batch:
         batch.case("probe_one", lambda: refuse("probe_one"))
         batch.case("probe_two", lambda: refuse("probe_two"))
-    with pytest.raises(AssertionError, match="refusal batch probe_wrong"):
-        with refusal_batch("probe_wrong") as batch:
-            batch.case("probe_one", lambda: refuse("probe_other"))
-    with pytest.raises(AssertionError, match="refusal batch probe_empty is empty"):
-        with refusal_batch("probe_empty"):
-            pass
+    with (pytest.raises(AssertionError, match="refusal batch probe_wrong"),
+          refusal_batch("probe_wrong") as batch):
+        batch.case("probe_one", lambda: refuse("probe_other"))
+    with (pytest.raises(AssertionError,
+                        match="refusal batch probe_empty is empty"),
+          refusal_batch("probe_empty")):
+        pass
