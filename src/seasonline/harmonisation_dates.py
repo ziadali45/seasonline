@@ -14,6 +14,7 @@ from datetime import date, timedelta
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _dates_bad
+from seasonline.errors import refuse_range
 from seasonline.harmonisation import DatedFixture, checked_fixtures
 
 
@@ -43,9 +44,8 @@ def free_date_lines(fixtures: Sequence[DatedFixture], *, from_on: date, to_on: d
     _dates_bad(to_on < from_on, "harm_free_span", "free-date range ends before it starts")
     _dates_bad((to_on - from_on).days > 366, "harm_free_span",
                "free-date range must lie within 367 days")
-    _dates_bad(not 0 <= min_rest_days <= 14, "harm_free_rest",
-               "free-date minimum rest must lie in 0..14 days")
-    _dates_bad(not 1 <= limit <= 60, "harm_free_limit", "free-date limit must lie in 1..60")
+    refuse_range(min_rest_days, 0, 14, 'harm_free_rest', 'free-date minimum rest', ' days')
+    refuse_range(limit, 1, 60, 'harm_free_limit', 'free-date limit')
     _dates_bad(any(not club.strip() for club in clubs)
                or len(set(clubs)) != len(clubs), "harm_free_clubs",
                "free-date clubs must be named once each")
@@ -97,8 +97,7 @@ def displacement_lines(postponed: Sequence[tuple[DatedFixture, date]],
     the delay.  Moving a fixture earlier than its original
     date is not a postponement and refuses.
     """
-    _dates_bad(not 0 <= min_gap_days <= 30, "harm_displaced_gap",
-               "displacement minimum gap must lie in 0..30 days")
+    refuse_range(min_gap_days, 0, 30, 'harm_displaced_gap', 'displacement minimum gap', ' days')
     _dates_bad(not postponed, "harm_displaced_empty",
                "at least one postponed fixture is required")
     displaced_calendar = checked_fixtures(fixtures)

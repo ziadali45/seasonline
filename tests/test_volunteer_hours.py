@@ -6,12 +6,12 @@ from tests.factories import refused
 
 
 def test_hours_concentration_and_caps() -> None:
-    board = hours_board([
+    board = hours_board((
         VolunteerHours("Alex", 220, 40),
         VolunteerHours("Ben", 180, 32),
         VolunteerHours("Cal", 60, 12),
         VolunteerHours("Dee", 40, 8),
-    ])
+    ))
     assert board.hours_total == 500
     assert board.hours_top_two_share_bp == 8000
     assert board.hours_verdict == "concentrated"

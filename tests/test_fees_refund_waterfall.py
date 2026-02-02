@@ -2,9 +2,8 @@
 
 import random
 
-from seasonline.errors import InputError
 from seasonline.fees_refund_waterfall import RefundSource, refund_waterfall
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 SOURCES = (
     RefundSource("alloc-old", 1, 10, "allocated", 4000, "2026-08-01"),
@@ -32,12 +31,16 @@ def test_refund_waterfall_blockers() -> None:
 
 
 def test_refund_waterfall_input_refusals() -> None:
-    assert_refusals([("refund_amount", lambda: refund_waterfall(0, SOURCES)),
-        ("refund_kind", lambda: refund_waterfall(1, (
-            RefundSource("x", 1, None, "cash", 100, "2026-08-01"),))),
-        ("refund_source", lambda: refund_waterfall(1, SOURCES + SOURCES[:1])),
-        ("refund_available", lambda: refund_waterfall(1, (
-            RefundSource("x", 1, None, "unallocated", -1, "2026-08-01"),)))],InputError)
+    with refusal_batch("refund_waterfall_input_refusals") as case:
+        case('refund_amount', lambda: refund_waterfall(0, SOURCES))
+        case("refund_kind", lambda: refund_waterfall(1, (
+            RefundSource("x", 1, None, "cash", 100, "2026-08-01"),)))
+        case("refund_source", lambda: refund_waterfall(1, SOURCES + SOURCES[:1]))
+        case('refund_available',
+             lambda: refund_waterfall(
+                 1,
+                 (RefundSource('x', 1, None, 'unallocated', -1, '2026-08-01'),),
+             ))
 
 
 def test_refund_waterfall_property_slices_sum_to_amount() -> None:

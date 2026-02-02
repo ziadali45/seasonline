@@ -122,3 +122,22 @@ def test_refuse_negative_names_owner_and_code() -> None:
     refuse_negative("x_negative", "band 'U12'", 0, 3)
     with refused("x_negative", InputError):
         refuse_negative("x_negative", "band 'U12'", 3, -1)
+
+
+def test_refuse_range_bounds_and_message() -> None:
+    from seasonline.errors import InputError, refuse_range
+    from tests.factories import refusal_batch
+
+    refuse_range(0, 0, 14, "rest_range", "minimum rest", " days")
+    refuse_range(14, 0, 14, "rest_range", "minimum rest", " days")
+    with refusal_batch("refuse_range_bounds") as case:
+        case("rest_range", lambda: refuse_range(-1, 0, 14, "rest_range",
+                                                "minimum rest", " days"))
+        case("rest_range", lambda: refuse_range(15, 0, 14, "rest_range",
+                                                "minimum rest", " days"))
+    try:
+        refuse_range(15, 0, 14, "rest_range", "minimum rest", " days")
+    except InputError as caught:
+        assert caught.message == "minimum rest must lie in 0..14 days"
+    else:
+        raise AssertionError("refuse_range accepted an out-of-range value")

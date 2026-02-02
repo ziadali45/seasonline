@@ -15,7 +15,7 @@ from seasonline.break_density import density_board
 from seasonline.errors import RefusalError
 from seasonline.international_breaks import BreakFact, BreakFixture, break_board
 from seasonline.repository import Repository
-from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, LIVE_FIXTURE_SQL
+from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, LIVE_FIXTURE_SQL, SEASON_WHERE
 from seasonline.timeutil import parse_date
 
 
@@ -65,7 +65,7 @@ def season_weekend_density(repo: Repository, season_id: int, *,
     season, _day = repo.season_at(season_id, as_of)
     rounds_row = repo.store.query_one(
         "SELECT MAX(f.round_number) AS rounds FROM fixtures f"
-        + FIXTURE_DIVISION_JOIN + " WHERE d.season_id = ?", (season_id,))
+        + FIXTURE_DIVISION_JOIN + SEASON_WHERE, (season_id,))
     rounds = int(rounds_row["rounds"] or 0) if rounds_row else 0
     if not rounds:
         raise RefusalError("density_no_rounds",

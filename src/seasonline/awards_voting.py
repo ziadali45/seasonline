@@ -17,7 +17,7 @@ from dataclasses import dataclass as _tally_fact_dc
 from dataclasses import dataclass as _tally_line_dc
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty
+from seasonline.errors import refuse_empty, refuse_range
 from seasonline.errors import refuse_input_if as _vote_bad
 from seasonline.money import basis_points_of
 from seasonline.timeutil import parse_date
@@ -66,15 +66,11 @@ def shortlist_lines(facts: Sequence[NomineeFact], *, min_appearances: int = 5,
     rates are exact basis points beside the blockers.
     """
     refuse_empty(facts, "vote_nominees_empty", "at least one nominee is required")
-    _vote_bad(not 0 <= min_appearances <= 200, "vote_min_appearances",
-              "minimum appearances must lie in 0..200")
-    _vote_bad(not 1 <= minutes_per_start <= 300, "vote_minutes_per_start",
-              "minutes per start must lie in 1..300")
-    _vote_bad(not 0 <= min_minutes <= 100000, "vote_min_minutes",
-              "minimum modelled minutes must lie in 0..100000")
-    _vote_bad(not 0 <= max_cases <= 100, "vote_max_cases",
-              "maximum discipline cases must lie in 0..100")
-    _vote_bad(not 0 <= max_cards <= 200, "vote_max_cards", "maximum cards must lie in 0..200")
+    refuse_range(min_appearances, 0, 200, 'vote_min_appearances', 'minimum appearances')
+    refuse_range(minutes_per_start, 1, 300, 'vote_minutes_per_start', 'minutes per start')
+    refuse_range(min_minutes, 0, 100000, 'vote_min_minutes', 'minimum modelled minutes')
+    refuse_range(max_cases, 0, 100, 'vote_max_cases', 'maximum discipline cases')
+    refuse_range(max_cards, 0, 200, 'vote_max_cards', 'maximum cards')
     _vote_bad(any(nominee.nom_award_id < 1 or not nominee.nom_award.strip()
                   or not nominee.nom_subject.strip() for nominee in facts),
               "vote_nominee_names", "nominee award and subject must be named")
@@ -154,8 +150,7 @@ def turnout_verdict(*, opens_on: str, closes_on: str, as_of: str,
     _vote_bad(eligible_voters < 1, "vote_eligible_voters", "eligible voters must be at least one")
     _vote_bad(ballots_cast < 0 or ballots_cast > eligible_voters, "vote_ballots_cast",
               "ballots cast must lie within eligible voters")
-    _vote_bad(not 1 <= quorum_bp <= 10000, "vote_quorum",
-              "quorum must lie in 1..10000 basis points")
+    refuse_range(quorum_bp, 1, 10000, 'vote_quorum', 'quorum', ' basis points')
     turnout = basis_points_of(ballots_cast, eligible_voters)
     state = ("not_open" if reading < opens else
              "open" if reading <= closes else "closed")

@@ -5,8 +5,7 @@ from datetime import date
 import pytest
 
 from seasonline import season_lifecycle as life
-from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_phase_order_is_the_season_story() -> None:
@@ -44,10 +43,11 @@ def test_allowed_targets_include_early_archive_only_early() -> None:
 
 
 def test_unknown_phase_and_status_refuse_with_codes() -> None:
-    assert_refusals([("season_phase_unknown", lambda: life.phase_index("pre-season")),
-        ("season_phase_unknown", lambda: life.status_of_phase("")),
-        ("season_status_unknown", lambda: life.phase_of_status("live")),
-        ("season_phase_unknown", lambda: life.classify_move("play", "finals")),], InputError)
+    with refusal_batch("unknown_phase_and_status_refuse_with_codes") as case:
+        case('season_phase_unknown', lambda: life.phase_index('pre-season'))
+        case("season_phase_unknown", lambda: life.status_of_phase(""))
+        case("season_status_unknown", lambda: life.phase_of_status("live"))
+        case('season_phase_unknown', lambda: life.classify_move('play', 'finals'))
 
 
 def test_phase_comparisons_follow_lifecycle_order() -> None:

@@ -4,9 +4,9 @@ from seasonline import domain_playoffs
 from seasonline.errors import InputError
 from seasonline.repository import Repository
 from tests.factories import (
-    assert_refusals,
     bracket_rows,
     make_bracket,
+    refusal_batch,
     refused,
     seed_bracket,
     slot_winner,
@@ -17,8 +17,9 @@ def test_seed_order_fold() -> None:
     assert domain_playoffs.seed_order(2) == [1, 2]
     assert domain_playoffs.seed_order(4) == [1, 4, 2, 3]
     assert domain_playoffs.seed_order(8) == [1, 8, 4, 5, 2, 7, 3, 6]
-    assert_refusals([("bracket_size", lambda: domain_playoffs.seed_order(6)),
-                     ("bracket_size", lambda: domain_playoffs.seed_order(1))],InputError)
+    with refusal_batch("seed_order_fold") as case:
+        case('bracket_size', lambda: domain_playoffs.seed_order(6))
+        case('bracket_size', lambda: domain_playoffs.seed_order(1))
 
 
 def test_bracket_seeding_from_standings(repo: Repository, played: dict) -> None:

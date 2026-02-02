@@ -2,9 +2,8 @@
 
 import random
 
-from seasonline.errors import InputError
 from seasonline.matchday_reporting import MatchdayFixtureFacts, assess_matchday_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def _facts(fixture_id: int, kickoff: str = "15:00", status: str = "scheduled",
@@ -29,11 +28,12 @@ def test_matchday_board_exact_readiness() -> None:
 
 
 def test_matchday_board_refusals_and_property() -> None:
-    board_cases = (("matchday_officials", lambda: assess_matchday_board(
-            fixtures=(), required_officials=-1)), ("matchday_sheets", lambda: assess_matchday_board(
-            fixtures=(_facts(1, sheets=3),))), ("matchday_confirmed", lambda: assess_matchday_board(
-            fixtures=(_facts(1, officials=-1),))),)
-    assert_refusals(board_cases, InputError)
+    with refusal_batch("matchday_board_refusals_and_property_board_cases") as case:
+        case('matchday_officials',
+             lambda: assess_matchday_board(fixtures=(), required_officials=-1))
+        case('matchday_sheets', lambda: assess_matchday_board(fixtures=(_facts(1, sheets=3),)))
+        case('matchday_confirmed',
+             lambda: assess_matchday_board(fixtures=(_facts(1, officials=-1),)))
     empty_board = assess_matchday_board(fixtures=())
     assert empty_board.ok and empty_board.readiness_basis_points == 0
     board_rng = random.Random(20261229)
@@ -95,13 +95,13 @@ def test_matchday_scoring_refusals_and_property() -> None:
         assess_matchday_scoring,
     )
 
-    scoring_cases = (("scoring_home_score", lambda: assess_matchday_scoring(
-            results=(MatchdayResultFacts(1, -1, 0, None, True),))),
-        ("scoring_away_score", lambda: assess_matchday_scoring(
-            results=(MatchdayResultFacts(1, 0, -2, None, True),))),
-        ("scoring_attendance", lambda: assess_matchday_scoring(
-            results=(MatchdayResultFacts(1, 1, 0, -5, True),))),)
-    assert_refusals(scoring_cases, InputError)
+    with refusal_batch("matchday_scoring_refusals_and_property_scoring_cases") as case:
+        case('scoring_home_score',
+             lambda: assess_matchday_scoring(results=(MatchdayResultFacts(1, -1, 0, None, True),)))
+        case("scoring_away_score", lambda: assess_matchday_scoring(
+            results=(MatchdayResultFacts(1, 0, -2, None, True),)))
+        case('scoring_attendance',
+             lambda: assess_matchday_scoring(results=(MatchdayResultFacts(1, 1, 0, -5, True),)))
     scoring_rng = random.Random(20261230)
     for _scoring_trial in range(150):
         rows = tuple(MatchdayResultFacts(
@@ -150,11 +150,11 @@ def test_team_workload_exact_congestion() -> None:
 def test_team_workload_refusals_and_property() -> None:
     from seasonline.matchday_reporting import assess_team_workload
 
-    workload_cases = (("workload_window", lambda: assess_team_workload(
-            as_of="2026-09-01", fixture_dates=(), window_days=0)),
-        ("workload_rest", lambda: assess_team_workload(
-            as_of="2026-09-01", fixture_dates=(), min_rest_days=-1)),)
-    assert_refusals(workload_cases, InputError)
+    with refusal_batch("team_workload_refusals_and_property_workload_cases") as case:
+        case('workload_window',
+             lambda: assess_team_workload(as_of='2026-09-01', fixture_dates=(), window_days=0))
+        case('workload_rest',
+             lambda: assess_team_workload(as_of='2026-09-01', fixture_dates=(), min_rest_days=-1))
     workload_rng = random.Random(20270105)
     for _workload_trial in range(120):
         dates = tuple(f"2026-09-{workload_rng.randint(1, 28):02d}"

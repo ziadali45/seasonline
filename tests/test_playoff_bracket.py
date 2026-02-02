@@ -1,14 +1,13 @@
 """Field plan and bye seeding: non-power-of-two playoff fields."""
 
 from seasonline import playoff_bracket
-from seasonline.errors import InputError
 from seasonline.repository import Repository
 from tests.factories import (
-    assert_refusals,
     bracket_rows,
     league_setup,
     make_bracket,
     played_division,
+    refusal_batch,
     seed_bracket,
 )
 
@@ -23,12 +22,12 @@ def test_field_plan_sizes_and_byes() -> None:
     assert playoff_bracket.bye_seeds(8) == ()
     assert playoff_bracket.bye_seeds(9) == (1, 4, 5, 2, 7, 3, 6)
     assert playoff_bracket.field_plan(2).rounds == ("final",)
-    assert_refusals(
-        [("bracket_entrants", lambda: playoff_bracket.field_plan(1)),
-         ("bracket_entrants", lambda: playoff_bracket.field_plan(65)),
-         ("bracket_size", lambda: playoff_bracket.seed_order(6)),
-         ("bracket_round", lambda: playoff_bracket.size_for_round("play-in")),
-         ("bracket_seed", lambda: playoff_bracket.chalk_path(7, 6))],InputError)
+    with refusal_batch("field_plan_sizes_and_byes") as case:
+        case('bracket_entrants', lambda: playoff_bracket.field_plan(1))
+        case("bracket_entrants", lambda: playoff_bracket.field_plan(65))
+        case("bracket_size", lambda: playoff_bracket.seed_order(6))
+        case("bracket_round", lambda: playoff_bracket.size_for_round("play-in"))
+        case('bracket_seed', lambda: playoff_bracket.chalk_path(7, 6))
 
 
 def test_first_round_pairings_fold_with_byes() -> None:

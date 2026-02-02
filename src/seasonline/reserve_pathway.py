@@ -15,6 +15,7 @@ from typing import NamedTuple
 
 from seasonline.board_shapes import verdict_count
 from seasonline.errors import refuse_input_if as _dual_bad
+from seasonline.errors import refuse_range
 from seasonline.money import basis_points_of
 
 
@@ -82,10 +83,9 @@ def dual_registration_board(entries: Sequence[DualEntry], *,
     floored once; a player with no appearances yet is clear at
     zero rather than refused for a share that does not exist.
     """
-    _dual_bad(not 1 <= combined_cap <= 80, "dual_combined_cap",
-              "combined appearance cap must lie in 1..80")
-    _dual_bad(not 0 <= senior_share_cap_bp <= 10_000, "dual_senior_share_cap",
-              "senior share cap must lie in 0..10000 basis points")
+    refuse_range(combined_cap, 1, 80, 'dual_combined_cap', 'combined appearance cap')
+    refuse_range(senior_share_cap_bp, 0, 10000,
+                 'dual_senior_share_cap', 'senior share cap', ' basis points')
     lines: list[DualLine] = []
     for dual_entry in _checked_dual(entries):
         combined = dual_entry.dual_youth_appearances + dual_entry.dual_senior_appearances
@@ -154,8 +154,7 @@ def reserve_callup_board(entries: Sequence[CallUpEntry], *,
     for players the club has already moved up, whose remaining
     cover is reported as zero because the cap no longer binds.
     """
-    _dual_bad(not 1 <= senior_cap <= 30, "callup_senior_cap",
-              "senior call-up cap must lie in 1..30")
+    refuse_range(senior_cap, 1, 30, 'callup_senior_cap', 'senior call-up cap')
     _dual_bad(not entries, "callup_entries_empty",
               "at least one reserve player is required")
     _dual_bad(any(callup_entry.callup_player_id < 1 for callup_entry in entries),

@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 from seasonline.errors import InputError
 from seasonline.fees_reporting import InvoiceFacts, assess_collection_curve
-from tests.factories import assert_refusals
+from tests.factories import assert_refusals, refusal_batch
 
 AS_OF = date(2026, 12, 1)
 
@@ -92,14 +92,17 @@ def test_payer_concentration_exact_ranking() -> None:
 def test_payer_concentration_refusals_and_property() -> None:
     from seasonline.fees_reporting import PartyBalance, assess_payer_concentration
 
-    concentration_cases = (("concentration_top_n", lambda: assess_payer_concentration(
-            parties=(), top_n=0)), ("concentration_threshold", lambda: assess_payer_concentration(
-            parties=(), concentration_threshold_basis_points=10001)),
-        ("concentration_billed", lambda: assess_payer_concentration(
-            parties=(PartyBalance("team:1", "Alpha", -1, 0),))),
-        ("concentration_balance", lambda: assess_payer_concentration(
-            parties=(PartyBalance("team:1", "Alpha", 100, -1),))),)
-    assert_refusals(concentration_cases, InputError)
+    with refusal_batch("payer_concentration_refusals_and_property_concentration_cases") as case:
+        case('concentration_top_n', lambda: assess_payer_concentration(parties=(), top_n=0))
+        case('concentration_threshold',
+             lambda: assess_payer_concentration(parties=(),
+             concentration_threshold_basis_points=10001))
+        case("concentration_billed", lambda: assess_payer_concentration(
+            parties=(PartyBalance("team:1", "Alpha", -1, 0),)))
+        case('concentration_balance',
+             lambda: assess_payer_concentration(
+                 parties=(PartyBalance('team:1', 'Alpha', 100, -1),),
+             ))
     concentration_rng = random.Random(20270101)
     for _concentration_trial in range(150):
         payer_rows = tuple(PartyBalance(f"team:{index + 1}", f"Team {index + 1}",
@@ -149,9 +152,8 @@ def test_due_horizon_exact_buckets() -> None:
 def test_due_horizon_refusals_and_property() -> None:
     from seasonline.fees_reporting import assess_due_horizon
 
-    horizon_cases = (("horizon_days", lambda: assess_due_horizon(
-            as_of=AS_OF, invoices=(), horizon_days=0)),)
-    assert_refusals(horizon_cases, InputError)
+    with refusal_batch("due_horizon_refusals_and_property_horizon_cases") as case:
+        case('horizon_days', lambda: assess_due_horizon(as_of=AS_OF, invoices=(), horizon_days=0))
     horizon_rng = random.Random(20270102)
     for _horizon_trial in range(150):
         due_rows = tuple(_invoice(# horizon property rows

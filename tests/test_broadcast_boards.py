@@ -1,8 +1,7 @@
 """Broadcast window boards over stored kickoffs."""
 
 from seasonline.broadcast_boards import win_lines
-from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 from tests.test_broadcast import media_row
 
 
@@ -21,11 +20,10 @@ def test_win_lines_exact_verdicts_and_blockers() -> None:
 
 
 def test_win_lines_refuses_inverted_window() -> None:
-    assert_refusals((("media_win_span",
-                      lambda: win_lines((media_row(),), earliest_minutes=1200,
-                                        latest_minutes=600)),
-                     ("media_prime_start",
-                      lambda: win_lines((media_row(),), prime_start_minutes=300))), InputError)
+    with refusal_batch("win_lines_refuses_inverted_window") as case:
+        case('media_win_span',
+             lambda: win_lines((media_row(),), earliest_minutes=1200, latest_minutes=600))
+        case('media_prime_start', lambda: win_lines((media_row(),), prime_start_minutes=300))
 
 
 def test_black_lines_exact_zones() -> None:
@@ -49,13 +47,12 @@ def test_black_lines_refuses_bad_span() -> None:
 
     from seasonline.broadcast_boards import black_lines
 
-    assert_refusals((("media_blackout_span", lambda: black_lines((media_row(),),
-                                          blackout_on=date(2026, 9, 5),
-                                          blackout_start_minutes=1200,
-                                          blackout_end_minutes=600)),
-                     ("media_blackout_buffer", lambda: black_lines((media_row(),),
-                                          blackout_on=date(2026, 9, 5),
-                                          buffer_minutes=721))), InputError)
+    with refusal_batch("black_lines_refuses_bad_span") as case:
+        case('media_blackout_span',
+             lambda: black_lines((media_row(),), blackout_on=date(2026, 9, 5),
+             blackout_start_minutes=1200, blackout_end_minutes=600))
+        case('media_blackout_buffer',
+             lambda: black_lines((media_row(),), blackout_on=date(2026, 9, 5), buffer_minutes=721))
 
 
 def test_feat_lines_exact_readiness_and_score() -> None:
@@ -78,10 +75,9 @@ def test_feat_lines_exact_readiness_and_score() -> None:
 def test_feat_lines_refuses_bad_capacity() -> None:
     from seasonline.broadcast_boards import feat_lines
 
-    assert_refusals((("media_feat_capacity",
-                      lambda: feat_lines((media_row(),), min_capacity=-1)),
-                     ("media_feat_evening",
-                      lambda: feat_lines((media_row(),), evening_minutes=1440))), InputError)
+    with refusal_batch("feat_lines_refuses_bad_capacity") as case:
+        case('media_feat_capacity', lambda: feat_lines((media_row(),), min_capacity=-1))
+        case('media_feat_evening', lambda: feat_lines((media_row(),), evening_minutes=1440))
 
 
 def test_disp_lines_exact_knock_on() -> None:
@@ -105,5 +101,5 @@ def test_disp_lines_exact_knock_on() -> None:
 def test_disp_lines_refuses_bad_turnaround() -> None:
     from seasonline.broadcast_boards import disp_lines
 
-    assert_refusals((("media_disp_turnaround",
-                      lambda: disp_lines((media_row(),), turnaround_minutes=-1)),), InputError)
+    with refusal_batch("disp_lines_refuses_bad_turnaround") as case:
+        case('media_disp_turnaround', lambda: disp_lines((media_row(),), turnaround_minutes=-1))

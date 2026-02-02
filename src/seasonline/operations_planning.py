@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _ops_bad
+from seasonline.errors import refuse_range
 
 
 class RankedNominee(NamedTuple):
@@ -154,7 +155,7 @@ def incident_escalation(severity: int, prior_count: int, *,
     """Severity x recurrence matrix (bumps +1/+2/+3 for 1/2-3/4+ priors, +1 if
     vulnerable, capped at level 5); safeguarding joins notify from level 3.
     """
-    _ops_bad(not 1 <= severity <= 5, "incident_severity_range", "severity must lie in 1..5")
+    refuse_range(severity, 1, 5, 'incident_severity_range', 'severity')
     _ops_bad(prior_count < 0, "incident_prior_negative", "prior count below zero")
     bump = 0 if prior_count == 0 else 1 if prior_count == 1 else 2 if prior_count <= 3 else 3
     level = min(5, severity + bump + (1 if vulnerable_involved else 0))
@@ -208,8 +209,8 @@ def send_window_plan(first_send: datetime, message_count: int, *, min_gap_hours:
     """
     _ops_bad(first_send.tzinfo is None or first_send.utcoffset() is None, "campaign_send_naive",
              "first send must carry a timezone")
-    _ops_bad(not 1 <= message_count <= 52, "campaign_message_count", "count must lie in 1..52")
-    _ops_bad(not 1 <= min_gap_hours <= 168, "campaign_gap_hours", "gap must lie in 1..168h")
+    refuse_range(message_count, 1, 52, 'campaign_message_count', 'count')
+    refuse_range(min_gap_hours, 1, 168, 'campaign_gap_hours', 'gap', 'h')
     _check_quiet(quiet_start, quiet_end)
     current = _after_quiet(first_send, quiet_start, quiet_end)
     plan = [current]

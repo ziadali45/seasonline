@@ -4,7 +4,7 @@ import random
 
 from seasonline.errors import InputError
 from seasonline.venue_certification import VenueFacts, certify_venue
-from tests.factories import assert_refusals
+from tests.factories import assert_refusals, refusal_batch
 
 
 def test_certification_levels_and_next_blockers() -> None:
@@ -34,14 +34,12 @@ def test_certification_boundary_capacity_and_lux() -> None:
 
 
 def test_certification_refusals() -> None:
-    certification_cases = (("venue_capacity_negative",
-         lambda: certify_venue(VenueFacts(-1, 0, "grass", 1))), ("venue_floodlight_lux",
-         lambda: certify_venue(VenueFacts(100, 5001, "grass", 1))),
-        ("venue_surface", lambda: certify_venue(VenueFacts(100, 0, "mud", 1))),
-        ("venue_pitches_range", lambda: certify_venue(VenueFacts(100, 0, "grass", 0))),
-        ("venue_changing_rooms", lambda: certify_venue(VenueFacts(100, 0, "grass", 1, 41))),
-    )
-    assert_refusals(certification_cases, InputError)
+    with refusal_batch("certification_refusals_certification_cases") as case:
+        case('venue_capacity_negative', lambda: certify_venue(VenueFacts(-1, 0, 'grass', 1)))
+        case('venue_floodlight_lux', lambda: certify_venue(VenueFacts(100, 5001, 'grass', 1)))
+        case("venue_surface", lambda: certify_venue(VenueFacts(100, 0, "mud", 1)))
+        case("venue_pitches_range", lambda: certify_venue(VenueFacts(100, 0, "grass", 0)))
+        case("venue_changing_rooms", lambda: certify_venue(VenueFacts(100, 0, "grass", 1, 41)))
 
 
 def test_certification_property_capacity_monotonicity() -> None:
@@ -139,12 +137,12 @@ def test_hosting_inspection_gates_and_refusals() -> None:
         as_of="2026-02-01", valid_months=12)
     stale = hosting_verdict(hosting_stadium, division_tier=1, inspection=stale_inspection)
     assert stale.hosting_blockers == ("inspection_expired:1d",)
-    hosting_cases = (("venue_hosting_tier",
-         lambda: hosting_verdict(hosting_stadium, division_tier=21)), ("venue_safety_bp",
-         lambda: hosting_verdict(hosting_stadium, division_tier=1, safety_bp=0)),
-        ("venue_expected_attendance", lambda: hosting_verdict(
-            hosting_stadium, division_tier=1, expected_attendance=-1)),)
-    assert_refusals(hosting_cases, InputError)
+    with refusal_batch("hosting_inspection_gates_and_refusals_hosting_cases") as case:
+        case('venue_hosting_tier', lambda: hosting_verdict(hosting_stadium, division_tier=21))
+        case('venue_safety_bp',
+             lambda: hosting_verdict(hosting_stadium, division_tier=1, safety_bp=0))
+        case('venue_expected_attendance',
+             lambda: hosting_verdict(hosting_stadium, division_tier=1, expected_attendance=-1))
 
 
 def test_venue_certification_adapter_over_stored_row(repo) -> None:

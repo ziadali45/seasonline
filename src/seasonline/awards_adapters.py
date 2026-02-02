@@ -13,6 +13,7 @@ from seasonline.awards_voting import NomineeFact, shortlist_lines, turnout_verdi
 from seasonline.board_shapes import board_lines, season_board, verdict_count
 from seasonline.matchday_sheets import parse_player_ids
 from seasonline.repository import Repository
+from seasonline.sql_shapes import FIXTURE_DIVISION_JOIN, SEASON_WHERE
 
 
 def _nominee_facts(repo: Repository, season_id: int,
@@ -27,11 +28,11 @@ def _nominee_facts(repo: Repository, season_id: int,
         " (SELECT COUNT(*) FROM suspensions s WHERE s.player_id = a.player_id"
         " AND s.starts_on <= ?) AS suspensions,"
         " (SELECT COUNT(*) FROM match_events e JOIN fixtures f ON f.id = e.fixture_id"
-        " JOIN divisions d ON d.id = f.division_id WHERE d.season_id = ?"
+        + FIXTURE_DIVISION_JOIN + " WHERE d.season_id = ?"
         " AND e.player_id = a.player_id AND e.status != 'void'"
         " AND e.event_type IN ('goal','penalty')) AS goals,"
         " (SELECT COUNT(*) FROM match_events e JOIN fixtures f ON f.id = e.fixture_id"
-        " JOIN divisions d ON d.id = f.division_id WHERE d.season_id = ?"
+        + FIXTURE_DIVISION_JOIN + " WHERE d.season_id = ?"
         " AND e.player_id = a.player_id AND e.status != 'void'"
         " AND e.event_type IN ('yellow-card','red-card')) AS cards"
         " FROM awards a LEFT JOIN players p ON p.id = a.player_id"
@@ -39,8 +40,8 @@ def _nominee_facts(repo: Repository, season_id: int,
         " WHERE a.season_id = ? ORDER BY a.name, a.id",
         (as_of, as_of, season_id, season_id, season_id))
     sheet_rows = repo.store.query("SELECT ts.starters, ts.substitutes FROM team_sheets ts"
-        " JOIN fixtures f ON f.id = ts.fixture_id" " JOIN divisions d ON d.id = f.division_id"
-        " WHERE d.season_id = ? AND f.scheduled_on <= ?"
+        " JOIN fixtures f ON f.id = ts.fixture_id" + FIXTURE_DIVISION_JOIN
+        + SEASON_WHERE + " AND f.scheduled_on <= ?"
         " AND ts.status != 'withdrawn'", (season_id, as_of))
     starts: dict[int, int] = {}
     nominee_appearances: dict[int, int] = {}

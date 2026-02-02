@@ -1,16 +1,15 @@
 """Floodlight energy board."""
 
-from seasonline.errors import InputError
 from seasonline.floodlight_energy import FloodlightVenue, floodlight_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_floodlight_cost_and_payback_exact() -> None:
-    board = floodlight_board([
+    board = floodlight_board((
         FloodlightVenue("Arena", 200, 300, 120, 4000000),
         FloodlightVenue("Old Ground", 150, 200, 140, 3000000),
         FloodlightVenue("Dome", 80, 400, 80, 1000000),
-    ], tariff_cents_per_kwh=30)
+    ), tariff_cents_per_kwh=30)
     by_venue = {line.floodlight_line_venue: line
                 for line in board.floodlight_lines}
     arena = by_venue["Arena"]
@@ -39,11 +38,10 @@ def test_floodlight_retrofit_pays() -> None:
 
 
 def test_floodlight_refusals() -> None:
-    assert_refusals([
-        ("floodlight_no_venues",
-         lambda: floodlight_board([], tariff_cents_per_kwh=30)),
-        ("floodlight_count_negative",
+    with refusal_batch("floodlight_refusals") as case:
+        case("floodlight_no_venues",
+         lambda: floodlight_board([], tariff_cents_per_kwh=30))
+        case("floodlight_count_negative",
          lambda: floodlight_board(
              [FloodlightVenue("Arena", -1, 1, 1, 1)],
-             tariff_cents_per_kwh=30)),
-    ], InputError)
+             tariff_cents_per_kwh=30))

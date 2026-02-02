@@ -6,11 +6,11 @@ from tests.factories import refused
 
 
 def test_parity_shares_gaps_and_verdicts() -> None:
-    board = parity_board([
+    board = parity_board((
         CategoryFact("women", 10, 200, 90, 4000),
         CategoryFact("men", 12, 300, 132, 5000),
         CategoryFact("girls", 4, 0, 0, 1000),
-    ])
+    ))
     by_name = {line.parity_line_name: line for line in board.parity_board_lines}
     assert board.parity_board_total_players == 500
     assert by_name["women"].parity_line_player_share_bp == 4000

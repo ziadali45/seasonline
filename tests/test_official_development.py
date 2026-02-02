@@ -3,7 +3,7 @@
 from datetime import date, timedelta
 
 from seasonline.official_development import DevAssignment, DevOfficialFact, checked_officials
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 DEV_SEP5 = date(2026, 9, 5)
 
@@ -32,15 +32,15 @@ def dev_official(oid: int, name: str, *, grade: int = 4, role: str = "referee",
 def test_checked_officials_sort_by_name_and_refuse_malformed_facts() -> None:
     dev_panel = (dev_official(2, "Zoe Ref"), dev_official(1, "Amy Ref"))
     assert [fact.dev_name for fact in checked_officials(dev_panel)] == ["Amy Ref", "Zoe Ref"]
-    assert_refusals((("dev_officials_empty", lambda: checked_officials(())),
-        ("dev_official_duplicate", lambda: checked_officials(
-            (dev_official(3, "A Ref"), dev_official(3, "B Ref")))),
-        ("dev_official_grade", lambda: checked_officials((dev_official(4, "C Ref", grade=11),))),
-        ("dev_assignment_duplicate", lambda: checked_officials((dev_official(5, "D Ref",
-            assignments=(dev_assignment(1), dev_assignment(1, days=7))),))),
-        ("dev_confirmed_after_fixture", lambda: checked_officials((dev_official(6, "E Ref",
-            assignments=(dev_assignment(2, confirmed_days_before=-1),)),))),
-    ))
+    with refusal_batch("checked_officials_sort_by_name_and_refuse_malformed_facts") as case:
+        case('dev_officials_empty', lambda: checked_officials(()))
+        case("dev_official_duplicate", lambda: checked_officials(
+            (dev_official(3, "A Ref"), dev_official(3, "B Ref"))))
+        case("dev_official_grade", lambda: checked_officials((dev_official(4, "C Ref", grade=11),)))
+        case("dev_assignment_duplicate", lambda: checked_officials((dev_official(5, "D Ref",
+            assignments=(dev_assignment(1), dev_assignment(1, days=7))),)))
+        case("dev_confirmed_after_fixture", lambda: checked_officials((dev_official(6, "E Ref",
+            assignments=(dev_assignment(2, confirmed_days_before=-1),)),)))
 
 
 def test_progression_ready_developing_blocked_and_top_grade() -> None:
@@ -67,9 +67,9 @@ def test_progression_ready_developing_blocked_and_top_grade() -> None:
     assert prog_board[2].prog_verdict == "blocked"
     assert "no_shows:1" in prog_board[2].prog_blockers
     assert prog_board[3].prog_verdict == "top_grade" and prog_board[3].prog_next_grade is None
-    assert_refusals((("dev_min_completed", lambda: progression_lines(prog_panel,
-            min_completed=0)), ("dev_min_observed", lambda: progression_lines(
-            prog_panel, min_observed=101))))
+    with refusal_batch("progression_ready_developing_blocked_and_top_grade") as case:
+        case('dev_min_completed', lambda: progression_lines(prog_panel, min_completed=0))
+        case('dev_min_observed', lambda: progression_lines(prog_panel, min_observed=101))
 
 
 def test_fatigue_board_counts_duties_rest_and_travel_exactly() -> None:
@@ -95,10 +95,10 @@ def test_fatigue_board_counts_duties_rest_and_travel_exactly() -> None:
     assert fat_calm.fat_shortest_gap_days == 13
     fat_idle = next(row for row in fat_board if row.fat_official == "Idle Ref")
     assert fat_idle.fat_busiest_starts_on is None and fat_idle.fat_weekend_share_bp == 0
-    assert_refusals((("dev_fatigue_window", lambda: fatigue_lines(fat_panel,
-            as_of=DEV_SEP5, window_days=0)), ("dev_fatigue_cap", lambda: fatigue_lines(
-            fat_panel, as_of=DEV_SEP5, max_in_window=32)), ("dev_fatigue_rest",
-            lambda: fatigue_lines(fat_panel, as_of=DEV_SEP5, min_rest_days=15))))
+    with refusal_batch("fatigue_board_counts_duties_rest_and_travel_exactly") as case:
+        case('dev_fatigue_window', lambda: fatigue_lines(fat_panel, as_of=DEV_SEP5, window_days=0))
+        case('dev_fatigue_cap', lambda: fatigue_lines(fat_panel, as_of=DEV_SEP5, max_in_window=32))
+        case('dev_fatigue_rest', lambda: fatigue_lines(fat_panel, as_of=DEV_SEP5, min_rest_days=15))
 
 
 def test_mentor_pairing_prefers_gap_role_city_and_other_division() -> None:
@@ -123,10 +123,10 @@ def test_mentor_pairing_prefers_gap_role_city_and_other_division() -> None:
     assert mentor_lone.mentor_name == "Club Mentor"  # tie broken by name
     mentor_capped = mentor_lines(mentor_panel, max_mentees=1)
     assert sum(1 for row in mentor_capped if row.mentor_verdict == "paired") == 2
-    assert_refusals((("dev_mentee_grade", lambda: mentor_lines(mentor_panel,
-            mentee_max_grade=10)), ("dev_mentor_gap", lambda: mentor_lines(
-            mentor_panel, min_grade_gap=0)), ("dev_mentor_capacity",
-            lambda: mentor_lines(mentor_panel, max_mentees=21))))
+    with refusal_batch("mentor_pairing_prefers_gap_role_city_and_other_division") as case:
+        case('dev_mentee_grade', lambda: mentor_lines(mentor_panel, mentee_max_grade=10))
+        case('dev_mentor_gap', lambda: mentor_lines(mentor_panel, min_grade_gap=0))
+        case('dev_mentor_capacity', lambda: mentor_lines(mentor_panel, max_mentees=21))
 
 
 def test_observation_trend_halves_and_role_consistency() -> None:
@@ -150,8 +150,9 @@ def test_observation_trend_halves_and_role_consistency() -> None:
     assert obs_watched.obs_tiers_covered == (1, 2) and obs_watched.obs_verdict == "observed"
     assert obs_board[0].obs_verdict == "rarely_observed" and obs_board[0].obs_trend == "flat"
     assert obs_board[1].obs_verdict == "unobserved" and obs_board[1].obs_modal_role is None
-    assert_refusals((("dev_observed_share", lambda: observation_lines(
-        obs_panel, min_observed_share_bp=10_001)),))
+    with refusal_batch("observation_trend_halves_and_role_consistency") as case:
+        case('dev_observed_share',
+             lambda: observation_lines(obs_panel, min_observed_share_bp=10001))
 
 
 def test_reliability_decided_offers_and_confirmation_lead() -> None:
@@ -176,8 +177,8 @@ def test_reliability_decided_offers_and_confirmation_lead() -> None:
     assert rel_board[0].rel_blockers == ("no_shows:1", "reliability:0bp")
     assert rel_board[2].rel_verdict == "no_offers"
     assert rel_board[2].rel_median_confirm_lead_days is None
-    assert_refusals((("dev_late_confirm", lambda: reliability_lines(
-        rel_panel, late_confirm_days=31)),))
+    with refusal_batch("reliability_decided_offers_and_confirmation_lead") as case:
+        case('dev_late_confirm', lambda: reliability_lines(rel_panel, late_confirm_days=31))
 
 
 def test_pathway_summary_composes_boards_and_licence_expiry() -> None:
@@ -201,12 +202,14 @@ def test_pathway_summary_composes_boards_and_licence_expiry() -> None:
     assert path_board[0].path_verdict == "blocked"
     assert "licence:expired:11d" in path_board[0].blockers
     assert "progression:completed:1/12" in path_board[0].blockers
-    assert_refusals((("dev_pathway_panel_mismatch", lambda: pathway_lines(
-            progression_lines(path_panel), fatigue_lines(path_panel[:1], as_of=DEV_SEP5),
-            reliability_lines(path_panel), (), as_of=DEV_SEP5)),
-        ("dev_licence_warn", lambda: pathway_lines(progression_lines(path_panel),
-            fatigue_lines(path_panel, as_of=DEV_SEP5), reliability_lines(path_panel), (),
-            as_of=DEV_SEP5, licence_warn_days=366))))
+    with refusal_batch("pathway_summary_composes_boards_and_licence_expiry") as case:
+        case('dev_pathway_panel_mismatch',
+             lambda: pathway_lines(progression_lines(path_panel), fatigue_lines(path_panel[:1],
+             as_of=DEV_SEP5), reliability_lines(path_panel), (), as_of=DEV_SEP5))
+        case('dev_licence_warn',
+             lambda: pathway_lines(progression_lines(path_panel), fatigue_lines(path_panel,
+             as_of=DEV_SEP5), reliability_lines(path_panel), (), as_of=DEV_SEP5,
+             licence_warn_days=366))
 
 
 def test_pathway_boards_are_order_independent_and_bounded() -> None:

@@ -1,16 +1,15 @@
 """Hospitality inventory board."""
 
-from seasonline.errors import InputError
 from seasonline.hospitality_inventory import HospitalityUnit, hospitality_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_hospitality_occupancy_and_unsold_value() -> None:
-    board = hospitality_board([
+    board = hospitality_board((
         HospitalityUnit("executive boxes", 20, 20, 500000),
         HospitalityUnit("club seats", 500, 300, 20000),
         HospitalityUnit("lounge passes", 200, 180, 5000),
-    ])
+    ))
     by_unit = {line.hospitality_line_unit: line
                for line in board.hospitality_lines}
     assert by_unit["executive boxes"].hospitality_line_verdict == "sold_out"
@@ -23,10 +22,9 @@ def test_hospitality_occupancy_and_unsold_value() -> None:
 
 
 def test_hospitality_refusals() -> None:
-    assert_refusals([
-        ("hospitality_no_units", lambda: hospitality_board([])),
-        ("hospitality_oversold",
-         lambda: hospitality_board([HospitalityUnit("boxes", 10, 11, 100)])),
-        ("hospitality_count_negative",
-         lambda: hospitality_board([HospitalityUnit("boxes", -1, 0, 100)])),
-    ], InputError)
+    with refusal_batch("hospitality_refusals") as case:
+        case("hospitality_no_units", lambda: hospitality_board([]))
+        case("hospitality_oversold",
+         lambda: hospitality_board([HospitalityUnit("boxes", 10, 11, 100)]))
+        case("hospitality_count_negative",
+         lambda: hospitality_board([HospitalityUnit("boxes", -1, 0, 100)]))

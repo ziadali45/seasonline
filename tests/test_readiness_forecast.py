@@ -3,7 +3,7 @@
 from seasonline.errors import InputError
 from seasonline.readiness_forecast import CertFact, certification_expiry_forecast
 from seasonline.repository import Repository
-from tests.factories import assert_refusals
+from tests.factories import assert_refusals, refusal_batch
 
 CERT_FACTS = (CertFact("venue", "Arena", "insurance", "2026-08-01"),
     CertFact("venue", "Arena", "licence", "2026-09-20"),
@@ -85,11 +85,12 @@ def test_official_grade_coverage_by_tier() -> None:
     grade_lower = official_grade_coverage(grade_facts, division_tier=6)
     assert grade_lower.coverage_eligible == 3
     assert grade_lower.coverage_blockers == ()
-    assert_refusals((("coverage_tier", lambda: required_official_level(0)),
-        ("grade_level", lambda: official_grade_coverage(
-            (OfficialFact("Ref", "referee", 11),), division_tier=1)),
-        ("coverage_crew", lambda: official_grade_coverage(
-            (), division_tier=1, crew_per_fixture=0)),), InputError)
+    with refusal_batch("official_grade_coverage_by_tier") as case:
+        case('coverage_tier', lambda: required_official_level(0))
+        case("grade_level", lambda: official_grade_coverage(
+            (OfficialFact("Ref", "referee", 11),), division_tier=1))
+        case('coverage_crew',
+             lambda: official_grade_coverage((), division_tier=1, crew_per_fixture=0))
 
 
 def test_division_official_coverage_board(repo: Repository) -> None:

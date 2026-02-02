@@ -15,6 +15,7 @@ from dataclasses import dataclass as _census_dataclass
 from seasonline.errors import require_input
 from seasonline.money import basis_points_of
 from seasonline.repository import Repository
+from seasonline.sql_shapes import REGISTRATION_PLAYER_NAME_JOIN, REGISTRATION_TEAM_JOIN
 from seasonline.timeutil import age_on, as_of_date, parse_date
 from seasonline.verdicts import BlockerVerdict
 
@@ -99,9 +100,8 @@ def division_census(repo: Repository, division_id: int, *,
     census_division = repo.get("division", division_id)
     census_day = as_of_date(as_of)
     player_rows = repo.store.query(
-        "SELECT p.date_of_birth FROM registrations r"
-        " JOIN players p ON p.id = r.player_id"
-        " JOIN teams t ON t.id = r.team_id"
+        "SELECT p.date_of_birth FROM registrations r" + REGISTRATION_PLAYER_NAME_JOIN +
+        REGISTRATION_TEAM_JOIN +
         " WHERE t.division_id = ? AND r.status = 'approved'"
         " ORDER BY p.date_of_birth, p.id", (division_id,))
     census_ages = [age_on(parse_date(str(row["date_of_birth"]),

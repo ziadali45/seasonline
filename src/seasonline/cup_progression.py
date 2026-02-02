@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _cup_bad
+from seasonline.errors import refuse_range
 
 
 class QualifierFact(NamedTuple):
@@ -45,8 +46,7 @@ def audit_group_handoff(qualifiers: Sequence[QualifierFact],
     team that never qualified are both named, because either
     means the draw was not the one the groups produced.
     """
-    _cup_bad(not 1 <= qualifiers_per_group <= 8, "handoff_per_group",
-             "qualifiers per group must lie in 1..8")
+    refuse_range(qualifiers_per_group, 1, 8, 'handoff_per_group', 'qualifiers per group')
     handoff_findings: list[str] = []
     handoff_groups: dict[str, list[QualifierFact]] = {}
     for handoff_fact in qualifiers:

@@ -14,6 +14,7 @@ from datetime import date, timedelta
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _pattern_bad
+from seasonline.errors import refuse_range
 from seasonline.money import basis_points_of
 from seasonline.safeguarding import CONCERN_CATEGORIES, CONCERN_SEVERITIES
 
@@ -83,10 +84,8 @@ def repeat_patterns(records: Sequence[ConcernRecord], *, as_of: date,
     are missing data, not a dangerous ground.
     """
     _checked_records(records, empty_code="pattern_records_empty")
-    _pattern_bad(not 1 <= window_days <= 3650, "pattern_window",
-                 "pattern window must lie in 1..3650 days")
-    _pattern_bad(not 2 <= threshold <= 50, "pattern_threshold",
-                 "pattern threshold must lie in 2..50")
+    refuse_range(window_days, 1, 3650, 'pattern_window', 'pattern window', ' days')
+    refuse_range(threshold, 2, 50, 'pattern_threshold', 'pattern threshold')
     record_ids = [record.record_case_id for record in records]
     _pattern_bad(len(set(record_ids)) != len(record_ids),
                  "pattern_duplicate", "a concern record clusters once")
@@ -173,8 +172,7 @@ def anonymised_aggregate(records: Sequence[ConcernRecord], *,
     zero identifies nobody.
     """
     _checked_records(records, empty_code="aggregate_records_empty")
-    _pattern_bad(not 2 <= minimum_cell <= 50, "aggregate_minimum_cell",
-                 "minimum publishable cell must lie in 2..50")
+    refuse_range(minimum_cell, 2, 50, 'aggregate_minimum_cell', 'minimum publishable cell')
     counts: dict[tuple[str, str], int] = {}
     for aggregate_record in records:
         cell_key = (aggregate_record.record_category,

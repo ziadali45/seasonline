@@ -6,8 +6,7 @@ from seasonline.cup_progression import (
     cup_order_findings,
     cup_round_order,
 )
-from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 QUALIFIERS = (
     QualifierFact("A", 1, "Alpha"), QualifierFact("A", 2, "Beta"),
@@ -42,9 +41,9 @@ def test_cup_round_order_and_findings() -> None:
     cup_early = (("groups", 12, 10), ("quarter-final", 4, 1))
     assert cup_order_findings(cup_early) == (
         "round_started_before_groups_complete:quarter-final",)
-    assert_refusals((("handoff_per_group", lambda: audit_group_handoff(
-            (), (), qualifiers_per_group=0)),
-        ("cup_round_counts", lambda: cup_round_order((("final", 1, 2),))),), InputError)
+    with refusal_batch("cup_round_order_and_findings") as case:
+        case('handoff_per_group', lambda: audit_group_handoff((), (), qualifiers_per_group=0))
+        case('cup_round_counts', lambda: cup_round_order((('final', 1, 2),)))
 
 
 def test_bracket_completion_forecast_remaining_work() -> None:

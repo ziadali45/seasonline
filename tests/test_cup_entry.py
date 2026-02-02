@@ -1,7 +1,7 @@
 """Exact tests for cup entry gates, seeding pots and draw pairing."""
 
 from seasonline.cup_entry import CupEntrant, cup_entry_field
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def _entrant(team: int, name: str, tier: int, position: int,
@@ -37,14 +37,15 @@ def test_entry_gates_accumulate_and_window_is_inclusive():
 
 def test_entry_refusals_are_typed():
     good = [_entrant(1, "Alpha", 1, 1)]
-    assert_refusals([("cup_entrants_empty", lambda: cup_entry_field([])),
-                     ("cup_min_tier", lambda: cup_entry_field(good, min_tier=0)), ("cup_max_tier",
-                      lambda: cup_entry_field(good, min_tier=3, max_tier=2)), ("cup_min_squad",
-                      lambda: cup_entry_field(good, min_registered_players=61)),
-                     ("cup_entrant_duplicate", lambda: cup_entry_field(good + good)),
-                     ("cup_entrant_tier", lambda: cup_entry_field([_entrant(1, "A", 21, 1)])),
-                     ("cup_entrant_position", lambda: cup_entry_field([_entrant(1, "A", 1, 0)])),
-                     ("cup_entrant_name", lambda: cup_entry_field([_entrant(1, " ", 1, 1)]))])
+    with refusal_batch("entry_refusals_are_typed") as case:
+        case('cup_entrants_empty', lambda: cup_entry_field([]))
+        case('cup_min_tier', lambda: cup_entry_field(good, min_tier=0))
+        case('cup_max_tier', lambda: cup_entry_field(good, min_tier=3, max_tier=2))
+        case('cup_min_squad', lambda: cup_entry_field(good, min_registered_players=61))
+        case("cup_entrant_duplicate", lambda: cup_entry_field(good + good))
+        case("cup_entrant_tier", lambda: cup_entry_field([_entrant(1, "A", 21, 1)]))
+        case("cup_entrant_position", lambda: cup_entry_field([_entrant(1, "A", 1, 0)]))
+        case('cup_entrant_name', lambda: cup_entry_field([_entrant(1, ' ', 1, 1)]))
 
 
 def _field_of(count: int):
@@ -63,8 +64,9 @@ def test_seeding_pots_are_near_equal_larger_first():
         (3, (7, 8), 7, 8), (4, (9, 10), 9, 10)]
     assert [pot.pot_names for pot in seeding_pots(_field_of(4), pot_count=4)] == [
         ("Team01",), ("Team02",), ("Team03",), ("Team04",)]
-    assert_refusals([("cup_pot_count", lambda: seeding_pots(_field_of(4), pot_count=0)),
-                     ("cup_pots_above_field", lambda: seeding_pots(_field_of(3), pot_count=4))])
+    with refusal_batch("seeding_pots_are_near_equal_larger_first") as case:
+        case('cup_pot_count', lambda: seeding_pots(_field_of(4), pot_count=0))
+        case('cup_pots_above_field', lambda: seeding_pots(_field_of(3), pot_count=4))
 
 
 def test_bye_allocation_top_seeds_rest_preliminary_plays():
@@ -107,9 +109,9 @@ def test_pot_group_draw_snakes_and_balances_rank_sums():
         (1, 8, 9), (2, 7, 10), (3, 6, 11), (4, 5, 12)]
     assert [group.group_rank_sum for group in groups] == [18, 19, 20, 21]
     assert groups[0].group_names == ("Team01", "Team08", "Team09")
-    assert_refusals([("cup_group_count", lambda: pot_group_draw(_field_of(12), group_count=1)),
-                     ("cup_groups_remainder",
-                      lambda: pot_group_draw(_field_of(10), group_count=4))])
+    with refusal_batch("pot_group_draw_snakes_and_balances_rank_sums") as case:
+        case('cup_group_count', lambda: pot_group_draw(_field_of(12), group_count=1))
+        case('cup_groups_remainder', lambda: pot_group_draw(_field_of(10), group_count=4))
 
 
 def test_pot_group_draw_property_groups_partition_the_field():

@@ -6,11 +6,11 @@ from tests.factories import refused
 
 
 def test_formation_blockers_named() -> None:
-    board = formation_board([
+    board = formation_board((
         TeamProposal("Girls U14", 16, 14, 1, 1, 18, 14),
         TeamProposal("Girls U12", 9, 12, 0, 1, 10, 14),
         TeamProposal("Boys U10", 15, 12, 1, 0, 16, 14),
-    ])
+    ))
     by_name = {line.formation_name: line for line in board.formation_lines}
     assert by_name["Girls U14"].formation_verdict == "viable"
     assert by_name["Girls U12"].formation_blockers == (

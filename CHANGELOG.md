@@ -4,6 +4,25 @@ All notable changes to Seasonline are recorded here. Versions follow
 semantic versioning; the version in `pyproject.toml` and
 `seasonline.__version__` move together with release tags.
 
+## 0.9.0 — 2026-12-27
+
+Finals weekend, historical comparison, club finance,
+safeguarding and broadcast planning depth
+(505 commands; 38 entities, 23 reports, 20 checks).
+
+- Declared-facts planning boards judge finals operations,
+  historical eras, club finance consolidation, safeguarding
+  case management and broadcast production row by row:
+  exact basis-point rates, binding row named, overall rate
+  and total shortfall stated, refusals typed with stable
+  codes. One judged-board core carries the judging loop;
+  each board keeps its typed row, line, board and summary
+  records, and summaries judge against the caller floor.
+- Conversion: refusal tables move to labelled refusal
+  batches, board seed facts become tuples, range checks
+  share one refusal home, and season-scope SQL fragments
+  come from the shared sql_shapes home.
+
 ## 0.8.0 — 2026-12-27
 
 Women's/youth pathway and international-break depth

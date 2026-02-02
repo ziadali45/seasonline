@@ -6,8 +6,7 @@ from seasonline.eligibility_followthrough import (
     REINSTATABLE_STATUSES,
     assess_reinstatement,
 )
-from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 CLEAR = {"status": "released", "reinstated_on": "2026-11-02",
     "season_ends_on": "2027-05-31", "finding_codes": (),
@@ -58,10 +57,19 @@ def test_reinstatable_statuses_and_season_end_boundary() -> None:
 
 
 def test_reinstatement_input_refusals() -> None:
-    assert_refusals([("reinstatement_status",
-         lambda: assess_reinstatement(**{**CLEAR, "status": "vanished"})), ("date_format",
-         lambda: assess_reinstatement(**{**CLEAR, "reinstated_on": "02/11/2026"})), ("date_invalid",
-         lambda: assess_reinstatement(**{**CLEAR, "season_ends_on": "2027-02-30"})),], InputError)
+    with refusal_batch("reinstatement_input_refusals") as case:
+        case('reinstatement_status',
+             lambda: assess_reinstatement(
+                 **{**CLEAR, 'status': 'vanished'},
+             ))
+        case('date_format',
+             lambda: assess_reinstatement(
+                 **{**CLEAR, 'reinstated_on': '02/11/2026'},
+             ))
+        case('date_invalid',
+             lambda: assess_reinstatement(
+                 **{**CLEAR, 'season_ends_on': '2027-02-30'},
+             ))
 
 
 def test_reinstatement_ok_exactly_when_no_blocker_applies() -> None:

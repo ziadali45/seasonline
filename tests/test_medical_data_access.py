@@ -1,18 +1,17 @@
 """Medical data access board."""
 
-from seasonline.errors import InputError
 from seasonline.medical_data_access import MedicalGrant, medical_access_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_medical_access_against_ceilings() -> None:
-    board = medical_access_board([
+    board = medical_access_board((
         MedicalGrant("physio", "full_notes", 120),
         MedicalGrant("coach", "full_notes", 500),
         MedicalGrant("manager", "summary", 500),
         MedicalGrant("registrar", "fitness_status", 500),
         MedicalGrant("safeguarding_lead", "summary", 40),
-    ])
+    ))
     by_role = {line.medical_line_role: line for line in board.medical_lines}
     assert by_role["physio"].medical_line_verdict == "within_ceiling"
     assert by_role["coach"].medical_line_verdict == "over_ceiling"
@@ -31,15 +30,14 @@ def test_medical_access_all_within() -> None:
 
 
 def test_medical_access_refusals() -> None:
-    assert_refusals([
-        ("medical_access_no_grants", lambda: medical_access_board([])),
-        ("medical_access_role_unknown",
+    with refusal_batch("medical_access_refusals") as case:
+        case("medical_access_no_grants", lambda: medical_access_board([]))
+        case("medical_access_role_unknown",
          lambda: medical_access_board(
-             [MedicalGrant("sponsor", "none", 0)])),
-        ("medical_access_level_unknown",
+             [MedicalGrant("sponsor", "none", 0)]))
+        case("medical_access_level_unknown",
          lambda: medical_access_board(
-             [MedicalGrant("coach", "everything", 0)])),
-        ("medical_access_count_negative",
+             [MedicalGrant("coach", "everything", 0)]))
+        case("medical_access_count_negative",
          lambda: medical_access_board(
-             [MedicalGrant("coach", "none", -1)])),
-    ], InputError)
+             [MedicalGrant("coach", "none", -1)]))

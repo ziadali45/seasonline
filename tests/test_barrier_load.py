@@ -1,16 +1,15 @@
 """Barrier load board."""
 
 from seasonline.barrier_load import BarrierRun, barrier_board
-from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_barrier_load_verdicts() -> None:
-    board = barrier_board([
+    board = barrier_board((
         BarrierRun("North front", 50, 400, 10),
         BarrierRun("South front", 40, 460, 10),
         BarrierRun("East front", 30, 285, 10),
-    ])
+    ))
     by_name = {line.barrier_line_name: line for line in board.barrier_lines}
     assert by_name["North front"].barrier_line_load_bp == 8000
     assert by_name["North front"].barrier_line_verdict == "within_rating"
@@ -22,8 +21,8 @@ def test_barrier_load_verdicts() -> None:
 
 
 def test_barrier_refusals() -> None:
-    assert_refusals([
-        ("barrier_no_runs", lambda: barrier_board([])),
-        ("barrier_rating_not_positive", lambda: barrier_board([BarrierRun('North', 0, 100, 10)])),
-        ("barrier_count_negative", lambda: barrier_board([BarrierRun('North', 50, -1, 10)])),
-    ], InputError)
+    with refusal_batch("barrier_refusals") as case:
+        case("barrier_no_runs", lambda: barrier_board([]))
+        case("barrier_rating_not_positive",
+             lambda: barrier_board([BarrierRun('North', 0, 100, 10)]))
+        case("barrier_count_negative", lambda: barrier_board([BarrierRun('North', 50, -1, 10)]))

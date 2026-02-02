@@ -10,17 +10,17 @@ from seasonline.loan_rules import (
     loan_limit_board,
     recall_activation,
 )
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_loan_limit_board_exact_caps() -> None:
-    board = loan_limit_board([
+    board = loan_limit_board((
         LoanEntry("Borrowed One", "in", "Beta", loan_same_division=True),
         LoanEntry("Borrowed Two", "in", "Gamma", loan_same_division=True),
         LoanEntry("Borrowed Three", "in", "Delta", loan_same_division=True),
         LoanEntry("Lent One", "out", "Epsilon"),
         LoanEntry("Lent Two", "out", "Zeta", loan_same_division=True),
-    ], club="Alpha", max_in=2, max_out=8, max_same_division_in=2)
+    ), club="Alpha", max_in=2, max_out=8, max_same_division_in=2)
     assert (board.loan_in_count, board.loan_out_count, board.loan_same_division_in) == (3, 2, 3)
     assert board.loan_blockers == ("loans_in_over_cap:3/2", "same_division_over_cap:3/2")
     assert board.loan_verdict == "blocked"
@@ -55,31 +55,29 @@ def test_emergency_and_recall_exact() -> None:
 
 def test_loan_refusals() -> None:
     entry = LoanEntry("Kid", "in", "Beta")
-    test_loan_cases = (
-        ("loan_club_name", lambda: loan_limit_board([entry], club=" ")),
-        ("loan_max_in", lambda: loan_limit_board([entry], club="Alpha", max_in=21)),
-        ("loan_max_out", lambda: loan_limit_board([entry], club="Alpha", max_out=31)),
-        ("loan_max_same_division", lambda: loan_limit_board(
-            [entry], club="Alpha", max_in=1, max_same_division_in=2)),
-        ("loan_entry_names", lambda: loan_limit_board(
-            [entry._replace(loan_player="")], club="Alpha")),
-        ("loan_direction", lambda: loan_limit_board(
-            [entry._replace(loan_direction="sideways")], club="Alpha")),
-        ("loan_counterpart_self", lambda: loan_limit_board(
-            [entry._replace(loan_counterpart="Alpha")], club="Alpha")),
-        ("loan_player_duplicate", lambda: loan_limit_board(
-            [entry, entry], club="Alpha")), ("loan_goalkeepers", lambda: _emergency(11, 0)),
-        ("loan_goalkeepers_unavailable", lambda: _emergency(2, 3)),
-        ("recall_windows_empty", lambda: recall_activation(
-            [], as_of=date(2027, 1, 1), appearances=0)),
-        ("recall_window_span", lambda: recall_activation(
-            [(date(2027, 2, 1), date(2027, 1, 1))], as_of=date(2027, 1, 1), appearances=0)),
-        ("recall_appearances", lambda: recall_activation(
-            JANUARY, as_of=date(2027, 1, 1), appearances=-1)),
-        ("recall_min_appearances", lambda: recall_activation(
-            JANUARY, as_of=date(2027, 1, 1), appearances=0, min_appearances=61)),
-    )
-    assert_refusals(test_loan_cases, InputError)
+    with refusal_batch("loan_refusals_test_loan_cases") as case:
+        case("loan_club_name", lambda: loan_limit_board([entry], club=" "))
+        case("loan_max_in", lambda: loan_limit_board([entry], club="Alpha", max_in=21))
+        case("loan_max_out", lambda: loan_limit_board([entry], club="Alpha", max_out=31))
+        case("loan_max_same_division", lambda: loan_limit_board(
+            [entry], club="Alpha", max_in=1, max_same_division_in=2))
+        case("loan_entry_names", lambda: loan_limit_board(
+            [entry._replace(loan_player="")], club="Alpha"))
+        case("loan_direction", lambda: loan_limit_board(
+            [entry._replace(loan_direction="sideways")], club="Alpha"))
+        case("loan_counterpart_self", lambda: loan_limit_board(
+            [entry._replace(loan_counterpart="Alpha")], club="Alpha"))
+        case('loan_player_duplicate', lambda: loan_limit_board([entry, entry], club='Alpha'))
+        case('loan_goalkeepers', lambda: _emergency(11, 0))
+        case("loan_goalkeepers_unavailable", lambda: _emergency(2, 3))
+        case("recall_windows_empty", lambda: recall_activation(
+            [], as_of=date(2027, 1, 1), appearances=0))
+        case("recall_window_span", lambda: recall_activation(
+            [(date(2027, 2, 1), date(2027, 1, 1))], as_of=date(2027, 1, 1), appearances=0))
+        case("recall_appearances", lambda: recall_activation(
+            JANUARY, as_of=date(2027, 1, 1), appearances=-1))
+        case("recall_min_appearances", lambda: recall_activation(
+            JANUARY, as_of=date(2027, 1, 1), appearances=0, min_appearances=61))
 
 
 def test_loan_property_counts() -> None:
@@ -219,7 +217,7 @@ def test_recall_check_active_in_declared_window(repo, setup) -> None:
 
 
 def test_recall_check_refusals(repo, setup) -> None:
-    from seasonline.errors import InputError, RefusalError
+    from seasonline.errors import RefusalError
     from seasonline.loan_adapters import transfer_recall_check
     from tests.factories import refused
 

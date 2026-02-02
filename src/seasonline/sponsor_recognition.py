@@ -14,7 +14,7 @@ from datetime import date
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _recognition_bad
-from seasonline.errors import refuse_negative
+from seasonline.errors import refuse_negative, refuse_range
 from seasonline.money import basis_points_of
 from seasonline.timeutil import parse_date
 
@@ -55,8 +55,7 @@ def sponsor_recognition(package_cents: int, invoiced_cents: int,
     _recognition_bad(invoiced_cents < 0, "recognition_invoiced",
                      "invoiced total must not be negative")
     _recognition_bad(paid_cents < 0, "recognition_paid", "paid total must not be negative")
-    _recognition_bad(not 0 <= tolerance_bp <= 10_000, "recognition_tolerance",
-                     "recognition tolerance must lie in 0..10000bp")
+    refuse_range(tolerance_bp, 0, 10000, 'recognition_tolerance', 'recognition tolerance', 'bp')
     recognition_start = parse_date(starts_on, field="starts_on")
     recognition_end = parse_date(ends_on, field="ends_on")
     recognition_day = parse_date(as_of, field="as_of")
@@ -179,8 +178,7 @@ def reconciliation_exceptions(sponsors: Sequence[tuple[str, int, int, int, str, 
     cents at stake, never netted across sponsors.
     """
     _recognition_bad(not sponsors, "exceptions_sponsors_empty", "at least one sponsor is required")
-    _recognition_bad(not 0 <= stale_days <= 365, "exceptions_stale_days",
-                     "stale threshold must lie in 0..365 days")
+    refuse_range(stale_days, 0, 365, 'exceptions_stale_days', 'stale threshold', ' days')
     exception_day = parse_date(as_of, field="as_of")
     exception_lines: list[ReconciliationException] = []
     for (exception_name, exception_package, exception_invoiced,
@@ -469,8 +467,7 @@ def instalment_alignment(package_cents: int, instalments: Sequence[int],
                      "instalment must be positive cents")
     _recognition_bad(sum(instalments) != package_cents, "alignment_schedule_total",
                      "instalments must sum to the package price")
-    _recognition_bad(not 0 <= tolerance_bp <= 10_000, "alignment_tolerance",
-                     "alignment tolerance must lie in 0..10000bp")
+    refuse_range(tolerance_bp, 0, 10000, 'alignment_tolerance', 'alignment tolerance', 'bp')
     alignment_tolerance = package_cents * tolerance_bp // 10_000
     alignment_lines: list[InstalmentAlignment] = []
     alignment_billed = 0

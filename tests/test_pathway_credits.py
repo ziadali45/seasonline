@@ -2,18 +2,17 @@
 
 import random
 
-from seasonline.errors import InputError
 from seasonline.pathway_credits import CreditEntry, homegrown_credit_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_credit_board_exact_statuses_and_quota() -> None:
-    test_board = homegrown_credit_board([
+    test_board = homegrown_credit_board((
         CreditEntry(1, "Club Kid", 4, 4),
         CreditEntry(2, "Association Kid", 1, 3),
         CreditEntry(3, "Nearly", 2, 0),
         CreditEntry(4, "Import", 0, 1),
-    ], required_years=3, quota_minimum=3)
+    ), required_years=3, quota_minimum=3)
     assert (test_board.credit_club_trained, test_board.credit_association_trained,
             test_board.credit_not_homegrown) == (1, 1, 2)
     assert test_board.credit_total_bp == 10000 + 10000 + 6666 + 3333
@@ -29,22 +28,20 @@ def test_credit_board_exact_statuses_and_quota() -> None:
 
 def test_credit_refusals() -> None:
     test_entry = CreditEntry(1, "Kid", 2, 2)
-    test_credit_cases = (
-        ("credit_entries_empty", lambda: homegrown_credit_board([])),
-        ("credit_required_years", lambda: homegrown_credit_board(
-            [test_entry], required_years=0)),
-        ("credit_quota_minimum", lambda: homegrown_credit_board(
-            [test_entry], quota_minimum=41)),
-        ("credit_player_id", lambda: homegrown_credit_board(
-            [test_entry._replace(credit_player_id=0)])),
-        ("credit_player_name", lambda: homegrown_credit_board(
-            [test_entry._replace(credit_name=" ")])),
-        ("credit_years", lambda: homegrown_credit_board(
-            [test_entry._replace(credit_club_years=13)])),
-        ("credit_player_duplicate", lambda: homegrown_credit_board(
-            [test_entry, test_entry])),
-    )
-    assert_refusals(test_credit_cases, InputError)
+    with refusal_batch("credit_refusals_test_credit_cases") as case:
+        case("credit_entries_empty", lambda: homegrown_credit_board([]))
+        case("credit_required_years", lambda: homegrown_credit_board(
+            [test_entry], required_years=0))
+        case("credit_quota_minimum", lambda: homegrown_credit_board(
+            [test_entry], quota_minimum=41))
+        case("credit_player_id", lambda: homegrown_credit_board(
+            [test_entry._replace(credit_player_id=0)]))
+        case("credit_player_name", lambda: homegrown_credit_board(
+            [test_entry._replace(credit_name=" ")]))
+        case("credit_years", lambda: homegrown_credit_board(
+            [test_entry._replace(credit_club_years=13)]))
+        case("credit_player_duplicate", lambda: homegrown_credit_board(
+            [test_entry, test_entry]))
 
 
 def test_credit_property_partition_and_caps() -> None:

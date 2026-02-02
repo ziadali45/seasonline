@@ -1,17 +1,16 @@
 """Team travel emissions board."""
 
-from seasonline.errors import InputError
 from seasonline.travel_emissions import TravelLeg, travel_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_travel_emissions_by_mode() -> None:
-    board = travel_board([
+    board = travel_board((
         TravelLeg("Alpha", "coach", 200, 30),
         TravelLeg("Beta", "flight", 300, 30),
         TravelLeg("Gamma", "rail", 500, 30),
         TravelLeg("Delta", "flight", 1200, 30),
-    ])
+    ))
     by_team = {line.travel_line_team: line for line in board.travel_lines}
     assert by_team["Alpha"].travel_line_kg == 180
     assert by_team["Beta"].travel_line_kg == 2250
@@ -30,10 +29,9 @@ def test_travel_car_factor() -> None:
 
 
 def test_travel_refusals() -> None:
-    assert_refusals([
-        ("travel_no_legs", lambda: travel_board([])),
-        ("travel_mode_unknown",
-         lambda: travel_board([TravelLeg("Alpha", "ferry", 100, 30)])),
-        ("travel_count_negative",
-         lambda: travel_board([TravelLeg("Alpha", "coach", -1, 30)])),
-    ], InputError)
+    with refusal_batch("travel_refusals") as case:
+        case("travel_no_legs", lambda: travel_board([]))
+        case("travel_mode_unknown",
+         lambda: travel_board([TravelLeg("Alpha", "ferry", 100, 30)]))
+        case("travel_count_negative",
+         lambda: travel_board([TravelLeg("Alpha", "coach", -1, 30)]))

@@ -8,7 +8,7 @@ from seasonline.playoff_honours import (
     ceremony_blockers,
     trophy_name,
 )
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def _final(winner: int = 11) -> SlotOutcome:
@@ -64,10 +64,10 @@ def test_ceremony_timing_and_phase_blockers() -> None:
 
 def test_honours_input_refusals() -> None:
     assert trophy_name(" Cup ", 1) == "Cup Champions"
-    assert_refusals([("honours_place", lambda: trophy_name("Cup", 4)),
-        ("honours_bracket_name", lambda: trophy_name(" ", 1)),
-        ("honours_finals", lambda: allocate_honours(
-            "Cup", "complete", (_final(), _final())))])
+    with refusal_batch("honours_input_refusals") as case:
+        case('honours_place', lambda: trophy_name('Cup', 4))
+        case("honours_bracket_name", lambda: trophy_name(" ", 1))
+        case('honours_finals', lambda: allocate_honours('Cup', 'complete', (_final(), _final())))
 
 
 def test_podium_teams_are_distinct_property() -> None:

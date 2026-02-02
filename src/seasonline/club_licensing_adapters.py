@@ -16,7 +16,7 @@ from seasonline.club_licensing import ClubFact, LicDocument, licence_lines
 from seasonline.club_licensing_boards import horizon_lines, renewal_lines
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
-from seasonline.sql_shapes import TEAM_DIVISION_JOIN, open_invoice_clause
+from seasonline.sql_shapes import SEASON_WHERE, TEAM_DIVISION_JOIN, open_invoice_clause
 from seasonline.timeutil import parse_date
 
 
@@ -31,7 +31,7 @@ def club_facts(repo: Repository, season_id: int, *,
         " v.surface AS venue_surface, v.pitches AS venue_pitches,"
         " v.floodlights AS venue_floodlights FROM teams t"
         + TEAM_DIVISION_JOIN + " LEFT JOIN venues v ON v.id = t.home_venue_id"
-        " WHERE d.season_id = ? AND t.status != 'archived' ORDER BY t.name, t.id",
+        + SEASON_WHERE + " AND t.status != 'archived' ORDER BY t.name, t.id",
         (int(club_season["id"]),))
     if not club_teams:
         raise RefusalError("licensing_no_clubs",

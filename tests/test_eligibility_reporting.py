@@ -4,8 +4,7 @@ import random
 from datetime import date, timedelta
 
 from seasonline.eligibility_reporting import ExpiryFacts, assess_expiry_horizon
-from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 AS_OF = date(2026, 10, 1)
 
@@ -26,11 +25,14 @@ def test_expiry_horizon_exact_states() -> None:
 
 
 def test_expiry_horizon_refusals_and_property() -> None:
-    expiry_cases = (("expiry_warn_days", lambda: assess_expiry_horizon(
-            as_of=AS_OF, expiries=(), warn_days=-1)), ("expiry_kind", lambda: assess_expiry_horizon(
-            as_of=AS_OF, expiries=(ExpiryFacts(1, "Alex", "passport", AS_OF),))),
-    )
-    assert_refusals(expiry_cases, InputError)
+    with refusal_batch("expiry_horizon_refusals_and_property_expiry_cases") as case:
+        case('expiry_warn_days',
+             lambda: assess_expiry_horizon(as_of=AS_OF, expiries=(), warn_days=-1))
+        case('expiry_kind',
+             lambda: assess_expiry_horizon(
+                 as_of=AS_OF,
+                 expiries=(ExpiryFacts(1, 'Alex', 'passport', AS_OF),),
+             ))
     expiry_rng = random.Random(20270103)
     for _expiry_trial in range(150):
         expiry_rows = tuple(ExpiryFacts(index + 1, f"Player {index + 1}",
@@ -83,12 +85,11 @@ def test_division_census_exact_bands() -> None:
 def test_division_census_refusals_and_property() -> None:
     from seasonline.eligibility_reporting import assess_division_census
 
-    census_cases = (("census_min_age", lambda: assess_division_census(
-            ages=(), min_age=-1)), ("census_max_age", lambda: assess_division_census(
-            ages=(), max_age=-1)), ("census_age_band", lambda: assess_division_census(
-            ages=(), min_age=20, max_age=18)),
-        ("census_age", lambda: assess_division_census(ages=(-3,))),)
-    assert_refusals(census_cases, InputError)
+    with refusal_batch("division_census_refusals_and_property_census_cases") as case:
+        case('census_min_age', lambda: assess_division_census(ages=(), min_age=-1))
+        case('census_max_age', lambda: assess_division_census(ages=(), max_age=-1))
+        case('census_age_band', lambda: assess_division_census(ages=(), min_age=20, max_age=18))
+        case('census_age', lambda: assess_division_census(ages=(-3,)))
     census_rng = random.Random(20270104)
     for _census_trial in range(150):
         ages = tuple(census_rng.randint(10, 40)

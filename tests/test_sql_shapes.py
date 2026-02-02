@@ -85,3 +85,11 @@ def test_team_fixture_clause_binds_both_sides() -> None:
     assert team_fixture_clause("").startswith("(home_team_id")
     with refused("fixture_alias", InputError, "q"):
         team_fixture_clause("q")
+
+
+def test_season_scope_fragments_exact() -> None:
+    from seasonline.sql_shapes import FIXTURE_EITHER_TEAM_JOIN, SEASON_WHERE
+
+    assert SEASON_WHERE == " WHERE d.season_id = ?"
+    assert FIXTURE_EITHER_TEAM_JOIN == (
+        " JOIN teams t ON t.id IN (f.home_team_id, f.away_team_id)")

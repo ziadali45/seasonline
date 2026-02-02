@@ -17,6 +17,7 @@ from dataclasses import dataclass as _movement_dc
 
 from seasonline.board_shapes import lower_median
 from seasonline.errors import refuse_input_if as _board_bad
+from seasonline.errors import refuse_range
 from seasonline.money import basis_points_of
 
 
@@ -65,14 +66,11 @@ def discipline_lines(facts: Sequence[DisciplineFact], *, min_cases: int = 3,
     """
     _board_bad(not facts, "watch_discipline_empty",
                "at least one discipline fact is required")
-    _board_bad(not 1 <= min_cases <= 100, "watch_discipline_floor",
-               "discipline floor must lie in 1..100 cases")
-    _board_bad(not 10000 <= anomaly_bp <= 100000, "watch_discipline_multiple",
-               "anomaly multiple must lie in 10000..100000 basis points")
-    _board_bad(not 1 <= open_floor <= 100, "watch_discipline_open",
-               "open-case floor must lie in 1..100 cases")
-    _board_bad(not 0 <= fine_floor_cents <= 100000000, "watch_discipline_fine",
-               "fine floor must lie in 0..100000000 cents")
+    refuse_range(min_cases, 1, 100, 'watch_discipline_floor', 'discipline floor', ' cases')
+    refuse_range(anomaly_bp, 10000, 100000,
+                 'watch_discipline_multiple', 'anomaly multiple', ' basis points')
+    refuse_range(open_floor, 1, 100, 'watch_discipline_open', 'open-case floor', ' cases')
+    refuse_range(fine_floor_cents, 0, 100000000, 'watch_discipline_fine', 'fine floor', ' cents')
     _board_bad(any(not subject.disc_subject.strip() for subject in facts),
                "watch_discipline_names", "discipline subjects must be named")
     _board_bad(len({subject.disc_subject for subject in facts}) != len(facts),
@@ -157,10 +155,9 @@ def movement_lines(facts: Sequence[MovementFact], *, min_disrupted: int = 2,
     basis points beside the disrupted share.
     """
     _board_bad(not facts, "watch_movement_empty", "at least one movement fact is required")
-    _board_bad(not 1 <= min_disrupted <= 100, "watch_movement_floor",
-               "disrupted floor must lie in 1..100 fixtures")
-    _board_bad(not 1 <= disruption_bp <= 10000, "watch_movement_share",
-               "disruption share must lie in 1..10000 basis points")
+    refuse_range(min_disrupted, 1, 100, 'watch_movement_floor', 'disrupted floor', ' fixtures')
+    refuse_range(disruption_bp, 1, 10000,
+                 'watch_movement_share', 'disruption share', ' basis points')
     _board_bad(any(not club.move_club.strip() for club in facts), "watch_movement_names",
                "movement clubs must be named")
     _board_bad(len({club.move_club for club in facts}) != len(facts),

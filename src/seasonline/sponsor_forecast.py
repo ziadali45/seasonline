@@ -12,7 +12,7 @@ from datetime import date
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _recognition_bad
-from seasonline.errors import refuse_negative
+from seasonline.errors import refuse_negative, refuse_range
 from seasonline.money import basis_points_of
 from seasonline.sponsor_recognition import (
     recognition_schedule,
@@ -49,8 +49,7 @@ def sponsor_cash_forecast(sponsors: Sequence[tuple[str, int, int, str, str, int]
     from seasonline.timeutil import add_months
 
     _recognition_bad(not sponsors, "forecast_sponsors_empty", "at least one sponsor is required")
-    _recognition_bad(not 1 <= horizon_months <= 24, "forecast_horizon",
-                     "forecast horizon must lie in 1..24 months")
+    refuse_range(horizon_months, 1, 24, 'forecast_horizon', 'forecast horizon', ' months')
     forecast_day = parse_date(as_of, field="as_of")
     forecast_first = date(forecast_day.year, forecast_day.month, 1)
     forecast_buckets: dict[date, list[int]] = {}
@@ -63,8 +62,7 @@ def sponsor_cash_forecast(sponsors: Sequence[tuple[str, int, int, str, str, int]
                          "sponsor amounts must not be negative")
         _recognition_bad(forecast_paid > forecast_package, "forecast_overpaid",
                          "paid beyond the package price")
-        _recognition_bad(not 1 <= forecast_count <= 24, "forecast_instalment_count",
-                         "instalment count must lie in 1..24")
+        refuse_range(forecast_count, 1, 24, 'forecast_instalment_count', 'instalment count')
         if forecast_package == forecast_paid:
             continue  # settled: no cash to forecast
         forecast_start = parse_date(forecast_starts, field="starts_on")
@@ -181,8 +179,7 @@ def renewal_risk_lines(sponsors: Sequence[tuple[str, int, int, str]], *, as_of: 
     renewal talks start with the sponsors who still owe.
     """
     _recognition_bad(not sponsors, "renewal_sponsors_empty", "at least one sponsor is required")
-    _recognition_bad(not 1 <= horizon_days <= 365, "renewal_horizon",
-                     "renewal horizon must lie in 1..365 days")
+    refuse_range(horizon_days, 1, 365, 'renewal_horizon', 'renewal horizon', ' days')
     renewal_day = parse_date(as_of, field="as_of")
     renewal_lines: list[RenewalRiskLine] = []
     for renewal_name, renewal_package, renewal_paid, renewal_ends \

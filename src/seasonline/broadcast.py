@@ -15,6 +15,7 @@ from datetime import date
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _media_bad
+from seasonline.errors import refuse_range
 from seasonline.money import basis_points_of
 from seasonline.timeutil import overlaps
 
@@ -87,8 +88,7 @@ def slot_lines(fixtures: Sequence[MediaFixture], *,
     ``cross_division`` clash, inside one division a ``same_slot``
     pile-up.  Touching windows do not clash.
     """
-    _media_bad(not 0 <= turnaround_minutes <= 240, "media_turnaround",
-               "broadcast turnaround must lie in 0..240 minutes")
+    refuse_range(turnaround_minutes, 0, 240, 'media_turnaround', 'broadcast turnaround', ' minutes')
     slot_live = [row for row in checked_media(fixtures)
                  if row.media_status in ("scheduled", "confirmed", "postponed")]
     slot_groups: list[list[MediaFixture]] = []
@@ -197,8 +197,7 @@ def bal_lines(fixtures: Sequence[MediaFixture], *, prime_start_minutes: int = 10
     """
     _media_bad(not 0 <= prime_start_minutes < prime_end_minutes <= 1440,
                "media_bal_prime", "prime window must lie inside one day")
-    _media_bad(not 1 <= max_prime_share_bp <= 10000, "media_bal_cap",
-               "prime share cap must lie in 1..10000 basis points")
+    refuse_range(max_prime_share_bp, 1, 10000, 'media_bal_cap', 'prime share cap', ' basis points')
     bal_by_club: dict[str, list[int]] = {}
     for bal_row in checked_media(fixtures):
         if bal_row.media_status in ("scheduled", "confirmed", "postponed", "played"):
