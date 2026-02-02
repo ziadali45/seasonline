@@ -6,10 +6,10 @@ from tests.factories import refused
 
 
 def test_gate_peak_slice_queues() -> None:
-    board = gate_board([
+    board = gate_board((
         GateSlice("14:00", 900), GateSlice("14:15", 1600),
         GateSlice("14:30", 2400), GateSlice("14:45", 1100),
-    ], turnstiles=10, flow_per_minute=10)
+    ), turnstiles=10, flow_per_minute=10)
     assert board.gate_capacity_per_slice == 1500
     assert board.gate_total_arrivals == 6000
     assert board.gate_worst_slice == "14:30"

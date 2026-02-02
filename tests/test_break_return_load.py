@@ -12,12 +12,12 @@ from tests.factories import refused
 def test_return_burden_formula_and_verdicts() -> None:
     heavy = ReturnPlayer(1, "Alex", 180, 2, 10, 3)
     assert burden_minutes(heavy) == 180 + 60 + 30
-    board = return_board([
+    board = return_board((
         heavy,
         ReturnPlayer(2, "Ben", 90, 1, 2, 4),
         ReturnPlayer(3, "Cal", 150, 2, 0, 1),
         ReturnPlayer(4, "Dee", 30, 1, 1, 5),
-    ])
+    ))
     by_id = {line.return_line_player_id: line for line in board.return_board_lines}
     assert by_id[1].return_line_verdict == "rest_recommended"
     assert by_id[2].return_line_burden_minutes == 117

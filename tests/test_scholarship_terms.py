@@ -1,8 +1,7 @@
 """Scholarship terms board."""
 
-from seasonline.errors import InputError
 from seasonline.scholarship_terms import ScholarshipCosts, scholarship_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 COSTS = ScholarshipCosts(800000, 600000, 50000, 150000)
 
@@ -27,7 +26,6 @@ def test_scholarship_full_and_unfunded() -> None:
 
 
 def test_scholarship_refusals() -> None:
-    assert_refusals([
-        ("scholarship_count_negative",
-         lambda: scholarship_board(costs=COSTS, offered_cents=-1)),
-    ], InputError)
+    with refusal_batch("scholarship_refusals") as case:
+        case("scholarship_count_negative",
+         lambda: scholarship_board(costs=COSTS, offered_cents=-1))

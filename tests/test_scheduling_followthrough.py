@@ -11,7 +11,7 @@ from seasonline.scheduling_followthrough import (
     OfficialAppointment,
     assess_venue_sharing,
 )
-from tests.factories import assert_refusals
+from tests.factories import assert_refusals, refusal_batch
 
 
 def test_venue_sharing_places_across_divisions() -> None:
@@ -41,16 +41,18 @@ def test_venue_sharing_turnaround_and_conflicts() -> None:
 
 
 def test_venue_sharing_input_refusals() -> None:
-    assert_refusals((("venue_pitches", lambda: assess_venue_sharing(
-            pitches=0, fixtures=(), bookings=(), turnaround_minutes=0)),
-        ("turnaround_minutes", lambda: assess_venue_sharing(
-            pitches=1, fixtures=(), bookings=(), turnaround_minutes=-1)),
-        ("booking_pitch", lambda: assess_venue_sharing(
+    with refusal_batch("venue_sharing_input_refusals") as case:
+        case('venue_pitches',
+             lambda: assess_venue_sharing(pitches=0, fixtures=(),
+                                          bookings=(), turnaround_minutes=0))
+        case("turnaround_minutes", lambda: assess_venue_sharing(
+            pitches=1, fixtures=(), bookings=(), turnaround_minutes=-1))
+        case("booking_pitch", lambda: assess_venue_sharing(
             pitches=1, fixtures=(), turnaround_minutes=0,
-            bookings=(BookingWindow(3, "09:00", "10:00", "x"),))),
-        ("fixture_duration", lambda: assess_venue_sharing(
-            pitches=1, bookings=(), turnaround_minutes=0,
-            fixtures=(DayFixture(1, 10, "10:00", 0),))),), InputError)
+            bookings=(BookingWindow(3, "09:00", "10:00", "x"),)))
+        case('fixture_duration',
+             lambda: assess_venue_sharing(pitches=1, bookings=(), turnaround_minutes=0,
+             fixtures=(DayFixture(1, 10, '10:00', 0),)))
     empty_plan = assess_venue_sharing(pitches=3, fixtures=(), bookings=(), turnaround_minutes=15)
     assert empty_plan.assignments == ()
     assert empty_plan.pitch_minutes == ((1, 0), (2, 0), (3, 0))

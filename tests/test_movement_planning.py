@@ -1,7 +1,7 @@
 """Exact tests for promotion/relegation plans, reprieves and balance."""
 
 from seasonline.movement_planning import MovementTeam, movement_plan
-from tests.factories import assert_refusals
+from tests.factories import assert_refusals, refusal_batch
 
 
 def _table(count: int, withdrawn: tuple[int, ...] = ()) -> list[MovementTeam]:
@@ -104,10 +104,11 @@ def test_tier_balance_verdicts_and_headroom():
     assert (thin.balance_next_size, thin.balance_verdict) == (5, "underfilled")
     fine = tier_balance(3, current_size=12, arriving=1, departing=3, capacity=12)
     assert (fine.balance_next_size, fine.balance_verdict) == (10, "within_capacity")
-    assert_refusals([("movement_balance_departures", lambda: tier_balance(
-                         1, current_size=4, arriving=0, departing=5, capacity=12)),
-                     ("movement_balance_capacity", lambda: tier_balance(
-                         1, current_size=4, arriving=0, departing=0, capacity=0))])
+    with refusal_batch("tier_balance_verdicts_and_headroom") as case:
+        case('movement_balance_departures',
+             lambda: tier_balance(1, current_size=4, arriving=0, departing=5, capacity=12))
+        case('movement_balance_capacity',
+             lambda: tier_balance(1, current_size=4, arriving=0, departing=0, capacity=0))
 
 
 def test_composition_preview_stayers_arrivals_departures():
@@ -133,12 +134,13 @@ def test_promotion_playoff_ties_seed_strongest_against_weakest():
     assert [(tie.playoff_home_position, tie.playoff_away_position,
              tie.playoff_second_leg_host_id) for tie in ties] == [(6, 3, 3), (5, 4, 4)]
     assert ties[0].playoff_home_name == "Side06"
-    assert_refusals([("movement_playoff_shape", lambda: promotion_playoff_ties(
-                         _table(12), promotion_places=2, playoff_places=3)),
-                     ("movement_playoff_withdrawn", lambda: promotion_playoff_ties(
-                          _table(12, withdrawn=(4,)), promotion_places=2, playoff_places=4)),
-                     ("movement_playoff_slots", lambda: promotion_playoff_ties(
-                         _table(5), promotion_places=2, playoff_places=4))])  # past end
+    with refusal_batch("promotion_playoff_ties_seed_strongest_against_weakest") as case:
+        case('movement_playoff_shape',
+             lambda: promotion_playoff_ties(_table(12), promotion_places=2, playoff_places=3))
+        case("movement_playoff_withdrawn", lambda: promotion_playoff_ties(
+             _table(12, withdrawn=(4,)), promotion_places=2, playoff_places=4))
+        case('movement_playoff_slots',
+             lambda: promotion_playoff_ties(_table(5), promotion_places=2, playoff_places=4))
 
 
 def test_reprieve_property_every_team_has_exactly_one_fate():

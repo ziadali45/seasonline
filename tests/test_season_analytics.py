@@ -7,10 +7,10 @@ from seasonline.repository import Repository
 from seasonline.season_analytics import player_season_summary, team_season_summary
 from tests.factories import (
     AT,
-    assert_refusals,
     record_clearance,
     record_event,
     record_payment,
+    refusal_batch,
 )
 
 
@@ -69,10 +69,10 @@ def test_player_summary_events_clearance_and_registration(repo: Repository, demo
 
 
 def test_analytics_refuse_unknown_ids(repo: Repository, demo: dict) -> None:
-    assert_refusals([("not_found", lambda: team_season_summary(repo, 999, season_id=1)),
-        ("not_found", lambda: team_season_summary(repo, 1, season_id=999)),
-        ("not_found", lambda: player_season_summary(
-            repo, 999, season_id=1, as_of="2026-09-06"))], RefusalError)
+    with refusal_batch("analytics_refuse_unknown_ids", RefusalError) as case:
+        case('not_found', lambda: team_season_summary(repo, 999, season_id=1))
+        case("not_found", lambda: team_season_summary(repo, 1, season_id=999))
+        case('not_found', lambda: player_season_summary(repo, 999, season_id=1, as_of='2026-09-06'))
 
 
 def test_division_summary_seeded(repo: Repository, demo: dict) -> None:
@@ -108,5 +108,5 @@ def test_venue_and_league_health_seeded(repo: Repository, demo: dict) -> None:
     assert stale["backlog_items"] == 8
     assert stale["audit_rows"] > 100 and stale["audit_actors"] == 1
     assert stale["last_audit_at"] == AT
-    assert_refusals([("not_found",
-                      lambda: venue_season_summary(repo, 999, season_id=1))], RefusalError)
+    with refusal_batch("venue_and_league_health_seeded", RefusalError) as case:
+        case('not_found', lambda: venue_season_summary(repo, 999, season_id=1))

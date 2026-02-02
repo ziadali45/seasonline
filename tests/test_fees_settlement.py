@@ -4,7 +4,7 @@ import random
 
 from seasonline.errors import InputError
 from seasonline.fees_settlement import ArrearsItem, plan_settlement
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 ITEMS = (ArrearsItem(2, "2026-09-01", 6000, 500),
          ArrearsItem(1, "2026-08-01", 4000, 0))
@@ -35,14 +35,24 @@ def test_settlement_blockers() -> None:
 
 
 def test_settlement_input_refusals() -> None:
-    assert_refusals([("settlement_invoice", lambda: plan_settlement(
-        (ArrearsItem(1, "2026-08-01", 100), ArrearsItem(1, "2026-08-02", 100)),
-        count=1, first_due="2026-10-01", as_of="2026-09-15")),
-        ("settlement_late_fee", lambda: plan_settlement(
+    with refusal_batch("settlement_input_refusals") as case:
+        case('settlement_invoice',
+             lambda: plan_settlement(
+                 (ArrearsItem(1, '2026-08-01', 100), ArrearsItem(1, '2026-08-02', 100)),
+                 count=1,
+                 first_due='2026-10-01',
+                 as_of='2026-09-15',
+             ))
+        case("settlement_late_fee", lambda: plan_settlement(
             (ArrearsItem(1, "2026-08-01", 100, 101),), count=1,
-            first_due="2026-10-01", as_of="2026-09-15")),
-        ("plan_count", lambda: plan_settlement(
-            ITEMS, count=0, first_due="2026-10-01", as_of="2026-09-15"))],InputError)
+            first_due="2026-10-01", as_of="2026-09-15"))
+        case('plan_count',
+             lambda: plan_settlement(
+                 ITEMS,
+                 count=0,
+                 first_due='2026-10-01',
+                 as_of='2026-09-15',
+             ))
 
 
 def test_settlement_property_slices_sum_to_total() -> None:

@@ -13,12 +13,12 @@ MILESTONES = (Milestone("bronze", 2, 100), Milestone("silver", 5, 400),
 
 
 def test_recognition_crossings_this_season() -> None:
-    board = recognition_board([
+    board = recognition_board((
         VolunteerService("Alex", 5, 420, 60),
         VolunteerService("Ben", 3, 150, 40),
         VolunteerService("Cal", 1, 30, 30),
         VolunteerService("Dee", 10, 990, 50),
-    ], MILESTONES)
+    ), MILESTONES)
     by_name = {line.recognition_line_name: line
                for line in board.recognition_lines}
     assert by_name["Alex"].recognition_line_milestone == "silver"

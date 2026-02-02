@@ -14,6 +14,7 @@ from datetime import date
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _rollover_bad
+from seasonline.errors import refuse_range
 from seasonline.money import basis_points_of
 
 # Entity -> rollover disposition.  Carry means the row itself
@@ -206,11 +207,9 @@ def next_season_seeding(finals: Sequence[FinalTableLine], *, promotion_places: i
     within each group, so the fixture draw reads top-down.
     """
     _rollover_bad(not finals, "seeding_finals_empty", "at least one final table line is required")
-    _rollover_bad(not 0 <= promotion_places <= 10, "seeding_promotion",
-                  "promotion places must lie in 0..10")
-    _rollover_bad(not 0 <= relegation_places <= 10, "seeding_relegation",
-                  "relegation places must lie in 0..10")
-    _rollover_bad(not 1 <= tier_count <= 20, "seeding_tiers", "tier count must lie in 1..20")
+    refuse_range(promotion_places, 0, 10, 'seeding_promotion', 'promotion places')
+    refuse_range(relegation_places, 0, 10, 'seeding_relegation', 'relegation places')
+    refuse_range(tier_count, 1, 20, 'seeding_tiers', 'tier count')
     _rollover_bad(any(not line.final_team.strip()
                       or not line.final_division.strip()
                       for line in finals), "seeding_names",

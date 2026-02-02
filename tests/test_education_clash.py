@@ -17,11 +17,11 @@ SPANS = (EducationSpan("GCSE exams", "exam", date(2027, 5, 10),
 
 
 def test_education_verdicts() -> None:
-    board = education_board([
+    board = education_board((
         EducationFixture(1, "Alpha v Beta", date(2027, 5, 15)),
         EducationFixture(2, "Gamma v Delta", date(2026, 10, 28)),
         EducationFixture(3, "Echo v Foxtrot", date(2026, 9, 12)),
-    ], SPANS)
+    ), SPANS)
     by_id = {line.edu_line_fixture_id: line for line in board.edu_lines}
     assert by_id[1].edu_line_verdict == "exam_clash"
     assert by_id[1].edu_line_span_label == "GCSE exams"

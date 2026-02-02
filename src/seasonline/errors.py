@@ -128,6 +128,19 @@ def refuse_negative(code: str, label: str, *values: int) -> None:
         raise InputError(code, f"{label} carries a negative count")
 
 
+def refuse_range(value: int, low: int, high: int, code: str,
+                 label: str, unit: str = "") -> None:
+    """Refuse a declared parameter outside its inclusive range.
+
+    Planning engines each re-spelled ``_bad(not lo <= v <= hi, code,
+    "label must lie in lo..hi")``; one home keeps the comparison and
+    the message identical while each engine keeps its stable code,
+    label and unit wording.
+    """
+    if not low <= value <= high:
+        raise InputError(code, f"{label} must lie in {low}..{high}{unit}")
+
+
 def is_blank(value: object) -> bool:
     """True unless ``value`` is a string with non-space content."""
     return not isinstance(value, str) or not value.strip()

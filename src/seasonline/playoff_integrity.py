@@ -17,6 +17,7 @@ from typing import NamedTuple
 
 from seasonline.board_shapes import verdict_count
 from seasonline.errors import refuse_input_if as _audit_bad
+from seasonline.errors import refuse_range
 from seasonline.money import basis_points_of
 from seasonline.playoff_aggregate import Leg, aggregate_outcome
 
@@ -57,7 +58,7 @@ def _audit_check_fact(fact: SlotFact) -> None:
                f"unknown bracket round {fact.fact_round!r}")
     _audit_bad(fact.fact_status not in AUDIT_STATUSES, "audit_status",
                f"unknown slot status {fact.fact_status!r}")
-    _audit_bad(not 1 <= fact.fact_slot <= 64, "audit_slot", "slot number must lie in 1..64")
+    refuse_range(fact.fact_slot, 1, 64, 'audit_slot', 'slot number')
     for audit_seed in (fact.fact_home_seed, fact.fact_away_seed):
         _audit_bad(audit_seed is not None and not 1 <= audit_seed <= 64,
                    "audit_seed", "slot seeds must lie in 1..64")
@@ -185,7 +186,7 @@ def verify_tie_record(record: TieRecord, *, away_goals_rule: bool) -> TieVerific
     """
     _audit_bad(record.tie_round not in AUDIT_ROUNDS, "tie_round",
                f"unknown bracket round {record.tie_round!r}")
-    _audit_bad(not 1 <= record.tie_slot <= 64, "tie_slot", "tie slot must lie in 1..64")
+    refuse_range(record.tie_slot, 1, 64, 'tie_slot', 'tie slot')
     _audit_bad(not 1 <= len(record.tie_legs) <= 2, "tie_legs",
                "a tie record carries one or two legs")
     tie_legs = tuple(Leg(home_team=record.tie_team_a if tie_index == 0 else record.tie_team_b,

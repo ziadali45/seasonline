@@ -2,9 +2,8 @@
 
 from datetime import date
 
-from seasonline.errors import InputError
 from seasonline.ticketing import GateFixture, checked_gate
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def gate_row(fixture_id: int = 1, **overrides: object) -> GateFixture:
@@ -23,16 +22,15 @@ def test_checked_gate_sorts_by_date_then_id() -> None:
 
 
 def test_checked_gate_refuses_malformed_facts() -> None:
-    assert_refusals((
-        ("gate_fixtures_empty", lambda: checked_gate(())),
-        ("gate_fixture_id", lambda: checked_gate((gate_row(0),))),
-        ("gate_fixture_duplicate", lambda: checked_gate((gate_row(1), gate_row(1)))),
-        ("gate_names_blank", lambda: checked_gate((gate_row(gate_home=" "),))),
-        ("gate_club_self", lambda: checked_gate((gate_row(gate_away="Alpha"),))),
-        ("gate_tier", lambda: checked_gate((gate_row(gate_tier=21),))),
-        ("gate_attendance_negative", lambda: checked_gate((gate_row(gate_attendance=-1),))),
-        ("gate_capacity_negative", lambda: checked_gate((gate_row(gate_capacity=-5),))),
-    ), InputError)
+    with refusal_batch("checked_gate_refuses_malformed_facts") as case:
+        case("gate_fixtures_empty", lambda: checked_gate(()))
+        case("gate_fixture_id", lambda: checked_gate((gate_row(0),)))
+        case("gate_fixture_duplicate", lambda: checked_gate((gate_row(1), gate_row(1))))
+        case("gate_names_blank", lambda: checked_gate((gate_row(gate_home=" "),)))
+        case("gate_club_self", lambda: checked_gate((gate_row(gate_away="Alpha"),)))
+        case("gate_tier", lambda: checked_gate((gate_row(gate_tier=21),)))
+        case("gate_attendance_negative", lambda: checked_gate((gate_row(gate_attendance=-1),)))
+        case("gate_capacity_negative", lambda: checked_gate((gate_row(gate_capacity=-5),)))
 
 
 def test_checked_gate_keeps_unmeasured_facts_visible() -> None:
@@ -60,10 +58,9 @@ def test_capacity_lines_exact_fill_and_gate() -> None:
 def test_capacity_lines_refuses_bad_model() -> None:
     from seasonline.ticketing import capacity_lines
 
-    assert_refusals((("gate_ticket_cents",
-                      lambda: capacity_lines((gate_row(),), ticket_cents=-1)),
-                     ("gate_sellout_bp",
-                      lambda: capacity_lines((gate_row(),), sellout_bp=0))), InputError)
+    with refusal_batch("capacity_lines_refuses_bad_model") as case:
+        case('gate_ticket_cents', lambda: capacity_lines((gate_row(),), ticket_cents=-1))
+        case('gate_sellout_bp', lambda: capacity_lines((gate_row(),), sellout_bp=0))
 
 
 def test_capacity_fill_is_monotone_in_attendance() -> None:
@@ -101,10 +98,9 @@ def test_mix_lines_allocate_attendance_exactly() -> None:
 def test_mix_lines_refuses_bad_shares_and_prices() -> None:
     from seasonline.ticketing import mix_lines
 
-    assert_refusals((("gate_mix_shares",
-                      lambda: mix_lines((gate_row(),), adult_bp=8000, concession_bp=3000)),
-                     ("gate_mix_prices",
-                      lambda: mix_lines((gate_row(),), adult_cents=-1))), InputError)
+    with refusal_batch("mix_lines_refuses_bad_shares_and_prices") as case:
+        case('gate_mix_shares', lambda: mix_lines((gate_row(),), adult_bp=8000, concession_bp=3000))
+        case('gate_mix_prices', lambda: mix_lines((gate_row(),), adult_cents=-1))
 
 
 def test_mix_counts_sum_to_attendance_for_many_crowds() -> None:
@@ -137,11 +133,10 @@ def test_split_lines_sum_to_gate_exactly() -> None:
 def test_split_lines_refuses_unowned_remainder() -> None:
     from seasonline.ticketing import split_lines
 
-    assert_refusals((("gate_split_shares",
-                      lambda: split_lines((gate_row(),), home_bp=6000, away_bp=3000,
-                                          levy_bp=500)),
-                     ("gate_split_ticket",
-                      lambda: split_lines((gate_row(),), ticket_cents=-1))), InputError)
+    with refusal_batch("split_lines_refuses_unowned_remainder") as case:
+        case('gate_split_shares',
+             lambda: split_lines((gate_row(),), home_bp=6000, away_bp=3000, levy_bp=500))
+        case('gate_split_ticket', lambda: split_lines((gate_row(),), ticket_cents=-1))
 
 
 def test_split_shares_never_create_or_destroy_cents() -> None:
@@ -173,10 +168,9 @@ def test_comp_lines_exact_cap_and_excess() -> None:
 def test_comp_lines_refuses_bad_allocation() -> None:
     from seasonline.ticketing import comp_lines
 
-    assert_refusals((("gate_comp_allocation",
-                      lambda: comp_lines((gate_row(),), comp_per_fixture=-1)),
-                     ("gate_comp_cap",
-                      lambda: comp_lines((gate_row(),), comp_cap_bp=10001))), InputError)
+    with refusal_batch("comp_lines_refuses_bad_allocation") as case:
+        case('gate_comp_allocation', lambda: comp_lines((gate_row(),), comp_per_fixture=-1))
+        case('gate_comp_cap', lambda: comp_lines((gate_row(),), comp_cap_bp=10001))
 
 
 def test_comp_excess_falls_as_capacity_grows() -> None:

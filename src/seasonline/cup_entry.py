@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _entry_bad
+from seasonline.errors import refuse_range
 from seasonline.lazy_exports import make_lazy_getattr
 from seasonline.money import basis_points_of
 
@@ -80,12 +81,10 @@ def cup_entry_field(entrants: Sequence[CupEntrant], *, min_tier: int = 1,
     a rank they cannot use.  The tier window is inclusive both
     ends, matching how a cup charter names its divisions.
     """
-    _entry_bad(not 1 <= min_tier <= 20, "cup_min_tier",
-               "minimum cup tier must lie in 1..20")
+    refuse_range(min_tier, 1, 20, 'cup_min_tier', 'minimum cup tier')
     _entry_bad(not min_tier <= max_tier <= 20, "cup_max_tier",
                "maximum cup tier must lie at or above the minimum, within 1..20")
-    _entry_bad(not 0 <= min_registered_players <= 60, "cup_min_squad",
-               "minimum registered players must lie in 0..60")
+    refuse_range(min_registered_players, 0, 60, 'cup_min_squad', 'minimum registered players')
     checked = _checked_entrants(entrants)
     judged: list[tuple[CupEntrant, tuple[str, ...]]] = []
     for entrant in checked:
@@ -160,8 +159,7 @@ def seeding_pots(field: EntryField, *, pot_count: int = 4) -> tuple[SeedingPot, 
     teams refuses: an empty pot would break the one-per-pot draw
     the pots exist to serve.
     """
-    _entry_bad(not 1 <= pot_count <= 16, "cup_pot_count",
-               "pot count must lie in 1..16")
+    refuse_range(pot_count, 1, 16, 'cup_pot_count', 'pot count')
     seeded = _seeded_lines(field)
     _entry_bad(not seeded, "cup_pots_no_field",
                "no eligible entrants to seed into pots")

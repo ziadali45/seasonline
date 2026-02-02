@@ -3,8 +3,7 @@
 from datetime import date
 
 from seasonline.broadcast import MediaFixture, checked_media, slot_lines
-from seasonline.errors import InputError
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def media_row(fixture_id: int = 1, **overrides: object) -> MediaFixture:
@@ -19,13 +18,13 @@ def media_row(fixture_id: int = 1, **overrides: object) -> MediaFixture:
 
 
 def test_checked_media_refuses_malformed_facts() -> None:
-    assert_refusals((("media_fixtures_empty", lambda: checked_media(())),
-                     ("media_fixture_duplicate",
-                      lambda: checked_media((media_row(1), media_row(1)))),
-                     ("media_kickoff",
-                      lambda: checked_media((media_row(media_kickoff_minutes=1440),))),
-                     ("media_match_minutes",
-                      lambda: checked_media((media_row(media_match_minutes=5),)))), InputError)
+    with refusal_batch("checked_media_refuses_malformed_facts") as case:
+        case('media_fixtures_empty', lambda: checked_media(()))
+        case("media_fixture_duplicate",
+         lambda: checked_media((media_row(1), media_row(1))))
+        case("media_kickoff",
+         lambda: checked_media((media_row(media_kickoff_minutes=1440),)))
+        case('media_match_minutes', lambda: checked_media((media_row(media_match_minutes=5),)))
 
 def test_slot_lines_group_overlapping_windows() -> None:
     slot_board = slot_lines((media_row(1), media_row(2, media_division="Cup",
@@ -40,8 +39,8 @@ def test_slot_lines_group_overlapping_windows() -> None:
 
 
 def test_slot_lines_refuses_bad_turnaround() -> None:
-    assert_refusals((("media_turnaround",
-                      lambda: slot_lines((media_row(),), turnaround_minutes=241)),), InputError)
+    with refusal_batch("slot_lines_refuses_bad_turnaround") as case:
+        case('media_turnaround', lambda: slot_lines((media_row(),), turnaround_minutes=241))
 
 
 def test_slot_groups_never_double_count_fixtures() -> None:
@@ -77,9 +76,10 @@ def test_eve_and_bal_lines_exact() -> None:
 def test_eve_and_bal_refuse_bad_windows() -> None:
     from seasonline.broadcast import bal_lines, eve_lines
 
-    assert_refusals((("media_eve_span", lambda: eve_lines((media_row(),), evening_minutes=1400)),
-                     ("media_bal_prime", lambda: bal_lines((media_row(),), prime_start_minutes=1300,
-                                        prime_end_minutes=1200))), InputError)
+    with refusal_batch("eve_and_bal_refuse_bad_windows") as case:
+        case('media_eve_span', lambda: eve_lines((media_row(),), evening_minutes=1400))
+        case('media_bal_prime',
+             lambda: bal_lines((media_row(),), prime_start_minutes=1300, prime_end_minutes=1200))
 
 
 def test_slot_same_division_and_touching_windows() -> None:

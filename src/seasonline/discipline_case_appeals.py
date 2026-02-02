@@ -16,6 +16,7 @@ from seasonline.sql_shapes import (
     EVENT_FIXTURE_JOIN,
     EVENT_PLAYER_JOIN,
     FIXTURE_DIVISION_JOIN,
+    SEASON_WHERE,
     SUSPENSION_CASE_JOINS,
     active_suspension_clause,
 )
@@ -123,7 +124,7 @@ def card_totals(repo: Repository, *, season_id: int) -> list[Row]:
         + CARD_TOTALS_COLUMNS + " FROM match_events e"
         + EVENT_PLAYER_JOIN
         + EVENT_FIXTURE_JOIN + FIXTURE_DIVISION_JOIN +
-        " WHERE d.season_id = ? AND e.status != 'void'"
+        SEASON_WHERE + " AND e.status != 'void'"
         " AND e.event_type IN ('yellow-card','red-card')"
         " GROUP BY p.id ORDER BY points DESC, p.full_name", (season_id,),
     )

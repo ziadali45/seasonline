@@ -19,11 +19,13 @@ from typing import NamedTuple
 from seasonline.board_shapes import board_lines, lower_median, season_board
 from seasonline.eligibility_census import AGE_BANDS
 from seasonline.errors import refuse_input_if as _forecast_bad
+from seasonline.errors import refuse_range
 from seasonline.money import basis_points_of
 from seasonline.repository import Repository
 from seasonline.sql_shapes import (
     REGISTRATION_PLAYER_JOIN,
     REGISTRATION_TEAM_JOIN,
+    SEASON_WHERE,
     TEAM_DIVISION_JOIN,
 )
 from seasonline.store import Row
@@ -311,8 +313,7 @@ def homegrown_quota_board(facts: Sequence[HomegrownFact], *,
     not what is convenient.  Homegrown above squad size refuses:
     the count cannot exceed the squad it is drawn from.
     """
-    _forecast_bad(not 0 <= quota_minimum <= 40, "quota_minimum",
-                  "homegrown quota minimum must lie in 0..40")
+    refuse_range(quota_minimum, 0, 40, 'quota_minimum', 'homegrown quota minimum')
     quota_lines: list[HomegrownLine] = []
     for quota_fact in facts:
         _forecast_bad(not quota_fact.quota_team.strip(), "quota_team",
@@ -349,11 +350,10 @@ def season_homegrown_board(repo: Repository, *, season_id: int, as_of: str,
     compliant squad there is, not an exemption.
     """
     quota_season, _quota_day = repo.season_at(season_id, as_of)
-    _forecast_bad(not 1 <= required_years <= 8, "quota_required_years",
-                  "required training years must lie in 1..8")
+    refuse_range(required_years, 1, 8, 'quota_required_years', 'required training years')
     quota_team_rows = repo.store.query(
         "SELECT t.id, t.name, t.club_name FROM teams t" + TEAM_DIVISION_JOIN
-        + " WHERE d.season_id = ?"
+        + SEASON_WHERE +
         " ORDER BY t.name, t.id", (season_id,))
     quota_squad_rows = repo.store.query("SELECT r.team_id, r.player_id FROM registrations r"
         " WHERE r.season_id = ? AND r.status = 'approved'", (season_id,))
@@ -423,16 +423,14 @@ def squad_age_profile(ages: Sequence[int], *, youth_max_age: int = 20, veteran_m
     points.  A squad below ``min_squad`` blocks: its profile is
     still reported, but nobody should plan a season around it.
     """
-    _forecast_bad(not 4 <= youth_max_age <= 30, "profile_youth_age",
-                  "youth maximum age must lie in 4..30")
-    _forecast_bad(not 18 <= veteran_min_age <= 60, "profile_veteran_age",
-                  "veteran minimum age must lie in 18..60")
+    refuse_range(youth_max_age, 4, 30, 'profile_youth_age', 'youth maximum age')
+    refuse_range(veteran_min_age, 18, 60, 'profile_veteran_age', 'veteran minimum age')
     _forecast_bad(youth_max_age >= veteran_min_age, "profile_age_order",
                   "youth maximum must sit below veteran minimum")
-    _forecast_bad(not 1 <= min_squad <= 60, "profile_min_squad", "minimum squad must lie in 1..60")
+    refuse_range(min_squad, 1, 60, 'profile_min_squad', 'minimum squad')
     profile_ages = sorted(ages)
     for profile_age in profile_ages:
-        _forecast_bad(not 4 <= profile_age <= 70, "profile_age", "player age must lie in 4..70")
+        refuse_range(profile_age, 4, 70, 'profile_age', 'player age')
     profile_count = len(profile_ages)
     return SquadAgeProfile(profile_players=profile_count,
         profile_mean_age_bp=(sum(profile_ages) * 100 // profile_count

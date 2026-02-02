@@ -15,6 +15,7 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _ready_bad
+from seasonline.errors import refuse_range
 from seasonline.money import basis_points_of
 from seasonline.repository import Repository
 from seasonline.timeutil import expiry_bucket, parse_date
@@ -167,7 +168,7 @@ def required_official_level(division_tier: int) -> int:
     tier to a floor of level 1 at tier 8 and below -- a junior
     division still needs a qualified official, never none.
     """
-    _ready_bad(not 1 <= division_tier <= 20, "coverage_tier", "division tier must lie in 1..20")
+    refuse_range(division_tier, 1, 20, 'coverage_tier', 'division tier')
     return max(9 - division_tier, 1)
 
 
@@ -183,16 +184,13 @@ def official_grade_coverage(facts: Sequence[OfficialFact], *, division_tier: int
     by-level tally counts eligible officials only, best first.
     """
     coverage_required = required_official_level(division_tier)
-    _ready_bad(not 1 <= fixtures_per_week <= 100, "coverage_fixtures",
-               "fixtures per week must lie in 1..100")
-    _ready_bad(not 1 <= crew_per_fixture <= 10, "coverage_crew",
-               "crew per fixture must lie in 1..10")
+    refuse_range(fixtures_per_week, 1, 100, 'coverage_fixtures', 'fixtures per week')
+    refuse_range(crew_per_fixture, 1, 10, 'coverage_crew', 'crew per fixture')
     coverage_by_level: dict[int, int] = {}
     for coverage_fact in facts:
         _ready_bad(not coverage_fact.grade_name.strip(), "grade_name",
                    "official fact must name the official")
-        _ready_bad(not 1 <= coverage_fact.grade_level <= 10, "grade_level",
-                   "qualification level must lie in 1..10")
+        refuse_range(coverage_fact.grade_level, 1, 10, 'grade_level', 'qualification level')
         if coverage_fact.grade_status != "active":
             continue
         if coverage_fact.grade_level >= coverage_required:

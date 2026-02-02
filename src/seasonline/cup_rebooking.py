@@ -19,6 +19,7 @@ from typing import NamedTuple
 from seasonline.cup_planning import CupFixtureSlot
 from seasonline.cup_rest import nearest_day
 from seasonline.errors import refuse_input_if as _rebook_bad
+from seasonline.errors import refuse_range
 
 
 class LeagueFixture(NamedTuple):
@@ -86,10 +87,8 @@ def rebooking_plan(fixtures: Sequence[LeagueFixture],
     so does an earlier proposal in the same cascade.  Fixtures
     no cup tie squeezes report ``stands`` with no proposal.
     """
-    _rebook_bad(not 0 <= min_gap_days <= 14, "rebook_gap",
-                "displacement buffer must lie in 0..14 days")
-    _rebook_bad(not 1 <= horizon_days <= 120, "rebook_horizon",
-                "rebooking horizon must lie in 1..120 days")
+    refuse_range(min_gap_days, 0, 14, 'rebook_gap', 'displacement buffer', ' days')
+    refuse_range(horizon_days, 1, 120, 'rebook_horizon', 'rebooking horizon', ' days')
     _rebook_bad(not cup_competition.strip()
                 or not league_competition.strip()
                 or cup_competition == league_competition,

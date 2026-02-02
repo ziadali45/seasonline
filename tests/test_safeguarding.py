@@ -10,7 +10,7 @@ from seasonline.safeguarding import (
     concern_mix,
     triage_concern,
 )
-from tests.factories import assert_refusals
+from tests.factories import assert_refusals, refusal_batch
 
 REPORTED = date(2027, 3, 1)
 
@@ -65,12 +65,10 @@ def test_concern_mix_exact_shares() -> None:
 
 
 def test_triage_refusals_and_deadline_order_property() -> None:
-    refusal_cases = [
-        ("concern_category", lambda: triage_concern(
-            "rudeness", "low", reported_on=REPORTED)), ("concern_severity", lambda: triage_concern(
-            "bullying", "severe", reported_on=REPORTED)),
-        ("concern_mix_empty", lambda: concern_mix([])),]
-    assert_refusals(refusal_cases, InputError)
+    with refusal_batch("triage_refusals_and_deadline_order_property_refusal_cases") as case:
+        case('concern_category', lambda: triage_concern('rudeness', 'low', reported_on=REPORTED))
+        case('concern_severity', lambda: triage_concern('bullying', 'severe', reported_on=REPORTED))
+        case('concern_mix_empty', lambda: concern_mix([]))
     rng = random.Random(20270301)
     for _ in range(200):
         triage = triage_concern(

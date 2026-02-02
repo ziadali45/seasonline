@@ -95,6 +95,51 @@ def assert_refusals(cases: Iterable[tuple[object, object]],
             call()
 
 
+class RefusalBatch:
+    """Refusal cases declared as statements under one labelled batch.
+
+    ``with refusal_batch("loan_rules") as case: case(code, call)``
+    replaces a tuple table plus a separate assert line: the label names
+    the batch in failure output, and each case keeps its exact code and
+    call.  Cases run on clean exit; an error inside the block propagates
+    untouched instead of being masked by case execution.
+    """
+
+    def __init__(self, label: str,
+                 exc: type[SeasonlineError] = InputError) -> None:
+        self._label = label
+        self._exc = exc
+        self._cases: list[tuple[str, Any]] = []
+
+    def __enter__(self) -> RefusalBatch:
+        return self
+
+    def case(self, code: str, call: Any) -> RefusalBatch:
+        self._cases.append((code, call))
+        return self
+
+    __call__ = case
+
+    def __exit__(self, exc_type: object, exc: object,
+                 traceback: object) -> bool:
+        if exc_type is not None:
+            return False
+        if not self._cases:
+            raise AssertionError(f"refusal batch {self._label} is empty")
+        try:
+            assert_refusals(self._cases, self._exc)
+        except AssertionError as failure:
+            raise AssertionError(
+                f"refusal batch {self._label}: {failure}") from failure
+        return False
+
+
+def refusal_batch(label: str,
+                  exc: type[SeasonlineError] = InputError) -> RefusalBatch:
+    """Open a labelled refusal batch; see :class:`RefusalBatch`."""
+    return RefusalBatch(label, exc)
+
+
 def _actor_call(func: Any, repo: Repository, *args: Any, **kwargs: Any) -> Any:
     """Call a domain verb with the shared test actor and clock."""
     return func(repo, *args, actor=ACTOR, at=AT, **kwargs)

@@ -8,7 +8,7 @@ from seasonline.matchday_changes import (
     apply_change,
     validate_change,
 )
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 START = ChangeState(on_pitch=tuple(range(1, 12)), bench=(12, 13, 14, 15, 16))
 LIMITS = SubstitutionLimits()
@@ -64,11 +64,12 @@ def test_rolling_substitutions_allow_return() -> None:
 
 
 def test_apply_change_and_limits_refuse_typed() -> None:
-    assert_refusals([("change_not_legal", lambda: apply_change(
-            START, off_id=9, on_id=99, minute=60, limits=LIMITS)),
-        ("change_limits_invalid", lambda: validate_change(
+    with refusal_batch("apply_change_and_limits_refuse_typed") as case:
+        case('change_not_legal',
+             lambda: apply_change(START, off_id=9, on_id=99, minute=60, limits=LIMITS))
+        case("change_limits_invalid", lambda: validate_change(
             START, off_id=9, on_id=12, minute=60,
-            limits=SubstitutionLimits(max_substitutions=-1))),
-        ("change_limits_invalid", lambda: validate_change(
-            START, off_id=9, on_id=12, minute=60,
-            limits=SubstitutionLimits(match_minutes=5))),])
+            limits=SubstitutionLimits(max_substitutions=-1)))
+        case('change_limits_invalid',
+             lambda: validate_change(START, off_id=9, on_id=12, minute=60,
+             limits=SubstitutionLimits(match_minutes=5)))

@@ -15,6 +15,7 @@ from typing import NamedTuple
 
 from seasonline.cup_planning import CupFixtureSlot, _checked_slots
 from seasonline.errors import refuse_input_if as _cup_bad
+from seasonline.errors import refuse_range
 from seasonline.money import basis_points_of
 
 
@@ -54,8 +55,7 @@ def rest_violations(slots: Sequence[CupFixtureSlot], *,
     Violations sort worst shortfall first, then team, then date, so
     the tightest turnaround is the first row an operator reads.
     """
-    _cup_bad(not 0 <= min_rest_days <= 14, "cup_rest_minimum",
-             "minimum rest must lie in 0..14 days")
+    refuse_range(min_rest_days, 0, 14, 'cup_rest_minimum', 'minimum rest', ' days')
     rest_ordered = _checked_slots(slots)
     rest_found: list[RestViolation] = []
     for earlier, later in pairwise(rest_ordered):
@@ -137,8 +137,7 @@ def cup_displacement(slots: Sequence[CupFixtureSlot], *, cup_competition: str = 
     pairs with its nearest cup tie only, so one cup week cannot
     inflate the count by naming every tie in the buffer.
     """
-    _cup_bad(not 0 <= min_gap_days <= 14, "cup_displacement_gap",
-             "displacement buffer must lie in 0..14 days")
+    refuse_range(min_gap_days, 0, 14, 'cup_displacement_gap', 'displacement buffer', ' days')
     _cup_bad(cup_competition == league_competition, "cup_displacement_names",
              "cup and league competitions must differ")
     displacement_ordered = _checked_slots(slots)

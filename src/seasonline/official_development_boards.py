@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from seasonline.board_shapes import lower_median, verdict_count
-from seasonline.errors import refuse_input_if as _board_bad
+from seasonline.errors import refuse_range
 from seasonline.money import basis_points_of as _obs_bp
 from seasonline.official_development import (
     DevOfficialFact,
@@ -59,12 +59,9 @@ def mentor_lines(facts: Sequence[DevOfficialFact], *, mentee_max_grade: int = 5,
     Mentees are matched lowest grade first and a mentor takes
     at most ``max_mentees``; an unmatched mentee names why.
     """
-    _board_bad(not 1 <= mentee_max_grade <= 9, "dev_mentee_grade",
-               "mentee grade ceiling must lie in 1..9")
-    _board_bad(not 1 <= min_grade_gap <= 9, "dev_mentor_gap",
-               "mentor grade gap must lie in 1..9")
-    _board_bad(not 1 <= max_mentees <= 20, "dev_mentor_capacity",
-               "mentor capacity must lie in 1..20 mentees")
+    refuse_range(mentee_max_grade, 1, 9, 'dev_mentee_grade', 'mentee grade ceiling')
+    refuse_range(min_grade_gap, 1, 9, 'dev_mentor_gap', 'mentor grade gap')
+    refuse_range(max_mentees, 1, 20, 'dev_mentor_capacity', 'mentor capacity', ' mentees')
     mentor_panel = checked_officials(facts)
     mentor_load: Counter[int] = Counter()
     mentor_found: list[MentorLine] = []
@@ -145,8 +142,8 @@ def observation_lines(facts: Sequence[DevOfficialFact], *,
     an official with completed matches is ``rarely_observed``;
     with none completed, ``unobserved`` -- never a clear board.
     """
-    _board_bad(not 0 <= min_observed_share_bp <= 10_000, "dev_observed_share",
-               "minimum observed share must lie in 0..10000bp")
+    refuse_range(min_observed_share_bp, 0, 10000,
+                 'dev_observed_share', 'minimum observed share', 'bp')
 
     obs_found: list[ObservationLine] = []
     for obs_fact in checked_officials(facts):
@@ -210,8 +207,7 @@ def reliability_lines(facts: Sequence[DevOfficialFact], *,
     no-show, or reliability under 7000bp on decided offers,
     verdicts ``unreliable``; under 9000bp, ``watch``.
     """
-    _board_bad(not 0 <= late_confirm_days <= 30, "dev_late_confirm",
-               "late confirmation window must lie in 0..30 days")
+    refuse_range(late_confirm_days, 0, 30, 'dev_late_confirm', 'late confirmation window', ' days')
     rel_found: list[ReliabilityLine] = []
     for rel_fact in checked_officials(facts):
         rel_rows = rel_fact.dev_assignments

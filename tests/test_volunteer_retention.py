@@ -1,8 +1,7 @@
 """Volunteer retention board."""
 
-from seasonline.errors import InputError
 from seasonline.volunteer_retention import retention_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def test_retention_rate_and_recruitment_gap() -> None:
@@ -25,8 +24,8 @@ def test_retention_below_target_but_growing() -> None:
 
 
 def test_retention_refusals() -> None:
-    assert_refusals([
-        ("retention_no_previous", lambda: retention_board(previous=0, returning=0, new=5)),
-        ("retention_returning_exceeds", lambda: retention_board(previous=10, returning=11, new=0)),
-        ("retention_count_negative", lambda: retention_board(previous=10, returning=-1, new=0)),
-    ], InputError)
+    with refusal_batch("retention_refusals") as case:
+        case("retention_no_previous", lambda: retention_board(previous=0, returning=0, new=5))
+        case("retention_returning_exceeds",
+             lambda: retention_board(previous=10, returning=11, new=0))
+        case("retention_count_negative", lambda: retention_board(previous=10, returning=-1, new=0))

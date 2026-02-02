@@ -1,8 +1,7 @@
 """Medical cover board."""
 
-from seasonline.errors import InputError
 from seasonline.medical_cover import MedicalRequirement, medical_board
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 REQ = MedicalRequirement(1000, 5000, 10000, 5000)
 
@@ -31,14 +30,13 @@ def test_medical_covered_and_room_missing() -> None:
 
 
 def test_medical_refusals() -> None:
-    assert_refusals([
-        ("medical_count_negative",
+    with refusal_batch("medical_refusals") as case:
+        case("medical_count_negative",
          lambda: medical_board(crowd=-1, first_aiders=0, paramedics=0,
                                ambulances=0, medical_room=False,
-                               requirement=REQ)),
-        ("medical_ratio_not_positive",
+                               requirement=REQ))
+        case("medical_ratio_not_positive",
          lambda: medical_board(
              crowd=100, first_aiders=1, paramedics=1, ambulances=1,
              medical_room=False,
-             requirement=MedicalRequirement(0, 5000, 10000, 5000))),
-    ], InputError)
+             requirement=MedicalRequirement(0, 5000, 10000, 5000)))

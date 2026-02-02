@@ -6,11 +6,11 @@ from tests.factories import refused
 
 
 def test_impact_share_and_goalkeeper_verdicts() -> None:
-    board = impact_board([
+    board = impact_board((
         ClubImpact("Alpha", 25, 5, 1, 3),
         ClubImpact("Beta", 20, 9, 0, 2),
         ClubImpact("Gamma", 22, 2, 2, 2),
-    ])
+    ))
     by_club = {line.impact_line_club: line for line in board.impact_lines}
     assert by_club["Alpha"].impact_line_share_bp == 2000
     assert by_club["Alpha"].impact_line_verdict == "absorbable"

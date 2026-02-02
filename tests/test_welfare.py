@@ -3,7 +3,7 @@
 from datetime import date
 
 from seasonline.welfare import NamingFact, derive_appearances
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 WELFARE_SEP5 = date(2026, 9, 5)
 
@@ -33,17 +33,19 @@ def test_derived_minutes_credit_starters_substitutes_and_bench() -> None:
 
 
 def test_naming_shapes_refuse_typed() -> None:
-    assert_refusals((("welfare_namings_empty", lambda: derive_appearances(())),
-        ("welfare_player_id", lambda: derive_appearances((_naming(0, "starter"),))),
-        ("welfare_role_bad", lambda: derive_appearances((_naming(1, "captain"),))),
-        ("welfare_match_minutes", lambda: derive_appearances((_naming(1, "starter", match=5),))),
-        ("welfare_change_minute", lambda: derive_appearances(
-            (_naming(1, "starter", sub_off=106),))),
-        ("welfare_starter_enters", lambda: derive_appearances((_naming(1, "starter", sub_on=60),))),
-        ("welfare_bench_withdrawn", lambda: derive_appearances((_naming(1, "bench", sub_off=60),))),
-        ("welfare_change_order", lambda: derive_appearances(
-            (_naming(1, "bench", sub_on=70, sub_off=70),))),
-    ))
+    with refusal_batch("naming_shapes_refuse_typed") as case:
+        case('welfare_namings_empty', lambda: derive_appearances(()))
+        case("welfare_player_id", lambda: derive_appearances((_naming(0, "starter"),)))
+        case("welfare_role_bad", lambda: derive_appearances((_naming(1, "captain"),)))
+        case("welfare_match_minutes", lambda: derive_appearances((_naming(1, "starter", match=5),)))
+        case("welfare_change_minute", lambda: derive_appearances(
+            (_naming(1, "starter", sub_off=106),)))
+        case("welfare_starter_enters",
+             lambda: derive_appearances((_naming(1, "starter", sub_on=60),)))
+        case("welfare_bench_withdrawn",
+             lambda: derive_appearances((_naming(1, "bench", sub_off=60),)))
+        case("welfare_change_order", lambda: derive_appearances(
+            (_naming(1, "bench", sub_on=70, sub_off=70),)))
 
 
 def _appearance(player: int, on: date, role: str, minutes: int,
@@ -81,14 +83,13 @@ def test_load_board_bounds_refuse_typed() -> None:
     from seasonline.welfare import load_lines
 
     load_one = (_appearance(1, WELFARE_SEP5, "starter", 90),)
-    assert_refusals((("welfare_load_window", lambda: load_lines(
-            load_one, as_of=WELFARE_SEP5, window_days=0)),
-        ("welfare_load_minutes_cap", lambda: load_lines(load_one, as_of=WELFARE_SEP5,
-            max_minutes=0)),
-        ("welfare_appearance_future", lambda: load_lines(load_one, as_of=date(2026, 9, 4))),
-        ("welfare_load_empty", lambda: load_lines(load_one, as_of=date(2026, 10, 20),
-            window_days=7)),
-    ))
+    with refusal_batch("load_board_bounds_refuse_typed") as case:
+        case('welfare_load_window', lambda: load_lines(load_one, as_of=WELFARE_SEP5, window_days=0))
+        case("welfare_load_minutes_cap", lambda: load_lines(load_one, as_of=WELFARE_SEP5,
+            max_minutes=0))
+        case("welfare_appearance_future", lambda: load_lines(load_one, as_of=date(2026, 9, 4)))
+        case("welfare_load_empty", lambda: load_lines(load_one, as_of=date(2026, 10, 20),
+            window_days=7))
 
 
 def test_congestion_counts_played_matches_in_span_only() -> None:
@@ -115,11 +116,10 @@ def test_congestion_bounds_refuse_typed() -> None:
     from seasonline.welfare import congestion_lines
 
     congested_unused = (_appearance(1, WELFARE_SEP5, "unused", 0),)
-    assert_refusals((("welfare_congestion_window", lambda: congestion_lines(
-            congested_unused, window_days=0)),
-        ("welfare_congestion_cap", lambda: congestion_lines(congested_unused, max_matches=0)),
-        ("welfare_congestion_empty", lambda: congestion_lines(congested_unused)),
-    ))
+    with refusal_batch("congestion_bounds_refuse_typed") as case:
+        case('welfare_congestion_window', lambda: congestion_lines(congested_unused, window_days=0))
+        case("welfare_congestion_cap", lambda: congestion_lines(congested_unused, max_matches=0))
+        case("welfare_congestion_empty", lambda: congestion_lines(congested_unused))
 
 
 def test_player_rest_breaches_split_cross_competition() -> None:
@@ -148,10 +148,9 @@ def test_player_rest_bounds_refuse_typed() -> None:
     from seasonline.welfare import player_rest_lines
 
     rest_unused = (_appearance(9, WELFARE_SEP5, "unused", 0),)
-    assert_refusals((("welfare_rest_minimum", lambda: player_rest_lines(
-            rest_unused, min_rest_days=15)),
-        ("welfare_rest_empty", lambda: player_rest_lines(rest_unused)),
-    ))
+    with refusal_batch("player_rest_bounds_refuse_typed") as case:
+        case('welfare_rest_minimum', lambda: player_rest_lines(rest_unused, min_rest_days=15))
+        case("welfare_rest_empty", lambda: player_rest_lines(rest_unused))
 
 
 def test_load_property_wider_window_never_counts_less() -> None:

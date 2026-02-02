@@ -13,6 +13,7 @@ from typing import NamedTuple
 
 from seasonline.cup_planning import CupFixtureSlot, _checked_slots
 from seasonline.errors import refuse_input_if as _load_bad
+from seasonline.errors import refuse_range
 from seasonline.money import basis_points_of
 
 
@@ -42,8 +43,7 @@ def competition_pair_lines(slots: Sequence[CupFixtureSlot], *, min_rest_days: in
     """
     from itertools import pairwise
 
-    _load_bad(not 0 <= min_rest_days <= 14, "load_pair_minimum",
-              "minimum rest must lie in 0..14 days")
+    refuse_range(min_rest_days, 0, 14, 'load_pair_minimum', 'minimum rest', ' days')
     pair_ordered = _checked_slots(slots)
     pair_gaps: dict[tuple[str, str], list[int]] = {}
     for pair_earlier, pair_later in pairwise(pair_ordered):

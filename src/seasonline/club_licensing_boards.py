@@ -22,6 +22,7 @@ from seasonline.club_licensing import (
     document_state,
 )
 from seasonline.errors import refuse_input_if as _lic_bad
+from seasonline.errors import refuse_range
 
 
 class RenewalLine(NamedTuple):
@@ -56,8 +57,7 @@ def renewal_lines(facts: Sequence[ClubFact], *, as_of: date,
     than the licence itself.  A required document with no
     expiry date is named, never read as perpetual cover.
     """
-    _lic_bad(not 0 <= warn_days <= 365, "lic_renewal_warn",
-             "renewal warning window must lie in 0..365 days")
+    refuse_range(warn_days, 0, 365, 'lic_renewal_warn', 'renewal warning window', ' days')
     renewal_found: list[RenewalLine] = []
     for renewal_fact in checked_clubs(facts):
         renewal_state = document_state(renewal_fact, "licence", as_of=as_of)
@@ -115,8 +115,7 @@ def horizon_lines(facts: Sequence[ClubFact], *, as_of: date,
     ``watch``.  Documents beyond the horizon stay off the
     board, and a club with none due simply has no lines.
     """
-    _lic_bad(not 1 <= horizon_days <= 730, "lic_horizon_days",
-             "compliance horizon must lie in 1..730 days")
+    refuse_range(horizon_days, 1, 730, 'lic_horizon_days', 'compliance horizon', ' days')
     horizon_found: list[HorizonLine] = []
     for horizon_fact in checked_clubs(facts):
         for horizon_doc in _live_documents(horizon_fact):

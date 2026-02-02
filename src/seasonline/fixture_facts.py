@@ -14,7 +14,7 @@ from __future__ import annotations
 from seasonline.broadcast import MediaFixture
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
-from seasonline.sql_shapes import FIXTURE_TEAMS_JOIN, FIXTURES_WITH_DIVISION
+from seasonline.sql_shapes import FIXTURE_TEAMS_JOIN, FIXTURES_WITH_DIVISION, SEASON_WHERE
 from seasonline.store import Row
 from seasonline.ticketing import GateFixture
 from seasonline.timeutil import minutes_of, parse_date, parse_time
@@ -89,7 +89,7 @@ def team_points(repo: Repository, season_id: int) -> dict[int, int]:
         " WHEN r.home_score = r.away_score THEN s.points_draw" " ELSE s.points_loss END AS points"
         + FIXTURES_WITH_DIVISION
         + _POINTS_JOINS
-        + " WHERE d.season_id = ?"
+        + SEASON_WHERE +
         " UNION ALL SELECT f.away_team_id,"
         " CASE WHEN r.away_score > r.home_score THEN s.points_win"
         " WHEN r.away_score = r.home_score THEN s.points_draw"

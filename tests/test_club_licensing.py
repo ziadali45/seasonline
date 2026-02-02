@@ -3,7 +3,7 @@
 from datetime import date
 
 from seasonline.club_licensing import ClubFact, LicDocument, checked_clubs, document_state
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 LIC_AS_OF = date(2026, 9, 1)
 
@@ -36,12 +36,15 @@ def test_checked_clubs_and_document_state_calendar_wins() -> None:
     assert document_state(lic_stale, "licence", as_of=LIC_AS_OF) == "expired"
     assert document_state(lic_stale, "insurance", as_of=LIC_AS_OF) == "expiring"
     assert document_state(lic_stale, "constitution", as_of=LIC_AS_OF) == "missing"
-    assert_refusals((("lic_clubs_empty", lambda: checked_clubs(())),
-        ("lic_club_duplicate", lambda: checked_clubs((lic_club(4, "A"), lic_club(4, "B")))),
-        ("lic_overdue_exceeds_open", lambda: checked_clubs(
-            (lic_club(5, "C", lic_open_cents=100, lic_overdue_cents=200),))),
-        ("lic_document_status", lambda: checked_clubs((lic_club(6, "D", lic_documents=(
-            lic_document("licence", status="pending"),)),)))))
+    with refusal_batch("checked_clubs_and_document_state_calendar_wins") as case:
+        case('lic_clubs_empty', lambda: checked_clubs(()))
+        case("lic_club_duplicate", lambda: checked_clubs((lic_club(4, "A"), lic_club(4, "B"))))
+        case("lic_overdue_exceeds_open", lambda: checked_clubs(
+            (lic_club(5, "C", lic_open_cents=100, lic_overdue_cents=200),)))
+        case('lic_document_status',
+             lambda: checked_clubs(
+                 (lic_club(6, 'D', lic_documents=(lic_document('licence', status='pending'),)),),
+             ))
 
 
 def test_licence_checklist_scores_criteria_and_names_blockers() -> None:
@@ -64,8 +67,8 @@ def test_licence_checklist_scores_criteria_and_names_blockers() -> None:
     assert lic_gamma.licence_score_bp == 4000 + 2500 // 3
     assert lic_gamma.licence_blockers == ("venue:missing", "document_insurance:missing",
                                       "document_constitution:missing", "contact:missing")
-    assert_refusals((("lic_pass_score", lambda: licence_lines(lic_panel,
-        as_of=LIC_AS_OF, pass_score_bp=0)),))
+    with refusal_batch("licence_checklist_scores_criteria_and_names_blockers") as case:
+        case('lic_pass_score', lambda: licence_lines(lic_panel, as_of=LIC_AS_OF, pass_score_bp=0))
 
 
 def test_renewal_readiness_and_horizon_escalation() -> None:
@@ -95,9 +98,11 @@ def test_renewal_readiness_and_horizon_escalation() -> None:
                 ("Beta", "insurance", "critical"), ("Beta", "licence", "watch")]
     assert horizon_board[0].horizon_escalation == "board"
     assert horizon_board[1].horizon_escalation == "owner"
-    assert_refusals((("lic_renewal_warn", lambda: renewal_lines(renewal_panel,
-            as_of=LIC_AS_OF, warn_days=366)), ("lic_horizon_days",
-            lambda: horizon_lines(renewal_panel, as_of=LIC_AS_OF, horizon_days=0))))
+    with refusal_batch("renewal_readiness_and_horizon_escalation") as case:
+        case('lic_renewal_warn',
+             lambda: renewal_lines(renewal_panel, as_of=LIC_AS_OF, warn_days=366))
+        case('lic_horizon_days',
+             lambda: horizon_lines(renewal_panel, as_of=LIC_AS_OF, horizon_days=0))
 
 
 def test_club_risk_legs_and_evidence_gaps() -> None:
@@ -124,8 +129,8 @@ def test_club_risk_legs_and_evidence_gaps() -> None:
     assert evidence_beta.evidence_gaps == ("insurance:unreferenced",
         "constitution:missing", "risk-assessment:missing", "consent-form:missing")
     assert evidence_beta.evidence_verdict == "partial"
-    assert_refusals((("lic_risk_scores", lambda: risk_lines(risk_panel,
-        high_score=20, medium_score=20)),))
+    with refusal_batch("club_risk_legs_and_evidence_gaps") as case:
+        case('lic_risk_scores', lambda: risk_lines(risk_panel, high_score=20, medium_score=20))
 
 
 def test_club_audit_composes_licence_renewal_risk_evidence() -> None:
@@ -147,11 +152,12 @@ def test_club_audit_composes_licence_renewal_risk_evidence() -> None:
     assert audit_board[0].audit_verdict == "fail"
     assert "evidence:licence:missing" in audit_board[0].blockers
     assert audit_summary(audit_board) == (2, 1, 0, 1)
-    assert_refusals((("lic_audit_panel_mismatch", lambda: audit_lines(
-            licence_lines(audit_panel, as_of=LIC_AS_OF, changing_rooms=4),  # full panel
-            renewal_lines(audit_panel[:1], as_of=LIC_AS_OF), risk_lines(audit_panel),
-            evidence_lines(audit_panel, as_of=LIC_AS_OF))),
-        ("lic_audit_summary_empty", lambda: audit_summary(()))))
+    with refusal_batch("club_audit_composes_licence_renewal_risk_evidence") as case:
+        case('lic_audit_panel_mismatch',
+             lambda: audit_lines(licence_lines(audit_panel, as_of=LIC_AS_OF, changing_rooms=4),
+             renewal_lines(audit_panel[:1], as_of=LIC_AS_OF), risk_lines(audit_panel),
+             evidence_lines(audit_panel, as_of=LIC_AS_OF)))
+        case('lic_audit_summary_empty', lambda: audit_summary(()))
 
 
 def test_licensing_boards_are_order_independent_and_bounded() -> None:

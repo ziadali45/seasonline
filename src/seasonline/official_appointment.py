@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _appoint_bad
+from seasonline.errors import refuse_range
 from seasonline.fixture_constraints import required_official_level
 from seasonline.money import basis_points_of
 from seasonline.timeutil import parse_date
@@ -22,8 +23,7 @@ CONFLICT_RELATIONS = ("member", "family", "former-player", "employee", "sponsor"
 
 def _checked_grade(grade: int) -> int:
     """Grade in the catalogue's 1..10 range, refused outside it."""
-    _appoint_bad(not 1 <= grade <= 10, "appointment_grade_range",
-                 "official grade must lie in 1..10")
+    refuse_range(grade, 1, 10, 'appointment_grade_range', 'official grade')
     return grade
 
 
@@ -54,7 +54,7 @@ def eligible_tiers(grade: int, assignment_role: str, *, max_tier: int = 10) -> t
     1, which is where new officials earn observed matches.
     """
     _checked_grade(grade)
-    _appoint_bad(not 1 <= max_tier <= 20, "appointment_max_tier", "maximum tier must lie in 1..20")
+    refuse_range(max_tier, 1, 20, 'appointment_max_tier', 'maximum tier')
     return tuple(tier for tier in range(1, max_tier + 1)
                  if grade >= required_official_level(tier, assignment_role))
 
@@ -105,8 +105,7 @@ def appointment_gate(grade: int, *, division_tier: int,
                  "appointment_club_blank", "match clubs must be named")
     _appoint_bad(home_club == away_club, "appointment_clubs_same",
                  "a match needs two different clubs")
-    _appoint_bad(not 0 <= cooling_off_days <= 3650, "appointment_cooling_off",
-                 "cooling-off must lie in 0..3650 days")
+    refuse_range(cooling_off_days, 0, 3650, 'appointment_cooling_off', 'cooling-off', ' days')
     required_level = required_official_level(division_tier, assignment_role)
     headroom = grade - required_level
     gate_blockers = ((f"grade_below_floor:{grade}<{required_level}",) if headroom < 0 else ()
@@ -155,12 +154,11 @@ def decline_patterns(offers: Sequence[OfferRecord], *, late_decline_days: int = 
     """
     _appoint_bad(not offers, "appointment_offers_empty",
                 "at least one appointment offer is required")
-    _appoint_bad(not 0 <= late_decline_days <= 30, "appointment_late_decline_days",
-                 "late-decline window must lie in 0..30 days")
-    _appoint_bad(not 1 <= chronic_decline_bp <= 10_000, "appointment_chronic_bp",
-                 "chronic decline rate must lie in 1..10000bp")
-    _appoint_bad(not 1 <= chronic_min_offers <= 100, "appointment_chronic_offers",
-                 "chronic minimum offers must lie in 1..100")
+    refuse_range(late_decline_days, 0, 30,
+                 'appointment_late_decline_days', 'late-decline window', ' days')
+    refuse_range(chronic_decline_bp, 1, 10000,
+                 'appointment_chronic_bp', 'chronic decline rate', 'bp')
+    refuse_range(chronic_min_offers, 1, 100, 'appointment_chronic_offers', 'chronic minimum offers')
     by_official: dict[int, list[OfferRecord]] = {}
     for offer in offers:
         _appoint_bad(offer.offer_official_id < 1, "appointment_offer_official",

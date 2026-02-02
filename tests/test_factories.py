@@ -149,3 +149,24 @@ def test_defaults_clearance_wrapper_dates(repo, setup, alpha) -> None:
         "2026-08-01", "2027-08-01")
     assert clearance_on(repo, player, "2026-09-05")["id"] == clearance["id"]
     assert clearance_on(repo, player, "2027-08-02") is None
+
+
+def test_refusal_batch_runs_cases_and_labels_failures() -> None:
+    import pytest
+
+    from seasonline.errors import InputError
+    from tests.factories import refusal_batch
+
+    def refuse(code: str) -> None:
+        raise InputError(code, "declared refusal")
+
+    with refusal_batch("probe_batch") as batch:
+        batch.case("probe_one", lambda: refuse("probe_one"))
+        batch.case("probe_two", lambda: refuse("probe_two"))
+    with (pytest.raises(AssertionError, match="refusal batch probe_wrong"),
+          refusal_batch("probe_wrong") as batch):
+        batch.case("probe_one", lambda: refuse("probe_other"))
+    with (pytest.raises(AssertionError,
+                        match="refusal batch probe_empty is empty"),
+          refusal_batch("probe_empty")):
+        pass

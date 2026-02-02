@@ -3,7 +3,7 @@
 from datetime import date as CupDay
 
 from seasonline.cup_planning import CupFixtureSlot, congestion_profile
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def _slot(team: int, competition: str, day: int) -> CupFixtureSlot:
@@ -46,15 +46,15 @@ def test_congestion_same_day_two_competitions_is_legal_and_counted():
 
 def test_congestion_refusals_are_typed():
     good = [_slot(1, "league", 5)]
-    assert_refusals([("cup_slots_empty", lambda: congestion_profile([])),
-        ("cup_window_days", lambda: congestion_profile(good, window_days=0)),
-        ("cup_window_days", lambda: congestion_profile(good, window_days=63)),
-        ("cup_window_limit", lambda: congestion_profile(good, max_fixtures=0)),
-        ("cup_competition_blank", lambda: congestion_profile(good, cup_competition=" ")),
-        ("cup_slot_team", lambda: congestion_profile([_slot(0, "league", 5)])),
-        ("cup_slot_competition", lambda: congestion_profile([_slot(1, " ", 5)])),
-        ("cup_slot_duplicate", lambda: congestion_profile(good + good)),
-    ])
+    with refusal_batch("congestion_refusals_are_typed") as case:
+        case('cup_slots_empty', lambda: congestion_profile([]))
+        case("cup_window_days", lambda: congestion_profile(good, window_days=0))
+        case("cup_window_days", lambda: congestion_profile(good, window_days=63))
+        case("cup_window_limit", lambda: congestion_profile(good, max_fixtures=0))
+        case("cup_competition_blank", lambda: congestion_profile(good, cup_competition=" "))
+        case("cup_slot_team", lambda: congestion_profile([_slot(0, "league", 5)]))
+        case("cup_slot_competition", lambda: congestion_profile([_slot(1, " ", 5)]))
+        case("cup_slot_duplicate", lambda: congestion_profile(good + good))
 
 
 def test_rest_violations_span_competition_boundaries():
@@ -88,10 +88,9 @@ def test_rest_gap_exactly_above_minimum_is_clear_and_single_is_none():
 def test_rest_minimum_refusals():
     from seasonline.cup_planning import rest_violations
 
-    assert_refusals([("cup_rest_minimum",
-                      lambda: rest_violations([_slot(1, "league", 5)], min_rest_days=-1)),
-                     ("cup_rest_minimum",
-                      lambda: rest_violations([_slot(1, "league", 5)], min_rest_days=15))])
+    with refusal_batch("rest_minimum_refusals") as case:
+        case('cup_rest_minimum', lambda: rest_violations([_slot(1, 'league', 5)], min_rest_days=-1))
+        case('cup_rest_minimum', lambda: rest_violations([_slot(1, 'league', 5)], min_rest_days=15))
 
 
 def test_cup_displacement_pairs_nearest_cup_tie_and_side():
@@ -124,10 +123,9 @@ def test_cup_displacement_same_day_and_no_league_verdict():
                     if row.displacement_team_id == 9)
     assert (cup_only.displacement_share_basis_points,
             cup_only.displacement_verdict) == (0, "no_league")
-    assert_refusals([("cup_displacement_gap",
-                      lambda: cup_displacement(slots, min_gap_days=15)),
-                     ("cup_displacement_names",
-                      lambda: cup_displacement(slots, cup_competition="league"))])
+    with refusal_batch("cup_displacement_same_day_and_no_league_verdict") as case:
+        case('cup_displacement_gap', lambda: cup_displacement(slots, min_gap_days=15))
+        case('cup_displacement_names', lambda: cup_displacement(slots, cup_competition='league'))
 
 
 def test_congestion_property_wider_window_never_counts_less():

@@ -21,7 +21,7 @@ from seasonline.harmonisation import (
 )
 from seasonline.harmonisation_dates import displacement_lines, free_date_lines, phase_lines
 from seasonline.repository import Repository
-from seasonline.sql_shapes import ASSIGNMENT_FIXTURE_JOIN, FIXTURE_DIVISION_JOIN
+from seasonline.sql_shapes import ASSIGNMENT_FIXTURE_JOIN, FIXTURE_DIVISION_JOIN, SEASON_WHERE
 from seasonline.timeutil import parse_date
 
 
@@ -39,7 +39,7 @@ def _dated_fixtures(repo: Repository, season_id: int, *,
             "SELECT a.fixture_id, o.full_name FROM official_assignments a"
             " JOIN officials o ON o.id = a.official_id"
             + ASSIGNMENT_FIXTURE_JOIN + FIXTURE_DIVISION_JOIN +
-            " WHERE d.season_id = ? AND a.status IN ('confirmed','completed')"
+            SEASON_WHERE + " AND a.status IN ('confirmed','completed')"
             " ORDER BY a.fixture_id, o.full_name", (season_id,)):
         dated_officials.setdefault(int(official_row["fixture_id"]),
                                    []).append(str(official_row["full_name"]))
@@ -163,7 +163,7 @@ def season_postponement_displacement(repo: Repository, season_id: int, *, as_of:
         repo.store.query(
             "SELECT f.id, f.originally_on FROM fixtures f"
             + FIXTURE_DIVISION_JOIN
-            + " WHERE d.season_id = ? AND f.originally_on IS NOT NULL"
+            + SEASON_WHERE + " AND f.originally_on IS NOT NULL"
             " AND f.originally_on != f.scheduled_on"
             " AND f.status NOT IN ('cancelled','abandoned')", (season_id,))}
     displaced_postponed = [(row, parse_date(displaced_originals[row.harm_fixture_id],

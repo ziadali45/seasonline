@@ -4,7 +4,7 @@ from datetime import date
 
 from seasonline.harmonisation import DatedFixture
 from seasonline.harmonisation_dates import free_date_lines
-from tests.factories import assert_refusals
+from tests.factories import refusal_batch
 
 
 def _dates_fixture(fid: int, competition: str, on: date, home: str, away: str) -> DatedFixture:
@@ -38,17 +38,18 @@ def test_free_dates_empty_is_an_answer_and_bounds_refuse() -> None:
     free_none = free_date_lines(FREE_FIXTURES, from_on=date(2026, 9, 4),
                                 to_on=date(2026, 9, 7), min_rest_days=2)
     assert free_none == ()
-    assert_refusals((("harm_free_span", lambda: free_date_lines(
-            FREE_FIXTURES, from_on=date(2026, 9, 7), to_on=date(2026, 9, 5))),
-        ("harm_free_rest", lambda: free_date_lines(FREE_FIXTURES, from_on=date(2026, 9, 5),
-            to_on=date(2026, 9, 19), min_rest_days=15)),
-        ("harm_free_limit", lambda: free_date_lines(FREE_FIXTURES, from_on=date(2026, 9, 5),
-            to_on=date(2026, 9, 19), limit=0)),
-        ("harm_free_clubs", lambda: free_date_lines(FREE_FIXTURES, from_on=date(2026, 9, 5),
-            to_on=date(2026, 9, 19), clubs=("Alpha", "Alpha"))),
-        ("harm_free_club_unknown", lambda: free_date_lines(FREE_FIXTURES,
-            from_on=date(2026, 9, 5), to_on=date(2026, 9, 19), clubs=("Delta",))),
-    ))
+    with refusal_batch("free_dates_empty_is_an_answer_and_bounds_refuse") as case:
+        case('harm_free_span',
+             lambda: free_date_lines(FREE_FIXTURES, from_on=date(2026, 9, 7), to_on=date(2026, 9,
+             5)))
+        case("harm_free_rest", lambda: free_date_lines(FREE_FIXTURES, from_on=date(2026, 9, 5),
+            to_on=date(2026, 9, 19), min_rest_days=15))
+        case("harm_free_limit", lambda: free_date_lines(FREE_FIXTURES, from_on=date(2026, 9, 5),
+            to_on=date(2026, 9, 19), limit=0))
+        case("harm_free_clubs", lambda: free_date_lines(FREE_FIXTURES, from_on=date(2026, 9, 5),
+            to_on=date(2026, 9, 19), clubs=("Alpha", "Alpha")))
+        case("harm_free_club_unknown", lambda: free_date_lines(FREE_FIXTURES,
+            from_on=date(2026, 9, 5), to_on=date(2026, 9, 19), clubs=("Delta",)))
 
 
 def test_displacement_judges_new_date_against_other_competitions() -> None:
@@ -82,11 +83,11 @@ def test_displacement_inputs_refuse_typed() -> None:
 
     displaced_one = ((_dates_fixture(46, "Cup", date(2026, 9, 5), "A", "B"),
                       date(2026, 9, 12)),)
-    assert_refusals((("harm_displaced_empty", lambda: displacement_lines((), FREE_FIXTURES)),
-        ("harm_displaced_gap", lambda: displacement_lines(displaced_one, FREE_FIXTURES,
-            min_gap_days=31)),
-        ("harm_displaced_earlier", lambda: displacement_lines(displaced_one, FREE_FIXTURES)),
-    ))
+    with refusal_batch("displacement_inputs_refuse_typed") as case:
+        case('harm_displaced_empty', lambda: displacement_lines((), FREE_FIXTURES))
+        case("harm_displaced_gap", lambda: displacement_lines(displaced_one, FREE_FIXTURES,
+            min_gap_days=31))
+        case("harm_displaced_earlier", lambda: displacement_lines(displaced_one, FREE_FIXTURES))
 
 
 def test_phase_audit_names_outside_and_overlapping_spans() -> None:
@@ -117,9 +118,10 @@ def test_phase_audit_names_outside_and_overlapping_spans() -> None:
 def test_phase_window_refuses_reversed_season() -> None:
     from seasonline.harmonisation_dates import phase_lines
 
-    assert_refusals((("harm_phase_window", lambda: phase_lines(
-        FREE_FIXTURES, season_starts_on=date(2027, 5, 29),
-        season_ends_on=date(2026, 9, 1))),))
+    with refusal_batch("phase_window_refuses_reversed_season") as case:
+        case('harm_phase_window',
+             lambda: phase_lines(FREE_FIXTURES, season_starts_on=date(2027, 5, 29),
+             season_ends_on=date(2026, 9, 1)))
 
 
 def test_free_date_property_wider_rest_never_frees_more() -> None:
