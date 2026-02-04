@@ -1166,3 +1166,20 @@ def reconcile_demo(repo: Repository) -> dict[str, Any]:
     from seasonline.reconciliation import repair_derived
 
     return repair_derived(repo, actor=ACTOR, at=AT)
+
+
+def board_refusals(prefix: str, board: Any, row: Any) -> None:
+    """The three planning-board refusals, spelled once.
+
+    Every judged board refuses empty rows, a negative declared
+    count, and a floor outside basis-point range, each under its
+    own prefixed code; spelling that trio per board let codes
+    drift from the board prefix.
+    """
+    with refusal_batch(f"{prefix}_refusals") as case:
+        case(f"{prefix}_no_rows", lambda: board(()))
+        case(f"{prefix}_count_negative",
+             lambda: board((row("probe", -1, 0),)))
+        case(f"{prefix}_floor_range",
+             lambda: board((row("probe", 10, 5),),
+                           **{f"{prefix}_floor_bp": 10001}))
