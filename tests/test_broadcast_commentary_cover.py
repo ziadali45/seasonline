@@ -5,7 +5,7 @@ from seasonline.broadcast_commentary_cover import (
     commentaryfill_board,
     commentaryfill_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_commentaryfill_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_commentaryfill_rates_binding_and_summary() -> None:
 
 
 def test_commentaryfill_refusals() -> None:
-    with refusal_batch("commentaryfill_refusals") as case:
-        case("commentaryfill_no_rows", lambda: commentaryfill_board(()))
-        case("commentaryfill_count_negative",
-             lambda: commentaryfill_board((CommentaryfillRow("probe", -1, 0),)))
-        case("commentaryfill_floor_range",
-             lambda: commentaryfill_board((CommentaryfillRow("probe", 10, 5),),
-                                    commentaryfill_floor_bp=10001))
+    board_refusals("commentaryfill", commentaryfill_board, CommentaryfillRow)

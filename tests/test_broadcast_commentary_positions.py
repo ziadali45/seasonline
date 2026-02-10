@@ -5,7 +5,7 @@ from seasonline.broadcast_commentary_positions import (
     boothfit_board,
     boothfit_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_boothfit_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_boothfit_rates_binding_and_summary() -> None:
 
 
 def test_boothfit_refusals() -> None:
-    with refusal_batch("boothfit_refusals") as case:
-        case("boothfit_no_rows", lambda: boothfit_board(()))
-        case("boothfit_count_negative",
-             lambda: boothfit_board((BoothfitRow("probe", -1, 0),)))
-        case("boothfit_floor_range",
-             lambda: boothfit_board((BoothfitRow("probe", 10, 5),),
-                                    boothfit_floor_bp=10001))
+    board_refusals("boothfit", boothfit_board, BoothfitRow)
