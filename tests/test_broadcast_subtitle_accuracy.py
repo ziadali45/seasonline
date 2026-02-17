@@ -5,7 +5,7 @@ from seasonline.broadcast_subtitle_accuracy import (
     subtitlerate_board,
     subtitlerate_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_subtitlerate_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_subtitlerate_rates_binding_and_summary() -> None:
 
 
 def test_subtitlerate_refusals() -> None:
-    with refusal_batch("subtitlerate_refusals") as case:
-        case("subtitlerate_no_rows", lambda: subtitlerate_board(()))
-        case("subtitlerate_count_negative",
-             lambda: subtitlerate_board((SubtitlerateRow("probe", -1, 0),)))
-        case("subtitlerate_floor_range",
-             lambda: subtitlerate_board((SubtitlerateRow("probe", 10, 5),),
-                                    subtitlerate_floor_bp=10001))
+    board_refusals("subtitlerate", subtitlerate_board, SubtitlerateRow)

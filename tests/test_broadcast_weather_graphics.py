@@ -5,7 +5,7 @@ from seasonline.broadcast_weather_graphics import (
     weathergraphics_board,
     weathergraphics_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_weathergraphics_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_weathergraphics_rates_binding_and_summary() -> None:
 
 
 def test_weathergraphics_refusals() -> None:
-    with refusal_batch("weathergraphics_refusals") as case:
-        case("weathergraphics_no_rows", lambda: weathergraphics_board(()))
-        case("weathergraphics_count_negative",
-             lambda: weathergraphics_board((WeathergraphicsRow("probe", -1, 0),)))
-        case("weathergraphics_floor_range",
-             lambda: weathergraphics_board((WeathergraphicsRow("probe", 10, 5),),
-                                    weathergraphics_floor_bp=10001))
+    board_refusals("weathergraphics", weathergraphics_board, WeathergraphicsRow)

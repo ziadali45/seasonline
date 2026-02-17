@@ -5,7 +5,7 @@ from seasonline.finals_accessible_seating import (
     accessfill_board,
     accessfill_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_accessfill_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_accessfill_rates_binding_and_summary() -> None:
 
 
 def test_accessfill_refusals() -> None:
-    with refusal_batch("accessfill_refusals") as case:
-        case("accessfill_no_rows", lambda: accessfill_board(()))
-        case("accessfill_count_negative",
-             lambda: accessfill_board((AccessfillRow("probe", -1, 0),)))
-        case("accessfill_floor_range",
-             lambda: accessfill_board((AccessfillRow("probe", 10, 5),),
-                                    accessfill_floor_bp=10001))
+    board_refusals("accessfill", accessfill_board, AccessfillRow)
