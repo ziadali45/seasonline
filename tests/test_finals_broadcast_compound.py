@@ -5,7 +5,7 @@ from seasonline.finals_broadcast_compound import (
     compoundfit_board,
     compoundfit_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_compoundfit_rates_binding_and_summary() -> None:
@@ -30,10 +30,4 @@ def test_compoundfit_rates_binding_and_summary() -> None:
 
 
 def test_compoundfit_refusals() -> None:
-    with refusal_batch("compoundfit_refusals") as case:
-        case("compoundfit_no_rows", lambda: compoundfit_board(()))
-        case("compoundfit_count_negative",
-             lambda: compoundfit_board((CompoundfitRow("probe", -1, 0),)))
-        case("compoundfit_floor_range",
-             lambda: compoundfit_board((CompoundfitRow("probe", 10, 5),),
-                                    compoundfit_floor_bp=10001))
+    board_refusals("compoundfit", compoundfit_board, CompoundfitRow)
