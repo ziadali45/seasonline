@@ -1,7 +1,7 @@
 """Finals medical post fill by zone board."""
 
 from seasonline.finals_medical_posts import MedicfillRow, medicfill_board, medicfill_summary
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_medicfill_rates_binding_and_summary() -> None:
@@ -26,10 +26,4 @@ def test_medicfill_rates_binding_and_summary() -> None:
 
 
 def test_medicfill_refusals() -> None:
-    with refusal_batch("medicfill_refusals") as case:
-        case("medicfill_no_rows", lambda: medicfill_board(()))
-        case("medicfill_count_negative",
-             lambda: medicfill_board((MedicfillRow("probe", -1, 0),)))
-        case("medicfill_floor_range",
-             lambda: medicfill_board((MedicfillRow("probe", 10, 5),),
-                                    medicfill_floor_bp=10001))
+    board_refusals("medicfill", medicfill_board, MedicfillRow)

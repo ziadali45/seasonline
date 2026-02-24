@@ -1,7 +1,7 @@
 """Finals merchandise stock cover by line board."""
 
 from seasonline.finals_merch_stock import MerchcoverRow, merchcover_board, merchcover_summary
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_merchcover_rates_binding_and_summary() -> None:
@@ -26,10 +26,4 @@ def test_merchcover_rates_binding_and_summary() -> None:
 
 
 def test_merchcover_refusals() -> None:
-    with refusal_batch("merchcover_refusals") as case:
-        case("merchcover_no_rows", lambda: merchcover_board(()))
-        case("merchcover_count_negative",
-             lambda: merchcover_board((MerchcoverRow("probe", -1, 0),)))
-        case("merchcover_floor_range",
-             lambda: merchcover_board((MerchcoverRow("probe", 10, 5),),
-                                    merchcover_floor_bp=10001))
+    board_refusals("merchcover", merchcover_board, MerchcoverRow)
