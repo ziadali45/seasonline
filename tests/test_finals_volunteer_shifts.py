@@ -5,7 +5,7 @@ from seasonline.finals_volunteer_shifts import (
     volunteerfill_board,
     volunteerfill_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_volunteerfill_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_volunteerfill_rates_binding_and_summary() -> None:
 
 
 def test_volunteerfill_refusals() -> None:
-    with refusal_batch("volunteerfill_refusals") as case:
-        case("volunteerfill_no_rows", lambda: volunteerfill_board(()))
-        case("volunteerfill_count_negative",
-             lambda: volunteerfill_board((VolunteerfillRow("probe", -1, 0),)))
-        case("volunteerfill_floor_range",
-             lambda: volunteerfill_board((VolunteerfillRow("probe", 10, 5),),
-                                    volunteerfill_floor_bp=10001))
+    board_refusals("volunteerfill", volunteerfill_board, VolunteerfillRow)

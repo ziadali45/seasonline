@@ -5,7 +5,7 @@ from seasonline.finals_trophy_presentation import (
     presentationclock_board,
     presentationclock_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_presentationclock_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_presentationclock_rates_binding_and_summary() -> None:
 
 
 def test_presentationclock_refusals() -> None:
-    with refusal_batch("presentationclock_refusals") as case:
-        case("presentationclock_no_rows", lambda: presentationclock_board(()))
-        case("presentationclock_count_negative",
-             lambda: presentationclock_board((PresentationclockRow("probe", -1, 0),)))
-        case("presentationclock_floor_range",
-             lambda: presentationclock_board((PresentationclockRow("probe", 10, 5),),
-                                    presentationclock_floor_bp=10001))
+    board_refusals("presentationclock", presentationclock_board, PresentationclockRow)

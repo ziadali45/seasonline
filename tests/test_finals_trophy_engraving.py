@@ -5,7 +5,7 @@ from seasonline.finals_trophy_engraving import (
     engraveclock_board,
     engraveclock_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_engraveclock_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_engraveclock_rates_binding_and_summary() -> None:
 
 
 def test_engraveclock_refusals() -> None:
-    with refusal_batch("engraveclock_refusals") as case:
-        case("engraveclock_no_rows", lambda: engraveclock_board(()))
-        case("engraveclock_count_negative",
-             lambda: engraveclock_board((EngraveclockRow("probe", -1, 0),)))
-        case("engraveclock_floor_range",
-             lambda: engraveclock_board((EngraveclockRow("probe", 10, 5),),
-                                    engraveclock_floor_bp=10001))
+    board_refusals("engraveclock", engraveclock_board, EngraveclockRow)
