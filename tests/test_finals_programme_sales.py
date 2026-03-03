@@ -5,7 +5,7 @@ from seasonline.finals_programme_sales import (
     programmesell_board,
     programmesell_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_programmesell_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_programmesell_rates_binding_and_summary() -> None:
 
 
 def test_programmesell_refusals() -> None:
-    with refusal_batch("programmesell_refusals") as case:
-        case("programmesell_no_rows", lambda: programmesell_board(()))
-        case("programmesell_count_negative",
-             lambda: programmesell_board((ProgrammesellRow("probe", -1, 0),)))
-        case("programmesell_floor_range",
-             lambda: programmesell_board((ProgrammesellRow("probe", 10, 5),),
-                                    programmesell_floor_bp=10001))
+    board_refusals("programmesell", programmesell_board, ProgrammesellRow)
