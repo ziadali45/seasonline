@@ -5,7 +5,7 @@ from seasonline.finance_catering_margin import (
     cateringmargin_board,
     cateringmargin_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_cateringmargin_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_cateringmargin_rates_binding_and_summary() -> None:
 
 
 def test_cateringmargin_refusals() -> None:
-    with refusal_batch("cateringmargin_refusals") as case:
-        case("cateringmargin_no_rows", lambda: cateringmargin_board(()))
-        case("cateringmargin_count_negative",
-             lambda: cateringmargin_board((CateringmarginRow("probe", -1, 0),)))
-        case("cateringmargin_floor_range",
-             lambda: cateringmargin_board((CateringmarginRow("probe", 10, 5),),
-                                    cateringmargin_floor_bp=10001))
+    board_refusals("cateringmargin", cateringmargin_board, CateringmarginRow)

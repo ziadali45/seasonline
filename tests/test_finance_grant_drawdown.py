@@ -5,7 +5,7 @@ from seasonline.finance_grant_drawdown import (
     grantdraw_board,
     grantdraw_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_grantdraw_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_grantdraw_rates_binding_and_summary() -> None:
 
 
 def test_grantdraw_refusals() -> None:
-    with refusal_batch("grantdraw_refusals") as case:
-        case("grantdraw_no_rows", lambda: grantdraw_board(()))
-        case("grantdraw_count_negative",
-             lambda: grantdraw_board((GrantdrawRow("probe", -1, 0),)))
-        case("grantdraw_floor_range",
-             lambda: grantdraw_board((GrantdrawRow("probe", 10, 5),),
-                                    grantdraw_floor_bp=10001))
+    board_refusals("grantdraw", grantdraw_board, GrantdrawRow)

@@ -5,7 +5,7 @@ from seasonline.finance_broadcast_income import (
     broadcastyield_board,
     broadcastyield_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_broadcastyield_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_broadcastyield_rates_binding_and_summary() -> None:
 
 
 def test_broadcastyield_refusals() -> None:
-    with refusal_batch("broadcastyield_refusals") as case:
-        case("broadcastyield_no_rows", lambda: broadcastyield_board(()))
-        case("broadcastyield_count_negative",
-             lambda: broadcastyield_board((BroadcastyieldRow("probe", -1, 0),)))
-        case("broadcastyield_floor_range",
-             lambda: broadcastyield_board((BroadcastyieldRow("probe", 10, 5),),
-                                    broadcastyield_floor_bp=10001))
+    board_refusals("broadcastyield", broadcastyield_board, BroadcastyieldRow)

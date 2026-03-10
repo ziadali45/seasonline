@@ -5,7 +5,7 @@ from seasonline.finance_energy_cost import (
     energycover_board,
     energycover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_energycover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_energycover_rates_binding_and_summary() -> None:
 
 
 def test_energycover_refusals() -> None:
-    with refusal_batch("energycover_refusals") as case:
-        case("energycover_no_rows", lambda: energycover_board(()))
-        case("energycover_count_negative",
-             lambda: energycover_board((EnergycoverRow("probe", -1, 0),)))
-        case("energycover_floor_range",
-             lambda: energycover_board((EnergycoverRow("probe", 10, 5),),
-                                    energycover_floor_bp=10001))
+    board_refusals("energycover", energycover_board, EnergycoverRow)
