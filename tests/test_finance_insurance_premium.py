@@ -5,7 +5,7 @@ from seasonline.finance_insurance_premium import (
     premiumcover_board,
     premiumcover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_premiumcover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_premiumcover_rates_binding_and_summary() -> None:
 
 
 def test_premiumcover_refusals() -> None:
-    with refusal_batch("premiumcover_refusals") as case:
-        case("premiumcover_no_rows", lambda: premiumcover_board(()))
-        case("premiumcover_count_negative",
-             lambda: premiumcover_board((PremiumcoverRow("probe", -1, 0),)))
-        case("premiumcover_floor_range",
-             lambda: premiumcover_board((PremiumcoverRow("probe", 10, 5),),
-                                    premiumcover_floor_bp=10001))
+    board_refusals("premiumcover", premiumcover_board, PremiumcoverRow)
