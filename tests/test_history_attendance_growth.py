@@ -5,7 +5,7 @@ from seasonline.history_attendance_growth import (
     gatehistory_board,
     gatehistory_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_gatehistory_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_gatehistory_rates_binding_and_summary() -> None:
 
 
 def test_gatehistory_refusals() -> None:
-    with refusal_batch("gatehistory_refusals") as case:
-        case("gatehistory_no_rows", lambda: gatehistory_board(()))
-        case("gatehistory_count_negative",
-             lambda: gatehistory_board((GatehistoryRow("probe", -1, 0),)))
-        case("gatehistory_floor_range",
-             lambda: gatehistory_board((GatehistoryRow("probe", 10, 5),),
-                                    gatehistory_floor_bp=10001))
+    board_refusals("gatehistory", gatehistory_board, GatehistoryRow)
