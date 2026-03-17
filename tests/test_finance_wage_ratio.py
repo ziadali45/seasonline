@@ -5,7 +5,7 @@ from seasonline.finance_wage_ratio import (
     wageratio_board,
     wageratio_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_wageratio_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_wageratio_rates_binding_and_summary() -> None:
 
 
 def test_wageratio_refusals() -> None:
-    with refusal_batch("wageratio_refusals") as case:
-        case("wageratio_no_rows", lambda: wageratio_board(()))
-        case("wageratio_count_negative",
-             lambda: wageratio_board((WageratioRow("probe", -1, 0),)))
-        case("wageratio_floor_range",
-             lambda: wageratio_board((WageratioRow("probe", 10, 5),),
-                                    wageratio_floor_bp=10001))
+    board_refusals("wageratio", wageratio_board, WageratioRow)

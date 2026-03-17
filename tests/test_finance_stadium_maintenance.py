@@ -5,7 +5,7 @@ from seasonline.finance_stadium_maintenance import (
     maintenancecover_board,
     maintenancecover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_maintenancecover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_maintenancecover_rates_binding_and_summary() -> None:
 
 
 def test_maintenancecover_refusals() -> None:
-    with refusal_batch("maintenancecover_refusals") as case:
-        case("maintenancecover_no_rows", lambda: maintenancecover_board(()))
-        case("maintenancecover_count_negative",
-             lambda: maintenancecover_board((MaintenancecoverRow("probe", -1, 0),)))
-        case("maintenancecover_floor_range",
-             lambda: maintenancecover_board((MaintenancecoverRow("probe", 10, 5),),
-                                    maintenancecover_floor_bp=10001))
+    board_refusals("maintenancecover", maintenancecover_board, MaintenancecoverRow)
