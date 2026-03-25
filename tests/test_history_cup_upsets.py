@@ -5,7 +5,7 @@ from seasonline.history_cup_upsets import (
     upsetrate_board,
     upsetrate_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_upsetrate_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_upsetrate_rates_binding_and_summary() -> None:
 
 
 def test_upsetrate_refusals() -> None:
-    with refusal_batch("upsetrate_refusals") as case:
-        case("upsetrate_no_rows", lambda: upsetrate_board(()))
-        case("upsetrate_count_negative",
-             lambda: upsetrate_board((UpsetrateRow("probe", -1, 0),)))
-        case("upsetrate_floor_range",
-             lambda: upsetrate_board((UpsetrateRow("probe", 10, 5),),
-                                    upsetrate_floor_bp=10001))
+    board_refusals("upsetrate", upsetrate_board, UpsetrateRow)

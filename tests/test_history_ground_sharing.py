@@ -5,7 +5,7 @@ from seasonline.history_ground_sharing import (
     sharehistory_board,
     sharehistory_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_sharehistory_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_sharehistory_rates_binding_and_summary() -> None:
 
 
 def test_sharehistory_refusals() -> None:
-    with refusal_batch("sharehistory_refusals") as case:
-        case("sharehistory_no_rows", lambda: sharehistory_board(()))
-        case("sharehistory_count_negative",
-             lambda: sharehistory_board((SharehistoryRow("probe", -1, 0),)))
-        case("sharehistory_floor_range",
-             lambda: sharehistory_board((SharehistoryRow("probe", 10, 5),),
-                                    sharehistory_floor_bp=10001))
+    board_refusals("sharehistory", sharehistory_board, SharehistoryRow)
