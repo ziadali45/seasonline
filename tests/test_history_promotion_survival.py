@@ -5,7 +5,7 @@ from seasonline.history_promotion_survival import (
     survivalrate_board,
     survivalrate_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_survivalrate_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_survivalrate_rates_binding_and_summary() -> None:
 
 
 def test_survivalrate_refusals() -> None:
-    with refusal_batch("survivalrate_refusals") as case:
-        case("survivalrate_no_rows", lambda: survivalrate_board(()))
-        case("survivalrate_count_negative",
-             lambda: survivalrate_board((SurvivalrateRow("probe", -1, 0),)))
-        case("survivalrate_floor_range",
-             lambda: survivalrate_board((SurvivalrateRow("probe", 10, 5),),
-                                    survivalrate_floor_bp=10001))
+    board_refusals("survivalrate", survivalrate_board, SurvivalrateRow)

@@ -5,7 +5,7 @@ from seasonline.history_playoff_expansion import (
     playoffgrowth_board,
     playoffgrowth_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_playoffgrowth_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_playoffgrowth_rates_binding_and_summary() -> None:
 
 
 def test_playoffgrowth_refusals() -> None:
-    with refusal_batch("playoffgrowth_refusals") as case:
-        case("playoffgrowth_no_rows", lambda: playoffgrowth_board(()))
-        case("playoffgrowth_count_negative",
-             lambda: playoffgrowth_board((PlayoffgrowthRow("probe", -1, 0),)))
-        case("playoffgrowth_floor_range",
-             lambda: playoffgrowth_board((PlayoffgrowthRow("probe", 10, 5),),
-                                    playoffgrowth_floor_bp=10001))
+    board_refusals("playoffgrowth", playoffgrowth_board, PlayoffgrowthRow)

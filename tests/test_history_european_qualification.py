@@ -5,7 +5,7 @@ from seasonline.history_european_qualification import (
     euroqual_board,
     euroqual_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_euroqual_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_euroqual_rates_binding_and_summary() -> None:
 
 
 def test_euroqual_refusals() -> None:
-    with refusal_batch("euroqual_refusals") as case:
-        case("euroqual_no_rows", lambda: euroqual_board(()))
-        case("euroqual_count_negative",
-             lambda: euroqual_board((EuroqualRow("probe", -1, 0),)))
-        case("euroqual_floor_range",
-             lambda: euroqual_board((EuroqualRow("probe", 10, 5),),
-                                    euroqual_floor_bp=10001))
+    board_refusals("euroqual", euroqual_board, EuroqualRow)

@@ -5,7 +5,7 @@ from seasonline.history_manager_tenure import (
     tenureclock_board,
     tenureclock_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_tenureclock_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_tenureclock_rates_binding_and_summary() -> None:
 
 
 def test_tenureclock_refusals() -> None:
-    with refusal_batch("tenureclock_refusals") as case:
-        case("tenureclock_no_rows", lambda: tenureclock_board(()))
-        case("tenureclock_count_negative",
-             lambda: tenureclock_board((TenureclockRow("probe", -1, 0),)))
-        case("tenureclock_floor_range",
-             lambda: tenureclock_board((TenureclockRow("probe", 10, 5),),
-                                    tenureclock_floor_bp=10001))
+    board_refusals("tenureclock", tenureclock_board, TenureclockRow)
