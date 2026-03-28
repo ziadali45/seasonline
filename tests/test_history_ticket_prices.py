@@ -5,7 +5,7 @@ from seasonline.history_ticket_prices import (
     pricehistory_board,
     pricehistory_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_pricehistory_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_pricehistory_rates_binding_and_summary() -> None:
 
 
 def test_pricehistory_refusals() -> None:
-    with refusal_batch("pricehistory_refusals") as case:
-        case("pricehistory_no_rows", lambda: pricehistory_board(()))
-        case("pricehistory_count_negative",
-             lambda: pricehistory_board((PricehistoryRow("probe", -1, 0),)))
-        case("pricehistory_floor_range",
-             lambda: pricehistory_board((PricehistoryRow("probe", 10, 5),),
-                                    pricehistory_floor_bp=10001))
+    board_refusals("pricehistory", pricehistory_board, PricehistoryRow)

@@ -5,7 +5,7 @@ from seasonline.history_relegation_points import (
     safetymargin_board,
     safetymargin_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_safetymargin_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_safetymargin_rates_binding_and_summary() -> None:
 
 
 def test_safetymargin_refusals() -> None:
-    with refusal_batch("safetymargin_refusals") as case:
-        case("safetymargin_no_rows", lambda: safetymargin_board(()))
-        case("safetymargin_count_negative",
-             lambda: safetymargin_board((SafetymarginRow("probe", -1, 0),)))
-        case("safetymargin_floor_range",
-             lambda: safetymargin_board((SafetymarginRow("probe", 10, 5),),
-                                    safetymargin_floor_bp=10001))
+    board_refusals("safetymargin", safetymargin_board, SafetymarginRow)

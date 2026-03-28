@@ -5,7 +5,7 @@ from seasonline.history_stadium_moves import (
     groundmove_board,
     groundmove_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_groundmove_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_groundmove_rates_binding_and_summary() -> None:
 
 
 def test_groundmove_refusals() -> None:
-    with refusal_batch("groundmove_refusals") as case:
-        case("groundmove_no_rows", lambda: groundmove_board(()))
-        case("groundmove_count_negative",
-             lambda: groundmove_board((GroundmoveRow("probe", -1, 0),)))
-        case("groundmove_floor_range",
-             lambda: groundmove_board((GroundmoveRow("probe", 10, 5),),
-                                    groundmove_floor_bp=10001))
+    board_refusals("groundmove", groundmove_board, GroundmoveRow)
