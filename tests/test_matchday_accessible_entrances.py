@@ -5,7 +5,7 @@ from seasonline.matchday_accessible_entrances import (
     accessgate_board,
     accessgate_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_accessgate_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_accessgate_rates_binding_and_summary() -> None:
 
 
 def test_accessgate_refusals() -> None:
-    with refusal_batch("accessgate_refusals") as case:
-        case("accessgate_no_rows", lambda: accessgate_board(()))
-        case("accessgate_count_negative",
-             lambda: accessgate_board((AccessgateRow("probe", -1, 0),)))
-        case("accessgate_floor_range",
-             lambda: accessgate_board((AccessgateRow("probe", 10, 5),),
-                                    accessgate_floor_bp=10001))
+    board_refusals("accessgate", accessgate_board, AccessgateRow)

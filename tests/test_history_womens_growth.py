@@ -5,7 +5,7 @@ from seasonline.history_womens_growth import (
     womensgrowth_board,
     womensgrowth_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_womensgrowth_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_womensgrowth_rates_binding_and_summary() -> None:
 
 
 def test_womensgrowth_refusals() -> None:
-    with refusal_batch("womensgrowth_refusals") as case:
-        case("womensgrowth_no_rows", lambda: womensgrowth_board(()))
-        case("womensgrowth_count_negative",
-             lambda: womensgrowth_board((WomensgrowthRow("probe", -1, 0),)))
-        case("womensgrowth_floor_range",
-             lambda: womensgrowth_board((WomensgrowthRow("probe", 10, 5),),
-                                    womensgrowth_floor_bp=10001))
+    board_refusals("womensgrowth", womensgrowth_board, WomensgrowthRow)
