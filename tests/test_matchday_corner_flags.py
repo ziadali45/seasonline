@@ -5,7 +5,7 @@ from seasonline.matchday_corner_flags import (
     cornerflag_board,
     cornerflag_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_cornerflag_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_cornerflag_rates_binding_and_summary() -> None:
 
 
 def test_cornerflag_refusals() -> None:
-    with refusal_batch("cornerflag_refusals") as case:
-        case("cornerflag_no_rows", lambda: cornerflag_board(()))
-        case("cornerflag_count_negative",
-             lambda: cornerflag_board((CornerflagRow("probe", -1, 0),)))
-        case("cornerflag_floor_range",
-             lambda: cornerflag_board((CornerflagRow("probe", 10, 5),),
-                                    cornerflag_floor_bp=10001))
+    board_refusals("cornerflag", cornerflag_board, CornerflagRow)

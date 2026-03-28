@@ -5,7 +5,7 @@ from seasonline.matchday_dugout_seating import (
     dugoutseat_board,
     dugoutseat_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_dugoutseat_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_dugoutseat_rates_binding_and_summary() -> None:
 
 
 def test_dugoutseat_refusals() -> None:
-    with refusal_batch("dugoutseat_refusals") as case:
-        case("dugoutseat_no_rows", lambda: dugoutseat_board(()))
-        case("dugoutseat_count_negative",
-             lambda: dugoutseat_board((DugoutseatRow("probe", -1, 0),)))
-        case("dugoutseat_floor_range",
-             lambda: dugoutseat_board((DugoutseatRow("probe", 10, 5),),
-                                    dugoutseat_floor_bp=10001))
+    board_refusals("dugoutseat", dugoutseat_board, DugoutseatRow)

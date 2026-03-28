@@ -5,7 +5,7 @@ from seasonline.matchday_fan_liaison import (
     fanliaison_board,
     fanliaison_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_fanliaison_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_fanliaison_rates_binding_and_summary() -> None:
 
 
 def test_fanliaison_refusals() -> None:
-    with refusal_batch("fanliaison_refusals") as case:
-        case("fanliaison_no_rows", lambda: fanliaison_board(()))
-        case("fanliaison_count_negative",
-             lambda: fanliaison_board((FanliaisonRow("probe", -1, 0),)))
-        case("fanliaison_floor_range",
-             lambda: fanliaison_board((FanliaisonRow("probe", 10, 5),),
-                                    fanliaison_floor_bp=10001))
+    board_refusals("fanliaison", fanliaison_board, FanliaisonRow)
