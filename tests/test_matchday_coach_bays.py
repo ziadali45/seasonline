@@ -5,7 +5,7 @@ from seasonline.matchday_coach_bays import (
     coachbay_board,
     coachbay_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_coachbay_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_coachbay_rates_binding_and_summary() -> None:
 
 
 def test_coachbay_refusals() -> None:
-    with refusal_batch("coachbay_refusals") as case:
-        case("coachbay_no_rows", lambda: coachbay_board(()))
-        case("coachbay_count_negative",
-             lambda: coachbay_board((CoachbayRow("probe", -1, 0),)))
-        case("coachbay_floor_range",
-             lambda: coachbay_board((CoachbayRow("probe", 10, 5),),
-                                    coachbay_floor_bp=10001))
+    board_refusals("coachbay", coachbay_board, CoachbayRow)

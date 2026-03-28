@@ -5,7 +5,7 @@ from seasonline.matchday_concourse_kiosks import (
     kioskcover_board,
     kioskcover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_kioskcover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_kioskcover_rates_binding_and_summary() -> None:
 
 
 def test_kioskcover_refusals() -> None:
-    with refusal_batch("kioskcover_refusals") as case:
-        case("kioskcover_no_rows", lambda: kioskcover_board(()))
-        case("kioskcover_count_negative",
-             lambda: kioskcover_board((KioskcoverRow("probe", -1, 0),)))
-        case("kioskcover_floor_range",
-             lambda: kioskcover_board((KioskcoverRow("probe", 10, 5),),
-                                    kioskcover_floor_bp=10001))
+    board_refusals("kioskcover", kioskcover_board, KioskcoverRow)

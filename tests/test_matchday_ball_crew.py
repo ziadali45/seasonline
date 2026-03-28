@@ -5,7 +5,7 @@ from seasonline.matchday_ball_crew import (
     ballcrew_board,
     ballcrew_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_ballcrew_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_ballcrew_rates_binding_and_summary() -> None:
 
 
 def test_ballcrew_refusals() -> None:
-    with refusal_batch("ballcrew_refusals") as case:
-        case("ballcrew_no_rows", lambda: ballcrew_board(()))
-        case("ballcrew_count_negative",
-             lambda: ballcrew_board((BallcrewRow("probe", -1, 0),)))
-        case("ballcrew_floor_range",
-             lambda: ballcrew_board((BallcrewRow("probe", 10, 5),),
-                                    ballcrew_floor_bp=10001))
+    board_refusals("ballcrew", ballcrew_board, BallcrewRow)

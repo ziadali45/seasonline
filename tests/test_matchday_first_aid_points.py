@@ -5,7 +5,7 @@ from seasonline.matchday_first_aid_points import (
     firstaidpoint_board,
     firstaidpoint_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_firstaidpoint_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_firstaidpoint_rates_binding_and_summary() -> None:
 
 
 def test_firstaidpoint_refusals() -> None:
-    with refusal_batch("firstaidpoint_refusals") as case:
-        case("firstaidpoint_no_rows", lambda: firstaidpoint_board(()))
-        case("firstaidpoint_count_negative",
-             lambda: firstaidpoint_board((FirstaidpointRow("probe", -1, 0),)))
-        case("firstaidpoint_floor_range",
-             lambda: firstaidpoint_board((FirstaidpointRow("probe", 10, 5),),
-                                    firstaidpoint_floor_bp=10001))
+    board_refusals("firstaidpoint", firstaidpoint_board, FirstaidpointRow)

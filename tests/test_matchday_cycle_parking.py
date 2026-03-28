@@ -5,7 +5,7 @@ from seasonline.matchday_cycle_parking import (
     cyclebay_board,
     cyclebay_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_cyclebay_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_cyclebay_rates_binding_and_summary() -> None:
 
 
 def test_cyclebay_refusals() -> None:
-    with refusal_batch("cyclebay_refusals") as case:
-        case("cyclebay_no_rows", lambda: cyclebay_board(()))
-        case("cyclebay_count_negative",
-             lambda: cyclebay_board((CyclebayRow("probe", -1, 0),)))
-        case("cyclebay_floor_range",
-             lambda: cyclebay_board((CyclebayRow("probe", 10, 5),),
-                                    cyclebay_floor_bp=10001))
+    board_refusals("cyclebay", cyclebay_board, CyclebayRow)
