@@ -5,7 +5,7 @@ from seasonline.matchday_scoreboard_content import (
     scoreboardcue_board,
     scoreboardcue_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_scoreboardcue_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_scoreboardcue_rates_binding_and_summary() -> None:
 
 
 def test_scoreboardcue_refusals() -> None:
-    with refusal_batch("scoreboardcue_refusals") as case:
-        case("scoreboardcue_no_rows", lambda: scoreboardcue_board(()))
-        case("scoreboardcue_count_negative",
-             lambda: scoreboardcue_board((ScoreboardcueRow("probe", -1, 0),)))
-        case("scoreboardcue_floor_range",
-             lambda: scoreboardcue_board((ScoreboardcueRow("probe", 10, 5),),
-                                    scoreboardcue_floor_bp=10001))
+    board_refusals("scoreboardcue", scoreboardcue_board, ScoreboardcueRow)

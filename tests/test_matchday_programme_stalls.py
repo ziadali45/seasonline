@@ -5,7 +5,7 @@ from seasonline.matchday_programme_stalls import (
     programmestall_board,
     programmestall_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_programmestall_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_programmestall_rates_binding_and_summary() -> None:
 
 
 def test_programmestall_refusals() -> None:
-    with refusal_batch("programmestall_refusals") as case:
-        case("programmestall_no_rows", lambda: programmestall_board(()))
-        case("programmestall_count_negative",
-             lambda: programmestall_board((ProgrammestallRow("probe", -1, 0),)))
-        case("programmestall_floor_range",
-             lambda: programmestall_board((ProgrammestallRow("probe", 10, 5),),
-                                    programmestall_floor_bp=10001))
+    board_refusals("programmestall", programmestall_board, ProgrammestallRow)

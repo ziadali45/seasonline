@@ -5,7 +5,7 @@ from seasonline.matchday_taxi_ranks import (
     taxirank_board,
     taxirank_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_taxirank_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_taxirank_rates_binding_and_summary() -> None:
 
 
 def test_taxirank_refusals() -> None:
-    with refusal_batch("taxirank_refusals") as case:
-        case("taxirank_no_rows", lambda: taxirank_board(()))
-        case("taxirank_count_negative",
-             lambda: taxirank_board((TaxirankRow("probe", -1, 0),)))
-        case("taxirank_floor_range",
-             lambda: taxirank_board((TaxirankRow("probe", 10, 5),),
-                                    taxirank_floor_bp=10001))
+    board_refusals("taxirank", taxirank_board, TaxirankRow)

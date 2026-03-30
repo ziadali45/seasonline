@@ -5,7 +5,7 @@ from seasonline.matchday_steward_briefings import (
     stewardbrief_board,
     stewardbrief_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_stewardbrief_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_stewardbrief_rates_binding_and_summary() -> None:
 
 
 def test_stewardbrief_refusals() -> None:
-    with refusal_batch("stewardbrief_refusals") as case:
-        case("stewardbrief_no_rows", lambda: stewardbrief_board(()))
-        case("stewardbrief_count_negative",
-             lambda: stewardbrief_board((StewardbriefRow("probe", -1, 0),)))
-        case("stewardbrief_floor_range",
-             lambda: stewardbrief_board((StewardbriefRow("probe", 10, 5),),
-                                    stewardbrief_floor_bp=10001))
+    board_refusals("stewardbrief", stewardbrief_board, StewardbriefRow)

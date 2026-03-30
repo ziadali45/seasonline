@@ -5,7 +5,7 @@ from seasonline.matchday_pitch_inspections import (
     pitchcheck_board,
     pitchcheck_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_pitchcheck_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_pitchcheck_rates_binding_and_summary() -> None:
 
 
 def test_pitchcheck_refusals() -> None:
-    with refusal_batch("pitchcheck_refusals") as case:
-        case("pitchcheck_no_rows", lambda: pitchcheck_board(()))
-        case("pitchcheck_count_negative",
-             lambda: pitchcheck_board((PitchcheckRow("probe", -1, 0),)))
-        case("pitchcheck_floor_range",
-             lambda: pitchcheck_board((PitchcheckRow("probe", 10, 5),),
-                                    pitchcheck_floor_bp=10001))
+    board_refusals("pitchcheck", pitchcheck_board, PitchcheckRow)
