@@ -5,7 +5,7 @@ from seasonline.matchday_mascot_appearances import (
     mascotcue_board,
     mascotcue_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_mascotcue_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_mascotcue_rates_binding_and_summary() -> None:
 
 
 def test_mascotcue_refusals() -> None:
-    with refusal_batch("mascotcue_refusals") as case:
-        case("mascotcue_no_rows", lambda: mascotcue_board(()))
-        case("mascotcue_count_negative",
-             lambda: mascotcue_board((MascotcueRow("probe", -1, 0),)))
-        case("mascotcue_floor_range",
-             lambda: mascotcue_board((MascotcueRow("probe", 10, 5),),
-                                    mascotcue_floor_bp=10001))
+    board_refusals("mascotcue", mascotcue_board, MascotcueRow)

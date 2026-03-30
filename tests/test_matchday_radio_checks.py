@@ -5,7 +5,7 @@ from seasonline.matchday_radio_checks import (
     radiocheck_board,
     radiocheck_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_radiocheck_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_radiocheck_rates_binding_and_summary() -> None:
 
 
 def test_radiocheck_refusals() -> None:
-    with refusal_batch("radiocheck_refusals") as case:
-        case("radiocheck_no_rows", lambda: radiocheck_board(()))
-        case("radiocheck_count_negative",
-             lambda: radiocheck_board((RadiocheckRow("probe", -1, 0),)))
-        case("radiocheck_floor_range",
-             lambda: radiocheck_board((RadiocheckRow("probe", 10, 5),),
-                                    radiocheck_floor_bp=10001))
+    board_refusals("radiocheck", radiocheck_board, RadiocheckRow)

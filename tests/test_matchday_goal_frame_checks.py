@@ -5,7 +5,7 @@ from seasonline.matchday_goal_frame_checks import (
     goalcheck_board,
     goalcheck_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_goalcheck_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_goalcheck_rates_binding_and_summary() -> None:
 
 
 def test_goalcheck_refusals() -> None:
-    with refusal_batch("goalcheck_refusals") as case:
-        case("goalcheck_no_rows", lambda: goalcheck_board(()))
-        case("goalcheck_count_negative",
-             lambda: goalcheck_board((GoalcheckRow("probe", -1, 0),)))
-        case("goalcheck_floor_range",
-             lambda: goalcheck_board((GoalcheckRow("probe", 10, 5),),
-                                    goalcheck_floor_bp=10001))
+    board_refusals("goalcheck", goalcheck_board, GoalcheckRow)

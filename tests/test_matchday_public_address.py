@@ -5,7 +5,7 @@ from seasonline.matchday_public_address import (
     pacover_board,
     pacover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_pacover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_pacover_rates_binding_and_summary() -> None:
 
 
 def test_pacover_refusals() -> None:
-    with refusal_batch("pacover_refusals") as case:
-        case("pacover_no_rows", lambda: pacover_board(()))
-        case("pacover_count_negative",
-             lambda: pacover_board((PacoverRow("probe", -1, 0),)))
-        case("pacover_floor_range",
-             lambda: pacover_board((PacoverRow("probe", 10, 5),),
-                                    pacover_floor_bp=10001))
+    board_refusals("pacover", pacover_board, PacoverRow)
