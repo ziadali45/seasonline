@@ -5,7 +5,7 @@ from seasonline.medical_screening_completion import (
     screeningcover_board,
     screeningcover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_screeningcover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_screeningcover_rates_binding_and_summary() -> None:
 
 
 def test_screeningcover_refusals() -> None:
-    with refusal_batch("screeningcover_refusals") as case:
-        case("screeningcover_no_rows", lambda: screeningcover_board(()))
-        case("screeningcover_count_negative",
-             lambda: screeningcover_board((ScreeningcoverRow("probe", -1, 0),)))
-        case("screeningcover_floor_range",
-             lambda: screeningcover_board((ScreeningcoverRow("probe", 10, 5),),
-                                    screeningcover_floor_bp=10001))
+    board_refusals("screeningcover", screeningcover_board, ScreeningcoverRow)

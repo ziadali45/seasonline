@@ -5,7 +5,7 @@ from seasonline.medical_rehab_milestones import (
     rehabmilestone_board,
     rehabmilestone_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_rehabmilestone_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_rehabmilestone_rates_binding_and_summary() -> None:
 
 
 def test_rehabmilestone_refusals() -> None:
-    with refusal_batch("rehabmilestone_refusals") as case:
-        case("rehabmilestone_no_rows", lambda: rehabmilestone_board(()))
-        case("rehabmilestone_count_negative",
-             lambda: rehabmilestone_board((RehabmilestoneRow("probe", -1, 0),)))
-        case("rehabmilestone_floor_range",
-             lambda: rehabmilestone_board((RehabmilestoneRow("probe", 10, 5),),
-                                    rehabmilestone_floor_bp=10001))
+    board_refusals("rehabmilestone", rehabmilestone_board, RehabmilestoneRow)

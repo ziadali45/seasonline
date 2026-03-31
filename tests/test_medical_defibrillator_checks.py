@@ -5,7 +5,7 @@ from seasonline.medical_defibrillator_checks import (
     defibcheck_board,
     defibcheck_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_defibcheck_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_defibcheck_rates_binding_and_summary() -> None:
 
 
 def test_defibcheck_refusals() -> None:
-    with refusal_batch("defibcheck_refusals") as case:
-        case("defibcheck_no_rows", lambda: defibcheck_board(()))
-        case("defibcheck_count_negative",
-             lambda: defibcheck_board((DefibcheckRow("probe", -1, 0),)))
-        case("defibcheck_floor_range",
-             lambda: defibcheck_board((DefibcheckRow("probe", 10, 5),),
-                                    defibcheck_floor_bp=10001))
+    board_refusals("defibcheck", defibcheck_board, DefibcheckRow)

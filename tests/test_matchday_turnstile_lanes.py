@@ -5,7 +5,7 @@ from seasonline.matchday_turnstile_lanes import (
     turnstilelane_board,
     turnstilelane_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_turnstilelane_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_turnstilelane_rates_binding_and_summary() -> None:
 
 
 def test_turnstilelane_refusals() -> None:
-    with refusal_batch("turnstilelane_refusals") as case:
-        case("turnstilelane_no_rows", lambda: turnstilelane_board(()))
-        case("turnstilelane_count_negative",
-             lambda: turnstilelane_board((TurnstilelaneRow("probe", -1, 0),)))
-        case("turnstilelane_floor_range",
-             lambda: turnstilelane_board((TurnstilelaneRow("probe", 10, 5),),
-                                    turnstilelane_floor_bp=10001))
+    board_refusals("turnstilelane", turnstilelane_board, TurnstilelaneRow)

@@ -5,7 +5,7 @@ from seasonline.medical_physio_sessions import (
     physiosession_board,
     physiosession_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_physiosession_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_physiosession_rates_binding_and_summary() -> None:
 
 
 def test_physiosession_refusals() -> None:
-    with refusal_batch("physiosession_refusals") as case:
-        case("physiosession_no_rows", lambda: physiosession_board(()))
-        case("physiosession_count_negative",
-             lambda: physiosession_board((PhysiosessionRow("probe", -1, 0),)))
-        case("physiosession_floor_range",
-             lambda: physiosession_board((PhysiosessionRow("probe", 10, 5),),
-                                    physiosession_floor_bp=10001))
+    board_refusals("physiosession", physiosession_board, PhysiosessionRow)
