@@ -5,7 +5,7 @@ from seasonline.medical_nutrition_plans import (
     nutritionplan_board,
     nutritionplan_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_nutritionplan_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_nutritionplan_rates_binding_and_summary() -> None:
 
 
 def test_nutritionplan_refusals() -> None:
-    with refusal_batch("nutritionplan_refusals") as case:
-        case("nutritionplan_no_rows", lambda: nutritionplan_board(()))
-        case("nutritionplan_count_negative",
-             lambda: nutritionplan_board((NutritionplanRow("probe", -1, 0),)))
-        case("nutritionplan_floor_range",
-             lambda: nutritionplan_board((NutritionplanRow("probe", 10, 5),),
-                                    nutritionplan_floor_bp=10001))
+    board_refusals("nutritionplan", nutritionplan_board, NutritionplanRow)

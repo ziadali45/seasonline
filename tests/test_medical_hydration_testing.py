@@ -5,7 +5,7 @@ from seasonline.medical_hydration_testing import (
     hydrationcheck_board,
     hydrationcheck_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_hydrationcheck_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_hydrationcheck_rates_binding_and_summary() -> None:
 
 
 def test_hydrationcheck_refusals() -> None:
-    with refusal_batch("hydrationcheck_refusals") as case:
-        case("hydrationcheck_no_rows", lambda: hydrationcheck_board(()))
-        case("hydrationcheck_count_negative",
-             lambda: hydrationcheck_board((HydrationcheckRow("probe", -1, 0),)))
-        case("hydrationcheck_floor_range",
-             lambda: hydrationcheck_board((HydrationcheckRow("probe", 10, 5),),
-                                    hydrationcheck_floor_bp=10001))
+    board_refusals("hydrationcheck", hydrationcheck_board, HydrationcheckRow)

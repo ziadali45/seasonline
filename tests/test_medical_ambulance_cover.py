@@ -5,7 +5,7 @@ from seasonline.medical_ambulance_cover import (
     ambulancecover_board,
     ambulancecover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_ambulancecover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_ambulancecover_rates_binding_and_summary() -> None:
 
 
 def test_ambulancecover_refusals() -> None:
-    with refusal_batch("ambulancecover_refusals") as case:
-        case("ambulancecover_no_rows", lambda: ambulancecover_board(()))
-        case("ambulancecover_count_negative",
-             lambda: ambulancecover_board((AmbulancecoverRow("probe", -1, 0),)))
-        case("ambulancecover_floor_range",
-             lambda: ambulancecover_board((AmbulancecoverRow("probe", 10, 5),),
-                                    ambulancecover_floor_bp=10001))
+    board_refusals("ambulancecover", ambulancecover_board, AmbulancecoverRow)

@@ -5,7 +5,7 @@ from seasonline.medical_concussion_assessments import (
     concussioncheck_board,
     concussioncheck_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_concussioncheck_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_concussioncheck_rates_binding_and_summary() -> None:
 
 
 def test_concussioncheck_refusals() -> None:
-    with refusal_batch("concussioncheck_refusals") as case:
-        case("concussioncheck_no_rows", lambda: concussioncheck_board(()))
-        case("concussioncheck_count_negative",
-             lambda: concussioncheck_board((ConcussioncheckRow("probe", -1, 0),)))
-        case("concussioncheck_floor_range",
-             lambda: concussioncheck_board((ConcussioncheckRow("probe", 10, 5),),
-                                    concussioncheck_floor_bp=10001))
+    board_refusals("concussioncheck", concussioncheck_board, ConcussioncheckRow)
