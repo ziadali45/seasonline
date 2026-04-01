@@ -5,7 +5,7 @@ from seasonline.safeguarding_travel_supervision import (
     travelcover_board,
     travelcover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_travelcover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_travelcover_rates_binding_and_summary() -> None:
 
 
 def test_travelcover_refusals() -> None:
-    with refusal_batch("travelcover_refusals") as case:
-        case("travelcover_no_rows", lambda: travelcover_board(()))
-        case("travelcover_count_negative",
-             lambda: travelcover_board((TravelcoverRow("probe", -1, 0),)))
-        case("travelcover_floor_range",
-             lambda: travelcover_board((TravelcoverRow("probe", 10, 5),),
-                                    travelcover_floor_bp=10001))
+    board_refusals("travelcover", travelcover_board, TravelcoverRow)
