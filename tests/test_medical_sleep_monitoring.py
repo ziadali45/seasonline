@@ -5,7 +5,7 @@ from seasonline.medical_sleep_monitoring import (
     sleepcheck_board,
     sleepcheck_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_sleepcheck_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_sleepcheck_rates_binding_and_summary() -> None:
 
 
 def test_sleepcheck_refusals() -> None:
-    with refusal_batch("sleepcheck_refusals") as case:
-        case("sleepcheck_no_rows", lambda: sleepcheck_board(()))
-        case("sleepcheck_count_negative",
-             lambda: sleepcheck_board((SleepcheckRow("probe", -1, 0),)))
-        case("sleepcheck_floor_range",
-             lambda: sleepcheck_board((SleepcheckRow("probe", 10, 5),),
-                                    sleepcheck_floor_bp=10001))
+    board_refusals("sleepcheck", sleepcheck_board, SleepcheckRow)

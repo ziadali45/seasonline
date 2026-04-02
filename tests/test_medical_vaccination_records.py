@@ -5,7 +5,7 @@ from seasonline.medical_vaccination_records import (
     vaccinerecord_board,
     vaccinerecord_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_vaccinerecord_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_vaccinerecord_rates_binding_and_summary() -> None:
 
 
 def test_vaccinerecord_refusals() -> None:
-    with refusal_batch("vaccinerecord_refusals") as case:
-        case("vaccinerecord_no_rows", lambda: vaccinerecord_board(()))
-        case("vaccinerecord_count_negative",
-             lambda: vaccinerecord_board((VaccinerecordRow("probe", -1, 0),)))
-        case("vaccinerecord_floor_range",
-             lambda: vaccinerecord_board((VaccinerecordRow("probe", 10, 5),),
-                                    vaccinerecord_floor_bp=10001))
+    board_refusals("vaccinerecord", vaccinerecord_board, VaccinerecordRow)
