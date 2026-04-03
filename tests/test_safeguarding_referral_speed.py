@@ -5,7 +5,7 @@ from seasonline.safeguarding_referral_speed import (
     referralclock_board,
     referralclock_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_referralclock_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_referralclock_rates_binding_and_summary() -> None:
 
 
 def test_referralclock_refusals() -> None:
-    with refusal_batch("referralclock_refusals") as case:
-        case("referralclock_no_rows", lambda: referralclock_board(()))
-        case("referralclock_count_negative",
-             lambda: referralclock_board((ReferralclockRow("probe", -1, 0),)))
-        case("referralclock_floor_range",
-             lambda: referralclock_board((ReferralclockRow("probe", 10, 5),),
-                                    referralclock_floor_bp=10001))
+    board_refusals("referralclock", referralclock_board, ReferralclockRow)
