@@ -5,7 +5,7 @@ from seasonline.safeguarding_training_cover import (
     trainingcover_board,
     trainingcover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_trainingcover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_trainingcover_rates_binding_and_summary() -> None:
 
 
 def test_trainingcover_refusals() -> None:
-    with refusal_batch("trainingcover_refusals") as case:
-        case("trainingcover_no_rows", lambda: trainingcover_board(()))
-        case("trainingcover_count_negative",
-             lambda: trainingcover_board((TrainingcoverRow("probe", -1, 0),)))
-        case("trainingcover_floor_range",
-             lambda: trainingcover_board((TrainingcoverRow("probe", 10, 5),),
-                                    trainingcover_floor_bp=10001))
+    board_refusals("trainingcover", trainingcover_board, TrainingcoverRow)

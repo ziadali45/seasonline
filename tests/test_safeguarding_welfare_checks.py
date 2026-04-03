@@ -5,7 +5,7 @@ from seasonline.safeguarding_welfare_checks import (
     welfarecover_board,
     welfarecover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_welfarecover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_welfarecover_rates_binding_and_summary() -> None:
 
 
 def test_welfarecover_refusals() -> None:
-    with refusal_batch("welfarecover_refusals") as case:
-        case("welfarecover_no_rows", lambda: welfarecover_board(()))
-        case("welfarecover_count_negative",
-             lambda: welfarecover_board((WelfarecoverRow("probe", -1, 0),)))
-        case("welfarecover_floor_range",
-             lambda: welfarecover_board((WelfarecoverRow("probe", 10, 5),),
-                                    welfarecover_floor_bp=10001))
+    board_refusals("welfarecover", welfarecover_board, WelfarecoverRow)

@@ -5,7 +5,7 @@ from seasonline.safeguarding_mentor_cover import (
     mentorcover_board,
     mentorcover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_mentorcover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_mentorcover_rates_binding_and_summary() -> None:
 
 
 def test_mentorcover_refusals() -> None:
-    with refusal_batch("mentorcover_refusals") as case:
-        case("mentorcover_no_rows", lambda: mentorcover_board(()))
-        case("mentorcover_count_negative",
-             lambda: mentorcover_board((MentorcoverRow("probe", -1, 0),)))
-        case("mentorcover_floor_range",
-             lambda: mentorcover_board((MentorcoverRow("probe", 10, 5),),
-                                    mentorcover_floor_bp=10001))
+    board_refusals("mentorcover", mentorcover_board, MentorcoverRow)
