@@ -5,7 +5,7 @@ from seasonline.training_set_piece_drills import (
     setpiecedrill_board,
     setpiecedrill_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_setpiecedrill_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_setpiecedrill_rates_binding_and_summary() -> None:
 
 
 def test_setpiecedrill_refusals() -> None:
-    with refusal_batch("setpiecedrill_refusals") as case:
-        case("setpiecedrill_no_rows", lambda: setpiecedrill_board(()))
-        case("setpiecedrill_count_negative",
-             lambda: setpiecedrill_board((SetpiecedrillRow("probe", -1, 0),)))
-        case("setpiecedrill_floor_range",
-             lambda: setpiecedrill_board((SetpiecedrillRow("probe", 10, 5),),
-                                    setpiecedrill_floor_bp=10001))
+    board_refusals("setpiecedrill", setpiecedrill_board, SetpiecedrillRow)

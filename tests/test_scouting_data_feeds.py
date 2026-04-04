@@ -5,7 +5,7 @@ from seasonline.scouting_data_feeds import (
     scoutfeed_board,
     scoutfeed_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_scoutfeed_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_scoutfeed_rates_binding_and_summary() -> None:
 
 
 def test_scoutfeed_refusals() -> None:
-    with refusal_batch("scoutfeed_refusals") as case:
-        case("scoutfeed_no_rows", lambda: scoutfeed_board(()))
-        case("scoutfeed_count_negative",
-             lambda: scoutfeed_board((ScoutfeedRow("probe", -1, 0),)))
-        case("scoutfeed_floor_range",
-             lambda: scoutfeed_board((ScoutfeedRow("probe", 10, 5),),
-                                    scoutfeed_floor_bp=10001))
+    board_refusals("scoutfeed", scoutfeed_board, ScoutfeedRow)

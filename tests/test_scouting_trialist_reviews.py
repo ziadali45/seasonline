@@ -5,7 +5,7 @@ from seasonline.scouting_trialist_reviews import (
     trialreview_board,
     trialreview_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_trialreview_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_trialreview_rates_binding_and_summary() -> None:
 
 
 def test_trialreview_refusals() -> None:
-    with refusal_batch("trialreview_refusals") as case:
-        case("trialreview_no_rows", lambda: trialreview_board(()))
-        case("trialreview_count_negative",
-             lambda: trialreview_board((TrialreviewRow("probe", -1, 0),)))
-        case("trialreview_floor_range",
-             lambda: trialreview_board((TrialreviewRow("probe", 10, 5),),
-                                    trialreview_floor_bp=10001))
+    board_refusals("trialreview", trialreview_board, TrialreviewRow)

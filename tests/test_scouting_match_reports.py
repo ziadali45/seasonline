@@ -5,7 +5,7 @@ from seasonline.scouting_match_reports import (
     scoutreport_board,
     scoutreport_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_scoutreport_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_scoutreport_rates_binding_and_summary() -> None:
 
 
 def test_scoutreport_refusals() -> None:
-    with refusal_batch("scoutreport_refusals") as case:
-        case("scoutreport_no_rows", lambda: scoutreport_board(()))
-        case("scoutreport_count_negative",
-             lambda: scoutreport_board((ScoutreportRow("probe", -1, 0),)))
-        case("scoutreport_floor_range",
-             lambda: scoutreport_board((ScoutreportRow("probe", 10, 5),),
-                                    scoutreport_floor_bp=10001))
+    board_refusals("scoutreport", scoutreport_board, ScoutreportRow)
