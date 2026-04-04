@@ -5,7 +5,7 @@ from seasonline.training_video_analysis import (
     videoanalysis_board,
     videoanalysis_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_videoanalysis_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_videoanalysis_rates_binding_and_summary() -> None:
 
 
 def test_videoanalysis_refusals() -> None:
-    with refusal_batch("videoanalysis_refusals") as case:
-        case("videoanalysis_no_rows", lambda: videoanalysis_board(()))
-        case("videoanalysis_count_negative",
-             lambda: videoanalysis_board((VideoanalysisRow("probe", -1, 0),)))
-        case("videoanalysis_floor_range",
-             lambda: videoanalysis_board((VideoanalysisRow("probe", 10, 5),),
-                                    videoanalysis_floor_bp=10001))
+    board_refusals("videoanalysis", videoanalysis_board, VideoanalysisRow)

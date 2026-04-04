@@ -5,7 +5,7 @@ from seasonline.training_gym_slots import (
     gymslot_board,
     gymslot_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_gymslot_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_gymslot_rates_binding_and_summary() -> None:
 
 
 def test_gymslot_refusals() -> None:
-    with refusal_batch("gymslot_refusals") as case:
-        case("gymslot_no_rows", lambda: gymslot_board(()))
-        case("gymslot_count_negative",
-             lambda: gymslot_board((GymslotRow("probe", -1, 0),)))
-        case("gymslot_floor_range",
-             lambda: gymslot_board((GymslotRow("probe", 10, 5),),
-                                    gymslot_floor_bp=10001))
+    board_refusals("gymslot", gymslot_board, GymslotRow)

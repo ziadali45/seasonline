@@ -5,7 +5,7 @@ from seasonline.training_academy_classrooms import (
     classroomcover_board,
     classroomcover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_classroomcover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_classroomcover_rates_binding_and_summary() -> None:
 
 
 def test_classroomcover_refusals() -> None:
-    with refusal_batch("classroomcover_refusals") as case:
-        case("classroomcover_no_rows", lambda: classroomcover_board(()))
-        case("classroomcover_count_negative",
-             lambda: classroomcover_board((ClassroomcoverRow("probe", -1, 0),)))
-        case("classroomcover_floor_range",
-             lambda: classroomcover_board((ClassroomcoverRow("probe", 10, 5),),
-                                    classroomcover_floor_bp=10001))
+    board_refusals("classroomcover", classroomcover_board, ClassroomcoverRow)

@@ -5,7 +5,7 @@ from seasonline.training_pitch_sessions import (
     trainingsession_board,
     trainingsession_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_trainingsession_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_trainingsession_rates_binding_and_summary() -> None:
 
 
 def test_trainingsession_refusals() -> None:
-    with refusal_batch("trainingsession_refusals") as case:
-        case("trainingsession_no_rows", lambda: trainingsession_board(()))
-        case("trainingsession_count_negative",
-             lambda: trainingsession_board((TrainingsessionRow("probe", -1, 0),)))
-        case("trainingsession_floor_range",
-             lambda: trainingsession_board((TrainingsessionRow("probe", 10, 5),),
-                                    trainingsession_floor_bp=10001))
+    board_refusals("trainingsession", trainingsession_board, TrainingsessionRow)

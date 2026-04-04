@@ -5,7 +5,7 @@ from seasonline.training_goalkeeper_sessions import (
     keepersession_board,
     keepersession_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_keepersession_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_keepersession_rates_binding_and_summary() -> None:
 
 
 def test_keepersession_refusals() -> None:
-    with refusal_batch("keepersession_refusals") as case:
-        case("keepersession_no_rows", lambda: keepersession_board(()))
-        case("keepersession_count_negative",
-             lambda: keepersession_board((KeepersessionRow("probe", -1, 0),)))
-        case("keepersession_floor_range",
-             lambda: keepersession_board((KeepersessionRow("probe", 10, 5),),
-                                    keepersession_floor_bp=10001))
+    board_refusals("keepersession", keepersession_board, KeepersessionRow)
