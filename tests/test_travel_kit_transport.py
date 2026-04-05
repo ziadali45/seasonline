@@ -5,7 +5,7 @@ from seasonline.travel_kit_transport import (
     kitvan_board,
     kitvan_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_kitvan_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_kitvan_rates_binding_and_summary() -> None:
 
 
 def test_kitvan_refusals() -> None:
-    with refusal_batch("kitvan_refusals") as case:
-        case("kitvan_no_rows", lambda: kitvan_board(()))
-        case("kitvan_count_negative",
-             lambda: kitvan_board((KitvanRow("probe", -1, 0),)))
-        case("kitvan_floor_range",
-             lambda: kitvan_board((KitvanRow("probe", 10, 5),),
-                                    kitvan_floor_bp=10001))
+    board_refusals("kitvan", kitvan_board, KitvanRow)

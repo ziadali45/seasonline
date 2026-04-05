@@ -5,7 +5,7 @@ from seasonline.travel_flight_seats import (
     flightseat_board,
     flightseat_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_flightseat_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_flightseat_rates_binding_and_summary() -> None:
 
 
 def test_flightseat_refusals() -> None:
-    with refusal_batch("flightseat_refusals") as case:
-        case("flightseat_no_rows", lambda: flightseat_board(()))
-        case("flightseat_count_negative",
-             lambda: flightseat_board((FlightseatRow("probe", -1, 0),)))
-        case("flightseat_floor_range",
-             lambda: flightseat_board((FlightseatRow("probe", 10, 5),),
-                                    flightseat_floor_bp=10001))
+    board_refusals("flightseat", flightseat_board, FlightseatRow)
