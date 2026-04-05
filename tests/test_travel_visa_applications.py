@@ -5,7 +5,7 @@ from seasonline.travel_visa_applications import (
     visacase_board,
     visacase_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_visacase_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_visacase_rates_binding_and_summary() -> None:
 
 
 def test_visacase_refusals() -> None:
-    with refusal_batch("visacase_refusals") as case:
-        case("visacase_no_rows", lambda: visacase_board(()))
-        case("visacase_count_negative",
-             lambda: visacase_board((VisacaseRow("probe", -1, 0),)))
-        case("visacase_floor_range",
-             lambda: visacase_board((VisacaseRow("probe", 10, 5),),
-                                    visacase_floor_bp=10001))
+    board_refusals("visacase", visacase_board, VisacaseRow)

@@ -5,7 +5,7 @@ from seasonline.travel_coach_journeys import (
     coachjourney_board,
     coachjourney_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_coachjourney_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_coachjourney_rates_binding_and_summary() -> None:
 
 
 def test_coachjourney_refusals() -> None:
-    with refusal_batch("coachjourney_refusals") as case:
-        case("coachjourney_no_rows", lambda: coachjourney_board(()))
-        case("coachjourney_count_negative",
-             lambda: coachjourney_board((CoachjourneyRow("probe", -1, 0),)))
-        case("coachjourney_floor_range",
-             lambda: coachjourney_board((CoachjourneyRow("probe", 10, 5),),
-                                    coachjourney_floor_bp=10001))
+    board_refusals("coachjourney", coachjourney_board, CoachjourneyRow)

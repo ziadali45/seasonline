@@ -5,7 +5,7 @@ from seasonline.travel_hotel_rooms import (
     hotelroom_board,
     hotelroom_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_hotelroom_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_hotelroom_rates_binding_and_summary() -> None:
 
 
 def test_hotelroom_refusals() -> None:
-    with refusal_batch("hotelroom_refusals") as case:
-        case("hotelroom_no_rows", lambda: hotelroom_board(()))
-        case("hotelroom_count_negative",
-             lambda: hotelroom_board((HotelroomRow("probe", -1, 0),)))
-        case("hotelroom_floor_range",
-             lambda: hotelroom_board((HotelroomRow("probe", 10, 5),),
-                                    hotelroom_floor_bp=10001))
+    board_refusals("hotelroom", hotelroom_board, HotelroomRow)
