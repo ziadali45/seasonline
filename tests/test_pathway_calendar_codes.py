@@ -53,7 +53,8 @@ def test_engine_refusal_codes_are_unique() -> None:
                     ("_" in code and code.split("_")[0] in (
                         "transition", "break", "callup", "parity", "balance",
                         "density", "ratio", "dual", "return", "festival",
-                        "formation", "impact", "travel", "education", "egress",
+                        "formation", "impact", "privacyimpact", "travel",
+                        "youthtravel", "education", "egress",
                         "steward", "medical", "lux", "shift", "hours",
                         "training", "retention", "derating", "barrier",
                         "pitch", "trend", "gate", "certificate", "cover",
@@ -70,7 +71,7 @@ def test_engine_refusal_codes_are_unique() -> None:
                         "plastic", "fan", "biodiversity", "photo",
                         "medical", "sharing", "archive",
                         "certification", "catering", "chemical",
-                        "floodlight", "generation", "impact",
+                        "floodlight", "generation", "impact", "privacyimpact",
                         "report")):
                 assert code not in seen, f"{code} in {engine} and {seen[code]}"
                 seen[code] = engine
