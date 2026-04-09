@@ -19,61 +19,61 @@ from seasonline.errors import refuse_range
 from seasonline.money import basis_points_of
 
 
-class DualEntry(NamedTuple):
+class ReservepathEntry(NamedTuple):
     """One dual-registered player and where their appearances fell."""
 
-    dual_player_id: int
-    dual_name: str
-    dual_youth_team: str
-    dual_senior_team: str
-    dual_youth_appearances: int
-    dual_senior_appearances: int
-    dual_consent_recorded: bool = True
+    reservepath_player_id: int
+    reservepath_name: str
+    reservepath_youth_team: str
+    reservepath_senior_team: str
+    reservepath_youth_appearances: int
+    reservepath_senior_appearances: int
+    reservepath_consent_recorded: bool = True
 
 
-class DualLine(NamedTuple):
+class ReservepathLine(NamedTuple):
     """Dual-registration verdict, blockers in rule order."""
 
-    dual_line_player_id: int
-    dual_line_name: str
-    dual_line_combined: int
-    dual_line_senior_basis_points: int
-    dual_line_blockers: tuple[str, ...]
-    dual_line_status: str
+    reservepath_line_player_id: int
+    reservepath_line_name: str
+    reservepath_line_combined: int
+    reservepath_line_senior_basis_points: int
+    reservepath_line_blockers: tuple[str, ...]
+    reservepath_line_status: str
 
 
-class DualBoard(NamedTuple):
+class ReservepathBoard(NamedTuple):
     """Every dual registration judged at the same caps."""
 
-    dual_lines: tuple[DualLine, ...]
-    dual_clear: int
-    dual_blocked: int
-    dual_clear_basis_points: int
+    reservepath_lines: tuple[ReservepathLine, ...]
+    reservepath_clear: int
+    reservepath_blocked: int
+    reservepath_clear_basis_points: int
 
 
-def _checked_dual(entries: Sequence[DualEntry]) -> tuple[DualEntry, ...]:
+def _checked_dual(entries: Sequence[ReservepathEntry]) -> tuple[ReservepathEntry, ...]:
     """Entries as supplied, refusing blanks, duplicates, negatives."""
-    _dual_bad(not entries, "dual_entries_empty",
+    _dual_bad(not entries, "reservepath_entries_empty",
               "at least one dual registration is required")
-    _dual_bad(any(entry.dual_player_id < 1 for entry in entries),
-              "dual_player_id", "dual player id must be positive")
-    _dual_bad(any(not entry.dual_name.strip() for entry in entries),
-              "dual_player_name", "dual player name must be non-blank")
-    _dual_bad(any(not entry.dual_youth_team.strip()
-                  or not entry.dual_senior_team.strip() for entry in entries),
-              "dual_team_name", "youth and senior team names must be non-blank")
-    _dual_bad(any(entry.dual_youth_appearances < 0
-                  or entry.dual_senior_appearances < 0 for entry in entries),
-              "dual_appearances", "appearances must not be negative")
-    dual_ids = [entry.dual_player_id for entry in entries]
-    _dual_bad(len(set(dual_ids)) != len(dual_ids), "dual_player_duplicate",
+    _dual_bad(any(entry.reservepath_player_id < 1 for entry in entries),
+              "reservepath_player_id", "dual player id must be positive")
+    _dual_bad(any(not entry.reservepath_name.strip() for entry in entries),
+              "reservepath_player_name", "dual player name must be non-blank")
+    _dual_bad(any(not entry.reservepath_youth_team.strip()
+                  or not entry.reservepath_senior_team.strip() for entry in entries),
+              "reservepath_team_name", "youth and senior team names must be non-blank")
+    _dual_bad(any(entry.reservepath_youth_appearances < 0
+                  or entry.reservepath_senior_appearances < 0 for entry in entries),
+              "reservepath_appearances", "appearances must not be negative")
+    reservepath_ids = [entry.reservepath_player_id for entry in entries]
+    _dual_bad(len(set(reservepath_ids)) != len(reservepath_ids), "reservepath_player_duplicate",
               "a player is dual-registered at most once")
     return (*entries,)
 
 
-def dual_registration_board(entries: Sequence[DualEntry], *,
+def reservepath_registration_board(entries: Sequence[ReservepathEntry], *,
                             combined_cap: int = 30,
-                            senior_share_cap_bp: int = 6000) -> DualBoard:
+                            senior_share_cap_bp: int = 6000) -> ReservepathBoard:
     """Judge dual registrations against combined and senior-share caps.
 
     Blockers accumulate in rule order -- same team both sides,
@@ -83,33 +83,33 @@ def dual_registration_board(entries: Sequence[DualEntry], *,
     floored once; a player with no appearances yet is clear at
     zero rather than refused for a share that does not exist.
     """
-    refuse_range(combined_cap, 1, 80, 'dual_combined_cap', 'combined appearance cap')
+    refuse_range(combined_cap, 1, 80, 'reservepath_combined_cap', 'combined appearance cap')
     refuse_range(senior_share_cap_bp, 0, 10000,
-                 'dual_senior_share_cap', 'senior share cap', ' basis points')
-    lines: list[DualLine] = []
-    for dual_entry in _checked_dual(entries):
-        combined = dual_entry.dual_youth_appearances + dual_entry.dual_senior_appearances
-        senior_bp = basis_points_of(dual_entry.dual_senior_appearances, combined)
-        dual_blockers: list[str] = []
-        if dual_entry.dual_youth_team == dual_entry.dual_senior_team:
-            dual_blockers.append(f"same_team:{dual_entry.dual_youth_team}")
-        if not dual_entry.dual_consent_recorded:
-            dual_blockers.append("consent_missing")
+                 'reservepath_senior_share_cap', 'senior share cap', ' basis points')
+    lines: list[ReservepathLine] = []
+    for reservepath_entry in _checked_dual(entries):
+        combined = reservepath_entry.reservepath_youth_appearances + reservepath_entry.reservepath_senior_appearances
+        senior_bp = basis_points_of(reservepath_entry.reservepath_senior_appearances, combined)
+        reservepath_blockers: list[str] = []
+        if reservepath_entry.reservepath_youth_team == reservepath_entry.reservepath_senior_team:
+            reservepath_blockers.append(f"same_team:{reservepath_entry.reservepath_youth_team}")
+        if not reservepath_entry.reservepath_consent_recorded:
+            reservepath_blockers.append("consent_missing")
         if combined > combined_cap:
-            dual_blockers.append(f"combined_over_cap:{combined}/{combined_cap}")
+            reservepath_blockers.append(f"combined_over_cap:{combined}/{combined_cap}")
         if senior_bp > senior_share_cap_bp:
-            dual_blockers.append(
+            reservepath_blockers.append(
                 f"senior_share_over_cap:{senior_bp}/{senior_share_cap_bp}")
-        lines.append(DualLine(
-            dual_line_player_id=dual_entry.dual_player_id,
-            dual_line_name=dual_entry.dual_name, dual_line_combined=combined,
-            dual_line_senior_basis_points=senior_bp,
-            dual_line_blockers=tuple(dual_blockers),
-            dual_line_status="blocked" if dual_blockers else "clear"))
-    clear = verdict_count(lines, "dual_line_status", "clear")
-    return DualBoard(dual_lines=tuple(lines), dual_clear=clear,
-                     dual_blocked=len(lines) - clear,
-                     dual_clear_basis_points=basis_points_of(clear, len(lines)))
+        lines.append(ReservepathLine(
+            reservepath_line_player_id=reservepath_entry.reservepath_player_id,
+            reservepath_line_name=reservepath_entry.reservepath_name, reservepath_line_combined=combined,
+            reservepath_line_senior_basis_points=senior_bp,
+            reservepath_line_blockers=tuple(reservepath_blockers),
+            reservepath_line_status="blocked" if reservepath_blockers else "clear"))
+    clear = verdict_count(lines, "reservepath_line_status", "clear")
+    return ReservepathBoard(reservepath_lines=tuple(lines), reservepath_clear=clear,
+                     reservepath_blocked=len(lines) - clear,
+                     reservepath_clear_basis_points=basis_points_of(clear, len(lines)))
 
 
 class CallUpEntry(NamedTuple):
