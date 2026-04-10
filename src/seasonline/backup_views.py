@@ -17,7 +17,7 @@ from seasonline import portability
 from seasonline.errors import StorageError
 from seasonline.repository import Repository
 from seasonline.specs import all_entities
-from seasonline.store import MIGRATIONS, Store
+from seasonline.store import Store
 
 
 def _present_tables(store: Store) -> set[str]:
@@ -36,29 +36,14 @@ def inspect_backup(path: Path) -> dict[str, Any]:
 
 def _inspect_open(path: Path) -> dict[str, Any]:
     with portability.open_backup_readonly(path) as store:
-        inspected_tables = _present_tables(store)
+        judged = portability.backup_legs(store)
+        inspected_tables = judged.pop("present_tables")
         expected = {spec.table for spec in all_entities()} | {"audit_log", "schema_meta"}
-        missing = sorted(expected - inspected_tables)
         extra = sorted(inspected_tables - expected - {"sqlite_sequence"})
-        integrity = [str(row["integrity_check"]) for row in store.query("PRAGMA integrity_check")]
-        fk_violations = store.query("PRAGMA foreign_key_check")
         counts = _table_counts(store, inspected_tables)
-        audit_ok, audit_rows, audit_head = (False, 0, "")
-        if "audit_log" in inspected_tables:
-            audit_ok, audit_rows, audit_head = store.verify_audit_chain()
-        schema = store.schema_version() if "schema_meta" in inspected_tables else 0
-    legs = {"audit_chain": audit_ok, "integrity": integrity == ["ok"],
-            "foreign_keys": not fk_violations, "tables_present": not missing,
-            "schema_supported": 1 <= schema <= MIGRATIONS[-1][0]}
     return {"path": str(path), "bytes": path.stat().st_size,
-            "mode": oct(path.stat().st_mode & 0o777), "ok": all(legs.values()), "legs": legs,
-            "failed_legs": sorted(name for name, passed in legs.items()
-                                  if not passed), "schema_version": schema,
-            "audit_ok": audit_ok, "audit_rows": audit_rows,
-            "audit_head": audit_head, "integrity": integrity,
-            "foreign_key_violations": len(fk_violations),
-            "missing_tables": missing, "extra_tables": extra,
-            "entities": counts, "rows": sum(counts.values())}
+            "mode": oct(path.stat().st_mode & 0o777), **judged,
+            "extra_tables": extra, "entities": counts, "rows": sum(counts.values())}
 
 
 def _table_counts(store: Store, present: set[str]) -> dict[str, int]:

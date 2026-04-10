@@ -29,7 +29,7 @@ from seasonline.reconciliation import repair_derived
 from seasonline.repository import Repository
 from seasonline.specs import all_entities, dependency_order
 from seasonline.specs import entity as lookup
-from seasonline.store import Store
+from seasonline.store import MIGRATIONS, Store
 
 BUNDLE_FORMAT = "seasonline-bundle/1"
 
@@ -220,11 +220,40 @@ def backup_database(store: Store, destination: Path) -> dict[str, Any]:
     return {"path": str(destination), "bytes": destination.stat().st_size, **verified}
 
 
+def backup_legs(store: Store) -> dict[str, Any]:
+    """Every structural leg a backup must pass, judged in one place.
+
+    Inspection, verification and restore share this so a file one verb
+    calls sound cannot be refused -- or worse, restored -- by another
+    judging fewer legs.
+    """
+    present = {str(row["name"]) for row in store.query(
+        "SELECT name FROM sqlite_master WHERE type = 'table'")}
+    expected = {spec.table for spec in all_entities()} | {"audit_log", "schema_meta"}
+    missing = sorted(expected - present)
+    integrity = [str(row["integrity_check"])
+                 for row in store.query("PRAGMA integrity_check")]
+    fk_violations = store.query("PRAGMA foreign_key_check")
+    audit_ok, audit_rows, audit_head = (False, 0, "")
+    if "audit_log" in present:
+        audit_ok, audit_rows, audit_head = store.verify_audit_chain()
+    schema = store.schema_version() if "schema_meta" in present else 0
+    legs = {"audit_chain": audit_ok, "integrity": integrity == ["ok"],
+            "foreign_keys": not fk_violations, "tables_present": not missing,
+            "schema_supported": 1 <= schema <= MIGRATIONS[-1][0]}
+    return {"legs": legs, "ok": all(legs.values()),
+            "failed_legs": sorted(n for n, passed in legs.items() if not passed),
+            "schema_version": schema, "audit_ok": audit_ok,
+            "audit_rows": audit_rows, "audit_head": audit_head,
+            "integrity": integrity, "foreign_key_violations": len(fk_violations),
+            "missing_tables": missing, "present_tables": present}
+
+
 def verify_backup(path: Path) -> dict[str, Any]:
     with open_backup_readonly(path) as store:
-        ok, rows, head = store.verify_audit_chain()
-        return {"schema_version": store.schema_version(), "audit_ok": ok,
-            "audit_rows": rows, "audit_head": head,}
+        judged = backup_legs(store)
+    judged.pop("present_tables")
+    return judged
 
 
 def restore_database(source: Path, destination: Path) -> dict[str, Any]:
@@ -233,6 +262,9 @@ def restore_database(source: Path, destination: Path) -> dict[str, Any]:
     if not verified["audit_ok"]:
         raise StorageError("backup_audit_broken",
                            "backup audit chain does not verify; refusing restore")
+    if not verified["ok"]:
+        raise StorageError("backup_invalid",
+            f"backup fails {', '.join(verified['failed_legs'])}; refusing restore")
     destination.parent.mkdir(parents=True, exist_ok=True)
     source_conn = sqlite3.connect(str(source))
     dest_conn = sqlite3.connect(str(destination))
