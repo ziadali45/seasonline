@@ -30,6 +30,8 @@ UNRECONCILED = (
     "player's team; refreshed by suspension refresh)",
     "credit-note.applied_cents (application is capped by the balance "
     "at apply time, not derivable afterwards)",
+    "payment.unallocated_cents (held money after refunds; refunded "
+    "amounts leave through the derived pair, not source rows)",
 )
 
 
@@ -86,10 +88,11 @@ RULES: tuple[DerivedRule, ...] = (
     _rule("official", "officials", "fixtures_officiated",
           "(SELECT COUNT(*) FROM official_assignments a"
           " WHERE a.official_id = x.id AND a.status = 'completed')"),
-    _rule("playoff-bracket", "playoff_brackets", "slots_total", "x.seeds - 1"),
+    _rule("playoff-bracket", "playoff_brackets", "slots_total",
+          "(SELECT COUNT(*) FROM bracket_slots b WHERE b.bracket_id = x.id)"),
     _rule("playoff-bracket", "playoff_brackets", "slots_filled",
           "(SELECT COUNT(*) FROM bracket_slots b WHERE b.bracket_id = x.id"
-          " AND b.home_team_id IS NOT NULL AND b.away_team_id IS NOT NULL"
+          " AND b.home_team_id IS NOT NULL"
           " AND b.round_name = (SELECT round_name FROM bracket_slots"
           "   WHERE bracket_id = x.id ORDER BY id LIMIT 1))"),
     _rule("invoice", "invoices", "total_cents",
@@ -117,10 +120,6 @@ RULES: tuple[DerivedRule, ...] = (
     _rule("payment", "payments", "allocated_cents",
           "(SELECT COALESCE(SUM(amount_cents), 0) FROM allocations a"
           " WHERE a.payment_id = x.id AND a.status = 'active')"),
-    _rule("payment", "payments", "unallocated_cents",
-          "x.amount_cents - (SELECT COALESCE(SUM(amount_cents), 0)"
-          " FROM allocations a WHERE a.payment_id = x.id"
-          " AND a.status = 'active')"),
     _rule("fixture", "fixtures", "home_score",
           "(SELECT r.home_score FROM results r WHERE r.fixture_id = x.id"
           " AND r.status != 'void' ORDER BY r.id DESC LIMIT 1)"),
