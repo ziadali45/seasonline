@@ -76,10 +76,14 @@ def audit_segment(repo: Repository, *, from_id: int, to_id: int) -> dict[str, An
                if audit_row_id not in audit_present]
     broken: list[dict[str, Any]] = []
     for row in audit_segment_rows:
+        try:
+            audit_detail = json.loads(str(row["detail"]))
+        except json.JSONDecodeError:
+            audit_detail = None
         audit_expected = Store.audit_digest(
             at=str(row["at"]), actor=str(row["actor"]),
             action=str(row["action"]), entity=str(row["entity"]), entity_id=row["entity_id"],
-            detail=json.loads(str(row["detail"])), prev=prev)
+            detail=audit_detail, prev=prev) if audit_detail is not None else ""
         if row["prev_hash"] != prev or audit_expected != row["hash"]:
             broken.append({"audit_id": int(row["id"]), "prev_matches": row["prev_hash"] == prev,
                            "digest_matches": audit_expected == row["hash"]})
