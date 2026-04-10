@@ -60,3 +60,27 @@ def test_corrupted_totals_are_detected_with_delta(repo: Repository, demo: dict) 
     assert corrupted_repair["remaining_drift"] == 0
     assert derived_drift(repo) == []
     assert repo.get("fixture", 5)["home_score"] is None
+
+
+def test_bracket_slots_and_refund_do_not_drift(repo: Repository, demo: dict) -> None:
+    bracket = repo.create("playoff-bracket",
+        {"division_id": 1, "name": "Cup", "seeds": 6}, actor=ACTOR, at=AT)
+    bracket_id = int(bracket["id"])
+    for number in range(1, 5):
+        repo.create("bracket-slot", {"bracket_id": bracket_id,
+            "round_name": "quarter-final", "slot_number": number,
+            "home_team_id": 1}, actor=ACTOR, at=AT)
+    for number in range(1, 5):
+        repo.create("bracket-slot", {"bracket_id": bracket_id,
+            "round_name": "semi-final", "slot_number": number},
+            actor=ACTOR, at=AT)
+    repo.set_derived("playoff-bracket", bracket_id,
+                     {"slots_total": 8, "slots_filled": 4}, at=AT)
+    refund = repo.create("payment", {"team_id": 1, "received_on": "2026-08-01",
+        "amount_cents": 5000}, actor=ACTOR, at=AT, status="refunded")
+    repo.set_derived("payment", int(refund["id"]),
+                     {"allocated_cents": 0, "unallocated_cents": 0}, at=AT)
+    drift = _drift_map(repo)
+    assert ("playoff-bracket", bracket_id, "slots_total") not in drift
+    assert ("playoff-bracket", bracket_id, "slots_filled") not in drift
+    assert ("payment", int(refund["id"]), "unallocated_cents") not in drift
