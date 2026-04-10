@@ -125,3 +125,20 @@ def test_import_sqlite_row_failure_is_partial_not_escaped(
         assert {"entity": "team", "index": 0} in storage_outcome["retry"]
         assert storage_outcome["failed_rows"] == 1
         assert storage_target.count("team") == 3  # rolled-back row absent, rest landed
+
+
+def test_restore_refuses_structurally_invalid_backup(tmp_path: Path) -> None:
+    import sqlite3 as _sqlite3
+
+    crafted = tmp_path / "crafted.db"
+    conn = _sqlite3.connect(str(crafted))
+    conn.execute("CREATE TABLE audit_log (id INTEGER PRIMARY KEY, at TEXT,"
+                 " actor TEXT, action TEXT, entity TEXT, entity_id INTEGER,"
+                 " detail TEXT, prev_hash TEXT, hash TEXT)")
+    conn.execute("CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT)")
+    conn.execute("INSERT INTO schema_meta VALUES ('schema_version', '999')")
+    conn.commit()
+    conn.close()
+    with refused("backup_invalid", StorageError):
+        portability.restore_database(crafted, tmp_path / "live.db")
+    assert not (tmp_path / "live.db").exists()
