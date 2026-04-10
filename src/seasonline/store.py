@@ -256,10 +256,13 @@ class Store:
         rows = self.query("SELECT * FROM audit_log ORDER BY id")
         prev = GENESIS_HASH
         for audit_row in rows:
+            try:
+                detail = json.loads(str(audit_row["detail"]))
+            except json.JSONDecodeError:
+                return False, int(audit_row["id"]), prev
             digest = self.audit_digest(at=str(audit_row["at"]), actor=str(audit_row["actor"]),
                 action=str(audit_row["action"]), entity=str(audit_row["entity"]),
-                entity_id=audit_row["entity_id"],
-                detail=json.loads(str(audit_row["detail"])), prev=prev)
+                entity_id=audit_row["entity_id"], detail=detail, prev=prev)
             if audit_row["prev_hash"] != prev or digest != audit_row["hash"]:
                 return False, int(audit_row["id"]), prev
             prev = digest
