@@ -167,7 +167,8 @@ def team_rotation_depth(repo: Repository, team_id: int, *, season_id: int, as_of
         raise RefusalError("rotation_no_registered",
             f"team {team_id} has no approved registrations in season {season_id}")
     rotation_sheets = [(team_id, parse_player_ids(str(row["starters"]), field="starters"))
-        for row in repo.store.query(  # locked team sheets
+        # locked team sheets
+        for row in repo.store.query(
             "SELECT ts.starters FROM team_sheets ts"
             " JOIN fixtures f ON f.id = ts.fixture_id" + FIXTURE_DIVISION_JOIN
             + " WHERE ts.team_id = ? AND d.season_id = ? AND ts.status = 'locked'"
