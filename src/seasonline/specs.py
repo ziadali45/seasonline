@@ -9,8 +9,8 @@ the docs but not the code.
 Derived fields (totals, balances, counts) are computed by domain code and are
 excluded from generic add/update flags -- letting an operator type a derived
 total is how ledgers stop reconciling.  Domain-managed entities refuse the
-generic ``transition`` verb; their state changes only through domain verbs
-that enforce the surrounding rules.
+generic ``add``/``update``/``transition`` verbs; their rows change only
+through domain verbs that enforce the surrounding rules.
 """
 
 from __future__ import annotations
@@ -48,6 +48,7 @@ class Entity:
     statuses: tuple[str, ...] = ("active", "archived")
     transitions: dict[str, tuple[str, ...]] = field(default_factory=dict)
     domain_managed: bool = False
+    generic_create: bool = False
     unique: tuple[tuple[str, ...], ...] = ()
     label_field: str = "name"
 
@@ -129,15 +130,20 @@ def register(entity: Entity) -> Entity:
 def declare(name: str, fields: tuple[Field, ...], *,
     statuses: tuple[str, ...] = ("active", "archived"),
     transitions: dict[str, tuple[str, ...]] | None = None, domain_managed: bool = True,
+    generic_create: bool = False,
     unique: tuple[tuple[str, ...], ...] = (), label_field: str = "name",) -> Entity:
     """Declare and register one entity; the specs_* tables use only this.
 
     Lifecycles are domain-managed by default: the generic transition verb
     refuses unless a declaration explicitly opts out with
     ``domain_managed=False`` for plain reference data (league, team, ...).
+    ``generic_create=True`` is the narrow exception for draft rows with no
+    domain create verb (communication, document); generic update and
+    transition still refuse for every domain-managed entity.
     """
     return register(Entity(name=name, fields=fields, statuses=statuses,
         transitions=transitions or {}, domain_managed=domain_managed,
+        generic_create=generic_create,
         unique=unique, label_field=label_field,))
 
 
