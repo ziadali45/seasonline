@@ -324,3 +324,13 @@ def test_officials_plan_and_eligibility_verbs(
                       "--away-score", "2", "--corrected-on", "2026-09-10",
                       "--reason", "referee report amended")
     assert (corrected["home_score"], corrected["away_score"]) == (2, 2)
+
+
+def test_generic_write_refused_for_domain_managed(seeded: str,
+        capsys: pytest.CaptureFixture[str]) -> None:
+    err = _fails(capsys, seeded, 1, "payment", "add", "--team-id", "1",
+                 "--received-on", "2026-08-10", "--amount-cents", "500")
+    assert "domain_managed_write" in err
+    err = _fails(capsys, seeded, 1, "invoice", "update", "1",
+                 "--due-on", "2027-01-01")
+    assert "domain_managed_write" in err
