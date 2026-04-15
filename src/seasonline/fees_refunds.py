@@ -38,6 +38,14 @@ def refund_withdrawal(
     if refund_invoice["status"] not in REFUNDABLE:
         raise RefusalError("refund_invoice_status",
             f"invoice is {refund_invoice['status']}; nothing to refund")
+    prior = repo.store.scalar_int(
+        "SELECT (SELECT COUNT(*) FROM payments WHERE invoice_id = ?"
+        " AND status = 'refunded' AND reference LIKE 'Withdrawal refund%')"
+        " + (SELECT COUNT(*) FROM credit_notes WHERE invoice_id = ?"
+        " AND reason LIKE 'Withdrawal refund%')", (invoice_id, invoice_id))
+    if prior:
+        raise RefusalError("refund_already",
+            f"invoice {invoice_id} already had a withdrawal refund")
     season = repo.get("season", int(refund_invoice["season_id"]))
     paid_cents = int(refund_invoice["paid_cents"] or 0)
     balance_cents = int(refund_invoice["balance_cents"] or 0)
