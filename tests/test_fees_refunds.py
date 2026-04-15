@@ -45,3 +45,13 @@ def test_refund_admin_fee_above_gross_refuses(repo: Repository) -> None:
     team_payment(repo, admin_setup, 1000, invoice_id=int(admin_invoice["id"]))
     with refused("refund_negative", InputError):
         withdrawal_refund(repo, admin_invoice, admin_fee_cents=99999)
+
+
+def test_refund_withdrawal_is_not_repeatable(repo: Repository) -> None:
+    setup = league_setup(repo)
+    invoice = issued_invoice(repo, setup, 10001, "2026-09-01")
+    team_payment(repo, setup, 6000, invoice_id=int(invoice["id"]))
+    withdrawal_refund(repo, invoice, admin_fee_cents=100)
+    with refused("refund_already"):
+        withdrawal_refund(repo, invoice, admin_fee_cents=100)
+    assert repo.count("payment") == 2
