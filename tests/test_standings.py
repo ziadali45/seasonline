@@ -132,3 +132,16 @@ def test_scoring_of_and_table_cell_refusals(repo, setup) -> None:
     for test_bad in (True, "7", 7.0, None):
         with refused("standings_row_type", message="not an integer"):
             domain_standings.table_cell({"points": test_bad}, "points")
+
+
+def test_archived_team_with_results_stays_in_table(repo) -> None:
+    from seasonline.domain_standings import standings
+    from tests.factories import ACTOR, AT, league_setup, make_fixture
+
+    setup = league_setup(repo)
+    fixture = make_fixture(repo, setup)
+    record_result(repo, fixture, 2, 1)
+    beta = setup["teams"][1]
+    repo.transition("team", int(beta["id"]), "archived", actor=ACTOR, at=AT)
+    table = standings(repo, int(setup["division"]["id"]), as_of="2026-09-30")
+    assert [row["team"] for row in table] == ["Alpha", "Beta"]

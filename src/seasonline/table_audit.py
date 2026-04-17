@@ -172,7 +172,7 @@ def result_impact(repo: Repository, result_id: int, *, as_of: str, home_score: i
               for row in standings(repo, division_id, as_of=as_of)}
     after_lines = compute_table(division_teams(repo, division_id), altered,
         scoring=scoring_of(season), deductions=deduction_totals(repo, division_id),
-        disciplinary=disciplinary_totals(repo, division_id))
+        disciplinary=disciplinary_totals(repo, division_id, as_of=as_of))
     movements: list[dict[str, object]] = []
     for position, line in enumerate(after_lines, start=1):
         prior = before[line.team_id]
