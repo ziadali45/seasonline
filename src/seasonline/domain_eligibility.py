@@ -33,8 +33,13 @@ def registration_window_dates(season: Row) -> tuple[date, date]:
 
 
 def is_youth_division(division: Row) -> bool:
-    """Youth divisions (minimum age under 18) require guardian consent."""
-    return division["min_age"] is not None and int(division["min_age"]) < 18
+    """Youth divisions require guardian consent.
+
+    Either bound under 18 makes it youth: a max-only under-12 band is
+    the natural declaration and must not slip consent.
+    """
+    return any(division[bound] is not None and int(division[bound]) < 18
+               for bound in ("min_age", "max_age"))
 
 
 def eligibility_findings(
