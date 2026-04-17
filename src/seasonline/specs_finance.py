@@ -23,7 +23,7 @@ declare("invoice", (ref("season_id", "season", required=True), ref("team_id", "t
     label_field="description",)
 
 declare("invoice-line", (ref("invoice_id", "invoice", required=True), req("description"),
-        req("quantity", "int", minimum=1, maximum=100000), req("unit_cents", "cents"),
+        req("quantity", "int", minimum=1, maximum=100000), req("unit_cents", "cents", minimum=0),
         derived("amount_cents", "cents"),),
     statuses=("active", "void"), label_field="description",)
 

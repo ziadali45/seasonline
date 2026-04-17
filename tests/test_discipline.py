@@ -134,3 +134,12 @@ def test_refresh_suspensions_marks_served(repo: Repository, setup: dict, alpha: 
     assert test_completed == 1
     test_row = repo.get("suspension", int(test_suspension["id"]))
     assert test_row["matches_served"] == 2 and test_row["status"] == "served"
+
+
+def test_points_deduction_needs_team(repo: Repository) -> None:
+    league_setup(repo)
+    player = make_player(repo, "Solo")
+    case = report_case(repo, offence="dissent", reported_on="2026-09-06",
+                       player_id=int(player["id"]))
+    with refused("deduction_needs_team"):
+        decide_case(repo, case, matches_banned=0, points_deducted=3)

@@ -155,7 +155,7 @@ def season_outcomes(repo: Repository, division_id: int, *, as_of: str) -> dict[s
     return {"division_id": division_id, "as_of": as_of,
         "complete": remaining == 0 and played > 0, "fixtures_played": played,
         "fixtures_remaining": remaining,
-        "champion": table[0]["team"] if table and remaining == 0 else None,
+        "champion": table[0]["team"] if table and remaining == 0 and played else None,
         "leader": table[0]["team"] if table else None, "promoted": [row["team"] for row in table
                      if row["zone"] == "promotion"], "relegated": [row["team"] for row in table
                       if row["zone"] == "relegation"],}
