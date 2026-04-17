@@ -89,21 +89,38 @@ def deduction_totals(repo: Repository, division_id: int) -> dict[int, int]:
         " AND c.team_id IS NOT NULL GROUP BY c.team_id", (division_id,))}
 
 
-def disciplinary_totals(repo: Repository, division_id: int) -> dict[int, int]:
-    """Card points per team (yellow 1, red 3) for the tiebreak chain."""
+def disciplinary_totals(repo: Repository, division_id: int, *,
+                        as_of: str) -> dict[int, int]:
+    """Card points per team (yellow 1, red 3) for the tiebreak chain.
+
+    Only cards on played/forfeited fixtures on or before ``as_of``
+    count, so an as-of table never leaks future or unplayed cards.
+    """
+    through = parse_date(as_of, field="as_of").isoformat()
     return {int(row["team_id"]): int(row["total"]) for row in repo.store.query(
         "SELECT e.team_id, SUM(" + CARD_POINTS_CASE + ") AS total"
         " FROM match_events e"
         + EVENT_FIXTURE_JOIN + " WHERE f.division_id = ?"
         " AND e.event_type IN ('yellow-card','red-card')"
-        " AND e.status != 'void' GROUP BY e.team_id", (division_id,))}
+        " AND e.status != 'void' AND f.scheduled_on <= ?"
+        " AND f.status IN ('played','forfeited') GROUP BY e.team_id",
+        (division_id, through))}
 
 
 def division_teams(repo: Repository, division_id: int) -> list[tuple[int, str]]:
-    """Non-archived division teams as (id, name), name order."""
+    """Division teams as (id, name), name order.
+
+    Archived teams with counted results stay: archiving a team that has
+    played must not break the table its results belong to.  Archived
+    teams with no results are excluded.
+    """
     return [(int(row["id"]), str(row["name"])) for row in repo.store.query(
-        "SELECT id, name FROM teams WHERE division_id = ?"
-        " AND status != 'archived' ORDER BY name", (division_id,))]
+        "SELECT t.id, t.name FROM teams t WHERE t.division_id = ?"
+        " AND (t.status != 'archived' OR EXISTS (SELECT 1 FROM fixtures f"
+        " JOIN results r ON r.fixture_id = f.id WHERE f.division_id = ?"
+        " AND r.status != 'void'"
+        " AND t.id IN (f.home_team_id, f.away_team_id))) ORDER BY t.name",
+        (division_id, division_id))]
 
 
 def standings(repo: Repository, division_id: int, *, as_of: str) -> list[dict[str, object]]:
@@ -112,7 +129,7 @@ def standings(repo: Repository, division_id: int, *, as_of: str) -> list[dict[st
     table = compute_table(division_teams(repo, division_id),
         result_tuples(counted_results(repo, division_id, as_of=as_of)), scoring=scoring_of(season),
         deductions=deduction_totals(repo, division_id),
-        disciplinary=disciplinary_totals(repo, division_id),)
+        disciplinary=disciplinary_totals(repo, division_id, as_of=as_of),)
     promotion = int(division["promotion_places"])
     relegation = int(division["relegation_places"])
     rows: list[dict[str, object]] = []
