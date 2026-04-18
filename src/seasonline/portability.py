@@ -41,8 +41,10 @@ def all_tables(repo: Repository) -> dict[str, list[dict[str, Any]]]:
 
 
 def export_bundle(repo: Repository, *, exported_at: str) -> dict[str, Any]:
-    return {"format": BUNDLE_FORMAT, "exported_at": exported_at,
-        "schema_version": repo.store.schema_version(), "tables": all_tables(repo),}
+    # One read snapshot: tables cannot straddle a concurrent write.
+    with repo.store.read_snapshot():
+        return {"format": BUNDLE_FORMAT, "exported_at": exported_at,
+            "schema_version": repo.store.schema_version(), "tables": all_tables(repo),}
 
 
 def bundle_digest(bundle: dict[str, Any]) -> str:
@@ -170,6 +172,13 @@ def _import_row(repo: Repository, name: str, index: int, row: object, spec: Any,
     """Import one bundle row under its savepoint; 1 landed, 0 failed."""
     if not isinstance(row, dict):
         failures.append({"entity": name, "index": index, "error": "row is not an object"})
+        return 0
+    known = writable | {item.name for item in spec.derived_fields()} | {
+        "id", "status", "created_at", "updated_at"}
+    unknown = sorted(set(row) - known)
+    if unknown:
+        failures.append({"entity": name, "index": index, "error": "unknown_field",
+                         "message": f"{name} has no field(s): {', '.join(unknown)}"})
         return 0
     payload = {key: value for key, value in row.items() if key in writable}
     for item in spec.fields:

@@ -18,7 +18,7 @@ declare("invoice", (ref("season_id", "season", required=True), ref("team_id", "t
         ref("fee_schedule_id", "fee-schedule"),
         req("issued_on", "date"), req("due_on", "date"), req("description"),
         derived("total_cents", "cents"), derived("paid_cents", "cents"),
-        derived("credited_cents", "cents"), derived("balance_cents", "cents"),),
+        derived("credited_cents", "cents"), derived("balance_cents", "cents", minimum=None),),
     statuses=("draft", "issued", "part-paid", "paid", "overdue", "void", "written-off"),
     label_field="description",)
 

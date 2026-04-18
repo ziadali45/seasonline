@@ -22,7 +22,7 @@ from seasonline.specs import entity as lookup
 from seasonline.sql_shapes import ClauseBuilder
 from seasonline.store import Row, Store
 from seasonline.timeutil import parse_date
-from seasonline.validation import validate_payload, validate_status
+from seasonline.validation import coerce_value, validate_payload, validate_status
 
 _FILTER_OPS = {"eq": "=", "ne": "!=", "lt": "<", "le": "<=", "gt": ">", "ge": ">="}
 
@@ -263,16 +263,21 @@ class Repository:
         self, entity_name: str, row_id: int, values: dict[str, Any], *, at: str) -> None:
         """Domain-only write of derived columns (no audit: derived, not a decision)."""
         derived_spec = lookup(entity_name)
-        derived = {item.name for item in derived_spec.derived_fields()}
-        bad = sorted(set(values) - derived)
+        fields = {item.name: item for item in derived_spec.derived_fields()}
+        bad = sorted(set(values) - set(fields))
         if bad:
             raise InputError("not_derived", f"{entity_name} non-derived field(s): {bad}")
         if not values:
             return
-        assignments = ", ".join(f'"{name}" = ?' for name in values)
+        # Derived writes are validated like operator input: a snapshot
+        # import or a domain bug must not store text/negative totals.
+        cleaned = {name: coerce_value(fields[name], value)
+                   for name, value in values.items()}
+        self.get(entity_name, row_id)  # refuse a missing row, never no-op
+        assignments = ", ".join(f'"{name}" = ?' for name in cleaned)
         self.store.execute(
             f'UPDATE "{derived_spec.table}" SET {assignments}, updated_at = ? WHERE id = ?',
-            (*values.values(), at, row_id),)
+            (*cleaned.values(), at, row_id),)
 
     # -- internals ------------------------------------------------------
     def _check_refs(self, spec: Entity, cleaned: dict[str, Any]) -> None:

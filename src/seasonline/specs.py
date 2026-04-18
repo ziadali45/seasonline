@@ -100,8 +100,11 @@ def choice(name: str, choices: tuple[str, ...], *, required: bool = False,
     return Field(name=name, kind="choice", choices=choices, required=required, default=default)
 
 
-def derived(name: str, kind: str = "int", *, default: object = None) -> Field:
-    return Field(name=name, kind=kind, derived=True, default=default)
+def derived(name: str, kind: str = "int", *, default: object = None,
+            minimum: int | None = 0) -> Field:
+    # Derived totals/counts/scores are non-negative unless a declaration
+    # opts out (points after deductions, invoice balance after credit).
+    return Field(name=name, kind=kind, derived=True, default=default, minimum=minimum)
 
 
 # Season-scoped named entities (division, fee schedule, award) all
