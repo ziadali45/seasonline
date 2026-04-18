@@ -47,7 +47,7 @@ declare("team", (ref("division_id", "division", required=True), req("name"), req
         F("club_name"), F("primary_colour"), F("secondary_colour"), ref("home_venue_id", "venue"),
         F("contact_name"), F("contact_email"),
         F("founded_year", "int", minimum=1800, maximum=2200), derived("registered_players"),
-        derived("points"),),
+        derived("points", minimum=None),),
     statuses=("forming", "active", "suspended", "withdrawn", "archived"),
     transitions={"forming": ("active", "withdrawn"), "active": ("suspended", "withdrawn",
         "archived"), "suspended": ("active", "withdrawn"), "withdrawn": ("archived",), "archived":

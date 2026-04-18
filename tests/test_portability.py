@@ -111,8 +111,8 @@ def test_restore_refuses_broken_audit(
 def test_import_sqlite_row_failure_is_partial_not_escaped(
         repo: Repository, tmp_path: Path, demo: dict) -> None:
     storage_bundle = portability.export_bundle(repo, exported_at=AT)
-    # An unbindable derived value raises sqlite3.InterfaceError inside
-    # set_derived, past the repository's IntegrityError translation.
+    # A non-integer derived value is refused typed by set_derived
+    # validation before it can reach SQLite.
     storage_bundle["tables"]["team"][0]["registered_players"] = ["many"]
     with Store.open(tmp_path / "storage-row.db") as storage_store:
         storage_target = Repository(storage_store)
@@ -121,7 +121,7 @@ def test_import_sqlite_row_failure_is_partial_not_escaped(
         assert storage_outcome["partial"] is True
         assert storage_outcome["complete"] is False
         assert [(row["entity"], row["index"], row["error"])
-                for row in storage_outcome["failures"]] == [("team", 0, "row_storage_error")]
+                for row in storage_outcome["failures"]] == [("team", 0, "field_int")]
         assert {"entity": "team", "index": 0} in storage_outcome["retry"]
         assert storage_outcome["failed_rows"] == 1
         assert storage_target.count("team") == 3  # rolled-back row absent, rest landed
@@ -142,3 +142,28 @@ def test_restore_refuses_structurally_invalid_backup(tmp_path: Path) -> None:
     with refused("backup_invalid", StorageError):
         portability.restore_database(crafted, tmp_path / "live.db")
     assert not (tmp_path / "live.db").exists()
+
+
+def test_import_unknown_field_and_negative_snapshot_fail_rows(
+        repo: Repository, tmp_path: Path, demo: dict) -> None:
+    bundle = portability.export_bundle(repo, exported_at=AT)
+    bundle["tables"]["team"][0]["smuggled"] = 1
+    if bundle["tables"].get("credit-note"):
+        bundle["tables"]["credit-note"][0]["applied_cents"] = -5
+    with Store.open(tmp_path / "unknown.db") as target_store:
+        target = Repository(target_store)
+        outcome = portability.import_bundle(target, bundle, actor=ACTOR, at=AT)
+        assert outcome["partial"] is True
+        codes = {(row["entity"], row["error"]) for row in outcome["failures"]}
+        assert ("team", "unknown_field") in codes
+        assert target.count("team") == 3
+
+
+def test_set_derived_validates_type_range_and_row(repo: Repository, demo: dict) -> None:
+    team_id = int(repo.list_rows("team")[0]["id"])
+    with refused("field_int", InputError):
+        repo.set_derived("team", team_id, {"points": "many"}, at=AT)
+    with refused("field_range", InputError):
+        repo.set_derived("team", team_id, {"registered_players": -1}, at=AT)
+    with refused("not_found"):
+        repo.set_derived("team", 424242, {"points": 3}, at=AT)

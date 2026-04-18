@@ -74,8 +74,7 @@ class Store:
         conn.execute("PRAGMA journal_mode = WAL")
         store = cls(conn, db_path)
         store._migrate()
-        if str(db_path) != ":memory:":
-            os.chmod(db_path, 0o600)
+        store._chmod_files()
         return store
 
     def __enter__(self) -> Store:
@@ -96,6 +95,15 @@ class Store:
         db_path = Path(path)
         uri = "file:" + quote(str(db_path)) + "?mode=ro"
         return cls(_connect(uri, uri=True), db_path)
+
+    def _chmod_files(self) -> None:
+        """Database and WAL sidecars are operator-private (0600)."""
+        if str(self.path) == ":memory:":
+            return
+        for suffix in ("", "-wal", "-shm"):
+            sidecar = Path(str(self.path) + suffix)
+            if sidecar.exists():
+                os.chmod(sidecar, 0o600)
 
     def close(self) -> None:
         if not self._closed:
@@ -176,8 +184,28 @@ class Store:
         else:
             if outer:
                 self._conn.execute("COMMIT")
+                self._chmod_files()
         finally:
             self._depth -= 1
+
+    @contextmanager
+    def read_snapshot(self) -> Iterator[None]:
+        """One consistent read view across tables (deferred BEGIN).
+
+        Nested inside a write transaction it joins that boundary;
+        standalone it pins a snapshot so an export cannot mix rows
+        from before and after a concurrent commit.
+        """
+        if self._depth:
+            yield
+            return
+        self._conn.execute("BEGIN")
+        self._depth += 1
+        try:
+            yield
+        finally:
+            self._depth -= 1
+            self._conn.execute("ROLLBACK")
 
     @contextmanager
     def savepoint(self, name: str) -> Iterator[None]:
