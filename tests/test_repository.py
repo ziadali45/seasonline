@@ -156,3 +156,9 @@ def test_atomic_sweeps_register_one_action_each() -> None:
     assert ATOMIC_ACTIONS["refresh_suspensions"].endswith(
         "refresh_suspensions")
     assert ATOMIC_ACTIONS["apply_late_fees"].endswith("apply_late_fees")
+
+
+def test_reference_lifecycles_refuse_backwards_moves(repo: Repository, league: dict) -> None:
+    repo.transition("league", int(league["id"]), "archived", actor=ACTOR, at=AT)
+    with refused("transition_invalid"):
+        repo.transition("league", int(league["id"]), "active", actor=ACTOR, at=AT)

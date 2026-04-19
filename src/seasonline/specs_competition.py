@@ -9,7 +9,10 @@ declare("league", (req("name"), req("code"),
                default="football"),
         F("country"), F("founded_year", "int", minimum=1800, maximum=2200), F("contact_email"),
         F("notes"),),
-    statuses=("active", "suspended", "archived"), unique=(("code",),), domain_managed=False
+    statuses=("active", "suspended", "archived"),
+    transitions={"active": ("suspended", "archived"),
+                 "suspended": ("active", "archived"), "archived": ()},
+    unique=(("code",),), domain_managed=False
 )
 
 declare("season", (
