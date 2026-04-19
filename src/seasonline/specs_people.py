@@ -31,6 +31,10 @@ declare("official", (req("full_name"),
         F("home_city"), F("max_travel_km", "int", minimum=0), F("affiliated_team_id", "int"),
         derived("fixtures_officiated"), derived("assessments"),),
     statuses=("active", "unavailable", "suspended", "retired", "archived"),
+    transitions={"active": ("unavailable", "suspended", "retired", "archived"),
+                 "unavailable": ("active", "retired", "archived"),
+                 "suspended": ("active", "retired", "archived"),
+                 "retired": ("archived",), "archived": ()},
     label_field="full_name", domain_managed=False)
 
 declare("official-assignment", (
