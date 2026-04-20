@@ -46,23 +46,17 @@ _ARG_ALIASES = {"amount_cents": "amount", "base_fee_cents": "base_fee",
 # Domain functions bound declaratively below; tests audit every binding
 # against the verb registry so a renamed flag cannot silently mis-bind.
 BOUND: dict[str, Callable[..., Any]] = {}
-_KEEP_FALSY = {"warn_days", "min_registered_players", "playoff_places",
-               "promotion_places", "relegation_places", "window_days",
-               "min_completed", "min_observed", "max_in_window", "min_rest_days",
-               "mentee_max_grade", "min_grade_gap", "max_mentees",
-               "min_observed_share_bp", "late_confirm_days", "licence_warn_days",
-               "pass_score_bp", "changing_rooms", "horizon_days", "high_score",
-               "medium_score"}  # 0 is a real value, judged by the domain
 
 
 def bind(name: str, func: Callable[..., Any]) -> Handler:
     """Adapt a domain function to a handler by parameter name.
 
     ``repo``/``actor``/``at`` are injected; every other parameter reads the
-    same-named CLI argument (or its alias above).  A missing/None argument
-    falls back to the parameter default, and a falsy argument falls back
-    when the default is a meaningful non-empty value (pitch, limit, legs),
-    matching the hand-written adapters this replaces.
+    same-named CLI argument (or its alias above).  Only a missing/None
+    argument falls back to the parameter default: the registry declares
+    the same defaults at the edge, so an explicit falsy value (pitch 0,
+    warn_days 0, an empty label) is the operator's value and the domain
+    judges it -- the binder never silently substitutes a default.
     """
     BOUND[name] = func
     params = [item for item in inspect.signature(func).parameters.values()
@@ -78,11 +72,7 @@ def bind(name: str, func: Callable[..., Any]) -> Handler:
         for param in params:
             flag = _ARG_ALIASES.get(param.name, param.name)
             value = a.get(flag)
-            empty = inspect.Parameter.empty
-            if (value is None and param.default is not empty) or (
-                    not value and param.name not in _KEEP_FALSY
-                    and param.annotation not in (bool, "bool")
-                    and param.default not in (empty, None, 0, "", False)):
+            if value is None and param.default is not inspect.Parameter.empty:
                 value = param.default
             if param.annotation in (bool, "bool") and value is not None:
                 value = bool(value)
