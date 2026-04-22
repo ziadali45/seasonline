@@ -15,7 +15,8 @@ from typing import NamedTuple
 from seasonline.errors import refuse_empty, refuse_negative, refuse_range
 from seasonline.money import basis_points_of
 
-__all__ = ("JudgedBoard", "JudgedLine", "judge_board", "summary_verdict")
+__all__ = ("DeclaredBoard", "JudgedBoard", "JudgedLine", "declare_board",
+           "judge_board", "summary_verdict")
 
 
 class JudgedLine(NamedTuple):
@@ -80,3 +81,74 @@ def summary_verdict(prefix: str, overall_bp: int, floor_bp: int) -> str:
     """Headline verdict: overall rate against the declared floor."""
     return (f"{prefix}_summary_strong" if overall_bp >= floor_bp
             else f"{prefix}_summary_watch")
+
+
+class DeclaredBoard(NamedTuple):
+    """Typed records and verbs one board declaration produces."""
+
+    row: type
+    line: type
+    board: type
+    summary: type
+    board_fn: object
+    summary_fn: object
+
+
+def declare_board(prefix: str, stem: str, *, declared: str, achieved: str,
+                  diff: str, verdicts: tuple[str, str, str], floor_bp: int,
+                  module: str, binding_by_rate: bool = False,
+                  against_plan: bool = False,
+                  end_to_end: bool = False) -> DeclaredBoard:
+    """Declare one judged board: records, judging verb, summary verb.
+
+    The finals/finance/history/broadcast families differ only in
+    prefix, field stems, verdict strings and floor; spelling the
+    four records and two verbs per board was templated repetition
+    the duplication ceiling conceded.  One declaration here keeps
+    the typed surface (prefixed fields, refusal codes, summary
+    verdicts) identical while the shape lives in one home.
+    """
+    row = NamedTuple(f"{stem}Row", [
+        (f"{prefix}_row_name", str), (f"{prefix}_row_{declared}", int),
+        (f"{prefix}_row_{achieved}", int)])
+    line = NamedTuple(f"{stem}Line", [
+        (f"{prefix}_line_name", str), (f"{prefix}_line_{declared}", int),
+        (f"{prefix}_line_{achieved}", int), (f"{prefix}_line_rate_bp", int),
+        (f"{prefix}_line_{diff}", int), (f"{prefix}_line_verdict", str)])
+    board = NamedTuple(f"{stem}Board", [
+        (f"{prefix}_lines", tuple), (f"{prefix}_binding", str),
+        (f"{prefix}_overall_bp", int), (f"{prefix}_total_{diff}", int)])
+    summary = NamedTuple(f"{stem}Summary", [
+        (f"{prefix}_summary_verdict", str),
+        (f"{prefix}_summary_binding", str),
+        (f"{prefix}_summary_overall_bp", int)])
+    for record in (row, line, board, summary):
+        record.__module__ = module
+
+    def floor_from(kwargs: dict[str, int]) -> int:
+        floor = kwargs.pop(f"{prefix}_floor_bp", floor_bp)
+        if kwargs:
+            raise TypeError(f"unexpected argument(s): {sorted(kwargs)}")
+        return floor
+
+    def board_fn(rows: Sequence[object], **kwargs: int) -> object:
+        judged = judge_board(
+            tuple((getattr(item, f"{prefix}_row_name"),
+                   getattr(item, f"{prefix}_row_{declared}"),
+                   getattr(item, f"{prefix}_row_{achieved}")) for item in rows),
+            floor_bp=floor_from(kwargs), verdicts=verdicts, prefix=prefix,
+            binding_by_rate=binding_by_rate, against_plan=against_plan,
+            end_to_end=end_to_end)
+        return board(tuple(line(*item) for item in judged.judged_lines),
+                     judged.judged_binding, judged.judged_overall_bp,
+                     judged.judged_total_diff)
+
+    def summary_fn(board_value: object, **kwargs: int) -> object:
+        overall = getattr(board_value, f"{prefix}_overall_bp")
+        return summary(
+            summary_verdict(prefix, overall, floor_from(kwargs)),
+            getattr(board_value, f"{prefix}_binding"), overall)
+
+    board_fn.__name__ = f"{prefix}_board"
+    summary_fn.__name__ = f"{prefix}_summary"
+    return DeclaredBoard(row, line, board, summary, board_fn, summary_fn)
