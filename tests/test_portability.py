@@ -167,3 +167,21 @@ def test_set_derived_validates_type_range_and_row(repo: Repository, demo: dict) 
         repo.set_derived("team", team_id, {"registered_players": -1}, at=AT)
     with refused("not_found"):
         repo.set_derived("team", 424242, {"points": 3}, at=AT)
+
+
+def test_import_future_schema_refused(repo: Repository, demo: dict) -> None:
+    future = portability.export_bundle(repo, exported_at=AT)
+    future["schema_version"] = 999
+    with refused("bundle_version_future", InputError):
+        portability.import_bundle(repo, future, actor=ACTOR, at=AT)
+
+
+def test_set_derived_caps_and_strict_types(repo: Repository, demo: dict) -> None:
+    payment = repo.create("payment", {"received_on": "2026-09-01",
+        "amount_cents": 100}, actor=ACTOR, at=AT)
+    payment_id = int(payment["id"])
+    with refused("field_range", InputError):
+        repo.set_derived("payment", payment_id, {"unallocated_cents": 101}, at=AT)
+    for bad in ("5", 1.5, True, None, 2**63):
+        with refused("field_int", InputError):
+            repo.set_derived("payment", payment_id, {"unallocated_cents": bad}, at=AT)
