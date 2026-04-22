@@ -25,6 +25,15 @@ from seasonline.timeutil import parse_date
 from seasonline.validation import coerce_value, validate_payload, validate_status
 
 _FILTER_OPS = {"eq": "=", "ne": "!=", "lt": "<", "le": "<=", "gt": ">", "ge": ">="}
+# Snapshot derived totals capped by a source column on the same row:
+# an imported applied/unallocated/served value past its cap is
+# injected money or served bans, never a legitimate snapshot.
+_DERIVED_CAPS: dict[str, tuple[tuple[str, str], ...]] = {
+    "credit-note": (("applied_cents", "amount_cents"),),
+    "payment": (("allocated_cents", "amount_cents"),
+                ("unallocated_cents", "amount_cents")),
+    "suspension": (("matches_served", "matches_banned"),),
+}
 
 ATOMIC_ACTIONS: dict[str, str] = {}
 _P = ParamSpec("_P")
@@ -269,15 +278,30 @@ class Repository:
             raise InputError("not_derived", f"{entity_name} non-derived field(s): {bad}")
         if not values:
             return
-        # Derived writes are validated like operator input: a snapshot
-        # import or a domain bug must not store text/negative totals.
-        cleaned = {name: coerce_value(fields[name], value)
-                   for name, value in values.items()}
-        self.get(entity_name, row_id)  # refuse a missing row, never no-op
+        # Derived values are stored-form integers, never operator text:
+        # a bundle string "5" must not become 500 cents via money
+        # parsing, None is only a fixture score, and an out-of-int64
+        # value refuses typed instead of escaping as OverflowError.
+        cleaned: dict[str, Any] = {}
+        for name, value in values.items():
+            if value is None and entity_name == "fixture":
+                cleaned[name] = None
+                continue
+            if type(value) is not int or not -(2**63) <= value < 2**63:
+                raise InputError("field_int", f"{name} must be integer stored form")
+            cleaned[name] = coerce_value(fields[name], value)
+        row = self.get(entity_name, row_id)
+        merged = {**row, **cleaned}
+        for derived_name, cap_name in _DERIVED_CAPS.get(entity_name, ()):
+            if int(merged[derived_name] or 0) > int(merged[cap_name] or 0):
+                raise InputError("field_range",
+                    f"{derived_name} exceeds {cap_name}")
         assignments = ", ".join(f'"{name}" = ?' for name in cleaned)
-        self.store.execute(
+        changed = self.store.update(
             f'UPDATE "{derived_spec.table}" SET {assignments}, updated_at = ? WHERE id = ?',
             (*cleaned.values(), at, row_id),)
+        if changed != 1:
+            raise RefusalError("not_found", f"{entity_name} {row_id} does not exist")
 
     # -- internals ------------------------------------------------------
     def _check_refs(self, spec: Entity, cleaned: dict[str, Any]) -> None:

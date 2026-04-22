@@ -70,6 +70,10 @@ class Store:
         db_path = Path(path)
         if str(db_path) != ":memory:":
             db_path.parent.mkdir(parents=True, exist_ok=True)
+            if not db_path.exists():
+                # Born private: WAL sidecars inherit the database mode,
+                # so creating at 0600 closes the first-open window.
+                os.close(os.open(db_path, os.O_CREAT | os.O_WRONLY, 0o600))
         conn = _connect(str(db_path))
         conn.execute("PRAGMA journal_mode = WAL")
         store = cls(conn, db_path)
@@ -244,6 +248,10 @@ class Store:
 
     def execute(self, sql: str, params: Sequence[object] = ()) -> int:
         return self._cursor(sql, params).lastrowid or 0
+
+    def update(self, sql: str, params: Sequence[object] = ()) -> int:
+        """UPDATE/DELETE returning affected rows, so a no-op is visible."""
+        return self._cursor(sql, params).rowcount
 
     def union_rows(self, parts: Sequence[tuple[str, Sequence[object]]]) -> list[Row]:
         """Run same-shaped SELECTs as one UNION ALL (catalogue scans)."""

@@ -35,9 +35,15 @@ BUNDLE_FORMAT = "seasonline-bundle/1"
 
 
 def all_tables(repo: Repository) -> dict[str, list[dict[str, Any]]]:
-    """Every spec table's rows in id order: the one catalogue scan."""
-    return {table_spec.name: repo.store.query(f'SELECT * FROM "{table_spec.table}" ORDER BY id')
-        for table_spec in all_entities()}
+    """Every spec table's rows in id order: the one catalogue scan.
+
+    Read under one snapshot so full and season exports alike cannot
+    straddle a concurrent commit.
+    """
+    with repo.store.read_snapshot():
+        return {table_spec.name: repo.store.query(
+                    f'SELECT * FROM "{table_spec.table}" ORDER BY id')
+                for table_spec in all_entities()}
 
 
 def export_bundle(repo: Repository, *, exported_at: str) -> dict[str, Any]:
@@ -119,6 +125,10 @@ def bundle_tables(bundle: dict[str, Any]) -> dict[str, Any]:
 def import_bundle(
     repo: Repository, bundle: dict[str, Any], *, actor: str, at: str) -> dict[str, Any]:
     tables = bundle_tables(bundle)
+    from seasonline.import_validation import check_bundle_compatibility
+
+    check_bundle_compatibility(bundle.get("schema_version"),
+        current_version=MIGRATIONS[-1][0], oldest_supported=1)
     imported: dict[str, int] = {}
     failures: list[dict[str, Any]] = []
     id_map: dict[str, dict[int, int]] = {}
@@ -190,8 +200,11 @@ def _import_row(repo: Repository, name: str, index: int, row: object, spec: Any,
         with repo.store.savepoint(f"import_{name.replace('-', '_')}_{index}"):
             created = repo.create(name, payload, actor=actor, at=at,
                 status=str(status) if status else None)
+            # A NULL derived snapshot is the column default, not a
+            # value to restore; skipping it keeps set_derived strict.
             derived = {item.name: row[item.name]
-                       for item in spec.derived_fields() if item.name in row}
+                       for item in spec.derived_fields()
+                       if row.get(item.name) is not None}
             if derived:
                 repo.set_derived(name, int(created["id"]), derived, at=at)
             if isinstance(row.get("id"), int):
