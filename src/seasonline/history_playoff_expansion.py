@@ -1,74 +1,20 @@
 """Playoff expansion completion by phase.
 
-Judged stage by stage, with the largest shortfall named and the
-end-to-end rate stated exactly.  Declared facts only;
-nothing is estimated or silently corrected.
+Declared facts only; nothing is estimated or silently corrected.
+Judged as exact basis points, with the binding row named and the
+overall rate stated exactly (see judged_board.declare_board).
 """
 
-from collections.abc import Sequence
-from typing import NamedTuple
+from seasonline.judged_board import declare_board
 
-from seasonline.judged_board import judge_board, summary_verdict
+__all__ = ('PlayoffgrowthRow', 'PlayoffgrowthLine', 'PlayoffgrowthBoard', 'PlayoffgrowthSummary', 'playoffgrowth_board', 'playoffgrowth_summary')
 
-__all__ = ("PlayoffgrowthBoard", "PlayoffgrowthLine", "PlayoffgrowthRow",
-           "PlayoffgrowthSummary", "playoffgrowth_board", "playoffgrowth_summary")
-
-
-class PlayoffgrowthRow(NamedTuple):
-    """Declared playoff expansion completion by phase facts for one row."""
-
-    playoffgrowth_row_name: str
-    playoffgrowth_row_milestones: int
-    playoffgrowth_row_completed: int
-
-
-class PlayoffgrowthLine(NamedTuple):
-    """Judged playoff expansion completion by phase line for one row."""
-
-    playoffgrowth_line_name: str
-    playoffgrowth_line_milestones: int
-    playoffgrowth_line_completed: int
-    playoffgrowth_line_rate_bp: int
-    playoffgrowth_line_shortfall: int
-    playoffgrowth_line_verdict: str
-
-
-class PlayoffgrowthBoard(NamedTuple):
-    """All playoff expansion completion by phase lines with the binding row named."""
-
-    playoffgrowth_lines: tuple[PlayoffgrowthLine, ...]
-    playoffgrowth_binding: str
-    playoffgrowth_overall_bp: int
-    playoffgrowth_total_shortfall: int
-
-
-class PlayoffgrowthSummary(NamedTuple):
-    """Headline playoff expansion completion by phase summary for operators."""
-
-    playoffgrowth_summary_verdict: str
-    playoffgrowth_summary_binding: str
-    playoffgrowth_summary_overall_bp: int
-
-
-def playoffgrowth_board(rows: Sequence[PlayoffgrowthRow], *,
-                   playoffgrowth_floor_bp: int = 8000) -> PlayoffgrowthBoard:
-    """Judge playoff expansion completion by phase row by row against the floor."""
-    playoffgrowth_judged = judge_board(
-        tuple((row.playoffgrowth_row_name, row.playoffgrowth_row_milestones,
-               row.playoffgrowth_row_completed) for row in rows),
-        floor_bp=playoffgrowth_floor_bp,
-        verdicts=("playoffgrowth_stalled", "playoffgrowth_dragging", "playoffgrowth_expanding"),
-        prefix="playoffgrowth", end_to_end=True)
-    return PlayoffgrowthBoard(
-        tuple(PlayoffgrowthLine(*line) for line in playoffgrowth_judged.judged_lines),
-        playoffgrowth_judged.judged_binding, playoffgrowth_judged.judged_overall_bp,
-        playoffgrowth_judged.judged_total_diff)
-
-
-def playoffgrowth_summary(board: PlayoffgrowthBoard, *,
-                   playoffgrowth_floor_bp: int = 8000) -> PlayoffgrowthSummary:
-    """Headline verdict: overall rate against the declared floor."""
-    return PlayoffgrowthSummary(
-        summary_verdict("playoffgrowth", board.playoffgrowth_overall_bp,
-                        playoffgrowth_floor_bp),
-        board.playoffgrowth_binding, board.playoffgrowth_overall_bp)
+_declared = declare_board(
+    "playoffgrowth", "Playoffgrowth", declared="milestones", achieved="completed",
+    diff="shortfall", verdicts=('playoffgrowth_stalled', 'playoffgrowth_dragging', 'playoffgrowth_expanding'), floor_bp=8000, module=__name__, end_to_end=True)
+PlayoffgrowthRow = _declared.row
+PlayoffgrowthLine = _declared.line
+PlayoffgrowthBoard = _declared.board
+PlayoffgrowthSummary = _declared.summary
+playoffgrowth_board = _declared.board_fn
+playoffgrowth_summary = _declared.summary_fn
