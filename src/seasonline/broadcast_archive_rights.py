@@ -7,14 +7,20 @@ overall rate stated exactly (see judged_board.declare_board).
 
 from seasonline.judged_board import declare_board
 
-__all__ = ('RightscoverRow', 'RightscoverLine', 'RightscoverBoard', 'RightscoverSummary', 'rightscover_board', 'rightscover_summary')
+__all__ = (
+    "RightscoverBoard",
+    "RightscoverLine",
+    "RightscoverRow",
+    "RightscoverSummary",
+    "rightscover_board",
+    "rightscover_summary",
+)
 
-_declared = declare_board(
-    "rightscover", "Rightscover", declared="matches", achieved="cleared",
-    diff="shortfall", verdicts=('rightscover_uncleared', 'rightscover_partial', 'rightscover_cleared'), floor_bp=8500, module=__name__, end_to_end=True)
-RightscoverRow = _declared.row
-RightscoverLine = _declared.line
-RightscoverBoard = _declared.board
-RightscoverSummary = _declared.summary
-rightscover_board = _declared.board_fn
-rightscover_summary = _declared.summary_fn
+(RightscoverRow, RightscoverLine, RightscoverBoard,
+ RightscoverSummary, rightscover_board,
+ rightscover_summary) = declare_board(
+    "rightscover", "Rightscover", declared="matches",
+    achieved="cleared", diff="shortfall",
+    verdicts=('rightscover_uncleared',
+              'rightscover_partial', 'rightscover_cleared'),
+    floor_bp=8500, module=__name__, end_to_end=True)
