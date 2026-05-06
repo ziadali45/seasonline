@@ -7,14 +7,20 @@ overall rate stated exactly (see judged_board.declare_board).
 
 from seasonline.judged_board import declare_board
 
-__all__ = ('DebtcoverRow', 'DebtcoverLine', 'DebtcoverBoard', 'DebtcoverSummary', 'debtcover_board', 'debtcover_summary')
+__all__ = (
+    "DebtcoverBoard",
+    "DebtcoverLine",
+    "DebtcoverRow",
+    "DebtcoverSummary",
+    "debtcover_board",
+    "debtcover_summary",
+)
 
-_declared = declare_board(
-    "debtcover", "Debtcover", declared="due_cents", achieved="paid_cents",
-    diff="gap_cents", verdicts=('debtcover_unpaid', 'debtcover_tight', 'debtcover_serviced'), floor_bp=9000, module=__name__)
-DebtcoverRow = _declared.row
-DebtcoverLine = _declared.line
-DebtcoverBoard = _declared.board
-DebtcoverSummary = _declared.summary
-debtcover_board = _declared.board_fn
-debtcover_summary = _declared.summary_fn
+(DebtcoverRow, DebtcoverLine, DebtcoverBoard,
+ DebtcoverSummary, debtcover_board,
+ debtcover_summary) = declare_board(
+    "debtcover", "Debtcover", declared="due_cents",
+    achieved="paid_cents", diff="gap_cents",
+    verdicts=('debtcover_unpaid',
+              'debtcover_tight', 'debtcover_serviced'),
+    floor_bp=9000, module=__name__)
