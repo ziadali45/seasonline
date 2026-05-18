@@ -1,8 +1,5 @@
 """Ground sharing seasons completed by club.
 
-Declared facts only; nothing is estimated or silently corrected.
-Judged as exact basis points, with the binding row named and the
-overall rate stated exactly (see judged_board.declare_board).
 """
 
 from seasonline.judged_board import declare_board
