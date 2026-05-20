@@ -4,8 +4,7 @@
 
 from seasonline.judged_board import declare_board
 
-__all__ = (
-    "ReplayclockBoard",
+__all__ = ("ReplayclockBoard",
     "ReplayclockLine",
     "ReplayclockRow",
     "ReplayclockSummary",
