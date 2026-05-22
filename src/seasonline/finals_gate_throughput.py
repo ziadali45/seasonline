@@ -4,8 +4,7 @@
 
 from seasonline.judged_board import declare_board
 
-__all__ = (
-    "GateflowBoard",
+__all__ = ("GateflowBoard",
     "GateflowLine",
     "GateflowRow",
     "GateflowSummary",
