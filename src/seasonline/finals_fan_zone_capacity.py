@@ -4,8 +4,7 @@
 
 from seasonline.judged_board import declare_board
 
-__all__ = (
-    "FanzonefillBoard",
+__all__ = ("FanzonefillBoard",
     "FanzonefillLine",
     "FanzonefillRow",
     "FanzonefillSummary",
