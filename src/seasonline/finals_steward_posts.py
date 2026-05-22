@@ -4,8 +4,7 @@
 
 from seasonline.judged_board import declare_board
 
-__all__ = (
-    "PostfillBoard",
+__all__ = ("PostfillBoard",
     "PostfillLine",
     "PostfillRow",
     "PostfillSummary",
