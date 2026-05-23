@@ -4,8 +4,7 @@
 
 from seasonline.judged_board import declare_board
 
-__all__ = (
-    "ReservecoverBoard",
+__all__ = ("ReservecoverBoard",
     "ReservecoverLine",
     "ReservecoverRow",
     "ReservecoverSummary",
