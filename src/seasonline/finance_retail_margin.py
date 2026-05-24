@@ -4,8 +4,7 @@
 
 from seasonline.judged_board import declare_board
 
-__all__ = (
-    "RetailmarginBoard",
+__all__ = ("RetailmarginBoard",
     "RetailmarginLine",
     "RetailmarginRow",
     "RetailmarginSummary",
