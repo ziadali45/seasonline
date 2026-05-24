@@ -4,8 +4,7 @@
 
 from seasonline.judged_board import declare_board
 
-__all__ = (
-    "EnergycoverBoard",
+__all__ = ("EnergycoverBoard",
     "EnergycoverLine",
     "EnergycoverRow",
     "EnergycoverSummary",
