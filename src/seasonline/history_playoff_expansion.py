@@ -4,8 +4,7 @@
 
 from seasonline.judged_board import declare_board
 
-__all__ = (
-    "PlayoffgrowthBoard",
+__all__ = ("PlayoffgrowthBoard",
     "PlayoffgrowthLine",
     "PlayoffgrowthRow",
     "PlayoffgrowthSummary",

@@ -4,8 +4,7 @@
 
 from seasonline.judged_board import declare_board
 
-__all__ = (
-    "SharehistoryBoard",
+__all__ = ("SharehistoryBoard",
     "SharehistoryLine",
     "SharehistoryRow",
     "SharehistorySummary",

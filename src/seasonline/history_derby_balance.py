@@ -4,8 +4,7 @@
 
 from seasonline.judged_board import declare_board
 
-__all__ = (
-    "DerbybalanceBoard",
+__all__ = ("DerbybalanceBoard",
     "DerbybalanceLine",
     "DerbybalanceRow",
     "DerbybalanceSummary",

@@ -4,8 +4,7 @@
 
 from seasonline.judged_board import declare_board
 
-__all__ = (
-    "ForeignshareBoard",
+__all__ = ("ForeignshareBoard",
     "ForeignshareLine",
     "ForeignshareRow",
     "ForeignshareSummary",

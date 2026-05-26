@@ -4,8 +4,7 @@
 
 from seasonline.judged_board import declare_board
 
-__all__ = (
-    "SafetymarginBoard",
+__all__ = ("SafetymarginBoard",
     "SafetymarginLine",
     "SafetymarginRow",
     "SafetymarginSummary",
