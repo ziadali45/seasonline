@@ -4,8 +4,7 @@
 
 from seasonline.judged_board import declare_board
 
-__all__ = (
-    "WomensgrowthBoard",
+__all__ = ("WomensgrowthBoard",
     "WomensgrowthLine",
     "WomensgrowthRow",
     "WomensgrowthSummary",
