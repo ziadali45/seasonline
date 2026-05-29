@@ -30,14 +30,30 @@ def lodge_appeal(
     actor: str, at: str, fee_cents: int = 0,
     decided_on: str | None = None, working_days: int = 5,) -> Row:
     lodged = parse_date(lodged_on, field="lodged_on")
-    if decided_on is not None:
-        deadline = appeal_deadline(parse_date(decided_on, field="decided_on"), working_days)
-        if lodged > deadline:
-            raise RefusalError("appeal_late",
-                f"appeal lodged {lodged_on} after deadline {deadline}")
     require_reason(grounds, code="grounds_required")
     appealed_case = repo.get("discipline-case", case_id)
     require_status(appealed_case, ("decided",), "appeal_needs_decision", "case")
+    # The stored decision date governs the deadline; a caller-supplied
+    # date that disagrees is refused, never used to extend the window.
+    stored_decided = appealed_case.get("decided_on")
+    if decided_on is not None and stored_decided and decided_on != stored_decided:
+        raise RefusalError("appeal_decided_on_mismatch",
+            f"case decided {stored_decided}, not {decided_on}")
+    effective_decided = stored_decided or decided_on
+    if effective_decided is None:
+        raise RefusalError("appeal_decided_on_required",
+            "appeal deadline needs the case decision date")
+    deadline = appeal_deadline(
+        parse_date(str(effective_decided), field="decided_on"), working_days)
+    if lodged > deadline:
+        raise RefusalError("appeal_late",
+            f"appeal lodged {lodged_on} after deadline {deadline}")
+    prior_appeal = repo.store.query_one(
+        "SELECT id FROM appeals WHERE case_id = ? "
+        "AND status IN ('upheld','rejected')", (case_id,))
+    if prior_appeal is not None:
+        raise RefusalError("appeal_repeat",
+            "this decision was already appealed")
     open_appeal = repo.store.query_one(
         "SELECT id FROM appeals WHERE case_id = ? AND status IN ('lodged','hearing')", (case_id,),
     )

@@ -52,6 +52,7 @@ declare("discipline-case", (
                            "denying-goal-chance", "second-yellow", "dissent",
                            "ineligible-player", "crowd-trouble", "other"), required=True),
         req("reported_on", "date"), F("description"), F("hearing_on", "date"),
+        F("decided_on", "date"),
         F("points_deducted", "int", default=0, minimum=0, maximum=30),
         F("fine_cents", "cents", default=0, minimum=0), F("decision_notes"),),
     statuses=("reported", "charged", "hearing", "decided", "appealed", "dismissed"),

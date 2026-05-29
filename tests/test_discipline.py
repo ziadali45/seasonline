@@ -143,3 +143,18 @@ def test_points_deduction_needs_team(repo: Repository) -> None:
                        player_id=int(player["id"]))
     with refused("deduction_needs_team"):
         decide_case(repo, case, matches_banned=0, points_deducted=3)
+
+
+def test_appeal_deadline_uses_stored_decision_and_no_repeat(repo: Repository) -> None:
+    test_case = _decided_with_sanctions(repo)
+    with refused("appeal_late"):
+        lodge_appeal(repo, test_case, lodged_on="2026-10-01",
+                     grounds="late without supplied date")
+    with refused("appeal_decided_on_mismatch"):
+        lodge_appeal(repo, test_case, lodged_on="2026-09-12",
+                     grounds="wrong date", decided_on="2026-09-11")
+    test_appeal = lodge_appeal(repo, test_case, fee_cents=1000)
+    decide_appeal(repo, test_appeal, uphold=False)
+    with refused("appeal_repeat"):
+        lodge_appeal(repo, test_case, lodged_on="2026-09-14",
+                     grounds="second bite")
