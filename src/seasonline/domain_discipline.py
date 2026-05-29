@@ -92,6 +92,7 @@ def decide_case(repo: Repository, case_id: int, *, actor: str, at: str, decided_
                            "a points deduction needs a team subject")
     repo.update("discipline-case", case_id,
         {"fine_cents": fine_cents, "points_deducted": points_deducted,
+         "decided_on": decided_on,
          "decision_notes": notes or None}, actor=actor, at=at,)
     decide_decided = repo.domain_transition("discipline-case", case_id, "decided", actor, at)
     suspension = None
