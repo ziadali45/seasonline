@@ -107,7 +107,8 @@ def refresh_suspensions(repo: Repository, *, as_of: str, actor: str, at: str) ->
     """Mark suspensions served once the player's team has played enough.
 
     Served matches are the team's played/forfeited fixtures on or after the
-    suspension start, counted set-based per suspension.  A suspension
+    suspension start, counted set-based per suspension; the offence
+    fixture itself never serves the ban it created.  A suspension
     arising from a case tied to a fixture is scoped to that fixture's
     division: fixtures in other competitions do not serve it.  A
     suspension with no case fixture counts in every competition.
@@ -121,6 +122,7 @@ def refresh_suspensions(repo: Repository, *, as_of: str, actor: str, at: str) ->
         "   WHERE r.player_id = s.player_id AND r.status = 'approved'"
         "   AND f.status IN ('played','forfeited')"
         "   AND (cf.division_id IS NULL OR f.division_id = cf.division_id)"
+        "   AND (c.fixture_id IS NULL OR f.id != c.fixture_id)"
         "   AND f.scheduled_on >= s.starts_on AND f.scheduled_on <= ?) AS served"
         " FROM suspensions s" + SUSPENSION_CASE_JOINS
         + " WHERE s.status = 'active'", (served_through,),

@@ -158,3 +158,18 @@ def test_appeal_deadline_uses_stored_decision_and_no_repeat(repo: Repository) ->
     with refused("appeal_repeat"):
         lodge_appeal(repo, test_case, lodged_on="2026-09-14",
                      grounds="second bite")
+
+
+def test_offence_fixture_does_not_serve_suspension(
+        repo: Repository, setup: dict, alpha: dict) -> None:
+    player = make_registered_player(repo, "Offender", alpha)
+    offence_fixture = make_fixture(repo, setup, home_team_id=int(alpha["id"]),
+        away_team_id=int(setup["teams"][1]["id"]), round_number=1,
+        scheduled_on="2026-09-05")
+    record_result(repo, offence_fixture, 1, 0, recorded_on="2026-09-05")
+    case = make_case(repo, player, alpha, offence="violent-conduct",
+                     fixture_id=int(offence_fixture["id"]))
+    decide_case(repo, case, decided_on="2026-09-05", matches_banned=1)
+    assert refresh_suspensions(repo, "2026-09-05") == 0
+    suspension = repo.list_rows("suspension", status="active")[0]
+    assert suspension["matches_served"] == 0
