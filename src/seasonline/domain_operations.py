@@ -19,6 +19,7 @@ from seasonline.errors import (
     require_reason,
     require_status,
 )
+from seasonline.domain_eligibility import eligibility_findings
 from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
@@ -107,6 +108,13 @@ def decide_transfer(repo: Repository, transfer_id: int, *, approve: bool, actor:
     )
     if decide_transfer_registration is None:
         raise RefusalError("transfer_source_gone", "source registration is no longer approved")
+    findings = eligibility_findings(
+        repo, player_id=int(transfer["player_id"]),
+        team_id=int(transfer["to_team_id"]),
+        on=parse_date(effective, field="effective_on"), for_transfer=True)
+    if findings:
+        raise RefusalError("transfer_ineligible",
+            "; ".join(str(item["message"]) for item in findings))
     repo.domain_transition("registration", int(decide_transfer_registration["id"]), "transferred",
         actor, at, reason=f"transfer {transfer_id}")
     decide_registration = repo.create("registration",
