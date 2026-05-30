@@ -5,6 +5,7 @@ from tests.factories import (
     AT,
     decide_transfer,
     league_setup,
+    make_suspension,
     offer_waitlist,
     refused,
     request_transfer,
@@ -128,3 +129,13 @@ def test_communication_trail_overdue_scheduled(repo: Repository) -> None:
     test_on_time = communication_trail(repo, int(test_comm["id"]), as_of="2026-08-20")
     assert test_on_time["overdue"] is False
     assert test_on_time["ok"] is True
+
+
+def test_transfer_refuses_suspended_player(
+        repo: Repository, setup: dict, alpha: dict, beta: dict,
+        player: dict, alpha_registration: dict) -> None:
+    make_suspension(repo, player, starts_on="2026-10-01")
+    transfer = request_transfer(repo, player, beta)
+    with refused("transfer_ineligible"):
+        decide_transfer(repo, transfer, approve=True, effective_on="2026-10-05")
+    assert repo.get("registration", int(alpha_registration["id"]))["status"] == "approved"
