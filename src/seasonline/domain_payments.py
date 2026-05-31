@@ -29,6 +29,21 @@ from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
 
+def _refuse_party_mismatch(team_id: object, player_id: object,
+                           invoice: Row) -> None:
+    """A payment may only settle its own party's invoice.
+
+    An explicit invoice from another team/player would move money
+    across ledgers while each statement still reconciled locally.
+    """
+    for party, column in ((team_id, "team_id"), (player_id, "player_id")):
+        if party is not None and invoice[column] is not None \
+                and int(party) != int(invoice[column]):  # type: ignore[arg-type]
+            raise RefusalError("payment_party_mismatch",
+                f"payment {column} {party} does not match invoice "
+                f"{invoice['id']} {column} {invoice[column]}")
+
+
 @atomic("record_payment")
 def record_payment(repo: Repository, *, received_on: str, amount_cents: int, actor: str, at: str,
     team_id: int | None = None, player_id: int | None = None,
@@ -41,6 +56,7 @@ def record_payment(repo: Repository, *, received_on: str, amount_cents: int, act
         raise InputError("payment_party", "a payment needs a team, player or payment_invoice")
     if invoice_id is not None:
         record_payment_invoice = repo.get("invoice", invoice_id)
+        _refuse_party_mismatch(team_id, player_id, record_payment_invoice)
         team_id = team_id if team_id is not None else record_payment_invoice["team_id"]
         player_id = player_id if player_id is not None else record_payment_invoice["player_id"]
     payment = repo.create("payment",
@@ -64,7 +80,10 @@ def allocate_payment(repo: Repository, payment_id: int, *, actor: str, at: str, 
     if allocate_remaining <= 0:
         raise RefusalError("payment_fully_allocated", "payment has nothing left")
     if invoice_id is not None:
-        allocate_targets = [repo.get("invoice", invoice_id)]
+        allocate_target = repo.get("invoice", invoice_id)
+        _refuse_party_mismatch(payment["team_id"], payment["player_id"],
+                               allocate_target)
+        allocate_targets = [allocate_target]
     if invoice_id is None:
         target_filter = ClauseBuilder(open_invoice_clause(), "balance_cents > 0")
         target_filter.add_if(payment["team_id"] is not None, "team_id = ?", payment["team_id"])
