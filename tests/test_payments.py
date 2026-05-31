@@ -158,3 +158,12 @@ def test_void_unpaid_invoice_and_payment_input_refusals(repo: Repository, setup:
         team_payment(repo, setup, 0)
     with refused("payment_party", InputError):
         team_payment(repo, setup, 100, team_id=None)
+
+
+def test_payment_party_mismatch_refused(repo: Repository, setup: dict) -> None:
+    invoice = issued_invoice(repo, setup, 5000, "2026-08-15")
+    other_team = int(setup["teams"][1]["id"])
+    with refused("payment_party_mismatch"):
+        team_payment(repo, setup, 5000, team_id=other_team,
+                     invoice_id=int(invoice["id"]))
+    assert stored_row(repo, "invoice", invoice)["balance_cents"] == 5000
