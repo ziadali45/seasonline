@@ -126,6 +126,17 @@ def register(entity: Entity) -> Entity:
             raise ValueError(f"{entity.name}: field {reserved!r} is reserved")
     if entity.label_field not in names:
         raise ValueError(f"{entity.name}: label field {entity.label_field!r} not declared")
+    if entity.transitions:
+        # A declared lifecycle must judge every status: a missing key
+        # would silently read as terminal, a stray target as a status
+        # no row can ever hold.
+        missing = [status for status in entity.statuses
+                   if status not in entity.transitions]
+        stray = [target for targets in entity.transitions.values()
+                 for target in targets if target not in entity.statuses]
+        if missing or stray:
+            raise ValueError(
+                f"{entity.name}: transition map missing {missing} stray {stray}")
     _REGISTRY[entity.name] = entity
     return entity
 
