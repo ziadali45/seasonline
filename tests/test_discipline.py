@@ -19,6 +19,7 @@ from tests.factories import (
     refused,
     report_case,
     round_robin,
+    standings_on,
     stored_row,
 )
 
@@ -173,3 +174,15 @@ def test_offence_fixture_does_not_serve_suspension(
     assert refresh_suspensions(repo, "2026-09-05") == 0
     suspension = repo.list_rows("suspension", status="active")[0]
     assert suspension["matches_served"] == 0
+
+
+def test_deduction_does_not_leak_into_earlier_table(repo: Repository) -> None:
+    setup, case = _case(repo, offence="ineligible-player")
+    decide_case(repo, case, matches_banned=0, points_deducted=3,
+                decided_on="2026-09-10")
+    division_id = int(setup["division"]["id"])
+    alpha_id = int(setup["teams"][0]["id"])
+    before = {row["team_id"]: row for row in standings_on(repo, division_id, "2026-09-09")}
+    after = {row["team_id"]: row for row in standings_on(repo, division_id, "2026-09-10")}
+    assert before[alpha_id]["deducted"] == 0
+    assert after[alpha_id]["deducted"] == 3

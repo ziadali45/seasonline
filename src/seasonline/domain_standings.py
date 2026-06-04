@@ -75,18 +75,25 @@ def table_cell(row: dict[str, object], key: str) -> int:
     return value
 
 
-def deduction_totals(repo: Repository, division_id: int) -> dict[int, int]:
+def deduction_totals(repo: Repository, division_id: int, *,
+                     as_of: str) -> dict[int, int]:
     """Applied points deductions per team: decided cases only.
 
     An appealed case is not decided, so its deduction is suspended
     from the table until the appeal resolves -- the audit view shows
-    it as recorded-but-not-applied in the meantime.
+    it as recorded-but-not-applied in the meantime.  A deduction
+    decided after ``as_of`` never leaks into an earlier table;
+    legacy rows without a stored decision date still count, since
+    their decision date is genuinely unknown.
     """
+    through = parse_date(as_of, field="as_of").isoformat()
     return {int(row["team_id"]): int(row["total"]) for row in repo.store.query(
         "SELECT c.team_id, SUM(c.points_deducted) AS total"
         " FROM discipline_cases c" + CASE_TEAM_JOIN +
         " WHERE t.division_id = ? AND c.status = 'decided'"
-        " AND c.team_id IS NOT NULL GROUP BY c.team_id", (division_id,))}
+        " AND c.team_id IS NOT NULL"
+        " AND (c.decided_on IS NULL OR c.decided_on <= ?)"
+        " GROUP BY c.team_id", (division_id, through))}
 
 
 def disciplinary_totals(repo: Repository, division_id: int, *,
@@ -128,7 +135,7 @@ def standings(repo: Repository, division_id: int, *, as_of: str) -> list[dict[st
     division, season = division_season(repo, division_id)
     table = compute_table(division_teams(repo, division_id),
         result_tuples(counted_results(repo, division_id, as_of=as_of)), scoring=scoring_of(season),
-        deductions=deduction_totals(repo, division_id),
+        deductions=deduction_totals(repo, division_id, as_of=as_of),
         disciplinary=disciplinary_totals(repo, division_id, as_of=as_of),)
     promotion = int(division["promotion_places"])
     relegation = int(division["relegation_places"])
