@@ -189,9 +189,12 @@ def test_set_derived_caps_and_strict_types(repo: Repository, demo: dict) -> None
 
 def test_import_snapshot_status_mismatch_fails_row(
         repo: Repository, tmp_path: Path, demo: dict) -> None:
+    repo.create("communication", {"audience": "all-teams",
+        "subject": "Season start", "body": "Fixtures are published."},
+        actor=ACTOR, at=AT, status="draft")
     bundle = portability.export_bundle(repo, exported_at=AT)
     rows = bundle["tables"].get("communication") or []
-    assert rows, "demo seed carries a communication"
+    assert rows
     rows[0]["status"] = "draft"
     rows[0]["recipients"] = 5
     with Store.open(tmp_path / "mismatch.db") as target_store:
