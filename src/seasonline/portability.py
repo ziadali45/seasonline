@@ -33,6 +33,11 @@ from seasonline.store import MIGRATIONS, Store
 
 BUNDLE_FORMAT = "seasonline-bundle/1"
 
+_SNAPSHOT_STATUS = {
+    "credit-note": (("applied_cents", ("applied", "void")),),
+    "communication": (("recipients", ("sent",)),),
+}
+
 
 def all_tables(repo: Repository) -> dict[str, list[dict[str, Any]]]:
     """Every spec table's rows in id order: the one catalogue scan.
@@ -196,6 +201,18 @@ def _import_row(repo: Repository, name: str, index: int, row: object, spec: Any,
             old = payload[item.name]
             payload[item.name] = id_map.get(item.ref, {}).get(old, old)
     status = row.get("status")
+    # Snapshot derived values must agree with the row status: a draft
+    # credit note cannot already be applied, an unsent communication
+    # cannot already have recipients.  Domain verbs set derived
+    # before transitioning inside one transaction, so this check
+    # belongs at the import boundary, not in set_derived.
+    for field, allowed in _SNAPSHOT_STATUS.get(name, ()):
+        value = row.get(field)
+        if isinstance(value, int) and value > 0 and status not in allowed:
+            failures.append({"entity": name, "index": index,
+                "error": "snapshot_status_mismatch",
+                "message": f"{name}.{field}={value} with status {status!r}"})
+            return 0
     try:
         with repo.store.savepoint(f"import_{name.replace('-', '_')}_{index}"):
             created = repo.create(name, payload, actor=actor, at=at,
