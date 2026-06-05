@@ -185,3 +185,17 @@ def test_set_derived_caps_and_strict_types(repo: Repository, demo: dict) -> None
     for bad in ("5", 1.5, True, None, 2**63):
         with refused("field_int", InputError):
             repo.set_derived("payment", payment_id, {"unallocated_cents": bad}, at=AT)
+
+
+def test_import_snapshot_status_mismatch_fails_row(
+        repo: Repository, tmp_path: Path, demo: dict) -> None:
+    bundle = portability.export_bundle(repo, exported_at=AT)
+    rows = bundle["tables"].get("communication") or []
+    assert rows, "demo seed carries a communication"
+    rows[0]["status"] = "draft"
+    rows[0]["recipients"] = 5
+    with Store.open(tmp_path / "mismatch.db") as target_store:
+        target = Repository(target_store)
+        outcome = portability.import_bundle(target, bundle, actor=ACTOR, at=AT)
+        codes = {(row["entity"], row["error"]) for row in outcome["failures"]}
+        assert ("communication", "snapshot_status_mismatch") in codes
