@@ -3,6 +3,7 @@
 from seasonline.errors import InputError
 from seasonline.repository import Repository
 from tests.factories import (
+    issue_credit_note,
     issued_invoice,
     league_setup,
     refused,
@@ -55,3 +56,17 @@ def test_refund_withdrawal_is_not_repeatable(repo: Repository) -> None:
     with refused("refund_already"):
         withdrawal_refund(repo, invoice, admin_fee_cents=100)
     assert repo.count("payment") == 2
+
+
+def test_refund_reverses_unused_credited_leg(repo: Repository) -> None:
+    setup = league_setup(repo)
+    invoice = issued_invoice(repo, setup, 10001, "2026-09-01")
+    issue_credit_note(repo, invoice, amount_cents=4000,
+                      issued_on="2026-09-01", reason="goodwill")
+    team_payment(repo, setup, 6001, invoice_id=int(invoice["id"]))
+    outcome = withdrawal_refund(repo, invoice)
+    # Unused fraction 148/266 of the 4000 credit is withdrawn; the
+    # invoice balance left is that reversed credit, nothing else.
+    assert outcome["credited_reversed_cents"] == 2226
+    assert outcome["invoice"]["credited_cents"] == 1774
+    assert outcome["invoice"]["balance_cents"] == 2226
