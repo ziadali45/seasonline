@@ -29,7 +29,7 @@ from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
 
-def _refuse_party_mismatch(team_id: object, player_id: object,
+def _refuse_party_mismatch(team_id: int | None, player_id: int | None,
                            invoice: Row) -> None:
     """A payment may only settle its own party's invoice.
 
@@ -37,8 +37,8 @@ def _refuse_party_mismatch(team_id: object, player_id: object,
     across ledgers while each statement still reconciled locally.
     """
     for party, column in ((team_id, "team_id"), (player_id, "player_id")):
-        if party is not None and invoice[column] is not None \
-                and int(party) != int(invoice[column]):  # type: ignore[arg-type]
+        if party is not None and isinstance(invoice[column], int) \
+                and party != invoice[column]:
             raise RefusalError("payment_party_mismatch",
                 f"payment {column} {party} does not match invoice "
                 f"{invoice['id']} {column} {invoice[column]}")
