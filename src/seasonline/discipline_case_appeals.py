@@ -48,9 +48,11 @@ def lodge_appeal(
     if lodged > deadline:
         raise RefusalError("appeal_late",
             f"appeal lodged {lodged_on} after deadline {deadline}")
+    # One appeal per decided case: a withdrawn appeal spends the
+    # right just as an upheld or rejected one does.
     prior_appeal = repo.store.query_one(
         "SELECT id FROM appeals WHERE case_id = ? "
-        "AND status IN ('upheld','rejected')", (case_id,))
+        "AND status IN ('upheld','rejected','withdrawn')", (case_id,))
     if prior_appeal is not None:
         raise RefusalError("appeal_repeat",
             "this decision was already appealed")
@@ -74,6 +76,8 @@ def decide_appeal(
     appeal = repo.get("appeal", appeal_id)
     require_status(appeal, ("lodged", "hearing"), "appeal_not_open", "appeal")
     case_id = int(appeal["case_id"])
+    require_status(repo.get("discipline-case", case_id), ("appealed",),
+                   "case_not_appealed", "case")
     repo.update("appeal", appeal_id, {"outcome_notes": notes or None}, actor=actor, at=at)
     decided = repo.domain_transition("appeal", appeal_id, "upheld" if uphold else "rejected",
         actor, at,)
