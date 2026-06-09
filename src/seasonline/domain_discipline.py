@@ -115,5 +115,8 @@ def decide_case(repo: Repository, case_id: int, *, actor: str, at: str, decided_
 @atomic("dismiss_case", reason=True)
 def dismiss_case(repo: Repository, case_id: int, *, actor: str, at: str, reason: str) -> Row:
     dismiss_dismissed_case = repo.get("discipline-case", case_id)
+    # An appealed case is owned by its open appeal: dismissing it here
+    # would let appeal close resurrect it to ``decided`` unchecked.
+    refuse_status(dismiss_dismissed_case, ("appealed",), "case_appeal_open", "case")
     refuse_status(dismiss_dismissed_case, ("decided", "dismissed"), "case_closed", "case")
     return repo.domain_transition("discipline-case", case_id, "dismissed", actor, at, reason=reason)
