@@ -53,3 +53,41 @@ def test_config_validation() -> None:
         with pytest.raises(RefusalError) as caught:
             bad.validate()
         assert caught.value.code == "elo_config_range"
+
+
+def test_apply_result_home_win_exact() -> None:
+    from seasonline.elo_ratings import EloResult, apply_result
+
+    table = seed_table((1, 2))
+    after = apply_result(table, EloResult(1, 2, 2, 0))
+    # Expected 5925bp, actual 10000, provisional K 64000, margin x1.25:
+    # 64000 * 4075 * 12500 / 1e8 = 32600 exactly.
+    assert after.rating_of(1) == 1_500_000 + 32_600
+    assert after.rating_of(2) == 1_500_000 - 32_600
+    assert after.played_of(1) == after.played_of(2) == 1
+
+
+def test_apply_result_draw_and_neutral() -> None:
+    from seasonline.elo_ratings import EloResult, apply_result
+
+    table = seed_table((1, 2))
+    drawn = apply_result(table, EloResult(1, 2, 1, 1))
+    assert drawn.rating_of(1) < 1_500_000 < drawn.rating_of(2)
+    neutral = apply_result(table, EloResult(1, 2, 1, 1, neutral_venue=True))
+    assert neutral.rating_of(1) == neutral.rating_of(2) == 1_500_000
+
+
+def test_apply_result_refusals_and_weight() -> None:
+    from seasonline.elo_ratings import EloResult, apply_result
+
+    table = seed_table((1, 2))
+    for result, code in ((EloResult(1, 1, 1, 0), "elo_same_team"),
+                         (EloResult(1, 2, -1, 0), "elo_goals"),
+                         (EloResult(1, 2, 1, 0, weight_bp=0), "elo_weight_range"),
+                         (EloResult(1, 9, 1, 0), "elo_unknown_team")):
+        with pytest.raises(RefusalError) as caught:
+            apply_result(table, result)
+        assert caught.value.code == code
+    half = apply_result(table, EloResult(1, 2, 1, 0, weight_bp=5_000))
+    full = apply_result(table, EloResult(1, 2, 1, 0))
+    assert (full.rating_of(1) - 1_500_000) == 2 * (half.rating_of(1) - 1_500_000)

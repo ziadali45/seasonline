@@ -21,6 +21,7 @@ __all__ = (
     "EloConfig",
     "EloResult",
     "EloTable",
+    "apply_result",
     "expected_bp",
     "seed_table",
 )
@@ -120,3 +121,73 @@ def expected_bp(rating: int, opponent: int) -> int:
     """Expected score in basis points for ``rating`` against ``opponent``."""
     diff = (rating - opponent) / 400_000.0
     return math.floor(10_000.0 / (1.0 + 10.0 ** (-diff)) + 0.5)
+
+
+def _clamp(rating: int) -> int:
+    return max(MIN_RATING, min(MAX_RATING, rating))
+
+
+def _margin_multiplier_bp(goal_diff: int, config: EloConfig) -> int:
+    """Each extra goal beyond the first adds the declared weight."""
+    extra = max(0, abs(goal_diff) - 1)
+    return 10_000 + extra * config.margin_weight_bp
+
+
+def _k_for(played: int, config: EloConfig) -> int:
+    if played < config.provisional_matches:
+        return config.k_factor * config.provisional_multiplier_bp // 10_000
+    return config.k_factor
+
+
+def apply_result(table: EloTable, result: EloResult,
+                 config: EloConfig | None = None) -> EloTable:
+    """Apply one result; ratings move zero-sum before clamping.
+
+    The home expectation includes home advantage unless the venue is
+    neutral.  Actual score is 10000/5000/0 basis points.  Each side
+    moves by its own K (provisional teams move faster), scaled by
+    margin and competition weight, rounded half away from zero via
+    integer arithmetic on the signed numerator.
+    """
+    cfg = config or EloConfig()
+    cfg.validate()
+    if result.home_team_id == result.away_team_id:
+        raise RefusalError("elo_same_team", "a team cannot play itself")
+    for goals in (result.home_goals, result.away_goals):
+        if isinstance(goals, bool) or not isinstance(goals, int) or goals < 0:
+            raise RefusalError("elo_goals", "goals must be non-negative integers")
+    if not 0 < result.weight_bp <= 40_000:
+        raise RefusalError("elo_weight_range", "weight_bp outside 1..40000")
+    home_rating = table.rating_of(result.home_team_id)
+    away_rating = table.rating_of(result.away_team_id)
+    advantage = 0 if result.neutral_venue else cfg.home_advantage
+    home_expected = expected_bp(home_rating + advantage, away_rating)
+    if result.home_goals > result.away_goals:
+        home_actual = 10_000
+    elif result.home_goals == result.away_goals:
+        home_actual = 5_000
+    else:
+        home_actual = 0
+    margin_bp = _margin_multiplier_bp(result.home_goals - result.away_goals, cfg)
+
+    def move(played: int, actual: int, expected: int) -> int:
+        numerator = (_k_for(played, cfg) * (actual - expected)
+                     * margin_bp * result.weight_bp)
+        denominator = 10_000 * 10_000 * 10_000
+        # Round half away from zero on the signed numerator.
+        if numerator >= 0:
+            return (numerator + denominator // 2) // denominator
+        return -((-numerator + denominator // 2) // denominator)
+
+    home_move = move(table.played_of(result.home_team_id),
+                     home_actual, home_expected)
+    away_move = move(table.played_of(result.away_team_id),
+                     10_000 - home_actual, 10_000 - home_expected)
+    ratings = dict(table.ratings)
+    played = dict(table.played)
+    ratings[result.home_team_id] = _clamp(home_rating + home_move)
+    ratings[result.away_team_id] = _clamp(away_rating + away_move)
+    played[result.home_team_id] += 1
+    played[result.away_team_id] += 1
+    return EloTable(tuple(sorted(ratings.items())),
+                    tuple(sorted(played.items())))
