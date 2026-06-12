@@ -91,3 +91,36 @@ def test_apply_result_refusals_and_weight() -> None:
     half = apply_result(table, EloResult(1, 2, 1, 0, weight_bp=5_000))
     full = apply_result(table, EloResult(1, 2, 1, 0))
     assert (full.rating_of(1) - 1_500_000) == 2 * (half.rating_of(1) - 1_500_000)
+
+
+def test_regress_to_mean_exact() -> None:
+    from seasonline.elo_ratings import EloResult, apply_result, regress_to_mean
+
+    table = seed_table((1, 2, 3), ((1, 1_900_000), (2, 1_500_000), (3, 1_100_000)))
+    regressed = regress_to_mean(table)
+    assert regressed.ratings == ((1, 1_800_000), (2, 1_500_000), (3, 1_200_000))
+    played = apply_result(table, EloResult(1, 2, 1, 0))
+    assert regress_to_mean(played).played_of(1) == 0
+
+
+def test_apply_results_order_and_movement() -> None:
+    from seasonline.elo_ratings import EloResult, apply_results, rating_movement
+
+    table = seed_table((1, 2, 3))
+    after = apply_results(table, (EloResult(1, 2, 3, 0), EloResult(3, 1, 1, 0)))
+    moves = rating_movement(table, after)
+    assert moves[0][1] > 0 > moves[-1][1]
+    assert sum(move for _team, move in moves) == 0
+    with pytest.raises(RefusalError):
+        rating_movement(table, seed_table((1, 2)))
+
+
+def test_strength_bands() -> None:
+    from seasonline.elo_ratings import strength_band
+
+    assert strength_band(2_000_000) == "elite"
+    assert strength_band(1_799_999) == "above_average"
+    assert strength_band(1_500_000) == "average"
+    assert strength_band(800_000) == "developing"
+    with pytest.raises(RefusalError):
+        strength_band(2_600_001)
