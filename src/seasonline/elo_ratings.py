@@ -22,8 +22,12 @@ __all__ = (
     "EloResult",
     "EloTable",
     "apply_result",
+    "apply_results",
     "expected_bp",
+    "rating_movement",
+    "regress_to_mean",
     "seed_table",
+    "strength_band",
 )
 
 BASE_RATING = 1_500_000
@@ -191,3 +195,57 @@ def apply_result(table: EloTable, result: EloResult,
     played[result.away_team_id] += 1
     return EloTable(tuple(sorted(ratings.items())),
                     tuple(sorted(played.items())))
+
+
+def regress_to_mean(table: EloTable,
+                    config: EloConfig | None = None) -> EloTable:
+    """Season boundary: pull every rating toward the league mean.
+
+    The mean is the pooled average rounded half-up; each rating keeps
+    ``10000 - regression_bp`` of its distance from that mean, rounded
+    half away from zero, and match counts reset so provisional
+    weighting applies again in the new season.
+    """
+    cfg = config or EloConfig()
+    cfg.validate()
+    total = sum(rating for _team, rating in table.ratings)
+    count = len(table.ratings)
+    mean = (total + count // 2) // count
+    keep_bp = 10_000 - cfg.regression_bp
+    rows = []
+    for team_id, rating in table.ratings:
+        distance = rating - mean
+        kept = (abs(distance) * keep_bp + 5_000) // 10_000
+        regressed = mean + kept if distance >= 0 else mean - kept
+        rows.append((team_id, _clamp(regressed)))
+    return EloTable(tuple(rows), tuple((team_id, 0) for team_id, _r in rows))
+
+
+def apply_results(table: EloTable, results: tuple[EloResult, ...],
+                  config: EloConfig | None = None) -> EloTable:
+    """Apply results in declared order; order is part of the record."""
+    current = table
+    for result in results:
+        current = apply_result(current, result, config)
+    return current
+
+
+def rating_movement(before: EloTable, after: EloTable) -> tuple[tuple[int, int], ...]:
+    """Signed movement per team, largest gain first, id breaking ties."""
+    if {team for team, _r in before.ratings} != {team for team, _r in after.ratings}:
+        raise RefusalError("elo_table_mismatch", "tables seed different teams")
+    moves = tuple((team, after.rating_of(team) - rating)
+                  for team, rating in before.ratings)
+    return tuple(sorted(moves, key=lambda row: (-row[1], row[0])))
+
+
+def strength_band(rating: int) -> str:
+    """Named band for a stored rating, boundaries inclusive below."""
+    if not MIN_RATING <= rating <= MAX_RATING:
+        raise RefusalError("elo_rating_range", f"rating {rating} outside the band")
+    for floor, name in ((2_000_000, "elite"), (1_800_000, "strong"),
+                        (1_600_000, "above_average"), (1_400_000, "average"),
+                        (1_200_000, "below_average")):
+        if rating >= floor:
+            return name
+    return "developing"
