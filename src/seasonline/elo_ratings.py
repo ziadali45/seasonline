@@ -124,7 +124,8 @@ def seed_table(team_ids: tuple[int, ...],
 def expected_bp(rating: int, opponent: int) -> int:
     """Expected score in basis points for ``rating`` against ``opponent``."""
     diff = (rating - opponent) / 400_000.0
-    return math.floor(10_000.0 / (1.0 + 10.0 ** (-diff)) + 0.5)
+    value: int = math.floor(10_000.0 / (1.0 + 10.0 ** (-diff)) + 0.5)
+    return value
 
 
 def _clamp(rating: int) -> int:
