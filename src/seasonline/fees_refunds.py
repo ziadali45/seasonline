@@ -15,6 +15,7 @@ from seasonline.domain_payments import issue_credit_note
 from seasonline.errors import RefusalError
 from seasonline.fees_allocation import refund_proration
 from seasonline.money import allocate_cents
+from seasonline.refund_party import unwind_invoice_allocations
 from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
@@ -75,10 +76,21 @@ def refund_withdrawal(
             repo.set_derived("credit-note", int(note["id"]),
                              {"applied_cents": applied - take}, at=at)
             remaining_reversal -= take
+    # The cash leg leaves held money: unwind the allocations that
+    # held it newest-first, then credit the same amount back so the
+    # invoice balance stays exactly the elapsed share.  Unwinding
+    # first also lifts the balance the credit-note cap judges.
+    if refund.refund_cents > 0:
+        unwound = unwind_invoice_allocations(
+            repo, invoice_id, refund.refund_cents, actor=actor, at=at,
+            reason=f"Withdrawal refund {withdrawn_on}")
+        if unwound != refund.refund_cents:
+            raise RefusalError("refund_unwind_short",
+                f"allocations cover {unwound} of {refund.refund_cents}")
     credit_note: Row | None = None
-    if credit_cents > 0:
+    if credit_cents + refund.refund_cents > 0:
         credit_note = issue_credit_note(
-            repo, invoice_id, amount_cents=credit_cents,
+            repo, invoice_id, amount_cents=credit_cents + refund.refund_cents,
             issued_on=withdrawn_on, actor=actor, at=at,
             reason=f"Withdrawal refund {withdrawn_on}")
     refund_payment: Row | None = None
