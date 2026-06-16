@@ -45,8 +45,8 @@ def test_transfer_moves_registration_atomically(repo: Repository, setup: dict,
     transfer = request_transfer(repo, player, beta, fee_cents=25000)
     assert transfer["from_team_id"] == alpha["id"]
     with refused("transfer_open"):
-        request_transfer(repo, player, beta, requested_on="2026-10-02")
-    test_outcome = decide_transfer(repo, transfer, approve=True, effective_on="2026-10-05",)
+        request_transfer(repo, player, beta, requested_on="2026-09-16")
+    test_outcome = decide_transfer(repo, transfer, approve=True, effective_on="2026-09-20",)
     assert test_outcome["transfer"]["status"] == "completed"
     test_new_registration = test_outcome["registration"]
     assert test_new_registration["team_id"] == beta["id"]
@@ -134,8 +134,38 @@ def test_communication_trail_overdue_scheduled(repo: Repository) -> None:
 def test_transfer_refuses_suspended_player(
         repo: Repository, setup: dict, alpha: dict, beta: dict,
         player: dict, alpha_registration: dict) -> None:
-    make_suspension(repo, player, starts_on="2026-10-01")
+    make_suspension(repo, player, starts_on="2026-09-20")
     transfer = request_transfer(repo, player, beta)
     with refused("transfer_ineligible"):
-        decide_transfer(repo, transfer, approve=True, effective_on="2026-10-05")
+        decide_transfer(repo, transfer, approve=True, effective_on="2026-09-25")
     assert repo.get("registration", int(alpha_registration["id"]))["status"] == "approved"
+
+
+def test_transfer_decide_enforces_window_and_clearance(
+        repo: Repository, setup: dict, alpha: dict, beta: dict,
+        player: dict, alpha_registration: dict) -> None:
+    late = request_transfer(repo, player, beta, requested_on="2026-10-01")
+    with refused("transfer_ineligible"):
+        decide_transfer(repo, late, approve=True, effective_on="2026-10-05")
+    assert repo.get("registration", int(alpha_registration["id"]))["status"] == "approved"
+
+
+def test_transfer_effective_before_request_refused(
+        repo: Repository, setup: dict, alpha: dict, beta: dict,
+        player: dict, alpha_registration: dict) -> None:
+    transfer = request_transfer(repo, player, beta, requested_on="2026-09-15")
+    with refused("transfer_effective_before_request"):
+        decide_transfer(repo, transfer, approve=True, effective_on="2026-09-10")
+
+
+def test_transfer_without_clearance_refused(
+        repo: Repository, setup: dict, alpha: dict, beta: dict,
+        player: dict, alpha_registration: dict) -> None:
+    transfer = request_transfer(repo, player, beta, requested_on="2026-09-15")
+    with refused("transfer_ineligible"):
+        decide_transfer(repo, transfer, approve=True, effective_on="2026-09-20",
+                        clearance_certificate=False)
+    outcome = decide_transfer(repo, transfer, approve=True,
+                              effective_on="2026-09-20",
+                              clearance_certificate=True)
+    assert outcome["transfer"]["status"] == "completed"

@@ -476,7 +476,7 @@ fractional cents are refused.
 | `seasonline transfer add` | operator | Create a transfer | - |
 | `seasonline transfer buy-back` | operator | Buy-back clause price after depreciation | `--transfer-id`, `--seasons-elapsed`, `--depreciation-bp`, `--floor` (optional), `--premium-bp` (optional) |
 | `seasonline transfer deadline-extension` | operator | Deal-sheet deadline extension verdict | `--transfer-id`, `--submitted-on`, `--deal-sheet-on` (optional), `--extension-days` (optional) |
-| `seasonline transfer decide` | supervisor | Approve (completes) or reject a transfer | `--transfer-id`, `--approve` (optional), `--effective-on` (optional), `--reason` (optional) |
+| `seasonline transfer decide` | supervisor | Approve (completes) or reject a transfer | `--transfer-id`, `--approve` (optional), `--effective-on` (optional), `--reason` (optional), `--clearance-certificate` (optional) |
 | `seasonline transfer list` | operator | List transfer rows | - |
 | `seasonline transfer package` | operator | Fee instalments plus appearance bonus cap | `--transfer-id`, `--instalment-count`, `--first-due`, `--interval-months` (optional), `--appearance-bonus-cap-cents` (optional) |
 | `seasonline transfer recall-check` | operator | Recall clause verdict for a loan | `--transfer-id`, `--as-of`, `--min-appearances` (optional), `--recall-opens-on` (optional), `--recall-closes-on` (optional) |

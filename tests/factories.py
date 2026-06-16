@@ -498,13 +498,14 @@ def request_transfer(repo: Repository, player: dict[str, Any], to_team: dict[str
                      **overrides: Any) -> dict[str, Any]:
     """Request a transfer dated 2026-10-01 unless overridden."""
     return _defaults_call(domain_operations.request_transfer, repo, {"player_id":
-        int(player["id"]), "to_team_id": int(to_team["id"]), "requested_on": "2026-10-01",},
+        int(player["id"]), "to_team_id": int(to_team["id"]), "requested_on": "2026-09-15",},
         overrides)
 
 
 def decide_transfer(repo: Repository, transfer: dict[str, Any], *,
                     approve: bool, **kwargs: Any) -> dict[str, Any]:
-    """Decide a transfer with the shared actor/clock."""
+    """Decide a transfer with the shared actor/clock and clearance."""
+    kwargs.setdefault("clearance_certificate", True)
     return _row_call(domain_operations.decide_transfer, repo, transfer, approve=approve, **kwargs)
 
 
