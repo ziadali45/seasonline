@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from seasonline.domain_eligibility import eligibility_findings, registration_window_dates
+from seasonline.eligibility_windows import TransferRequest, transfer_verdict
 from seasonline.errors import (
     InputError,
     RefusalError,
@@ -19,7 +21,6 @@ from seasonline.errors import (
     require_reason,
     require_status,
 )
-from seasonline.domain_eligibility import eligibility_findings
 from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
@@ -91,7 +92,8 @@ def request_transfer(repo: Repository, *, player_id: int, to_team_id: int, reque
 
 @atomic("decide_transfer")
 def decide_transfer(repo: Repository, transfer_id: int, *, approve: bool, actor: str, at: str,
-    effective_on: str | None = None, reason: str = "",) -> dict[str, object]:
+    effective_on: str | None = None, reason: str = "",
+    clearance_certificate: bool = False,) -> dict[str, object]:
     transfer = repo.get("transfer", transfer_id)
     require_status(transfer, ("requested", "approved"), "transfer_not_open", "transfer")
     if not approve:
@@ -108,6 +110,32 @@ def decide_transfer(repo: Repository, transfer_id: int, *, approve: bool, actor:
     )
     if decide_transfer_registration is None:
         raise RefusalError("transfer_source_gone", "source registration is no longer approved")
+    # The write path judges the same window, one-per-season limit and
+    # clearance certificate as the transfer-check view; a backdated
+    # effective date cannot smuggle a late request into the window.
+    if effective < str(transfer["requested_on"]):
+        raise RefusalError("transfer_effective_before_request",
+            f"effective {effective} before requested {transfer['requested_on']}")
+    destination, _division, destination_season = repo.team_context(
+        int(transfer["to_team_id"]))
+    if int(destination_season["id"]) != int(transfer["season_id"]):
+        raise RefusalError("transfer_season_mismatch",
+            "destination team plays in a different season")
+    completed = repo.store.scalar_int(
+        "SELECT COUNT(*) FROM transfers WHERE player_id = ?"
+        " AND season_id = ? AND status = 'completed'",
+        (int(transfer["player_id"]), int(transfer["season_id"])))
+    from_team = repo.get("team", int(transfer["from_team_id"]))
+    verdict = transfer_verdict(
+        TransferRequest(from_team=str(from_team["name"]),
+                        to_team=str(destination["name"]),
+                        cup_appearances_for_other=0,
+                        transfers_this_season=completed,
+                        has_clearance_certificate=clearance_certificate),
+        *registration_window_dates(destination_season),
+        parse_date(effective, field="effective_on"))
+    if not verdict.eligible:
+        raise RefusalError("transfer_ineligible", "; ".join(verdict.reasons))
     findings = eligibility_findings(
         repo, player_id=int(transfer["player_id"]),
         team_id=int(transfer["to_team_id"]),
