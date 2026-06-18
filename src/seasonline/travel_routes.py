@@ -15,7 +15,8 @@ from typing import NamedTuple
 
 from seasonline.errors import RefusalError
 
-__all__ = ("RouteLeg", "Tour", "tour_distance")
+__all__ = ("RouteLeg", "Tour", "plan_tour", "split_tour",
+           "tour_distance", "tour_saving")
 
 
 class RouteLeg(NamedTuple):
@@ -102,3 +103,59 @@ def _two_opt(order: list[int], table: dict[tuple[int, int], int]) -> list[int]:
             if improved:
                 break
     return order
+
+
+def plan_tour(home: int, venues: tuple[int, ...],
+              distances: tuple[tuple[int, int, int], ...]) -> Tour:
+    """Plan the shortest tour found by construction plus 2-opt."""
+    if not venues:
+        raise RefusalError("route_no_venues", "no venues declared")
+    if home in venues:
+        raise RefusalError("route_home_in_venues", "home is not a venue")
+    if len(set(venues)) != len(venues):
+        raise RefusalError("route_duplicate_venue", "venues repeat")
+    table = _distance_table(distances)
+    for venue in venues:
+        _leg(table, home, venue)
+    order = _two_opt(_nearest_neighbour(home, venues, table), table)
+    stops = (*order, home)
+    legs = tuple(RouteLeg(stops[i], stops[i + 1],
+                          _leg(table, stops[i], stops[i + 1]))
+                 for i in range(len(order)))
+    return Tour(tuple(order), legs,
+                sum(leg.metres for leg in legs),
+                max(leg.metres for leg in legs))
+
+
+def tour_saving(home: int, venues: tuple[int, ...],
+                distances: tuple[tuple[int, int, int], ...]) -> int:
+    """Metres saved against visiting venues in declared order."""
+    declared = tour_distance((home, *venues), distances)
+    return declared - plan_tour(home, venues, distances).total_metres
+
+
+def split_tour(tour: Tour, max_day_metres: int) -> tuple[tuple[int, ...], ...]:
+    """Split a tour into days no longer than the declared cap.
+
+    A single leg longer than the cap refuses: the day cannot be
+    driven as declared and must be re-planned, not silently split
+    mid-leg.
+    """
+    if max_day_metres <= 0:
+        raise RefusalError("route_day_cap", "day cap must be positive")
+    days: list[tuple[int, ...]] = []
+    current: list[int] = [tour.order[0]]
+    driven = 0
+    for leg in tour.legs:
+        if leg.metres > max_day_metres:
+            raise RefusalError(
+                "route_leg_too_long",
+                f"leg {leg.from_id}->{leg.to_id} is {leg.metres}m")
+        if driven + leg.metres > max_day_metres:
+            days.append(tuple(current))
+            current = [leg.from_id]
+            driven = 0
+        current.append(leg.to_id)
+        driven += leg.metres
+    days.append(tuple(current))
+    return tuple(days)
