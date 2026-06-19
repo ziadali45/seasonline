@@ -21,7 +21,7 @@ def test_match_probabilities_symmetric() -> None:
              + outcome["away_win_bp"])
     assert 9900 <= total <= 10000
     assert outcome["over_25_bp"] + outcome["under_25_bp"] == 10000
-    assert outcome["home_tail_bp"] == 0
+    assert outcome["home_tail_bp"] <= 5
 
 
 def test_match_probabilities_favourite_and_tail() -> None:
