@@ -42,3 +42,21 @@ def test_poisson_refusals(call, code) -> None:
     with pytest.raises(RefusalError) as caught:
         call()
     assert caught.value.code == code
+
+
+def test_most_likely_and_expected_points() -> None:
+    from seasonline.poisson_model import (
+        clean_sheet_bp,
+        expected_points_bp,
+        most_likely_scorelines,
+    )
+
+    top = most_likely_scorelines(1500, 1000, limit=3)
+    assert (top[0].home_goals, top[0].away_goals) == (1, 0)
+    assert top[0].probability_bp >= top[1].probability_bp >= top[2].probability_bp
+    home_points, away_points = expected_points_bp(1500, 1000)
+    assert home_points > away_points > 0
+    assert home_points + away_points <= 3000
+    assert clean_sheet_bp(1000) == 3679
+    with pytest.raises(RefusalError):
+        most_likely_scorelines(1000, 1000, limit=0)
