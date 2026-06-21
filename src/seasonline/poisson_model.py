@@ -15,7 +15,8 @@ from typing import NamedTuple
 
 from seasonline.errors import RefusalError
 
-__all__ = ("Scoreline", "match_probabilities", "poisson_bp")
+__all__ = ("Scoreline", "clean_sheet_bp", "expected_points_bp",
+           "match_probabilities", "most_likely_scorelines", "poisson_bp")
 
 MAX_EXPECTED_MILLI = 6_000
 MAX_CAP = 12
@@ -55,7 +56,7 @@ def _distribution(expected_milli: int, cap: int) -> tuple[list[int], int]:
 
 
 def match_probabilities(home_milli: int, away_milli: int,
-                        *, cap: int = 8) -> dict[str, object]:
+                        *, cap: int = 8) -> dict[str, int]:
     """Home/draw/away and over/under probabilities with named tails."""
     _check_expected(home_milli, "home_milli")
     _check_expected(away_milli, "away_milli")
@@ -81,3 +82,35 @@ def match_probabilities(home_milli: int, away_milli: int,
             "over_25_bp": over_25, "under_25_bp": 10_000 - over_25,
             "both_score_bp": both_score,
             "home_tail_bp": home_tail, "away_tail_bp": away_tail, "cap": cap}
+
+
+def most_likely_scorelines(home_milli: int, away_milli: int, *,
+                           cap: int = 8, limit: int = 5) -> tuple[Scoreline, ...]:
+    """Top scoreline cells, probability first, goals breaking ties."""
+    _check_expected(home_milli, "home_milli")
+    _check_expected(away_milli, "away_milli")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 25:
+        raise RefusalError("poisson_limit_range", "limit outside 1..25")
+    home_cells, _home_tail = _distribution(home_milli, cap)
+    away_cells, _away_tail = _distribution(away_milli, cap)
+    cells = [Scoreline(home_goals, away_goals, home_bp * away_bp // 10_000)
+             for home_goals, home_bp in enumerate(home_cells)
+             for away_goals, away_bp in enumerate(away_cells)]
+    cells.sort(key=lambda cell: (-cell.probability_bp,
+                                 cell.home_goals + cell.away_goals,
+                                 cell.home_goals))
+    return tuple(cells[:limit])
+
+
+def expected_points_bp(home_milli: int, away_milli: int,
+                       *, cap: int = 8) -> tuple[int, int]:
+    """Expected league points per side, in milli-points (3000 = 3)."""
+    outcome = match_probabilities(home_milli, away_milli, cap=cap)
+    home = (3 * outcome["home_win_bp"] + outcome["draw_bp"]) // 10
+    away = (3 * outcome["away_win_bp"] + outcome["draw_bp"]) // 10
+    return home, away
+
+
+def clean_sheet_bp(opponent_milli: int) -> int:
+    """Probability the opponent scores none, in basis points."""
+    return poisson_bp(opponent_milli, 0)
