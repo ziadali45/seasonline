@@ -47,3 +47,28 @@ def test_pricing_refusals(call, code) -> None:
     with pytest.raises(RefusalError) as caught:
         call()
     assert caught.value.code == code
+
+
+def test_dynamic_price_rails() -> None:
+    from seasonline.ticket_pricing import dynamic_price
+
+    assert dynamic_price(2000, days_to_match=30, sold_bp=0) == 2000
+    assert dynamic_price(2000, days_to_match=30, sold_bp=10_000) == 3000
+    assert dynamic_price(2000, days_to_match=0, sold_bp=10_000) == 3000
+    assert dynamic_price(2000, days_to_match=3, sold_bp=0) == 2200
+    with pytest.raises(RefusalError):
+        dynamic_price(2000, days_to_match=-1, sold_bp=0)
+
+
+def test_group_price_and_breakeven() -> None:
+    from seasonline.ticket_pricing import group_price, season_ticket_breakeven
+
+    tiers = ((4, 1000), (10, 2000), (25, 3000))
+    assert group_price(2000, 3, tiers=tiers) == 2000
+    assert group_price(2000, 10, tiers=tiers) == 1600
+    assert group_price(2000, 40, tiers=tiers) == 1400
+    outcome = season_ticket_breakeven(30_000, 2_000, 19)
+    assert outcome == {"matches_needed": 15, "saving_at_full_cents": 8_000,
+                       "per_match_cents": 1578, "worth_it": 1}
+    with pytest.raises(RefusalError):
+        group_price(2000, 10, tiers=((10, 1000), (4, 2000)))
