@@ -81,7 +81,7 @@ class ServingLedger(BlockerVerdict):
 def assess_serving_ledger(
         *, matches_banned: int, starts_on: str,
         scope_division_id: int | None, fixtures: Iterable[ServingFixture],
-        as_of: str) -> ServingLedger:
+        as_of: str, offence_fixture_id: int | None = None) -> ServingLedger:
     """Judge which fixtures serve a ban, competition by competition.
 
     A fixture counts when the player's team played or forfeited it on
@@ -109,7 +109,9 @@ def assess_serving_ledger(
         in_scope = (scope_division_id is None
                     or fixture_row.division_id == scope_division_id)
         counted = False
-        if fixture_day < start_day:
+        if fixture_row.fixture_id == offence_fixture_id:
+            entry_reason = "offence_fixture"
+        elif fixture_day < start_day:
             entry_reason = "before_start"
         elif not in_scope:
             entry_reason = "wrong_division"
@@ -161,7 +163,7 @@ def suspension_serving(
     suspension_row = repo.store.query_one(
         "SELECT s.id, s.player_id, s.case_id, s.starts_on, s.ends_on,"
         " s.matches_banned, s.matches_served, s.status,"
-        " cf.division_id AS scope_division_id"
+        " c.fixture_id AS offence_fixture_id, cf.division_id AS scope_division_id"
         " FROM suspensions s" + SUSPENSION_CASE_JOINS + " WHERE s.id = ?",
         (suspension_id,))
     if suspension_row is None:
@@ -187,7 +189,10 @@ def suspension_serving(
         fixtures=[ServingFixture(int(row["fixture_id"]),
                                  int(row["division_id"]),
                                  str(row["scheduled_on"]), str(row["status"]))
-                  for row in serving_fixtures], as_of=as_of)
+                  for row in serving_fixtures], as_of=as_of,
+        offence_fixture_id=(int(suspension_row["offence_fixture_id"])
+                            if suspension_row["offence_fixture_id"] is not None
+                            else None))
     stored_served = int(suspension_row["matches_served"] or 0)
     return {"suspension_id": suspension_id, "player_id": player_id,
         "status": suspension_row["status"], "as_of": as_of,
