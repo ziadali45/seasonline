@@ -41,13 +41,16 @@ def blackout_blockers(venue_id: int | None, day: date, kickoff_minutes: int,
     if venue_id is None:
         return ()
     end = kickoff_minutes + duration_minutes
+    # Absolute minutes: a late fixture crosses midnight into the
+    # next day's blackout, and an early one can hit yesterday's tail.
     return tuple(
         f"venue_blackout:{blackout.reason or 'unavailable'}"
         f":{blackout.starts_minutes}-{blackout.ends_minutes}"
         for blackout in blackouts
-        if blackout.venue_id == venue_id and blackout.day == day
-        and kickoff_minutes < blackout.ends_minutes
-        and blackout.starts_minutes < end)
+        if blackout.venue_id == venue_id
+        and kickoff_minutes < (blackout.day - day).days * 1440
+        + blackout.ends_minutes
+        and (blackout.day - day).days * 1440 + blackout.starts_minutes < end)
 
 
 @dataclass(frozen=True, slots=True)  # one team's fixture moment for rest maths
