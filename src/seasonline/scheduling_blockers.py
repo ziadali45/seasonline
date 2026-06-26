@@ -41,13 +41,20 @@ def _venue_blockers(repo: Repository, venue_id: int, pitch: int,
                     scheduled_on: str, start: int, end: int) -> list[str]:
     """Shared venue gate plus confirmed-booking blackouts on the pitch."""
     found = venue_gate_blockers(repo, venue_id, pitch, start, end)
-    venue_bookings = repo.store.query("SELECT starts_at, ends_at, purpose FROM venue_bookings"
-        " WHERE venue_id = ? AND pitch = ? AND booked_on = ?"
-        " AND status = 'confirmed' ORDER BY starts_at", (venue_id, pitch, scheduled_on))
     venue_day = parse_date(scheduled_on, field="scheduled_on")
-    blackouts = tuple(Blackout(venue_id, venue_day, minutes_of(parse_time(str(row["starts_at"]))),
-                 minutes_of(parse_time(str(row["ends_at"]))), str(row["purpose"] or "booked"))
-        for row in venue_bookings)
+    # A late fixture crosses midnight into tomorrow's bookings, so
+    # both days judge with their own date on the blackout.
+    venue_bookings = repo.store.query(
+        "SELECT booked_on, starts_at, ends_at, purpose FROM venue_bookings"
+        " WHERE venue_id = ? AND pitch = ? AND booked_on BETWEEN ? AND ?"
+        " AND status = 'confirmed' ORDER BY booked_on, starts_at",
+        (venue_id, pitch, scheduled_on,
+         (venue_day + timedelta(days=1)).isoformat()))
+    blackouts = tuple(Blackout(
+        venue_id, parse_date(str(row["booked_on"])),
+        minutes_of(parse_time(str(row["starts_at"]))),
+        minutes_of(parse_time(str(row["ends_at"]))),
+        str(row["purpose"] or "booked")) for row in venue_bookings)
     found.extend(blackout_blockers(venue_id, venue_day, start, end - start, blackouts))
     return found
 
