@@ -300,3 +300,16 @@ readiness verdict. One-row summary views live in
 present the numbers the pure engines judged without re-deriving
 them. Adapters read stored rows into plain facts; the pure
 verdicts never touch the database.
+
+Declared planning boards (finals, finance, history, broadcast and
+safeguarding families) are library surface by design: each module
+declares one board through `judged_board.declare_board`, which
+registers it by prefix.  `registered_boards()` lists every board in
+imported modules and `run_board(prefix, rows)` judges plain
+(name, declared, achieved) rows generically, so the families are
+discoverable and runnable without a CLI leaf per board; the typed
+per-board records and verbs remain the primary surface for callers
+that know their board at compile time.  Pure engines added beside
+them -- Elo ratings, Poisson scorelines, seeded season simulation,
+travel routing and ticket pricing -- follow the same rule: declared
+inputs, integer outputs, typed refusals, no hidden state.
