@@ -19,7 +19,8 @@ from typing import NamedTuple
 
 from seasonline.errors import RefusalError
 
-__all__ = ("DistanceLeg", "Fixture", "Official", "travel_metres")
+__all__ = ("DistanceLeg", "Fixture", "Official", "assignment_cost",
+           "eligible_officials", "travel_metres")
 
 #: Metres charged per grade above a fixture's requirement.
 DEFAULT_GRADE_WASTE_METRES = 5_000
@@ -102,8 +103,49 @@ def _metres(table: dict[tuple[str, str], int], home: str, venue: str) -> int:
     return 0 if home == venue else table[(min(home, venue), max(home, venue))]
 
 
+def _cost(table: dict[tuple[str, str], int], official: Official,
+          fixture: Fixture, grade_waste_metres: int) -> int:
+    surplus = official.grade - fixture.required_grade
+    return (_metres(table, official.home_town, fixture.venue_town)
+            + surplus * grade_waste_metres)
+
+
 def travel_metres(official: Official, fixture: Fixture,
                   legs: Iterable[DistanceLeg]) -> int:
     """Declared travel for one pairing; zero within the same town."""
     return _metres(_validate((official,), (fixture,), tuple(legs)),
                    official.home_town, fixture.venue_town)
+
+
+def assignment_cost(official: Official, fixture: Fixture,
+                    legs: Iterable[DistanceLeg], *,
+                    grade_waste_metres: int = DEFAULT_GRADE_WASTE_METRES) -> int:
+    """Travel plus the surplus-grade penalty for one pairing."""
+    _bad(grade_waste_metres < 0, "referee_grade_waste", "grade waste is negative")
+    _bad(official.grade < fixture.required_grade, "referee_undergraded",
+         f"{official.official_id} is below the required grade")
+    return _cost(_validate((official,), (fixture,), tuple(legs)),
+                 official, fixture, grade_waste_metres)
+
+
+def _statically_eligible(official: Official, fixture: Fixture) -> bool:
+    return (official.grade >= fixture.required_grade
+            and fixture.match_date not in official.unavailable_dates)
+
+
+def eligible_officials(fixture: Fixture, officials: Iterable[Official],
+                       legs: Iterable[DistanceLeg], *,
+                       grade_waste_metres: int = DEFAULT_GRADE_WASTE_METRES,
+                       ) -> tuple[str, ...]:
+    """Ids able to cover ``fixture`` on grade and availability, cheapest first.
+
+    Weekly caps and same-day clashes depend on the rest of the plan,
+    so they are not judged here.
+    """
+    pool = tuple(officials)
+    table = _validate(pool, (fixture,), tuple(legs))
+    _bad(grade_waste_metres < 0, "referee_grade_waste", "grade waste is negative")
+    ranked = sorted((o for o in pool if _statically_eligible(o, fixture)),
+                    key=lambda o: (_cost(table, o, fixture, grade_waste_metres),
+                                   o.official_id))
+    return tuple(o.official_id for o in ranked)

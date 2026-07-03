@@ -5,7 +5,14 @@ from datetime import date
 import pytest
 
 from seasonline.errors import RefusalError
-from seasonline.referee_assignment import DistanceLeg, Fixture, Official, travel_metres
+from seasonline.referee_assignment import (
+    DistanceLeg,
+    Fixture,
+    Official,
+    assignment_cost,
+    eligible_officials,
+    travel_metres,
+)
 
 SAT = date(2026, 12, 5)
 SUN = date(2026, 12, 6)
@@ -49,3 +56,25 @@ def test_official_declarations_are_validated(official: Official, code: str) -> N
     with pytest.raises(RefusalError) as caught:
         travel_metres(official, Fixture("f1", SAT, 5, "North"), LEGS)
     assert caught.value.code == code
+
+
+def test_cost_charges_surplus_grade() -> None:
+    fixture = Fixture("f1", SAT, 5, "North")
+    assert assignment_cost(ADA, fixture, LEGS) == 0
+    # Ben travels 12 km and wastes two grades at 5 km each.
+    assert assignment_cost(BEN, fixture, LEGS) == 22_000
+    assert assignment_cost(BEN, fixture, LEGS, grade_waste_metres=0) == 12_000
+
+
+def test_cost_refuses_undergraded_official() -> None:
+    with pytest.raises(RefusalError) as caught:
+        assignment_cost(ADA, Fixture("f1", SAT, 6, "North"), LEGS)
+    assert caught.value.code == "referee_undergraded"
+
+
+def test_eligible_orders_by_cost_and_skips_unavailable() -> None:
+    fixture = Fixture("f1", SAT, 5, "North")
+    assert eligible_officials(fixture, (BEN, CY, ADA), LEGS) == ("ada", "ben")
+    sunday = Fixture("f2", SUN, 5, "South")
+    # Ada and Ben both cost 40 km; the id breaks the tie.
+    assert eligible_officials(sunday, (ADA, BEN, CY), LEGS) == ("cy", "ada", "ben")
