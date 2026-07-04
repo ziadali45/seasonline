@@ -15,12 +15,14 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import date
+from itertools import pairwise
 from typing import NamedTuple
 
 from seasonline.errors import RefusalError
 
-__all__ = ("DistanceLeg", "Fixture", "Official", "assignment_cost",
-           "eligible_officials", "travel_metres")
+__all__ = ("Assignment", "AssignmentPlan", "DistanceLeg", "Fixture", "Official",
+           "assign_officials", "assignment_cost", "eligible_officials",
+           "travel_metres")
 
 #: Metres charged per grade above a fixture's requirement.
 DEFAULT_GRADE_WASTE_METRES = 5_000
@@ -149,3 +151,85 @@ def eligible_officials(fixture: Fixture, officials: Iterable[Official],
                     key=lambda o: (_cost(table, o, fixture, grade_waste_metres),
                                    o.official_id))
     return tuple(o.official_id for o in ranked)
+
+
+class Assignment(NamedTuple):
+    fixture_id: str
+    official_id: str
+    travel_metres: int
+    grade_surplus: int
+    cost_metres: int
+
+
+class AssignmentPlan(NamedTuple):
+    """A complete assignment, ordered by fixture date then id."""
+
+    assignments: tuple[Assignment, ...]
+    total_travel_metres: int
+    total_cost_metres: int
+    minimum_rest_days: int | None
+
+
+def _week(day: date) -> tuple[int, int]:
+    iso = day.isocalendar()
+    return (iso[0], iso[1])
+
+
+def _build_plan(chosen: dict[str, Official], fixtures: tuple[Fixture, ...],
+                table: dict[tuple[str, str], int],
+                grade_waste_metres: int) -> AssignmentPlan:
+    rows = []
+    dates: dict[str, list[date]] = {}
+    for fixture in sorted(fixtures, key=lambda f: (f.match_date, f.fixture_id)):
+        official = chosen[fixture.fixture_id]
+        travel = _metres(table, official.home_town, fixture.venue_town)
+        rows.append(Assignment(fixture.fixture_id, official.official_id, travel,
+                               official.grade - fixture.required_grade,
+                               _cost(table, official, fixture, grade_waste_metres)))
+        dates.setdefault(official.official_id, []).append(fixture.match_date)
+    gaps = [(later - earlier).days for days in dates.values()
+            for earlier, later in pairwise(sorted(days))]
+    return AssignmentPlan(tuple(rows), sum(r.travel_metres for r in rows),
+                          sum(r.cost_metres for r in rows),
+                          min(gaps) if gaps else None)
+
+
+def assign_officials(officials: Iterable[Official], fixtures: Iterable[Fixture],
+                     legs: Iterable[DistanceLeg], *,
+                     grade_waste_metres: int = DEFAULT_GRADE_WASTE_METRES,
+                     ) -> AssignmentPlan:
+    """Cover every fixture, scarcest fixture first, cheapest official first.
+
+    An official covers at most one fixture per date and at most
+    ``max_matches_per_week`` in an ISO week.  Ties break on fewer
+    matches already assigned, then official id, so the plan is
+    fully deterministic.  Uncoverable fixtures refuse the plan.
+    """
+    pool, games = tuple(officials), tuple(fixtures)
+    table = _validate(pool, games, tuple(legs))
+    _bad(grade_waste_metres < 0, "referee_grade_waste", "grade waste is negative")
+    scarcity = {f.fixture_id: sum(_statically_eligible(o, f) for o in pool)
+                for f in games}
+    order = sorted(games, key=lambda f: (scarcity[f.fixture_id], f.match_date,
+                                         f.fixture_id))
+    chosen: dict[str, Official] = {}
+    busy: set[tuple[str, date]] = set()
+    weekly: dict[tuple[str, tuple[int, int]], int] = {}
+    loads: dict[str, int] = {}
+    for fixture in order:
+        candidates = [o for o in pool if _statically_eligible(o, fixture)
+                      and (o.official_id, fixture.match_date) not in busy
+                      and weekly.get((o.official_id, _week(fixture.match_date)), 0)
+                      < o.max_matches_per_week]
+        if not candidates:
+            raise RefusalError("referee_unassignable",
+                               f"no official can cover {fixture.fixture_id}")
+        pick = min(candidates,
+                   key=lambda o: (_cost(table, o, fixture, grade_waste_metres),
+                                  loads.get(o.official_id, 0), o.official_id))
+        chosen[fixture.fixture_id] = pick
+        busy.add((pick.official_id, fixture.match_date))
+        key = (pick.official_id, _week(fixture.match_date))
+        weekly[key] = weekly.get(key, 0) + 1
+        loads[pick.official_id] = loads.get(pick.official_id, 0) + 1
+    return _build_plan(chosen, games, table, grade_waste_metres)
