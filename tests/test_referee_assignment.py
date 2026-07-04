@@ -9,6 +9,7 @@ from seasonline.referee_assignment import (
     DistanceLeg,
     Fixture,
     Official,
+    assign_officials,
     assignment_cost,
     eligible_officials,
     travel_metres,
@@ -78,3 +79,33 @@ def test_eligible_orders_by_cost_and_skips_unavailable() -> None:
     sunday = Fixture("f2", SUN, 5, "South")
     # Ada and Ben both cost 40 km; the id breaks the tie.
     assert eligible_officials(sunday, (ADA, BEN, CY), LEGS) == ("cy", "ada", "ben")
+
+
+def test_assign_covers_scarcest_fixture_first() -> None:
+    # Only Ben (grade 7) can take the senior fixture; a naive order
+    # would spend him on the junior fixture at his home town.
+    fixtures = (Fixture("junior", SAT, 5, "East"),
+                Fixture("senior", SAT, 7, "North"))
+    plan = assign_officials((ADA, BEN, CY), fixtures, LEGS)
+    by_id = {row.fixture_id: row.official_id for row in plan.assignments}
+    assert by_id == {"junior": "ada", "senior": "ben"}
+    # Ada: 12 km + 0 surplus; Ben: 12 km + 0 surplus.
+    assert plan.total_travel_metres == 24_000
+    assert plan.total_cost_metres == 24_000
+    assert plan.minimum_rest_days is None
+
+
+def test_assign_respects_weekly_cap_and_rest_days() -> None:
+    capped = Official("ada", 5, "North", max_matches_per_week=1)
+    fixtures = (Fixture("f1", SAT, 5, "North"), Fixture("f2", SUN, 5, "North"),
+                Fixture("f3", date(2026, 12, 12), 5, "North"))
+    plan = assign_officials((capped, BEN), fixtures, LEGS)
+    assert [row.official_id for row in plan.assignments] == ["ada", "ben", "ada"]
+    assert plan.minimum_rest_days == 7
+
+
+def test_assign_refuses_uncoverable_fixture() -> None:
+    with pytest.raises(RefusalError) as caught:
+        assign_officials((ADA,), (Fixture("f1", SAT, 7, "North"),), LEGS)
+    assert caught.value.code == "referee_unassignable"
+    assert "f1" in caught.value.message
