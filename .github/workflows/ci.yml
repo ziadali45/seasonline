@@ -24,7 +24,8 @@ jobs:
         with:
           enable-cache: true
       - name: Install locked dependencies
-        run: pip install -e '.[dev]' matrix.python }}
+      - name: Install dev tools
+        run: pip install coverage mypy pip-audit ruff '.[dev]' matrix.python }}
       - name: Lint
         run: ruff check src tests scripts
       - name: Type check
