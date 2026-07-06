@@ -109,3 +109,28 @@ def test_assign_refuses_uncoverable_fixture() -> None:
         assign_officials((ADA,), (Fixture("f1", SAT, 7, "North"),), LEGS)
     assert caught.value.code == "referee_unassignable"
     assert "f1" in caught.value.message
+
+
+def test_swap_improvement_beats_greedy() -> None:
+    # Greedy fills the scarce senior fixture (East) with Xena for
+    # 12 km, leaving the North fixture to a 40 km traveller: 52 km.
+    # Swapping puts Xena at home in North and Yuri on the senior
+    # fixture for 30 km; with Xena's two surplus grades on the
+            # junior fixture the improved total cost is 40 km.
+    xena = Official("xena", 7, "North")
+    yuri = Official("yuri", 7, "South")
+    zed = Official("zed", 5, "South")
+    fixtures = (Fixture("senior", SAT, 7, "East"),
+                Fixture("junior", SAT, 5, "North"))
+    plan = assign_officials((xena, yuri, zed), fixtures, LEGS)
+    by_id = {row.fixture_id: row.official_id for row in plan.assignments}
+    assert by_id == {"senior": "yuri", "junior": "xena"}
+    assert plan.total_travel_metres == 30_000
+    assert plan.total_cost_metres == 40_000
+
+
+def test_same_day_clash_refuses_when_pool_too_small() -> None:
+    fixtures = (Fixture("f1", SAT, 5, "North"), Fixture("f2", SAT, 5, "North"))
+    with pytest.raises(RefusalError) as caught:
+        assign_officials((ADA,), fixtures, LEGS)
+    assert caught.value.code == "referee_unassignable"

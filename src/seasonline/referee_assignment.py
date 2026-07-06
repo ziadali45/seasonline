@@ -1,21 +1,19 @@
 """Assign match officials to fixtures under grade and travel rules.
 
 Officials declare a grade (higher is more senior), a home town,
-unavailable dates and a weekly match cap; fixtures declare a date,
-a minimum grade and a venue town; travel between towns is declared
-in metres and is zero within a town.  Assignment is greedy by
-scarcest fixture first, then improved by local swaps and
-replacements that strictly lower total cost (travel plus a declared
-penalty per surplus grade).  All arithmetic is integer, and a
-fixture that cannot be covered refuses the whole plan rather than
-returning partial cover an operator might mistake for complete.
+unavailable dates and a weekly cap; fixtures declare a date, a
+minimum grade and a venue town; travel is declared in metres.
+Assignment is greedy by scarcest fixture first, then improved by
+local moves that strictly lower total cost (travel plus a declared
+penalty per surplus grade).  A fixture that cannot be covered
+refuses the whole plan rather than returning partial cover.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import date
-from itertools import pairwise
+from itertools import combinations, pairwise, permutations
 from typing import NamedTuple
 
 from seasonline.errors import RefusalError
@@ -194,6 +192,56 @@ def _build_plan(chosen: dict[str, Official], fixtures: tuple[Fixture, ...],
                           min(gaps) if gaps else None)
 
 
+def _feasible(chosen: dict[str, Official], games: tuple[Fixture, ...]) -> bool:
+    busy: set[tuple[str, date]] = set()
+    weekly: dict[tuple[str, tuple[int, int]], int] = {}
+    for fixture in games:
+        official = chosen[fixture.fixture_id]
+        if not _statically_eligible(official, fixture):
+            return False
+        if (official.official_id, fixture.match_date) in busy:
+            return False
+        busy.add((official.official_id, fixture.match_date))
+        key = (official.official_id, _week(fixture.match_date))
+        weekly[key] = weekly.get(key, 0) + 1
+        if weekly[key] > official.max_matches_per_week:
+            return False
+    return True
+
+
+def _improve(chosen: dict[str, Official], pool: tuple[Official, ...],
+             games: tuple[Fixture, ...], table: dict[tuple[str, str], int],
+             grade_waste_metres: int) -> dict[str, Official]:
+    """Apply the best cost-lowering pair move or replacement until none helps."""
+    while True:
+        moves: list[tuple[tuple[str, Official], ...]] = []
+        for first, second in combinations(games, 2):
+            # Every ordered pair of officials, so a swap and a double
+            # replacement are both in the neighbourhood.
+            moves.extend(((first.fixture_id, one), (second.fixture_id, other))
+                         for one, other in permutations(pool, 2))
+        for fixture in games:
+            moves.extend(((fixture.fixture_id, official),) for official in pool
+                         if official is not chosen[fixture.fixture_id])
+        options: list[tuple[int, tuple[tuple[str, str], ...],
+                            dict[str, Official]]] = []
+        by_id = {fixture.fixture_id: fixture for fixture in games}
+        for move in moves:
+            trial = {**chosen, **dict(move)}
+            if trial == chosen or not _feasible(trial, games):
+                continue
+            saving = sum(_cost(table, chosen[fid], by_id[fid], grade_waste_metres)
+                         - _cost(table, official, by_id[fid], grade_waste_metres)
+                         for fid, official in move)
+            key = tuple(sorted((fid, official.official_id)
+                               for fid, official in move))
+            if saving > 0:
+                options.append((-saving, key, trial))
+        if not options:
+            return chosen
+        chosen = min(options, key=lambda option: option[:2])[2]
+
+
 def assign_officials(officials: Iterable[Official], fixtures: Iterable[Fixture],
                      legs: Iterable[DistanceLeg], *,
                      grade_waste_metres: int = DEFAULT_GRADE_WASTE_METRES,
@@ -232,4 +280,5 @@ def assign_officials(officials: Iterable[Official], fixtures: Iterable[Fixture],
         key = (pick.official_id, _week(fixture.match_date))
         weekly[key] = weekly.get(key, 0) + 1
         loads[pick.official_id] = loads.get(pick.official_id, 0) + 1
+    chosen = _improve(chosen, pool, games, table, grade_waste_metres)
     return _build_plan(chosen, games, table, grade_waste_metres)
