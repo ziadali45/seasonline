@@ -3,7 +3,13 @@
 import pytest
 
 from seasonline.errors import RefusalError
-from seasonline.squad_rotation import Player, acwr_bp, assess_player, load_score
+from seasonline.squad_rotation import (
+    Player,
+    acwr_bp,
+    assess_player,
+    load_score,
+    plan_rotation,
+)
 
 STEADY = Player("steady", "MF", 90, 360, 25, 4)
 SPIKED = Player("spiked", "MF", 180, 360, 25, 2)
@@ -77,3 +83,51 @@ def test_assess_refuses_bad_rules() -> None:
     with pytest.raises(RefusalError) as caught:
         assess_player(STEADY, youth_min_rest_days=15)
     assert caught.value.code == "squad_youth_rest"
+
+
+def _squad() -> tuple[Player, ...]:
+    def player(pid: str, pos: str, m7: int, m28: int,
+               age: int = 25, rest: int = 4) -> Player:
+        return Player(pid, pos, m7, m28, age, rest)
+
+    return (
+        player("g1", "GK", 0, 0), player("g2", "GK", 90, 360),
+        player("d1", "DF", 0, 0), player("d2", "DF", 45, 360),
+        player("d3", "DF", 90, 360), player("d4", "DF", 90, 720),
+        player("d5", "DF", 180, 360),
+        player("m1", "MF", 0, 0), player("m2", "MF", 45, 180),
+        player("m3", "MF", 90, 360), player("m4", "MF", 90, 360),
+        player("m5", "MF", 90, 360),
+        player("f1", "FW", 45, 180), player("f2", "FW", 90, 360),
+        player("f3", "FW", 0, 0, age=17, rest=1),
+    )
+
+
+FORMATION = (("GK", 1), ("DF", 4), ("MF", 4), ("FW", 2))
+
+
+def test_plan_picks_freshest_xi_and_bench() -> None:
+    plan = plan_rotation(_squad(), FORMATION, bench_size=3)
+    assert plan.starters == ("g1", "d1", "d2", "d3", "d4",
+                             "m1", "m2", "m3", "m4", "f1", "f2")
+    # Goalkeeper cover first, then freshest remaining; the
+    # overloaded defender may sit on the bench, the youth may not.
+    assert plan.bench == ("g2", "m5", "d5")
+    assert plan.rested == ("d5", "f3")
+    assert plan.starter_acwr_bp_total == 100_000
+    assert plan.starter_acwr_bp_max == 10_000
+    assert plan.bench_acwr_bp_total == 40_000
+
+
+def test_plan_refuses_shortage_and_bad_formation() -> None:
+    thin = tuple(p for p in _squad() if p.player_id not in ("d3", "d4"))
+    with pytest.raises(RefusalError) as caught:
+        plan_rotation(thin, FORMATION, bench_size=0)
+    assert caught.value.code == "squad_shortage"
+    assert "DF" in caught.value.message
+    with pytest.raises(RefusalError) as caught:
+        plan_rotation(_squad(), (("GK", 1), ("DF", 4), ("MF", 4), ("FW", 1)))
+    assert caught.value.code == "squad_formation_total"
+    with pytest.raises(RefusalError) as caught:
+        plan_rotation(_squad(), FORMATION, bench_size=9)
+    assert caught.value.code == "squad_bench_shortage"
