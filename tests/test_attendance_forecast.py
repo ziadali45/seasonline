@@ -5,6 +5,7 @@ import pytest
 from seasonline.attendance_forecast import (
     ForecastInput,
     forecast_attendance,
+    forecast_many,
     price_factor_bp,
 )
 from seasonline.errors import RefusalError
@@ -77,3 +78,24 @@ def test_bad_day_table_refuses() -> None:
     with pytest.raises(RefusalError) as caught:
         forecast_attendance(match, day_of_week_bp=(0, 0, 0))
     assert caught.value.code == "attendance_day_table"
+
+
+def test_forecast_many_totals_exactly() -> None:
+    matches = (ForecastInput(10_000, 20_000, 2_000, 2_000, weekday=0),
+               ForecastInput(30_000, 20_000, 2_000, 2_000, weekday=0),
+               ForecastInput(5_000, 10_000, 2_200, 2_000, weekday=0))
+    batch = forecast_many(matches, day_of_week_bp=FLAT_WEEK)
+    assert [forecast.expected for forecast in batch.forecasts] == [
+        10_000, 20_000, 4_600]
+    assert batch.total_expected == 34_600
+    assert batch.total_capacity == 50_000
+    assert batch.total_turned_away == 10_000
+    assert batch.average_utilisation_bp == 6_920
+    assert batch.peak_expected == 20_000
+    assert batch.sellouts == 1
+
+
+def test_forecast_many_refuses_empty() -> None:
+    with pytest.raises(RefusalError) as caught:
+        forecast_many(())
+    assert caught.value.code == "attendance_no_matches"
