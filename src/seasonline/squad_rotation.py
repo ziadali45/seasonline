@@ -20,8 +20,9 @@ from typing import NamedTuple
 
 from seasonline.errors import RefusalError
 
-__all__ = ("Player", "PlayerLoad", "RotationPlan", "acwr_bp", "assess_player",
-           "load_score", "plan_rotation")
+__all__ = ("Player", "PlayerLoad", "ProjectedLoad", "RotationPlan",
+           "acwr_bp", "assess_player",
+           "load_score", "plan_rotation", "projected_loads")
 
 #: Ratio above which extra load score accrues (1.30 in basis points).
 SWEET_SPOT_BP = 13_000
@@ -82,11 +83,14 @@ def acwr_bp(player: Player) -> int:
     (10_000), not zero: there is no chronic base to spike against.
     """
     _validate_player(player)
-    if player.minutes_28d == 0:
+    return _ratio_bp(player.minutes_7d, player.minutes_28d)
+
+
+def _ratio_bp(minutes_7d: int, minutes_28d: int) -> int:
+    if minutes_28d == 0:
         return 10_000
-    numerator = 40_000 * player.minutes_7d
-    denominator = player.minutes_28d
-    return (2 * numerator + denominator) // (2 * denominator)
+    numerator = 40_000 * minutes_7d
+    return (2 * numerator + minutes_28d) // (2 * minutes_28d)
 
 
 def load_score(player: Player) -> int:
@@ -224,3 +228,43 @@ def plan_rotation(players: Iterable[Player],
         tuple(starters), tuple(bench), rested, sum(starter_ratios),
         max(starter_ratios),
         sum(judged[player_id].acwr_bp for player_id in bench))
+
+
+class ProjectedLoad(NamedTuple):
+    player_id: str
+    role: str
+    match_minutes: int
+    projected_minutes_7d: int
+    projected_acwr_bp: int
+
+
+def projected_loads(plan: RotationPlan, players: Iterable[Player], *,
+                    starter_minutes: int = 90,
+                    bench_minutes: int = 30) -> tuple[ProjectedLoad, ...]:
+    """Load after this match if starters and bench play declared minutes.
+
+    Match minutes are added to both windows: an upper bound, since
+    minutes ageing out of the windows are not declared.  Rows follow
+    plan order, starters first.
+    """
+    pool = tuple(players)
+    _validate_players(pool)
+    _bad(not 0 <= starter_minutes <= 130, "squad_match_minutes",
+         "starter minutes outside 0..130")
+    _bad(not 0 <= bench_minutes <= 130, "squad_match_minutes",
+         "bench minutes outside 0..130")
+    _bad(bool(set(plan.starters) & set(plan.bench)), "squad_plan_overlap",
+         "a player cannot start and sit on the bench")
+    by_id = {player.player_id: player for player in pool}
+    rows = []
+    for role, ids, minutes in (("starter", plan.starters, starter_minutes),
+                               ("bench", plan.bench, bench_minutes)):
+        for player_id in ids:
+            _bad(player_id not in by_id, "squad_unknown_player",
+                 f"{player_id} is not a declared player")
+            player = by_id[player_id]
+            rows.append(ProjectedLoad(
+                player_id, role, minutes, player.minutes_7d + minutes,
+                _ratio_bp(player.minutes_7d + minutes,
+                          player.minutes_28d + minutes)))
+    return tuple(rows)

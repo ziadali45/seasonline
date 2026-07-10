@@ -9,6 +9,7 @@ from seasonline.squad_rotation import (
     assess_player,
     load_score,
     plan_rotation,
+    projected_loads,
 )
 
 STEADY = Player("steady", "MF", 90, 360, 25, 4)
@@ -131,3 +132,19 @@ def test_plan_refuses_shortage_and_bad_formation() -> None:
     with pytest.raises(RefusalError) as caught:
         plan_rotation(_squad(), FORMATION, bench_size=9)
     assert caught.value.code == "squad_bench_shortage"
+
+
+def test_projected_loads_add_match_minutes() -> None:
+    plan = plan_rotation(_squad(), FORMATION, bench_size=3)
+    rows = projected_loads(plan, _squad())
+    assert len(rows) == 14
+    # g1: 0+90 over 0+90 is a full spike, 40000 bp.
+    assert rows[0].player_id == "g1"
+    assert rows[0].projected_minutes_7d == 90
+    assert rows[0].projected_acwr_bp == 40_000
+    # d2: (45+90) against (360+90): 40000*135/450 = 12000 bp.
+    d2 = next(row for row in rows if row.player_id == "d2")
+    assert d2.projected_acwr_bp == 12_000
+    # Bench g2 plays 30: 40000*120/390 = 12307.69.. -> 12308 bp.
+    g2 = next(row for row in rows if row.player_id == "g2")
+    assert (g2.role, g2.match_minutes, g2.projected_acwr_bp) == ("bench", 30, 12_308)
