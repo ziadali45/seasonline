@@ -1,0 +1,135 @@
+"""Forecast match attendance from declared basis-point factors.
+
+A base attendance is scaled multiplicatively, in a fixed declared
+order, by opponent draw, weather, team form, day of week and ticket
+price.  Every factor is an integer basis-point adjustment (0 is
+neutral, +1000 is +10%) applied with exact integer arithmetic and
+half-up rounding at each step, so the step breakdown reconciles to
+the headline number to the person.  Price acts through a declared
+elasticity: the percentage price move from the reference price,
+times the elasticity, is the demand adjustment.  The forecast is
+capped at capacity with the excess named as turned away, and a
+confidence band comes from a declared variance, never from a hidden
+distribution.  Nothing is clamped silently: a factor that would
+drive attendance to zero or below refuses instead.
+"""
+
+from __future__ import annotations
+
+from typing import NamedTuple
+
+from seasonline.errors import RefusalError
+
+__all__ = ("Forecast", "ForecastInput", "ForecastStep", "forecast_attendance",
+           "price_factor_bp")
+
+#: Monday..Sunday adjustments; Saturday is the peak day.
+DEFAULT_DAY_OF_WEEK_BP = (-1_500, -1_200, -800, -400, 200, 800, 400)
+
+
+class ForecastInput(NamedTuple):
+    base_attendance: int
+    capacity: int
+    price_cents: int
+    reference_price_cents: int
+    opponent_draw_bp: int = 0
+    weather_bp: int = 0
+    form_bp: int = 0
+    weekday: int = 5
+    elasticity_bp: int = -8_000
+    variance_bp: int = 1_000
+
+
+class ForecastStep(NamedTuple):
+    """Attendance after one factor, before the capacity cap."""
+
+    name: str
+    factor_bp: int
+    attendance: int
+
+
+class Forecast(NamedTuple):
+    expected: int
+    uncapped: int
+    turned_away: int
+    low: int
+    high: int
+    utilisation_bp: int
+    price_factor_bp: int
+    steps: tuple[ForecastStep, ...]
+
+
+def _bad(condition: bool, code: str, message: str) -> None:
+    if condition:
+        raise RefusalError(code, message)
+
+
+def _trunc_div(numerator: int, denominator: int) -> int:
+    """Integer division truncated toward zero (denominator positive)."""
+    quotient = abs(numerator) // denominator
+    return quotient if numerator >= 0 else -quotient
+
+
+def _validate(match: ForecastInput, day_of_week_bp: tuple[int, ...]) -> None:
+    _bad(match.base_attendance < 0, "attendance_base", "base attendance is negative")
+    _bad(match.capacity <= 0, "attendance_capacity", "capacity must be positive")
+    _bad(match.price_cents <= 0 or match.reference_price_cents <= 0,
+         "attendance_price", "prices must be positive")
+    for label, value in (("opponent draw", match.opponent_draw_bp),
+                         ("weather", match.weather_bp), ("form", match.form_bp)):
+        _bad(not -9_000 <= value <= 30_000, "attendance_factor",
+             f"{label} adjustment outside -9000..30000 bp")
+    _bad(not 0 <= match.weekday <= 6, "attendance_weekday", "weekday outside 0..6")
+    _bad(not -30_000 <= match.elasticity_bp <= 0, "attendance_elasticity",
+         "elasticity outside -30000..0 bp")
+    _bad(not 0 <= match.variance_bp <= 10_000, "attendance_variance",
+         "variance outside 0..10000 bp")
+    _bad(len(day_of_week_bp) != 7, "attendance_day_table",
+         "day-of-week table needs 7 entries, Monday first")
+    _bad(any(not -9_000 <= value <= 30_000 for value in day_of_week_bp),
+         "attendance_day_table", "day-of-week adjustment outside -9000..30000 bp")
+
+
+def price_factor_bp(match: ForecastInput) -> int:
+    """Demand factor from price alone, in basis points of base.
+
+    The price move from the reference is truncated toward zero in
+    basis points, then scaled by elasticity, also truncated, so a
+    10% rise at -8000 bp elasticity gives exactly 9200.
+    """
+    _validate(match, DEFAULT_DAY_OF_WEEK_BP)
+    change_bp = _trunc_div((match.price_cents - match.reference_price_cents)
+                           * 10_000, match.reference_price_cents)
+    factor = 10_000 + _trunc_div(match.elasticity_bp * change_bp, 10_000)
+    _bad(factor <= 0, "attendance_price_factor",
+         "price and elasticity drive demand to zero")
+    return factor
+
+
+def _apply(attendance: int, factor_bp: int) -> int:
+    """Scale attendance by a factor, rounded half-up to a person."""
+    return (attendance * factor_bp + 5_000) // 10_000
+
+
+def forecast_attendance(
+        match: ForecastInput, *,
+        day_of_week_bp: tuple[int, ...] = DEFAULT_DAY_OF_WEEK_BP) -> Forecast:
+    """Forecast one match; steps reconcile exactly to ``uncapped``."""
+    _validate(match, day_of_week_bp)
+    factors = (("opponent_draw", 10_000 + match.opponent_draw_bp),
+               ("weather", 10_000 + match.weather_bp),
+               ("form", 10_000 + match.form_bp),
+               ("day_of_week", 10_000 + day_of_week_bp[match.weekday]),
+               ("price", price_factor_bp(match)))
+    attendance = match.base_attendance
+    steps = []
+    for name, factor in factors:
+        attendance = _apply(attendance, factor)
+        steps.append(ForecastStep(name, factor, attendance))
+    expected = min(attendance, match.capacity)
+    low = expected * (10_000 - match.variance_bp) // 10_000
+    high = -(-expected * (10_000 + match.variance_bp) // 10_000)
+    return Forecast(expected, attendance, attendance - expected, low,
+                    min(high, match.capacity),
+                    expected * 10_000 // match.capacity,
+                    factors[-1][1], tuple(steps))
