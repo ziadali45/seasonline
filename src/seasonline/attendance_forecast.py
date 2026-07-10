@@ -16,12 +16,13 @@ drive attendance to zero or below refuses instead.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import NamedTuple
 
 from seasonline.errors import RefusalError
 
-__all__ = ("Forecast", "ForecastInput", "ForecastStep", "forecast_attendance",
-           "price_factor_bp")
+__all__ = ("BatchForecast", "Forecast", "ForecastInput", "ForecastStep",
+           "forecast_attendance", "forecast_many", "price_factor_bp")
 
 #: Monday..Sunday adjustments; Saturday is the peak day.
 DEFAULT_DAY_OF_WEEK_BP = (-1_500, -1_200, -800, -400, 200, 800, 400)
@@ -133,3 +134,38 @@ def forecast_attendance(
                     min(high, match.capacity),
                     expected * 10_000 // match.capacity,
                     factors[-1][1], tuple(steps))
+
+
+class BatchForecast(NamedTuple):
+    forecasts: tuple[Forecast, ...]
+    total_expected: int
+    total_capacity: int
+    total_turned_away: int
+    average_utilisation_bp: int
+    peak_expected: int
+    sellouts: int
+
+
+def forecast_many(
+        matches: Iterable[ForecastInput], *,
+        day_of_week_bp: tuple[int, ...] = DEFAULT_DAY_OF_WEEK_BP,
+        ) -> BatchForecast:
+    """Forecast a run of matches and total it exactly.
+
+    Average utilisation is total expected over total capacity,
+    floored, not an average of per-match percentages, so a small
+    ground cannot outweigh a large one.
+    """
+    declared = tuple(matches)
+    _bad(not declared, "attendance_no_matches", "no matches declared")
+    forecasts = tuple(forecast_attendance(match, day_of_week_bp=day_of_week_bp)
+                      for match in declared)
+    total_expected = sum(forecast.expected for forecast in forecasts)
+    total_capacity = sum(match.capacity for match in declared)
+    return BatchForecast(
+        forecasts, total_expected, total_capacity,
+        sum(forecast.turned_away for forecast in forecasts),
+        total_expected * 10_000 // total_capacity,
+        max(forecast.expected for forecast in forecasts),
+        sum(forecast.expected == match.capacity
+            for forecast, match in zip(forecasts, declared, strict=True)))
