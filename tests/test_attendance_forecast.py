@@ -7,6 +7,7 @@ from seasonline.attendance_forecast import (
     forecast_attendance,
     forecast_many,
     price_factor_bp,
+    price_sensitivity,
 )
 from seasonline.errors import RefusalError
 
@@ -99,3 +100,20 @@ def test_forecast_many_refuses_empty() -> None:
     with pytest.raises(RefusalError) as caught:
         forecast_many(())
     assert caught.value.code == "attendance_no_matches"
+
+
+def test_price_sensitivity_exact_revenue() -> None:
+    match = ForecastInput(10_000, 20_000, 2_000, 2_000, weekday=0)
+    rows = price_sensitivity(match, (1_800, 2_000, 2_200),
+                             day_of_week_bp=FLAT_WEEK)
+    assert [(row.price_cents, row.expected, row.revenue_cents) for row in rows] == [
+        (1_800, 10_800, 19_440_000),
+        (2_000, 10_000, 20_000_000),
+        (2_200, 9_200, 20_240_000)]
+
+
+def test_price_sensitivity_refuses_flat_ladder() -> None:
+    match = ForecastInput(10_000, 20_000, 2_000, 2_000)
+    with pytest.raises(RefusalError) as caught:
+        price_sensitivity(match, (2_000, 2_000))
+    assert caught.value.code == "attendance_price_order"

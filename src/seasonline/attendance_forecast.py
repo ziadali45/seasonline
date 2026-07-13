@@ -17,12 +17,15 @@ drive attendance to zero or below refuses instead.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from itertools import pairwise
 from typing import NamedTuple
 
 from seasonline.errors import RefusalError
 
 __all__ = ("BatchForecast", "Forecast", "ForecastInput", "ForecastStep",
-           "forecast_attendance", "forecast_many", "price_factor_bp")
+           "PriceForecast",
+           "forecast_attendance", "forecast_many", "price_factor_bp",
+           "price_sensitivity")
 
 #: Monday..Sunday adjustments; Saturday is the peak day.
 DEFAULT_DAY_OF_WEEK_BP = (-1_500, -1_200, -800, -400, 200, 800, 400)
@@ -169,3 +172,31 @@ def forecast_many(
         max(forecast.expected for forecast in forecasts),
         sum(forecast.expected == match.capacity
             for forecast, match in zip(forecasts, declared, strict=True)))
+
+
+class PriceForecast(NamedTuple):
+    price_cents: int
+    expected: int
+    uncapped: int
+    revenue_cents: int
+
+
+def price_sensitivity(
+        match: ForecastInput, prices_cents: tuple[int, ...], *,
+        day_of_week_bp: tuple[int, ...] = DEFAULT_DAY_OF_WEEK_BP,
+        ) -> tuple[PriceForecast, ...]:
+    """Forecast the same match at each declared price, ladder rising.
+
+    Revenue is expected (capacity-capped) attendance times price in
+    exact cents; turned-away demand earns nothing.
+    """
+    _bad(not prices_cents, "attendance_no_prices", "no prices declared")
+    _bad(any(later <= earlier for earlier, later in pairwise(prices_cents)),
+         "attendance_price_order", "prices must rise strictly")
+    rows = []
+    for price in prices_cents:
+        forecast = forecast_attendance(match._replace(price_cents=price),
+                                       day_of_week_bp=day_of_week_bp)
+        rows.append(PriceForecast(price, forecast.expected, forecast.uncapped,
+                                  forecast.expected * price))
+    return tuple(rows)
