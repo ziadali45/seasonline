@@ -4,6 +4,7 @@ import pytest
 
 from seasonline.attendance_forecast import (
     ForecastInput,
+    capacity_price,
     forecast_attendance,
     forecast_many,
     price_factor_bp,
@@ -117,3 +118,29 @@ def test_price_sensitivity_refuses_flat_ladder() -> None:
     with pytest.raises(RefusalError) as caught:
         price_sensitivity(match, (2_000, 2_000))
     assert caught.value.code == "attendance_price_order"
+
+
+def test_capacity_price_finds_exact_boundary() -> None:
+    match = ForecastInput(10_000, 9_000, 2_000, 2_000, weekday=0,
+                          elasticity_bp=-10_000)
+    price = capacity_price(match, low_price_cents=2_000, high_price_cents=3_000,
+                           day_of_week_bp=FLAT_WEEK)
+    assert price == 2_200
+    at = forecast_attendance(match._replace(price_cents=price),
+                             day_of_week_bp=FLAT_WEEK)
+    below = forecast_attendance(match._replace(price_cents=price - 1),
+                                day_of_week_bp=FLAT_WEEK)
+    assert at.uncapped == 9_000
+    assert below.uncapped == 9_005
+
+
+def test_capacity_price_refusals() -> None:
+    match = ForecastInput(10_000, 9_000, 2_000, 2_000, weekday=0,
+                          elasticity_bp=-10_000)
+    with pytest.raises(RefusalError) as caught:
+        capacity_price(match, low_price_cents=2_000, high_price_cents=2_100,
+                       day_of_week_bp=FLAT_WEEK)
+    assert caught.value.code == "attendance_capacity_price"
+    roomy = ForecastInput(5_000, 9_000, 2_000, 2_000, weekday=0)
+    assert capacity_price(roomy, low_price_cents=1_500, high_price_cents=3_000,
+                          day_of_week_bp=FLAT_WEEK) == 1_500
