@@ -23,7 +23,7 @@ from typing import NamedTuple
 from seasonline.errors import RefusalError
 
 __all__ = ("BatchForecast", "Forecast", "ForecastInput", "ForecastStep",
-           "PriceForecast",
+           "PriceForecast", "capacity_price",
            "forecast_attendance", "forecast_many", "price_factor_bp",
            "price_sensitivity")
 
@@ -200,3 +200,36 @@ def price_sensitivity(
         rows.append(PriceForecast(price, forecast.expected, forecast.uncapped,
                                   forecast.expected * price))
     return tuple(rows)
+
+
+def capacity_price(
+        match: ForecastInput, *, low_price_cents: int, high_price_cents: int,
+        day_of_week_bp: tuple[int, ...] = DEFAULT_DAY_OF_WEEK_BP) -> int:
+    """Lowest price in the declared range that fits demand in capacity.
+
+    Demand falls as price rises (elasticity is negative), so the
+    boundary is found by exact integer bisection on uncapped
+    attendance.  Refuses when even the high price leaves demand
+    above capacity; returns the low price when it already fits.
+    """
+    _bad(low_price_cents <= 0 or high_price_cents < low_price_cents,
+         "attendance_price_range", "price range must rise from a positive low")
+    _bad(match.elasticity_bp == 0, "attendance_elasticity",
+         "zero elasticity cannot price demand into capacity")
+
+    def uncapped(price: int) -> int:
+        return forecast_attendance(match._replace(price_cents=price),
+                                   day_of_week_bp=day_of_week_bp).uncapped
+
+    if uncapped(low_price_cents) <= match.capacity:
+        return low_price_cents
+    _bad(uncapped(high_price_cents) > match.capacity, "attendance_capacity_price",
+         "even the high price leaves demand above capacity")
+    low, high = low_price_cents, high_price_cents
+    while high - low > 1:
+        middle = (low + high) // 2
+        if uncapped(middle) <= match.capacity:
+            high = middle
+        else:
+            low = middle
+    return high
