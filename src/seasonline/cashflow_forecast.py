@@ -16,9 +16,10 @@ from typing import NamedTuple
 
 from seasonline.errors import RefusalError
 
-__all__ = ("CashflowLine", "ForecastSummary", "MonthForecast", "Shock",
-           "forecast", "forecast_summary", "line_amount",
-           "lowest_balance_month", "runway_months")
+__all__ = ("CashflowLine", "ForecastSummary", "MonthForecast",
+           "ScenarioResult", "Shock", "compare_scenarios", "forecast",
+           "forecast_summary", "line_amount", "lowest_balance_month",
+           "recovery_month", "required_opening", "runway_months")
 
 NEUTRAL_BP = 10_000
 MAX_MONTHS = 120
@@ -28,10 +29,7 @@ class CashflowLine(NamedTuple):
     """One declared line: base cents, monthly growth, seasonality.
 
     ``kind`` is ``"income"`` or ``"expense"``; ``seasonality_bp``
-    holds exactly twelve factors, January first, applied by
-    ``month_index % 12`` so a forecast may start in any month the
-    caller treats as index zero's calendar position by rotating
-    the tuple before declaring it.
+    holds exactly twelve factors applied by ``month_index % 12``.
     """
 
     name: str
@@ -210,3 +208,73 @@ def forecast_summary(opening_cents: int, lines: tuple[CashflowLine, ...],
         negative_months=sum(1 for row in rows if row.closing_cents < 0),
         runway_months=runway_months(rows),
     )
+
+
+class ScenarioResult(NamedTuple):
+    """One scenario judged against the unshocked base forecast."""
+
+    name: str
+    closing_cents: int
+    lowest_month: int
+    lowest_balance_cents: int
+    runway_months: int
+    closing_delta_cents: int
+
+
+def compare_scenarios(
+        opening_cents: int, lines: tuple[CashflowLine, ...], months: int,
+        scenarios: tuple[tuple[str, tuple[Shock, ...]], ...],
+) -> tuple[ScenarioResult, ...]:
+    """Base forecast first, then each named shock scenario.
+
+    ``closing_delta_cents`` is measured against the base closing
+    balance, so a downside scenario reads negative even when its
+    own closing balance stays positive.  Scenario names must be
+    unique and may not reuse the reserved ``"base"`` name.
+    """
+    names = [name for name, _ in scenarios]
+    if any(not name.strip() for name in names):
+        raise RefusalError("cashflow_scenario_name", "scenario name is blank")
+    if "base" in names or len(set(names)) != len(names):
+        raise RefusalError("cashflow_scenario_name",
+                           "scenario names must be unique and not 'base'")
+    base = forecast_summary(opening_cents, lines, months)
+    results = [ScenarioResult("base", base.closing_cents, base.lowest_month,
+                              base.lowest_balance_cents, base.runway_months, 0)]
+    for name, shocks in scenarios:
+        summary = forecast_summary(opening_cents, lines, months, shocks)
+        results.append(ScenarioResult(
+            name, summary.closing_cents, summary.lowest_month,
+            summary.lowest_balance_cents, summary.runway_months,
+            summary.closing_cents - base.closing_cents))
+    return tuple(results)
+
+
+def required_opening(lines: tuple[CashflowLine, ...], months: int,
+                     shocks: tuple[Shock, ...] = (),
+                     floor_cents: int = 0) -> int:
+    """Smallest opening balance keeping every closing at the floor.
+
+    Exact by construction: forecast from zero, then the opening
+    must cover the deepest dip below ``floor_cents``.  The result
+    is negative when the lines alone never dip to the floor,
+    meaning the club could open overdrawn by that much and still
+    hold the floor in every month.
+    """
+    rows = forecast(0, lines, months, shocks)
+    return floor_cents - lowest_balance_month(rows).closing_cents
+
+
+def recovery_month(opening_cents: int,
+                   months: tuple[MonthForecast, ...]) -> int | None:
+    """First month closing back at or above the opening balance.
+
+    ``None`` when the horizon ends still below opening; month zero
+    counts, so a forecast that never dips recovers immediately.
+    """
+    if not months:
+        raise RefusalError("cashflow_no_months", "no forecast months")
+    for month in months:
+        if month.closing_cents >= opening_cents:
+            return month.month_index
+    return None
