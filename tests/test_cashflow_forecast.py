@@ -5,9 +5,14 @@ import pytest
 from seasonline.cashflow_forecast import (
     CashflowLine,
     Shock,
+    compare_scenarios,
     forecast,
     forecast_summary,
     line_amount,
+    lowest_balance_month,
+    recovery_month,
+    required_opening,
+    runway_months,
 )
 from seasonline.errors import RefusalError
 
@@ -99,6 +104,46 @@ def test_summary_lowest_runway_and_negative_months() -> None:
     (lambda: forecast(0, LINES, 3, (Shock("x", 3, 1, 1),)), "cashflow_shock_start"),
 ])
 def test_forecast_refusals(call: object, code: str) -> None:
+    with pytest.raises(RefusalError) as caught:
+        call()  # type: ignore[operator]
+    assert caught.value.code == code
+
+
+def test_compare_scenarios_against_base() -> None:
+    results = compare_scenarios(50_000, LINES, 3, (
+        ("cup run", (Shock("cup", 1, 1, 90_000),)),
+        ("sponsor loss", (Shock("loss", 0, 3, -20_000),)),
+    ))
+    assert [row.name for row in results] == ["base", "cup run", "sponsor loss"]
+    assert results[0].closing_cents == -40_000
+    assert results[0].closing_delta_cents == 0
+    assert results[1].closing_cents == 50_000
+    assert results[1].closing_delta_cents == 90_000
+    assert results[1].runway_months == 3
+    assert results[2].closing_delta_cents == -60_000
+    assert results[2].lowest_balance_cents == -100_000
+    assert results[2].runway_months == 1
+
+
+def test_required_opening_and_recovery() -> None:
+    assert required_opening(LINES, 3) == 90_000
+    assert required_opening(LINES, 3, floor_cents=10_000) == 100_000
+    surplus = (CashflowLine("tickets", "income", 100_000),)
+    assert required_opening(surplus, 2) == -100_000
+    rows = forecast(50_000, LINES, 3, (Shock("cup", 2, 1, 90_000),))
+    assert recovery_month(50_000, rows) == 2
+    assert recovery_month(50_000, forecast(50_000, LINES, 3)) is None
+    assert recovery_month(0, forecast(0, surplus, 2)) == 0
+
+
+@pytest.mark.parametrize("call,code", [
+    (lambda: compare_scenarios(
+        0, LINES, 3, (("base", ()),)), "cashflow_scenario_name"),
+    (lambda: lowest_balance_month(()), "cashflow_no_months"),
+    (lambda: runway_months(()),
+     "cashflow_no_months"),
+])
+def test_scenario_refusals(call: object, code: str) -> None:
     with pytest.raises(RefusalError) as caught:
         call()  # type: ignore[operator]
     assert caught.value.code == code
