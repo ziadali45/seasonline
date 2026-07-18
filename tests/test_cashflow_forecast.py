@@ -2,7 +2,13 @@
 
 import pytest
 
-from seasonline.cashflow_forecast import CashflowLine, Shock, line_amount
+from seasonline.cashflow_forecast import (
+    CashflowLine,
+    Shock,
+    forecast,
+    forecast_summary,
+    line_amount,
+)
 from seasonline.errors import RefusalError
 
 SEASON = (10_000,) * 6 + (20_000,) + (10_000,) * 5
@@ -54,3 +60,45 @@ def test_negative_month_refused() -> None:
         line_amount(CashflowLine("x", "expense", 1), -1)
     assert caught.value.code == "cashflow_month_index"
     assert Shock("cup run", 2, 1, 5_000).delta_cents == 5_000
+
+
+LINES = (CashflowLine("tickets", "income", 100_000),
+         CashflowLine("wages", "expense", 130_000))
+
+
+def test_forecast_closing_balances_and_shock_window() -> None:
+    rows = forecast(50_000, LINES, 3, (Shock("cup", 1, 2, 40_000),))
+    assert [row.net_cents for row in rows] == [-30_000, 10_000, 10_000]
+    assert [row.closing_cents for row in rows] == [20_000, 30_000, 40_000]
+    assert rows[1].shock_cents == 40_000 and rows[0].shock_cents == 0
+    assert rows[2].income_cents == 100_000
+    assert rows[2].expense_cents == 130_000
+
+
+def test_summary_lowest_runway_and_negative_months() -> None:
+    summary = forecast_summary(50_000, LINES, 4)
+    assert summary.closing_cents == -70_000
+    assert summary.total_income_cents == 400_000
+    assert summary.total_expense_cents == 520_000
+    assert summary.total_shock_cents == 0
+    assert summary.lowest_month == 3
+    assert summary.lowest_balance_cents == -70_000
+    assert summary.negative_months == 3
+    assert summary.runway_months == 1
+    healthy = forecast_summary(500_000, LINES, 4)
+    assert healthy.runway_months == 4 and healthy.negative_months == 0
+
+
+@pytest.mark.parametrize("call,code", [
+    (lambda: forecast(0, LINES, 0), "cashflow_horizon"),
+    (lambda: forecast(0, (), 3), "cashflow_no_lines"),
+    (lambda: forecast(0, LINES + LINES[:1], 3), "cashflow_duplicate_line"),
+    (lambda: forecast(0, LINES, 3, (Shock("x", 2, 2, 1),)),
+     "cashflow_shock_overrun"),
+    (lambda: forecast(0, LINES, 3, (Shock("x", 0, 1, 0),)), "cashflow_shock_delta"),
+    (lambda: forecast(0, LINES, 3, (Shock("x", 3, 1, 1),)), "cashflow_shock_start"),
+])
+def test_forecast_refusals(call: object, code: str) -> None:
+    with pytest.raises(RefusalError) as caught:
+        call()  # type: ignore[operator]
+    assert caught.value.code == code
