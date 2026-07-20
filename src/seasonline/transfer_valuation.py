@@ -12,10 +12,13 @@ is clamped or corrected silently, bad declarations are refusals.
 
 from __future__ import annotations
 
+from typing import NamedTuple
+
 from seasonline.errors import RefusalError
 
-__all__ = ("age_factor_bp", "contract_factor_bp", "injury_factor_bp",
-           "performance_factor_bp")
+__all__ = ("PlayerValuation", "age_factor_bp", "contract_factor_bp",
+           "injury_factor_bp", "performance_factor_bp", "projected_value",
+           "value_player", "value_range")
 
 NEUTRAL_BP = 10_000
 
@@ -110,3 +113,89 @@ def injury_factor_bp(days_missed: int, *, window_days: int = 730,
                            "max injury discount outside 0..9000 bp")
     discount = max_discount_bp * days_missed // window_days
     return NEUTRAL_BP - discount
+
+
+class PlayerValuation(NamedTuple):
+    """Base value, every factor applied, and the exact result."""
+
+    base_value_cents: int
+    age_bp: int
+    contract_bp: int
+    performance_bp: int
+    injury_bp: int
+    value_cents: int
+
+
+def value_player(base_value_cents: int, *, age_years: int,
+                 contract_months: int, performance_bp: int,
+                 injury_days: int, peak_age: int = 27,
+                 rise_bp_per_year: int = 800,
+                 decline_bp_per_year: int = 1_200,
+                 full_contract_months: int = 36) -> PlayerValuation:
+    """Value a player by applying the four factors in fixed order.
+
+    Age, then contract, then performance, then injury, rounding
+    half-up after each step; the returned breakdown names every
+    factor so the arithmetic can be replayed exactly.  A player
+    out of contract values at exactly zero whatever the rest say.
+    """
+    if base_value_cents <= 0:
+        raise RefusalError("transfer_base_value",
+                           "base value must be positive")
+    age_bp = age_factor_bp(age_years, peak_age=peak_age,
+                           rise_bp_per_year=rise_bp_per_year,
+                           decline_bp_per_year=decline_bp_per_year)
+    contract_bp = contract_factor_bp(contract_months,
+                                     full_months=full_contract_months)
+    perf_bp = performance_factor_bp(performance_bp)
+    hurt_bp = injury_factor_bp(injury_days)
+    value = base_value_cents
+    for factor in (age_bp, contract_bp, perf_bp, hurt_bp):
+        value = _scale(value, factor)
+    return PlayerValuation(base_value_cents, age_bp, contract_bp,
+                           perf_bp, hurt_bp, value)
+
+
+def projected_value(base_value_cents: int, *, age_years: int,
+                    contract_months: int, performance_bp: int,
+                    injury_days: int, months_ahead: int,
+                    peak_age: int = 27) -> PlayerValuation:
+    """Value ``months_ahead`` later: older, with less contract left.
+
+    Age advances by whole years elapsed and the contract runs
+    down month for month; performance and injury history are held
+    at today's declaration because the model does not forecast
+    either.  Projecting past contract expiry values at zero.
+    """
+    if not 0 <= months_ahead <= 72:
+        raise RefusalError("transfer_projection_months",
+                           "projection outside 0..72 months")
+    return value_player(
+        base_value_cents,
+        age_years=age_years + months_ahead // 12,
+        contract_months=max(0, contract_months - months_ahead),
+        performance_bp=performance_bp,
+        injury_days=injury_days,
+        peak_age=peak_age,
+    )
+
+
+def value_range(base_value_cents: int, *, age_years: int,
+                contract_months: int, performance_bp: int,
+                injury_days: int, spread_bp: int = 1_500,
+                ) -> tuple[int, int, int]:
+    """(low, central, high) values under a symmetric base spread.
+
+    The spread scales the declared base value before the factors
+    apply, so the range widens with the player's own value rather
+    than by a flat cent amount.  Returns exact cents throughout.
+    """
+    if not 0 <= spread_bp <= 9_000:
+        raise RefusalError("transfer_spread", "spread outside 0..9000 bp")
+    central = value_player(base_value_cents, age_years=age_years,
+                           contract_months=contract_months,
+                           performance_bp=performance_bp,
+                           injury_days=injury_days).value_cents
+    low = _scale(central, NEUTRAL_BP - spread_bp)
+    high = _scale(central, NEUTRAL_BP + spread_bp)
+    return low, central, high

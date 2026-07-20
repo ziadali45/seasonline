@@ -8,6 +8,9 @@ from seasonline.transfer_valuation import (
     contract_factor_bp,
     injury_factor_bp,
     performance_factor_bp,
+    projected_value,
+    value_player,
+    value_range,
 )
 
 
@@ -58,6 +61,51 @@ def test_performance_and_injury_factors() -> None:
      "transfer_injury_discount"),
 ])
 def test_factor_refusals(call: object, code: str) -> None:
+    with pytest.raises(RefusalError) as caught:
+        call()  # type: ignore[operator]
+    assert caught.value.code == code
+
+
+PLAYER = {"age_years": 27, "contract_months": 36,
+          "performance_bp": 10_000, "injury_days": 0}
+
+
+def test_value_player_neutral_and_factored() -> None:
+    neutral = value_player(1_000_000, **PLAYER)
+    assert neutral.value_cents == 1_000_000
+    assert neutral.age_bp == neutral.contract_bp == 10_000
+    veteran = value_player(1_000_000, **{**PLAYER, "age_years": 29,
+                                         "contract_months": 18})
+    assert veteran.age_bp == 7_744 and veteran.contract_bp == 5_000
+    assert veteran.value_cents == 387_200
+    star = value_player(1_000_000, **{**PLAYER, "performance_bp": 12_000,
+                                      "injury_days": 365})
+    assert star.value_cents == 960_000
+    free = value_player(1_000_000, **{**PLAYER, "contract_months": 0})
+    assert free.value_cents == 0
+
+
+def test_projected_value_and_range() -> None:
+    now = projected_value(1_000_000, months_ahead=0, **PLAYER)
+    assert now.value_cents == 1_000_000
+    later = projected_value(1_000_000, months_ahead=12, **PLAYER)
+    assert later.age_bp == 8_800 and later.contract_bp == 6_666
+    assert later.value_cents == 586_608
+    expired = projected_value(1_000_000, months_ahead=36, **PLAYER)
+    assert expired.value_cents == 0
+    assert value_range(1_000_000, **PLAYER) == (850_000, 1_000_000, 1_150_000)
+    assert value_range(1_000_000, spread_bp=0, **PLAYER) == (1_000_000,) * 3
+
+
+@pytest.mark.parametrize("call,code", [
+    (lambda: value_player(0, **PLAYER),
+     "transfer_base_value"),
+    (lambda: projected_value(
+        1, months_ahead=73, **PLAYER), "transfer_projection_months"),
+    (lambda: value_range(
+        1_000_000, spread_bp=9_001, **PLAYER), "transfer_spread"),
+])
+def test_valuation_refusals(call: object, code: str) -> None:
     with pytest.raises(RefusalError) as caught:
         call()  # type: ignore[operator]
     assert caught.value.code == code
