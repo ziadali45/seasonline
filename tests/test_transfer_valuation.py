@@ -6,9 +6,12 @@ from seasonline.errors import RefusalError
 from seasonline.transfer_valuation import (
     age_factor_bp,
     contract_factor_bp,
+    gross_up_fee,
     injury_factor_bp,
     performance_factor_bp,
     projected_value,
+    sale_proceeds,
+    sell_on_split,
     value_player,
     value_range,
 )
@@ -41,8 +44,7 @@ def test_performance_and_injury_factors() -> None:
     assert injury_factor_bp(730) == 6_000
     assert injury_factor_bp(365) == 8_000
     assert injury_factor_bp(73) == 9_600
-    assert injury_factor_bp(100, window_days=100,
-                            max_discount_bp=0) == 10_000
+    assert injury_factor_bp(100, window_days=100, max_discount_bp=0) == 10_000
 
 
 @pytest.mark.parametrize("call,code", [
@@ -106,6 +108,52 @@ def test_projected_value_and_range() -> None:
         1_000_000, spread_bp=9_001, **PLAYER), "transfer_spread"),
 ])
 def test_valuation_refusals(call: object, code: str) -> None:
+    with pytest.raises(RefusalError) as caught:
+        call()  # type: ignore[operator]
+    assert caught.value.code == code
+
+
+def test_sell_on_split_whole_fee_and_profit_only() -> None:
+    whole = sell_on_split(2_000_000, 2_000)
+    assert whole.basis_cents == 2_000_000
+    assert whole.sell_on_cents == 400_000
+    assert whole.retained_cents == 1_600_000
+    profit = sell_on_split(2_000_000, 2_000, profit_only=True,
+                           original_fee_cents=1_200_000)
+    assert profit.basis_cents == 800_000
+    assert profit.sell_on_cents == 160_000
+    assert profit.retained_cents == 1_840_000
+    loss = sell_on_split(900_000, 2_000, profit_only=True,
+                         original_fee_cents=1_200_000)
+    assert loss.sell_on_cents == 0 and loss.retained_cents == 900_000
+
+
+def test_sale_proceeds_and_gross_up() -> None:
+    proceeds = sale_proceeds(2_000_000, sell_on_bp=1_000, agent_bp=500,
+                             solidarity_bp=500)
+    assert proceeds.sell_on_cents == 200_000
+    assert proceeds.agent_cents == 100_000
+    assert proceeds.solidarity_cents == 100_000
+    assert proceeds.net_cents == 1_600_000
+    fee = gross_up_fee(1_600_000, sell_on_bp=1_000, agent_bp=500,
+                       solidarity_bp=500)
+    assert fee == 2_000_000
+    odd = gross_up_fee(100_001, agent_bp=333)
+    assert sale_proceeds(odd, agent_bp=333).net_cents >= 100_001
+    assert sale_proceeds(odd - 1, agent_bp=333).net_cents < 100_001
+
+
+@pytest.mark.parametrize("call,code", [
+    (lambda: sell_on_split(-1, 0),
+     "transfer_fee"),
+    (lambda: sale_proceeds(
+        100, sell_on_bp=6_000, agent_bp=6_000), "transfer_deductions"),
+    (lambda: gross_up_fee(
+        100, sell_on_bp=10_000), "transfer_deductions"),
+    (lambda: gross_up_fee(0),
+     "transfer_target_net"),
+])
+def test_proceeds_refusals(call: object, code: str) -> None:
     with pytest.raises(RefusalError) as caught:
         call()  # type: ignore[operator]
     assert caught.value.code == code
