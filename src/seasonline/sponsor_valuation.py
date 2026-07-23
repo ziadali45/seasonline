@@ -16,8 +16,10 @@ from typing import NamedTuple
 
 from seasonline.errors import RefusalError
 
-__all__ = ("SponsorValuation", "exposure_impressions",
-           "media_value_cents", "sponsor_value")
+__all__ = ("MakeGood", "PackageValuation", "SponsorAsset",
+           "SponsorValuation", "delivery_bp", "exposure_impressions",
+           "make_good", "media_value_cents", "package_value",
+           "sponsor_value")
 
 NEUTRAL_BP = 10_000
 
@@ -99,3 +101,105 @@ def sponsor_value(boards: int, broadcast_minutes: int, *, audience: int,
                              rate_cents_per_thousand=rate_cents_per_thousand)
     total = _scale(base, NEUTRAL_BP + exclusivity_bp)
     return SponsorValuation(impressions, base, total - base, total)
+
+
+class MakeGood(NamedTuple):
+    """Guaranteed vs delivered impressions and the credit owed."""
+
+    guaranteed_impressions: int
+    delivered_impressions: int
+    shortfall_impressions: int
+    delivery_bp: int
+    credit_cents: int
+
+
+class SponsorAsset(NamedTuple):
+    """One named placement inside a sponsor package."""
+
+    name: str
+    boards: int
+    broadcast_minutes: int
+    audience: int
+    rate_cents_per_thousand: int
+    visibility_bp: int = NEUTRAL_BP
+
+
+class PackageValuation(NamedTuple):
+    """Per-asset values plus package totals with premium applied."""
+
+    assets: tuple[tuple[str, SponsorValuation], ...]
+    impressions: int
+    base_value_cents: int
+    exclusivity_premium_cents: int
+    total_value_cents: int
+
+
+def delivery_bp(delivered_impressions: int,
+                guaranteed_impressions: int) -> int:
+    """Delivered share of the guarantee in bp; over-delivery >10000."""
+    if guaranteed_impressions <= 0:
+        raise RefusalError("sponsor_guarantee",
+                           "guaranteed impressions must be positive")
+    if delivered_impressions < 0:
+        raise RefusalError("sponsor_delivered",
+                           "delivered impressions are negative")
+    return delivered_impressions * NEUTRAL_BP // guaranteed_impressions
+
+
+def make_good(guaranteed_impressions: int, delivered_impressions: int, *,
+              rate_cents_per_thousand: int,
+              exclusivity_bp: int = 0) -> MakeGood:
+    """Credit owed for impressions guaranteed but not delivered.
+
+    The shortfall prices at the same rate card, with the same
+    exclusivity premium the sponsor paid, so the credit returns
+    exactly what the undelivered exposure was sold for.  Meeting
+    or beating the guarantee owes exactly zero.
+    """
+    if not 0 <= exclusivity_bp <= 20_000:
+        raise RefusalError("sponsor_exclusivity",
+                           "exclusivity premium outside 0..20000 bp")
+    share = delivery_bp(delivered_impressions, guaranteed_impressions)
+    shortfall = max(0, guaranteed_impressions - delivered_impressions)
+    base = media_value_cents(shortfall,
+                             rate_cents_per_thousand=rate_cents_per_thousand)
+    credit = _scale(base, NEUTRAL_BP + exclusivity_bp)
+    return MakeGood(guaranteed_impressions, delivered_impressions,
+                    shortfall, share, credit)
+
+
+def package_value(assets: tuple[SponsorAsset, ...], *,
+                  exclusivity_bp: int = 0) -> PackageValuation:
+    """Value a multi-asset package, premium once on the package base.
+
+    Assets keep their own boards, minutes, audience, and rate;
+    exclusivity is a property of the category deal, so its premium
+    applies to the summed base rather than asset by asset, and
+    duplicate asset names are refused so lines stay identifiable.
+    """
+    if not assets:
+        raise RefusalError("sponsor_no_assets", "no assets declared")
+    names = [asset.name for asset in assets]
+    if any(not name.strip() for name in names):
+        raise RefusalError("sponsor_asset_name", "asset name is blank")
+    if len(set(names)) != len(names):
+        raise RefusalError("sponsor_duplicate_asset",
+                           "asset names must be unique")
+    if not 0 <= exclusivity_bp <= 20_000:
+        raise RefusalError("sponsor_exclusivity",
+                           "exclusivity premium outside 0..20000 bp")
+    valued = tuple(
+        (asset.name, sponsor_value(
+            asset.boards, asset.broadcast_minutes, audience=asset.audience,
+            rate_cents_per_thousand=asset.rate_cents_per_thousand,
+            visibility_bp=asset.visibility_bp))
+        for asset in assets)
+    base = sum(value.base_value_cents for _, value in valued)
+    total = _scale(base, NEUTRAL_BP + exclusivity_bp)
+    return PackageValuation(
+        assets=valued,
+        impressions=sum(value.impressions for _, value in valued),
+        base_value_cents=base,
+        exclusivity_premium_cents=total - base,
+        total_value_cents=total,
+    )
