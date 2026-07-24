@@ -12,13 +12,15 @@ exact integer cents; bad declarations are typed refusals.
 
 from __future__ import annotations
 
+from itertools import pairwise
 from typing import NamedTuple
 
 from seasonline.errors import RefusalError
 
 __all__ = ("MakeGood", "PackageValuation", "SponsorAsset",
-           "SponsorValuation", "delivery_bp", "exposure_impressions",
-           "make_good", "media_value_cents", "package_value",
+           "SponsorValuation", "delivery_bp", "effective_rate_cents",
+           "exposure_impressions", "make_good", "media_value_cents",
+           "package_value", "renewal_value_cents", "required_minutes",
            "sponsor_value")
 
 NEUTRAL_BP = 10_000
@@ -203,3 +205,80 @@ def package_value(assets: tuple[SponsorAsset, ...], *,
         exclusivity_premium_cents=total - base,
         total_value_cents=total,
     )
+
+
+def required_minutes(target_value_cents: int, boards: int, *,
+                     audience: int, rate_cents_per_thousand: int,
+                     visibility_bp: int = NEUTRAL_BP,
+                     exclusivity_bp: int = 0) -> int:
+    """Fewest broadcast minutes whose value reaches the target.
+
+    Solved against the exact valuation, rounding included: the
+    returned minutes reach the target, one minute fewer does not.
+    """
+    if target_value_cents <= 0:
+        raise RefusalError("sponsor_target", "target value must be positive")
+
+    def value_at(minutes: int) -> int:
+        return sponsor_value(boards, minutes, audience=audience,
+                             rate_cents_per_thousand=rate_cents_per_thousand,
+                             visibility_bp=visibility_bp,
+                             exclusivity_bp=exclusivity_bp).total_value_cents
+
+    if value_at(1) >= target_value_cents:
+        return 1
+    low, high = 1, 2
+    while value_at(high) < target_value_cents:
+        low, high = high, high * 2
+        if high > 10_000_000:
+            raise RefusalError("sponsor_target_unreachable",
+                               "target needs over ten million minutes")
+    while low + 1 < high:
+        middle = (low + high) // 2
+        if value_at(middle) >= target_value_cents:
+            high = middle
+        else:
+            low = middle
+    return high
+
+
+def effective_rate_cents(rate_cents_per_thousand: int, impressions: int, *,
+                         tiers: tuple[tuple[int, int], ...]) -> int:
+    """Rate after the best declared volume tier the buy qualifies for.
+
+    Tiers are (minimum impressions, discount bp) declared rising;
+    the largest qualifying tier wins, rounding half-up.
+    """
+    if rate_cents_per_thousand <= 0:
+        raise RefusalError("sponsor_rate", "rate must be positive")
+    if impressions < 0:
+        raise RefusalError("sponsor_impressions", "impressions are negative")
+    if any(later[0] <= earlier[0] for earlier, later in pairwise(tiers)):
+        raise RefusalError("sponsor_tier_order", "tiers must rise strictly")
+    discount_bp = 0
+    for minimum, tier_discount in tiers:
+        if minimum < 0 or not 0 <= tier_discount <= 9_000:
+            raise RefusalError("sponsor_tier", "tier outside declared ranges")
+        if impressions >= minimum:
+            discount_bp = tier_discount
+    return _scale(rate_cents_per_thousand, NEUTRAL_BP - discount_bp)
+
+
+def renewal_value_cents(current_value_cents: int, *,
+                        audience_growth_bp: int,
+                        rate_inflation_bp: int) -> int:
+    """Next term's value under audience growth and rate inflation.
+
+    Both movements compound in sequence, half-up each step;
+    either may be negative within the declared range.
+    """
+    if current_value_cents <= 0:
+        raise RefusalError("sponsor_current_value",
+                           "current value must be positive")
+    for label, bp in (("audience growth", audience_growth_bp),
+                      ("rate inflation", rate_inflation_bp)):
+        if not -9_000 <= bp <= 20_000:
+            raise RefusalError("sponsor_renewal_bp",
+                               f"{label} outside -9000..20000 bp")
+    grown = _scale(current_value_cents, NEUTRAL_BP + audience_growth_bp)
+    return _scale(grown, NEUTRAL_BP + rate_inflation_bp)

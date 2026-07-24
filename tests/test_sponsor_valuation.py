@@ -6,10 +6,13 @@ from seasonline.errors import RefusalError
 from seasonline.sponsor_valuation import (
     SponsorAsset,
     delivery_bp,
+    effective_rate_cents,
     exposure_impressions,
     make_good,
     media_value_cents,
     package_value,
+    renewal_value_cents,
+    required_minutes,
     sponsor_value,
 )
 
@@ -97,6 +100,47 @@ def test_package_value_sums_assets_and_premium_once() -> None:
      "sponsor_no_assets"),
 ])
 def test_make_good_refusals(call: object, code: str) -> None:
+    with pytest.raises(RefusalError) as caught:
+        call()  # type: ignore[operator]
+    assert caught.value.code == code
+
+
+def test_required_minutes_reaches_target_exactly() -> None:
+    minutes = required_minutes(225_000_000, 10, audience=100_000,
+                               rate_cents_per_thousand=2_500)
+    assert minutes == 90
+    one_more = required_minutes(225_000_001, 10, audience=100_000,
+                                rate_cents_per_thousand=2_500)
+    assert one_more == 91
+    assert required_minutes(1, 10, audience=100_000,
+                            rate_cents_per_thousand=2_500) == 1
+    exclusive = required_minutes(281_250_000, 10, audience=100_000,
+                                 rate_cents_per_thousand=2_500,
+                                 exclusivity_bp=2_500)
+    assert exclusive == 90
+
+
+def test_effective_rate_tiers_and_renewal() -> None:
+    tiers = ((10_000_000, 500), (50_000_000, 1_000), (100_000_000, 2_000))
+    assert effective_rate_cents(2_500, 5_000_000, tiers=tiers) == 2_500
+    assert effective_rate_cents(2_500, 50_000_000, tiers=tiers) == 2_250
+    assert effective_rate_cents(2_500, 500_000_000, tiers=tiers) == 2_000
+    assert effective_rate_cents(2_500, 500_000_000, tiers=()) == 2_500
+    assert renewal_value_cents(100_000_000, audience_growth_bp=1_000,
+                               rate_inflation_bp=500) == 115_500_000
+    assert renewal_value_cents(100_000_000, audience_growth_bp=-1_000,
+                               rate_inflation_bp=0) == 90_000_000
+
+
+@pytest.mark.parametrize("call,code", [
+    (lambda: required_minutes(
+        0, 1, audience=1, rate_cents_per_thousand=1), "sponsor_target"),
+    (lambda: effective_rate_cents(100, 0, tiers=((10, 1), (10, 2))),
+     "sponsor_tier_order"),
+    (lambda: renewal_value_cents(100, audience_growth_bp=-9_001,
+                          rate_inflation_bp=0), "sponsor_renewal_bp"),
+])
+def test_planning_refusals(call: object, code: str) -> None:
     with pytest.raises(RefusalError) as caught:
         call()  # type: ignore[operator]
     assert caught.value.code == code
