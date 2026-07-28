@@ -26,6 +26,7 @@ __all__ = (
     "Shift",
     "Unfilled",
     "Volunteer",
+    "assign_roster",
     "eligible",
     "overlaps",
     "scarcity_order",
@@ -183,3 +184,60 @@ def scarcity_order(shifts: tuple[Shift, ...],
                               if eligible(volunteer, shift)) for shift in shifts}
     return tuple(sorted(shifts,
                         key=lambda s: (counts[s.name], s.start_minute, s.name)))
+
+
+def assign_roster(shifts: tuple[Shift, ...],
+                  volunteers: tuple[Volunteer, ...]) -> Roster:
+    """Staff shifts scarcest first, least-loaded volunteer first.
+
+    A volunteer is never placed twice on one shift, never on two
+    overlapping shifts and never past their minute cap.  Assignments
+    are reported in shift start/name order whatever order the greedy
+    pass filled them in; unfilled slots name their shift and role.
+    Fairness spread is the gap between the most- and least-loaded
+    volunteer, idle volunteers counting as zero.
+    """
+    _check_inputs(shifts, volunteers)
+    load = {volunteer.name: 0 for volunteer in volunteers}
+    placed: dict[str, list[Shift]] = {volunteer.name: [] for volunteer in volunteers}
+    assignments: list[Assignment] = []
+    unfilled: list[Unfilled] = []
+    for shift in scarcity_order(shifts, volunteers):
+        taken: set[str] = set()
+        for _ in range(shift.needed):
+            candidates = [
+                volunteer for volunteer in volunteers
+                if volunteer.name not in taken
+                and eligible(volunteer, shift)
+                and load[volunteer.name] + shift.minutes <= volunteer.max_minutes
+                and not any(overlaps(shift, other)
+                            for other in placed[volunteer.name])
+            ]
+            if not candidates:
+                break
+            chosen = min(candidates,
+                         key=lambda v: (load[v.name], v.name))
+            taken.add(chosen.name)
+            load[chosen.name] += shift.minutes
+            placed[chosen.name].append(shift)
+            assignments.append(Assignment(shift.name, chosen.name, shift.minutes))
+        missing = shift.needed - len(taken)
+        if missing:
+            unfilled.append(Unfilled(shift.name, shift.role, missing))
+    shift_order = {shift.name: (shift.start_minute, shift.name) for shift in shifts}
+    assignments.sort(key=lambda a: (shift_order[a.shift], a.volunteer))
+    unfilled.sort(key=lambda u: shift_order[u.shift])
+    required = sum(shift.needed for shift in shifts)
+    filled = len(assignments)
+    minutes = tuple(sorted(load.items()))
+    loads = [value for _, value in minutes]
+    return Roster(
+        assignments=tuple(assignments),
+        unfilled=tuple(unfilled),
+        minutes_by_volunteer=minutes,
+        idle_volunteers=tuple(name for name, value in minutes if value == 0),
+        required_slots=required,
+        filled_slots=filled,
+        coverage_bp=filled * 10_000 // required,
+        fairness_spread_minutes=max(loads) - min(loads),
+    )
