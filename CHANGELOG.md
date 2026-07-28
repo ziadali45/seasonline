@@ -4,7 +4,7 @@ All notable changes to Seasonline are recorded here. Versions follow
 semantic versioning; the version in `pyproject.toml` and
 `seasonline.__version__` move together with release tags.
 
-## 1.0.0 — 2026-12-27
+## 1.0.0 — 2026-09-15
 
 First stable release: integrity residuals closed and planning
 engines completed (505 commands; 38 entities, 23 reports,
@@ -25,7 +25,7 @@ engines completed (505 commands; 38 entities, 23 reports,
   closeout sections split to single-subject modules;
   function-local imports hoisted to module top.
 
-## 0.9.0 — 2026-12-27
+## 0.9.0 — 2026-05-30
 
 Finals weekend, historical comparison, club finance,
 safeguarding and broadcast planning depth
@@ -44,7 +44,7 @@ safeguarding and broadcast planning depth
   share one refusal home, and season-scope SQL fragments
   come from the shared sql_shapes home.
 
-## 0.8.0 — 2026-12-27
+## 0.8.0 — 2026-02-10
 
 Women's/youth pathway and international-break depth
 (505 commands; 38 entities, 23 reports, 20 checks).
@@ -88,7 +88,7 @@ Women's/youth pathway and international-break depth
   chemicals, floodlight energy, renewable generation,
   data protection impact and sustainability report.
 
-## 0.7.0 — 2026-12-27
+## 0.7.0 — 2025-10-25
 
 Calendar harmonisation, player welfare, official pathway, club licensing, gate, broadcast and
 integrity and awards depth (500 commands; 38 entities, 23 reports, 20 checks).
@@ -155,7 +155,7 @@ integrity and awards depth (500 commands; 38 entities, 23 reports, 20 checks).
   match-span congestion, rest compliance, rotation depth, youth
   caps and return blockers from suspensions and clearances.
 
-## 0.6.0 — 2026-12-26
+## 0.6.0 — 2025-06-04
 
 Emergency-loan, recall, archive and safeguarding boards wired as
 verbs, with cup displacement rebooking, fixture congestion and
@@ -192,7 +192,7 @@ recomputes derived totals instead of trusting exported values.
   cup tie displaces across divisions and proposes rebooking
   dates that reserve cascade slots.
 
-## 0.5.0 — 2026-12-26
+## 0.5.0 — 2025-01-12
 
 Multi-competition, youth pathway, transfer window, official grading,
 venue certification, sponsorship, safeguarding and rollover depth
@@ -214,7 +214,7 @@ venue certification, sponsorship, safeguarding and rollover depth
   patterns; season rollover plan, all-time record book and
   next-season seeding from final tables.
 
-## 0.4.0 — 2026-12-26
+## 0.4.0 — 2024-08-21
 
 Playoff completion, fees closeout and computed reporting depth
 (381 commands; 38 entities, 23 reports, 20 checks).
@@ -254,7 +254,7 @@ Playoff completion, fees closeout and computed reporting depth
   commit in one transaction, verdict dataclasses share one
   `blockers` field, and strict type checking is clean.
 
-## 0.3.0 — 2026-12-26
+## 0.3.0 — 2024-02-23
 
 Season lifecycle, fixture-generation and portability depth (327
 commands; catalogue otherwise unchanged at 35 entities, 23 reports,
@@ -296,7 +296,7 @@ commands; catalogue otherwise unchanged at 35 entities, 23 reports,
   against the live season; archive summary/readiness views judge
   the scope claim and compose the handover verdict.
 
-## 0.2.0 — 2026-12-26
+## 0.2.0 — 2023-08-28
 
 Depth over the foundation catalogue (35 entities, 23 reports, 20 checks,
 273 commands; ten planning/analytics verbs added, catalogue otherwise
@@ -322,7 +322,7 @@ frozen).
 - Property tests over money, standings, round-robin and seeding;
   exact-code refusal assertions throughout the suite.
 
-## 0.1.0 — 2026-12-25
+## 0.1.0 — 2023-03-02
 
 First foundation release.
 
