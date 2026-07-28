@@ -14,7 +14,10 @@ so the same inputs always produce the same roster.
 
 from __future__ import annotations
 
+from itertools import pairwise
 from typing import NamedTuple
+
+from seasonline.errors import RefusalError
 
 __all__ = (
     "Assignment",
@@ -23,6 +26,9 @@ __all__ = (
     "Shift",
     "Unfilled",
     "Volunteer",
+    "eligible",
+    "overlaps",
+    "scarcity_order",
 )
 
 DAY_MINUTES = 1_440
@@ -88,3 +94,92 @@ class RoleCoverage(NamedTuple):
     filled: int
     missing: int
     coverage_bp: int
+
+
+def _check_window(start: int, end: int, code: str, label: str) -> None:
+    if not 0 <= start < end <= DAY_MINUTES:
+        raise RefusalError(code, f"{label} window {start}..{end} is not within a day")
+
+
+def _check_shift(shift: Shift) -> None:
+    if not shift.name.strip():
+        raise RefusalError("roster_shift_name", "shift name is empty")
+    if not shift.role.strip():
+        raise RefusalError("roster_shift_role", f"shift {shift.name} has no role")
+    _check_window(shift.start_minute, shift.end_minute,
+                  "roster_shift_window", f"shift {shift.name}")
+    if shift.needed <= 0:
+        raise RefusalError("roster_shift_needed",
+                           f"shift {shift.name} needs {shift.needed} volunteers")
+
+
+def _check_volunteer(volunteer: Volunteer) -> None:
+    if not volunteer.name.strip():
+        raise RefusalError("roster_volunteer_name", "volunteer name is empty")
+    if not volunteer.roles or any(not role.strip() for role in volunteer.roles):
+        raise RefusalError("roster_volunteer_roles",
+                           f"volunteer {volunteer.name} declares no usable role")
+    if len(set(volunteer.roles)) != len(volunteer.roles):
+        raise RefusalError("roster_volunteer_roles",
+                           f"volunteer {volunteer.name} repeats a role")
+    if not volunteer.windows:
+        raise RefusalError("roster_volunteer_windows",
+                           f"volunteer {volunteer.name} declares no availability")
+    for start, end in volunteer.windows:
+        _check_window(start, end, "roster_volunteer_window",
+                      f"volunteer {volunteer.name}")
+    for (_, earlier_end), (later_start, _) in pairwise(volunteer.windows):
+        if later_start < earlier_end:
+            raise RefusalError(
+                "roster_volunteer_windows",
+                f"volunteer {volunteer.name} windows overlap or are unordered")
+    if not 0 < volunteer.max_minutes <= DAY_MINUTES:
+        raise RefusalError("roster_volunteer_cap",
+                           f"volunteer {volunteer.name} cap is not within a day")
+
+
+def _check_inputs(shifts: tuple[Shift, ...],
+                  volunteers: tuple[Volunteer, ...]) -> None:
+    if not shifts:
+        raise RefusalError("roster_no_shifts", "no shifts declared")
+    if not volunteers:
+        raise RefusalError("roster_no_volunteers", "no volunteers declared")
+    for shift in shifts:
+        _check_shift(shift)
+    for volunteer in volunteers:
+        _check_volunteer(volunteer)
+    if len({shift.name for shift in shifts}) != len(shifts):
+        raise RefusalError("roster_duplicate_shift", "shift names repeat")
+    if len({volunteer.name for volunteer in volunteers}) != len(volunteers):
+        raise RefusalError("roster_duplicate_volunteer", "volunteer names repeat")
+
+
+def overlaps(first: Shift, second: Shift) -> bool:
+    """Whether two shifts share any minute; touching ends do not."""
+    _check_shift(first)
+    _check_shift(second)
+    return first.start_minute < second.end_minute and second.start_minute < first.end_minute
+
+
+def eligible(volunteer: Volunteer, shift: Shift) -> bool:
+    """Whether role and availability allow the placement at all.
+
+    Load caps and clashes with already-assigned shifts are roster
+    state, judged in :func:`assign_roster`, not here.
+    """
+    _check_shift(shift)
+    _check_volunteer(volunteer)
+    if shift.role not in volunteer.roles:
+        return False
+    return any(start <= shift.start_minute and shift.end_minute <= end
+               for start, end in volunteer.windows)
+
+
+def scarcity_order(shifts: tuple[Shift, ...],
+                   volunteers: tuple[Volunteer, ...]) -> tuple[Shift, ...]:
+    """Shifts scarcest first: fewest eligible, then earliest, then name."""
+    _check_inputs(shifts, volunteers)
+    counts = {shift.name: sum(1 for volunteer in volunteers
+                              if eligible(volunteer, shift)) for shift in shifts}
+    return tuple(sorted(shifts,
+                        key=lambda s: (counts[s.name], s.start_minute, s.name)))
