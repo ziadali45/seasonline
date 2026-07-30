@@ -1,12 +1,19 @@
 """Volunteer roster: eligibility, scarcity order, greedy assignment."""
 
+from collections.abc import Callable
+
+import pytest
+
+from seasonline.errors import RefusalError
 from seasonline.volunteer_roster import (
     Shift,
     Volunteer,
     assign_roster,
     eligible,
     overlaps,
+    role_coverage,
     scarcity_order,
+    shift_demand_minutes,
 )
 
 
@@ -70,3 +77,51 @@ def test_assign_roster_spreads_load_between_equals() -> None:
     assert [a.volunteer for a in roster.assignments] == ["Ana", "Ben"]
     assert roster.fairness_spread_minutes == 0
     assert roster.coverage_bp == 10_000 and roster.unfilled == ()
+
+
+def test_role_coverage_and_demand_minutes() -> None:
+    shifts = (Shift("gate", "gate", 540, 720, 2),
+              Shift("medic", "medic", 540, 660, 1))
+    volunteers = (Volunteer("Ana", ("gate", "medic"), ((480, 960),), 600),
+                  Volunteer("Ben", ("gate",), ((480, 960),), 600))
+    roster = assign_roster(shifts, volunteers)
+    coverage = role_coverage(shifts, roster)
+    assert [(c.role, c.required, c.filled, c.missing, c.coverage_bp)
+            for c in coverage] == [("gate", 2, 1, 1, 5_000),
+                                   ("medic", 1, 1, 0, 10_000)]
+    assert shift_demand_minutes(shifts) == 180 * 2 + 120
+
+
+GATE = Shift("gate", "gate", 540, 720, 1)
+ANA = Volunteer("Ana", ("gate",), ((480, 960),), 600)
+
+
+@pytest.mark.parametrize("call,code", [
+    (lambda: assign_roster((), (ANA,)), "roster_no_shifts"),
+    (lambda: assign_roster((GATE,), ()), "roster_no_volunteers"),
+    (lambda: assign_roster((GATE, GATE), (ANA,)), "roster_duplicate_shift"),
+    (lambda: assign_roster((GATE,), (ANA, ANA)), "roster_duplicate_volunteer"),
+    (lambda: assign_roster((Shift("g", "gate", 720, 540, 1),), (ANA,)),
+     "roster_shift_window"),
+    (lambda: assign_roster((Shift("g", "gate", 540, 720, 0),), (ANA,)),
+     "roster_shift_needed"),
+    (lambda: assign_roster((Shift(" ", "gate", 540, 720, 1),), (ANA,)),
+     "roster_shift_name"),
+    (lambda: assign_roster((GATE,), (Volunteer("Ana", (), ((0, 60),), 60),)),
+     "roster_volunteer_roles"),
+    (lambda: assign_roster(
+        (GATE,), (Volunteer("Ana", ("gate", "gate"), ((0, 60),), 60),)),
+     "roster_volunteer_roles"),
+    (lambda: assign_roster((GATE,), (Volunteer("Ana", ("gate",), (), 60),)),
+     "roster_volunteer_windows"),
+    (lambda: assign_roster(
+        (GATE,), (Volunteer("Ana", ("gate",), ((0, 600), (500, 960)), 60),)),
+     "roster_volunteer_windows"),
+    (lambda: assign_roster((GATE,), (Volunteer("Ana", ("gate",), ((0, 960),), 0),)),
+     "roster_volunteer_cap"),
+    (lambda: shift_demand_minutes(()), "roster_no_shifts"),
+])
+def test_roster_refusals(call: Callable[[], object], code: str) -> None:
+    with pytest.raises(RefusalError) as caught:
+        call()
+    assert caught.value.code == code
