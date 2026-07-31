@@ -1,11 +1,18 @@
 """Pitch maintenance: growth model, water, aeration, recovery, schedule."""
 
+from collections.abc import Callable
+
+import pytest
+
+from seasonline.errors import RefusalError
 from seasonline.pitch_maintenance import (
     aeration_due,
     compaction_bp,
     days_until_mow,
     growth_mm_per_day,
     irrigation_mm_7d,
+    maintenance_schedule,
+    plan_pitch,
     projected_height_mm,
     recovery_days,
     wear_bp,
@@ -67,3 +74,61 @@ def test_recovery_days_after_match_load() -> None:
     assert recovery_days(6, rainfall_mm_7d=30, temperature_c=20) == 4
     assert recovery_days(6, rainfall_mm_7d=60, temperature_c=3) == 6
     assert recovery_days(9, rainfall_mm_7d=0, temperature_c=32) == 5
+
+
+PLAN = {"current_height_mm": 30, "target_height_mm": 25, "mow_at_mm": 40,
+        "temperature_c": 22, "rainfall_mm_per_day": 3, "rainfall_mm_7d": 10,
+        "usage_hours_7d": 12, "match_hours": 6, "rest_days_since_match": 4,
+        "days_since_aeration": 90, "usage_hours_since_aeration": 150}
+
+
+def test_plan_pitch_judges_whole_state() -> None:
+    plan = plan_pitch(**PLAN)
+    assert plan.growth_mm_per_day == 5
+    assert plan.projected_height_7d_mm == 65
+    assert plan.mow_in_days == 2
+    assert plan.irrigation_mm_7d == 20
+    assert plan.aeration_due is False and plan.compaction_bp == 5_000
+    assert plan.wear_bp == 5_000 and plan.recovery_days == 3
+    assert plan.playable is True
+    resting = plan_pitch(**{**PLAN, "rest_days_since_match": 2})
+    assert resting.playable is False
+    soaked = plan_pitch(**{**PLAN, "rainfall_mm_7d": 90})
+    assert soaked.playable is False and soaked.irrigation_mm_7d == 0
+
+
+def test_schedule_rests_then_aerates_mows_irrigates() -> None:
+    actions = maintenance_schedule(
+        14, current_height_mm=30, target_height_mm=25, mow_at_mm=40,
+        temperature_c=22, rainfall_mm_per_day=3, weekly_irrigation_mm=20,
+        owed_recovery_days=2, aeration_is_due=True)
+    assert [(a.day_offset, a.action, a.amount_mm) for a in actions] == [
+        (3, "aerate", 0), (3, "mow", 20), (3, "irrigate", 20),
+        (6, "mow", 15), (9, "mow", 15), (10, "irrigate", 20),
+        (12, "mow", 15)]
+
+
+@pytest.mark.parametrize("call,code", [
+    (lambda: growth_mm_per_day(60, 3), "pitch_temperature"),
+    (lambda: growth_mm_per_day(20, -1), "pitch_rainfall"),
+    (lambda: projected_height_mm(2, 7, temperature_c=20,
+                                 rainfall_mm_per_day=3), "pitch_height"),
+    (lambda: irrigation_mm_7d(0, temperature_c=20, usage_hours_7d=99),
+     "pitch_usage"),
+    (lambda: recovery_days(20, rainfall_mm_7d=0, temperature_c=20),
+     "pitch_match_hours"),
+    (lambda: compaction_bp(999, 0), "pitch_aeration_age"),
+    (lambda: plan_pitch(**{**PLAN, "mow_at_mm": 25}), "pitch_mow_at"),
+    (lambda: maintenance_schedule(
+        0, current_height_mm=30, target_height_mm=25, mow_at_mm=40,
+        temperature_c=22, rainfall_mm_per_day=3, weekly_irrigation_mm=20,
+        owed_recovery_days=0, aeration_is_due=False), "pitch_horizon"),
+    (lambda: maintenance_schedule(
+        7, current_height_mm=30, target_height_mm=25, mow_at_mm=40,
+        temperature_c=22, rainfall_mm_per_day=3, weekly_irrigation_mm=99,
+        owed_recovery_days=0, aeration_is_due=False), "pitch_irrigation"),
+])
+def test_pitch_refusals(call: Callable[[], object], code: str) -> None:
+    with pytest.raises(RefusalError) as caught:
+        call()
+    assert caught.value.code == code

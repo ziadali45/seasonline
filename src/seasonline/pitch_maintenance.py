@@ -26,6 +26,8 @@ __all__ = (
     "days_until_mow",
     "growth_mm_per_day",
     "irrigation_mm_7d",
+    "maintenance_schedule",
+    "plan_pitch",
     "projected_height_mm",
     "recovery_days",
     "wear_bp",
@@ -196,3 +198,83 @@ def recovery_days(match_hours: int, *, rainfall_mm_7d: int,
     if temperature_c <= 5 or temperature_c >= 30:
         days += 1
     return days
+
+
+def plan_pitch(*, current_height_mm: int, target_height_mm: int, mow_at_mm: int,
+               temperature_c: int, rainfall_mm_per_day: int, rainfall_mm_7d: int,
+               usage_hours_7d: int, match_hours: int, rest_days_since_match: int,
+               days_since_aeration: int,
+               usage_hours_since_aeration: int) -> PitchPlan:
+    """Judge one pitch from its declared state and weather.
+
+    Playable means the recovery owed is served, the week was not
+    waterlogging (over 80 mm) and the sward is no taller than
+    60 mm.  The mowing threshold must sit above the target height
+    a cut returns to, or every cut would be due again at once.
+    """
+    _check(target_height_mm, 10, 60, "pitch_target_height", "target_height_mm")
+    _check(rest_days_since_match, 0, 90, "pitch_rest_days", "rest_days_since_match")
+    if mow_at_mm <= target_height_mm:
+        raise RefusalError("pitch_mow_at", "mow_at_mm must exceed target_height_mm")
+    owed = recovery_days(match_hours, rainfall_mm_7d=rainfall_mm_7d,
+                         temperature_c=temperature_c)
+    return PitchPlan(
+        growth_mm_per_day=growth_mm_per_day(temperature_c, rainfall_mm_per_day),
+        projected_height_7d_mm=projected_height_mm(
+            current_height_mm, 7, temperature_c=temperature_c,
+            rainfall_mm_per_day=rainfall_mm_per_day),
+        mow_in_days=days_until_mow(current_height_mm, mow_at_mm,
+                                   temperature_c=temperature_c,
+                                   rainfall_mm_per_day=rainfall_mm_per_day),
+        irrigation_mm_7d=irrigation_mm_7d(
+            rainfall_mm_7d, temperature_c=temperature_c, usage_hours_7d=usage_hours_7d),
+        aeration_due=aeration_due(days_since_aeration, usage_hours_since_aeration),
+        compaction_bp=compaction_bp(days_since_aeration, usage_hours_since_aeration),
+        wear_bp=wear_bp(usage_hours_7d),
+        recovery_days=owed,
+        playable=(rest_days_since_match >= owed and rainfall_mm_7d <= 80
+                  and current_height_mm <= 60),
+    )
+
+
+def maintenance_schedule(horizon_days: int, *, current_height_mm: int,
+                         target_height_mm: int, mow_at_mm: int,
+                         temperature_c: int, rainfall_mm_per_day: int,
+                         weekly_irrigation_mm: int, owed_recovery_days: int,
+                         aeration_is_due: bool) -> tuple[DayAction, ...]:
+    """Day-by-day actions over the horizon, rest days left empty.
+
+    Growth accrues every day including rest days.  On the first
+    workable day a due aeration happens; a cut back to target
+    height happens whenever the sward reaches the threshold; the
+    weekly irrigation is applied whole on the first workable day
+    and every seventh day after.  Within a day the order is
+    aerate, mow, irrigate.
+    """
+    _check(horizon_days, 1, 56, "pitch_horizon", "horizon_days")
+    _check(current_height_mm, 5, 120, "pitch_height", "current_height_mm")
+    _check(target_height_mm, 10, 60, "pitch_target_height", "target_height_mm")
+    _check(mow_at_mm, 10, 100, "pitch_mow_at", "mow_at_mm")
+    if mow_at_mm <= target_height_mm:
+        raise RefusalError("pitch_mow_at", "mow_at_mm must exceed target_height_mm")
+    _check(weekly_irrigation_mm, 0, MAX_IRRIGATION_MM_7D,
+           "pitch_irrigation", "irrigation_mm_7d")
+    _check(owed_recovery_days, 0, 14, "pitch_recovery", "recovery_days")
+    growth = growth_mm_per_day(temperature_c, rainfall_mm_per_day)
+    actions: list[DayAction] = []
+    height = current_height_mm
+    aerated = not aeration_is_due
+    first_workable = owed_recovery_days + 1
+    for day in range(1, horizon_days + 1):
+        height += growth
+        if day < first_workable:
+            continue
+        if not aerated:
+            actions.append(DayAction(day, "aerate", 0))
+            aerated = True
+        if height >= mow_at_mm:
+            actions.append(DayAction(day, "mow", height - target_height_mm))
+            height = target_height_mm
+        if weekly_irrigation_mm and (day - first_workable) % 7 == 0:
+            actions.append(DayAction(day, "irrigate", weekly_irrigation_mm))
+    return tuple(actions)
