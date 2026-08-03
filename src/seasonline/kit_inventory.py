@@ -23,10 +23,13 @@ __all__ = (
     "KitPlan",
     "SizePlan",
     "SizeStock",
+    "days_of_cover",
     "eoq_units",
     "lead_demand_units",
+    "plan_size",
     "reorder_point_units",
     "safety_stock_units",
+    "stockout_risk_bp",
 )
 
 WEEKS_PER_YEAR = 52
@@ -119,3 +122,85 @@ def eoq_units(annual_demand_units: int, order_cost_cents: int,
     while quantity > 1 and (quantity - 1) ** 2 * holding_cost_cents >= doubled:
         quantity -= 1
     return quantity
+
+
+def _check_size_stock(entry: SizeStock) -> None:
+    if not entry.size.strip():
+        raise RefusalError("kit_size", "size label is empty")
+    _check(entry.stock, 0, 100_000, "kit_stock", "stock")
+    _check(entry.demand_per_week, 0, 10_000, "kit_demand", "demand_per_week")
+
+
+def days_of_cover(stock: int, demand_per_week: int) -> int | None:
+    """Whole days the stock lasts at the demand rate, floored.
+
+    ``None`` for a size with no demand: cover is unbounded, and a
+    made-up large number would read as a measurement.
+    """
+    _check(stock, 0, 100_000, "kit_stock", "stock")
+    _check(demand_per_week, 0, 10_000, "kit_demand", "demand_per_week")
+    if demand_per_week == 0:
+        return None
+    return stock * 7 // demand_per_week
+
+
+def stockout_risk_bp(stock: int, demand_per_week: int, lead_time_days: int,
+                     variability_bp: int) -> int:
+    """Stockout risk on a declared piecewise scale, in basis points.
+
+    Empty shelves are 10000 bp; risk falls linearly to 5000 bp at
+    exactly lead-time demand, to 1000 bp at the reorder point and
+    towards a 100 bp floor one further lead demand above it.  A
+    size with no demand carries no risk.
+    """
+    _check(stock, 0, 100_000, "kit_stock", "stock")
+    _check(variability_bp, 0, 10_000, "kit_variability", "variability_bp")
+    lead = lead_demand_units(demand_per_week, lead_time_days)
+    if lead == 0:
+        return 0
+    safety = safety_stock_units(demand_per_week, lead_time_days, variability_bp)
+    reorder = lead + safety
+    if stock < lead:
+        return 5_000 + (lead - stock) * 5_000 // lead
+    if stock < reorder:
+        return 1_000 + (reorder - stock) * 4_000 // safety
+    return max(100, 1_000 - (stock - reorder) * 900 // lead)
+
+
+def plan_size(entry: SizeStock, *, lead_time_days: int, variability_bp: int,
+              order_cost_cents: int, holding_cost_cents: int,
+              unit_cost_cents: int) -> SizePlan:
+    """Plan one size: order the EOQ when at or below reorder point.
+
+    The order is raised above the EOQ when that alone would leave
+    stock at or below the reorder point on arrival of the count.
+    Sizes above the point, and sizes with no demand, order nothing.
+    """
+    _check_size_stock(entry)
+    _check(unit_cost_cents, 0, 1_000_000, "kit_unit_cost", "unit_cost_cents")
+    lead = lead_demand_units(entry.demand_per_week, lead_time_days)
+    safety = safety_stock_units(entry.demand_per_week, lead_time_days, variability_bp)
+    reorder = lead + safety
+    quantity = 0
+    if entry.demand_per_week > 0 and entry.stock <= reorder:
+        annual = entry.demand_per_week * WEEKS_PER_YEAR
+        quantity = max(eoq_units(annual, order_cost_cents, holding_cost_cents),
+                       reorder - entry.stock + 1)
+    elif entry.demand_per_week > 0:
+        # Costs are still judged, so a bad cost refuses even when
+        # this size happens not to need an order today.
+        eoq_units(entry.demand_per_week * WEEKS_PER_YEAR,
+                  order_cost_cents, holding_cost_cents)
+    return SizePlan(
+        size=entry.size,
+        stock=entry.stock,
+        demand_per_week=entry.demand_per_week,
+        lead_demand_units=lead,
+        safety_stock_units=safety,
+        reorder_point_units=reorder,
+        order_quantity_units=quantity,
+        days_of_cover=days_of_cover(entry.stock, entry.demand_per_week),
+        stockout_risk_bp=stockout_risk_bp(entry.stock, entry.demand_per_week,
+                                          lead_time_days, variability_bp),
+        order_value_cents=quantity * unit_cost_cents,
+    )
