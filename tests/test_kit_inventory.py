@@ -1,10 +1,14 @@
 """Kit inventory: reorder points, EOQ, cover, stockout risk, size plans."""
 
 from seasonline.kit_inventory import (
+    SizeStock,
+    days_of_cover,
     eoq_units,
     lead_demand_units,
+    plan_size,
     reorder_point_units,
     safety_stock_units,
+    stockout_risk_bp,
 )
 
 
@@ -25,3 +29,37 @@ def test_eoq_is_exact_integer_ceiling() -> None:
     quantity = eoq_units(999, 333, 77)
     assert quantity * quantity * 77 >= 2 * 999 * 333
     assert (quantity - 1) ** 2 * 77 < 2 * 999 * 333
+
+
+COSTS = {"lead_time_days": 7, "variability_bp": 5_000,
+         "order_cost_cents": 5_000, "holding_cost_cents": 200,
+         "unit_cost_cents": 1_500}
+
+
+def test_days_of_cover_and_risk_scale() -> None:
+    assert days_of_cover(40, 70) == 4
+    assert days_of_cover(200, 70) == 20
+    assert days_of_cover(10, 0) is None
+    assert stockout_risk_bp(0, 70, 7, 5_000) == 10_000
+    assert stockout_risk_bp(35, 70, 7, 5_000) == 7_500
+    assert stockout_risk_bp(70, 70, 7, 5_000) == 5_000
+    assert stockout_risk_bp(87, 70, 7, 5_000) == 3_057
+    assert stockout_risk_bp(105, 70, 7, 5_000) == 1_000
+    assert stockout_risk_bp(140, 70, 7, 5_000) == 550
+    assert stockout_risk_bp(175, 70, 7, 5_000) == 100
+    assert stockout_risk_bp(0, 0, 7, 5_000) == 0
+
+
+def test_plan_size_orders_eoq_at_reorder_point() -> None:
+    plan = plan_size(SizeStock("M", 40, 70), **COSTS)
+    assert plan.lead_demand_units == 70 and plan.safety_stock_units == 35
+    assert plan.reorder_point_units == 105
+    assert plan.order_quantity_units == 427
+    assert plan.order_value_cents == 427 * 1_500
+    assert plan.days_of_cover == 4 and plan.stockout_risk_bp == 7_142
+    stocked = plan_size(SizeStock("M", 200, 70), **COSTS)
+    assert stocked.order_quantity_units == 0
+    assert stocked.order_value_cents == 0 and stocked.stockout_risk_bp == 100
+    inert = plan_size(SizeStock("XXL", 0, 0), **COSTS)
+    assert inert.order_quantity_units == 0 and inert.days_of_cover is None
+    assert inert.stockout_risk_bp == 0
