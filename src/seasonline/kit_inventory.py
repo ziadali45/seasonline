@@ -26,9 +26,11 @@ __all__ = (
     "days_of_cover",
     "eoq_units",
     "lead_demand_units",
+    "plan_kit",
     "plan_size",
     "reorder_point_units",
     "safety_stock_units",
+    "size_mix_bp",
     "stockout_risk_bp",
 )
 
@@ -204,3 +206,54 @@ def plan_size(entry: SizeStock, *, lead_time_days: int, variability_bp: int,
                                           lead_time_days, variability_bp),
         order_value_cents=quantity * unit_cost_cents,
     )
+
+
+def _check_sizes(sizes: tuple[SizeStock, ...]) -> None:
+    if not sizes:
+        raise RefusalError("kit_no_sizes", "no sizes declared")
+    for entry in sizes:
+        _check_size_stock(entry)
+    if len({entry.size for entry in sizes}) != len(sizes):
+        raise RefusalError("kit_duplicate_size", "size labels repeat")
+
+
+def plan_kit(sizes: tuple[SizeStock, ...], *, lead_time_days: int,
+             variability_bp: int, order_cost_cents: int,
+             holding_cost_cents: int, unit_cost_cents: int) -> KitPlan:
+    """Plan every declared size under one set of costs and lead time.
+
+    Plans and the reorder list keep declared size order -- S, M, L
+    is an ordering alphabetical sorting would destroy.  Totals are
+    exact sums of the per-size plans.
+    """
+    _check_sizes(sizes)
+    plans = tuple(plan_size(entry, lead_time_days=lead_time_days,
+                            variability_bp=variability_bp,
+                            order_cost_cents=order_cost_cents,
+                            holding_cost_cents=holding_cost_cents,
+                            unit_cost_cents=unit_cost_cents)
+                  for entry in sizes)
+    return KitPlan(
+        plans=plans,
+        total_stock_units=sum(plan.stock for plan in plans),
+        total_order_units=sum(plan.order_quantity_units for plan in plans),
+        total_order_value_cents=sum(plan.order_value_cents for plan in plans),
+        sizes_to_reorder=tuple(plan.size for plan in plans
+                               if plan.order_quantity_units > 0),
+        highest_risk_bp=max(plan.stockout_risk_bp for plan in plans),
+    )
+
+
+def size_mix_bp(sizes: tuple[SizeStock, ...]) -> tuple[tuple[str, int], ...]:
+    """Each size's share of weekly demand, in basis points floored.
+
+    Floored shares may sum below 10000 bp; the remainder is
+    rounding, named here rather than allocated to a size that did
+    not earn it.  A kit with no demand at all is refused.
+    """
+    _check_sizes(sizes)
+    total = sum(entry.demand_per_week for entry in sizes)
+    if total == 0:
+        raise RefusalError("kit_no_demand", "no size declares weekly demand")
+    return tuple((entry.size, entry.demand_per_week * 10_000 // total)
+                 for entry in sizes)
