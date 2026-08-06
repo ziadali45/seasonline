@@ -23,6 +23,7 @@ def test_density_verdicts_and_binding() -> None:
 def test_density_refusals() -> None:
     with refusal_batch("crowddensity_refusals") as case:
         case("crowddensity_no_stands", lambda: crowddensity_board([]))
-        case("crowddensity_area_not_positive", lambda: crowddensity_board([CrowddensityStand('North', 100, 0)]))
+        case("crowddensity_area_not_positive",
+             lambda: crowddensity_board([CrowddensityStand('North', 100, 0)]))
         case("crowddensity_cap_not_positive",
          lambda: crowddensity_board([CrowddensityStand('North', 100, 100)], cap_per_m2_bp=0))

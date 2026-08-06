@@ -57,7 +57,8 @@ def travelsupervision_board(rows: Sequence[TravelsupervisionRow], *,
         tuple((row.travelsupervision_row_name, row.travelsupervision_row_journeys,
                row.travelsupervision_row_supervised) for row in rows),
         floor_bp=travelsupervision_floor_bp,
-        verdicts=("travelsupervision_unsupervised", "travelsupervision_thin", "travelsupervision_supervised"),
+        verdicts=("travelsupervision_unsupervised", "travelsupervision_thin",
+                  "travelsupervision_supervised"),
         prefix="travelsupervision", binding_by_rate=True)
     return TravelsupervisionBoard(
         tuple(TravelsupervisionLine(*line) for line in travelsupervision_judged.judged_lines),
