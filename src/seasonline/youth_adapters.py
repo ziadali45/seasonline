@@ -130,8 +130,10 @@ def season_dual_registration(repo: Repository, season_id: int, *,
         reservepath_entries.append(ReservepathEntry(
             reservepath_player_id=player_id, reservepath_name=str(youth_reg["full_name"]),
             reservepath_youth_team=str(youth_reg["team_name"]),
-            reservepath_senior_team=str(senior_reg["team_name"]), reservepath_youth_appearances=appearances.get(
-                (player_id, int(youth_reg["team_id"])), 0), reservepath_senior_appearances=appearances.get(
+            reservepath_senior_team=str(senior_reg["team_name"]),
+            reservepath_youth_appearances=appearances.get(
+                (player_id, int(youth_reg["team_id"])), 0),
+            reservepath_senior_appearances=appearances.get(
                 (player_id, int(senior_reg["team_id"])), 0),
             reservepath_consent_recorded=bool(youth_reg["consent_recorded"])))
     if not reservepath_entries:
@@ -142,14 +144,16 @@ def season_dual_registration(repo: Repository, season_id: int, *,
     entry_by_id = {entry.reservepath_player_id: entry for entry in reservepath_entries}
     return season_board(int(reservepath_season["id"]), as_of, combined_cap=combined_cap,
         senior_share_cap_bp=senior_share_cap_bp, clear=reservepath_board.reservepath_clear,
-        blocked=reservepath_board.reservepath_blocked, clear_basis_points=reservepath_board.reservepath_clear_basis_points,
+        blocked=reservepath_board.reservepath_blocked,
+        clear_basis_points=reservepath_board.reservepath_clear_basis_points,
         reservepath_players=[{
                 "player_id": line.reservepath_line_player_id, "player": line.reservepath_line_name,
                 "youth_team": entry_by_id[line.reservepath_line_player_id].reservepath_youth_team,
                 "senior_team": entry_by_id[line.reservepath_line_player_id].reservepath_senior_team,
                 "combined_appearances": line.reservepath_line_combined,
                 "senior_basis_points": line.reservepath_line_senior_basis_points,
-                "status": line.reservepath_line_status, "blockers": list(line.reservepath_line_blockers),
+                "status": line.reservepath_line_status,
+                "blockers": list(line.reservepath_line_blockers),
             } for line in reservepath_board.reservepath_lines])
 
 

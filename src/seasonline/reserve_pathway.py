@@ -88,7 +88,8 @@ def reservepath_registration_board(entries: Sequence[ReservepathEntry], *,
                  'reservepath_senior_share_cap', 'senior share cap', ' basis points')
     lines: list[ReservepathLine] = []
     for reservepath_entry in _checked_dual(entries):
-        combined = reservepath_entry.reservepath_youth_appearances + reservepath_entry.reservepath_senior_appearances
+        combined = (reservepath_entry.reservepath_youth_appearances
+                    + reservepath_entry.reservepath_senior_appearances)
         senior_bp = basis_points_of(reservepath_entry.reservepath_senior_appearances, combined)
         reservepath_blockers: list[str] = []
         if reservepath_entry.reservepath_youth_team == reservepath_entry.reservepath_senior_team:
@@ -102,7 +103,8 @@ def reservepath_registration_board(entries: Sequence[ReservepathEntry], *,
                 f"senior_share_over_cap:{senior_bp}/{senior_share_cap_bp}")
         lines.append(ReservepathLine(
             reservepath_line_player_id=reservepath_entry.reservepath_player_id,
-            reservepath_line_name=reservepath_entry.reservepath_name, reservepath_line_combined=combined,
+            reservepath_line_name=reservepath_entry.reservepath_name,
+            reservepath_line_combined=combined,
             reservepath_line_senior_basis_points=senior_bp,
             reservepath_line_blockers=tuple(reservepath_blockers),
             reservepath_line_status="blocked" if reservepath_blockers else "clear"))

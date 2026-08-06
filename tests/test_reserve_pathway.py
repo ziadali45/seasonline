@@ -5,17 +5,19 @@ import random
 from seasonline.reserve_pathway import (
     CallUpEntry,
     ReservepathEntry,
-    reservepath_registration_board,
     reserve_callup_board,
+    reservepath_registration_board,
 )
 from tests.factories import refusal_batch
 
 
 def test_dual_board_exact_blockers_and_shares() -> None:
-    board = reservepath_registration_board([ReservepathEntry(1, "Clear Kid", "Alpha U14", "Alpha", 12, 4),
+    board = reservepath_registration_board([
+        ReservepathEntry(1, "Clear Kid", "Alpha U14", "Alpha", 12, 4),
         ReservepathEntry(2, "Senior Heavy", "Beta U14", "Beta", 4, 12),
         ReservepathEntry(3, "Same Side", "Gamma", "Gamma", 2, 2),
-        ReservepathEntry(4, "No Consent", "Delta U14", "Delta", 20, 15, reservepath_consent_recorded=False),
+        ReservepathEntry(4, "No Consent", "Delta U14", "Delta", 20, 15,
+                         reservepath_consent_recorded=False),
         ReservepathEntry(5, "Unused", "Epsilon U14", "Epsilon", 0, 0)])
     assert (board.reservepath_clear, board.reservepath_blocked) == (2, 3)
     assert board.reservepath_clear_basis_points == 4000
@@ -43,12 +45,15 @@ def test_reserve_pathway_refusals() -> None:
     dual = ReservepathEntry(1, "Kid", "Alpha U14", "Alpha", 1, 1)
     callup = CallUpEntry(1, "Reserve", 1, 1)
     with refusal_batch("reserve_pathway_refusals_refusal_cases") as case:
-        case('reservepath_combined_cap', lambda: reservepath_registration_board([dual], combined_cap=0))
+        case('reservepath_combined_cap',
+             lambda: reservepath_registration_board([dual], combined_cap=0))
         case('reservepath_senior_share_cap',
              lambda: reservepath_registration_board([dual], senior_share_cap_bp=10001))
         case("reservepath_entries_empty", lambda: reservepath_registration_board([]))
-        case("reservepath_player_id", lambda: reservepath_registration_board([dual._replace(reservepath_player_id=0)]))
-        case("reservepath_player_name", lambda: reservepath_registration_board([dual._replace(reservepath_name=" ")]))
+        case("reservepath_player_id", lambda: reservepath_registration_board(
+            [dual._replace(reservepath_player_id=0)]))
+        case("reservepath_player_name", lambda: reservepath_registration_board(
+            [dual._replace(reservepath_name=" ")]))
         case("reservepath_team_name",
              lambda: reservepath_registration_board([dual._replace(reservepath_senior_team="")]))
         case("reservepath_appearances", lambda: reservepath_registration_board(
@@ -72,7 +77,8 @@ def test_reserve_pathway_property_partitions() -> None:
                            reservepath_consent_recorded=rng.random() > 0.2)
                  for index in range(rng.randint(1, 15))]
         reservepath_board = reservepath_registration_board(duals)
-        assert reservepath_board.reservepath_clear + reservepath_board.reservepath_blocked == len(duals)
+        assert (reservepath_board.reservepath_clear
+                + reservepath_board.reservepath_blocked == len(duals))
         callups = [CallUpEntry(index + 1, f"C{trial}-{index}",
                                rng.randint(0, 20), rng.randint(0, 12),
                                callup_senior_registered=rng.random() > 0.7)
