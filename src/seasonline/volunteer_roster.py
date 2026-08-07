@@ -132,18 +132,23 @@ def _check_volunteer(volunteer: Volunteer) -> None:
         raise RefusalError("roster_volunteer_cap", f"{volunteer.name} cap is not within a day")
 
 
-def _check_inputs(shifts: tuple[Shift, ...],
-                  volunteers: tuple[Volunteer, ...]) -> None:
+
+def _check_shifts(shifts: tuple[Shift, ...]) -> None:
     if not shifts:
         raise RefusalError("roster_no_shifts", "no shifts declared")
-    if not volunteers:
-        raise RefusalError("roster_no_volunteers", "no volunteers declared")
     for shift in shifts:
         _check_shift(shift)
-    for volunteer in volunteers:
-        _check_volunteer(volunteer)
     if len({shift.name for shift in shifts}) != len(shifts):
         raise RefusalError("roster_duplicate_shift", "shift names repeat")
+
+
+def _check_inputs(shifts: tuple[Shift, ...],
+                  volunteers: tuple[Volunteer, ...]) -> None:
+    _check_shifts(shifts)
+    if not volunteers:
+        raise RefusalError("roster_no_volunteers", "no volunteers declared")
+    for volunteer in volunteers:
+        _check_volunteer(volunteer)
     if len({volunteer.name for volunteer in volunteers}) != len(volunteers):
         raise RefusalError("roster_duplicate_volunteer", "volunteer names repeat")
 
@@ -235,12 +240,7 @@ def assign_roster(shifts: tuple[Shift, ...],
 
 def shift_demand_minutes(shifts: tuple[Shift, ...]) -> int:
     """Total volunteer-minutes the declared shifts ask for."""
-    if not shifts:
-        raise RefusalError("roster_no_shifts", "no shifts declared")
-    for shift in shifts:
-        _check_shift(shift)
-    if len({shift.name for shift in shifts}) != len(shifts):
-        raise RefusalError("roster_duplicate_shift", "shift names repeat")
+    _check_shifts(shifts)
     return sum(shift.minutes * shift.needed for shift in shifts)
 
 
@@ -251,12 +251,7 @@ def role_coverage(shifts: tuple[Shift, ...], roster: Roster) -> tuple[RoleCovera
     naming an undeclared shift is refused rather than tallied under
     a role nobody declared.
     """
-    if not shifts:
-        raise RefusalError("roster_no_shifts", "no shifts declared")
-    for shift in shifts:
-        _check_shift(shift)
-    if len({shift.name for shift in shifts}) != len(shifts):
-        raise RefusalError("roster_duplicate_shift", "shift names repeat")
+    _check_shifts(shifts)
     role_of = {shift.name: shift.role for shift in shifts}
     for assignment in roster.assignments:
         if assignment.shift not in role_of:
