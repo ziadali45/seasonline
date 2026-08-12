@@ -156,7 +156,7 @@ def test_summary_and_forecast_boundaries() -> None:
 
 
 def test_venue_and_party_boundaries() -> None:
-    from seasonline.congestion_calendar import venue_clash_lines
+    from seasonline.congestion_venue import venue_clash_lines
     from seasonline.sponsor_recognition import (
         PartyBalance,
         arrears_ageing_by_party,
