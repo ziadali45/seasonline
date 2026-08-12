@@ -11,7 +11,8 @@ from datetime import date, timedelta
 from typing import NamedTuple
 
 from seasonline.congestion_calendar import weekly_load_board
-from seasonline.cup_planning import CupFixtureSlot, _checked_slots, rest_violations
+from seasonline.cup_planning import CupFixtureSlot, _checked_slots
+from seasonline.cup_rest import rest_violations
 from seasonline.errors import refuse_input_if as _load_bad
 from seasonline.errors import refuse_range
 
@@ -96,8 +97,6 @@ def postponement_candidates(slots: Sequence[CupFixtureSlot], *, min_rest_days: i
     empty tuple rather than naming fixtures to move for nothing.
     Ties break earliest date, then club, then competition.
     """
-    from seasonline.cup_rest import rest_violations
-
     refuse_range(limit, 1, 50, 'load_candidate_limit', 'candidate limit')
     candidate_ordered = _checked_slots(slots)
     candidate_base_breaches = len(rest_violations(candidate_ordered, min_rest_days=min_rest_days))
