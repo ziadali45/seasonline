@@ -20,9 +20,7 @@ from seasonline.congestion_calendar import (
     congestion_streak_lines,
     congestion_summary,
     load_share_basis_points,
-    postponement_candidates,
     rest_gap_lines,
-    venue_clash_lines,
     weekly_load_board,
     weekly_load_summaries,
 )
@@ -31,6 +29,10 @@ from seasonline.congestion_spans import (
     competition_pair_lines,
     month_load_lines,
     weekday_load_lines,
+)
+from seasonline.congestion_venue import (
+    postponement_candidates,
+    venue_clash_lines,
 )
 from seasonline.cup_planning import CupFixtureSlot
 from seasonline.errors import RefusalError
