@@ -132,7 +132,6 @@ def _check_volunteer(volunteer: Volunteer) -> None:
         raise RefusalError("roster_volunteer_cap", f"{volunteer.name} cap is not within a day")
 
 
-
 def _check_shifts(shifts: tuple[Shift, ...]) -> None:
     if not shifts:
         raise RefusalError("roster_no_shifts", "no shifts declared")
