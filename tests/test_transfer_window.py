@@ -61,3 +61,29 @@ def test_window_refusals() -> None:
     with pytest.raises(RefusalError):
         simulate_window(RULES, (), squad_size=20, homegrown=8,
                         weekly_wage_cents=600_000)
+
+
+def test_more_window_refusals() -> None:
+    base = {"squad_size": 20, "homegrown": 8, "weekly_wage_cents": 100_000}
+    with pytest.raises(RefusalError):
+        simulate_window(WindowRules(-1, 500_000, 25, 8, 20), (), **base)
+    with pytest.raises(RefusalError):
+        simulate_window(WindowRules(0, 500_000, 0, 8, 20), (), **base)
+    with pytest.raises(RefusalError):
+        simulate_window(WindowRules(0, 500_000, 25, 8, 0), (), **base)
+    with pytest.raises(RefusalError):
+        simulate_window(RULES, (), squad_size=5, homegrown=8,
+                        weekly_wage_cents=0)
+    with pytest.raises(RefusalError):
+        simulate_window(RULES, (Deal(1, "buy", 0, 0), Deal(1, "buy", 0, 0)),
+                        **base)
+    with pytest.raises(RefusalError):
+        simulate_window(RULES, (Deal(1, "buy", -1, 0),), **base)
+    with pytest.raises(RefusalError):
+        simulate_window(RULES, (Deal(1, "loan_in", 0, 0, wage_share_bp=10_001),),
+                        **base)
+    outcome = simulate_window(RULES, (Deal(1, "sell", 0, 200_000),), **base)
+    assert outcome.refused == ((1, "wage_negative"),)
+    outcome = simulate_window(RULES, (Deal(1, "sell", 0, 0),),
+                              squad_size=0, homegrown=0, weekly_wage_cents=0)
+    assert outcome.refused == ((1, "squad_empty"),)

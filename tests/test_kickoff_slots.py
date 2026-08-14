@@ -53,3 +53,21 @@ def test_slot_refusals(slots, fixtures, code) -> None:
     with pytest.raises(RefusalError) as caught:
         assign_slots(slots, fixtures)
     assert caught.value.code == code
+
+
+def test_more_slot_refusals_and_swap() -> None:
+    with pytest.raises(RefusalError):
+        assign_slots(SLOTS, (SlotFixture(1, 1, 2, 1),), min_rest_minutes=-1)
+    with pytest.raises(RefusalError):
+        assign_slots((Slot(1, -1, 900),), (SlotFixture(1, 1, 2, 1),))
+    with pytest.raises(RefusalError):
+        assign_slots((Slot(1, 0, 900, broadcast_penalty=-1),),
+                     (SlotFixture(1, 1, 2, 1),))
+    with pytest.raises(RefusalError):
+        assign_slots(SLOTS, (SlotFixture(1, 1, 2, 1), SlotFixture(1, 3, 4, 2)))
+    # Contended preference: swap pass must not worsen total cost.
+    fixtures = (SlotFixture(10, 1, 2, 1), SlotFixture(11, 3, 4, 1),
+                SlotFixture(12, 5, 6, 2))
+    outcome = assign_slots(SLOTS, fixtures, min_rest_minutes=0)
+    assert len(outcome.pairs) == 3
+    assert outcome.unplaced == ()
