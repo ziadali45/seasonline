@@ -25,12 +25,10 @@ jobs:
           version=$(--no-sync python -c \
             "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
           test "v$version" = "${GITHUB_REF_NAME}"
-      - name: Install locked dependencies
       - name: Install dev tools
         run: pip install pytest '.[dev]'
       - name: Tests
         run: pytest -q
-      - name: Build sdist and wheel
 
       - name: Container smoke test (non-root, health endpoint)
         run: |

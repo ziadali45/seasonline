@@ -23,7 +23,6 @@ jobs:
           persist-credentials: false
         with:
           enable-cache: true
-      - name: Install locked dependencies
       - name: Install dev tools
         run: pip install coverage mypy pip-audit ruff ".[dev]"
       - name: Lint
