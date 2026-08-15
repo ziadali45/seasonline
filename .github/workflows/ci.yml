@@ -30,7 +30,7 @@ jobs:
       - name: Type check
         run: mypy
       - name: Duplication ceilings
-        run: uv run python scripts/check_duplication.py --check
+        run: python scripts/check_duplication.py --check
       - name: Tests with coverage floor
         run: |
           coverage run -m pytest -q
