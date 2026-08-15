@@ -25,7 +25,7 @@ jobs:
           enable-cache: true
       - name: Install locked dependencies
       - name: Install dev tools
-        run: pip install coverage mypy pip-audit ruff '.[dev]' matrix.python }}
+        run: pip install coverage mypy pip-audit ruff ".[dev]"
       - name: Lint
         run: ruff check src tests scripts
       - name: Type check
@@ -38,4 +38,4 @@ jobs:
           coverage report
       - name: Dependency audit
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
-        run: uvx pip-audit --strict
+        run: pip-audit --strict
