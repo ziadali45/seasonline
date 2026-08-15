@@ -72,3 +72,13 @@ def test_group_price_and_breakeven() -> None:
                        "per_match_cents": 1578, "worth_it": 1}
     with pytest.raises(RefusalError):
         group_price(2000, 10, tiers=((10, 1000), (4, 2000)))
+
+
+
+def test_more_pricing_refusals() -> None:
+    with pytest.raises(RefusalError):
+        demand_at(2000, **{**BASE, "reference_price": 0})
+    with pytest.raises(RefusalError):
+        demand_at(2000, **{**BASE, "reference_demand": -1})
+    with pytest.raises(RefusalError):
+        demand_at(2000, **{**BASE, "elasticity_bp": -30_001})
