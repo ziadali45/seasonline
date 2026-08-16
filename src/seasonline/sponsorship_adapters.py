@@ -12,7 +12,24 @@ from __future__ import annotations
 
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
-from seasonline.sponsor_recognition import AgeingLine
+from seasonline.sponsor_forecast import (
+    deferred_summary,
+    package_coverage_lines,
+    renewal_risk_lines,
+    sponsor_cash_forecast,
+)
+from seasonline.sponsor_recognition import (
+    AgeingLine,
+    OpenBalance,
+    PartyBalance,
+    ageing_concentration,
+    arrears_ageing_by_fee_type,
+    arrears_ageing_by_party,
+    exception_kind_lines,
+    recognition_schedule,
+    reconciliation_exceptions,
+    sponsor_recognition,
+)
 from seasonline.sponsorship import (
     SponsorDeal,
     exclusivity_conflicts,
@@ -111,11 +128,6 @@ def sponsor_recognition_board(repo: Repository, *, as_of: str,
     are named in ``unrecognised`` rather than judged on a window
     nobody recorded; the exceptions board still sees their cash.
     """
-    from seasonline.sponsor_recognition import (
-        recognition_schedule,
-        sponsor_recognition,
-    )
-
     recognition_day = parse_date(as_of, field="as_of").isoformat()
     recognition_rows = _sponsor_money_rows(repo)
     if not recognition_rows:
@@ -164,8 +176,6 @@ def sponsor_recognition_board(repo: Repository, *, as_of: str,
 
 def _coverage_rows(rows: list[dict[str, object]]) -> list[dict[str, object]]:
     """Billing and cash coverage per priced sponsor package."""
-    from seasonline.sponsor_forecast import package_coverage_lines
-
     priced = [row for row in rows if row["package_cents"]]
     if not priced:
         return []
@@ -181,8 +191,6 @@ def _coverage_rows(rows: list[dict[str, object]]) -> list[dict[str, object]]:
 
 def _renewal_risk_rows(rows: list[dict[str, object]], as_of: str) -> list[dict[str, object]]:
     """Renewal exposure for dated packages expiring soon."""
-    from seasonline.sponsor_forecast import renewal_risk_lines
-
     dated = [row for row in rows if row["package_cents"] and row["ends_on"]]
     if not dated:
         return []
@@ -196,8 +204,6 @@ def _renewal_risk_rows(rows: list[dict[str, object]], as_of: str) -> list[dict[s
 
 def _deferred_summary_row(rows: list[dict[str, object]], as_of: str) -> dict[str, object] | None:
     """Deferred revenue summary; None when no dated package exists."""
-    from seasonline.sponsor_forecast import deferred_summary
-
     dated = [row for row in rows if row["package_cents"] and row["starts_on"] and row["ends_on"]]
     if not dated:
         return None
@@ -219,8 +225,6 @@ def _cash_forecast_rows(rows: list[dict[str, object]], as_of: str) -> list[dict[
     forecast engine; overpaid sponsors cap at the package so
     the forecast never expects negative cash.
     """
-    from seasonline.sponsor_forecast import sponsor_cash_forecast
-
     dated = [row for row in rows if row["package_cents"] and row["starts_on"] and row["ends_on"]]
     if not dated:
         return []
@@ -237,11 +241,6 @@ def _cash_forecast_rows(rows: list[dict[str, object]], as_of: str) -> list[dict[
 def sponsor_exceptions_board(repo: Repository, *, as_of: str,
                              stale_days: int = 30) -> dict[str, object]:
     """Reconciliation exceptions across every live sponsor."""
-    from seasonline.sponsor_recognition import (
-        exception_kind_lines,
-        reconciliation_exceptions,
-    )
-
     exceptions_day = parse_date(as_of, field="as_of").isoformat()
     exceptions_rows = _sponsor_money_rows(repo)
     if not exceptions_rows:
@@ -267,8 +266,6 @@ def sponsor_exceptions_board(repo: Repository, *, as_of: str,
 
 def _concentration_row(ageing_lines: tuple[AgeingLine, ...]) -> dict[str, object]:
     """Ageing concentration as a plain board row."""
-    from seasonline.sponsor_recognition import ageing_concentration
-
     concentration = ageing_concentration(ageing_lines)
     return {"fee_types": concentration.concentration_fee_types,
             "total_cents": concentration.concentration_total_cents,
@@ -289,13 +286,6 @@ def fees_ageing_by_type(repo: Repository, *, as_of: str) -> dict[str, object]:
     stored balance count; drafts and settled invoices are not
     arrears.
     """
-    from seasonline.sponsor_recognition import (
-        OpenBalance,
-        PartyBalance,
-        arrears_ageing_by_fee_type,
-        arrears_ageing_by_party,
-    )
-
     ageing_day = parse_date(as_of, field="as_of").isoformat()
     ageing_rows = repo.store.query("SELECT i.due_on, i.balance_cents,"
         " COALESCE(sp.name, t.name, p.full_name, 'Unassigned') AS party,"
