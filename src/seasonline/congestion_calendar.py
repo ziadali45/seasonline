@@ -14,6 +14,7 @@ from typing import NamedTuple
 
 from seasonline.board_shapes import verdict_count
 from seasonline.cup_planning import CupFixtureSlot, _checked_slots
+from seasonline.cup_rest import rest_violations
 from seasonline.errors import refuse_input_if as _load_bad
 from seasonline.errors import refuse_range
 from seasonline.money import basis_points_of
@@ -182,8 +183,6 @@ def congestion_risk_lines(slots: Sequence[CupFixtureSlot], *,
     three or more, and ``clear`` below that.  Rows sort worst
     score first, then club.
     """
-    from seasonline.cup_rest import rest_violations
-
     risk_summaries = weekly_load_summaries(slots, cup_competition=cup_competition,
         max_per_week=max_per_week, playoff_competition=playoff_competition)
     risk_breaches = rest_violations(slots, min_rest_days=min_rest_days)

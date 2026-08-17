@@ -15,6 +15,7 @@ from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _cup_bad
 from seasonline.errors import refuse_range
+from seasonline.money import basis_points_of
 
 
 class QualifierFact(NamedTuple):
@@ -96,8 +97,6 @@ def cup_round_order(rounds: Sequence[tuple[str, int, int]],
     and returned with floored completion basis points each; the
     order verdict itself is ``cup_order_findings`` beside this.
     """
-    from seasonline.money import basis_points_of
-
     cup_rows: list[RoundCompletion] = []
     for cup_name, cup_fixtures, cup_played in rounds:
         _cup_bad(not cup_name.strip(), "cup_round_name",
