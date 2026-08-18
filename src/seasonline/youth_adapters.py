@@ -15,6 +15,7 @@ from typing import Any
 from seasonline.board_shapes import board_lines, season_board
 from seasonline.errors import RefusalError
 from seasonline.repository import Repository
+from seasonline.reserve_pathway import ReservepathEntry, reservepath_registration_board
 from seasonline.sql_shapes import (
     APPROVED_SEASON_REGISTRATIONS,
     FIXTURE_DIVISION_JOIN,
@@ -26,6 +27,7 @@ from seasonline.sql_shapes import (
     TEAM_DIVISION_JOIN,
 )
 from seasonline.timeutil import parse_date
+from seasonline.youth_calendar import BlackoutWindow, YouthFixture, blackout_board
 from seasonline.youth_pathway import PathwayPlayer, pathway_board
 
 YouthPathwayBoard = dict[str, object]
@@ -99,7 +101,6 @@ def season_dual_registration(repo: Repository, season_id: int, *,
     events in distinct fixtures per team, batch-counted for the
     whole season.  Consent reads from the youth registration.
     """
-    from seasonline.reserve_pathway import ReservepathEntry, reservepath_registration_board
 
     reservepath_season, _dual_day = repo.season_at(season_id, as_of)
     reservepath_rows = repo.store.query(
@@ -166,12 +167,6 @@ def season_exam_blackout(repo: Repository, season_id: int, *, as_of: str,
     from ``as_of`` onward in those divisions are judged against
     the declared exam window plus its buffer.
     """
-    from seasonline.youth_calendar import (
-        BlackoutWindow,
-        YouthFixture,
-        blackout_board,
-    )
-
     blackout_season = repo.get("season", season_id)
     blackout_rows = repo.store.query(
         "SELECT f.id, d.name AS division, f.scheduled_on,"

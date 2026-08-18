@@ -473,7 +473,6 @@ def closeout_trend_summary(before: CloseoutVerdict,
 
 def closeout_section_summary(section: SectionFact) -> dict[str, object]:
     """One-row closeout section verdict for boards."""
-    from seasonline.money import basis_points_of
 
     section_open = section.section_open_items
     return {"section": section.section_name,
