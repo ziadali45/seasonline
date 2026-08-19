@@ -20,15 +20,17 @@ from seasonline.eligibility_depth import (
 )
 from seasonline.eligibility_forecast import (
     ExpiryFact,
-    HomegrownFact,
     TransitionFact,
     age_band_transitions,
     division_age_transition,
     division_census_followthrough,
-    homegrown_quota_board,
     registration_expiry_forecast,
-    season_homegrown_board,
     season_registration_expiry,
+)
+from seasonline.eligibility_homegrown import (
+    HomegrownFact,
+    homegrown_quota_board,
+    season_homegrown_board,
     squad_age_profile,
 )
 from seasonline.repository import Repository
