@@ -10,13 +10,15 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from seasonline.board_shapes import season_board
-from seasonline.repository import Repository
-from seasonline.season_closeout import (
+from seasonline.closeout_sections import (
     DisciplineFact,
     archive_closeout,
     discipline_closeout,
-    fees_closeout_section,
     honours_closeout,
+)
+from seasonline.repository import Repository
+from seasonline.season_closeout import (
+    fees_closeout_section,
     season_closeout_readiness,
 )
 
