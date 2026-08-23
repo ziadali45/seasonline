@@ -1,22 +1,18 @@
 """Stadium grading inspection, in basis points and integer cents.
 
-Inspectors score each criterion in basis points (10000 is
-flawless) and declare how much of the ground's grade that
-criterion carries, again in basis points, so the weights must
-sum to exactly 10000 and the weighted score is an exact integer
-sum of floored per-criterion contributions.  Bands run A to D,
-but a criterion below its declared minimum caps the grade at C
-however strong the rest of the ground is: floodlights cannot
-compensate for unsafe seating.  The grade also sets how soon
-the ground must be re-inspected, and improvement options are
-ranked by weighted points gained per cent spent, compared as
-exact ratios rather than rounded floats.  Unusable declarations
-are refused with stable codes, never corrected or clamped.
+Weights and scores are basis points summing to exactly 10000,
+so the weighted score is an exact sum of floored contributions.
+Bands run A to D, but a criterion below its minimum caps the
+grade at C: floodlights cannot compensate for unsafe seating.
+The grade sets the re-inspection deadline, and improvement
+options rank by weighted points per cent, compared as exact
+ratios.  Unusable declarations are refused, never corrected.
 """
 
 from __future__ import annotations
 
 from datetime import date, timedelta
+from functools import cmp_to_key
 from typing import NamedTuple
 
 from seasonline.errors import RefusalError
@@ -25,9 +21,13 @@ __all__ = (
     "Criterion",
     "CriterionVerdict",
     "GroundGrade",
+    "ImprovementOption",
+    "ImprovementPlan",
     "NextGradeGap",
+    "PlannedStep",
     "grade_band",
     "grade_ground",
+    "improvement_plan",
     "next_grade_gap",
     "reinspection_days",
     "reinspection_deadline",
@@ -130,36 +130,27 @@ def _check_criteria(criteria: tuple[Criterion, ...]) -> None:
         _check(criterion.minimum_bp, 0, FULL_BP,
                "ground_minimum", "minimum_bp")
     if len({criterion.name for criterion in criteria}) != len(criteria):
-        raise RefusalError("ground_duplicate_criterion",
-                           "criterion names repeat")
+        raise RefusalError("ground_duplicate_criterion", "names repeat")
     total_weight = sum(criterion.weight_bp for criterion in criteria)
     if total_weight != FULL_BP:
-        raise RefusalError(
-            "ground_weights_total",
-            f"weights sum to {total_weight} bp, not {FULL_BP} bp")
+        raise RefusalError("ground_weights_total",
+                           f"weights sum to {total_weight} bp")
 
 
 def _verdict(criterion: Criterion) -> CriterionVerdict:
     shortfall = max(0, criterion.minimum_bp - criterion.score_bp)
     return CriterionVerdict(
-        name=criterion.name,
-        weight_bp=criterion.weight_bp,
-        score_bp=criterion.score_bp,
-        minimum_bp=criterion.minimum_bp,
-        contribution_bp=criterion.weight_bp * criterion.score_bp // FULL_BP,
-        shortfall_bp=shortfall,
-        passes_minimum=shortfall == 0,
-    )
+        criterion.name, criterion.weight_bp, criterion.score_bp,
+        criterion.minimum_bp,
+        criterion.weight_bp * criterion.score_bp // FULL_BP,
+        shortfall, shortfall == 0)
 
 
 def grade_ground(criteria: tuple[Criterion, ...]) -> GroundGrade:
-    """Grade a ground from its inspected criteria.
+    """Grade a ground; verdicts sum exactly to the headline score.
 
-    The weighted score is the sum of floored contributions, so
-    the verdicts always add up to the headline figure exactly.
-    Any criterion below its minimum caps an A or B at C; a D
-    stays D, and the failing criteria are named in declared
-    order so the operator knows what to fix first.
+    A failing minimum caps an A or B at C (a D stays D) and the
+    failing criteria are named in declared order.
     """
     _check_criteria(criteria)
     verdicts = tuple(_verdict(criterion) for criterion in criteria)
@@ -169,12 +160,109 @@ def grade_ground(criteria: tuple[Criterion, ...]) -> GroundGrade:
                     if not verdict.passes_minimum)
     capped = bool(failing) and raw in ("A", "B")
     grade = CAPPED_GRADE if capped else raw
-    return GroundGrade(
-        verdicts=verdicts,
-        weighted_score_bp=score,
-        raw_grade=raw,
-        grade=grade,
-        capped=capped,
-        failing_criteria=failing,
-        reinspection_days=reinspection_days(grade),
-    )
+    return GroundGrade(verdicts, score, raw, grade, capped, failing,
+                       reinspection_days(grade))
+
+
+class ImprovementOption(NamedTuple):
+    """One possible fix: cost and the score gain it buys."""
+
+    criterion: str
+    cost_cents: int
+    gain_bp: int
+
+
+class PlannedStep(NamedTuple):
+    """One option ranked, with its selection under the budget."""
+
+    criterion: str
+    cost_cents: int
+    effective_gain_bp: int
+    weighted_gain_bp: int
+    milli_bp_per_cent: int
+    selected: bool
+    cumulative_cost_cents: int
+
+
+class ImprovementPlan(NamedTuple):
+    """Ranked options, the funded subset and the projected grade."""
+
+    steps: tuple[PlannedStep, ...]
+    selected_criteria: tuple[str, ...]
+    total_cost_cents: int
+    remaining_budget_cents: int
+    current_score_bp: int
+    projected_score_bp: int
+    projected_grade: str
+    still_failing_criteria: tuple[str, ...]
+
+
+def _more_efficient(first: PlannedStep, second: PlannedStep) -> int:
+    """Exact points-per-cent order, cheaper then name on ties."""
+    left = first.weighted_gain_bp * second.cost_cents
+    right = second.weighted_gain_bp * first.cost_cents
+    if left != right:
+        return -1 if left > right else 1
+    if first.cost_cents != second.cost_cents:
+        return -1 if first.cost_cents < second.cost_cents else 1
+    return (first.criterion > second.criterion) - (
+        first.criterion < second.criterion)
+
+
+def improvement_plan(criteria: tuple[Criterion, ...],
+                     options: tuple[ImprovementOption, ...], *,
+                     budget_cents: int) -> ImprovementPlan:
+    """Rank fixes by weighted points per cent and fund greedily.
+
+    Gains cap at the headroom to flawless.  An unaffordable step
+    is skipped, not fatal, as a cheaper fix below may still fit;
+    the projected grade re-grades in full, minimum cap included.
+    """
+    current = grade_ground(criteria)
+    _check(budget_cents, 0, 100_000_000, "ground_budget", "budget_cents")
+    if not options:
+        raise RefusalError("ground_no_improvements", "no options declared")
+    by_name = {criterion.name: criterion for criterion in criteria}
+    if len({option.criterion for option in options}) != len(options):
+        raise RefusalError("ground_duplicate_improvement", "options repeat")
+    ranked: list[PlannedStep] = []
+    for option in options:
+        if option.criterion not in by_name:
+            raise RefusalError("ground_unknown_criterion",
+                               f"unknown criterion {option.criterion!r}")
+        _check(option.cost_cents, 1, 100_000_000,
+               "ground_improvement_cost", "cost_cents")
+        _check(option.gain_bp, 1, FULL_BP,
+               "ground_improvement_gain", "gain_bp")
+        criterion = by_name[option.criterion]
+        effective = min(option.gain_bp, FULL_BP - criterion.score_bp)
+        if effective == 0:
+            raise RefusalError("ground_no_gain",
+                               f"{option.criterion} is already flawless")
+        weighted = criterion.weight_bp * effective // FULL_BP
+        ranked.append(PlannedStep(
+            criterion=option.criterion, cost_cents=option.cost_cents,
+            effective_gain_bp=effective, weighted_gain_bp=weighted,
+            milli_bp_per_cent=weighted * 1_000 // option.cost_cents,
+            selected=False, cumulative_cost_cents=0))
+    ranked.sort(key=cmp_to_key(_more_efficient))
+    steps: list[PlannedStep] = []
+    spent = 0
+    gains: dict[str, int] = {}
+    for step in ranked:
+        selected = step.cost_cents <= budget_cents - spent
+        if selected:
+            spent += step.cost_cents
+            gains[step.criterion] = step.effective_gain_bp
+        steps.append(step._replace(selected=selected,
+                                   cumulative_cost_cents=spent))
+    projected = grade_ground(tuple(
+        criterion._replace(
+            score_bp=criterion.score_bp + gains.get(criterion.name, 0))
+        for criterion in criteria))
+    return ImprovementPlan(
+        tuple(steps),
+        tuple(step.criterion for step in steps if step.selected),
+        spent, budget_cents - spent, current.weighted_score_bp,
+        projected.weighted_score_bp, projected.grade,
+        projected.failing_criteria)
