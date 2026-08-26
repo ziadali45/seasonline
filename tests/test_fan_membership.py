@@ -1,6 +1,20 @@
-"""Fan membership board."""
+"""Fan membership: churn board, points tiers, expiry, migration."""
 
-from seasonline.fan_membership import MembershipTier, membership_board
+from collections.abc import Callable
+
+import pytest
+
+from seasonline.errors import RefusalError
+from seasonline.fan_membership import (
+    ActivityEntry,
+    ActivityRate,
+    LoyaltyTier,
+    MembershipTier,
+    accrue_points,
+    benefit_eligibility,
+    membership_board,
+    tier_for_points,
+)
 from tests.factories import refusal_batch
 
 
@@ -25,3 +39,90 @@ def test_membership_refusals() -> None:
         case("membership_no_tiers", lambda: membership_board([]))
         case("membership_count_negative",
          lambda: membership_board([MembershipTier("standard", -1, 0, 0, 1)]))
+
+
+TIERS = (
+    LoyaltyTier("bronze", 0, ("newsletter",)),
+    LoyaltyTier("silver", 1_000, ("priority_booking",)),
+    LoyaltyTier("gold", 3_000, ("lounge", "priority_booking")),
+    LoyaltyTier("platinum", 7_500, ("concierge",)),
+)
+RATES = (
+    ActivityRate("match_attendance", 120, 2_400),
+    ActivityRate("merchandise", 2),
+    ActivityRate("volunteering", 300, 900),
+)
+
+
+def test_points_accrual_applies_caps_per_activity() -> None:
+    accrual = accrue_points(RATES, (
+        ActivityEntry("volunteering", 4),
+        ActivityEntry("match_attendance", 10),
+        ActivityEntry("merchandise", 250),
+    ))
+    assert [(line.activity, line.units, line.uncapped_points, line.points,
+             line.capped) for line in accrual.lines] == [
+        ("match_attendance", 10, 1_200, 1_200, False),
+        ("merchandise", 250, 500, 500, False),
+        ("volunteering", 4, 1_200, 900, True)]
+    assert accrual.total_points == 2_600
+    assert accrual.capped_activities == ("volunteering",)
+    idle = accrue_points(RATES, ())
+    assert idle.total_points == 0
+    assert [line.points for line in idle.lines] == [0, 0, 0]
+    exact = accrue_points(RATES, (ActivityEntry("match_attendance", 20),))
+    assert exact.lines[0].points == 2_400
+    assert exact.lines[0].capped is False
+
+
+def test_tier_thresholds_at_boundaries() -> None:
+    points = (0, 999, 1_000, 2_999, 3_000, 7_499, 7_500, 99_999)
+    assert [tier_for_points(TIERS, value).name for value in points] == [
+        "bronze", "bronze", "silver", "silver",
+        "gold", "gold", "platinum", "platinum"]
+
+
+def test_benefit_eligibility_names_required_tier() -> None:
+    lounge = benefit_eligibility(TIERS, 2_600, "lounge")
+    assert (lounge.eligible, lounge.member_tier, lounge.required_tier,
+            lounge.points_shortfall) == (False, "silver", "gold", 400)
+    priority = benefit_eligibility(TIERS, 2_600, "priority_booking")
+    assert (priority.eligible, priority.required_tier,
+            priority.points_shortfall) == (True, "silver", 0)
+    assert benefit_eligibility(TIERS, 0, "newsletter").eligible is True
+    assert benefit_eligibility(TIERS, 7_500, "concierge").eligible is True
+
+
+@pytest.mark.parametrize(("call", "code"), [
+    (lambda: accrue_points((), ()), "membership_no_activities"),
+    (lambda: accrue_points((ActivityRate(" ", 1),), ()), "membership_activity"),
+    (lambda: accrue_points((ActivityRate("match", 0),), ()),
+     "membership_points_rate"),
+    (lambda: accrue_points((ActivityRate("match", 1, 0),), ()),
+     "membership_points_cap"),
+    (lambda: accrue_points(RATES + RATES[:1], ()),
+     "membership_duplicate_activity"),
+    (lambda: accrue_points(RATES, (ActivityEntry("away_trip", 1),)),
+     "membership_unknown_activity"),
+    (lambda: accrue_points(RATES, (ActivityEntry("merchandise", -1),)),
+     "membership_activity_units"),
+    (lambda: accrue_points(RATES, (ActivityEntry("merchandise", 1),
+                                   ActivityEntry("merchandise", 2))),
+     "membership_duplicate_activity"),
+    (lambda: tier_for_points((), 0), "membership_no_loyalty_tiers"),
+    (lambda: tier_for_points((LoyaltyTier("silver", 100),), 0),
+     "membership_base_tier"),
+    (lambda: tier_for_points((LoyaltyTier("bronze", 0),
+                              LoyaltyTier("silver", 0)), 0),
+     "membership_tier_thresholds"),
+    (lambda: tier_for_points(TIERS + TIERS[:1], 0),
+     "membership_duplicate_tier"),
+    (lambda: tier_for_points(TIERS, -1), "membership_points"),
+    (lambda: benefit_eligibility(TIERS, 0, " "), "membership_benefit"),
+    (lambda: benefit_eligibility(TIERS, 0, "helipad"),
+     "membership_unknown_benefit"),
+])
+def test_points_refusals(call: Callable[[], object], code: str) -> None:
+    with pytest.raises(RefusalError) as caught:
+        call()
+    assert caught.value.code == code
