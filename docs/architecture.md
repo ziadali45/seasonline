@@ -313,3 +313,14 @@ that know their board at compile time.  Pure engines added beside
 them -- Elo ratings, Poisson scorelines, seeded season simulation,
 travel routing and ticket pricing -- follow the same rule: declared
 inputs, integer outputs, typed refusals, no hidden state.
+
+The same pure-engine rule covers the planning engines added beside
+the boards: referee assignment, squad rotation and attendance
+forecasting; cashflow, transfer and sponsor valuation; volunteer
+rostering, pitch maintenance and kit inventory; derby policing,
+academy scholarships, ground grading and fan membership; kickoff
+slots, congestion windows, player load, travel carbon, transfer
+windows, media rights and the away-ticket ballot.  Each declares
+its inputs, refuses malformed ones with a stable code, and returns
+integers -- cents, basis points, minutes -- so a plan can be
+reproduced exactly from the same declared facts.
