@@ -2,9 +2,8 @@
 
 A zone's risk rating fixes its steward ratio and, for away zones,
 the segregation buffer withheld from sale.  Police grading
-combines expected crowd with history points; scarce stewards go
-to the highest-risk zones first so shortfalls are named where
-they fall.  Money is integer cents, rates integer basis points.
+combines crowd with history points; scarce stewards go to the
+highest-risk zones first.  Money is cents, rates basis points.
 """
 
 from collections.abc import Sequence
@@ -13,7 +12,8 @@ from typing import NamedTuple
 from seasonline.errors import RefusalError
 from seasonline.money import basis_points_of
 
-__all__ = ("DerbyPlan", "DerbyZone", "DerbyZoneLine", "derby_policing_plan")
+__all__ = ("DerbyPlan", "DerbyTopup", "DerbyZone", "DerbyZoneLine",
+           "derby_policing_plan", "derby_policing_topup")
 
 # Risk bands, highest first: minimum rating, name, occupants per
 # steward, segregation buffer bp of capacity.  One table owns both
@@ -98,8 +98,7 @@ def _validate_zones(zones: Sequence[DerbyZone]) -> None:
     _refuse(not zones, "derby_no_zones", "no zones declared")
     seen: set[str] = set()
     for zone in zones:
-        _refuse(not zone.zone_name.strip(), "derby_zone_name_blank",
-                "zone name must not be blank")
+        _refuse(not zone.zone_name.strip(), "derby_zone_name_blank", "blank zone name")
         _refuse(zone.zone_name in seen, "derby_zone_duplicate",
                 f"zone {zone.zone_name!r} declared twice")
         seen.add(zone.zone_name)
@@ -158,15 +157,14 @@ def derby_policing_plan(
     category is never graded on a different crowd than stewarded.
     """
     _validate_zones(zones)
-    _refuse(expected_crowd <= 0, "derby_crowd_not_positive",
-            "expected crowd must be positive")
+    _refuse(expected_crowd <= 0, "derby_crowd_not_positive", "crowd not positive")
     _refuse(not 0 <= history_points <= _MAX_HISTORY,
             "derby_history_out_of_range",
             f"history points must lie in 0..{_MAX_HISTORY}")
     _refuse(stewards_available < 0 or police_available < 0,
-            "derby_available_negative", "available heads must not be negative")
+            "derby_available_negative", "available heads negative")
     _refuse(steward_cost_cents < 0 or police_cost_cents < 0,
-            "derby_cost_negative", "deployment costs must not be negative")
+            "derby_cost_negative", "deployment costs negative")
     declared = sum(zone.zone_expected for zone in zones)
     _refuse(declared != expected_crowd, "derby_crowd_mismatch",
             f"zones expect {declared} but crowd is {expected_crowd}")
@@ -212,3 +210,60 @@ def derby_policing_plan(
         tuple(line.line_zone for line in lines if line.line_steward_shortfall),
         officers, police_short, steward_cost, police_cost, total_cost,
         verdict, tuple(lines))
+
+
+class DerbyTopup(NamedTuple):
+    """Effect of offering extra stewards and officers to a plan."""
+
+    topup_category: str
+    topup_useful_stewards: int
+    topup_useful_police: int
+    topup_surplus_stewards: int
+    topup_surplus_police: int
+    topup_steward_shortfall_after: int
+    topup_police_shortfall_after: int
+    topup_short_zones_after: tuple[str, ...]
+    topup_cost_cents: int
+    topup_verdict: str
+
+
+def derby_policing_topup(
+    zones: Sequence[DerbyZone],
+    *,
+    expected_crowd: int,
+    history_points: int,
+    stewards_available: int,
+    police_available: int,
+    extra_stewards: int,
+    extra_police: int,
+    steward_cost_cents: int,
+    police_cost_cents: int,
+) -> DerbyTopup:
+    """Price extra heads against the plan's named shortfalls.
+
+    Every offered head is paid for, useful or surplus; useful
+    heads are capped at the shortfall they close, and the
+    after-plan reuses the same allocation to name zones still short.
+    """
+    _refuse(extra_stewards < 0 or extra_police < 0,
+            "derby_topup_negative", "extra heads must not be negative")
+    before = derby_policing_plan(
+        zones, expected_crowd=expected_crowd, history_points=history_points,
+        stewards_available=stewards_available, police_available=police_available,
+        steward_cost_cents=steward_cost_cents, police_cost_cents=police_cost_cents)
+    after = derby_policing_plan(
+        zones, expected_crowd=expected_crowd, history_points=history_points,
+        stewards_available=stewards_available + extra_stewards,
+        police_available=police_available + extra_police,
+        steward_cost_cents=steward_cost_cents, police_cost_cents=police_cost_cents)
+    useful_stewards = min(extra_stewards, before.plan_steward_shortfall)
+    useful_police = min(extra_police, before.plan_police_shortfall)
+    verdict = ("already_ready" if before.plan_verdict == "ready" else
+               "gap_closed" if after.plan_verdict == "ready" else "gap_remains")
+    return DerbyTopup(
+        before.plan_category, useful_stewards, useful_police,
+        extra_stewards - useful_stewards, extra_police - useful_police,
+        after.plan_steward_shortfall, after.plan_police_shortfall,
+        after.plan_short_zones,
+        extra_stewards * steward_cost_cents + extra_police * police_cost_cents,
+        verdict)
