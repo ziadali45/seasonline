@@ -1,6 +1,12 @@
 """Derby policing and stewarding plan."""
 
-from seasonline.derby_policing import DerbyPlan, DerbyZone, derby_policing_plan
+from seasonline.derby_policing import (
+    DerbyPlan,
+    DerbyTopup,
+    DerbyZone,
+    derby_policing_plan,
+    derby_policing_topup,
+)
 from seasonline.errors import RefusalError
 from tests.factories import refusal_batch
 
@@ -115,3 +121,41 @@ def test_plan_refusals() -> None:
         batch.case("derby_available_negative",
                    lambda: _plan(stewards_available=-1))
         batch.case("derby_cost_negative", lambda: _plan(police_cost_cents=-1))
+
+
+def _topup(stewards: int, police: int, extra_stewards: int,
+           extra_police: int) -> DerbyTopup:
+    return derby_policing_topup(
+        ZONES, expected_crowd=21000, history_points=20,
+        stewards_available=stewards, police_available=police,
+        extra_stewards=extra_stewards, extra_police=extra_police,
+        steward_cost_cents=12000, police_cost_cents=45000)
+
+
+def test_topup_closes_gap_and_prices_surplus() -> None:
+    topup = _topup(100, 40, 90, 13)
+    assert topup.topup_category == "B"
+    assert (topup.topup_useful_stewards, topup.topup_useful_police) == (80, 13)
+    assert (topup.topup_surplus_stewards, topup.topup_surplus_police) == (10, 0)
+    assert topup.topup_steward_shortfall_after == 0
+    assert topup.topup_police_shortfall_after == 0
+    assert topup.topup_short_zones_after == ()
+    assert topup.topup_cost_cents == 1665000
+    assert topup.topup_verdict == "gap_closed"
+
+
+def test_topup_gap_remains_and_already_ready() -> None:
+    partial = _topup(100, 40, 50, 20)
+    assert partial.topup_verdict == "gap_remains"
+    assert partial.topup_steward_shortfall_after == 30
+    assert partial.topup_short_zones_after == ("Family", "East")
+    assert partial.topup_surplus_police == 7
+    assert partial.topup_cost_cents == 1500000
+    ready = _topup(200, 60, 5, 0)
+    assert ready.topup_verdict == "already_ready"
+    assert ready.topup_useful_stewards == 0
+    assert ready.topup_surplus_stewards == 5
+    assert ready.topup_cost_cents == 60000
+    with refusal_batch("derby_topup", RefusalError) as batch:
+        batch.case("derby_topup_negative", lambda: _topup(100, 40, -1, 0))
+        batch.case("derby_topup_negative", lambda: _topup(100, 40, 0, -1))
