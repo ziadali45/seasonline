@@ -149,9 +149,9 @@ def test_cli_operations_flow(seeded: str, capsys: pytest.CaptureFixture[str]) ->
     refreshed = _ok(capsys, seeded, "document", "refresh", "--as-of", "2026-09-01")
     assert "expiring" in refreshed
     _ok(capsys, seeded, "transfer", "request", "--player-id", "1",
-        "--to-team-id", "2", "--requested-on", "2026-10-01")
+        "--to-team-id", "2", "--requested-on", "2026-09-15")
     moved = _ok(capsys, seeded, "transfer", "decide", "--transfer-id", "1",
-                "--effective-on", "2026-10-05")
+                "--effective-on", "2026-09-20", "--clearance-certificate")
     assert "completed" in moved
 
 
