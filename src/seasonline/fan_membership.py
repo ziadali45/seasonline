@@ -127,7 +127,7 @@ def _check_tiers(tiers: tuple[LoyaltyTier, ...]) -> None:
                "minimum_points")
         _refuse_if(any(not b.strip() for b in tier.benefits)
                    or len(set(tier.benefits)) != len(tier.benefits),
-                   "membership_benefit", f"bad benefits in {tier.name}")
+                   "membership_tier_benefits", f"bad benefits in {tier.name}")
     _refuse_if(len({t.name for t in tiers}) != len(tiers),
                "membership_duplicate_tier", "tier names repeat")
     _refuse_if(tiers[0].minimum_points != 0, "membership_base_tier",
@@ -135,6 +135,10 @@ def _check_tiers(tiers: tuple[LoyaltyTier, ...]) -> None:
     _refuse_if(any(b.minimum_points <= a.minimum_points
                    for a, b in pairwise(tiers)),
                "membership_tier_thresholds", "thresholds increase")
+
+
+def _check_points(points: int) -> None:
+    _check(points, 0, 10_000_000, "membership_points", "points")
 
 
 def accrue_points(rates: tuple[ActivityRate, ...],
@@ -156,7 +160,7 @@ def accrue_points(rates: tuple[ActivityRate, ...],
                    "membership_unknown_activity", entry.activity)
         _check(entry.units, 0, 100_000, "membership_activity_units", "units")
         _refuse_if(entry.activity in units_by_activity,
-                   "membership_duplicate_activity", "entries repeat")
+                   "membership_duplicate_entry", "entries repeat")
         units_by_activity[entry.activity] = entry.units
     lines: list[AccrualLine] = []
     for rate in rates:
@@ -172,7 +176,7 @@ def accrue_points(rates: tuple[ActivityRate, ...],
 def tier_for_points(tiers: tuple[LoyaltyTier, ...], points: int) -> LoyaltyTier:
     """Highest tier whose threshold the points reach."""
     _check_tiers(tiers)
-    _check(points, 0, 10_000_000, "membership_points", "points")
+    _check_points(points)
     return max((tier for tier in tiers if points >= tier.minimum_points),
                key=lambda tier: tier.minimum_points)
 
@@ -181,7 +185,7 @@ def benefit_eligibility(tiers: tuple[LoyaltyTier, ...], points: int,
                         benefit: str) -> BenefitVerdict:
     """Check one benefit; the lowest tier offering it sets the bar."""
     _check_tiers(tiers)
-    _check(points, 0, 10_000_000, "membership_points", "points")
+    _check_points(points)
     _refuse_if(not benefit.strip(), "membership_benefit", "benefit is empty")
     offering = [tier for tier in tiers if benefit in tier.benefits]
     _refuse_if(not offering, "membership_unknown_benefit", benefit)
@@ -233,7 +237,7 @@ def expire_points(buckets: tuple[PointsBucket, ...], *,
     _refuse_if(not buckets, "membership_no_buckets", "no buckets declared")
     for bucket in buckets:
         _check(bucket.age_days, 0, 36_500, "membership_bucket_age", "age_days")
-        _check(bucket.points, 0, 10_000_000, "membership_points", "points")
+        _check_points(bucket.points)
     lines: list[tuple[int, int, str]] = []
     expired = expiring = surviving = 0
     for bucket in sorted(buckets, key=lambda b: -b.age_days):

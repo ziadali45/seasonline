@@ -108,7 +108,7 @@ def test_benefit_eligibility_names_required_tier() -> None:
      "membership_activity_units"),
     (lambda: accrue_points(RATES, (ActivityEntry("merchandise", 1),
                                    ActivityEntry("merchandise", 2))),
-     "membership_duplicate_activity"),
+     "membership_duplicate_entry"),
     (lambda: tier_for_points((), 0), "membership_no_loyalty_tiers"),
     (lambda: tier_for_points((LoyaltyTier("silver", 100),), 0), "membership_base_tier"),
     (lambda: tier_for_points((LoyaltyTier("bronze", 0),
