@@ -74,7 +74,6 @@ def test_group_price_and_breakeven() -> None:
         group_price(2000, 10, tiers=((10, 1000), (4, 2000)))
 
 
-
 def test_more_pricing_refusals() -> None:
     with pytest.raises(RefusalError):
         demand_at(2000, **{**BASE, "reference_price": 0})
