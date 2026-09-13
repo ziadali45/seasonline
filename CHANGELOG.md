@@ -4,6 +4,27 @@ All notable changes to Seasonline are recorded here. Versions follow
 semantic versioning; the version in `pyproject.toml` and
 `seasonline.__version__` move together with release tags.
 
+## 1.0.0 — 2026-12-27
+
+First stable release: integrity residuals closed and planning
+engines completed (505 commands; 38 entities, 23 reports,
+20 checks).
+
+- Appeal, refund, payment-party, transfer-gate, suspension
+  serving and cross-midnight occupancy residuals fixed with
+  typed refusals; declared planning boards register by prefix
+  and run generically as library surface.
+- Pure planning engines: Elo ratings, Poisson scorelines,
+  seeded season simulation, travel routing and carbon,
+  ticket pricing, kickoff slots, congestion, player load,
+  referee assignment, squad rotation, attendance, cashflow
+  and valuations, volunteer/pitch/kit, derby policing,
+  academy scholarships, ground grading, fan membership,
+  transfer windows, media rights and the away ballot.
+- Conversion: venue congestion, homegrown eligibility and
+  closeout sections split to single-subject modules;
+  function-local imports hoisted to module top.
+
 ## 0.9.0 — 2026-12-27
 
 Finals weekend, historical comparison, club finance,
