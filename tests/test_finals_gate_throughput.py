@@ -1,7 +1,7 @@
 """Finals gate throughput by entrance board."""
 
 from seasonline.finals_gate_throughput import GateflowRow, gateflow_board, gateflow_summary
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_gateflow_rates_binding_and_summary() -> None:
@@ -32,10 +32,4 @@ def test_gateflow_rates_binding_and_summary() -> None:
 
 
 def test_gateflow_refusals() -> None:
-    with refusal_batch("gateflow_refusals") as case:
-        case("gateflow_no_rows", lambda: gateflow_board(()))
-        case("gateflow_count_negative",
-             lambda: gateflow_board((GateflowRow("probe", -1, 0),)))
-        case("gateflow_floor_range",
-             lambda: gateflow_board((GateflowRow("probe", 10, 5),),
-                                    gateflow_floor_bp=10001))
+    board_refusals("gateflow", gateflow_board, GateflowRow)

@@ -11,55 +11,55 @@ from typing import NamedTuple
 from seasonline.errors import refuse_empty, refuse_negative
 from seasonline.errors import refuse_input_if as _density_bad
 
-__all__ = ("DensityBoard", "DensityLine", "DensityStand", "density_board")
+__all__ = ("CrowddensityBoard", "CrowddensityLine", "CrowddensityStand", "crowddensity_board")
 
 
-class DensityStand(NamedTuple):
+class CrowddensityStand(NamedTuple):
     """One stand's crowd and usable area in square metres."""
 
-    density_stand: str
-    density_crowd: int
-    density_area_m2: int
+    crowddensity_stand: str
+    crowddensity_crowd: int
+    crowddensity_area_m2: int
 
 
-class DensityLine(NamedTuple):
+class CrowddensityLine(NamedTuple):
     """Density verdict for one stand."""
 
-    density_line_stand: str
-    density_line_per_m2_bp: int
-    density_line_excess_people: int
-    density_line_verdict: str
+    crowddensity_line_stand: str
+    crowddensity_line_per_m2_bp: int
+    crowddensity_line_excess_people: int
+    crowddensity_line_verdict: str
 
 
-class DensityBoard(NamedTuple):
+class CrowddensityBoard(NamedTuple):
     """All stands with the count over safe density."""
 
-    density_lines: tuple[DensityLine, ...]
-    density_over_cap: int
-    density_binding_stand: str
+    crowddensity_lines: tuple[CrowddensityLine, ...]
+    crowddensity_over_cap: int
+    crowddensity_binding_stand: str
 
 
-def density_board(stands: Sequence[DensityStand], *,
-                  cap_per_m2_bp: int = 20000) -> DensityBoard:
+def crowddensity_board(stands: Sequence[CrowddensityStand], *,
+                  cap_per_m2_bp: int = 20000) -> CrowddensityBoard:
     """Persons-per-square-metre density against the cap."""
-    refuse_empty(stands, "density_no_stands", "no stands declared")
-    _density_bad(cap_per_m2_bp <= 0, "density_cap_not_positive",
+    refuse_empty(stands, "crowddensity_no_stands", "no stands declared")
+    _density_bad(cap_per_m2_bp <= 0, "crowddensity_cap_not_positive",
                  "density cap must be positive")
-    lines: list[DensityLine] = []
+    lines: list[CrowddensityLine] = []
     over = 0
     for stand in stands:
-        refuse_negative("density_count_negative",
-                        f"stand {stand.density_stand!r}", stand.density_crowd)
-        _density_bad(stand.density_area_m2 <= 0, "density_area_not_positive",
-                     f"stand {stand.density_stand!r} area must be positive")
-        per_m2_bp = stand.density_crowd * 10000 // stand.density_area_m2
-        capacity = cap_per_m2_bp * stand.density_area_m2 // 10000
-        excess = max(0, stand.density_crowd - capacity)
+        refuse_negative("crowddensity_count_negative",
+                        f"stand {stand.crowddensity_stand!r}", stand.crowddensity_crowd)
+        _density_bad(stand.crowddensity_area_m2 <= 0, "crowddensity_area_not_positive",
+                     f"stand {stand.crowddensity_stand!r} area must be positive")
+        per_m2_bp = stand.crowddensity_crowd * 10000 // stand.crowddensity_area_m2
+        capacity = cap_per_m2_bp * stand.crowddensity_area_m2 // 10000
+        excess = max(0, stand.crowddensity_crowd - capacity)
         verdict = ("over_cap" if excess
                    else "at_cap" if per_m2_bp >= cap_per_m2_bp * 9 // 10
                    else "within_cap")
         over += verdict == "over_cap"
-        lines.append(DensityLine(stand.density_stand, per_m2_bp, excess,
+        lines.append(CrowddensityLine(stand.crowddensity_stand, per_m2_bp, excess,
                                  verdict))
-    lines.sort(key=lambda line: -line.density_line_per_m2_bp)
-    return DensityBoard(tuple(lines), over, lines[0].density_line_stand)
+    lines.sort(key=lambda line: -line.crowddensity_line_per_m2_bp)
+    return CrowddensityBoard(tuple(lines), over, lines[0].crowddensity_line_stand)

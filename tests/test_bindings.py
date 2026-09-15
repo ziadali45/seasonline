@@ -47,7 +47,7 @@ def test_bound_handlers_cover_domain_verbs() -> None:
     assert set(BOUND) <= set(HANDLERS)
 
 
-def test_bind_alias_defaults_and_falsy_fallback() -> None:
+def test_bind_alias_defaults_and_explicit_falsy_kept() -> None:
     seen: dict[str, object] = {}
 
     def fake(repo: object, *, fine_cents: int = 0, pitch: int = 1,
@@ -60,7 +60,9 @@ def test_bind_alias_defaults_and_falsy_fallback() -> None:
     handler = bind("fake_probe", fake)
     bind_result = handler(None, {"fine": 250, "pitch": 0, "warn_days": 0,
                                 "approve": 0}, "sec", "2026-09-01T00:00:00Z")
-    assert bind_result == {"fine_cents": 250, "pitch": 1, "warn_days": 0,
+    # Explicit falsy values reach the domain to judge; only a
+    # missing/None argument falls back to the parameter default.
+    assert bind_result == {"fine_cents": 250, "pitch": 0, "warn_days": 0,
                       "approve": False, "actor": "sec",
                       "at": "2026-09-01T00:00:00Z"}
     del BOUND["fake_probe"]

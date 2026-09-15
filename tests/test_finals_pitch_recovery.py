@@ -1,7 +1,7 @@
 """Finals pitch recovery by zone board."""
 
 from seasonline.finals_pitch_recovery import TurfrecoverRow, turfrecover_board, turfrecover_summary
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_turfrecover_rates_binding_and_summary() -> None:
@@ -26,10 +26,4 @@ def test_turfrecover_rates_binding_and_summary() -> None:
 
 
 def test_turfrecover_refusals() -> None:
-    with refusal_batch("turfrecover_refusals") as case:
-        case("turfrecover_no_rows", lambda: turfrecover_board(()))
-        case("turfrecover_count_negative",
-             lambda: turfrecover_board((TurfrecoverRow("probe", -1, 0),)))
-        case("turfrecover_floor_range",
-             lambda: turfrecover_board((TurfrecoverRow("probe", 10, 5),),
-                                    turfrecover_floor_bp=10001))
+    board_refusals("turfrecover", turfrecover_board, TurfrecoverRow)

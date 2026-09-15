@@ -5,7 +5,7 @@ from seasonline.safeguarding_audit_actions import (
     auditclosure_board,
     auditclosure_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_auditclosure_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_auditclosure_rates_binding_and_summary() -> None:
 
 
 def test_auditclosure_refusals() -> None:
-    with refusal_batch("auditclosure_refusals") as case:
-        case("auditclosure_no_rows", lambda: auditclosure_board(()))
-        case("auditclosure_count_negative",
-             lambda: auditclosure_board((AuditclosureRow("probe", -1, 0),)))
-        case("auditclosure_floor_range",
-             lambda: auditclosure_board((AuditclosureRow("probe", 10, 5),),
-                                    auditclosure_floor_bp=10001))
+    board_refusals("auditclosure", auditclosure_board, AuditclosureRow)

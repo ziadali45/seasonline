@@ -5,7 +5,7 @@ from seasonline.safeguarding_case_closure import (
     caseclosure_board,
     caseclosure_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_caseclosure_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_caseclosure_rates_binding_and_summary() -> None:
 
 
 def test_caseclosure_refusals() -> None:
-    with refusal_batch("caseclosure_refusals") as case:
-        case("caseclosure_no_rows", lambda: caseclosure_board(()))
-        case("caseclosure_count_negative",
-             lambda: caseclosure_board((CaseclosureRow("probe", -1, 0),)))
-        case("caseclosure_floor_range",
-             lambda: caseclosure_board((CaseclosureRow("probe", 10, 5),),
-                                    caseclosure_floor_bp=10001))
+    board_refusals("caseclosure", caseclosure_board, CaseclosureRow)

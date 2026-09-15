@@ -11,6 +11,8 @@ declare("fee-schedule", (*SEASON_NAME,
         F("late_fee_basis_points", "int", default=0, minimum=0, maximum=10000),
         F("instalments", "int", default=1, minimum=1, maximum=24), F("notes"),),
     statuses=("draft", "active", "retired", "archived"),
+    transitions={"draft": ("active", "archived"), "active": ("retired", "archived"),
+                 "retired": ("archived",), "archived": ()},
     unique=(("season_id", "name"),), domain_managed=False)
 
 declare("invoice", (ref("season_id", "season", required=True), ref("team_id", "team"),
@@ -18,12 +20,12 @@ declare("invoice", (ref("season_id", "season", required=True), ref("team_id", "t
         ref("fee_schedule_id", "fee-schedule"),
         req("issued_on", "date"), req("due_on", "date"), req("description"),
         derived("total_cents", "cents"), derived("paid_cents", "cents"),
-        derived("credited_cents", "cents"), derived("balance_cents", "cents"),),
+        derived("credited_cents", "cents"), derived("balance_cents", "cents", minimum=None),),
     statuses=("draft", "issued", "part-paid", "paid", "overdue", "void", "written-off"),
     label_field="description",)
 
 declare("invoice-line", (ref("invoice_id", "invoice", required=True), req("description"),
-        req("quantity", "int", minimum=1, maximum=100000), req("unit_cents", "cents"),
+        req("quantity", "int", minimum=1, maximum=100000), req("unit_cents", "cents", minimum=0),
         derived("amount_cents", "cents"),),
     statuses=("active", "void"), label_field="description",)
 
@@ -56,6 +58,8 @@ declare("sponsor", (req("name"), F("contact_name"), F("contact_email"), F("packa
         F("amount_cents", "cents", default=0, minimum=0), F("starts_on", "date"),
         F("ends_on", "date"), derived("invoiced_cents", "cents"),),
     statuses=("prospect", "active", "expired", "archived"),
+    transitions={"prospect": ("active", "archived"), "active": ("expired", "archived"),
+                 "expired": ("active", "archived"), "archived": ()},
     unique=(("name",),), domain_managed=False)
 
 declare("write-off-request", (ref("invoice_id", "invoice", required=True),

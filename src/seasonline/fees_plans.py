@@ -9,7 +9,7 @@ complete only when every instalment is covered.
 
 from __future__ import annotations
 
-from seasonline.domain_fees import refresh_invoice
+from seasonline.domain_fees import invoice_totals
 from seasonline.errors import RefusalError
 from seasonline.fees_planning import instalment_plan
 from seasonline.repository import Repository
@@ -20,7 +20,7 @@ def plan_status(repo: Repository, invoice_id: int, *, count: int, first_due: str
     as_of: str, cadence: str = "monthly") -> dict[str, object]:
     """Instalment-by-instalment status of an invoice payment plan."""
     plan_on = parse_date(as_of, field="as_of")
-    plan_invoice = refresh_invoice(repo, invoice_id, at=f"{as_of}T00:00:00Z")
+    plan_invoice = invoice_totals(repo, invoice_id)
     total_cents = int(plan_invoice["total_cents"] or 0)
     if total_cents <= 0:
         raise RefusalError("plan_invoice_empty",

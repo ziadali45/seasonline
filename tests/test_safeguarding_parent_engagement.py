@@ -5,7 +5,7 @@ from seasonline.safeguarding_parent_engagement import (
     parentreach_board,
     parentreach_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_parentreach_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_parentreach_rates_binding_and_summary() -> None:
 
 
 def test_parentreach_refusals() -> None:
-    with refusal_batch("parentreach_refusals") as case:
-        case("parentreach_no_rows", lambda: parentreach_board(()))
-        case("parentreach_count_negative",
-             lambda: parentreach_board((ParentreachRow("probe", -1, 0),)))
-        case("parentreach_floor_range",
-             lambda: parentreach_board((ParentreachRow("probe", 10, 5),),
-                                    parentreach_floor_bp=10001))
+    board_refusals("parentreach", parentreach_board, ParentreachRow)

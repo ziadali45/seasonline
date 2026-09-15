@@ -5,7 +5,7 @@ from seasonline.safeguarding_medical_consent import (
     consentcover_board,
     consentcover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_consentcover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_consentcover_rates_binding_and_summary() -> None:
 
 
 def test_consentcover_refusals() -> None:
-    with refusal_batch("consentcover_refusals") as case:
-        case("consentcover_no_rows", lambda: consentcover_board(()))
-        case("consentcover_count_negative",
-             lambda: consentcover_board((ConsentcoverRow("probe", -1, 0),)))
-        case("consentcover_floor_range",
-             lambda: consentcover_board((ConsentcoverRow("probe", 10, 5),),
-                                    consentcover_floor_bp=10001))
+    board_refusals("consentcover", consentcover_board, ConsentcoverRow)

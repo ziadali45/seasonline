@@ -13,12 +13,12 @@ from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _recognition_bad
 from seasonline.errors import refuse_negative, refuse_range
-from seasonline.money import basis_points_of
+from seasonline.money import basis_points_of, split_cents
 from seasonline.sponsor_recognition import (
     recognition_schedule,
     sponsor_recognition,
 )
-from seasonline.timeutil import parse_date
+from seasonline.timeutil import add_months, parse_date
 
 
 class CashForecastMonth(NamedTuple):
@@ -45,8 +45,6 @@ def sponsor_cash_forecast(sponsors: Sequence[tuple[str, int, int, str, str, int]
     no expected cash inside the horizon still appear, so a dry
     month reads as zero rather than missing.
     """
-    from seasonline.money import split_cents
-    from seasonline.timeutil import add_months
 
     _recognition_bad(not sponsors, "forecast_sponsors_empty", "at least one sponsor is required")
     refuse_range(horizon_months, 1, 24, 'forecast_horizon', 'forecast horizon', ' months')

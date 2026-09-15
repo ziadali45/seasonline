@@ -5,7 +5,7 @@ from seasonline.finance_retail_margin import (
     retailmargin_board,
     retailmargin_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_retailmargin_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_retailmargin_rates_binding_and_summary() -> None:
 
 
 def test_retailmargin_refusals() -> None:
-    with refusal_batch("retailmargin_refusals") as case:
-        case("retailmargin_no_rows", lambda: retailmargin_board(()))
-        case("retailmargin_count_negative",
-             lambda: retailmargin_board((RetailmarginRow("probe", -1, 0),)))
-        case("retailmargin_floor_range",
-             lambda: retailmargin_board((RetailmarginRow("probe", 10, 5),),
-                                    retailmargin_floor_bp=10001))
+    board_refusals("retailmargin", retailmargin_board, RetailmarginRow)

@@ -75,35 +75,59 @@ def table_cell(row: dict[str, object], key: str) -> int:
     return value
 
 
-def deduction_totals(repo: Repository, division_id: int) -> dict[int, int]:
+def deduction_totals(repo: Repository, division_id: int, *,
+                     as_of: str) -> dict[int, int]:
     """Applied points deductions per team: decided cases only.
 
     An appealed case is not decided, so its deduction is suspended
     from the table until the appeal resolves -- the audit view shows
-    it as recorded-but-not-applied in the meantime.
+    it as recorded-but-not-applied in the meantime.  A deduction
+    decided after ``as_of`` never leaks into an earlier table;
+    legacy rows without a stored decision date still count, since
+    their decision date is genuinely unknown.
     """
+    through = parse_date(as_of, field="as_of").isoformat()
     return {int(row["team_id"]): int(row["total"]) for row in repo.store.query(
         "SELECT c.team_id, SUM(c.points_deducted) AS total"
         " FROM discipline_cases c" + CASE_TEAM_JOIN +
         " WHERE t.division_id = ? AND c.status = 'decided'"
-        " AND c.team_id IS NOT NULL GROUP BY c.team_id", (division_id,))}
+        " AND c.team_id IS NOT NULL"
+        " AND (c.decided_on IS NULL OR c.decided_on <= ?)"
+        " GROUP BY c.team_id", (division_id, through))}
 
 
-def disciplinary_totals(repo: Repository, division_id: int) -> dict[int, int]:
-    """Card points per team (yellow 1, red 3) for the tiebreak chain."""
+def disciplinary_totals(repo: Repository, division_id: int, *,
+                        as_of: str) -> dict[int, int]:
+    """Card points per team (yellow 1, red 3) for the tiebreak chain.
+
+    Only cards on played/forfeited fixtures on or before ``as_of``
+    count, so an as-of table never leaks future or unplayed cards.
+    """
+    through = parse_date(as_of, field="as_of").isoformat()
     return {int(row["team_id"]): int(row["total"]) for row in repo.store.query(
         "SELECT e.team_id, SUM(" + CARD_POINTS_CASE + ") AS total"
         " FROM match_events e"
         + EVENT_FIXTURE_JOIN + " WHERE f.division_id = ?"
         " AND e.event_type IN ('yellow-card','red-card')"
-        " AND e.status != 'void' GROUP BY e.team_id", (division_id,))}
+        " AND e.status != 'void' AND f.scheduled_on <= ?"
+        " AND f.status IN ('played','forfeited') GROUP BY e.team_id",
+        (division_id, through))}
 
 
 def division_teams(repo: Repository, division_id: int) -> list[tuple[int, str]]:
-    """Non-archived division teams as (id, name), name order."""
+    """Division teams as (id, name), name order.
+
+    Archived teams with counted results stay: archiving a team that has
+    played must not break the table its results belong to.  Archived
+    teams with no results are excluded.
+    """
     return [(int(row["id"]), str(row["name"])) for row in repo.store.query(
-        "SELECT id, name FROM teams WHERE division_id = ?"
-        " AND status != 'archived' ORDER BY name", (division_id,))]
+        "SELECT t.id, t.name FROM teams t WHERE t.division_id = ?"
+        " AND (t.status != 'archived' OR EXISTS (SELECT 1 FROM fixtures f"
+        " JOIN results r ON r.fixture_id = f.id WHERE f.division_id = ?"
+        " AND r.status != 'void'"
+        " AND t.id IN (f.home_team_id, f.away_team_id))) ORDER BY t.name",
+        (division_id, division_id))]
 
 
 def standings(repo: Repository, division_id: int, *, as_of: str) -> list[dict[str, object]]:
@@ -111,8 +135,8 @@ def standings(repo: Repository, division_id: int, *, as_of: str) -> list[dict[st
     division, season = division_season(repo, division_id)
     table = compute_table(division_teams(repo, division_id),
         result_tuples(counted_results(repo, division_id, as_of=as_of)), scoring=scoring_of(season),
-        deductions=deduction_totals(repo, division_id),
-        disciplinary=disciplinary_totals(repo, division_id),)
+        deductions=deduction_totals(repo, division_id, as_of=as_of),
+        disciplinary=disciplinary_totals(repo, division_id, as_of=as_of),)
     promotion = int(division["promotion_places"])
     relegation = int(division["relegation_places"])
     rows: list[dict[str, object]] = []
@@ -155,7 +179,7 @@ def season_outcomes(repo: Repository, division_id: int, *, as_of: str) -> dict[s
     return {"division_id": division_id, "as_of": as_of,
         "complete": remaining == 0 and played > 0, "fixtures_played": played,
         "fixtures_remaining": remaining,
-        "champion": table[0]["team"] if table and remaining == 0 else None,
+        "champion": table[0]["team"] if table and remaining == 0 and played else None,
         "leader": table[0]["team"] if table else None, "promoted": [row["team"] for row in table
                      if row["zone"] == "promotion"], "relegated": [row["team"] for row in table
                       if row["zone"] == "relegation"],}

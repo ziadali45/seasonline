@@ -5,7 +5,7 @@ from seasonline.finals_accreditation_desks import (
     accreditationfill_board,
     accreditationfill_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_accreditationfill_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_accreditationfill_rates_binding_and_summary() -> None:
 
 
 def test_accreditationfill_refusals() -> None:
-    with refusal_batch("accreditationfill_refusals") as case:
-        case("accreditationfill_no_rows", lambda: accreditationfill_board(()))
-        case("accreditationfill_count_negative",
-             lambda: accreditationfill_board((AccreditationfillRow("probe", -1, 0),)))
-        case("accreditationfill_floor_range",
-             lambda: accreditationfill_board((AccreditationfillRow("probe", 10, 5),),
-                                    accreditationfill_floor_bp=10001))
+    board_refusals("accreditationfill", accreditationfill_board, AccreditationfillRow)

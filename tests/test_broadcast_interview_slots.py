@@ -5,7 +5,7 @@ from seasonline.broadcast_interview_slots import (
     interviewfill_board,
     interviewfill_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_interviewfill_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_interviewfill_rates_binding_and_summary() -> None:
 
 
 def test_interviewfill_refusals() -> None:
-    with refusal_batch("interviewfill_refusals") as case:
-        case("interviewfill_no_rows", lambda: interviewfill_board(()))
-        case("interviewfill_count_negative",
-             lambda: interviewfill_board((InterviewfillRow("probe", -1, 0),)))
-        case("interviewfill_floor_range",
-             lambda: interviewfill_board((InterviewfillRow("probe", 10, 5),),
-                                    interviewfill_floor_bp=10001))
+    board_refusals("interviewfill", interviewfill_board, InterviewfillRow)

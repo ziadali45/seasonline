@@ -5,7 +5,7 @@ from seasonline.finance_debt_service import (
     debtcover_board,
     debtcover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_debtcover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_debtcover_rates_binding_and_summary() -> None:
 
 
 def test_debtcover_refusals() -> None:
-    with refusal_batch("debtcover_refusals") as case:
-        case("debtcover_no_rows", lambda: debtcover_board(()))
-        case("debtcover_count_negative",
-             lambda: debtcover_board((DebtcoverRow("probe", -1, 0),)))
-        case("debtcover_floor_range",
-             lambda: debtcover_board((DebtcoverRow("probe", 10, 5),),
-                                    debtcover_floor_bp=10001))
+    board_refusals("debtcover", debtcover_board, DebtcoverRow)

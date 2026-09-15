@@ -5,7 +5,7 @@ from seasonline.safeguarding_education_sessions import (
     educationcover_board,
     educationcover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_educationcover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_educationcover_rates_binding_and_summary() -> None:
 
 
 def test_educationcover_refusals() -> None:
-    with refusal_batch("educationcover_refusals") as case:
-        case("educationcover_no_rows", lambda: educationcover_board(()))
-        case("educationcover_count_negative",
-             lambda: educationcover_board((EducationcoverRow("probe", -1, 0),)))
-        case("educationcover_floor_range",
-             lambda: educationcover_board((EducationcoverRow("probe", 10, 5),),
-                                    educationcover_floor_bp=10001))
+    board_refusals("educationcover", educationcover_board, EducationcoverRow)

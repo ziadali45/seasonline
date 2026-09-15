@@ -5,7 +5,7 @@ from seasonline.history_transfer_spend import (
     spendcover_board,
     spendcover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_spendcover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_spendcover_rates_binding_and_summary() -> None:
 
 
 def test_spendcover_refusals() -> None:
-    with refusal_batch("spendcover_refusals") as case:
-        case("spendcover_no_rows", lambda: spendcover_board(()))
-        case("spendcover_count_negative",
-             lambda: spendcover_board((SpendcoverRow("probe", -1, 0),)))
-        case("spendcover_floor_range",
-             lambda: spendcover_board((SpendcoverRow("probe", 10, 5),),
-                                    spendcover_floor_bp=10001))
+    board_refusals("spendcover", spendcover_board, SpendcoverRow)

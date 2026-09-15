@@ -10,65 +10,66 @@ from typing import NamedTuple
 
 from seasonline.judged_board import judge_board, summary_verdict
 
-__all__ = ("TravelcoverBoard", "TravelcoverLine", "TravelcoverRow",
-           "TravelcoverSummary", "travelcover_board", "travelcover_summary")
+__all__ = ("TravelsupervisionBoard", "TravelsupervisionLine", "TravelsupervisionRow",
+           "TravelsupervisionSummary", "travelsupervision_board", "travelsupervision_summary")
 
 
-class TravelcoverRow(NamedTuple):
+class TravelsupervisionRow(NamedTuple):
     """Declared youth travel supervision ratio cover facts for one row."""
 
-    travelcover_row_name: str
-    travelcover_row_journeys: int
-    travelcover_row_supervised: int
+    travelsupervision_row_name: str
+    travelsupervision_row_journeys: int
+    travelsupervision_row_supervised: int
 
 
-class TravelcoverLine(NamedTuple):
+class TravelsupervisionLine(NamedTuple):
     """Judged youth travel supervision ratio cover line for one row."""
 
-    travelcover_line_name: str
-    travelcover_line_journeys: int
-    travelcover_line_supervised: int
-    travelcover_line_rate_bp: int
-    travelcover_line_spare: int
-    travelcover_line_verdict: str
+    travelsupervision_line_name: str
+    travelsupervision_line_journeys: int
+    travelsupervision_line_supervised: int
+    travelsupervision_line_rate_bp: int
+    travelsupervision_line_spare: int
+    travelsupervision_line_verdict: str
 
 
-class TravelcoverBoard(NamedTuple):
+class TravelsupervisionBoard(NamedTuple):
     """All youth travel supervision ratio cover lines with the binding row named."""
 
-    travelcover_lines: tuple[TravelcoverLine, ...]
-    travelcover_binding: str
-    travelcover_overall_bp: int
-    travelcover_total_spare: int
+    travelsupervision_lines: tuple[TravelsupervisionLine, ...]
+    travelsupervision_binding: str
+    travelsupervision_overall_bp: int
+    travelsupervision_total_spare: int
 
 
-class TravelcoverSummary(NamedTuple):
+class TravelsupervisionSummary(NamedTuple):
     """Headline youth travel supervision ratio cover summary for operators."""
 
-    travelcover_summary_verdict: str
-    travelcover_summary_binding: str
-    travelcover_summary_overall_bp: int
+    travelsupervision_summary_verdict: str
+    travelsupervision_summary_binding: str
+    travelsupervision_summary_overall_bp: int
 
 
-def travelcover_board(rows: Sequence[TravelcoverRow], *,
-                   travelcover_floor_bp: int = 9000) -> TravelcoverBoard:
+def travelsupervision_board(rows: Sequence[TravelsupervisionRow], *,
+                   travelsupervision_floor_bp: int = 9000) -> TravelsupervisionBoard:
     """Judge youth travel supervision ratio cover row by row against the floor."""
-    travelcover_judged = judge_board(
-        tuple((row.travelcover_row_name, row.travelcover_row_journeys,
-               row.travelcover_row_supervised) for row in rows),
-        floor_bp=travelcover_floor_bp,
-        verdicts=("travelcover_unsupervised", "travelcover_thin", "travelcover_supervised"),
-        prefix="travelcover", binding_by_rate=True)
-    return TravelcoverBoard(
-        tuple(TravelcoverLine(*line) for line in travelcover_judged.judged_lines),
-        travelcover_judged.judged_binding, travelcover_judged.judged_overall_bp,
-        travelcover_judged.judged_total_diff)
+    travelsupervision_judged = judge_board(
+        tuple((row.travelsupervision_row_name, row.travelsupervision_row_journeys,
+               row.travelsupervision_row_supervised) for row in rows),
+        floor_bp=travelsupervision_floor_bp,
+        verdicts=("travelsupervision_unsupervised", "travelsupervision_thin",
+                  "travelsupervision_supervised"),
+        prefix="travelsupervision", binding_by_rate=True)
+    return TravelsupervisionBoard(
+        tuple(TravelsupervisionLine(*line) for line in travelsupervision_judged.judged_lines),
+        travelsupervision_judged.judged_binding, travelsupervision_judged.judged_overall_bp,
+        travelsupervision_judged.judged_total_diff)
 
 
-def travelcover_summary(board: TravelcoverBoard, *,
-                   travelcover_floor_bp: int = 9000) -> TravelcoverSummary:
+def travelsupervision_summary(board: TravelsupervisionBoard, *,
+                   travelsupervision_floor_bp: int = 9000) -> TravelsupervisionSummary:
     """Headline verdict: overall rate against the declared floor."""
-    return TravelcoverSummary(
-        summary_verdict("travelcover", board.travelcover_overall_bp,
-                        travelcover_floor_bp),
-        board.travelcover_binding, board.travelcover_overall_bp)
+    return TravelsupervisionSummary(
+        summary_verdict("travelsupervision", board.travelsupervision_overall_bp,
+                        travelsupervision_floor_bp),
+        board.travelsupervision_binding, board.travelsupervision_overall_bp)

@@ -132,10 +132,13 @@ def _break_tie(group: list[TeamLine],
     ids = {line.team_id for line in group}
     mini_points = dict.fromkeys(ids, 0)
     mini_diff = dict.fromkeys(ids, 0)
+    mini_scored = dict.fromkeys(ids, 0)
     for home_id, away_id, home_score, away_score in [result for result in results
             if result[0] in ids and result[1] in ids]:
         mini_diff[home_id] += home_score - away_score
         mini_diff[away_id] += away_score - home_score
+        mini_scored[home_id] += home_score
+        mini_scored[away_id] += away_score
         if home_score > away_score:
             mini_points[home_id] += scoring.win
             mini_points[away_id] += scoring.loss
@@ -146,8 +149,11 @@ def _break_tie(group: list[TeamLine],
             mini_points[home_id] += scoring.draw
             mini_points[away_id] += scoring.draw
     return sorted(group,
+        # Same key as standings_form.head_to_head_order: mini points,
+        # mini difference, mini scored, overall difference/scored,
+        # disciplinary, name, id -- one ordering, two projections.
         key=lambda line: (-mini_points[line.team_id],
-            -mini_diff[line.team_id], -line.difference,
-            -line.score_for, line.disciplinary,
-            line.name,),
+            -mini_diff[line.team_id], -mini_scored[line.team_id],
+            -line.difference, -line.score_for, line.disciplinary,
+            line.name, line.team_id),
     )

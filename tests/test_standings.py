@@ -132,3 +132,26 @@ def test_scoring_of_and_table_cell_refusals(repo, setup) -> None:
     for test_bad in (True, "7", 7.0, None):
         with refused("standings_row_type", message="not an integer"):
             domain_standings.table_cell({"points": test_bad}, "points")
+
+
+def test_archived_team_with_results_stays_in_table(repo) -> None:
+    from seasonline.domain_standings import standings
+    from tests.factories import ACTOR, AT, league_setup, make_fixture
+
+    setup = league_setup(repo)
+    fixture = make_fixture(repo, setup)
+    record_result(repo, fixture, 2, 1)
+    beta = setup["teams"][1]
+    repo.transition("team", int(beta["id"]), "archived", actor=ACTOR, at=AT)
+    table = standings(repo, int(setup["division"]["id"]), as_of="2026-09-30")
+    assert [row["team"] for row in table] == ["Alpha", "Beta"]
+
+
+def test_mini_scored_breaks_tie_before_overall_difference() -> None:
+    # Cycle: all on 3 mini points; Alpha/Beta mini difference +1,
+    # Beta scored more in the mini-league.  Alpha's 10-0 outside win
+    # (points deducted back to a tie) must not outrank mini scored:
+    # the table key matches head_to_head_order exactly.
+    results = [(1, 2, 2, 0), (2, 3, 3, 0), (3, 1, 1, 0), (1, 4, 10, 0)]
+    table = compute_table(TEAMS, results, deductions={1: 3})
+    assert [line.team_id for line in table[:3]] == [2, 1, 3]

@@ -5,7 +5,7 @@ from seasonline.safeguarding_transport_checks import (
     transportcover_board,
     transportcover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_transportcover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_transportcover_rates_binding_and_summary() -> None:
 
 
 def test_transportcover_refusals() -> None:
-    with refusal_batch("transportcover_refusals") as case:
-        case("transportcover_no_rows", lambda: transportcover_board(()))
-        case("transportcover_count_negative",
-             lambda: transportcover_board((TransportcoverRow("probe", -1, 0),)))
-        case("transportcover_floor_range",
-             lambda: transportcover_board((TransportcoverRow("probe", 10, 5),),
-                                    transportcover_floor_bp=10001))
+    board_refusals("transportcover", transportcover_board, TransportcoverRow)

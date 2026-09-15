@@ -70,12 +70,15 @@ class Store:
         db_path = Path(path)
         if str(db_path) != ":memory:":
             db_path.parent.mkdir(parents=True, exist_ok=True)
+            if not db_path.exists():
+                # Born private: WAL sidecars inherit the database mode,
+                # so creating at 0600 closes the first-open window.
+                os.close(os.open(db_path, os.O_CREAT | os.O_WRONLY, 0o600))
         conn = _connect(str(db_path))
         conn.execute("PRAGMA journal_mode = WAL")
         store = cls(conn, db_path)
         store._migrate()
-        if str(db_path) != ":memory:":
-            os.chmod(db_path, 0o600)
+        store._chmod_files()
         return store
 
     def __enter__(self) -> Store:
@@ -96,6 +99,15 @@ class Store:
         db_path = Path(path)
         uri = "file:" + quote(str(db_path)) + "?mode=ro"
         return cls(_connect(uri, uri=True), db_path)
+
+    def _chmod_files(self) -> None:
+        """Database and WAL sidecars are operator-private (0600)."""
+        if str(self.path) == ":memory:":
+            return
+        for suffix in ("", "-wal", "-shm"):
+            sidecar = Path(str(self.path) + suffix)
+            if sidecar.exists():
+                os.chmod(sidecar, 0o600)
 
     def close(self) -> None:
         if not self._closed:
@@ -176,8 +188,28 @@ class Store:
         else:
             if outer:
                 self._conn.execute("COMMIT")
+                self._chmod_files()
         finally:
             self._depth -= 1
+
+    @contextmanager
+    def read_snapshot(self) -> Iterator[None]:
+        """One consistent read view across tables (deferred BEGIN).
+
+        Nested inside a write transaction it joins that boundary;
+        standalone it pins a snapshot so an export cannot mix rows
+        from before and after a concurrent commit.
+        """
+        if self._depth:
+            yield
+            return
+        self._conn.execute("BEGIN")
+        self._depth += 1
+        try:
+            yield
+        finally:
+            self._depth -= 1
+            self._conn.execute("ROLLBACK")
 
     @contextmanager
     def savepoint(self, name: str) -> Iterator[None]:
@@ -216,6 +248,10 @@ class Store:
 
     def execute(self, sql: str, params: Sequence[object] = ()) -> int:
         return self._cursor(sql, params).lastrowid or 0
+
+    def update(self, sql: str, params: Sequence[object] = ()) -> int:
+        """UPDATE/DELETE returning affected rows, so a no-op is visible."""
+        return self._cursor(sql, params).rowcount
 
     def union_rows(self, parts: Sequence[tuple[str, Sequence[object]]]) -> list[Row]:
         """Run same-shaped SELECTs as one UNION ALL (catalogue scans)."""
@@ -256,10 +292,13 @@ class Store:
         rows = self.query("SELECT * FROM audit_log ORDER BY id")
         prev = GENESIS_HASH
         for audit_row in rows:
+            try:
+                detail = json.loads(str(audit_row["detail"]))
+            except json.JSONDecodeError:
+                return False, int(audit_row["id"]), prev
             digest = self.audit_digest(at=str(audit_row["at"]), actor=str(audit_row["actor"]),
                 action=str(audit_row["action"]), entity=str(audit_row["entity"]),
-                entity_id=audit_row["entity_id"],
-                detail=json.loads(str(audit_row["detail"])), prev=prev)
+                entity_id=audit_row["entity_id"], detail=detail, prev=prev)
             if audit_row["prev_hash"] != prev or digest != audit_row["hash"]:
                 return False, int(audit_row["id"]), prev
             prev = digest

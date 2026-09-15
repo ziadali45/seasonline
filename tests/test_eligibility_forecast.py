@@ -130,7 +130,7 @@ def test_division_age_transition_board(repo: Repository) -> None:
 
 
 def test_homegrown_quota_board_ranks_shortfalls() -> None:
-    from seasonline.eligibility_forecast import HomegrownFact, homegrown_quota_board
+    from seasonline.eligibility_homegrown import HomegrownFact, homegrown_quota_board
 
     homegrown_board = homegrown_quota_board((
         HomegrownFact("Alpha", 20, 9), HomegrownFact("Beta", 18, 5),
@@ -152,7 +152,7 @@ def test_homegrown_quota_board_ranks_shortfalls() -> None:
 
 
 def test_season_homegrown_board_counts_history_years(repo: Repository) -> None:
-    from seasonline.eligibility_forecast import season_homegrown_board
+    from seasonline.eligibility_homegrown import season_homegrown_board
     from tests.factories import league_setup, make_player, register_for
 
     season_setup = league_setup(repo)
@@ -172,7 +172,7 @@ def test_season_homegrown_board_counts_history_years(repo: Repository) -> None:
 
 
 def test_squad_age_profile_exact_values() -> None:
-    from seasonline.eligibility_forecast import squad_age_profile
+    from seasonline.eligibility_homegrown import squad_age_profile
 
     squad_profile = squad_age_profile([18, 19, 24, 24, 31, 35], min_squad=6)
     assert squad_profile.profile_players == 6
@@ -219,7 +219,7 @@ def test_squad_age_profile_summary_row() -> None:
 
 
 def test_expiry_and_homegrown_summaries() -> None:
-    from seasonline.eligibility_forecast import HomegrownFact
+    from seasonline.eligibility_homegrown import HomegrownFact
     from seasonline.eligibility_summaries import (
         expiry_forecast_summary,
         homegrown_board_summary,

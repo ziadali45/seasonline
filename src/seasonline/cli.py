@@ -148,6 +148,10 @@ def _generic(repo: Repository, verb_name: str, namespace: argparse.Namespace,
              actor: str, at: str) -> Any:
     entity_name, action = verb_name.rsplit(" ", 1)
     spec = lookup(entity_name)
+    if spec.domain_managed and (action == "update"
+            or (action == "add" and not spec.generic_create)):
+        raise RefusalError("domain_managed_write",
+            f"{entity_name} is domain-managed; use its domain verbs")
     if action == "add":
         return repo.create(entity_name, _namespace_payload(namespace, spec), actor=actor, at=at)
     if action == "list":

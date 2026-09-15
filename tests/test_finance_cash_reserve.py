@@ -5,7 +5,7 @@ from seasonline.finance_cash_reserve import (
     reservecover_board,
     reservecover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_reservecover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_reservecover_rates_binding_and_summary() -> None:
 
 
 def test_reservecover_refusals() -> None:
-    with refusal_batch("reservecover_refusals") as case:
-        case("reservecover_no_rows", lambda: reservecover_board(()))
-        case("reservecover_count_negative",
-             lambda: reservecover_board((ReservecoverRow("probe", -1, 0),)))
-        case("reservecover_floor_range",
-             lambda: reservecover_board((ReservecoverRow("probe", 10, 5),),
-                                    reservecover_floor_bp=10001))
+    board_refusals("reservecover", reservecover_board, ReservecoverRow)

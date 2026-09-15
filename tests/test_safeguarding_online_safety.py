@@ -5,7 +5,7 @@ from seasonline.safeguarding_online_safety import (
     onlinecover_board,
     onlinecover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_onlinecover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_onlinecover_rates_binding_and_summary() -> None:
 
 
 def test_onlinecover_refusals() -> None:
-    with refusal_batch("onlinecover_refusals") as case:
-        case("onlinecover_no_rows", lambda: onlinecover_board(()))
-        case("onlinecover_count_negative",
-             lambda: onlinecover_board((OnlinecoverRow("probe", -1, 0),)))
-        case("onlinecover_floor_range",
-             lambda: onlinecover_board((OnlinecoverRow("probe", 10, 5),),
-                                    onlinecover_floor_bp=10001))
+    board_refusals("onlinecover", onlinecover_board, OnlinecoverRow)

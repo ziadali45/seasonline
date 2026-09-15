@@ -5,7 +5,7 @@ from seasonline.broadcast_camera_positions import (
     camerafit_board,
     camerafit_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_camerafit_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_camerafit_rates_binding_and_summary() -> None:
 
 
 def test_camerafit_refusals() -> None:
-    with refusal_batch("camerafit_refusals") as case:
-        case("camerafit_no_rows", lambda: camerafit_board(()))
-        case("camerafit_count_negative",
-             lambda: camerafit_board((CamerafitRow("probe", -1, 0),)))
-        case("camerafit_floor_range",
-             lambda: camerafit_board((CamerafitRow("probe", 10, 5),),
-                                    camerafit_floor_bp=10001))
+    board_refusals("camerafit", camerafit_board, CamerafitRow)

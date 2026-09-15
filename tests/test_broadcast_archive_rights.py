@@ -5,7 +5,7 @@ from seasonline.broadcast_archive_rights import (
     rightscover_board,
     rightscover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_rightscover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_rightscover_rates_binding_and_summary() -> None:
 
 
 def test_rightscover_refusals() -> None:
-    with refusal_batch("rightscover_refusals") as case:
-        case("rightscover_no_rows", lambda: rightscover_board(()))
-        case("rightscover_count_negative",
-             lambda: rightscover_board((RightscoverRow("probe", -1, 0),)))
-        case("rightscover_floor_range",
-             lambda: rightscover_board((RightscoverRow("probe", 10, 5),),
-                                    rightscover_floor_bp=10001))
+    board_refusals("rightscover", rightscover_board, RightscoverRow)

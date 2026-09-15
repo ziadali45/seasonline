@@ -11,6 +11,8 @@ running the real reschedule, and ``domain_scheduling`` re-exports
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from seasonline.fixture_constraints import CascadeFixture, reschedule_cascade
 from seasonline.repository import Repository, json_ids
 from seasonline.sql_shapes import assignment_fixture_join
@@ -29,23 +31,33 @@ def official_move_blockers(repo: Repository, fixture: Row, scheduled_on: str,
     division = repo.get("division", int(fixture["division_id"]))
     start, end = occupancy_window(kickoff_at, int(division["match_minutes"]),
                                   int(division["turnaround_minutes"]))
+    move_day = parse_date(scheduled_on, field="scheduled_on")
+    # Neighbouring days included: occupancy crosses midnight both
+    # ways, while the daily cap still counts only the move day.
     move_rows = repo.store.query(
-        "SELECT a.official_id, f.id AS other_id, f.kickoff_at,"
+        "SELECT a.official_id, f.id AS other_id, f.scheduled_on, f.kickoff_at,"
         " d.match_minutes, d.turnaround_minutes"
-        + assignment_fixture_join("f.scheduled_on = ? AND f.id != ?") +
+        + assignment_fixture_join(
+            "f.scheduled_on BETWEEN ? AND ? AND f.id != ?") +
         " AND a.status IN ('offered','confirmed')"
         " AND a.official_id IN (SELECT official_id FROM official_assignments"
         "   WHERE fixture_id = ? AND status IN ('offered','confirmed'))"
-        " ORDER BY a.official_id, f.kickoff_at",
-        (scheduled_on, int(fixture["id"]), int(fixture["id"])))
+        " ORDER BY a.official_id, f.scheduled_on, f.kickoff_at",
+        ((move_day - timedelta(days=1)).isoformat(),
+         (move_day + timedelta(days=1)).isoformat(),
+         int(fixture["id"]), int(fixture["id"])))
     move_found: list[str] = []
     per_official: dict[int, int] = {}
     for official_row in move_rows:
         official_id = int(official_row["official_id"])
-        per_official[official_id] = per_official.get(official_id, 0) + 1
+        if str(official_row["scheduled_on"]) == scheduled_on:
+            per_official[official_id] = per_official.get(official_id, 0) + 1
         move_start, move_end = occupancy_window(
             str(official_row["kickoff_at"]), int(official_row["match_minutes"]),
             int(official_row["turnaround_minutes"]))
+        offset = (parse_date(str(official_row["scheduled_on"])) - move_day).days * 1440
+        move_start += offset
+        move_end += offset
         if overlaps(start, end, move_start, move_end):
             move_found.append(
                 f"official_covers_fixture:{official_id}:{official_row['other_id']}")

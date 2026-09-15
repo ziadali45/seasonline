@@ -5,7 +5,7 @@ from seasonline.finance_transfer_amortisation import (
     amortcover_board,
     amortcover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_amortcover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_amortcover_rates_binding_and_summary() -> None:
 
 
 def test_amortcover_refusals() -> None:
-    with refusal_batch("amortcover_refusals") as case:
-        case("amortcover_no_rows", lambda: amortcover_board(()))
-        case("amortcover_count_negative",
-             lambda: amortcover_board((AmortcoverRow("probe", -1, 0),)))
-        case("amortcover_floor_range",
-             lambda: amortcover_board((AmortcoverRow("probe", 10, 5),),
-                                    amortcover_floor_bp=10001))
+    board_refusals("amortcover", amortcover_board, AmortcoverRow)

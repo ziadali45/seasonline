@@ -5,7 +5,7 @@ from seasonline.history_derby_balance import (
     derbybalance_board,
     derbybalance_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_derbybalance_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_derbybalance_rates_binding_and_summary() -> None:
 
 
 def test_derbybalance_refusals() -> None:
-    with refusal_batch("derbybalance_refusals") as case:
-        case("derbybalance_no_rows", lambda: derbybalance_board(()))
-        case("derbybalance_count_negative",
-             lambda: derbybalance_board((DerbybalanceRow("probe", -1, 0),)))
-        case("derbybalance_floor_range",
-             lambda: derbybalance_board((DerbybalanceRow("probe", 10, 5),),
-                                    derbybalance_floor_bp=10001))
+    board_refusals("derbybalance", derbybalance_board, DerbybalanceRow)

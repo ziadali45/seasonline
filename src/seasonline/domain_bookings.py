@@ -9,6 +9,8 @@ Requested bookings hold nothing -- only confirmed ones block.
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from seasonline.errors import InputError, RefusalError, collect_blockers, require_status
 from seasonline.repository import Repository, atomic
 from seasonline.sql_shapes import (
@@ -48,7 +50,7 @@ def booking_conflicts(
     repo: Repository, *, venue_id: int, pitch: int, booked_on: str,
     starts_at: str, ends_at: str, exclude_booking_id: int | None = None,) -> list[str]:
     """All reasons this pitch window is unavailable, empty when free."""
-    parse_date(booked_on, field="booked_on")
+    booking_day = parse_date(booked_on, field="booked_on")
     booking_start, booking_end = _window(starts_at, ends_at)
     booking_blockers = venue_gate_blockers(repo, venue_id, pitch, booking_start, booking_end)
     booking_conflicting_bookings = repo.store.query(
@@ -62,15 +64,22 @@ def booking_conflicts(
         if overlaps(booking_start, booking_end, other_start, booking_other_end):
             booking_blockers.append(f"pitch_booked:{pitch}:{other['starts_at']}"
                 f"-{other['ends_at']}:{other['purpose'] or 'event'}")
-    fixtures = repo.store.query("SELECT f.id, f.kickoff_at, d.match_minutes, d.turnaround_minutes"
+    # A late fixture's occupancy crosses midnight into the booking
+    # day, so yesterday's fixtures judge with a minute offset.
+    fixtures = repo.store.query("SELECT f.id, f.scheduled_on, f.kickoff_at,"
+        " d.match_minutes, d.turnaround_minutes"
         " FROM fixtures f" + FIXTURE_DIVISION_JOIN +
-        " WHERE f.venue_id = ? AND f.pitch = ? AND f.scheduled_on = ?"
-        " AND " + live_fixture_clause() + " ORDER BY f.kickoff_at",
-        (venue_id, pitch, booked_on),)
+        " WHERE f.venue_id = ? AND f.pitch = ? AND f.scheduled_on BETWEEN ? AND ?"
+        " AND " + live_fixture_clause() + " ORDER BY f.scheduled_on, f.kickoff_at",
+        (venue_id, pitch, (booking_day - timedelta(days=1)).isoformat(), booked_on),)
     for booking_booked_fixture in fixtures:
         booking_kickoff, booking_fixture_end = occupancy_window(
             str(booking_booked_fixture["kickoff_at"]), int(booking_booked_fixture["match_minutes"]),
             int(booking_booked_fixture["turnaround_minutes"]))
+        offset = (parse_date(str(booking_booked_fixture["scheduled_on"]))
+                  - booking_day).days * 1440
+        booking_kickoff += offset
+        booking_fixture_end += offset
         if overlaps(booking_start, booking_end, booking_kickoff, booking_fixture_end):
             booking_blockers.append(
                 f"pitch_hosts_fixture:{pitch}:{booking_booked_fixture['id']}"

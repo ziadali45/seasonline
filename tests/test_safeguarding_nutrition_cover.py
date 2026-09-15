@@ -5,7 +5,7 @@ from seasonline.safeguarding_nutrition_cover import (
     nutritioncover_board,
     nutritioncover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_nutritioncover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_nutritioncover_rates_binding_and_summary() -> None:
 
 
 def test_nutritioncover_refusals() -> None:
-    with refusal_batch("nutritioncover_refusals") as case:
-        case("nutritioncover_no_rows", lambda: nutritioncover_board(()))
-        case("nutritioncover_count_negative",
-             lambda: nutritioncover_board((NutritioncoverRow("probe", -1, 0),)))
-        case("nutritioncover_floor_range",
-             lambda: nutritioncover_board((NutritioncoverRow("probe", 10, 5),),
-                                    nutritioncover_floor_bp=10001))
+    board_refusals("nutritioncover", nutritioncover_board, NutritioncoverRow)

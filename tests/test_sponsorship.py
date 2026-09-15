@@ -211,15 +211,16 @@ def test_sponsor_invoice_link_maintains_invoiced_cents(repo, setup) -> None:
 def test_invoice_sponsor_migration_upgrades_older_database(tmp_path) -> None:
     from seasonline.store import MIGRATIONS, Store
 
-    assert MIGRATIONS[-1][:2] == (9, "invoice sponsor link")
+    assert (9, "invoice sponsor link") in [m[:2] for m in MIGRATIONS]
+    latest = MIGRATIONS[-1][0]
     db_file = tmp_path / "older.db"
     with Store.open(db_file) as fresh_store:
-        assert fresh_store.schema_version() == 9
+        assert fresh_store.schema_version() == latest
         fresh_store.execute("ALTER TABLE invoices DROP COLUMN sponsor_id")
         fresh_store.execute(
             "UPDATE schema_meta SET value = '8' WHERE key = 'schema_version'")
     with Store.open(db_file) as upgraded_store:
-        assert upgraded_store.schema_version() == 9
+        assert upgraded_store.schema_version() == latest
         columns = {row["name"] for row in upgraded_store.query(
             "PRAGMA table_info(invoices)", ())}
         assert "sponsor_id" in columns

@@ -155,7 +155,7 @@ def test_congestion_summary_exact() -> None:
 
 
 def test_venue_clash_lines_exact() -> None:
-    from seasonline.congestion_calendar import venue_clash_lines
+    from seasonline.congestion_venue import venue_clash_lines
 
     lines = venue_clash_lines((("Arena", "Premier", date(2026, 9, 12)),
         ("Arena", "Cup", date(2026, 9, 12)), ("Arena", "Premier", date(2026, 9, 19)),
@@ -175,7 +175,7 @@ def test_venue_clash_lines_exact() -> None:
 
 
 def test_postponement_candidates_exact() -> None:
-    from seasonline.congestion_calendar import postponement_candidates
+    from seasonline.congestion_venue import postponement_candidates
 
     candidates = postponement_candidates(SLOTS)
     assert candidates

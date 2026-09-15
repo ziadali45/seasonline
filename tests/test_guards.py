@@ -304,8 +304,8 @@ def test_latest_changelog_counts_match_registries() -> None:
 # measured remainder after the cleanup batches; they may only
 # fall -- a slice that touches a listed file fixes its slips
 # and lowers the baseline in the same commit.
-ARTIFACT_BASELINE = {"comma_nospace": 7, "open_space": 3,
-                     "close_space": 8, "blank_runs": 0}
+ARTIFACT_BASELINE = {"comma_nospace": 0, "open_space": 0,
+                     "close_space": 0, "blank_runs": 0}
 
 
 def _artifact_counts() -> dict[str, int]:
@@ -346,3 +346,23 @@ def test_formatting_artifacts_do_not_grow() -> None:
             for kind in ARTIFACT_BASELINE
             if measured[kind] > ARTIFACT_BASELINE[kind]}
     assert over == {}, f"formatting artifacts grew: {over}"
+
+
+def test_board_prefixes_are_unique() -> None:
+    """No two board modules share a class prefix.
+
+    A shared prefix makes imports ambiguous (two distinct
+    boards answering to the same class name) and inflates
+    duplicated declaration lines; each board owns its prefix.
+    """
+    seen: dict[str, str] = {}
+    collisions: dict[str, list[str]] = {}
+    for path in sorted(SRC.glob("*.py")):
+        for match in re.finditer(r"^class (\w+)Board\(NamedTuple\)",
+                                 path.read_text(encoding="utf-8"),
+                                 re.MULTILINE):
+            prefix = match.group(1)
+            if prefix in seen:
+                collisions.setdefault(prefix, [seen[prefix]]).append(path.name)
+            seen[prefix] = path.name
+    assert collisions == {}, f"board prefix collisions: {collisions}"

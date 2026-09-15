@@ -5,7 +5,7 @@ from seasonline.finals_hospitality_covers import (
     coverfill_board,
     coverfill_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_coverfill_rates_binding_and_summary() -> None:
@@ -30,10 +30,4 @@ def test_coverfill_rates_binding_and_summary() -> None:
 
 
 def test_coverfill_refusals() -> None:
-    with refusal_batch("coverfill_refusals") as case:
-        case("coverfill_no_rows", lambda: coverfill_board(()))
-        case("coverfill_count_negative",
-             lambda: coverfill_board((CoverfillRow("probe", -1, 0),)))
-        case("coverfill_floor_range",
-             lambda: coverfill_board((CoverfillRow("probe", 10, 5),),
-                                    coverfill_floor_bp=10001))
+    board_refusals("coverfill", coverfill_board, CoverfillRow)

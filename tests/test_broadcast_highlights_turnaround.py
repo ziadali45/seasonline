@@ -5,7 +5,7 @@ from seasonline.broadcast_highlights_turnaround import (
     highlightclock_board,
     highlightclock_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_highlightclock_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_highlightclock_rates_binding_and_summary() -> None:
 
 
 def test_highlightclock_refusals() -> None:
-    with refusal_batch("highlightclock_refusals") as case:
-        case("highlightclock_no_rows", lambda: highlightclock_board(()))
-        case("highlightclock_count_negative",
-             lambda: highlightclock_board((HighlightclockRow("probe", -1, 0),)))
-        case("highlightclock_floor_range",
-             lambda: highlightclock_board((HighlightclockRow("probe", 10, 5),),
-                                    highlightclock_floor_bp=10001))
+    board_refusals("highlightclock", highlightclock_board, HighlightclockRow)

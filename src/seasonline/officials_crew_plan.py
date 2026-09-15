@@ -9,6 +9,7 @@ existing callers keep one import home.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 from seasonline.errors import InputError, refuse_status
@@ -20,7 +21,7 @@ from seasonline.fixture_constraints import (
 from seasonline.repository import Repository
 from seasonline.sql_shapes import assignment_fixture_join
 from seasonline.store import Row
-from seasonline.timeutil import occupancy_window, overlaps
+from seasonline.timeutil import occupancy_window, overlaps, parse_date
 
 
 def _day_load(repo: Repository, fixture: Row, division: Row,
@@ -33,22 +34,29 @@ def _day_load(repo: Repository, fixture: Row, division: Row,
     start, end = occupancy_window(str(fixture["kickoff_at"]),
                                   int(division["match_minutes"]),
                                   int(division["turnaround_minutes"]))
+    fixture_day = parse_date(str(fixture["scheduled_on"]))
     load_rows = repo.store.query(
-        "SELECT a.official_id, a.fixture_id, f.kickoff_at, d.match_minutes,"
-        " d.turnaround_minutes"
-        + assignment_fixture_join("f.scheduled_on = ?") +
+        "SELECT a.official_id, a.fixture_id, f.scheduled_on, f.kickoff_at,"
+        " d.match_minutes, d.turnaround_minutes"
+        + assignment_fixture_join("f.scheduled_on BETWEEN ? AND ?") +
         " AND a.status IN ('offered','confirmed','completed') AND f.id != ?"
         + (" AND a.official_id = ?" if official_id is not None else ""),
-        (fixture["scheduled_on"], fixture["id"])
+        ((fixture_day - timedelta(days=1)).isoformat(),
+         (fixture_day + timedelta(days=1)).isoformat(), fixture["id"])
         + ((official_id,) if official_id is not None else ()))
     held: dict[int, int] = {}
     overlapping: dict[int, list[int]] = {}
     for assignment_row in load_rows:
         holder = int(assignment_row["official_id"])
-        held[holder] = held.get(holder, 0) + 1
+        if str(assignment_row["scheduled_on"]) == str(fixture["scheduled_on"]):
+            held[holder] = held.get(holder, 0) + 1
         held_start, held_end = occupancy_window(
             str(assignment_row["kickoff_at"]), int(assignment_row["match_minutes"]),
             int(assignment_row["turnaround_minutes"]))
+        offset = (parse_date(str(assignment_row["scheduled_on"]))
+                  - fixture_day).days * 1440
+        held_start += offset
+        held_end += offset
         if overlaps(start, end, held_start, held_end):
             overlapping.setdefault(holder, []).append(int(assignment_row["fixture_id"]))
     return held, overlapping

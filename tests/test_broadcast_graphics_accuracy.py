@@ -5,7 +5,7 @@ from seasonline.broadcast_graphics_accuracy import (
     graphicsrate_board,
     graphicsrate_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_graphicsrate_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_graphicsrate_rates_binding_and_summary() -> None:
 
 
 def test_graphicsrate_refusals() -> None:
-    with refusal_batch("graphicsrate_refusals") as case:
-        case("graphicsrate_no_rows", lambda: graphicsrate_board(()))
-        case("graphicsrate_count_negative",
-             lambda: graphicsrate_board((GraphicsrateRow("probe", -1, 0),)))
-        case("graphicsrate_floor_range",
-             lambda: graphicsrate_board((GraphicsrateRow("probe", 10, 5),),
-                                    graphicsrate_floor_bp=10001))
+    board_refusals("graphicsrate", graphicsrate_board, GraphicsrateRow)

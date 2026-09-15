@@ -5,7 +5,7 @@ from seasonline.broadcast_archive_ingest import (
     ingestrate_board,
     ingestrate_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_ingestrate_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_ingestrate_rates_binding_and_summary() -> None:
 
 
 def test_ingestrate_refusals() -> None:
-    with refusal_batch("ingestrate_refusals") as case:
-        case("ingestrate_no_rows", lambda: ingestrate_board(()))
-        case("ingestrate_count_negative",
-             lambda: ingestrate_board((IngestrateRow("probe", -1, 0),)))
-        case("ingestrate_floor_range",
-             lambda: ingestrate_board((IngestrateRow("probe", 10, 5),),
-                                    ingestrate_floor_bp=10001))
+    board_refusals("ingestrate", ingestrate_board, IngestrateRow)
