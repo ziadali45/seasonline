@@ -15,6 +15,7 @@ from seasonline.domain_payments import issue_credit_note
 from seasonline.errors import RefusalError
 from seasonline.fees_allocation import refund_proration
 from seasonline.money import allocate_cents
+from seasonline.refund_party import unwind_invoice_allocations
 from seasonline.repository import Repository, atomic
 from seasonline.store import Row
 from seasonline.timeutil import parse_date
@@ -38,6 +39,14 @@ def refund_withdrawal(
     if refund_invoice["status"] not in REFUNDABLE:
         raise RefusalError("refund_invoice_status",
             f"invoice is {refund_invoice['status']}; nothing to refund")
+    prior = repo.store.scalar_int(
+        "SELECT (SELECT COUNT(*) FROM payments WHERE invoice_id = ?"
+        " AND status = 'refunded' AND reference LIKE 'Withdrawal refund%')"
+        " + (SELECT COUNT(*) FROM credit_notes WHERE invoice_id = ?"
+        " AND reason LIKE 'Withdrawal refund%')", (invoice_id, invoice_id))
+    if prior:
+        raise RefusalError("refund_already",
+            f"invoice {invoice_id} already had a withdrawal refund")
     season = repo.get("season", int(refund_invoice["season_id"]))
     paid_cents = int(refund_invoice["paid_cents"] or 0)
     balance_cents = int(refund_invoice["balance_cents"] or 0)
@@ -48,10 +57,40 @@ def refund_withdrawal(
     credit_cents = allocate_cents(
         balance_cents, [refund.elapsed_days, refund.unused_days])[1] \
         if balance_cents > 0 else 0
+    # The credited leg: credit granted for the whole season is
+    # withdrawn for the unused fraction, newest notes first, so the
+    # invoice left behind is exactly the elapsed share across all
+    # three legs (cash, credit, open balance).
+    credited_cents = int(refund_invoice["credited_cents"] or 0)
+    credited_reversed = allocate_cents(
+        credited_cents, [refund.elapsed_days, refund.unused_days])[1] \
+        if credited_cents > 0 else 0
+    remaining_reversal = credited_reversed
+    for note in repo.list_rows("credit-note", status="applied",
+                               filters={"invoice_id": invoice_id}):
+        if remaining_reversal <= 0:
+            break
+        applied = int(note["applied_cents"] or 0)
+        take = min(applied, remaining_reversal)
+        if take:
+            repo.set_derived("credit-note", int(note["id"]),
+                             {"applied_cents": applied - take}, at=at)
+            remaining_reversal -= take
+    # The cash leg leaves held money: unwind the allocations that
+    # held it newest-first, then credit the same amount back so the
+    # invoice balance stays exactly the elapsed share.  Unwinding
+    # first also lifts the balance the credit-note cap judges.
+    if refund.refund_cents > 0:
+        unwound = unwind_invoice_allocations(
+            repo, invoice_id, refund.refund_cents, actor=actor, at=at,
+            reason=f"Withdrawal refund {withdrawn_on}")
+        if unwound != refund.refund_cents:
+            raise RefusalError("refund_unwind_short",
+                f"allocations cover {unwound} of {refund.refund_cents}")
     credit_note: Row | None = None
-    if credit_cents > 0:
+    if credit_cents + refund.refund_cents > 0:
         credit_note = issue_credit_note(
-            repo, invoice_id, amount_cents=credit_cents,
+            repo, invoice_id, amount_cents=credit_cents + refund.refund_cents,
             issued_on=withdrawn_on, actor=actor, at=at,
             reason=f"Withdrawal refund {withdrawn_on}")
     refund_payment: Row | None = None
@@ -74,6 +113,7 @@ def refund_withdrawal(
             "gross_refund_cents": refund.gross_refund_cents,
             "admin_fee_cents": admin_fee_cents,
             "credit_cents": credit_cents, "credit_note": credit_note,
+            "credited_reversed_cents": credited_reversed,
             "refund_payment": refund_payment,
             "elapsed_days": refund.elapsed_days,
             "unused_days": refund.unused_days,

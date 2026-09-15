@@ -29,20 +29,33 @@ from seasonline.reconciliation import repair_derived
 from seasonline.repository import Repository
 from seasonline.specs import all_entities, dependency_order
 from seasonline.specs import entity as lookup
-from seasonline.store import Store
+from seasonline.store import MIGRATIONS, Store
 
 BUNDLE_FORMAT = "seasonline-bundle/1"
 
+_SNAPSHOT_STATUS = {
+    "credit-note": (("applied_cents", ("applied", "void")),),
+    "communication": (("recipients", ("sent",)),),
+}
+
 
 def all_tables(repo: Repository) -> dict[str, list[dict[str, Any]]]:
-    """Every spec table's rows in id order: the one catalogue scan."""
-    return {table_spec.name: repo.store.query(f'SELECT * FROM "{table_spec.table}" ORDER BY id')
-        for table_spec in all_entities()}
+    """Every spec table's rows in id order: the one catalogue scan.
+
+    Read under one snapshot so full and season exports alike cannot
+    straddle a concurrent commit.
+    """
+    with repo.store.read_snapshot():
+        return {table_spec.name: repo.store.query(
+                    f'SELECT * FROM "{table_spec.table}" ORDER BY id')
+                for table_spec in all_entities()}
 
 
 def export_bundle(repo: Repository, *, exported_at: str) -> dict[str, Any]:
-    return {"format": BUNDLE_FORMAT, "exported_at": exported_at,
-        "schema_version": repo.store.schema_version(), "tables": all_tables(repo),}
+    # One read snapshot: tables cannot straddle a concurrent write.
+    with repo.store.read_snapshot():
+        return {"format": BUNDLE_FORMAT, "exported_at": exported_at,
+            "schema_version": repo.store.schema_version(), "tables": all_tables(repo),}
 
 
 def bundle_digest(bundle: dict[str, Any]) -> str:
@@ -117,6 +130,10 @@ def bundle_tables(bundle: dict[str, Any]) -> dict[str, Any]:
 def import_bundle(
     repo: Repository, bundle: dict[str, Any], *, actor: str, at: str) -> dict[str, Any]:
     tables = bundle_tables(bundle)
+    from seasonline.import_validation import check_bundle_compatibility
+
+    check_bundle_compatibility(bundle.get("schema_version"),
+        current_version=MIGRATIONS[-1][0], oldest_supported=1)
     imported: dict[str, int] = {}
     failures: list[dict[str, Any]] = []
     id_map: dict[str, dict[int, int]] = {}
@@ -171,18 +188,40 @@ def _import_row(repo: Repository, name: str, index: int, row: object, spec: Any,
     if not isinstance(row, dict):
         failures.append({"entity": name, "index": index, "error": "row is not an object"})
         return 0
+    known = writable | {item.name for item in spec.derived_fields()} | {
+        "id", "status", "created_at", "updated_at"}
+    unknown = sorted(set(row) - known)
+    if unknown:
+        failures.append({"entity": name, "index": index, "error": "unknown_field",
+                         "message": f"{name} has no field(s): {', '.join(unknown)}"})
+        return 0
     payload = {key: value for key, value in row.items() if key in writable}
     for item in spec.fields:
         if item.kind == "ref" and isinstance(payload.get(item.name), int):
             old = payload[item.name]
             payload[item.name] = id_map.get(item.ref, {}).get(old, old)
     status = row.get("status")
+    # Snapshot derived values must agree with the row status: a draft
+    # credit note cannot already be applied, an unsent communication
+    # cannot already have recipients.  Domain verbs set derived
+    # before transitioning inside one transaction, so this check
+    # belongs at the import boundary, not in set_derived.
+    for field, allowed in _SNAPSHOT_STATUS.get(name, ()):
+        value = row.get(field)
+        if isinstance(value, int) and value > 0 and status not in allowed:
+            failures.append({"entity": name, "index": index,
+                "error": "snapshot_status_mismatch",
+                "message": f"{name}.{field}={value} with status {status!r}"})
+            return 0
     try:
         with repo.store.savepoint(f"import_{name.replace('-', '_')}_{index}"):
             created = repo.create(name, payload, actor=actor, at=at,
                 status=str(status) if status else None)
+            # A NULL derived snapshot is the column default, not a
+            # value to restore; skipping it keeps set_derived strict.
             derived = {item.name: row[item.name]
-                       for item in spec.derived_fields() if item.name in row}
+                       for item in spec.derived_fields()
+                       if row.get(item.name) is not None}
             if derived:
                 repo.set_derived(name, int(created["id"]), derived, at=at)
             if isinstance(row.get("id"), int):
@@ -220,11 +259,40 @@ def backup_database(store: Store, destination: Path) -> dict[str, Any]:
     return {"path": str(destination), "bytes": destination.stat().st_size, **verified}
 
 
+def backup_legs(store: Store) -> dict[str, Any]:
+    """Every structural leg a backup must pass, judged in one place.
+
+    Inspection, verification and restore share this so a file one verb
+    calls sound cannot be refused -- or worse, restored -- by another
+    judging fewer legs.
+    """
+    present = {str(row["name"]) for row in store.query(
+        "SELECT name FROM sqlite_master WHERE type = 'table'")}
+    expected = {spec.table for spec in all_entities()} | {"audit_log", "schema_meta"}
+    missing = sorted(expected - present)
+    integrity = [str(row["integrity_check"])
+                 for row in store.query("PRAGMA integrity_check")]
+    fk_violations = store.query("PRAGMA foreign_key_check")
+    audit_ok, audit_rows, audit_head = (False, 0, "")
+    if "audit_log" in present:
+        audit_ok, audit_rows, audit_head = store.verify_audit_chain()
+    schema = store.schema_version() if "schema_meta" in present else 0
+    legs = {"audit_chain": audit_ok, "integrity": integrity == ["ok"],
+            "foreign_keys": not fk_violations, "tables_present": not missing,
+            "schema_supported": 1 <= schema <= MIGRATIONS[-1][0]}
+    return {"legs": legs, "ok": all(legs.values()),
+            "failed_legs": sorted(n for n, passed in legs.items() if not passed),
+            "schema_version": schema, "audit_ok": audit_ok,
+            "audit_rows": audit_rows, "audit_head": audit_head,
+            "integrity": integrity, "foreign_key_violations": len(fk_violations),
+            "missing_tables": missing, "present_tables": present}
+
+
 def verify_backup(path: Path) -> dict[str, Any]:
     with open_backup_readonly(path) as store:
-        ok, rows, head = store.verify_audit_chain()
-        return {"schema_version": store.schema_version(), "audit_ok": ok,
-            "audit_rows": rows, "audit_head": head,}
+        judged = backup_legs(store)
+    judged.pop("present_tables")
+    return judged
 
 
 def restore_database(source: Path, destination: Path) -> dict[str, Any]:
@@ -233,6 +301,9 @@ def restore_database(source: Path, destination: Path) -> dict[str, Any]:
     if not verified["audit_ok"]:
         raise StorageError("backup_audit_broken",
                            "backup audit chain does not verify; refusing restore")
+    if not verified["ok"]:
+        raise StorageError("backup_invalid",
+            f"backup fails {', '.join(verified['failed_legs'])}; refusing restore")
     destination.parent.mkdir(parents=True, exist_ok=True)
     source_conn = sqlite3.connect(str(source))
     dest_conn = sqlite3.connect(str(destination))

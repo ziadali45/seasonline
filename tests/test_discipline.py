@@ -19,6 +19,7 @@ from tests.factories import (
     refused,
     report_case,
     round_robin,
+    standings_on,
     stored_row,
 )
 
@@ -134,3 +135,54 @@ def test_refresh_suspensions_marks_served(repo: Repository, setup: dict, alpha: 
     assert test_completed == 1
     test_row = repo.get("suspension", int(test_suspension["id"]))
     assert test_row["matches_served"] == 2 and test_row["status"] == "served"
+
+
+def test_points_deduction_needs_team(repo: Repository) -> None:
+    league_setup(repo)
+    player = make_player(repo, "Solo")
+    case = report_case(repo, offence="dissent", reported_on="2026-09-06",
+                       player_id=int(player["id"]))
+    with refused("deduction_needs_team"):
+        decide_case(repo, case, matches_banned=0, points_deducted=3)
+
+
+def test_appeal_deadline_uses_stored_decision_and_no_repeat(repo: Repository) -> None:
+    test_case = _decided_with_sanctions(repo)
+    with refused("appeal_late"):
+        lodge_appeal(repo, test_case, lodged_on="2026-10-01",
+                     grounds="late without supplied date")
+    with refused("appeal_decided_on_mismatch"):
+        lodge_appeal(repo, test_case, lodged_on="2026-09-12",
+                     grounds="wrong date", decided_on="2026-09-11")
+    test_appeal = lodge_appeal(repo, test_case, fee_cents=1000)
+    decide_appeal(repo, test_appeal, uphold=False)
+    with refused("appeal_repeat"):
+        lodge_appeal(repo, test_case, lodged_on="2026-09-14",
+                     grounds="second bite")
+
+
+def test_offence_fixture_does_not_serve_suspension(
+        repo: Repository, setup: dict, alpha: dict) -> None:
+    player = make_registered_player(repo, "Offender", alpha)
+    offence_fixture = make_fixture(repo, setup, home_team_id=int(alpha["id"]),
+        away_team_id=int(setup["teams"][1]["id"]), round_number=1,
+        scheduled_on="2026-09-05")
+    record_result(repo, offence_fixture, 1, 0, recorded_on="2026-09-05")
+    case = make_case(repo, player, alpha, offence="violent-conduct",
+                     fixture_id=int(offence_fixture["id"]))
+    decide_case(repo, case, decided_on="2026-09-05", matches_banned=1)
+    assert refresh_suspensions(repo, "2026-09-05") == 0
+    suspension = repo.list_rows("suspension", status="active")[0]
+    assert suspension["matches_served"] == 0
+
+
+def test_deduction_does_not_leak_into_earlier_table(repo: Repository) -> None:
+    setup, case = _case(repo, offence="ineligible-player")
+    decide_case(repo, case, matches_banned=0, points_deducted=3,
+                decided_on="2026-09-10")
+    division_id = int(setup["division"]["id"])
+    alpha_id = int(setup["teams"][0]["id"])
+    before = {row["team_id"]: row for row in standings_on(repo, division_id, "2026-09-09")}
+    after = {row["team_id"]: row for row in standings_on(repo, division_id, "2026-09-10")}
+    assert before[alpha_id]["deducted"] == 0
+    assert after[alpha_id]["deducted"] == 3

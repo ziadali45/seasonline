@@ -5,7 +5,7 @@ from seasonline.history_youth_breakthrough import (
     breakthrough_board,
     breakthrough_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_breakthrough_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_breakthrough_rates_binding_and_summary() -> None:
 
 
 def test_breakthrough_refusals() -> None:
-    with refusal_batch("breakthrough_refusals") as case:
-        case("breakthrough_no_rows", lambda: breakthrough_board(()))
-        case("breakthrough_count_negative",
-             lambda: breakthrough_board((BreakthroughRow("probe", -1, 0),)))
-        case("breakthrough_floor_range",
-             lambda: breakthrough_board((BreakthroughRow("probe", 10, 5),),
-                                    breakthrough_floor_bp=10001))
+    board_refusals("breakthrough", breakthrough_board, BreakthroughRow)

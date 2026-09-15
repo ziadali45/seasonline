@@ -25,8 +25,9 @@ from seasonline.timeutil import parse_date
 OPEN_INVOICE = OPEN_INVOICE_STATUSES
 
 
-def refresh_invoice(repo: Repository, invoice_id: int, *, at: str) -> Row:
-    refresh_invoice_totals = repo.store.query_one("SELECT"
+def invoice_totals(repo: Repository, invoice_id: int) -> dict[str, int]:
+    """Invoice money totals recomputed from source rows, read-only."""
+    totals = repo.store.query_one("SELECT"
         " (SELECT COALESCE(SUM(amount_cents),0) FROM invoice_lines"
         "   WHERE invoice_id = ? AND status = 'active') AS total,"
         " (SELECT COALESCE(SUM(amount_cents),0) FROM allocations"
@@ -34,13 +35,15 @@ def refresh_invoice(repo: Repository, invoice_id: int, *, at: str) -> Row:
         " (SELECT COALESCE(SUM(applied_cents),0) FROM credit_notes"
         "   WHERE invoice_id = ? AND status = 'applied') AS credited",
         (invoice_id, invoice_id, invoice_id),) or {}
-    total = int(refresh_invoice_totals.get("total") or 0)
-    paid = int(refresh_invoice_totals.get("paid") or 0)
-    credited = int(refresh_invoice_totals.get("credited") or 0)
-    refresh_balance = total - paid - credited
-    repo.set_derived("invoice", invoice_id, {"total_cents": total, "paid_cents": paid,
-         "credited_cents": credited, "balance_cents": refresh_balance}, at=at,
-    )
+    total = int(totals.get("total") or 0)
+    paid = int(totals.get("paid") or 0)
+    credited = int(totals.get("credited") or 0)
+    return {"total_cents": total, "paid_cents": paid,
+            "credited_cents": credited, "balance_cents": total - paid - credited}
+
+
+def refresh_invoice(repo: Repository, invoice_id: int, *, at: str) -> Row:
+    repo.set_derived("invoice", invoice_id, invoice_totals(repo, invoice_id), at=at)
     return repo.get("invoice", invoice_id)
 
 

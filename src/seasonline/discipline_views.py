@@ -63,7 +63,7 @@ def player_suspension_scope(repo: Repository, player_id: int, *, on: str) -> dic
     scoped_suspensions = repo.store.query(
         "SELECT s.id AS suspension_id, s.case_id, s.starts_on, s.ends_on,"
         " s.matches_banned, s.matches_served, s.reason,"
-        " c.offence, cf.division_id AS scope_division_id,"
+        " c.offence, c.fixture_id AS offence_fixture_id, cf.division_id AS scope_division_id,"
         " d.name AS scope_division"
         " FROM suspensions s" + SUSPENSION_CASE_JOINS
         + " LEFT JOIN divisions d ON d.id = cf.division_id"
@@ -83,7 +83,8 @@ def player_suspension_scope(repo: Repository, player_id: int, *, on: str) -> dic
         scope_id = int(str(scope_value)) if scope_value is not None else None
         served_fixtures = [
             fixture_row for fixture_row in played_fixtures
-            if str(fixture_row["scheduled_on"]) >= str(suspension["starts_on"])
+            if int(str(fixture_row["fixture_id"])) != suspension["offence_fixture_id"]
+            and str(fixture_row["scheduled_on"]) >= str(suspension["starts_on"])
             and (scope_id is None
                  or int(str(fixture_row["division_id"])) == scope_id)]
         served = len(served_fixtures)

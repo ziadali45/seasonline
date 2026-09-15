@@ -31,6 +31,10 @@ declare("official", (req("full_name"),
         F("home_city"), F("max_travel_km", "int", minimum=0), F("affiliated_team_id", "int"),
         derived("fixtures_officiated"), derived("assessments"),),
     statuses=("active", "unavailable", "suspended", "retired", "archived"),
+    transitions={"active": ("unavailable", "suspended", "retired", "archived"),
+                 "unavailable": ("active", "retired", "archived"),
+                 "suspended": ("active", "retired", "archived"),
+                 "retired": ("archived",), "archived": ()},
     label_field="full_name", domain_managed=False)
 
 declare("official-assignment", (
@@ -48,6 +52,7 @@ declare("discipline-case", (
                            "denying-goal-chance", "second-yellow", "dissent",
                            "ineligible-player", "crowd-trouble", "other"), required=True),
         req("reported_on", "date"), F("description"), F("hearing_on", "date"),
+        F("decided_on", "date"),
         F("points_deducted", "int", default=0, minimum=0, maximum=30),
         F("fine_cents", "cents", default=0, minimum=0), F("decision_notes"),),
     statuses=("reported", "charged", "hearing", "decided", "appealed", "dismissed"),

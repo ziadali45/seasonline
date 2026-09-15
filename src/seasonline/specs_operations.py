@@ -15,14 +15,16 @@ declare("communication", (
                required=True),
         ref("division_id", "division"), ref("team_id", "team"), req("subject"), req("body"),
         F("scheduled_on", "date"), F("sent_on", "date"), derived("recipients"),),
-    statuses=("draft", "scheduled", "sent", "cancelled"), label_field="subject",)
+    statuses=("draft", "scheduled", "sent", "cancelled"), label_field="subject",
+    generic_create=True,)
 
 declare("document", (choice("owner_type", ("league", "team", "player", "venue", "official"),
                required=True), req("owner_id", "int", minimum=1), req("title"),
         choice("document_type", ("insurance", "constitution", "risk-assessment",
                                  "consent-form", "licence", "other"), default="other"),
         F("issued_on", "date"), F("expires_on", "date"), F("reference"),),
-    statuses=("valid", "expiring", "expired", "superseded"), label_field="title",)
+    statuses=("valid", "expiring", "expired", "superseded"), label_field="title",
+    generic_create=True,)
 
 declare("award", (*SEASON_NAME,
         choice("category", ("player", "team", "official", "volunteer"), default="player"),

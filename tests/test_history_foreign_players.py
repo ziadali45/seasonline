@@ -5,7 +5,7 @@ from seasonline.history_foreign_players import (
     foreignshare_board,
     foreignshare_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_foreignshare_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_foreignshare_rates_binding_and_summary() -> None:
 
 
 def test_foreignshare_refusals() -> None:
-    with refusal_batch("foreignshare_refusals") as case:
-        case("foreignshare_no_rows", lambda: foreignshare_board(()))
-        case("foreignshare_count_negative",
-             lambda: foreignshare_board((ForeignshareRow("probe", -1, 0),)))
-        case("foreignshare_floor_range",
-             lambda: foreignshare_board((ForeignshareRow("probe", 10, 5),),
-                                    foreignshare_floor_bp=10001))
+    board_refusals("foreignshare", foreignshare_board, ForeignshareRow)

@@ -9,7 +9,10 @@ declare("league", (req("name"), req("code"),
                default="football"),
         F("country"), F("founded_year", "int", minimum=1800, maximum=2200), F("contact_email"),
         F("notes"),),
-    statuses=("active", "suspended", "archived"), unique=(("code",),), domain_managed=False
+    statuses=("active", "suspended", "archived"),
+    transitions={"active": ("suspended", "archived"),
+                 "suspended": ("active", "archived"), "archived": ()},
+    unique=(("code",),), domain_managed=False
 )
 
 declare("season", (
@@ -47,7 +50,7 @@ declare("team", (ref("division_id", "division", required=True), req("name"), req
         F("club_name"), F("primary_colour"), F("secondary_colour"), ref("home_venue_id", "venue"),
         F("contact_name"), F("contact_email"),
         F("founded_year", "int", minimum=1800, maximum=2200), derived("registered_players"),
-        derived("points"),),
+        derived("points", minimum=None),),
     statuses=("forming", "active", "suspended", "withdrawn", "archived"),
     transitions={"forming": ("active", "withdrawn"), "active": ("suspended", "withdrawn",
         "archived"), "suspended": ("active", "withdrawn"), "withdrawn": ("archived",), "archived":

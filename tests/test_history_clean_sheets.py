@@ -5,7 +5,7 @@ from seasonline.history_clean_sheets import (
     sheetrate_board,
     sheetrate_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_sheetrate_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_sheetrate_rates_binding_and_summary() -> None:
 
 
 def test_sheetrate_refusals() -> None:
-    with refusal_batch("sheetrate_refusals") as case:
-        case("sheetrate_no_rows", lambda: sheetrate_board(()))
-        case("sheetrate_count_negative",
-             lambda: sheetrate_board((SheetrateRow("probe", -1, 0),)))
-        case("sheetrate_floor_range",
-             lambda: sheetrate_board((SheetrateRow("probe", 10, 5),),
-                                    sheetrate_floor_bp=10001))
+    board_refusals("sheetrate", sheetrate_board, SheetrateRow)

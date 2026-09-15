@@ -50,3 +50,12 @@ def test_booking_input_refusals(repo: Repository, setup: dict) -> None:
     conflicts = booking_conflicts(repo, setup, pitch=9, booked_on="2026-09-06",
                            starts_at="10:00", ends_at="12:00")
     assert conflicts == ["venue_pitch_missing:9/2"]
+
+
+def test_late_fixture_blocks_next_day_booking(repo: Repository, setup: dict) -> None:
+    hosted = make_fixture(repo, setup, kickoff_at="23:30")
+    conflicts = booking_conflicts(repo, setup, booked_on="2026-09-06",
+                                  starts_at="00:30", ends_at="02:00")
+    assert conflicts == [f"pitch_hosts_fixture:1:{hosted['id']}:23:30"]
+    assert booking_conflicts(repo, setup, booked_on="2026-09-06",
+                             starts_at="01:30", ends_at="03:00") == []

@@ -306,3 +306,11 @@ def test_round_robin_refuses_unknown_division_atomically(repo: Repository, setup
         generate_round_robin(repo, division_id=int(setup4["division"]["id"]),
             first_round_on="2026-09-05", kickoff_at="15:00", actor=ACTOR, at=AT, round_gap_days=0)
     assert repo.count("fixture") == test_before_fixtures
+
+
+def test_cross_midnight_occupancy_clashes(repo: Repository, setup4: dict) -> None:
+    make_fixture(repo, setup4, kickoff_at="23:30")
+    gamma, delta = setup4["teams"][2], setup4["teams"][3]
+    conflicts = fixture_conflicts(repo, setup4, gamma, delta,
+                                  scheduled_on="2026-09-06", kickoff_at="00:30")
+    assert any("venue_pitch_booked:" in item for item in conflicts)

@@ -12,34 +12,34 @@ from typing import NamedTuple
 
 from seasonline.errors import refuse_empty, refuse_negative
 
-__all__ = ("RetentionBoard", "RetentionClass", "RetentionLine",
-           "retention_board")
+__all__ = ("ScheduleretentionBoard", "ScheduleretentionClass", "ScheduleretentionLine",
+           "scheduleretention_board")
 
 
-class RetentionClass(NamedTuple):
+class ScheduleretentionClass(NamedTuple):
     """One record class: trigger, period, volume, holds."""
 
-    retention_class: str
-    retention_trigger_on: date
-    retention_months: int
-    retention_records: int
-    retention_legal_holds: int
+    scheduleretention_class: str
+    scheduleretention_trigger_on: date
+    scheduleretention_months: int
+    scheduleretention_records: int
+    scheduleretention_legal_holds: int
 
 
-class RetentionLine(NamedTuple):
+class ScheduleretentionLine(NamedTuple):
     """Retention verdict for one record class."""
 
-    retention_line_class: str
-    retention_line_due_on: date
-    retention_line_deletable: int
-    retention_line_verdict: str
+    scheduleretention_line_class: str
+    scheduleretention_line_due_on: date
+    scheduleretention_line_deletable: int
+    scheduleretention_line_verdict: str
 
 
-class RetentionBoard(NamedTuple):
+class ScheduleretentionBoard(NamedTuple):
     """All classes with overdue deletions counted."""
 
-    retention_lines: tuple[RetentionLine, ...]
-    retention_overdue_records: int
+    scheduleretention_lines: tuple[ScheduleretentionLine, ...]
+    scheduleretention_overdue_records: int
 
 
 def _add_months(day: date, months: int) -> date:
@@ -51,31 +51,31 @@ def _add_months(day: date, months: int) -> date:
     return date(year, month, min(day.day, month_days[month - 1]))
 
 
-def retention_board(classes: Sequence[RetentionClass], *, as_of: date,
-                    grace_days: int = 30) -> RetentionBoard:
+def scheduleretention_board(classes: Sequence[ScheduleretentionClass], *, as_of: date,
+                    grace_days: int = 30) -> ScheduleretentionBoard:
     """Retention due dates and overdue deletions per class."""
-    refuse_empty(classes, "retention_no_classes",
+    refuse_empty(classes, "scheduleretention_no_classes",
                  "no record classes declared")
-    refuse_negative("retention_grace_negative", "grace days", grace_days)
-    lines: list[RetentionLine] = []
+    refuse_negative("scheduleretention_grace_negative", "grace days", grace_days)
+    lines: list[ScheduleretentionLine] = []
     overdue_records = 0
     for record_class in classes:
         refuse_negative("record_retention_count_negative",
-                        f"class {record_class.retention_class!r}",
-                        record_class.retention_months,
-                        record_class.retention_records,
-                        record_class.retention_legal_holds)
-        due_on = _add_months(record_class.retention_trigger_on,
-                             record_class.retention_months)
-        deletable = (record_class.retention_records
-                     - record_class.retention_legal_holds)
+                        f"class {record_class.scheduleretention_class!r}",
+                        record_class.scheduleretention_months,
+                        record_class.scheduleretention_records,
+                        record_class.scheduleretention_legal_holds)
+        due_on = _add_months(record_class.scheduleretention_trigger_on,
+                             record_class.scheduleretention_months)
+        deletable = (record_class.scheduleretention_records
+                     - record_class.scheduleretention_legal_holds)
         days_past = (as_of - due_on).days
         verdict = ("within_retention" if days_past < 0
                    else "due" if days_past <= grace_days
                    else "overdue")
         if verdict == "overdue":
             overdue_records += max(0, deletable)
-        lines.append(RetentionLine(record_class.retention_class, due_on,
+        lines.append(ScheduleretentionLine(record_class.scheduleretention_class, due_on,
                                    deletable, verdict))
-    lines.sort(key=lambda line: line.retention_line_due_on)
-    return RetentionBoard(tuple(lines), overdue_records)
+    lines.sort(key=lambda line: line.scheduleretention_line_due_on)
+    return ScheduleretentionBoard(tuple(lines), overdue_records)

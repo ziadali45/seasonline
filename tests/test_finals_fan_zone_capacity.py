@@ -5,7 +5,7 @@ from seasonline.finals_fan_zone_capacity import (
     fanzonefill_board,
     fanzonefill_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_fanzonefill_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_fanzonefill_rates_binding_and_summary() -> None:
 
 
 def test_fanzonefill_refusals() -> None:
-    with refusal_batch("fanzonefill_refusals") as case:
-        case("fanzonefill_no_rows", lambda: fanzonefill_board(()))
-        case("fanzonefill_count_negative",
-             lambda: fanzonefill_board((FanzonefillRow("probe", -1, 0),)))
-        case("fanzonefill_floor_range",
-             lambda: fanzonefill_board((FanzonefillRow("probe", 10, 5),),
-                                    fanzonefill_floor_bp=10001))
+    board_refusals("fanzonefill", fanzonefill_board, FanzonefillRow)

@@ -5,7 +5,7 @@ from seasonline.finance_utility_cost import (
     utilitycover_board,
     utilitycover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_utilitycover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_utilitycover_rates_binding_and_summary() -> None:
 
 
 def test_utilitycover_refusals() -> None:
-    with refusal_batch("utilitycover_refusals") as case:
-        case("utilitycover_no_rows", lambda: utilitycover_board(()))
-        case("utilitycover_count_negative",
-             lambda: utilitycover_board((UtilitycoverRow("probe", -1, 0),)))
-        case("utilitycover_floor_range",
-             lambda: utilitycover_board((UtilitycoverRow("probe", 10, 5),),
-                                    utilitycover_floor_bp=10001))
+    board_refusals("utilitycover", utilitycover_board, UtilitycoverRow)

@@ -1,7 +1,7 @@
 """Finals ceremony cue timing against plan board."""
 
 from seasonline.finals_ceremony_cues import CueclockRow, cueclock_board, cueclock_summary
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_cueclock_rates_binding_and_summary() -> None:
@@ -26,10 +26,4 @@ def test_cueclock_rates_binding_and_summary() -> None:
 
 
 def test_cueclock_refusals() -> None:
-    with refusal_batch("cueclock_refusals") as case:
-        case("cueclock_no_rows", lambda: cueclock_board(()))
-        case("cueclock_count_negative",
-             lambda: cueclock_board((CueclockRow("probe", -1, 0),)))
-        case("cueclock_floor_range",
-             lambda: cueclock_board((CueclockRow("probe", 10, 5),),
-                                    cueclock_floor_bp=10001))
+    board_refusals("cueclock", cueclock_board, CueclockRow)

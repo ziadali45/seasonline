@@ -58,3 +58,14 @@ def test_reschedule_remaining_balance(repo: Repository) -> None:
     team_payment(repo, resched_setup, 6001, invoice_id=int(resched_invoice["id"]))
     with refused("plan_already_complete"):
         reschedule_invoice_plan(repo, resched_invoice)
+
+
+def test_plan_status_is_read_only(repo: Repository) -> None:
+    setup = league_setup(repo)
+    invoice = issued_invoice(repo, setup, 10001, "2026-09-01")
+    before = repo.get("invoice", int(invoice["id"]))
+    audits = repo.store.scalar_int("SELECT COUNT(*) FROM audit_log")
+    _status(repo, invoice, "2026-11-15")
+    after = repo.get("invoice", int(invoice["id"]))
+    assert after["updated_at"] == before["updated_at"]
+    assert repo.store.scalar_int("SELECT COUNT(*) FROM audit_log") == audits

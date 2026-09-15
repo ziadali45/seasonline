@@ -9,13 +9,15 @@ declare their rows, verdicts and floor, and this core judges.
 Typed row, line, board and summary records stay with each board.
 """
 
-from collections.abc import Sequence
+import types
+from collections.abc import Callable, Sequence
 from typing import NamedTuple
 
-from seasonline.errors import refuse_empty, refuse_negative, refuse_range
+from seasonline.errors import RefusalError, refuse_empty, refuse_negative, refuse_range
 from seasonline.money import basis_points_of
 
-__all__ = ("JudgedBoard", "JudgedLine", "judge_board", "summary_verdict")
+__all__ = ("DeclaredBoard", "JudgedBoard", "JudgedLine", "declare_board",
+           "judge_board", "registered_boards", "run_board", "summary_verdict")
 
 
 class JudgedLine(NamedTuple):
@@ -80,3 +82,109 @@ def summary_verdict(prefix: str, overall_bp: int, floor_bp: int) -> str:
     """Headline verdict: overall rate against the declared floor."""
     return (f"{prefix}_summary_strong" if overall_bp >= floor_bp
             else f"{prefix}_summary_watch")
+
+
+class DeclaredBoard(NamedTuple):
+    """Typed records and verbs one board declaration produces."""
+
+    row: Callable[..., NamedTuple]
+    line: Callable[..., NamedTuple]
+    board: Callable[..., NamedTuple]
+    summary: Callable[..., NamedTuple]
+    board_fn: Callable[..., object]
+    summary_fn: Callable[..., object]
+
+
+def _record(name: str, fields: list[tuple[str, type]],
+            module: str) -> Callable[..., NamedTuple]:
+    """One prefixed record type; fields are the board's typed surface."""
+    def populate(namespace: dict[str, object]) -> None:
+        namespace["__annotations__"] = dict(fields)
+        namespace["__module__"] = module
+
+    record: Callable[..., NamedTuple] = types.new_class(
+        name, (NamedTuple,), {}, populate)
+    return record
+
+
+def declare_board(prefix: str, stem: str, *, declared: str, achieved: str,
+                  diff: str, verdicts: tuple[str, str, str], floor_bp: int,
+                  module: str, binding_by_rate: bool = False,
+                  against_plan: bool = False,
+                  end_to_end: bool = False) -> DeclaredBoard:
+    """Declare one judged board: records, judging verb, summary verb.
+
+    The finals/finance/history/broadcast families differ only in
+    prefix, field stems, verdict strings and floor; spelling the
+    four records and two verbs per board was templated repetition
+    the duplication ceiling conceded.  One declaration here keeps
+    the typed surface (prefixed fields, refusal codes, summary
+    verdicts) identical while the shape lives in one home.
+    """
+    row = _record(f"{stem}Row", [
+        (f"{prefix}_row_name", str), (f"{prefix}_row_{declared}", int),
+        (f"{prefix}_row_{achieved}", int)], module)
+    line = _record(f"{stem}Line", [
+        (f"{prefix}_line_name", str), (f"{prefix}_line_{declared}", int),
+        (f"{prefix}_line_{achieved}", int), (f"{prefix}_line_rate_bp", int),
+        (f"{prefix}_line_{diff}", int), (f"{prefix}_line_verdict", str)], module)
+    board = _record(f"{stem}Board", [
+        (f"{prefix}_lines", tuple), (f"{prefix}_binding", str),
+        (f"{prefix}_overall_bp", int), (f"{prefix}_total_{diff}", int)], module)
+    summary = _record(f"{stem}Summary", [
+        (f"{prefix}_summary_verdict", str),
+        (f"{prefix}_summary_binding", str),
+        (f"{prefix}_summary_overall_bp", int)], module)
+    def floor_from(kwargs: dict[str, int]) -> int:
+        floor = kwargs.pop(f"{prefix}_floor_bp", floor_bp)
+        if kwargs:
+            raise TypeError(f"unexpected argument(s): {sorted(kwargs)}")
+        return floor
+
+    def board_fn(rows: Sequence[object], **kwargs: int) -> object:
+        judged = judge_board(
+            tuple((getattr(item, f"{prefix}_row_name"),
+                   getattr(item, f"{prefix}_row_{declared}"),
+                   getattr(item, f"{prefix}_row_{achieved}")) for item in rows),
+            floor_bp=floor_from(kwargs), verdicts=verdicts, prefix=prefix,
+            binding_by_rate=binding_by_rate, against_plan=against_plan,
+            end_to_end=end_to_end)
+        return board(tuple(line(*item) for item in judged.judged_lines),
+                     judged.judged_binding, judged.judged_overall_bp,
+                     judged.judged_total_diff)
+
+    def summary_fn(board_value: object, **kwargs: int) -> object:
+        overall = getattr(board_value, f"{prefix}_overall_bp")
+        return summary(
+            summary_verdict(prefix, overall, floor_from(kwargs)),
+            getattr(board_value, f"{prefix}_binding"), overall)
+
+    board_fn.__name__ = f"{prefix}_board"
+    summary_fn.__name__ = f"{prefix}_summary"
+    declared_board = DeclaredBoard(row, line, board, summary, board_fn, summary_fn)
+    _REGISTRY[prefix] = declared_board
+    return declared_board
+
+
+# Every declaration registers itself here as its module is imported,
+# so the board families are discoverable and runnable generically by
+# prefix instead of only through their typed per-board verbs.
+_REGISTRY: dict[str, DeclaredBoard] = {}
+
+
+def registered_boards() -> tuple[str, ...]:
+    """Prefixes of every board declared in imported modules, sorted."""
+    return tuple(sorted(_REGISTRY))
+
+
+def run_board(prefix: str, rows: Sequence[tuple[str, int, int]],
+              *, floor_bp: int | None = None) -> object:
+    """Judge plain (name, declared, achieved) rows on a named board."""
+    declared_board = _REGISTRY.get(prefix)
+    if declared_board is None:
+        raise RefusalError("board_unknown", f"no board declared as {prefix!r}")
+    row_type = declared_board.row
+    typed_rows = [row_type(name, declared, achieved)
+                  for name, declared, achieved in rows]
+    kwargs = {} if floor_bp is None else {f"{prefix}_floor_bp": floor_bp}
+    return declared_board.board_fn(typed_rows, **kwargs)

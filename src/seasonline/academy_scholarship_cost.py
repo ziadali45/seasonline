@@ -11,10 +11,10 @@ from typing import NamedTuple
 from seasonline.errors import refuse_empty, refuse_negative
 from seasonline.money import basis_points_of
 
-__all__ = ("ScholarshipBoard", "ScholarshipPackage", "scholarship_board")
+__all__ = ("ScholarcostBoard", "ScholarcostPackage", "scholarcost_board")
 
 
-class ScholarshipPackage(NamedTuple):
+class ScholarcostPackage(NamedTuple):
     """One scholar's declared annual package cost."""
 
     scholar_player: str
@@ -23,7 +23,7 @@ class ScholarshipPackage(NamedTuple):
     scholar_stipend_cents: int
 
 
-class ScholarshipBoard(NamedTuple):
+class ScholarcostBoard(NamedTuple):
     """Cohort cost against the declared budget."""
 
     scholar_players: int
@@ -33,15 +33,15 @@ class ScholarshipBoard(NamedTuple):
     scholar_verdict: str
 
 
-def scholarship_board(packages: Sequence[ScholarshipPackage], *,
-                      budget_cents: int) -> ScholarshipBoard:
+def scholarcost_board(packages: Sequence[ScholarcostPackage], *,
+                      budget_cents: int) -> ScholarcostBoard:
     """Scholarship cohort cost against budget."""
-    refuse_empty(packages, "scholarship_no_packages",
+    refuse_empty(packages, "scholarcost_no_packages",
                  "no scholarship packages declared")
-    refuse_negative("scholarship_budget_negative", "budget", budget_cents)
+    refuse_negative("scholarcost_budget_negative", "budget", budget_cents)
     total = 0
     for package in packages:
-        refuse_negative("scholarship_cost_negative",
+        refuse_negative("scholarcost_cost_negative",
                         f"player {package.scholar_player!r}",
                         package.scholar_fees_cents,
                         package.scholar_accommodation_cents,
@@ -51,6 +51,6 @@ def scholarship_board(packages: Sequence[ScholarshipPackage], *,
                   + package.scholar_stipend_cents)
     overrun = max(0, total - budget_cents)
     verdict = "over_budget" if overrun else "within_budget"
-    return ScholarshipBoard(len(packages), total,
+    return ScholarcostBoard(len(packages), total,
                             basis_points_of(total, budget_cents),
                             overrun, verdict)

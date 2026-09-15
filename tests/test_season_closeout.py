@@ -47,7 +47,7 @@ def test_closeout_refusals() -> None:
 
 
 def test_discipline_closeout_blocks_open_work() -> None:
-    from seasonline.season_closeout import DisciplineFact, discipline_closeout
+    from seasonline.closeout_sections import DisciplineFact, discipline_closeout
 
     discipline_cases = (
         DisciplineFact("reported", "2026-09-01"),
@@ -74,7 +74,7 @@ def test_discipline_closeout_blocks_open_work() -> None:
 
 
 def test_honours_closeout_blocks_unheld_ceremonies() -> None:
-    from seasonline.season_closeout import honours_closeout
+    from seasonline.closeout_sections import honours_closeout
 
     honours_verdict = honours_closeout(
         brackets_total=2, brackets_complete=2, ceremonies_held=1,
@@ -96,7 +96,7 @@ def test_honours_closeout_blocks_unheld_ceremonies() -> None:
 
 
 def test_archive_closeout_blocks_live_state() -> None:
-    from seasonline.season_closeout import archive_closeout
+    from seasonline.closeout_sections import archive_closeout
 
     archive_verdict = archive_closeout(
         fixtures_total=20, fixtures_unsettled=2, results_unverified=1,

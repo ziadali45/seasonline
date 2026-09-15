@@ -30,14 +30,32 @@ def lodge_appeal(
     actor: str, at: str, fee_cents: int = 0,
     decided_on: str | None = None, working_days: int = 5,) -> Row:
     lodged = parse_date(lodged_on, field="lodged_on")
-    if decided_on is not None:
-        deadline = appeal_deadline(parse_date(decided_on, field="decided_on"), working_days)
-        if lodged > deadline:
-            raise RefusalError("appeal_late",
-                f"appeal lodged {lodged_on} after deadline {deadline}")
     require_reason(grounds, code="grounds_required")
     appealed_case = repo.get("discipline-case", case_id)
     require_status(appealed_case, ("decided",), "appeal_needs_decision", "case")
+    # The stored decision date governs the deadline; a caller-supplied
+    # date that disagrees is refused, never used to extend the window.
+    stored_decided = appealed_case.get("decided_on")
+    if decided_on is not None and stored_decided and decided_on != stored_decided:
+        raise RefusalError("appeal_decided_on_mismatch",
+            f"case decided {stored_decided}, not {decided_on}")
+    effective_decided = stored_decided or decided_on
+    if effective_decided is None:
+        raise RefusalError("appeal_decided_on_required",
+            "appeal deadline needs the case decision date")
+    deadline = appeal_deadline(
+        parse_date(str(effective_decided), field="decided_on"), working_days)
+    if lodged > deadline:
+        raise RefusalError("appeal_late",
+            f"appeal lodged {lodged_on} after deadline {deadline}")
+    # One appeal per decided case: a withdrawn appeal spends the
+    # right just as an upheld or rejected one does.
+    prior_appeal = repo.store.query_one(
+        "SELECT id FROM appeals WHERE case_id = ? "
+        "AND status IN ('upheld','rejected','withdrawn')", (case_id,))
+    if prior_appeal is not None:
+        raise RefusalError("appeal_repeat",
+            "this decision was already appealed")
     open_appeal = repo.store.query_one(
         "SELECT id FROM appeals WHERE case_id = ? AND status IN ('lodged','hearing')", (case_id,),
     )
@@ -58,6 +76,8 @@ def decide_appeal(
     appeal = repo.get("appeal", appeal_id)
     require_status(appeal, ("lodged", "hearing"), "appeal_not_open", "appeal")
     case_id = int(appeal["case_id"])
+    require_status(repo.get("discipline-case", case_id), ("appealed",),
+                   "case_not_appealed", "case")
     repo.update("appeal", appeal_id, {"outcome_notes": notes or None}, actor=actor, at=at)
     decided = repo.domain_transition("appeal", appeal_id, "upheld" if uphold else "rejected",
         actor, at,)
@@ -91,7 +111,8 @@ def refresh_suspensions(repo: Repository, *, as_of: str, actor: str, at: str) ->
     """Mark suspensions served once the player's team has played enough.
 
     Served matches are the team's played/forfeited fixtures on or after the
-    suspension start, counted set-based per suspension.  A suspension
+    suspension start, counted set-based per suspension; the offence
+    fixture itself never serves the ban it created.  A suspension
     arising from a case tied to a fixture is scoped to that fixture's
     division: fixtures in other competitions do not serve it.  A
     suspension with no case fixture counts in every competition.
@@ -105,6 +126,7 @@ def refresh_suspensions(repo: Repository, *, as_of: str, actor: str, at: str) ->
         "   WHERE r.player_id = s.player_id AND r.status = 'approved'"
         "   AND f.status IN ('played','forfeited')"
         "   AND (cf.division_id IS NULL OR f.division_id = cf.division_id)"
+        "   AND (c.fixture_id IS NULL OR f.id != c.fixture_id)"
         "   AND f.scheduled_on >= s.starts_on AND f.scheduled_on <= ?) AS served"
         " FROM suspensions s" + SUSPENSION_CASE_JOINS
         + " WHERE s.status = 'active'", (served_through,),

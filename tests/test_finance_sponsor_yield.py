@@ -5,7 +5,7 @@ from seasonline.finance_sponsor_yield import (
     sponsoryield_board,
     sponsoryield_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_sponsoryield_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_sponsoryield_rates_binding_and_summary() -> None:
 
 
 def test_sponsoryield_refusals() -> None:
-    with refusal_batch("sponsoryield_refusals") as case:
-        case("sponsoryield_no_rows", lambda: sponsoryield_board(()))
-        case("sponsoryield_count_negative",
-             lambda: sponsoryield_board((SponsoryieldRow("probe", -1, 0),)))
-        case("sponsoryield_floor_range",
-             lambda: sponsoryield_board((SponsoryieldRow("probe", 10, 5),),
-                                    sponsoryield_floor_bp=10001))
+    board_refusals("sponsoryield", sponsoryield_board, SponsoryieldRow)

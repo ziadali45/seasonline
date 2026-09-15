@@ -131,3 +131,48 @@ def refund_preview(repo: Repository, *, amount_cents: int,
             "available_cents": refund_verdict.available_cents,
             "ok": refund_verdict.ok, "blockers": list(refund_verdict.blockers),
             "slices": _slice_rows(refund_verdict)}
+
+
+def unwind_invoice_allocations(repo: Repository, invoice_id: int, amount_cents: int,
+                               *, actor: str, at: str, reason: str) -> int:
+    """Unwind active allocations to one invoice, newest first.
+
+    Cash leaving held money must shrink the allocations that held it
+    and each source payment's derived pair, or the same cents stay
+    refundable and allocatable a second time.  Returns the amount
+    actually unwound (the caller refuses if it falls short).
+    """
+    remaining = amount_cents
+    touched: dict[int, int] = {}
+    allocations = repo.store.query(
+        "SELECT id, payment_id, amount_cents FROM allocations"
+        " WHERE invoice_id = ? AND status = 'active' ORDER BY id DESC",
+        (invoice_id,))
+    for allocation in allocations:
+        if remaining <= 0:
+            break
+        take = min(int(allocation["amount_cents"]), remaining)
+        left = int(allocation["amount_cents"]) - take
+        if left:
+            repo.update("allocation", int(allocation["id"]),
+                        {"amount_cents": left}, actor=actor, at=at)
+        else:
+            repo.domain_transition("allocation", int(allocation["id"]),
+                                   "reversed", actor, at, reason=reason)
+        payment_id = int(allocation["payment_id"])
+        touched[payment_id] = touched.get(payment_id, 0) + take
+        remaining -= take
+    for payment_id, refunded in touched.items():
+        payment = repo.get("payment", payment_id)
+        allocated_now = repo.store.scalar_int(
+            "SELECT COALESCE(SUM(amount_cents),0) FROM allocations"
+            " WHERE payment_id = ? AND status = 'active'", (payment_id,))
+        held = (int(payment["allocated_cents"] or 0)
+                + int(payment["unallocated_cents"] or 0) - refunded)
+        repo.set_derived("payment", payment_id,
+                         {"allocated_cents": allocated_now,
+                          "unallocated_cents": held - allocated_now}, at=at)
+        if held == 0:
+            repo.domain_transition("payment", payment_id, "refunded",
+                                   actor, at, reason=reason)
+    return amount_cents - remaining

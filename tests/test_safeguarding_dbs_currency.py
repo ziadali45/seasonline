@@ -5,7 +5,7 @@ from seasonline.safeguarding_dbs_currency import (
     dbscover_board,
     dbscover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_dbscover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_dbscover_rates_binding_and_summary() -> None:
 
 
 def test_dbscover_refusals() -> None:
-    with refusal_batch("dbscover_refusals") as case:
-        case("dbscover_no_rows", lambda: dbscover_board(()))
-        case("dbscover_count_negative",
-             lambda: dbscover_board((DbscoverRow("probe", -1, 0),)))
-        case("dbscover_floor_range",
-             lambda: dbscover_board((DbscoverRow("probe", 10, 5),),
-                                    dbscover_floor_bp=10001))
+    board_refusals("dbscover", dbscover_board, DbscoverRow)

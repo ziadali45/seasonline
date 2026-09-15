@@ -5,7 +5,7 @@ from seasonline.history_scoring_eras import (
     goalhistory_board,
     goalhistory_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_goalhistory_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_goalhistory_rates_binding_and_summary() -> None:
 
 
 def test_goalhistory_refusals() -> None:
-    with refusal_batch("goalhistory_refusals") as case:
-        case("goalhistory_no_rows", lambda: goalhistory_board(()))
-        case("goalhistory_count_negative",
-             lambda: goalhistory_board((GoalhistoryRow("probe", -1, 0),)))
-        case("goalhistory_floor_range",
-             lambda: goalhistory_board((GoalhistoryRow("probe", 10, 5),),
-                                    goalhistory_floor_bp=10001))
+    board_refusals("goalhistory", goalhistory_board, GoalhistoryRow)

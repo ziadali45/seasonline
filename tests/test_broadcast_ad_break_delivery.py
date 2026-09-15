@@ -5,7 +5,7 @@ from seasonline.broadcast_ad_break_delivery import (
     adbreakfill_board,
     adbreakfill_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_adbreakfill_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_adbreakfill_rates_binding_and_summary() -> None:
 
 
 def test_adbreakfill_refusals() -> None:
-    with refusal_batch("adbreakfill_refusals") as case:
-        case("adbreakfill_no_rows", lambda: adbreakfill_board(()))
-        case("adbreakfill_count_negative",
-             lambda: adbreakfill_board((AdbreakfillRow("probe", -1, 0),)))
-        case("adbreakfill_floor_range",
-             lambda: adbreakfill_board((AdbreakfillRow("probe", 10, 5),),
-                                    adbreakfill_floor_bp=10001))
+    board_refusals("adbreakfill", adbreakfill_board, AdbreakfillRow)

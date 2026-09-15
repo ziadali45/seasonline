@@ -136,6 +136,9 @@ def withdraw_appeal(
     withdraw_withdrawn_appeal_row = repo.get("appeal", appeal_id)
     require_status(withdraw_withdrawn_appeal_row, ("lodged", "hearing"),
                    "appeal_not_open", "appeal")
+    require_status(
+        repo.get("discipline-case", int(withdraw_withdrawn_appeal_row["case_id"])),
+        ("appealed",), "case_not_appealed", "case")
     withdraw_hearing_value = withdraw_withdrawn_appeal_row["hearing_on"]
     withdraw_heard = (withdraw_hearing_value is not None
              and withdraw_withdrawn_day >= parse_date(str(withdraw_hearing_value),

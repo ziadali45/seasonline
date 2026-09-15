@@ -1,7 +1,7 @@
 """Finals steward post fill by sector board."""
 
 from seasonline.finals_steward_posts import PostfillRow, postfill_board, postfill_summary
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_postfill_rates_binding_and_summary() -> None:
@@ -26,10 +26,4 @@ def test_postfill_rates_binding_and_summary() -> None:
 
 
 def test_postfill_refusals() -> None:
-    with refusal_batch("postfill_refusals") as case:
-        case("postfill_no_rows", lambda: postfill_board(()))
-        case("postfill_count_negative",
-             lambda: postfill_board((PostfillRow("probe", -1, 0),)))
-        case("postfill_floor_range",
-             lambda: postfill_board((PostfillRow("probe", 10, 5),),
-                                    postfill_floor_bp=10001))
+    board_refusals("postfill", postfill_board, PostfillRow)

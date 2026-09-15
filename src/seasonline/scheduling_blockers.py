@@ -41,13 +41,20 @@ def _venue_blockers(repo: Repository, venue_id: int, pitch: int,
                     scheduled_on: str, start: int, end: int) -> list[str]:
     """Shared venue gate plus confirmed-booking blackouts on the pitch."""
     found = venue_gate_blockers(repo, venue_id, pitch, start, end)
-    venue_bookings = repo.store.query("SELECT starts_at, ends_at, purpose FROM venue_bookings"
-        " WHERE venue_id = ? AND pitch = ? AND booked_on = ?"
-        " AND status = 'confirmed' ORDER BY starts_at", (venue_id, pitch, scheduled_on))
     venue_day = parse_date(scheduled_on, field="scheduled_on")
-    blackouts = tuple(Blackout(venue_id, venue_day, minutes_of(parse_time(str(row["starts_at"]))),
-                 minutes_of(parse_time(str(row["ends_at"]))), str(row["purpose"] or "booked"))
-        for row in venue_bookings)
+    # A late fixture crosses midnight into tomorrow's bookings, so
+    # both days judge with their own date on the blackout.
+    venue_bookings = repo.store.query(
+        "SELECT booked_on, starts_at, ends_at, purpose FROM venue_bookings"
+        " WHERE venue_id = ? AND pitch = ? AND booked_on BETWEEN ? AND ?"
+        " AND status = 'confirmed' ORDER BY booked_on, starts_at",
+        (venue_id, pitch, scheduled_on,
+         (venue_day + timedelta(days=1)).isoformat()))
+    blackouts = tuple(Blackout(
+        venue_id, parse_date(str(row["booked_on"])),
+        minutes_of(parse_time(str(row["starts_at"]))),
+        minutes_of(parse_time(str(row["ends_at"]))),
+        str(row["purpose"] or "booked")) for row in venue_bookings)
     found.extend(blackout_blockers(venue_id, venue_day, start, end - start, blackouts))
     return found
 
@@ -104,16 +111,28 @@ def _same_day_blockers(repo: Repository, *, teams: dict[int, Row],
                        home_team_id: int, away_team_id: int,
                        venue_id: int | None, pitch: int, scheduled_on: str, start: int, end: int,
                        exclude_fixture_id: int | None) -> list[str]:
-    """Pitch and team clashes with fixtures overlapping the window."""
+    """Pitch and team clashes with fixtures overlapping the window.
+
+    Neighbouring days are included with a minute offset: a late
+    kickoff's occupancy crosses midnight into the next day, and an
+    early kickoff can collide with the previous day's tail.
+    """
+    day = parse_date(scheduled_on, field="scheduled_on")
     same_day = repo.store.query(
-        "SELECT f.id, f.kickoff_at, f.venue_id, f.pitch, f.home_team_id, f.away_team_id,"
+        "SELECT f.id, f.scheduled_on, f.kickoff_at, f.venue_id, f.pitch,"
+        " f.home_team_id, f.away_team_id,"
         " d.match_minutes, d.turnaround_minutes FROM fixtures f" + FIXTURE_DIVISION_JOIN +
-        " WHERE f.scheduled_on = ? AND " + live_fixture_clause() + " AND (? IS NULL OR f.id != ?)",
-        (scheduled_on, exclude_fixture_id, exclude_fixture_id),)
+        " WHERE f.scheduled_on BETWEEN ? AND ? AND " + live_fixture_clause()
+        + " AND (? IS NULL OR f.id != ?)",
+        ((day - timedelta(days=1)).isoformat(), (day + timedelta(days=1)).isoformat(),
+         exclude_fixture_id, exclude_fixture_id),)
     same_day_issue_list: list[str] = []
     for other in same_day:
+        offset = (parse_date(str(other["scheduled_on"])) - day).days * 1440
         same_day_start, same_day_end = occupancy_window(
             str(other["kickoff_at"]), int(other["match_minutes"]), int(other["turnaround_minutes"]))
+        same_day_start += offset
+        same_day_end += offset
         if overlaps(start, end, same_day_start, same_day_end) and \
                 venue_id is not None and other["venue_id"] == venue_id \
                 and other["pitch"] == pitch:

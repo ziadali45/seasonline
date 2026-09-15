@@ -158,3 +158,53 @@ def test_void_unpaid_invoice_and_payment_input_refusals(repo: Repository, setup:
         team_payment(repo, setup, 0)
     with refused("payment_party", InputError):
         team_payment(repo, setup, 100, team_id=None)
+
+
+def test_payment_party_mismatch_refused(repo: Repository, setup: dict) -> None:
+    invoice = issued_invoice(repo, setup, 5000, "2026-08-15")
+    other_team = int(setup["teams"][1]["id"])
+    with refused("payment_party_mismatch"):
+        team_payment(repo, setup, 5000, team_id=other_team,
+                     invoice_id=int(invoice["id"]))
+    assert stored_row(repo, "invoice", invoice)["balance_cents"] == 5000
+
+
+def test_payment_both_parties_refused(repo: Repository, setup: dict) -> None:
+    from tests.factories import make_player
+
+    player = make_player(repo, "Both Parties")
+    with refused("payment_party", InputError):
+        team_payment(repo, setup, 1000, player_id=int(player["id"]))
+    assert repo.count("payment") == 0
+
+
+def test_sponsor_overpayment_never_allocates_across_parties(
+        repo: Repository, setup: dict) -> None:
+    from tests.factories import ACTOR, AT
+
+    sponsor = repo.create("sponsor", {"name": "Acme"}, actor=ACTOR, at=AT,
+                          status="active")
+    sponsor_invoice = issued_invoice(repo, setup, 3000, "2026-08-15",
+                                     team_id=None, sponsor_id=int(sponsor["id"]))
+    team_invoice = issued_invoice(repo, setup, 9000, "2026-08-20")
+    outcome = team_payment(repo, setup, 8000, team_id=None,
+                           invoice_id=int(sponsor_invoice["id"]))
+    payment = outcome["payment"]
+    assert payment["unallocated_cents"] == 5000
+    with refused("payment_party", InputError):
+        allocate_payment(repo, payment, as_of="2026-08-21")
+    assert stored_row(repo, "invoice", team_invoice)["balance_cents"] == 9000
+
+
+def test_refunded_money_cannot_be_reallocated(repo: Repository, setup: dict) -> None:
+    from tests.factories import party_refund
+
+    invoice = issued_invoice(repo, setup, 4000, "2026-08-15")
+    outcome = team_payment(repo, setup, 5500, invoice_id=int(invoice["id"]))
+    payment = outcome["payment"]
+    party_refund(repo, setup, 2500)
+    later = issued_invoice(repo, setup, 9000, "2026-09-15")
+    with refused("payment_fully_allocated"):
+        allocate_payment(repo, payment, as_of="2026-09-16")
+    assert stored_row(repo, "invoice", later)["balance_cents"] == 9000
+    assert stored_row(repo, "invoice", invoice)["paid_cents"] == 3000

@@ -29,6 +29,25 @@ from seasonline.store import Row
 from seasonline.timeutil import parse_date
 
 
+def _refuse_party_mismatch(team_id: int | None, player_id: int | None,
+                           invoice: Row) -> None:
+    """A payment may only settle its own party's invoice.
+
+    An explicit invoice from another team/player would move money
+    across ledgers while each statement still reconciled locally.
+    """
+    for party, column in ((team_id, "team_id"), (player_id, "player_id")):
+        # A sponsor-only invoice has no team/player ledger: a party
+        # payment against it would strand money across ledgers.
+        sponsor_only = invoice.get("sponsor_id") is not None \
+            and invoice["team_id"] is None and invoice["player_id"] is None
+        if party is not None and (sponsor_only or (
+                isinstance(invoice[column], int) and party != invoice[column])):
+            raise RefusalError("payment_party_mismatch",
+                f"payment {column} {party} does not match invoice "
+                f"{invoice['id']} {column} {invoice[column]}")
+
+
 @atomic("record_payment")
 def record_payment(repo: Repository, *, received_on: str, amount_cents: int, actor: str, at: str,
     team_id: int | None = None, player_id: int | None = None,
@@ -37,10 +56,13 @@ def record_payment(repo: Repository, *, received_on: str, amount_cents: int, act
     """Record a payment and allocate FIFO (or to the named payment_invoice)."""
     parse_date(received_on, field="received_on")
     require_positive(amount_cents, "payment_amount", "payment amount must be positive")
+    if team_id is not None and player_id is not None:
+        raise InputError("payment_party", "a payment has exactly one party")
     if team_id is None and player_id is None and invoice_id is None:
         raise InputError("payment_party", "a payment needs a team, player or payment_invoice")
     if invoice_id is not None:
         record_payment_invoice = repo.get("invoice", invoice_id)
+        _refuse_party_mismatch(team_id, player_id, record_payment_invoice)
         team_id = team_id if team_id is not None else record_payment_invoice["team_id"]
         player_id = player_id if player_id is not None else record_payment_invoice["player_id"]
     payment = repo.create("payment",
@@ -48,6 +70,8 @@ def record_payment(repo: Repository, *, received_on: str, amount_cents: int, act
             "received_on": received_on, "amount_cents": amount_cents,
             "method": method, "reference": reference or None,},
         actor=actor, at=at, status="received",)
+    repo.set_derived("payment", int(payment["id"]),
+                     {"allocated_cents": 0, "unallocated_cents": amount_cents}, at=at)
     allocations = allocate_payment(repo, int(payment["id"]), actor=actor, at=at, as_of=received_on,
         invoice_id=invoice_id,)
     return {"payment": repo.get("payment", int(payment["id"])), "allocations": allocations}
@@ -58,13 +82,28 @@ def allocate_payment(repo: Repository, payment_id: int, *, actor: str, at: str, 
     invoice_id: int | None = None,) -> list[Row]:
     payment = repo.get("payment", payment_id)
     refuse_status(payment, ("reversed", "refunded"), "payment_closed", "payment")
+    if payment["team_id"] is not None and payment["player_id"] is not None:
+        raise InputError("payment_party", "a payment has exactly one party")
+    if invoice_id is None and payment["team_id"] is None \
+            and payment["player_id"] is None:
+        # FIFO without a party clause would allocate across every
+        # open invoice; sponsor overpayments stay unallocated until
+        # an operator names their invoice.
+        raise InputError("payment_party", "FIFO allocation needs a party")
     allocated = repo.store.scalar_int("SELECT COALESCE(SUM(amount_cents),0) FROM allocations"
         " WHERE payment_id = ? AND status = 'active'", (payment_id,))
-    allocate_remaining = int(payment["amount_cents"]) - allocated
+    # Held money is the derived pair: refunds already left through
+    # it, so amount-minus-allocations would resurrect refunded cents.
+    allocate_remaining = (int(payment["amount_cents"]) - allocated
+                          if payment["unallocated_cents"] is None
+                          else int(payment["unallocated_cents"]))
     if allocate_remaining <= 0:
         raise RefusalError("payment_fully_allocated", "payment has nothing left")
     if invoice_id is not None:
-        allocate_targets = [repo.get("invoice", invoice_id)]
+        allocate_target = repo.get("invoice", invoice_id)
+        _refuse_party_mismatch(payment["team_id"], payment["player_id"],
+                               allocate_target)
+        allocate_targets = [allocate_target]
     if invoice_id is None:
         target_filter = ClauseBuilder(open_invoice_clause(), "balance_cents > 0")
         target_filter.add_if(payment["team_id"] is not None, "team_id = ?", payment["team_id"])
@@ -87,7 +126,8 @@ def allocate_payment(repo: Repository, payment_id: int, *, actor: str, at: str, 
                 actor=actor, at=at, status="active"))
             allocate_remaining -= allocate_amount
             sync_invoice_status(repo, int(invoice["id"]), actor=actor, at=at, as_of=as_of)
-    allocate_total_allocated = int(payment["amount_cents"]) - allocate_remaining
+    allocate_total_allocated = allocated + sum(
+        int(row["amount_cents"]) for row in allocate_created_allocations)
     repo.set_derived("payment", payment_id, {"allocated_cents": allocate_total_allocated,
                       "unallocated_cents": allocate_remaining}, at=at)
     allocate_target_status = "allocated" if allocate_remaining == 0 else "part-allocated"

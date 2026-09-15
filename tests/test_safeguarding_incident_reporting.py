@@ -5,7 +5,7 @@ from seasonline.safeguarding_incident_reporting import (
     reportcover_board,
     reportcover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_reportcover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_reportcover_rates_binding_and_summary() -> None:
 
 
 def test_reportcover_refusals() -> None:
-    with refusal_batch("reportcover_refusals") as case:
-        case("reportcover_no_rows", lambda: reportcover_board(()))
-        case("reportcover_count_negative",
-             lambda: reportcover_board((ReportcoverRow("probe", -1, 0),)))
-        case("reportcover_floor_range",
-             lambda: reportcover_board((ReportcoverRow("probe", 10, 5),),
-                                    reportcover_floor_bp=10001))
+    board_refusals("reportcover", reportcover_board, ReportcoverRow)

@@ -146,3 +146,11 @@ def test_eligibility_findings_empty_when_clear(repo, setup, alpha, player) -> No
                 {"min_age": None, "max_age": None}, actor=ACTOR, at=AT)
     test_findings = eligibility_findings(repo, player, alpha, "2026-08-15")
     assert test_findings == []
+
+
+def test_youth_division_max_age_only() -> None:
+    from seasonline.domain_eligibility import is_youth_division
+
+    assert is_youth_division({"min_age": None, "max_age": 12}) is True
+    assert is_youth_division({"min_age": 18, "max_age": None}) is False
+    assert is_youth_division({"min_age": None, "max_age": None}) is False

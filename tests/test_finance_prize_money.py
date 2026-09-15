@@ -5,7 +5,7 @@ from seasonline.finance_prize_money import (
     prizecover_board,
     prizecover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_prizecover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_prizecover_rates_binding_and_summary() -> None:
 
 
 def test_prizecover_refusals() -> None:
-    with refusal_batch("prizecover_refusals") as case:
-        case("prizecover_no_rows", lambda: prizecover_board(()))
-        case("prizecover_count_negative",
-             lambda: prizecover_board((PrizecoverRow("probe", -1, 0),)))
-        case("prizecover_floor_range",
-             lambda: prizecover_board((PrizecoverRow("probe", 10, 5),),
-                                    prizecover_floor_bp=10001))
+    board_refusals("prizecover", prizecover_board, PrizecoverRow)

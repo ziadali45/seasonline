@@ -12,11 +12,11 @@ from typing import NamedTuple
 
 from seasonline.errors import refuse_empty, refuse_negative
 
-__all__ = ("TrainingBoard", "TrainingLine", "TrainingRole",
-           "training_board")
+__all__ = ("PrivacytrainingBoard", "PrivacytrainingLine", "PrivacytrainingRole",
+           "privacytraining_board")
 
 
-class TrainingRole(NamedTuple):
+class PrivacytrainingRole(NamedTuple):
     """Declared training state for one staff role."""
 
     privacy_role: str
@@ -25,7 +25,7 @@ class TrainingRole(NamedTuple):
     privacy_oldest_refresh_on: date | None
 
 
-class TrainingLine(NamedTuple):
+class PrivacytrainingLine(NamedTuple):
     """Training currency verdict for one role."""
 
     privacy_line_role: str
@@ -33,21 +33,21 @@ class TrainingLine(NamedTuple):
     privacy_line_verdict: str
 
 
-class TrainingBoard(NamedTuple):
+class PrivacytrainingBoard(NamedTuple):
     """All roles with uncovered roles counted."""
 
-    privacy_lines: tuple[TrainingLine, ...]
+    privacy_lines: tuple[PrivacytrainingLine, ...]
     privacy_uncovered_roles: int
     privacy_untrained_staff: int
 
 
-def training_board(roles: Sequence[TrainingRole], *, as_of: date,
-                   refresh_months: int = 12) -> TrainingBoard:
+def privacytraining_board(roles: Sequence[PrivacytrainingRole], *, as_of: date,
+                   refresh_months: int = 12) -> PrivacytrainingBoard:
     """Privacy training currency per staff role."""
     refuse_empty(roles, "privacy_no_roles", "no staff roles declared")
     refuse_negative("privacy_refresh_negative", "refresh window",
                     refresh_months)
-    lines: list[TrainingLine] = []
+    lines: list[PrivacytrainingLine] = []
     uncovered = untrained_total = 0
     for role in roles:
         refuse_negative("privacy_count_negative",
@@ -64,6 +64,6 @@ def training_board(roles: Sequence[TrainingRole], *, as_of: date,
                    else "current")
         uncovered += verdict == "uncovered"
         untrained_total += max(0, untrained)
-        lines.append(TrainingLine(role.privacy_role, untrained, verdict))
+        lines.append(PrivacytrainingLine(role.privacy_role, untrained, verdict))
     lines.sort(key=lambda line: -line.privacy_line_untrained)
-    return TrainingBoard(tuple(lines), uncovered, untrained_total)
+    return PrivacytrainingBoard(tuple(lines), uncovered, untrained_total)

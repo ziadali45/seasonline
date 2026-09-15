@@ -5,7 +5,7 @@ from seasonline.finals_weather_watch import (
     stormwatch_board,
     stormwatch_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_stormwatch_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_stormwatch_rates_binding_and_summary() -> None:
 
 
 def test_stormwatch_refusals() -> None:
-    with refusal_batch("stormwatch_refusals") as case:
-        case("stormwatch_no_rows", lambda: stormwatch_board(()))
-        case("stormwatch_count_negative",
-             lambda: stormwatch_board((StormwatchRow("probe", -1, 0),)))
-        case("stormwatch_floor_range",
-             lambda: stormwatch_board((StormwatchRow("probe", 10, 5),),
-                                    stormwatch_floor_bp=10001))
+    board_refusals("stormwatch", stormwatch_board, StormwatchRow)

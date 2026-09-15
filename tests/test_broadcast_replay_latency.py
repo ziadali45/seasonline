@@ -5,7 +5,7 @@ from seasonline.broadcast_replay_latency import (
     replayclock_board,
     replayclock_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_replayclock_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_replayclock_rates_binding_and_summary() -> None:
 
 
 def test_replayclock_refusals() -> None:
-    with refusal_batch("replayclock_refusals") as case:
-        case("replayclock_no_rows", lambda: replayclock_board(()))
-        case("replayclock_count_negative",
-             lambda: replayclock_board((ReplayclockRow("probe", -1, 0),)))
-        case("replayclock_floor_range",
-             lambda: replayclock_board((ReplayclockRow("probe", 10, 5),),
-                                    replayclock_floor_bp=10001))
+    board_refusals("replayclock", replayclock_board, ReplayclockRow)

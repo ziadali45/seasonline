@@ -155,3 +155,11 @@ def test_newer_schema_refused(tmp_path) -> None:
     conn.close()
     with refused("schema_too_new", StorageError, "newer"):
         Store.open(path)
+
+
+def test_audit_chain_malformed_detail_is_broken_not_crash(store: Store) -> None:
+    with store.transaction():
+        _audit_league(store, "create", {"a": 1}, "2026-08-01T09:00:00Z")
+    store.execute("UPDATE audit_log SET detail = 'not json' WHERE id = 1")
+    ok, broken_at, _ = store.verify_audit_chain()
+    assert not ok and broken_at == 1

@@ -5,7 +5,7 @@ from seasonline.broadcast_power_reserve import (
     powercover_board,
     powercover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_powercover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_powercover_rates_binding_and_summary() -> None:
 
 
 def test_powercover_refusals() -> None:
-    with refusal_batch("powercover_refusals") as case:
-        case("powercover_no_rows", lambda: powercover_board(()))
-        case("powercover_count_negative",
-             lambda: powercover_board((PowercoverRow("probe", -1, 0),)))
-        case("powercover_floor_range",
-             lambda: powercover_board((PowercoverRow("probe", 10, 5),),
-                                    powercover_floor_bp=10001))
+    board_refusals("powercover", powercover_board, PowercoverRow)

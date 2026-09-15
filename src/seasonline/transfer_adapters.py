@@ -14,7 +14,12 @@ from seasonline.board_shapes import board_lines, season_board
 from seasonline.domain_eligibility import registration_window_dates
 from seasonline.repository import Repository
 from seasonline.store import Row
-from seasonline.timeutil import parse_date
+from seasonline.timeutil import age_on, parse_date
+from seasonline.transfer_clauses import (
+    buy_back_price,
+    sell_on_amount,
+    training_compensation,
+)
 from seasonline.transfer_deadline import (
     season_deadline_queue,
     team_registration_impact,
@@ -95,7 +100,6 @@ def player_free_agent_check(repo: Repository, player_id: int, *,
 def transfer_sell_on(repo: Repository, transfer_id: int, *, resale_fee_cents: int, sell_on_bp: int,
                      basis: str = "profit") -> TransferBoard:
     """Sell-on due on a resale of a stored transfer's player."""
-    from seasonline.transfer_clauses import sell_on_amount
 
     sell_transfer = repo.get("transfer", transfer_id)
     result = sell_on_amount(int(sell_transfer["fee_cents"]), resale_fee_cents,
@@ -111,7 +115,6 @@ def transfer_buy_back(repo: Repository, transfer_id: int, *,
                       seasons_elapsed: int, depreciation_bp: int, floor_cents: int = 0,
                       premium_bp: int = 0) -> TransferBoard:
     """Buy-back clause price for a stored transfer at a season count."""
-    from seasonline.transfer_clauses import buy_back_price
 
     buyback_transfer = repo.get("transfer", transfer_id)
     price = buy_back_price(int(buyback_transfer["fee_cents"]), seasons_elapsed,
@@ -126,8 +129,6 @@ def player_training_compensation(repo: Repository, player_id: int, *, as_of: str
                                  senior_years: int, youth_rate_cents: int, senior_rate_cents: int,
                                  cap_cents: int | None = None) -> TransferBoard:
     """Training compensation for a player, age judged at ``as_of``."""
-    from seasonline.timeutil import age_on
-    from seasonline.transfer_clauses import training_compensation
 
     training_player = repo.get("player", player_id)
     born = parse_date(str(training_player["date_of_birth"]), field="date_of_birth")

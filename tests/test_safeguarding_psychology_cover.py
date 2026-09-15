@@ -5,7 +5,7 @@ from seasonline.safeguarding_psychology_cover import (
     psychcover_board,
     psychcover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_psychcover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_psychcover_rates_binding_and_summary() -> None:
 
 
 def test_psychcover_refusals() -> None:
-    with refusal_batch("psychcover_refusals") as case:
-        case("psychcover_no_rows", lambda: psychcover_board(()))
-        case("psychcover_count_negative",
-             lambda: psychcover_board((PsychcoverRow("probe", -1, 0),)))
-        case("psychcover_floor_range",
-             lambda: psychcover_board((PsychcoverRow("probe", 10, 5),),
-                                    psychcover_floor_bp=10001))
+    board_refusals("psychcover", psychcover_board, PsychcoverRow)

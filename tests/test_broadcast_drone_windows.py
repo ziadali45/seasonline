@@ -5,7 +5,7 @@ from seasonline.broadcast_drone_windows import (
     droneclock_board,
     droneclock_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_droneclock_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_droneclock_rates_binding_and_summary() -> None:
 
 
 def test_droneclock_refusals() -> None:
-    with refusal_batch("droneclock_refusals") as case:
-        case("droneclock_no_rows", lambda: droneclock_board(()))
-        case("droneclock_count_negative",
-             lambda: droneclock_board((DroneclockRow("probe", -1, 0),)))
-        case("droneclock_floor_range",
-             lambda: droneclock_board((DroneclockRow("probe", 10, 5),),
-                                    droneclock_floor_bp=10001))
+    board_refusals("droneclock", droneclock_board, DroneclockRow)

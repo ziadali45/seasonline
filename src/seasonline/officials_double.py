@@ -15,6 +15,7 @@ from typing import NamedTuple
 
 from seasonline.errors import refuse_input_if as _duty_bad
 from seasonline.errors import refuse_range
+from seasonline.money import basis_points_of
 
 
 class DutySlot(NamedTuple):
@@ -231,8 +232,6 @@ def role_load_lines(duties: Sequence[DutySlot]) -> tuple[RoleLoadLine, ...]:
     league and cup reads differently from assistants in one
     competition.  Rows sort largest share first, then role.
     """
-    from seasonline.money import basis_points_of
-
     roleload_ordered = _checked_duties(duties)
     roleload_lines: list[RoleLoadLine] = []
     for roleload_role in sorted({slot.duty_role
@@ -285,8 +284,6 @@ def official_rest_lines(duties: Sequence[DutySlot], *, min_rest_days: int = 2
     otherwise.  Rows sort most breaches first, then official.
     """
     from itertools import pairwise
-
-    from seasonline.money import basis_points_of
 
     refuse_range(min_rest_days, 0, 14, 'restline_minimum', 'minimum rest', ' days')
     restline_ordered = _checked_duties(duties)

@@ -5,7 +5,7 @@ from seasonline.history_title_race import (
     titlerace_board,
     titlerace_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_titlerace_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_titlerace_rates_binding_and_summary() -> None:
 
 
 def test_titlerace_refusals() -> None:
-    with refusal_batch("titlerace_refusals") as case:
-        case("titlerace_no_rows", lambda: titlerace_board(()))
-        case("titlerace_count_negative",
-             lambda: titlerace_board((TitleraceRow("probe", -1, 0),)))
-        case("titlerace_floor_range",
-             lambda: titlerace_board((TitleraceRow("probe", 10, 5),),
-                                    titlerace_floor_bp=10001))
+    board_refusals("titlerace", titlerace_board, TitleraceRow)

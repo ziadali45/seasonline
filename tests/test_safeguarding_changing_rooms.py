@@ -5,7 +5,7 @@ from seasonline.safeguarding_changing_rooms import (
     changingcover_board,
     changingcover_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_changingcover_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_changingcover_rates_binding_and_summary() -> None:
 
 
 def test_changingcover_refusals() -> None:
-    with refusal_batch("changingcover_refusals") as case:
-        case("changingcover_no_rows", lambda: changingcover_board(()))
-        case("changingcover_count_negative",
-             lambda: changingcover_board((ChangingcoverRow("probe", -1, 0),)))
-        case("changingcover_floor_range",
-             lambda: changingcover_board((ChangingcoverRow("probe", 10, 5),),
-                                    changingcover_floor_bp=10001))
+    board_refusals("changingcover", changingcover_board, ChangingcoverRow)

@@ -5,7 +5,7 @@ from seasonline.finance_academy_cost import (
     academycost_board,
     academycost_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_academycost_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_academycost_rates_binding_and_summary() -> None:
 
 
 def test_academycost_refusals() -> None:
-    with refusal_batch("academycost_refusals") as case:
-        case("academycost_no_rows", lambda: academycost_board(()))
-        case("academycost_count_negative",
-             lambda: academycost_board((AcademycostRow("probe", -1, 0),)))
-        case("academycost_floor_range",
-             lambda: academycost_board((AcademycostRow("probe", 10, 5),),
-                                    academycost_floor_bp=10001))
+    board_refusals("academycost", academycost_board, AcademycostRow)

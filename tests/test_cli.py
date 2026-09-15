@@ -149,9 +149,9 @@ def test_cli_operations_flow(seeded: str, capsys: pytest.CaptureFixture[str]) ->
     refreshed = _ok(capsys, seeded, "document", "refresh", "--as-of", "2026-09-01")
     assert "expiring" in refreshed
     _ok(capsys, seeded, "transfer", "request", "--player-id", "1",
-        "--to-team-id", "2", "--requested-on", "2026-10-01")
+        "--to-team-id", "2", "--requested-on", "2026-09-15")
     moved = _ok(capsys, seeded, "transfer", "decide", "--transfer-id", "1",
-                "--effective-on", "2026-10-05")
+                "--effective-on", "2026-09-20", "--clearance-certificate")
     assert "completed" in moved
 
 
@@ -324,3 +324,13 @@ def test_officials_plan_and_eligibility_verbs(
                       "--away-score", "2", "--corrected-on", "2026-09-10",
                       "--reason", "referee report amended")
     assert (corrected["home_score"], corrected["away_score"]) == (2, 2)
+
+
+def test_generic_write_refused_for_domain_managed(seeded: str,
+        capsys: pytest.CaptureFixture[str]) -> None:
+    err = _fails(capsys, seeded, 1, "payment", "add", "--team-id", "1",
+                 "--received-on", "2026-08-10", "--amount-cents", "500")
+    assert "domain_managed_write" in err
+    err = _fails(capsys, seeded, 1, "invoice", "update", "1",
+                 "--due-on", "2027-01-01")
+    assert "domain_managed_write" in err

@@ -5,7 +5,7 @@ from seasonline.finals_catering_stock import (
     caterstock_board,
     caterstock_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_caterstock_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_caterstock_rates_binding_and_summary() -> None:
 
 
 def test_caterstock_refusals() -> None:
-    with refusal_batch("caterstock_refusals") as case:
-        case("caterstock_no_rows", lambda: caterstock_board(()))
-        case("caterstock_count_negative",
-             lambda: caterstock_board((CaterstockRow("probe", -1, 0),)))
-        case("caterstock_floor_range",
-             lambda: caterstock_board((CaterstockRow("probe", 10, 5),),
-                                    caterstock_floor_bp=10001))
+    board_refusals("caterstock", caterstock_board, CaterstockRow)

@@ -5,7 +5,7 @@ from seasonline.finance_matchday_cost import (
     matchcost_board,
     matchcost_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_matchcost_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_matchcost_rates_binding_and_summary() -> None:
 
 
 def test_matchcost_refusals() -> None:
-    with refusal_batch("matchcost_refusals") as case:
-        case("matchcost_no_rows", lambda: matchcost_board(()))
-        case("matchcost_count_negative",
-             lambda: matchcost_board((MatchcostRow("probe", -1, 0),)))
-        case("matchcost_floor_range",
-             lambda: matchcost_board((MatchcostRow("probe", 10, 5),),
-                                    matchcost_floor_bp=10001))
+    board_refusals("matchcost", matchcost_board, MatchcostRow)

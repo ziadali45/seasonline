@@ -5,7 +5,7 @@ from seasonline.broadcast_studio_power import (
     studiopower_board,
     studiopower_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_studiopower_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_studiopower_rates_binding_and_summary() -> None:
 
 
 def test_studiopower_refusals() -> None:
-    with refusal_batch("studiopower_refusals") as case:
-        case("studiopower_no_rows", lambda: studiopower_board(()))
-        case("studiopower_count_negative",
-             lambda: studiopower_board((StudiopowerRow("probe", -1, 0),)))
-        case("studiopower_floor_range",
-             lambda: studiopower_board((StudiopowerRow("probe", 10, 5),),
-                                    studiopower_floor_bp=10001))
+    board_refusals("studiopower", studiopower_board, StudiopowerRow)

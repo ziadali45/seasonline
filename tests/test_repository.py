@@ -156,3 +156,21 @@ def test_atomic_sweeps_register_one_action_each() -> None:
     assert ATOMIC_ACTIONS["refresh_suspensions"].endswith(
         "refresh_suspensions")
     assert ATOMIC_ACTIONS["apply_late_fees"].endswith("apply_late_fees")
+
+
+def test_reference_lifecycles_refuse_backwards_moves(repo: Repository, league: dict) -> None:
+    repo.transition("league", int(league["id"]), "archived", actor=ACTOR, at=AT)
+    with refused("transition_invalid"):
+        repo.transition("league", int(league["id"]), "active", actor=ACTOR, at=AT)
+
+
+def test_declared_transition_maps_cover_every_status() -> None:
+    from seasonline.specs import all_entities
+
+    for entity in all_entities():
+        if entity.transitions:
+            assert set(entity.transitions) == set(entity.statuses), entity.name
+            for targets in entity.transitions.values():
+                assert set(targets) <= set(entity.statuses), entity.name
+        if not entity.domain_managed:
+            assert entity.transitions, entity.name

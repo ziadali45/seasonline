@@ -5,7 +5,7 @@ from seasonline.finance_ticket_yield import (
     ticketyield_board,
     ticketyield_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_ticketyield_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_ticketyield_rates_binding_and_summary() -> None:
 
 
 def test_ticketyield_refusals() -> None:
-    with refusal_batch("ticketyield_refusals") as case:
-        case("ticketyield_no_rows", lambda: ticketyield_board(()))
-        case("ticketyield_count_negative",
-             lambda: ticketyield_board((TicketyieldRow("probe", -1, 0),)))
-        case("ticketyield_floor_range",
-             lambda: ticketyield_board((TicketyieldRow("probe", 10, 5),),
-                                    ticketyield_floor_bp=10001))
+    board_refusals("ticketyield", ticketyield_board, TicketyieldRow)

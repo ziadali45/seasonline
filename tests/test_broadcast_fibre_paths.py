@@ -5,7 +5,7 @@ from seasonline.broadcast_fibre_paths import (
     fibrecov_board,
     fibrecov_summary,
 )
-from tests.factories import refusal_batch
+from tests.factories import board_refusals
 
 
 def test_fibrecov_rates_binding_and_summary() -> None:
@@ -31,10 +31,4 @@ def test_fibrecov_rates_binding_and_summary() -> None:
 
 
 def test_fibrecov_refusals() -> None:
-    with refusal_batch("fibrecov_refusals") as case:
-        case("fibrecov_no_rows", lambda: fibrecov_board(()))
-        case("fibrecov_count_negative",
-             lambda: fibrecov_board((FibrecovRow("probe", -1, 0),)))
-        case("fibrecov_floor_range",
-             lambda: fibrecov_board((FibrecovRow("probe", 10, 5),),
-                                    fibrecov_floor_bp=10001))
+    board_refusals("fibrecov", fibrecov_board, FibrecovRow)

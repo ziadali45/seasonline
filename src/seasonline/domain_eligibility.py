@@ -33,12 +33,18 @@ def registration_window_dates(season: Row) -> tuple[date, date]:
 
 
 def is_youth_division(division: Row) -> bool:
-    """Youth divisions (minimum age under 18) require guardian consent."""
-    return division["min_age"] is not None and int(division["min_age"]) < 18
+    """Youth divisions require guardian consent.
+
+    Either bound under 18 makes it youth: a max-only under-12 band is
+    the natural declaration and must not slip consent.
+    """
+    return any(division[bound] is not None and int(division[bound]) < 18
+               for bound in ("min_age", "max_age"))
 
 
 def eligibility_findings(
-    repo: Repository, *, player_id: int, team_id: int, on: date) -> list[dict[str, object]]:
+    repo: Repository, *, player_id: int, team_id: int, on: date,
+    for_transfer: bool = False) -> list[dict[str, object]]:
     """Every blocker for registering ``player_id`` with ``team_id`` on ``on``.
 
     Each finding carries a stable ``code`` (for scripts and batch audits)
@@ -61,10 +67,13 @@ def eligibility_findings(
         block("player_status", f"player is {player['status']}")
     if eligibility_team["status"] in ("withdrawn", "archived", "suspended"):
         block("team_status", f"team is {eligibility_team['status']}")
+    # Transfers move an existing registration under transfer rules, so
+    # the initial registration window and the source-team clash do
+    # not apply; age, roster, status and suspension still do.
     opens, eligibility_closes = registration_window_dates(season)
-    if on < opens:
+    if not for_transfer and on < opens:
         block("registration_not_open", f"registration opens {opens.isoformat()}")
-    if on > eligibility_closes:
+    if not for_transfer and on > eligibility_closes:
         block("registration_closed", f"registration closed {eligibility_closes.isoformat()}")
     age = age_on(parse_date(str(player["date_of_birth"])), parse_date(str(season["starts_on"])))
     eligibility_band_messages = {"age_below_minimum":
@@ -77,7 +86,7 @@ def eligibility_findings(
         " WHERE r.player_id = ? AND r.season_id = ? AND r.status IN ('pending','approved')"
         " AND r.team_id != ?", (player_id, int(season["id"]), team_id),
     )
-    if eligibility_registration_clash is not None:
+    if not for_transfer and eligibility_registration_clash is not None:
         block("already_registered",
               f"already registered with {eligibility_registration_clash['team_name']} this season")
     eligibility_roster = repo.store.scalar_int(
