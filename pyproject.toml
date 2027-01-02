@@ -23,6 +23,7 @@ seasonline = "seasonline.cli:main"
 dev = [
     "coverage>=7.0",
     "mypy>=1.0",
+    "pip-audit>=2.7",
     "pytest>=7.2",
     "ruff>=0.1",
 ]
