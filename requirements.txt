@@ -1,0 +1,10 @@
+certifi==2026.11.20
+    # via sentry-sdk
+prometheus-client==0.27.0
+    # via seasonline (pyproject.toml)
+sentry-sdk==3.1.0
+    # via seasonline (pyproject.toml)
+structlog==26.1.0
+    # via seasonline (pyproject.toml)
+urllib3==2.8.1
+    # via sentry-sdk
